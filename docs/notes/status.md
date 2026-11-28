@@ -316,8 +316,9 @@
     co-op, the trip back and the room ending. The store keeps the newest 50
     runs and the best of each gate, class and mode. A run left before its
     boss is dead records nothing, nor does one under the dev menu's
-    switches or on the host. A friend who joins after the boss is dead gets
-    no record.
+    switches or on the host. A page that was not in the dungeon when its
+    boss died gets no record, and the host alone in its room records a solo
+    run.
   - The ledger screen (`src/08f_ledger.js`, state `"ledger"`): the list of
     runs, newest first, one run's breakdown and a comparison with a pinned
     run, with a controller and touch handled and one column at a time on a
@@ -340,13 +341,31 @@
     the score, which the record keeps, is still a guess. Since nothing opens
     the ledger in play, nobody can look at a real record in it until
     the library is built.
-  - The sweep of the test table at the end of the branch: every script its
-    notes name, and the Node co-op scripts, run one after another. Only
-    t14's "controls screen shows touch settings" and "the rotate screen takes
-    a tap" failed for good, on all 12 devices, which is the known failure.
-    t25 ("rubble never traps it", backlog 12) and coop-e2e (its pages never
-    heard each other, 12 steps) failed once in the sweep and passed on a
-    rerun on their own. Cause of the coop-e2e failure not investigated.
+  - **For the owner's verdict:** in the ledger a multiplier's difference
+    from the pinned run is written `▲ vs ×4` (the arrow and the pinned run's
+    multiplier, since the difference of two multipliers is no multiplier),
+    which departs from the approved mockup in two cells (Highest multiplier
+    and Best multiplier held). And a run's length in the run's header is
+    written `Time 11:42`, as the win screen writes it, so it is not read as
+    a time of day beside the date.
+  - The sweep before the whole-branch review, one script after another:
+    t6, t8 (desktop), t9, t10 to t13, t14, t15 and t19 (`touch-all`, 12
+    devices), t16, t17 (`oneplus-13`), t20 to t25, t26, t26-build, t27,
+    t28, t29 (desktop and `oneplus-13`), t30 (desktop), t32, t33, t34
+    (desktop and `iphone-se`), and coop-wire, coop-host, coop-warden,
+    coop-caves and coop-e2e. Not run then: t1 to t5, t7, t18, t31,
+    t30-nogl, coop-relay, and t8 and t30 as a phone. Only t14's "controls
+    screen shows touch settings" and "the rotate screen takes a tap" failed
+    for good, on all 12 devices, which is the known failure. t25 ("rubble
+    never traps it") and coop-e2e failed once each and passed on a rerun
+    alone (backlog 12).
+  - Over the finished branch, after the review's fix wave, one after
+    another: t34 (desktop and `iphone-se`), t33, t6, t28, t27, t26,
+    t26-build, t8 (desktop), t30 (desktop and `iphone-se`), coop-host,
+    coop-wire, coop-e2e (ports 8787 and 8123 free after it), t5, t18 and
+    t31, all passing on the first run. Not run over the finished branch: t1
+    to t4, t7, t9 to t17, t19 to t25, t29, t32, t30-nogl, coop-warden,
+    coop-caves, coop-relay, t8 as a phone and the `touch-all` runs.
 
 ## Backlog, roughly in the order discussed
 
@@ -395,6 +414,10 @@
     A second flaky check, "rubble never traps it" in `tests/t25.mjs`, fails
     now and then and passes on a rerun. See the known problems in
     `crocodile.md`. Cause not investigated.
+    `tests/coop-e2e.mjs` failed once in the run records sweep (its pages
+    timed out waiting to hear each other) while another session was running
+    browsers on the machine, and passed when run alone. Taken for load; not
+    investigated further.
 13. `ASK.exec` on the host kills any pinned enemy outright, the Warden for
     two included. It is older than `feat/coop-warden-two`, but breaking the
     Warden's hold now gives a stagger, and so an execution, on demand.

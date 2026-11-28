@@ -673,3 +673,7 @@ stage 3's lectern will.
   puppet's `aware` is the host's flag, set for whichever player it hunts.
 - `G.run.mate` keeps a departed partner's last score, so the line on the
   way out still names them, and so does the run's record.
+- t33's "as a break ends nothing of the combo shows" draws real frames
+  between the HUD's steps, so it is timing-sensitive: it can fail when
+  several browsers run at once on the machine (another session's tests)
+  and pass on a rerun alone.
