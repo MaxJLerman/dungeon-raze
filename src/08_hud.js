@@ -1,5 +1,7 @@
 // ---------- HUD ----------
 const $ = (id) => document.getElementById(id);
+// a whole number with thousands separators: 12,345,678
+const numText = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 const HUD = (() => {
   let el = null,
     ebars = [],
@@ -7,6 +9,12 @@ const HUD = (() => {
     hpLag = 100,
     mapT = 0,
     lastMsg = "";
+  // the score as shown, counting up from `from` to `to` over SCORE_UP seconds
+  // (t since it started); the last fxN seen, and the animation playing (fxC)
+  // with the time it has left
+  const SCORE_UP = 0.4,
+    FX_T = { up: 0.55, down: 0.4, brk: 0.7 },
+    sc = { shown: 0, from: 0, to: 0, t: 0, fxN: 0, fxC: "", fxT: 0 };
   function init() {
     el = {
       hp: $("hpF"),
@@ -35,6 +43,13 @@ const HUD = (() => {
       plBody: $("plaqueBody"),
       plMarks: $("plaqueMarks"),
       plClose: $("plaqueClose"),
+      score: $("score"),
+      scoreV: $("scoreV"),
+      combo: $("combo"),
+      comboX: $("comboX"),
+      comboN: $("comboN"),
+      comboNext: $("comboNext"),
+      comboF: $("comboF"),
     };
     const host = $("ebars");
     for (let i = 0; i < 10; i++) {
@@ -113,6 +128,7 @@ const HUD = (() => {
     }
     el.cross.style.display =
       cl.ranged && !p.lock && G.state === "play" ? "block" : "none";
+    scoreHud(dt);
     // boss bar
     let boss = null;
     for (const e of G.enemies) if (e.def.boss && !e.dead && e.aware) boss = e;
@@ -262,6 +278,72 @@ const HUD = (() => {
         "px," +
         s[1].toFixed(1) +
         "px) translate(-50%,-100%)";
+    }
+  }
+  // The score and combo block, in a dungeon only. The score counts up to its
+  // value; the combo shows while it has a hit, in its tier's colour. A new fx
+  // (G.run.fxN moved) plays its animation once, none under reduced motion,
+  // and while a break plays the block keeps what it showed.
+  function scoreHud(dt) {
+    const r = G.run,
+      hub = G.zone === "hub";
+    if (el.scHub !== hub) {
+      el.scHub = hub;
+      el.score.hidden = hub;
+    }
+    // a new run (or points taken back) shows at once; a gain counts up
+    if (r.score < sc.shown) sc.shown = sc.from = sc.to = r.score;
+    else if (r.score !== sc.to) {
+      sc.from = sc.shown;
+      sc.to = r.score;
+      sc.t = 0;
+    }
+    if (sc.shown !== sc.to) {
+      sc.t += dt;
+      const k = RM ? 1 : sat(sc.t / SCORE_UP);
+      sc.shown = Math.round(sc.from + (sc.to - sc.from) * (1 - (1 - k) ** 3));
+    }
+    const sv = numText(sc.shown);
+    if (el.sv !== sv) {
+      el.sv = sv;
+      el.scoreV.textContent = sv;
+    }
+    const c = el.combo;
+    if (r.fxN !== sc.fxN) {
+      sc.fxN = r.fxN;
+      const f = r.fx === "break" ? "brk" : r.fx;
+      if (!RM && FX_T[f]) {
+        c.classList.remove("up", "down", "brk");
+        // restart it if the same one is still playing
+        void c.offsetWidth;
+        c.classList.add(f);
+        sc.fxC = f;
+        sc.fxT = FX_T[f];
+      }
+    }
+    if (sc.fxC) {
+      sc.fxT -= dt;
+      if (sc.fxT <= 0 || RM) {
+        c.classList.remove(sc.fxC);
+        sc.fxC = "";
+      }
+    }
+    if (sc.fxC === "brk") return;
+    const k = r.tier,
+      N = chainLen(G.player.cls),
+      key = [r.hits > 0, k, r.hits, N].join("|");
+    if (el.cKey !== key) {
+      el.cKey = key;
+      c.classList.toggle("show", r.hits > 0);
+      for (let i = 0; i < 4; i++) c.classList.toggle("t" + i, i === Math.min(k, 3));
+      el.comboX.textContent = "×" + 2 ** k;
+      el.comboN.textContent = r.hits;
+      el.comboNext.textContent = "NEXT ×" + 2 ** (k + 1) + " AT " + tierNeed(N, k + 1);
+    }
+    const mw = (sat(r.meter) * 100).toFixed(1) + "%";
+    if (el.mw !== mw) {
+      el.mw = mw;
+      el.comboF.style.width = mw;
     }
   }
   // The sewer's water as the map shows it: every other grid point of every

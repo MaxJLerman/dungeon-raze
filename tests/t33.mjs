@@ -4,9 +4,20 @@
 // Every step returns an object with a boolean `pass`. Hits are made with
 // DF.hitEnemy on the enemies of cave 99; an enemy is made aware and turned to
 // face the player first (face), so no ambush or backstab multiplies a hit.
+//
+// The HUD steps drive DF.HUD.update themselves (frames(n), n steps of 1/60 s)
+// and read the DOM; no real frame runs inside a step. A shot step freezes the
+// block: it pauses its animations at a set time and holds HUD.update until the
+// next step, which puts it back (thaw).
 const step = (name, body) => ({
   name,
   eval: `(() => { const { G } = DF; G.manual = true;
+  if (DF.HUD.held) { DF.HUD.update = DF.HUD.held; DF.HUD.held = null; }
+  const el = (id) => document.getElementById(id), cl = () => el("combo").classList;
+  const frames = (n) => { for (let i = 0; i < n; i++) DF.HUD.update(1 / 60); };
+  const FX = ["up", "down", "brk"], fxOn = () => FX.filter((c) => cl().contains(c));
+  const freeze = (ms) => { for (const a of el("score").getAnimations({ subtree: true })) { a.pause(); a.currentTime = ms; }
+    DF.HUD.held = DF.HUD.update; DF.HUD.update = () => {}; };
   const fresh = (id = "assassin") => { DF.setClass(id); DF.newRun(99); G.state = "play"; G.manual = true; const p = G.player; p.iframe = 0; return p; };
   const face = (e) => { const p = G.player; e.aware = true; e.yaw = Math.atan2(p.x - e.x, p.z - e.z); return e; };
   const pay = () => G.enemies.filter((e) => e.slot !== undefined && !e.def.boss && !e.hidden && !e.dead);
@@ -159,4 +170,93 @@ export default [
     && new Set(G.enemies.map((e) => e.slot)).size === G.enemies.length;
   // the hall scored nothing, so leaving it leaves no last run
   return { pass: left > 0 && hub && cave && slots && G.lastRun === null, left, lr, slots, run: G.run, last: G.lastRun };`),
+  // ---- the HUD ----
+  step("the block sits under the bars", `
+  fresh(); DF.show("play"); frames(1);
+  const s = el("score"), v = el("vitals"), a = s.getBoundingClientRect(), b = v.getBoundingClientRect();
+  // the co-op partner's bar hangs under the vitals: the block clears it too
+  const m = el("mateBar"); m.hidden = false; const mb = m.getBoundingClientRect(); m.hidden = true;
+  const cave = { shown: !s.hidden && a.height > 0, left: Math.abs(a.left - b.left) < 0.5, gap: +(a.top - b.bottom).toFixed(1),
+    outside: !v.contains(s) && s.parentNode === el("hud"), mate: +(a.top - mb.bottom).toFixed(1) };
+  DF.enterHub(); G.state = "play"; G.manual = true; frames(1); const hub = s.hidden && s.getBoundingClientRect().height === 0;
+  fresh(); frames(1); const back = !s.hidden;
+  return { pass: cave.shown && cave.left && cave.gap >= 12 && cave.outside && cave.mate > 0 && hub && back, cave, hub, back };`),
+  step("the combo shows only with a hit", `
+  fresh(); DF.show("play"); frames(1); const none = !cl().contains("show");
+  const read = () => ({ x: el("comboX").textContent, n: el("comboN").textContent, hits: el("comboN").parentNode.textContent.replace(/\\s+/g, " ").trim(),
+    next: el("comboNext").textContent, t: [0, 1, 2, 3].filter((i) => cl().contains("t" + i)).join(), show: cl().contains("show") });
+  const es = pay(); hit(es[0], 0.5, 1); frames(1); const one = read();
+  for (let i = 2; i <= 12; i++) hit(es[i % es.length], 0.5, i); frames(1); const two = read();
+  climb("assassin", 28); frames(1); const three = read();
+  const c = { none, one: one.show && one.x === "\\u00d71" && one.n === "1" && one.hits === "1 HITS" && one.next === "NEXT \\u00d72 AT 4" && one.t === "0",
+    two: two.x === "\\u00d74" && two.t === "2" && two.next === "NEXT \\u00d78 AT 28" && two.n === "12",
+    three: three.x === "\\u00d78" && three.t === "3" && three.next === "NEXT \\u00d716 AT 60" };
+  return { pass: Object.values(c).every(Boolean), c, one, two, three };`),
+  step("the meter bar follows the meter", `
+  fresh(); DF.show("play"); hit(pay()[0], 0.5, 1); const want = [1, 0.62, 0.25, 0.04], got = [];
+  const f = el("comboF"), w = f.parentNode.getBoundingClientRect().width;
+  for (const m of want) { G.run.meter = m; frames(1); got.push(+(f.getBoundingClientRect().width / w).toFixed(3)); }
+  return { pass: Math.abs(w - 150) < 0.5 && got.every((g, i) => Math.abs(g - want[i]) <= 0.02), w, got };`),
+  step("the score counts up to its value", `
+  fresh(); DF.show("play"); frames(1); G.run.tier = 3; hit(pay()[0], 999, 1);
+  const want = G.run.score.toLocaleString("en-US"); frames(1); const mid = el("scoreV").textContent; let at = 0;
+  for (let i = 2; i <= 36 && !at; i++) { frames(1); if (el("scoreV").textContent === want) at = i; }
+  const midN = +mid.replace(/,/g, "");
+  return { pass: want.includes(",") && midN > 0 && midN < G.run.score && at > 0, want, mid, at };`),
+  step("tier up, tier drop and break animate once each", `
+  const p = fresh(), e = pay()[0], ex = p.x + 8, ez = p.z; G.enemies = [e]; e.x = ex; e.z = ez;
+  DF.show("play"); frames(1);
+  const pin = () => { e.x = ex; e.z = ez; e.aware = true; p.iframe = 1; };
+  const play = () => { const on = fxOn().join(), x = el("comboX").textContent; frames(60); const off = fxOn().join(); frames(60);
+    return { on, x, off, later: fxOn().join() }; };
+  for (let i = 1; i <= 12; i++) hit(e, 0.5, i); frames(1); const up = play();
+  G.run.meter = 0.01; DF.sim(0.1, pin); frames(1); const down = play();
+  p.iframe = 0; DF.hurtPlayer(5, null, { dmg: 5, px: p.x, pz: p.z + 1 }); frames(1);
+  const brk = { fx: G.run.fx, on: fxOn().join(), keep: [el("comboX").textContent, el("comboN").textContent, cl().contains("show")].join() };
+  frames(20); brk.mid = [el("comboX").textContent, el("comboN").textContent, cl().contains("show")].join();
+  frames(40); brk.off = fxOn().join(); brk.show = cl().contains("show");
+  const c = { up: up.on === "up" && up.x === "\\u00d74" && up.off === "" && up.later === "",
+    down: down.on === "down" && down.x === "\\u00d72" && down.off === "" && down.later === "",
+    brk: brk.fx === "break" && brk.on === "brk" && brk.keep === "\\u00d72,4,true" && brk.mid === brk.keep && brk.off === "" && !brk.show };
+  return { pass: Object.values(c).every(Boolean), c, up, down, brk };`),
+  step("reduced motion animates nothing", `
+  DF.setRM(true); const p = fresh(), e = pay()[0], ex = p.x + 8, ez = p.z; G.enemies = [e]; e.x = ex; e.z = ez;
+  DF.show("play"); frames(1);
+  const pin = () => { e.x = ex; e.z = ez; e.aware = true; p.iframe = 1; }, seen = new Set();
+  const css = () => el("score").getAnimations({ subtree: true }).filter((a) => a instanceof CSSAnimation).length;
+  const watch = (n) => { for (let i = 0; i < n; i++) { DF.HUD.update(1 / 60); for (const c of fxOn()) seen.add(c); if (css()) seen.add("css"); } };
+  for (let i = 1; i <= 12; i++) hit(e, 0.5, i); watch(1);
+  const up = { x: el("comboX").textContent, s: el("scoreV").textContent === G.run.score.toLocaleString("en-US") }; watch(60);
+  G.run.meter = 0.01; DF.sim(0.1, pin); watch(1); const down = el("comboX").textContent; watch(60);
+  p.iframe = 0; DF.hurtPlayer(5, null, { dmg: 5, px: p.x, pz: p.z + 1 }); watch(1); const brk = { fx: G.run.fx, show: cl().contains("show") }; watch(60);
+  DF.setRM(false);
+  return { pass: seen.size === 0 && up.x === "\\u00d74" && up.s && down === "\\u00d72" && brk.fx === "break" && !brk.show, seen: [...seen], up, down, brk };`),
+  step("big numbers fit", `
+  fresh(); DF.show("play"); hit(pay()[0], 0.5, 1); Object.assign(G.run, { score: 12345678, tier: 7, hits: DF.tierNeed(4, 7), meter: 1 }); frames(40);
+  const s = el("score"), r = s.getBoundingClientRect(), bad = [];
+  for (const n of s.querySelectorAll("*")) {
+    if (n.closest("[hidden]")) continue;
+    const q = n.getBoundingClientRect();
+    if (q.left < r.left - 0.5 || q.right > r.right + 0.5 || q.top < r.top - 0.5 || q.bottom > r.bottom + 0.5 || (n.clientWidth > 0 && n.scrollWidth > n.clientWidth + 1))
+      bad.push(n.id || n.className);
+  }
+  const text = [el("scoreV").textContent, el("comboX").textContent, el("comboNext").textContent];
+  return { pass: innerWidth === 1280 && r.right < 360 && !bad.length && text.join() === "12,345,678,\\u00d7128,NEXT \\u00d7256 AT 1020", right: r.right, bad, text };`),
+  step("the win screen names the score", `
+  fresh(); Object.assign(G.run, { score: 12345678, best: 7 }); DF.show("win"); const t = el("winStats").textContent; DF.show("play");
+  const i = t.indexOf("Score 12,345,678"), j = t.indexOf("Best \\u00d7128");
+  return { pass: i >= 0 && j > i, t };`),
+  // shots, for looking at: a tier up to x4 0.1 s in, a break 0.25 s in, and a
+  // combo at x8 at rest. The HUD runs for the time the animation is frozen at.
+  { ...step("shot: tier up", `
+  fresh(); DF.show("play"); frames(1); const es = pay(); for (let i = 1; i <= 12; i++) hit(es[i % es.length], 0.5, i);
+  frames(6); const on = fxOn().join(); freeze(100); return { pass: on === "up" && G.run.tier === 2 };`), wait: 700, shot: "t33-tierup" },
+  { ...step("shot: break", `
+  const p = fresh(); DF.show("play"); frames(1); const es = pay(); for (let i = 1; i <= 12; i++) hit(es[i % es.length], 0.5, i);
+  frames(60); p.iframe = 0; DF.hurtPlayer(5, null, { dmg: 5, px: p.x, pz: p.z + 1 }); frames(15);
+  const on = fxOn().join(); freeze(250); return { pass: on === "brk" };`), wait: 700, shot: "t33-break" },
+  { ...step("shot: combo", `
+  climb("assassin", 33); DF.show("play"); G.run.meter = 0.6; frames(60); const on = fxOn().join(); freeze(0);
+  return { pass: on === "" && G.run.tier === 3 && cl().contains("show") };`), wait: 700, shot: "t33-combo" },
+  step("thaw", `return { pass: !DF.HUD.held };`),
 ];

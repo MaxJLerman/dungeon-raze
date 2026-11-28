@@ -2,8 +2,8 @@
 
 The design is stage 1 of
 `docs/superpowers/specs/2026-11-28-score-combo-library-design.md`. This file
-holds the rules as built. The HUD, the phone layout and co-op come in later
-tasks of `docs/superpowers/plans/2026-11-28-score-combo.md`.
+holds the rules as built and the desktop HUD. The phone layout and co-op
+come in later tasks of `docs/superpowers/plans/2026-11-28-score-combo.md`.
 
 ## The state
 
@@ -68,7 +68,7 @@ tasks of `docs/superpowers/plans/2026-11-28-score-combo.md`.
   light chain: the Assassin's 4, every other class 3), tier `k` needs
   `tierNeed(N, k) = N * (2 ** k - 1)` hits. Reaching one sets `fx = "up"`,
   says `COMBO ×2` (class `good`), `COMBO ×4` (`crit`) or `COMBO ×8` and up
-  (`hot`, styled by the HUD task) and plays `SFX.tierUp(tier)`.
+  (`hot`, `#ff7a3c` in the template) and plays `SFX.tierUp(tier)`.
 - **The meter.** `scoreUpdate(dt)` drains it by `dt / SCORE.drain` while
   the combo has a hit and `scoreFighting()` holds: a living enemy that is
   aware, not the dummy, within `SCORE.near` of the player and not hidden,
@@ -113,6 +113,53 @@ tasks of `docs/superpowers/plans/2026-11-28-score-combo.md`.
   No other caller passes `atk`: a blast, a mine, a cave-in or a Drop counts
   once per step.
 
+## The HUD (`08_hud.js`, `index.tpl.html`)
+
+- **Where.** `#score` is a child of `#hud`, a sibling of `#vitals` and not
+  inside it, at `left: 22px; top: 108px`: its left edge is the vitals', and
+  it starts 22 px under their bottom and 11 px under the co-op partner's bar
+  (`#mateBar`, which hangs 6 px under the vitals). It is hidden in the hall
+  (`G.zone === "hub"`). Under touch it still sits there until the phone
+  layout gives it a box (later task).
+- **What it holds.** `.l` "SCORE" (13 px, weight 600, `--dim`), `#scoreV`
+  (30 px, tabular numerals), `#ally` (hidden; `ALLY <b id="allyV">`
+  `<i id="allyM">`, filled by the co-op task) and `#combo`: a `.streak`, a
+  row `.cr` of `#comboX` (the multiplier, `--display` at 44 px) beside
+  `.ht` (`#comboN` at 20 px, then the word `HITS`) over `#comboNext` (`NEXT
+  ×8 AT 28`, 12 px, `--dim`), and a `.bar` 150 px by 6 px with `#comboF`.
+  The block shrinks to its content, so a long number widens it; at 1280 px
+  a score of 12,345,678 at ×128 ends at about 250 px with the fallback font.
+- **Classes on `#combo`.** `show` while `G.run.hits > 0` (opacity, a 0.2 s
+  fade); one of `t0` to `t3` for the tier's colour (bone, `--vein`,
+  `--ember`, `#ff7a3c` from ×8 up), which the multiplier, the streak and the
+  meter's fill take through `currentColor`; and for one animation each
+  `up`, `down` or `brk`.
+- **`HUD.update` calls `scoreHud(dt)`**, which writes the DOM only when a
+  cached key changes, as the rest of the HUD does. The score counts up:
+  a gain eases from what is shown to the new value over `SCORE_UP` (0.4 s);
+  a drop (a new run) shows at once. `numText(n)`, declared at the top of
+  `08_hud.js`, puts in the thousands separators; the win screen uses it
+  too.
+- **Animations.** `scoreHud` keeps the last `G.run.fxN` it saw; when it
+  moves it plays `G.run.fx` once (`"break"` is the class `brk`): it takes
+  off any of the three still on, forces a reflow so the same one restarts,
+  adds the class and takes it off after `FX_T` (`up` 0.55 s, `down` 0.4 s,
+  `brk` 0.7 s) of `dt`, not on `animationend`, so a test can step it. Several
+  fx between two frames play the last one. A new fx cuts the one playing.
+  - `up`: the multiplier scales from 2.2 to 1 with a glow over 0.55 s and a
+    2 px streak crosses the block over 0.5 s.
+  - `down`: the multiplier slides in from 10 px above over 0.4 s.
+  - `brk`: the block turns `--blood`, shakes, drops 40 px and fades over
+    0.7 s (`forwards`). Until it ends `scoreHud` writes nothing to the
+    combo, so it falls showing the combo that was lost; then the new state
+    (no hits) takes `show` off.
+- **Reduced motion** (`RM`): no `up`, `down` or `brk` is ever added, one
+  playing is taken off, and the score jumps to its value. Numbers and
+  colours still change; the `show` fade stays.
+- **The win screen.** `show("win")` ends `#winStats` with `Score
+  12,345,678   Best ×128`: `G.run.score` and `2 ** G.run.best` of the run
+  just won.
+
 ## `SCORE`
 
 | Field | Value | Means |
@@ -138,8 +185,25 @@ tasks of `docs/superpowers/plans/2026-11-28-score-combo.md`.
   enemies and one shot over several steps, the meter's drain and where it
   holds, what breaks a combo and what keeps it, a death, the dummy, `born`,
   `fromFall` and `dot`, an eel's shock on another enemy and its kill, a floored boss, a class change and a new world.
+- Its HUD steps call `DF.HUD.update(1 / 60)` themselves (`frames(n)`) and
+  read the DOM; no real frame runs inside a step. They check the block's
+  place under the bars and the partner's bar and its absence in the hall,
+  the combo's text and tier class, the meter's width, the count-up, each
+  animation playing once and coming off within a second, reduced motion,
+  a score of 12,345,678 at ×128 fitting left of 360 px, and the win line.
+- **Shots to look at:** `shots/t33-tierup.png` (0.1 s into a tier up to ×4:
+  the multiplier large and glowing, the streak across it),
+  `shots/t33-break.png` (0.25 s into a break: the block red and shaken),
+  `shots/t33-combo.png` (×8 at rest, orange, the meter at 60 %, `COMBO ×8`
+  in the message area). A shot step pauses the block's animations at that
+  time and holds `HUD.update` (`DF.HUD.held`) until the next step puts it
+  back. The tests block Google Fonts, so the shots show the fallback fonts,
+  not Marcellus SC and Barlow Condensed.
 
 ## Known problems
+
+- At 0.1 s into a tier up the enlarged multiplier reaches the hit count
+  beside it for a moment.
 
 - Every number in `SCORE` is a guess, and so are the tier lengths.
 - Shooting from where enemies cannot reach still feeds a combo: the meter

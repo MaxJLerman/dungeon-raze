@@ -68,7 +68,11 @@ function show(state) {
       "   Kills " +
       G.kills +
       "   Deaths " +
-      G.deaths;
+      G.deaths +
+      "   Score " +
+      numText(G.run.score) +
+      "   Best ×" +
+      2 ** G.run.best;
   }
   // there is nowhere to return to from the hall itself, and in a co-op run
   // only the host's page leads the party back

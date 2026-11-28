@@ -150,6 +150,204 @@
         font-weight: 600;
         font-size: 13px;
       }
+      /* score and combo: left under the bars, in a dungeon only. The combo
+         shows while it has a hit (show), its multiplier and meter in the
+         tier's colour (t0 to t3); up, down and brk each play once (HUD) */
+      #score {
+        position: absolute;
+        left: 22px;
+        top: 108px;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        text-shadow:
+          0 2px 10px #000,
+          0 0 2px #000;
+      }
+      #score .l {
+        display: block;
+        font-size: 13px;
+        font-weight: 600;
+        letter-spacing: 0.18em;
+        color: var(--dim);
+      }
+      #scoreV {
+        display: block;
+        font-size: 30px;
+        line-height: 1;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        font-variant-numeric: tabular-nums;
+      }
+      #ally,
+      #combo {
+        margin-top: 8px;
+      }
+      #ally {
+        font-size: 15px;
+        font-weight: 500;
+        letter-spacing: 0.12em;
+        color: var(--dim);
+      }
+      #ally b {
+        color: var(--bone);
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+      }
+      #ally i {
+        font-style: normal;
+        color: var(--vein);
+      }
+      #score[hidden],
+      #ally[hidden] {
+        display: none;
+      }
+      #combo {
+        position: relative;
+        opacity: 0;
+        transition: opacity 0.2s;
+      }
+      #combo.show {
+        opacity: 1;
+      }
+      #combo .cr {
+        display: flex;
+        align-items: baseline;
+        gap: 12px;
+      }
+      #comboX {
+        font-family: var(--display);
+        font-size: 44px;
+        line-height: 0.95;
+        transform-origin: 30% 60%;
+      }
+      #combo .ht {
+        font-size: 15px;
+        font-weight: 600;
+        letter-spacing: 0.14em;
+        color: var(--bone);
+        white-space: nowrap;
+      }
+      #comboN {
+        font-size: 20px;
+        font-variant-numeric: tabular-nums;
+      }
+      #comboNext {
+        font-size: 12px;
+        letter-spacing: 0.14em;
+        color: var(--dim);
+        margin-top: 1px;
+        white-space: nowrap;
+      }
+      #combo .bar {
+        width: 150px;
+        height: 6px;
+        margin-top: 6px;
+      }
+      #comboF {
+        background: currentColor;
+      }
+      #combo.t0 {
+        color: var(--bone);
+      }
+      #combo.t1 {
+        color: var(--vein);
+      }
+      #combo.t2 {
+        color: var(--ember);
+      }
+      #combo.t3 {
+        color: #ff7a3c;
+      }
+      /* a tier up: the multiplier punches in with a glow, a streak crosses */
+      #combo .streak {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 22px;
+        height: 2px;
+        background: currentColor;
+        box-shadow: 0 0 12px currentColor;
+        opacity: 0;
+        transform: scaleX(0);
+        transform-origin: 0 50%;
+      }
+      #combo.up #comboX {
+        animation: comboUp 0.55s cubic-bezier(0.2, 1.4, 0.4, 1);
+      }
+      #combo.up .streak {
+        animation: comboStreak 0.5s ease-out;
+      }
+      @keyframes comboUp {
+        0% {
+          transform: scale(2.2);
+          filter: brightness(2.4) drop-shadow(0 0 22px currentColor);
+        }
+        55% {
+          transform: scale(0.94);
+          filter: brightness(1.3) drop-shadow(0 0 10px currentColor);
+        }
+        100% {
+          transform: scale(1);
+          filter: none;
+        }
+      }
+      @keyframes comboStreak {
+        0% {
+          opacity: 1;
+          transform: scaleX(0);
+        }
+        60% {
+          opacity: 0.9;
+          transform: scaleX(1);
+        }
+        100% {
+          opacity: 0;
+          transform: scaleX(1);
+        }
+      }
+      /* a tier drop: the multiplier slides in quietly */
+      #combo.down #comboX {
+        animation: comboDown 0.4s ease-out;
+      }
+      @keyframes comboDown {
+        0% {
+          transform: translateY(-10px);
+          opacity: 0.2;
+        }
+        100% {
+          transform: none;
+          opacity: 1;
+        }
+      }
+      /* a break: the block turns blood, shakes, falls and fades */
+      #combo.brk {
+        animation: comboBrk 0.7s ease-in forwards;
+      }
+      #combo.brk,
+      #combo.brk .ht,
+      #combo.brk #comboNext {
+        color: var(--blood);
+      }
+      @keyframes comboBrk {
+        0% {
+          transform: none;
+          opacity: 1;
+        }
+        12% {
+          transform: translateX(-7px);
+        }
+        24% {
+          transform: translateX(7px);
+        }
+        36% {
+          transform: translateX(-4px);
+        }
+        100% {
+          transform: translateY(40px) rotate(4deg);
+          opacity: 0;
+        }
+      }
       #map {
         position: absolute;
         right: 20px;
@@ -184,6 +382,9 @@
       }
       #msgs .m.bad {
         color: var(--blood);
+      }
+      #msgs .m.hot {
+        color: #ff7a3c;
       }
       #msgs .m.big {
         font-family: var(--display);
@@ -1439,6 +1640,21 @@
           ><span id="blinkR"></span>
         </div>
         <div class="bar" id="mateBar" hidden><i id="mateF"></i></div>
+      </div>
+      <div id="score">
+        <span class="l">SCORE</span><span id="scoreV">0</span>
+        <div id="ally" hidden>ALLY <b id="allyV"></b> <i id="allyM"></i></div>
+        <div id="combo" class="t0">
+          <div class="streak"></div>
+          <div class="cr">
+            <div id="comboX">×1</div>
+            <div>
+              <div class="ht"><b id="comboN">0</b> HITS</div>
+              <div id="comboNext"></div>
+            </div>
+          </div>
+          <div class="bar"><i id="comboF"></i></div>
+        </div>
       </div>
       <canvas id="map" width="170" height="170"></canvas>
       <div id="msgs"></div>
