@@ -2,8 +2,8 @@
 
 The design is stage 1 of
 `docs/superpowers/specs/2026-11-28-score-combo-library-design.md`. This file
-holds the rules as built and the desktop HUD. The phone layout and co-op
-come in later tasks of `docs/superpowers/plans/2026-11-28-score-combo.md`.
+holds the rules as built, the desktop HUD and co-op; the phone layout is in
+`touch.md`.
 
 ## The state
 
@@ -16,7 +16,7 @@ come in later tasks of `docs/superpowers/plans/2026-11-28-score-combo.md`.
   is the key of the last attack counted. `fx` is the last thing the HUD
   should play (`"up"`, `"down"`, `"break"`) and `fxN` is bumped with each,
   so the HUD can tell a new one from the last. `mate` is the other
-  player's, in co-op (later task).
+  player's `{ cls, score, tier }`, in co-op (below), else `null`.
 - `resetRun` first sets `G.lastRun` to `{ score, best, mate }` of the run
   being left when it scored anything, else `null`, and then starts
   `G.run = runFresh()` and `G.atkN = 0`. So `G.lastRun` holds the world just
@@ -90,7 +90,7 @@ come in later tasks of `docs/superpowers/plans/2026-11-28-score-combo.md`.
   `hitEnemy` refuses (hidden, safe, falling, a hook's block) returns
   before it and so counts nothing.
 - `kill`: `scoreKill` after the dummy's return, solo only (`!NET`); in
-  co-op the host's kill event says whose the bonus is (later task).
+  co-op the host's kill event says whose the bonus is (below).
 - The regular execution in `playerUpdate` sets `e.hp = 0` and calls `kill`
   without `hitEnemy`, so it calls `scoreHit` itself first with the health
   it removes. The boss's execution goes through `hitEnemy`.
@@ -123,7 +123,7 @@ come in later tasks of `docs/superpowers/plans/2026-11-28-score-combo.md`.
   one compact row (`touch.md`).
 - **What it holds.** `.l` "SCORE" (13 px, weight 600, `--dim`), `#scoreV`
   (30 px, tabular numerals), `#ally` (hidden; `ALLY <b id="allyV">`
-  `<i id="allyM">`, filled by the co-op task; the word, `#allyV` and
+  `<i id="allyM">`, filled by `coopHud` in co-op, below; the word, `#allyV` and
   `#allyM` each sit in a wrapper that lets them give way under touch,
   `touch.md`) and
   `#combo`: a `.streak`, a row `.cr` of `#comboX` (the multiplier, `--display` at 44 px) beside
@@ -174,9 +174,28 @@ come in later tasks of `docs/superpowers/plans/2026-11-28-score-combo.md`.
 
 ## Co-op
 
+The wire and the page's side are in `coop.md` ("Both scores").
+
 - Every function in `06a` that changes `G.run` returns at once on the host
   (`NET && NET.host`), and `scoreFighting` is false there: the host scores
-  nothing.
+  nothing. Each page scores its own player; a friend who joins a run under
+  way starts at zero.
+- A hit is paid when the page shows it (the guess). A puppet's `slot` is
+  the host's id, the spawn index.
+- A kill's bonus is paid to the player the host's `kill` event names:
+  `coopApply` calls `scoreKill` when the pid is this page's, a death
+  guessed here included. The event comes some steps after the hit, so
+  `payT` is not this step and the bonus is paid at the tier in force when
+  it arrives. That is the intended co-op rule.
+- An execution's finish that `coopTakeBack` takes back gives its points
+  back too.
+- `scoreUpdate` copies `G.run.score` and `G.run.tier` onto `G.player`
+  (the state frame carries them, the whole score every frame), and keeps
+  `G.run.mate = { cls, score, tier }` from `NET.mates[0]` while there is
+  one; when the other player leaves it stays as it was. `G.lastRun.mate`
+  is that, for the line said on the way out (`You 48,260 · Ally 18,240`).
+- The ally line (`#ally`) shows in a cave while there is a mate:
+  `#allyV` its score with separators, `#allyM` its multiplier.
 
 ## Tests
 
@@ -187,6 +206,9 @@ come in later tasks of `docs/superpowers/plans/2026-11-28-score-combo.md`.
   enemies and one shot over several steps, the meter's drain and where it
   holds, what breaks a combo and what keeps it, a death, the dummy, `born`,
   `fromFall` and `dot`, an eel's shock on another enemy and its kill, a floored boss, a class change and a new world.
+- Co-op's scores are checked by `tests/coop-wire.mjs`, `tests/coop-host.mjs`,
+  t27 (a lost pin's points taken back) and t28 (both scores on both pages,
+  who a kill pays, the line on the way out); `coop.md` says how to run them.
 - Its HUD steps call `DF.HUD.update(1 / 60)` themselves (`frames(n)`) and
   read the DOM; no real frame runs inside a step. They check the block's
   place under the bars and the partner's bar and its absence in the hall,
@@ -206,6 +228,12 @@ come in later tasks of `docs/superpowers/plans/2026-11-28-score-combo.md`.
   not Marcellus SC and Barlow Condensed.
 
 ## Known problems
+
+- In co-op puppets carry no `born`, `fromFall`, `safe` or `aloft`, so on a
+  page the rules that read them cannot apply fully (no pay for brood rats
+  and fall bloaters; the meter not draining while nothing can be hit).
+  Cave E, the only co-op cave, has no `born` or `fromFall` enemies. When
+  gate D opens for two, the wire must carry those flags (`coop.md`).
 
 - At 0.1 s into a tier up the enlarged multiplier reaches the hit count
   beside it for a moment.

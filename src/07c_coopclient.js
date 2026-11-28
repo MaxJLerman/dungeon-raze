@@ -35,8 +35,8 @@
 //   quiet    true while kill runs for the host's kill event
 //   exE      the enemy of the execution under way, once its pin is sent
 //   exPin    the seq of that pin; exSkip: its finish was withheld; exRec:
-//            its finish has been recorded; exPre: health, focus, tool and
-//            kills before its finish
+//            its finish has been recorded; exPre: health, focus, tool,
+//            kills and score before its finish
 //   fin      { e, pin, seq, at, pre, gain }: a finish that ran here and that
 //            the host has not yet answered (see coopFinCheck)
 //   judged   how the swings judged here on this player came out, by
@@ -582,9 +582,11 @@ function coopPuppets(r) {
 // this player. ov: a guess this page made, { seq, life }, which stands
 // until a snapshot at the drawn time has had event seq, or life runs out.
 // gd: the seq of the event behind a death guessed here, until the host
-// answers it. paid: this page has given the rewards of its death.
+// answers it. paid: this page has given the rewards of its death. slot: the
+// host's id, its spawn index, which the score pays by (score.md).
 function coopAdopt(e, id) {
   e.id = id;
+  e.slot = id;
   e.nb = [];
   e.gx = e.x;
   e.gz = e.z;
@@ -1034,7 +1036,9 @@ function coopApply(ev, rt) {
   } else if (ev[0] === "kill") {
     // One already dead here stays as it is, and a death guessed here is
     // settled. Otherwise it dies, with kill's rewards when this player's
-    // event caused it (and not already paid for).
+    // event caused it (and not already paid for). The kill bonus is this
+    // page's whenever the host names this player, a death guessed here
+    // included, at the tier in force now; once per enemy (scoreKill).
     const [, eid, pid] = ev,
       e = CC.byId.get(eid);
     if (!e) return;
@@ -1052,6 +1056,7 @@ function coopApply(ev, rt) {
         CC.quiet = false;
       }
     } else coopDie(e, !quiet);
+    if (pid === CC.pid) scoreKill(e);
     if (e.def.boss && !G.bossDead) bossFell(e, quiet);
     // the Warden's death lifts the seal: its rock crumbles
     if (e.def.boss) sealEnd(true);
@@ -1088,7 +1093,7 @@ function coopExec() {
       p.exDone = true;
       CC.exSkip = true;
       e.ov = null;
-    } else CC.exPre = { hp: p.hp, focus: p.focus, tool: p.tool, kills: G.kills };
+    } else CC.exPre = { hp: p.hp, focus: p.focus, tool: p.tool, kills: G.kills, score: G.run.score };
   } else if (!CC.exSkip && !CC.exRec && CC.exPin && CC.exPre) {
     // the finish ran this step: what it gave, and the event it sent. The
     // dummy's finish kills nothing, so kill() has not told the host: it is
@@ -1108,6 +1113,7 @@ function coopExec() {
         focus: Math.max(0, p.focus - a.focus),
         tool: Math.max(0, p.tool - a.tool),
         kills: Math.max(0, G.kills - a.kills),
+        score: Math.max(0, G.run.score - a.score),
       },
     };
   }
@@ -1137,9 +1143,10 @@ function coopFinCheck() {
   } else if (boss) CC.fin = null;
   else coopTakeBack();
 }
-// Takes back what the recorded finish gave: health, focus, the tool charge
-// and the kill, none below what it was before the finish (or below what it
-// is now, if it has fallen since). The enemy's rewards are no longer paid.
+// Takes back what the recorded finish gave: health, focus, the tool charge,
+// the kill and the points, none below what it was before the finish (or
+// below what it is now, if it has fallen since). The enemy's rewards are no
+// longer paid.
 function coopTakeBack() {
   const f = CC.fin,
     p = G.player,
@@ -1149,6 +1156,7 @@ function coopTakeBack() {
   p.focus = back(p.focus, f.gain.focus, f.pre.focus);
   p.tool = back(p.tool, f.gain.tool, f.pre.tool);
   G.kills = back(G.kills, f.gain.kills, f.pre.kills);
+  G.run.score = back(G.run.score, f.gain.score, f.pre.score);
   f.e.paid = false;
 }
 // True when the latest snapshot has e pinned by the other player.
@@ -1334,6 +1342,9 @@ function coopMate(m, dt, rt) {
   const hp = A.hp * m.maxHp;
   if (hp < m.hp - 0.5) m.flash = 1;
   m.hp = hp;
+  // what its page scored, for the HUD's ally line and the way out
+  m.score = A.score;
+  m.tier = A.tier;
   coopMateSwing(m, rt);
 }
 // One slash per swing, made here from its move and timing as playerUpdate
@@ -1430,7 +1441,10 @@ function coopBase() {
 // ("cave"); before this page has entered (a friend still on the room screen)
 // either is refused as a bad join is, so the room screen stays, says why and
 // is ready to try again. From the exit gate (won, the host's run time) it
-// says "OUT ALIVE" and the time on arrival, in place of the win screen.
+// says "OUT ALIVE" and the time on arrival, in place of the win screen, and
+// then the run's scores when this player scored: its own, and the other
+// player's last when there was one (G.lastRun, left by the build's
+// resetRun).
 function coopTravel(d) {
   const fail = (why) => (NET && NET.live ? coopEnd(why) : coopRefuse(why));
   if (!coopWorldOk(d)) return fail("bad");
@@ -1447,6 +1461,8 @@ function coopTravel(d) {
       const t = Math.floor(d.won);
       say("OUT ALIVE", "big", 4);
       say("Time " + Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0"), "", 4);
+      const L = G.lastRun;
+      if (L) say("You " + numText(L.score) + (L.mate ? " · Ally " + numText(L.mate.score) : ""), "", 6);
     }
   };
   if (!NET.live || RM) return void swap();

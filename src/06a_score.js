@@ -156,4 +156,8 @@ function scoreUpdate(dt) {
   r.long = Math.max(r.long, r.hits);
   p.score = r.score;
   p.tier = r.tier;
+  // in co-op, the other player's as its page last sent them (kept when it
+  // leaves), for the HUD and for G.lastRun
+  const m = NET && NET.mates && NET.mates[0];
+  if (m) r.mate = { cls: m.clsId, score: m.score || 0, tier: m.tier || 0 };
 }

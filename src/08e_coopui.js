@@ -353,9 +353,10 @@ function coopUiInit() {
   }
 }
 
-// Called from HUD.update every frame. The wait is measured in real time
-// since the last snapshot (CC.now), so it shows under the pause screen and
-// through hit-stop too.
+// Called from HUD.update every frame: the other player's bar and, in a
+// cave, its score and multiplier on the ally line of the score block. The
+// wait is measured in real time since the last snapshot (CC.now), so it
+// shows under the pause screen and through hit-stop too.
 function coopHud() {
   const run = !!(NET && NET.client),
     m = run ? NET.mates[0] : null,
@@ -366,6 +367,20 @@ function coopHud() {
     $("mateF").style.width = sat(m.hp / m.maxHp) * 100 + "%";
     $("mateF").style.background = "rgb(" + c + ")";
     bar.classList.toggle("away", m.away);
+  }
+  // the other player's score and multiplier in the score block, in a cave;
+  // shown or hidden only when that changes, as the rest of the HUD writes
+  const ally = $("ally"),
+    on = !!m && G.zone === "cave";
+  if (ally.coopOn !== on) {
+    ally.coopOn = on;
+    ally.hidden = !on;
+  }
+  if (on) {
+    const v = numText(m.score || 0),
+      x = "×" + 2 ** (m.tier || 0);
+    if ($("allyV").textContent !== v) $("allyV").textContent = v;
+    if ($("allyM").textContent !== x) $("allyM").textContent = x;
   }
   $("coopWait").hidden = !(run && CC.heard >= 0 && CC.now - CC.heard > COOP.WAIT);
   $("pauseCoop").hidden = !run;

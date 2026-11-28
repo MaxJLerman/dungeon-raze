@@ -121,7 +121,7 @@ check("joining sends the cave and every enemy", () => {
   const a = fakeClient(h, 1, "fighter");
   const j = a.join;
   assert.ok(j, "no join event");
-  assert.equal(j.v, 4);
+  assert.equal(j.v, 5);
   assert.equal(j.e, 1);
   assert.equal(j.kind, "cave");
   assert.equal(j.n, 1);
@@ -188,11 +188,11 @@ check("a hello joins a matching version and build, and refuses another or none",
   hello(2, h.v + 1, "mage", h.build);
   assert.ok(!h.S.px.has(2), "a wrong version does not join");
   assert.deepEqual(got.get(2), [["no", "version"]]);
-  // the wire is version 4 since the Warden for two's four phases: a page
-  // of version 3 is refused
-  assert.equal(h.v, 4);
-  hello(8, 3, "mage", h.build);
-  assert.ok(!h.S.px.has(8), "a version 3 hello joined");
+  // the wire is version 5 since the players' scores: a page of version 4
+  // is refused
+  assert.equal(h.v, 5);
+  hello(8, 4, "mage", h.build);
+  assert.ok(!h.S.px.has(8), "a version 4 hello joined");
   assert.deepEqual(got.get(8), [["no", "version"]]);
   // the same version from another build, or with no stamp: told so too
   const other = (parseInt(h.build, 16) ^ 1).toString(16).padStart(8, "0");
@@ -515,6 +515,28 @@ check("snapshots: 20 a second, the other player in each, enemies by range", () =
   // an away player is flagged
   run(h, 2.5, () => a.at(s.x, s.z));
   assert.equal(a.snap.players[0].away, true);
+});
+check("a player's score and tier reach the other's snapshot, and the host scores nothing", () => {
+  const h = cave(),
+    s = h.G.world.spawn;
+  const a = fakeClient(h, 1, "fighter"),
+    b = fakeClient(h, 2, "fighter");
+  run(h, 0.5, () => {
+    a.at(s.x, s.z, { score: 1234, tier: 3 });
+    b.at(s.x + 1, s.z);
+  });
+  const rec = b.snap.players[0],
+    mine = a.snap.players[0];
+  assert.equal(rec.pid, 1);
+  assert.equal(rec.score, 1234);
+  assert.equal(rec.tier, 3);
+  // a state without them is 0 and 0
+  assert.equal(mine.pid, 2);
+  assert.deepEqual([mine.score, mine.tier], [0, 0]);
+  assert.deepEqual([h.S.px.get(1).score, h.S.px.get(1).tier], [1234, 3]);
+  // the host's own run stays empty
+  assert.equal(h.G.run.score, 0);
+  assert.equal(h.G.run.hits, 0);
 });
 check("leaving removes the proxy, tells the other, and the host plays on", () => {
   const h = cave(),
@@ -1271,7 +1293,7 @@ check("a room starts in the hall", () => {
   assert.equal(h.S.byId.get(0), h.G.enemies[0]);
   const a = fakeClient(h, 1, "fighter");
   const j = a.join;
-  assert.equal(j.v, 4);
+  assert.equal(j.v, 5);
   assert.equal(j.e, 1);
   assert.equal(j.kind, "hub");
   assert.equal(j.grade, null);
