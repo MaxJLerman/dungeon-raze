@@ -81,13 +81,18 @@ const LIB = {
   // end is the room left at each end of a bay, gap the least between two
   // books, gapVar up to that more, and one in wideP gets wide more.
   book: { w: 0.17, wVar: 0.1, h: 0.44, hVar: 0.2, deep: 0.48, back: 0.22, bind: 0.55, sat: 2, dark: 0.2, order: [2, 3, 1, 0], end: 0.03, gap: 0.012, gapVar: 0.02, wideP: 0.1, wide: 0.08 },
-  // each set's letter: its height, and how far out from the set's face
+  // each set's letter: its height, and how far out from the set's face. The
+  // dark board it is drawn over stands 0.02 behind the face, so -0.01 puts
+  // the letter's point on that board, where it reads centred on it from
+  // anywhere in the room
   letterY: 3.85,
-  letterOut: 0.3,
+  letterOut: -0.01,
   lectern: { x: 0, z: -33, r: 0.5 },
   // the table and its bench together, [x0, z0, x1, z1] on whole metres: the
-  // table on the side toward the wall, the bench toward the room
-  table: [4, -31, 6, -29],
+  // table on the side toward the wall, the bench toward the room. It stands
+  // 2 m clear of S's shelves: a gap of 1 m would show open and, the field
+  // being sampled once a metre, stop the player in it
+  table: [3, -31, 5, -29],
 };
 // The six sets of shelves, one per gate, in GRADE_IDS order: { grade, x0, x1,
 // z0, z1, fx, fz }, the footprint (x0 < x1, z0 < z1) and the unit direction
@@ -232,7 +237,10 @@ function genHub(coop = false) {
     for (const z of [-5, 3]) braziers.push({ x, z, r: 0.8, lr: 17 });
   }
   braziers.push({ x: 1.4, z: -22, r: 0.8, lr: 8 });
-  for (const x of [3, -3]) braziers.push({ x, z: -36, r: 0.8, lr: 10 });
+  // the room's two stand 3 m in front of the back shelves: the field is
+  // sampled once a metre, and a brazier 2 m from them would close the way
+  // along them though the drawn gap is open
+  for (const x of [3, -3]) braziers.push({ x, z: -35, r: 0.8, lr: 10 });
   const shelves = hubShelves(),
     lectern = { x: LIB.lectern.x, z: LIB.lectern.z, yaw: 0 };
   const portals = layout.map((q) => ({ ...q }));

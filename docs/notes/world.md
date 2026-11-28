@@ -10,6 +10,14 @@
   walkable area. `world.los(ax, az, bx, bz)` tests line of sight. The hall
   also has `losHigh`, the same test over a field of its walls, frames and
   pillars only, for its labels (`zones.md`); no other world has it.
+  `losHigh` ignores rock: rock is written into the walkable field only,
+  so rubble does not hide a label.
+- **The shape a generator returns.** `genWorld`, `genHub` and `genSewer`
+  return the same fields, with empty arrays where one has no meaning, so
+  that code reading `G.world` needs no zone check (`zones.md`). The hall
+  alone adds three: `labels`, `lectern` and `losHigh`. Readers must guard
+  them: `G.world.labels || []`, `G.world.lectern` checked before use
+  (`lecternAt`), and `w.losHigh || w.los` (`labelSeen` in `08_hud.js`).
 - Walls come from marching squares on the same grid, so what you see matches
   what you collide with. Floor and ceiling are sheets over the same cells.
 - `world.route(ax, az, bx, bz, rad)` finds a walkable route for a body of

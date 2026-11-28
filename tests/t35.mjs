@@ -105,24 +105,30 @@ export default [
   // a set faces the room's middle
   const faces = (s) => { const [x, z] = mid(s); return s.fx * (0 - x) + s.fz * (-33 - z) > 0 && Math.hypot(s.fx, s.fz) === 1; };
   const lab = w.labels || [], P = w.portals;
+  // a letter's point is out from the set's middle by half its depth and
+  // LIB.letterOut, which puts it on the face of the dark board it is drawn
+  // over (0.02 behind the set's face), never in the air in front of it
+  const out = L.shelf.deep / 2 + L.letterOut;
   const letter = (s, i) => { const l = lab[i + 1], [x, z] = mid(s);
-    return !!l && l.text === s.grade && l.grade === s.grade && l.range === 14 && l.y === 3.85 &&
-      Math.abs(l.x - (x + s.fx * (0.5 + 0.3))) < 1e-9 && Math.abs(l.z - (z + s.fz * (0.5 + 0.3))) < 1e-9; };
+    return !!l && l.text === s.grade && l.grade === s.grade && l.range === 14 && l.y === L.letterY &&
+      Math.abs(l.x - (x + s.fx * out)) < 1e-9 && Math.abs(l.z - (z + s.fz * out)) < 1e-9; };
   const c = {
     grid: w.minZ === -42 && w.H === 62 && w.minX === -18 && w.W === 36,
     lib: L.door === 2 && L.hall === -17 && L.room === -27 && L.back === -39 && L.side === 8 && L.doorTop === 4 && L.ceil === 4.6,
     // (0, -22) is beside the corridor's brazier, 1.4 m off the middle with a
     // body of radius 0.8: the field there is 0.6
-    open: f(0, -20) > 1.5 && f(0, -24) > 1.5 && f(0, -22) > 0.5 && f(-1, -22) > 0.9 && f(0, -30) > 1.5 && f(0, -17) > 0.9 && f(0, -27) > 0.9,
+    open: f(0, -20) > 1.5 && f(0, -24) > 1.5 && f(0, -22) > 0.5 && f(-1, -22) > 0.9 && f(0, -30) > 1.5 && f(0, -17) > 0.9 && f(0, -27) > 0.9 &&
+      // behind the room's braziers, a metre from the back shelves: open
+      f(3, -37) > 0.9 && f(-3, -37) > 0.9,
     walls: f(3, -22) < 0 && f(9, -33) < 0 && f(0, -40) < 0 && f(-3, -22) < 0 && f(5, -18) < 0 && f(5, -26) < 0,
     hallWalls: f(16, 0) < 0 && f(0, 18) < 0 && f(5, -17.5) < 0 && f(0, 0) > 5,
     shelves: S.every((s) => f(...mid(s)) < 0),
     lectern: f(0, -33) < 0 && f(0, -32) >= 0.5 && f(0, -31) > 1,
-    table: f(5, -30) < 0,
+    table: f(4, -30) < 0 && L.table.join() === "3,-31,5,-29",
     ceil: w.ceilAt(0, 0) === 7 && w.ceilAt(0, -16.9) === 7 && w.ceilAt(0, -17) === 4 && w.ceilAt(0, -22) === 4 &&
       w.ceilAt(0, -26.9) === 4 && w.ceilAt(0, -27) === 4.6 && w.ceilAt(0, -33) === 4.6,
     lights: w.lights.length === 10 && w.lights.every((l) => [l.x, l.y, l.z, l.i, l.r, l.ph].every(Number.isFinite)),
-    libLights: [[1.4, -22, 8], [3, -36, 10], [-3, -36, 10]].every(([x, z, r]) => w.lights.some((l) => l.x === x && l.z === z && l.r === r)) &&
+    libLights: [[1.4, -22, 8], [3, -35, 10], [-3, -35, 10]].every(([x, z, r]) => w.lights.some((l) => l.x === x && l.z === z && l.r === r)) &&
       w.lights.some((l) => l.x === 0 && l.y === 2.2 && l.z === -33 && l.i === 1.8 && l.r === 9),
     // a halo for each brazier and nothing else: the hall's four and three more
     halos: w.halos.length === 7,
@@ -131,6 +137,7 @@ export default [
     lecternAt: !!w.lectern && w.lectern.x === 0 && w.lectern.z === -33 && w.lectern.yaw === 0,
     door: lab.length === 7 && lab[0].text === "Library" && lab[0].x === 0 && lab[0].y === 4.5 && lab[0].z === -16.8 && lab[0].range === 16 && lab[0].grade === null,
     letters: S.length === 6 && S.every(letter),
+    face: L.shelf.deep / 2 + out >= L.shelf.deep - 0.02 && L.shelf.deep / 2 + out <= L.shelf.deep - 0.005,
     order: S.map((s) => s.grade).join("") === "EDCBAS",
     sizes: S.every((s) => deep(s) === 1 && len(s) === (s.fz ? 7 : 5) && faces(s)),
     where: S[0].x0 === -8 && S[0].z1 === -28 && S[1].z0 === -38 && S[2].x0 === -7 && S[2].x1 === 0 && S[3].x1 === 7 && S[4].x1 === 8 && S[4].z0 === -38 && S[5].z1 === -28 && S[2].z0 === -39,
@@ -178,6 +185,23 @@ export default [
   out.table = into(1.8, -30, Math.PI / 2, () => gap(DF.LIB.table));
   // each walk reached its piece (the body's radius is 0.45) and none went into it
   return { pass: Object.values(out).every((g) => g > 0.3 && g < 0.6), out };`),
+  step("the way along the shelves is open", `
+  // A player walks along each wall of shelves, 0.7 m off their faces, from
+  // one end of the room to the other, past whatever stands near them (the
+  // room's braziers by the back shelves, the table by S's): no stop that
+  // nothing drawn explains, and no push off the line.
+  DF.setClass("fighter"); DF.enterHub(); DF.show("play"); G.manual = true; const p = G.player, out = {};
+  const walk = (name, x0, z0, x1, z1) => { const yaw = Math.atan2(x1 - x0, z1 - z0), ux = Math.sin(yaw), uz = Math.cos(yaw);
+    p.x = x0; p.z = z0; p.vx = p.vz = 0; p.yaw = yaw; p.state = "free"; cam.yaw = yaw; let off = 0; DF.keys[DF.BIND.fwd] = true;
+    DF.sim(6, () => { cam.yaw = yaw; off = Math.max(off, Math.abs((p.x - x0) * uz - (p.z - z0) * ux)); if ((p.x - x1) * ux + (p.z - z1) * uz >= 0) return false; });
+    DF.keys[DF.BIND.fwd] = false;
+    out[name] = { at: [+p.x.toFixed(2), +p.z.toFixed(2)], off: +off.toFixed(2), done: (p.x - x1) * ux + (p.z - z1) * uz >= -0.05 && off < 0.1 }; };
+  walk("back", -6, -37.3, 6, -37.3);
+  walk("backReturn", 6, -37.3, -6, -37.3);
+  walk("left", -6.3, -28, -6.3, -37);
+  walk("right", 6.3, -37, 6.3, -28);
+  DF.enterHub();
+  return { pass: Object.values(out).every((o) => o.done), out };`),
   step("both halls are the same shape", `
   DF.resetCleared();
   const tris = (w) => { const m = new Map(), v = w.pos; for (let i = 0; i < v.length; i += 9) { const k = Array.from(v.subarray(i, i + 9), (n) => n.toFixed(3)).join(","); m.set(k, (m.get(k) || 0) + 1); } return m; };
@@ -224,6 +248,11 @@ export default [
   DF.clearGrade("E", "fighter"); DF.enterHub(); G.manual = true; look(0, -31, -Math.PI / 2); const dl = label("D");
   c.dOpen = !!dl && !dl.classList.contains("sealed");
   DF.resetCleared();
+  // only the hall has losHigh: a world with labels and without it is read
+  // with its own los, and nothing throws
+  const lh = G.world.losHigh; let noHigh = null;
+  try { delete G.world.losHigh; look(0, -31, -Math.PI / 2); noHigh = shown(); } catch (e) { noHigh = "threw " + e.message; } finally { G.world.losHigh = lh; }
+  c.noHigh = Array.isArray(noHigh) && noHigh.length > 0;
   // a cave has none
   DF.enterCave("E", 99); G.manual = true; const p = G.player; let cave = [];
   for (const yaw of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) { look(p.x, p.z, yaw); cave = cave.concat(shown()); }
@@ -234,25 +263,27 @@ export default [
   DF.setClass("fighter"); DF.enterHub(); DF.show("play"); G.manual = true; const w = G.world, p = G.player;
   const place = (x, z, yaw, pitch) => { p.x = x; p.z = z; p.yaw = yaw; cam.yaw = yaw; cam.pitch = pitch; cam.px = x; cam.pz = z; cam.cd = cam.dist; DF.sim(0.5); for (let i = 0; i < 30; i++) DF.camUpdate(1 / 60); };
   // the camera itself, clear of the ceiling and the walls
-  const clear = () => w.ceilAt(cam.x, cam.z) - cam.y >= 0.3 && w.fieldAt(cam.x, cam.z) >= 0.3;
+  const roof = () => w.ceilAt(cam.x, cam.z) - cam.y >= 0.3, side = () => w.fieldAt(cam.x, cam.z) >= 0.3, clear = () => roof() && side();
   // the line from the player's head to the camera passes under every ceiling
   // on the way, so the view is never from the far side of a lintel
   const under = () => { const n = 400; for (let i = 0; i <= n; i++) { const t = i / n, x = p.x + (cam.x - p.x) * t, y = 1.62 + (cam.y - 1.62) * t, z = p.z + (cam.z - p.z) * t; if (y >= w.ceilAt(x, z)) return false; } return true; };
   const named = [[0, -18.5, 0], [0, -16, Math.PI], [0, -28.5, 0]], bad = [];
   for (const [x, z, yaw] of named) for (const pitch of [0.15, 0.6, 1.15]) { place(x, z, yaw, pitch); if (!clear() || !under()) bad.push([x, z, yaw, pitch]); }
   // Walking through either door, facing either way, at every pitch: never a
-  // view from beyond a lintel, and in the door's middle the camera clear as
-  // above. Off the middle, with the player pressed to a jamb and turned, the
-  // camera keeps its least distance (0.6 m) as at any wall in the hall or a
-  // cave and can stand on the jamb's corner: those are counted, not failed.
+  // view from beyond a lintel, the camera always clear of the ceiling, and in
+  // the door's middle clear of the walls too. Off the middle, with the player
+  // pressed to a jamb and turned, the camera keeps its least distance (0.6 m)
+  // as at any wall in the hall or a cave and can stand on the jamb's corner:
+  // only that, the walls' part, is counted and not failed, and the count is
+  // held to what it is (11).
   let jamb = 0;
+  const JAMB_MAX = 11;
   for (const z0 of [-17, -27]) for (let dz = -2; dz <= 2; dz += 0.25) for (const x of [0, -1.2, 1.2]) for (const yaw of [0, Math.PI, 0.5, Math.PI - 0.5]) for (const pitch of [-0.3, 0.2, 0.7, 1.15]) {
     place(x, z0 + dz, yaw, pitch);
-    const ok = clear();
-    if (!under() || (x === 0 && !ok)) bad.push([x, z0 + dz, +yaw.toFixed(2), pitch, +cam.x.toFixed(2), +cam.y.toFixed(2), +cam.z.toFixed(2)]);
-    else if (!ok) jamb++; }
+    if (!under() || !roof() || (x === 0 && !side())) bad.push([x, z0 + dz, +yaw.toFixed(2), pitch, +cam.x.toFixed(2), +cam.y.toFixed(2), +cam.z.toFixed(2)]);
+    else if (!side()) jamb++; }
   DF.enterHub();
-  return { pass: bad.length === 0, bad: bad.slice(0, 12), n: bad.length, jamb };`),
+  return { pass: bad.length === 0 && jamb <= JAMB_MAX, bad: bad.slice(0, 12), n: bad.length, jamb };`),
   step("the library's lights leave the gates theirs", `
   ${look} DF.resetCleared(); DF.clearGrade("E", "fighter"); DF.setClass("fighter"); DF.enterHub(); G.manual = true;
   const w = G.world, got = [], was = DF.R.setLights;
@@ -547,25 +578,65 @@ export default [
       t.left >= b.left && t.right <= b.right && t.top >= b.top && t.bottom <= b.bottom && lines === 1 && e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight;
     // A real tap on it opens the ledger, which is up under the finger before
     // it lifts: whatever lies there (a row, or the empty ledger's Back) takes
-    // nothing from that tap
+    // nothing from that tap, however long the finger stays down (hold, in
+    // ms, past the ledger's 350 ms guard). With then, a second, separate tap
+    // on a row picks it and one on Back closes the ledger.
     let id = 50;
-    const tapOpen = async (n, at = 0.5) => {
+    const tapAt = async (e) => { const b = e.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2, k = id++, hit = document.elementFromPoint(x, y);
+      await __touch("touchStart", [{ id: k, x, y }]); await __touch("touchEnd", [{ id: k, x, y }]); await sleep(150); await frame();
+      return !!hit && e.contains(hit); };
+    const tapOpen = async (n, at = 0.5, hold = 0, then = false) => {
       DF.runsDrop(); for (let i = 0; i < n; i++) DF.runsAdd(rec(i % 3 ? "E" : "D", CL[i % CL.length], T0 + i * 60000));
       DF.enterHub(); stand(0, -31, Math.PI); await frame();
       const L = DF.TOUCH.layout.prompt, x = L.x + L.w / 2, y = L.y + L.h * at, k = id++;
       await __touch("touchStart", [{ id: k, x, y }]); await frame(); DF.sim(1 / 60); await frame();
       const shown = up(), u = document.elementFromPoint(x, y);
+      if (hold) await sleep(hold);
       await __touch("touchEnd", [{ id: k, x, y }]); await sleep(150); await frame();
       const o = { shown, open: G.state === "ledger" && up(), quiet: quiet(), under: u && (u.closest("button") ? u.closest("button").id || u.closest("button").className : u.id || u.className) };
-      await ready(); DF.ledgerClose(); await frame();
+      if (then) {
+        await ready();
+        if (n) { const r = rows()[1], i = +r.dataset.i; o.rowHit = await tapAt(r); o.pick = G.state === "ledger" && DF.LG.sel === DF.runsAll()[i] && DF.LG.one === true; }
+        o.backHit = await tapAt($("btnLedgerBack")); o.closed = G.state === "play" && !up();
+        if (G.state === "ledger") { await ready(); DF.ledgerClose(); await frame(); }
+      } else { await ready(); DF.ledgerClose(); await frame(); }
       return o;
     };
     // in its middle with a list, in its middle and high in it (where, on the
-    // smallest phone, the empty ledger's Back lies) with none
+    // smallest phone, the empty ledger's Back lies) with none; then held
+    // 420 ms high in it, with none and with a list, and the taps after
     out.rows = await tapOpen(12); out.none = await tapOpen(0); out.high = await tapOpen(0, 0.2);
+    out.slowNone = await tapOpen(0, 0.2, 420, true); out.slowRows = await tapOpen(12, 0.2, 420, true);
     c.tapRows = out.rows.shown && out.rows.open && out.rows.quiet;
     c.tapNone = out.none.shown && out.none.open && out.none.quiet && out.high.shown && out.high.open && out.high.quiet;
-  } else c.touch = "a desktop page";
+    c.slowNone = out.slowNone.shown && out.slowNone.open && out.slowNone.quiet && out.slowNone.backHit && out.slowNone.closed;
+    c.slowRows = out.slowRows.shown && out.slowRows.open && out.slowRows.quiet && out.slowRows.rowHit && out.slowRows.pick && out.slowRows.backHit && out.slowRows.closed;
+  } else {
+    c.touch = "a desktop page";
+    // A mouse opens it only with Interact bound to a button. Bound to the
+    // left one, a press held across the opening (on the canvas, where a row
+    // will lie) and let go 420 ms later, past the guard, over that row takes
+    // nothing; a normal click there after picks it, and one on Back closes.
+    const bound = DF.BIND.interact;
+    try {
+      DF.runsDrop(); for (let i = 0; i < 12; i++) DF.runsAdd(rec(i % 3 ? "E" : "D", CL[i % CL.length], T0 + i * 60000));
+      DF.enterHub(); stand(0, -31, Math.PI); DF.ledgerOpen(); await frame();
+      await ready(); const rb = rows()[3].getBoundingClientRect(), x = rb.left + rb.width / 2, y = rb.top + rb.height / 2, i3 = +rows()[3].dataset.i;
+      out.rowAt = [Math.round(x), Math.round(y), G.state, up()];
+      DF.ledgerClose(); await frame();
+      DF.BIND.interact = "Mouse0"; stand(0, -31, Math.PI); await frame();
+      const m = { onCanvas: document.elementFromPoint(x, y) === cv };
+      await __mouseDown(x, y); DF.sim(1 / 60); await frame();
+      m.shown = G.state === "ledger" && up(); m.over = !!document.elementFromPoint(x, y).closest(".lg-row");
+      await sleep(420); await __mouseUp(x, y); await sleep(50); await frame();
+      m.quiet = G.state === "ledger" && up() && quiet();
+      await __click(x, y); await frame(); m.pick = G.state === "ledger" && DF.LG.sel === DF.runsAll()[i3];
+      const bb = $("btnLedgerBack").getBoundingClientRect(); await __click(bb.left + bb.width / 2, bb.top + bb.height / 2); await frame();
+      m.closed = G.state === "play" && !up();
+      out.mouse = m;
+      c.mouse = Object.values(m).every(Boolean);
+    } finally { DF.BIND.interact = bound; DF.keys.Mouse0 = false; if (G.state === "ledger") { await ready(); DF.ledgerClose(); } }
+  }
   DF.runsDrop(); DF.enterHub(); G.manual = true;
   return { pass: Object.values(c).every((v) => v === true || v === "a desktop page"), c, out };`),
   lstep("both players can read their own", `

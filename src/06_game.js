@@ -2125,7 +2125,9 @@ function enterHub(fromGrade = null, coop = false) {
   // uploaded after resetRun so the run just left (recorded there) has its
   // book now. The books are not put in G.world: its pos stays genHub's, the
   // same on the co-op host and both pages (coopWorldSum). The host has no
-  // store, so it uploads the hall alone (to nothing).
+  // store, so it uploads the hall alone (to nothing). The hall has no pieces
+  // (w.pieces is null) and is drawn whole: were it ever cut into pieces, the
+  // books appended past the pieces' triangles would not be drawn.
   {
     const w = G.world,
       b = hubBooks(runsAll()),

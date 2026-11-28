@@ -336,9 +336,10 @@ const HUD = (() => {
     const p = G.player,
       w = G.world;
     if (Math.hypot(l.x - p.x, l.z - p.z) >= l.range) return false;
-    const c = R.cam;
-    if (!w.losHigh(p.x, p.z, l.x, l.z) || !w.losHigh(c.x, c.z, l.x, l.z))
-      return false;
+    // only the hall has losHigh; any other world with labels uses its los
+    const c = R.cam,
+      sees = w.losHigh || w.los;
+    if (!sees(p.x, p.z, l.x, l.z) || !sees(c.x, c.z, l.x, l.z)) return false;
     const k = Math.ceil(Math.hypot(l.x - c.x, l.y - c.y, l.z - c.z) / 0.25);
     for (let j = 1; j < k; j++) {
       const t = j / k;

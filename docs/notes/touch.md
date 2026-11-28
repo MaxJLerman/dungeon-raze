@@ -95,10 +95,14 @@
   text or the box's width changes and only while it can be measured (it
   is not under the ledger, where the HUD is hidden). On the smallest phone
   `Read the ledger` is 16 px; `Inspect` keeps 20 px. The tap opens the
-  ledger with that finger still down, so whatever lies under the prompt's
-  place (the list, or high in the box the empty ledger's Back on the
-  smallest phone) could take the tap: the ledger's guard (`score.md`)
-  keeps it from doing so (t35).
+  ledger with that finger still down, and the browser sends the tap's
+  click when the finger lifts, to whatever is under it then: the list, or
+  high in the box the empty ledger's Back on the smallest phone. Time
+  alone cannot stop it, since the finger may stay down past the ledger's
+  350 ms guard, so the ledger also has a press gate (`score.md`): a click
+  from a pointer is taken only when its press began on the ledger, and
+  this one began on the prompt. A second tap is a press of its own and
+  works as any (t35's slow taps).
 - Settings are `OPT.tsize` (0.8 to 1.2), `OPT.topac` (0.2 to 1) and
   `OPT.tnotch`, saved under `o` in `dungeon-raze.v2` and set in the Controls
   menu. Menu text that differs by input uses `.kbonly` and `.touchonly`, or
@@ -192,8 +196,12 @@
   the lectern: `node tests/touch-all.mjs tests/t35.mjs hub`. Its "it works
   on a controller and a phone" step checks under touch that the lectern's
   prompt reads `TAP Read the ledger` in one line inside `L.prompt`, and
-  that a real tap on it opens the ledger with nothing picked; look at
-  `shots/iphone-se-t35-lectern.png`.
+  that a real tap on it opens the ledger with nothing picked: quick, in
+  the box's middle and high in it, and held 420 ms high in it with no
+  records (the ledger stays open) and with 12 (nothing picked, pinned or
+  filtered, no flip to the run), each of the slow ones followed by a
+  separate tap on a row, which picks it, and one on Back, which closes
+  it; look at `shots/iphone-se-t35-lectern.png`.
 - Run `tests/t15.mjs` on every device to look at the controls over the hall
   and over a fight. Open `shots/<device>-touch-hall.png` and
   `shots/<device>-touch-fight.png` and check them by eye.
@@ -208,10 +216,13 @@
 - A swipe to switch lock target picks the next target without regard to the
   direction of the swipe.
 - The tap that opens the ledger from the lectern's prompt: in Chromium's
-  emulation, with the ledger's guard taken out, its click closed the empty
-  ledger through the Back under the finger but picked no row under it (the
-  touch layer holds the pointer it took). How Safari and a real phone send
-  that click is not known; the guard covers both.
+  emulation on the smallest phone, before the press gate, a tap held 420
+  ms high in the prompt's box (past the 350 ms guard) sent its click to
+  what lay under the finger: with no records it closed the ledger through
+  its Back, and with 12 it picked the row there and flipped the phone to
+  the run (t35's slow taps, seen failing then). How Safari and a real
+  phone send that click is not known; the press gate drops any pointer's
+  click whose press did not begin on the ledger, whatever its timing.
 - `tests/t14.mjs` fails two steps on every device (`node tests/touch-all.mjs
   tests/t14.mjs`, 12 of 12): "controls screen shows touch settings" (keys
   `label` and `note` false: the notch label and note text it expects) and

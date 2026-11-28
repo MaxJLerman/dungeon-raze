@@ -420,6 +420,23 @@ Interact at it calls `ledgerOpen()` (`zones.md`, **The lectern**).
   (Back, Esc, a pad's B, the touch Back gesture) both ask it; Esc is
   guarded as the question's is. `ledgerPick`, `ledgerPin` and
   `ledgerFilter` are not, so a test may call them at once.
+- **The press gate.** Time alone does not cover a press held down: at the
+  lectern the ledger opens on the finger's touch, and the browser sends
+  the tap's click when the finger lifts, to whatever is under it then,
+  however long it was held (420 ms, past the guard, closed the empty
+  ledger or picked a row on the smallest phone; `touch.md`). So a capture
+  `pointerdown` listener on `#scr-ledger` sets `ledgerPressed`, which a
+  fresh `ledgerRender` clears, and a capture `click` listener on it stops
+  (`stopPropagation` and `preventDefault`) any click with `detail > 0`
+  while it is clear: a pointer's click is taken only when its press began
+  on the ledger. Being in capture on the screen, it comes before the rows,
+  the chips, the pin, `Runs` and Back alike. Enter on a focused button, a
+  pad's A and `.click()` have `detail` 0, so they pass it and meet the
+  timed guard alone, as before. A mouse opens the ledger only with
+  Interact bound to a button: bound to the left one, a press on the
+  canvas held across the opening and let go over a row gives a click on
+  an element above both, not on the ledger, so it took nothing even
+  before the gate (t35 checks it, and that a click after picks the row).
 - **It never writes on a record.** `runsAll()` hands out the store's own
   objects, and anything added to one would be saved; the selection, the pin
   and the filter live in `LG`, which holds references to them.
@@ -599,7 +616,8 @@ Interact at it calls `ledgerOpen()` (`zones.md`, **The lectern**).
   presses under 350 ms apart past 350 ms from the opening still nothing,
   then the same click picking the row, and `DF.ledgerClose` guarded too;
   the desktop page has `__click` and `__key`, a real click and key press,
-  from `test.mjs`); the HUD
+  from `test.mjs`, and `__mouseDown` and `__mouseUp`, which t35 holds the
+  left button with); the HUD
   hidden and the game standing still; a controller walking 60 rows; a world
   swap closing it, and `G.state = "ledger"` opening it. Before them, gate D
   end to end: a sewer run, 2 s in the crocodile's cavern, the kill, out by

@@ -17,7 +17,15 @@ const LG = { sel: null, pin: null, filter: "ALL", one: false };
 // or Back under the finger) or an attack click as it opens must not land on
 // it. ledgerGuard() is true inside the guard, and a press there starts it
 // again, so a run of presses never lands.
-let ledgerAt = 0;
+// Time alone is not enough for a press held down: at the lectern the ledger
+// opens on the finger's touch, and its click comes when the finger lifts,
+// on whatever is under it then, however long it was held. So a pointer's
+// click (detail > 0) is taken only when its press began on the ledger:
+// ledgerPressed is cleared as it opens and set by a pointerdown on it.
+// Enter on a focused button, a pad's A and .click() have detail 0 and go
+// to the timed guard alone.
+let ledgerAt = 0,
+  ledgerPressed = false;
 function ledgerGuard() {
   const now = performance.now();
   if (now - ledgerAt >= ENTER_GUARD) return false;
@@ -32,6 +40,7 @@ function ledgerRender(fresh) {
     newest = all[all.length - 1] || null;
   if (fresh) {
     ledgerAt = performance.now();
+    ledgerPressed = false;
     LG.sel = newest;
     LG.pin = null;
     LG.filter = "ALL";
@@ -290,6 +299,26 @@ function ledgerClose(lock) {
   if (G.state !== "ledger" || ledgerGuard()) return;
   play(lock);
 }
+// The press gate (ledgerPressed, above), in capture on the screen so that it
+// comes before every control on it: the rows, the chips, the pin, Runs and
+// Back. A click that was not pressed here goes no further.
+$("scr-ledger").addEventListener(
+  "pointerdown",
+  () => {
+    ledgerPressed = true;
+  },
+  true,
+);
+$("scr-ledger").addEventListener(
+  "click",
+  (e) => {
+    if (e.detail > 0 && !ledgerPressed) {
+      e.stopPropagation();
+      e.preventDefault();
+    }
+  },
+  true,
+);
 // The rows, chips and buttons, by a click, a tap, Enter on the focused one or
 // a pad's A (which clicks it); nothing inside the guard. Back is a [data-back]
 // button, which goes to ledgerClose.

@@ -122,7 +122,7 @@
   which runs a metre into each room, z from -16 to -28, so it joins them;
   the room's), less the frames, pillars, braziers, the door's two posts,
   the six sets of shelves, the lectern (a circle of `LIB.lectern.r` 0.5 at
-  (0, -33)) and the table with its bench (`LIB.table`, x 4 to 6, z -31 to
+  (0, -33)) and the table with its bench (`LIB.table`, x 3 to 5, z -31 to
   -29), all through `sdBox`, the rounded box the frames use. A set of
   shelves is solid from its face a metre back into the wall, as a frame is,
   so the field is below 0 through it. The field in the door's middle is 1
@@ -144,10 +144,19 @@
   surround: two posts 0.35 wide standing 0.2 out from the wall, in the
   field, and a lintel from 4 to 4.35 whose underside is drawn (`box(...,
   under)`). The room: six sets of timber shelves, two standing braziers at
-  (±3, -36), the corridor's brazier at (1.4, -22) (it stands 0.6 from the
+  (±3, -35), the corridor's brazier at (1.4, -22) (it stands 0.6 from the
   corridor's middle, so the field there is 0.6), a rug (floor quads at y
   0.02, x -2 to 2, z -35 to -31, a border and a field side by side), the
   lectern and a table with a bench.
+- **Nothing closes a gap that shows open.** The field is sampled once a
+  metre and read between samples, so a gap narrower than two metres
+  between two solid things reads as closed wherever both of its samples
+  touch them, however wide it is drawn. The room's braziers stand 3 m in
+  front of the back shelves (at z -36, 2 m out, the field 1 m behind
+  them was 0.2 and a player walking along the shelves stopped dead at x
+  -3.67, though the drawn gap was 1.3 m), and the table stands 2 m clear
+  of S's shelves (at x 4 to 6 the 1 m behind it was closed). t35 walks
+  along every wall of shelves, end to end, 0.7 m off their faces.
 - **The shelves.** `hubShelves()` lists six `{ grade, x0, x1, z0, z1, fx,
   fz }`, in `GRADE_IDS` order: the footprint (x0 < x1, z0 < z1), 1 m deep,
   and the unit direction the face looks. Walking in (facing -Z, left at
@@ -245,8 +254,10 @@
 - **Labels.** `world.labels` lists `{ x, y, z, text, range, grade }`:
   `Library` over the door on the hall's side at (0, 4.5, -16.8), range 16,
   `grade: null`, then each set's letter (`E` to `S`, in `hubShelves` order)
-  over its set at `LIB.letterY` 3.85, `LIB.letterOut` 0.3 out from its face,
-  range 14, `grade` the gate's. The HUD draws them after the gates' names,
+  over its set at `LIB.letterY` 3.85, `LIB.letterOut` -0.01 out from its
+  face (the dark board it is drawn over stands 0.02 behind the face, so the
+  point is on that board: 0.3 out, the letters seen from the lectern sat on
+  their boards' edges, and on the phone A was off its board), range 14, `grade` the gate's. The HUD draws them after the gates' names,
   in slots of their own (six for the gates, seven more), and shows one
   when the player is within `range`, no wall stands between the floor
   beneath it and either the player or the eye (`losHigh`), and the line
@@ -473,17 +484,24 @@
   in `hub` mode: `node build.mjs && SCRIPT=$PWD/tests/t35.mjs node test.mjs
   hub`. It checks the grid, `LIB`, the field (open in the corridor and the
   room, solid in the walls, the shelves, the lectern and the table),
-  `ceilAt`, the ten lights and seven halos, `lectern`, the seven labels,
-  the order and place of the shelves, and that the spawn, dummy, plaques
+  `ceilAt`, the ten lights and seven halos, `lectern`, the seven labels
+  (each letter's point on its dark board's face, read from `LIB`), the
+  order and place of the shelves, and that the spawn, dummy, plaques
   and portals are as before; the corridor walked by the Tanker in 1.9 to
   2.4 s; a route from the spawn to the lectern walked to its end; walking
-  into each set, the lectern and the table stopping short; the solo and
+  into each set, the lectern and the table stopping short; walking along
+  each wall of shelves 0.7 m off its face, both ways along the back, end
+  to end past the braziers and the table with no stop and no push off
+  the line; the solo and
   co-op halls the same mesh but for an open D's frame; the labels (the door
   from the arrival point and no letter anywhere in the hall, every letter
   and never the door in the room, the door not from the corridor, the
   letters behind the corridor's walls hidden from the room's door, sealed
-  and open letters, D's opening with it, none in a cave); the camera under
-  the lintels through both doors at every pitch; and the lights chosen at
+  and open letters, D's opening with it, a world with labels and no
+  `losHigh` read with its `los`, none in a cave); the camera under the
+  lintels through both doors at every pitch, always 0.3 m under the
+  ceiling, with at most 11 views off the door's middle let stand closer
+  than 0.3 m to a jamb; and the lights chosen at
   the arrival point with D open (every one of the hall's) and in the room
   and the corridor (their own). Then the books: a record a book on its
   gate's set, above a board and below the next, between the uprights and
@@ -525,7 +543,11 @@
   real tap on it opening the ledger with nothing picked, pinned or
   filtered, with rows under the finger and with the empty ledger (in the
   box's middle, and high in it, over the empty ledger's Back on the
-  smallest phone); for two (`DF.coopSolo`, skipped in a release build)
+  smallest phone), and held 420 ms high in it, past the guard, with none
+  and with 12, then a separate tap on a row picking it and one on Back
+  closing it (`touch.md`); on the desktop page, Interact bound to the left
+  button, a press held across the opening and let go over a row taking
+  nothing, and a click after picking it; for two (`DF.coopSolo`, skipped in a release build)
   the ledger opened in the co-op hall with the other player there, the
   world running on under it in real frames, and the party's trip through
   the gate closing it at the swap, before any frame, the page in play in
@@ -595,7 +617,9 @@
 - In the library's doors, a player pressed to a jamb and turned away from
   the door has the camera at its least distance (0.6 m), as at any wall,
   and it can stand on the jamb's corner (t35 counts 11 such views in its
-  sweep and passes them). It never looks from beyond a lintel.
+  sweep, off the door's middle, and fails at a 12th). Only the walls' part
+  is let pass there: the camera stays 0.3 m under the ceiling in every
+  view, and it never looks from beyond a lintel.
 - With E cleared (D open) and the player within about 5 m of the library's
   door facing the gates, the corridor's brazier ranks ahead of E's gate
   light and takes its place among the eight (`rendering.md`); from the
@@ -607,12 +631,15 @@
   body's radius), so its edge is 0.36 m from the lectern's middle, just
   clear of the stone foot (0.34 m out) and the top (0.3 m). The shelves and
   the table stand on whole metres and stop it at 0.45.
-- The table (x 4 to 6, z -31 to -29) stands a metre in front of S's set
-  and covers the door end of its right bay (as the reader facing it
-  reads, z -30.45 to -29): from the room the lowest board there (0.12)
-  is behind the table top and the bench, and only the tops of its books
-  show. Books reach that board only after about 53 records of S, since
-  it is the last filled (`t35-books-s` holds a dozen, all at eye level).
+- The table (x 3 to 5, z -31 to -29) stands 2 m in front of S's set,
+  before the door end of its right bay (as the reader facing it reads, z
+  -30.45 to -29). Until the review's fix wave it stood a metre out (x 4 to
+  6), where the lowest board there (0.12) was behind the table top and
+  the bench and only the tops of its books showed. Now, with S full and
+  seen from (-1, -29.5), the books on that board show over the table top,
+  the nearer ones partly behind it (one view, not a committed shot).
+  Books reach that board only after about 53 records of S, since it is
+  the last filled (`t35-books-s` holds a dozen, all at eye level).
 - A book keeps its place while the records before it on its set stay.
   Once the store holds more than it keeps (`RUNS_KEEP`, `score.md`) the
   oldest record that is not a best is dropped, and every later book on
