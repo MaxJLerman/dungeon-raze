@@ -66,8 +66,10 @@ const HUD = (() => {
         tier: -1,
       });
     }
+    // a slot for each gate's name, then for the hall's own labels: the
+    // library's door and a letter for each gate's shelves
     const ph = $("plabels");
-    for (let i = 0; i < GRADE_IDS.length; i++) {
+    for (let i = 0; i < GRADE_IDS.length * 2 + 1; i++) {
       const d = document.createElement("div");
       d.className = "pl";
       ph.appendChild(d);
@@ -243,33 +245,46 @@ const HUD = (() => {
       mapT = 0.1;
       drawMap();
     }
-    // a name above each portal frame that is near and in view
-    const ps = hub ? G.world.portals : [];
+    // a name above each portal frame that is near and in view, then the
+    // world's own labels (the library's door and shelves) that are near and
+    // in sight
+    const ps = hub ? G.world.portals : [],
+      ls = G.world.labels || [],
+      ng = GRADE_IDS.length;
     for (let i = 0; i < plabels.length; i++) {
-      const q = ps[i],
-        b = plabels[i];
-      let s = null;
-      if (q && Math.hypot(q.x - p.x, q.z - p.z) < 16) {
-        s = R.toScreen(q.x, 4.3, q.z);
-        // toScreen only rejects points behind the camera
-        if (
-          s &&
-          (s[0] < 0 ||
-            s[1] < 0 ||
-            s[0] > canvas.clientWidth ||
-            s[1] > canvas.clientHeight)
-        )
-          s = null;
+      const b = plabels[i];
+      let s = null,
+        text = "",
+        sealed = false,
+        letter = false;
+      if (i < ng) {
+        const q = ps[i];
+        if (q && Math.hypot(q.x - p.x, q.z - p.z) < 16) {
+          s = onScreen(q.x, 4.3, q.z);
+          text = GRADES[q.grade].name + (q.open ? "" : " · Sealed");
+          sealed = !q.open;
+        }
+      } else {
+        const l = ls[i - ng];
+        if (l && labelSeen(l)) {
+          s = onScreen(l.x, l.y, l.z);
+          text = l.text;
+          // a shelf's letter is lit while its gate is open
+          letter = !!l.grade;
+          const q = letter && ps.find((o) => o.grade === l.grade);
+          sealed = letter && !(q && q.open);
+        }
       }
       if (!s) {
         b.d.style.display = "none";
         continue;
       }
-      const text = GRADES[q.grade].name + (q.open ? "" : " · Sealed");
-      if (b.text !== text) {
+      if (b.text !== text || b.sealed !== sealed) {
         b.text = text;
+        b.sealed = sealed;
         b.d.textContent = text;
-        b.d.classList.toggle("sealed", !q.open);
+        b.d.classList.toggle("sealed", sealed);
+        b.d.classList.toggle("letter", letter);
       }
       b.d.style.display = "block";
       b.d.style.transform =
@@ -277,8 +292,47 @@ const HUD = (() => {
         s[0].toFixed(1) +
         "px," +
         s[1].toFixed(1) +
-        "px) translate(-50%,-100%)";
+        "px) translate(-50%," +
+        (letter ? "-50%" : "-100%") +
+        ")";
     }
+  }
+  // A point's place on the screen, or null off it (toScreen only rejects
+  // points behind the camera).
+  function onScreen(x, y, z) {
+    const s = R.toScreen(x, y, z);
+    if (
+      !s ||
+      s[0] < 0 ||
+      s[1] < 0 ||
+      s[0] > canvas.clientWidth ||
+      s[1] > canvas.clientHeight
+    )
+      return null;
+    return s;
+  }
+  // A world label is seen when the player is within its range, and no wall
+  // stands between it and the point on the floor beneath it, from the player
+  // or from the eye (losHigh: the table, lectern and braziers stand lower
+  // than any label; the eye may be in the corridor while the player is in
+  // the room), and the line from the eye to it passes under every ceiling on
+  // the way: the door's name hangs on the hall's side of the wall over the
+  // door, and from the corridor or the room that wall is in the way though
+  // the floor is open.
+  function labelSeen(l) {
+    const p = G.player,
+      w = G.world;
+    if (Math.hypot(l.x - p.x, l.z - p.z) >= l.range) return false;
+    const c = R.cam;
+    if (!w.losHigh(p.x, p.z, l.x, l.z) || !w.losHigh(c.x, c.z, l.x, l.z))
+      return false;
+    const k = Math.ceil(Math.hypot(l.x - c.x, l.y - c.y, l.z - c.z) / 0.25);
+    for (let j = 1; j < k; j++) {
+      const t = j / k;
+      if (lerp(c.y, l.y, t) >= w.ceilAt(lerp(c.x, l.x, t), lerp(c.z, l.z, t)))
+        return false;
+    }
+    return true;
   }
   // The score and combo block, in a dungeon only. The score counts up to its
   // value; the combo shows while it has a hit, in its tier's colour. A new fx

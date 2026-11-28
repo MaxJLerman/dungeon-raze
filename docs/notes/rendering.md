@@ -7,7 +7,19 @@
   winding irrelevant.
 - Up to eight point lights per frame, chosen in `buildLights()` in
   `07_render.js`: the player's lamp first, then shrines, gate, flashes, the
-  boss (not while it is hidden), then the nearest crystals.
+  boss (not while it is hidden), then the world's lights nearest a point
+  7 m ahead of the player along the camera's yaw (crystals, the sewer's
+  lamps, the hall's braziers and gates). **In the hall** (`w.hub`) a light
+  is ranked by how far its reach falls short of that point (distance less
+  radius), not by distance: the library's lights reach 8 to 10 m and the
+  gates' 15, and by distance the corridor's brazier would crowd E's gate
+  light out at the arrival point once D is open (four braziers, two gates
+  and the wash make seven, all the slots there are). Ranked by reach, every
+  one of the hall's lights is drawn from the arrival point and north of it,
+  as before the library, and the library's own in the library
+  (t35 checks both). Every other world ranks by distance as before, so
+  its pictures do not change. `DF.buildLights` runs it for a test, which
+  can wrap `DF.R.setLights` to see the list.
 - `uToon` switches characters to three-step lighting. The world uses smooth
   wrapped lighting.
 - Effects go through `R.sprite`, `R.ribbon`, `R.ring` and `R.blob`. They are

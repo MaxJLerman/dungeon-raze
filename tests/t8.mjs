@@ -56,7 +56,7 @@ export default [
     reach: P.every((q) => f(q) >= 0.5) && front.every((q) => f(q) >= 2),
     sight: front.every((q) => w.los(w.spawn.x, w.spawn.z, q.x, q.z)),
     ceil: w.ceilAt(0, 0) === 7,
-    lights: w.lights.length === 6,
+    lights: w.lights.length === 10,
     names: DF.GRADES.E.name === "E-rank gate" && DF.GRADES.S.name === "S-rank gate",
   };
   return { pass: Object.values(c).every(Boolean), c };`),
@@ -405,7 +405,7 @@ export default [
     if (Math.abs(v[i + 2] - 16.5) < 0.01 && v[i + 1] > 3 && v[i + 1] < 4.1) north = true;
   }
   const f = DF.portalFront(w.portals[0], 3.5);
-  return { pass: frame && !north && w.fieldAt(14.45, 0) < 0.1 && w.fieldAt(0, 16.4) > 0.5 && Math.abs(f.x - 10.5) < 0.01 && w.lights.length === 6, frame, north };`),
+  return { pass: frame && !north && w.fieldAt(14.45, 0) < 0.1 && w.fieldAt(0, 16.4) > 0.5 && Math.abs(f.x - 10.5) < 0.01 && w.lights.length === 10, frame, north };`),
   step("zone air is not shared", `
   DF.enterHub(); const a = DF.R.env.amb[0]; DF.R.env.amb[0] = 9; DF.enterHub(); const hub = DF.R.env.amb[0];
   DF.enterCave("E", 99); const c = DF.R.env.fogD; DF.R.env.fog[0] = 9; DF.enterCave("E", 99); const cave = DF.R.env.fog[0]; DF.enterHub();

@@ -19,8 +19,10 @@
   setting `G.run.gate` and `G.run.coop` after `resetRun` (`score.md`). It is
   what the cave and sewer tests call.
 - `genHub()` returns every field `genWorld` returns, with empty arrays where a
-  field has no meaning, plus `hub: true`, `portals` and `dummySpot`. Keep it
-  that way: code that reads `G.world` has no checks for the hall.
+  field has no meaning, plus `hub: true`, `portals`, `dummySpot`, and the
+  library's `lectern`, `labels` and `losHigh` (below). Keep it
+  that way: code that reads `G.world` has no checks for the hall. No other
+  world has `labels`: readers use `G.world.labels || []`.
   `genHub(true)` is the co-op hall, built from `hubPortals(true)`; a test may
   pass a list of portals in place of the flag.
 - The hall and the cave share `fieldFns` and `meshSink` in `03_world.js`, so
@@ -96,6 +98,99 @@
   and `plaqueAt()` the plaque the player is near and facing, or `null`. The
   glow is drawn as sprites each frame, because the hall mesh is built once
   and the glow brightens on unlock.
+- **The hall's extent.** The hall itself is x from -15 to 15 and z from -17
+  to 17, ceiling `TOP` 7. Its grid is `minX` -18, `minZ` -42, `W` 36, `H`
+  62: the hall and, south of it, the library. Its lists: six pillars, seven
+  braziers (the hall's four, at x ±12 and z -5 and 3, then the library's
+  three), and with only E open ten lights: the seven braziers' (radius 17
+  in the hall, 8 in the corridor, 10 in the room), one per open gate, the
+  cool wash over the gates and the lectern's. A brazier's `lr` is its
+  light's radius. Seven halos, one per brazier: in the hall a halo is drawn
+  as a brazier's flame, so nothing else gets one.
+- **The library** (`LIB`, `hubShelves` in `03b_hub.js`) is behind the
+  arrival point: a door in the middle of the south wall, a corridor and a
+  room, part of both halls (solo and co-op build the same mesh). `LIB` holds
+  its numbers: the door and the corridor are `door` 2 either side of x = 0,
+  the corridor runs from the hall's wall (`hall`, z = -17) to the room
+  (`room`, z = -27), 10 m, about two seconds at the slowest walk (the
+  Tanker's 4.8); the room is x from -8 to 8 (`side`) and z from -27 to -39
+  (`back`); the corridor's ceiling and both doors' tops are `doorTop` 4, the
+  room's ceiling `ceil` 4.6. Walls stand on whole metres. The field is the
+  greatest of three boxes' inside distances (the hall's; the corridor's,
+  which runs a metre into each room, z from -16 to -28, so it joins them;
+  the room's), less the frames, pillars, braziers, the door's two posts,
+  the six sets of shelves, the lectern (a circle of `LIB.lectern.r` 0.5 at
+  (0, -33)) and the table with its bench (`LIB.table`, x 4 to 6, z -31 to
+  -29), all through `sdBox`, the rounded box the frames use. A set of
+  shelves is solid from its face a metre back into the wall, as a frame is,
+  so the field is below 0 through it. The field in the door's middle is 1
+  (the corridor's box ends a metre into the hall), enough for every body.
+- **Ceilings.** `ceilAt(x, z)` is 7 for z > -17, 4 for -27 < z <= -17 and
+  4.6 for z <= -27, and the drawn ceilings match it: the corridor's starts
+  at the hall's wall (z = -17), not where the hall's floor slabs end (z =
+  -18), or the first metre of the doorway would have no ceiling under the
+  hall's. The corridor's and the room's floors start at z = -18. The camera
+  keeps clear of every ceiling through `ceilAt` (`camUpdate`): a step from a
+  high ceiling to a low one stops it on the high side, and the line from
+  the player's head to it never passes over a lintel (t35).
+- **The mesh.** `wallRun(ax, az, bx, bz, top, bot)` cuts the hall's four
+  bands to `bot` and `top`, so the corridor's walls stop at 4 and the
+  room's at 4.6 (the trim band cut short under its ceiling), and the wall
+  over a door is a run from the door's top up (the hall's from 4 to 7, the
+  room's from 4 to 4.6). The hall's south wall is two runs either side of
+  the door and that one over it. On the hall's side the door has a stone
+  surround: two posts 0.35 wide standing 0.2 out from the wall, in the
+  field, and a lintel from 4 to 4.35 whose underside is drawn (`box(...,
+  under)`). The room: six sets of timber shelves, two standing braziers at
+  (±3, -36), the corridor's brazier at (1.4, -22) (it stands 0.6 from the
+  corridor's middle, so the field there is 0.6), a rug (floor quads at y
+  0.02, x -2 to 2, z -35 to -31, a border and a field side by side), the
+  lectern and a table with a bench.
+- **The shelves.** `hubShelves()` lists six `{ grade, x0, x1, z0, z1, fx,
+  fz }`, in `GRADE_IDS` order: the footprint (x0 < x1, z0 < z1), 1 m deep,
+  and the unit direction the face looks. Walking in (facing -Z, left at
+  -X): E then D on the left wall (x -8 to -7; z -33 to -28, then -38 to
+  -33), C then B on the back wall (z -39 to -38; x -7 to 0, then 0 to 7), A
+  then S on the right wall (x 7 to 8; z -38 to -33, then -33 to -28). Side
+  sets are 5 m long, back sets 7 m. `LIB.shelf` holds a set's make, for the
+  books that stand on it: `deep` 1, `high` 3.4 (the uprights' top), an
+  upright `post` 0.1 thick at each end and one in the middle (so a set of
+  length L has two bays, each (L - 3 post) / 2 wide, between u = post and
+  L/2 - post/2 and between L/2 + post/2 and L - post, u measured along the
+  set from its x0 or z0 end), a back `back` 0.05 thick against the wall,
+  and five boards whose top faces are at `boards` 0.12, 0.95, 1.75, 2.55 and
+  3.32, each `board` 0.05 thick, running from the back to 0.02 short of the
+  face. A dark board in a timber frame stands on the top at the front, its
+  middle at `LIB.letterY` 3.85.
+- **The lectern.** `world.lectern` is `{ x: 0, z: -33, yaw: 0 }`: it faces
+  the door. A stone foot, a timber post, a top sloped toward the door (1.3
+  at its back edge, 1.06 at its front) and the ledger's two pages on it
+  with glow 1. A warm light hangs over it (`{ x: 0, y: 2.2, z: -33, i: 1.8,
+  r: 9 }`, amber, no halo). It is not a plaque: `plaques` stays the three.
+- **Labels.** `world.labels` lists `{ x, y, z, text, range, grade }`:
+  `Library` over the door on the hall's side at (0, 4.5, -16.8), range 16,
+  `grade: null`, then each set's letter (`E` to `S`, in `hubShelves` order)
+  over its set at `LIB.letterY` 3.85, `LIB.letterOut` 0.3 out from its face,
+  range 14, `grade` the gate's. The HUD draws them after the gates' names,
+  in slots of their own (six for the gates, seven more), and shows one
+  when the player is within `range`, no wall stands between the floor
+  beneath it and either the player or the eye (`losHigh`), and the line
+  from the eye to it passes under every ceiling on the way (`labelSeen` in
+  `08_hud.js`). The last keeps `Library` from showing from the corridor or
+  the room: their floor is open to it along x = 0, but the wall over the
+  door is in the way. The eye's sight keeps a letter from showing through
+  the corridor's walls when the player has stepped into the room and the
+  camera is still in the corridor. A letter takes the sealed style (grey,
+  `.pl.letter.sealed`) when its gate's portal in this world is not open,
+  and is cyan otherwise, drawn in the display face at 26 px over its board
+  (`.pl.letter`, centred on its point, where a gate's name sits above its
+  own).
+- **`losHigh(ax, az, bx, bz)`** is the hall's line of sight at a label's
+  height: `los` over a second field, `Fs`, that holds only the walls, the
+  frames and the pillars. The table stands between the room's middle and
+  S's letter, and the room's braziers between it and C's and B's, and none
+  of them reaches a label; `w.los` over the walkable field counts them. Only
+  the hall has it, and only the labels' check calls it.
 
 ## Game state and time (`06_game.js`, `09_main.js`)
 
@@ -296,6 +391,26 @@
   which enters a cave after playing solo. Both modes press Play solo on the
   main menu and then Enter the hall on the class screen; `title` stays on
   the main menu.
+- Run `tests/t35.mjs` after any change to the hall's shape or the library,
+  in `hub` mode: `node build.mjs && SCRIPT=$PWD/tests/t35.mjs node test.mjs
+  hub`. It checks the grid, `LIB`, the field (open in the corridor and the
+  room, solid in the walls, the shelves, the lectern and the table),
+  `ceilAt`, the ten lights and seven halos, `lectern`, the seven labels,
+  the order and place of the shelves, and that the spawn, dummy, plaques
+  and portals are as before; the corridor walked by the Tanker in 1.9 to
+  2.4 s; a route from the spawn to the lectern walked to its end; walking
+  into each set, the lectern and the table stopping short; the solo and
+  co-op halls the same mesh but for an open D's frame; the labels (the door
+  from the arrival point and no letter anywhere in the hall, every letter
+  and never the door in the room, the door not from the corridor, the
+  letters behind the corridor's walls hidden from the room's door, sealed
+  and open letters, D's opening with it, none in a cave); the camera under
+  the lintels through both doors at every pitch; and the lights chosen at
+  the arrival point with D open (every one of the hall's) and in the room
+  and the corridor (their own). Run `tests/t9.mjs` on the desktop page and
+  as `DEVICE=iphone-se` and look at `hub_library_door`, `hub_corridor`,
+  `hub_library` and `hub_lectern`, and at `hub_start` beside a copy from
+  before a change to the hall's lights.
 - Run `tests/t30.mjs` after any change to the main menu, the class screen's
   forward button or cards, or Exit to main menu, on the desktop page and on the
   smallest phone:
@@ -349,6 +464,21 @@
   The cause is not investigated; t8 was a desktop script until the gate's
   question.
 - The leaving question's Space rule is tied to the key, as the gate's is.
+- In the library's doors, a player pressed to a jamb and turned away from
+  the door has the camera at its least distance (0.6 m), as at any wall,
+  and it can stand on the jamb's corner (t35 counts 11 such views in its
+  sweep and passes them). It never looks from beyond a lintel.
+- With E cleared (D open) and the player within about 5 m of the library's
+  door facing the gates, the corridor's brazier ranks ahead of E's gate
+  light and takes its place among the eight (`rendering.md`); from the
+  arrival point and anywhere further north every light of the hall's is
+  drawn, as before the library.
+- The table, the lectern and the circle of each brazier are sampled on the
+  field's one-metre grid: walking into the lectern's front the body's
+  middle comes to 0.31 m from its circle at the closest (0.45 is the
+  body's radius), so its edge is 0.36 m from the lectern's middle, just
+  clear of the stone foot (0.34 m out) and the top (0.3 m). The shelves and
+  the table stand on whole metres and stop it at 0.45.
 - The leaving question is kept clear of the four buttons that ask only on
   the screens the tests measure (the desktop page and the smallest phone):
   it sits above the middle and they below it, which holds while the pause

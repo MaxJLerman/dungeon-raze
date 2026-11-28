@@ -7,7 +7,9 @@
 - `world.fieldAt(x, z)` reads it with bilinear interpolation. This single
   function drives collision, line of sight, camera collision and spawn checks.
 - `world.resolve(obj, radius)` pushes anything with `x` and `z` back inside the
-  walkable area. `world.los(ax, az, bx, bz)` tests line of sight.
+  walkable area. `world.los(ax, az, bx, bz)` tests line of sight. The hall
+  also has `losHigh`, the same test over a field of its walls, frames and
+  pillars only, for its labels (`zones.md`); no other world has it.
 - Walls come from marching squares on the same grid, so what you see matches
   what you collide with. Floor and ceiling are sheets over the same cells.
 - `world.route(ax, az, bx, bz, rad)` finds a walkable route for a body of
@@ -15,7 +17,12 @@
   order, not including the start, or `null` when there is none. It lives in
   `fieldFns`, so the hall has it too. `world.path` is something else: the
   list of chamber ids from the start to the boss.
-- The ceiling height at a point is `world.ceilAt(x, z)`.
+- The ceiling height at a point is `world.ceilAt(x, z)`. It is not one
+  number per world: the hall's is 7 over the hall, 4 over the library's
+  corridor and 4.6 over its room (`zones.md`), a step at each door, and the
+  drawn ceilings match it. The camera (`camUpdate`) stops short of it, and
+  the HUD hides a label whose line from the eye passes above it. Readers
+  take it at the point they ask about and assume nothing about its shape.
 - **Rock.** `world.addRock(ax, az, bx, bz, r)` writes a capsule of rock into
   the field and returns an id; `removeRock(id)` and `clearRocks()` take it
   out again. `fieldFns` keeps a copy of the base field on the first rock, and

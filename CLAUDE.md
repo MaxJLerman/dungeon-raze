@@ -17,7 +17,7 @@ subagent, name the notes files it must read.
 | Cave generation, the field, collision, sight, routes, rock, water (`03`) | `world.md` | t5, t12, t20, t22 |
 | The big cave (`genWorld` with `big`) | `world.md` | t31, t22 |
 | The sewer: layout, water, pillars, pieces, dressing, spawns (`03c` to `03e`) | `sewer.md`, `world.md` | t22, t23, t24 |
-| Hall, portals, grades, run and reset, game state, main menu, screens, the leaving question (`03b`, `06`, `09`); **recipe: open a portal** | `zones.md` | t8, t9, t22, t30, t34 |
+| Hall, portals, grades, run and reset, game state, main menu, screens, the leaving question (`03b`, `06`, `09`); **recipe: open a portal** | `zones.md` | t8, t9, t22, t30, t34, t35 |
 | Dev menu, god mode (`src/dev/10_dev.js`) | `dev-menu.md` | t26, t26-build |
 | Actions, bindings | `input.md` | t16, t18 |
 | Touch layout and controls (`08b`, `08c`) | `touch.md` | t13, t14, t15, t19 |

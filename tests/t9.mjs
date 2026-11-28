@@ -15,6 +15,12 @@ export default [
   view("hub_portal", 9.6, 10.5, 0.3, 0.1),
   view("hub_sealed", 0.4, 10.5, 0.3, 0.1),
   view("hub_side", 0, 5, Math.PI / 2, 0.2),
+  // the library: its door from the hall, the corridor, the room from its
+  // door and the lectern
+  view("hub_library_door", 0, -12, Math.PI, 0.15),
+  view("hub_corridor", 0, -20, Math.PI, 0.1),
+  view("hub_library", 0, -28.5, Math.PI, 0.15),
+  view("hub_lectern", 0, -31, Math.PI, 0.3),
   {
     name: "hub_dummy",
     eval: `(() => { DF.setClass("fighter"); DF.enterHub(); ${at(0, 0, 0)} ${dummy} DF.taps[DF.BIND.light] = true; DF.sim(1, () => !(p.state === "attack" && d.flash > 0.5)); return { pass: d.flash > 0, state: p.state }; })()`,
