@@ -10,3 +10,4 @@ tests/codes.local.*
 
 TODO
 relay/.wrangler/
+.claude/worktrees/
