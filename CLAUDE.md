@@ -13,7 +13,7 @@ subagent, name the notes files it must read.
 
 | Changing | Read (`docs/notes/`) | Run |
 | --- | --- | --- |
-| Renderer, shaders, materials, sprites (`02`, `07`) | `rendering.md` | t9, t11, t22 |
+| Renderer, shaders, materials, sprites (`02`, `07`) | `rendering.md` | t9, t11, t22, t35 |
 | Cave generation, the field, collision, sight, routes, rock, water (`03`) | `world.md` | t5, t12, t20, t22 |
 | The big cave (`genWorld` with `big`) | `world.md` | t31, t22 |
 | The sewer: layout, water, pillars, pieces, dressing, spawns (`03c` to `03e`) | `sewer.md`, `world.md` | t22, t23, t24 |
@@ -23,7 +23,7 @@ subagent, name the notes files it must read.
 | Touch layout and controls (`08b`, `08c`) | `touch.md` | t13, t14, t15, t19 |
 | Controller (`08d`) | `controller.md` | t16, t17 |
 | Player states, damage, holds, wading; **recipes: add or tune a move, add a class** | `player.md` | t6 |
-| Score, combo, the meter (`06a`); run records (`06e_records.js`) and the ledger (`08f_ledger.js`); the score block of the HUD (`08_hud.js`), its phone row (`08b`, `08c`) and the score on the wire (`06c`, `07c`) | `score.md`, and `touch.md` or `coop.md` for the last two | t33, t34, t6 |
+| Score, combo, the meter (`06a`); run records (`06e_records.js`) and the ledger (`08f_ledger.js`); the score block of the HUD (`08_hud.js`), its phone row (`08b`, `08c`) and the score on the wire (`06c`, `07c`) | `score.md`, and `touch.md` or `coop.md` for the last two | t33, t34, t6, t35 |
 | Plaques, codes, unlocks, Enforcer, Sapper, Riftwalker | `hidden-classes.md` | t6, t18, t19, t20, t21 |
 | Enemy AI, bound, hidden, safe and aloft enemies, name tags, the dummy; **recipe: add an enemy** | `enemies.md` | t10, t11, t12, t24 |
 | Behaviour hooks, rat, drowned, brood mother, bloater, eel, siren, grabber (`05b`, `06b`, `07b`) | `d-enemies.md`, `enemies.md` | t23, t24 |

@@ -620,11 +620,23 @@
   sweep, off the door's middle, and fails at a 12th). Only the walls' part
   is let pass there: the camera stays 0.3 m under the ceiling in every
   view, and it never looks from beyond a lintel.
-- With E cleared (D open) and the player within about 5 m of the library's
-  door facing the gates, the corridor's brazier ranks ahead of E's gate
-  light and takes its place among the eight (`rendering.md`); from the
-  arrival point and anywhere further north every light of the hall's is
-  drawn, as before the library.
+- **The gates' lights with D open.** With D open the hall's own lights
+  are seven (four braziers, two gate lights and the wash), which with the
+  player's lamp first fill the eight a frame holds, so any light of the
+  library's that ranks ahead of one of them (`rendering.md`) puts it out.
+  What holds: at the arrival point facing the gates every light of the
+  hall's is drawn, as before the library (t35). What does not (measured
+  with `DF.buildLights`, the room's braziers at z -35): at the arrival
+  point E's gate light is dropped once the camera turns 70 degrees toward
+  E's side, with E's gate still on screen (or 40 degrees the other way);
+  in the corridor facing north both gates' lights are off (the lectern's
+  light, behind the player, and the corridor's brazier outrank them);
+  walking north, D's light comes on at z -18 and E's at z -12 (the review,
+  with the braziers at z -36, saw about 60 degrees, z -19 and z -13). It
+  reads as a change of tint on the far wall, not a blackout. Not fixed:
+  the two real fixes are a ninth light slot in the hall, or fading a light
+  by its margin to the cut so that none switches; either waits for the
+  owner's eye on the hall.
 - The table, the lectern and the circle of each brazier are sampled on the
   field's one-metre grid: walking into the lectern's front the body's
   middle comes to 0.31 m from its circle at the closest (0.45 is the

@@ -324,7 +324,8 @@
     run, with a controller and touch handled and one column at a time on a
     narrow screen. Every stored string reaches the page as text. **Nothing in
     the game opens it yet**: only tests do, until the library (stage 3)
-    gives it a door.
+    gives it a door (since then the library's lectern does; see the library
+    branch below).
   - Leaving a run whose boss is alive asks "Abandon the run?" first (state
     `"abandon"`, `#scr-abandon`), with Abandon and Keep fighting. It is asked
     by Return to base and Exit to main menu on the pause and death screens,
@@ -405,7 +406,8 @@
     devices), t8 (desktop), t9 (desktop and `iphone-se`), t22, t30 (desktop
     and `iphone-se`), t5, t12, t20, t31, t11, t6, t18, t19 (`touch-all`), t21,
     t33, t34 (desktop and `iphone-se`), t10, t23, t24, t25, t16, t17
-    (`oneplus-13`), t13, t14 and t15 (`touch-all`), t26, t26-build, t27,
+    (`oneplus-13`), t13 (once, in `title` mode on the desktop page), t14
+    and t15 (`touch-all`), t26, t26-build, t27,
     t28, t29 (desktop and `oneplus-13`), t32 (desktop and `iphone-se`),
     coop-wire, coop-host, coop-warden, coop-caves and coop-e2e (ports 8787
     and 8123 free after it). All passed on the first run except t14, whose
@@ -413,6 +415,20 @@
     tap" failed on all 12 devices, the known failure from `main`. Not run
     over the finished branch: t1 to t4, t7, t30-nogl, coop-relay, and t8 as a
     phone (it fails "hall HUD" on `main`).
+  - The whole-branch review's fix wave: a slow tap on the lectern's prompt
+    no longer lands on the ledger (a press gate beside the timed guard,
+    `score.md`); the shelves' letters sit on their boards; the room's
+    braziers moved to z -35 and the table to x 3 to 5, so nothing stops a
+    player walking along the shelves where the drawn gap is open; the
+    labels' reader guards `losHigh`; t35's camera sweep lets only the
+    walls' part stand off the door's middle, at most 11 views; the notes
+    on the gates' lights with D open say what is true (`zones.md`). Run
+    after it, one after another, on one `node build.mjs`: t35 (desktop,
+    `iphone-se`, and `touch-all` on 12 devices), t34 (desktop and
+    `iphone-se`), t9 (desktop and `iphone-se`), t19 (`touch-all`, `hub`),
+    t8 (desktop), t12, t20, t22, t30 (desktop and `iphone-se`),
+    t26-build, coop-host and coop-caves, all passing on the first run.
+    Not run by this wave: every other script.
   - Not seen by hand: the room itself, the two-second walk to it, the camera
     in the two doorways, the books' look (and so whether the eight classes
     can be told apart on the shelf; Tanker's khaki and Sapper's mustard are
@@ -421,17 +437,23 @@
     Safari. The tests use made-up records; no real run has had its book
     looked at on the shelf.
   - **For the owner's verdict:** the books' bindings are a little brighter
-    than the approved mockup's; the table hides the lowest board of S's
-    shelves at the door end (books reach it only after about 53 records of
-    S); and the empty ledger, a centred line with
+    than the approved mockup's; the table stands before the door end of
+    the lowest board of S's shelves (books reach it only after about 53
+    records of S; since the fix wave moved the table 2 m out, they show
+    over its top); and the empty ledger, a centred line with
     Back beneath it, is a new look the mockup did not have.
   - Known problems, from `zones.md`: the hall's lights are limited to eight
-    a frame. With gate D open, within about 5 m of the library's door and
-    facing the gates, the corridor's brazier ranks ahead of E's gate light,
-    and E's gate light is the one dropped; from the arrival point and
-    anywhere north of it every light of the hall's is drawn. In the doors a
-    player pressed to a jamb and turned away has the camera at its least
-    distance, as at any wall.
+    a frame, and with gate D open the hall's own fill them. At the arrival
+    point facing the gates every light of the hall's is drawn, but not
+    everywhere: there, turned 70 degrees toward E's side with E's gate
+    still on screen (or 40 degrees the other way), E's gate light is
+    dropped; in the corridor facing north both gates' lights are off (the
+    lectern's light, behind the player, outranks them); walking north, D's
+    light comes on at about z -18 and E's at about z -12. It reads as a change of tint on
+    the far wall, not a blackout. The two real fixes, a ninth light slot in
+    the hall or fading a light by its margin to the cut, wait for the
+    owner's eye. In the doors a player pressed to a jamb and turned away has
+    the camera at its least distance, as at any wall.
 
 ## Backlog, roughly in the order discussed
 

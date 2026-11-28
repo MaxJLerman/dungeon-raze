@@ -15,9 +15,11 @@
   gates' 15, and by distance the corridor's brazier would crowd E's gate
   light out at the arrival point once D is open (four braziers, two gates
   and the wash make seven, all the slots there are). Ranked by reach, every
-  one of the hall's lights is drawn from the arrival point and north of it,
-  as before the library, and the library's own in the library
-  (t35 checks both). Every other world ranks by distance as before, so
+  one of the hall's lights is drawn at the arrival point facing the gates,
+  as before the library, and the library's own in the library (t35 checks
+  both). It does not hold everywhere: turned well off the gates, in the
+  corridor and on the way out of it a gate's light is dropped (`zones.md`,
+  known problems). Every other world ranks by distance as before, so
   its pictures do not change. `DF.buildLights` runs it for a test, which
   can wrap `DF.R.setLights` to see the list.
 - `uToon` switches characters to three-step lighting. The world uses smooth
