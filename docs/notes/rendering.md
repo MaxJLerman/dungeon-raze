@@ -113,7 +113,15 @@
   are the shader's, not geometry (the walls stay straight). A mesh with no
   material reads plain.
 - `R.setWorld(pos, col, mat, pieces)` uploads the world and frees the one it
-  replaces. `R.drawWorld(ids)` draws the whole world when `ids` is `null` or
+  replaces. A cave or the sewer uploads `G.world`'s own arrays (`newRun`).
+  **The hall uploads more than its world:** `enterHub` calls it after
+  `resetRun` with `G.world.pos` and `G.world.col` and the library's books
+  (`hubBooks(runsAll())`, `zones.md`) appended, in new arrays (`mat` stays
+  `null`, and would get a zero byte per book vertex if the hall had one), or
+  `G.world`'s arrays alone with no records. So what is drawn in the hall is
+  not `G.world.pos`: the books exist only in the upload, and `G.world`
+  stays what `genHub` returned. Code that needs the drawn mesh reads the
+  books from `hubBooks` again; nothing does today. `R.drawWorld(ids)` draws the whole world when `ids` is `null` or
   the world has no pieces, otherwise only those pieces (ranges of the
   vertices). `R.stats` is `{ draws, tris }`, reset in `begin` each frame, so
   `R.stats.tris` after a frame is the world triangles that frame drew (figures

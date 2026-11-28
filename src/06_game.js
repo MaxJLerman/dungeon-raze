@@ -2120,8 +2120,30 @@ function enterHub(fromGrade = null, coop = false) {
   setEnv(ENV_HUB);
   G.world = genHub(coop);
   SFX.setEcho(!!G.world.sewer);
-  R.setWorld(G.world.pos, G.world.col, G.world.mat, G.world.pieces);
   resetRun();
+  // The hall's mesh and, after it, a book for every record in the store,
+  // uploaded after resetRun so the run just left (recorded there) has its
+  // book now. The books are not put in G.world: its pos stays genHub's, the
+  // same on the co-op host and both pages (coopWorldSum). The host has no
+  // store, so it uploads the hall alone (to nothing).
+  {
+    const w = G.world,
+      b = hubBooks(runsAll()),
+      cat = (A, B) => {
+        const o = new A.constructor(A.length + B.length);
+        o.set(A);
+        o.set(B, A.length);
+        return o;
+      };
+    if (!b.n) R.setWorld(w.pos, w.col, w.mat, w.pieces);
+    else
+      R.setWorld(
+        cat(w.pos, b.pos),
+        cat(w.col, b.col),
+        w.mat && cat(w.mat, new Uint8Array(b.pos.length / 3)),
+        w.pieces,
+      );
+  }
   const p = (G.player = makePlayer(OPT.cls));
   const q = fromGrade && G.world.portals.find((o) => o.grade === fromGrade);
   if (q) {

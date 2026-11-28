@@ -164,7 +164,16 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   false; then each is sent `world`. `S.n` is the players the world was
   built for: 2 for a dungeon for two (below), else 1. The co-op hall has E open and every other
   gate sealed whatever the save says (`genHub(true)`), so the host, which
-  has no save, and both pages build one mesh. `NET` is set once in `start`,
+  has no save, and both pages build one mesh. **Each page shows its own
+  books** on the library's shelves (`zones.md`, **The books**): they come
+  from that page's store and are only in what `enterHub` uploads, never
+  in `G.world.pos`, which is what `coopWorldSum` reads, so two pages with
+  different records (and the host, with none) agree on the hall's sum. A
+  page's trip back from a cleared dungeon (`coopBuild`'s `enterHub(from,
+  true)`) and the room ending (`coopEnd`'s `enterHub()`) record the run in
+  `resetRun` before the upload, so its book is there on arrival (t35).
+  On the host `runsAll()` is `[]`, so it uploads the hall alone, to its
+  stand-in `R.setWorld`. `NET` is set once in `start`,
   before the first build. **Only pid 1 travels** (`travel`): to a grade in
   `COOP.GRADES` (`["E"]`) with a finite seed from the hall, or to `"hub"`
   from a cave (back in front of that grade's gate). Anything else is

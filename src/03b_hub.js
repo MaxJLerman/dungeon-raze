@@ -72,6 +72,13 @@ const LIB = {
   // top faces, lowest first, each `board` thick; the back is `back` thick.
   // Books stand between the uprights on these boards.
   shelf: { deep: 1, high: 3.4, post: 0.1, back: 0.05, board: 0.05, boards: [0.12, 0.95, 1.75, 2.55, 3.32] },
+  // A book (hubBooks): w wide and h tall, each the least plus up to wVar and
+  // hVar more, deep and set back from the set's face, its class's colour
+  // darkened by up to dark. order lists the boards books fill, as indices
+  // into shelf.boards: eye level (1.75) first, then 2.55, 0.95 and 0.12.
+  // end is the room left at each end of a bay, gap the least between two
+  // books, gapVar up to that more, and one in wideP gets wide more.
+  book: { w: 0.17, wVar: 0.1, h: 0.44, hVar: 0.2, deep: 0.48, back: 0.22, dark: 0.2, order: [2, 3, 1, 0], end: 0.03, gap: 0.012, gapVar: 0.02, wideP: 0.1, wide: 0.08 },
   // each set's letter: its height, and how far out from the set's face
   letterY: 3.85,
   letterOut: 0.3,
@@ -99,6 +106,83 @@ function hubShelves() {
     ["A", X - d, X, b, m, -1, 0],
     ["S", X - d, X, m, a, -1, 0],
   ].map(([grade, x0, x1, z0, z1, fx, fz]) => ({ grade, x0, x1, z0, z1, fx, fz }));
+}
+// The books: one for every record in runs, oldest first as runsAll gives
+// them, whose gate has a set of shelves and whose class is in CLASSES (any
+// other record has none), on its gate's set. A book's size, shade and the
+// gap after it come from a hash of the record's at, and it goes where the
+// books before it on its set left room (place), so a record's book is the
+// same on every visit and a newer record moves none. A set that is full
+// takes no more. Pure: it writes nothing, on the records or anywhere else.
+// Returns { pos, col, n }, packed by meshSink as the hall's mesh is. The
+// books are not part of genHub's mesh, which must be the same on the co-op
+// host and both pages: enterHub draws them with it (zones.md).
+function hubBooks(runs) {
+  const { post, boards, deep } = LIB.shelf,
+    K = LIB.book,
+    sets = new Map(hubShelves().map((s) => [s.grade, { s, fill: { k: 0, t: K.end } }])),
+    { P, C, tri } = meshSink(),
+    // a hash in [0, 1) of a record's at, a different one for each k
+    hv = (at, k) => hash2((at % 1e6) * 7 + k * 7919, Math.floor(at / 1e6) + k * 104729);
+  // Where the next book on a set goes, wd wide: fill.k counts the places on
+  // the set used up (each board in K.order, each in two bays, the reader's
+  // left bay first) and fill.t is how far from the bay's left end, as the
+  // reader facing the set sees it, the next book may start. len is the
+  // set's length and r is +1 where the reader's right runs toward the set's
+  // far end (+u) and -1 where it runs back. Returns the board's height and
+  // the book's span along the set from its x0 or z0 end, or null once the
+  // set is full. A book that does not fit moves on to the next place.
+  const place = (fill, len, r, wd) => {
+    for (; fill.k < K.order.length * 2; fill.k++, fill.t = K.end) {
+      const y = boards[K.order[fill.k >> 1]],
+        // the bay at the set's far end (+u), or the one at its x0 or z0 end
+        far = r > 0 ? fill.k & 1 : 1 - (fill.k & 1),
+        a = far ? (len + post) / 2 : post,
+        b = far ? len - post : (len - post) / 2;
+      if (fill.t + wd > b - a - K.end) continue;
+      const t = fill.t;
+      return { y, u0: r > 0 ? a + t : b - t - wd, u1: r > 0 ? a + t + wd : b - t };
+    }
+    return null;
+  };
+  let n = 0;
+  for (const rec of runs) {
+    const set = rec && sets.get(rec.gate);
+    if (!set || !Object.prototype.hasOwnProperty.call(CLASSES, rec.cls)) continue;
+    const { s, fill } = set,
+      side = !!s.fx,
+      len = side ? s.z1 - s.z0 : s.x1 - s.x0,
+      wall = side ? (s.fx > 0 ? s.x0 : s.x1) : s.fz > 0 ? s.z0 : s.z1,
+      // the reader faces (-fx, -fz), so their right is (fz, -fx); u runs +z
+      // along a side set and +x along a back one
+      r = side ? -s.fx : s.fz,
+      wd = K.w + K.wVar * hv(rec.at, 0),
+      q = place(fill, len, r, wd);
+    if (!q) continue;
+    fill.t += wd + K.gap + K.gapVar * hv(rec.at, 3) + (hv(rec.at, 4) < K.wideP ? K.wide : 0);
+    const h = K.h + K.hVar * hv(rec.at, 1),
+      m = 1 - K.dark * hv(rec.at, 2),
+      col = CLASSES[rec.cls].col,
+      c = (k) => [col[0] * m * k, col[1] * m * k, col[2] * m * k],
+      // a point u along the set, w out from the wall, at height y
+      pt = (u, w, y) => (side ? [wall + s.fx * w, y, s.z0 + u] : [s.x0 + u, y, wall + s.fz * w]),
+      quad = (a, b, cc, d, k) => {
+        tri(a, b, cc, c(k));
+        tri(a, cc, d, c(k));
+      },
+      { u0, u1, y } = q,
+      y1 = y + h,
+      wf = deep - K.back,
+      wb = wf - K.deep;
+    // the spine, the two sides and the top; nothing sees the back or the
+    // underside
+    quad(pt(u0, wf, y), pt(u1, wf, y), pt(u1, wf, y1), pt(u0, wf, y1), 1);
+    quad(pt(u0, wb, y), pt(u0, wf, y), pt(u0, wf, y1), pt(u0, wb, y1), 0.7);
+    quad(pt(u1, wb, y), pt(u1, wf, y), pt(u1, wf, y1), pt(u1, wb, y1), 0.7);
+    quad(pt(u0, wb, y1), pt(u1, wb, y1), pt(u1, wf, y1), pt(u0, wf, y1), 0.82);
+    n++;
+  }
+  return { pos: new Float32Array(P), col: new Uint8Array(C), n };
 }
 // The point d metres in front of a plaque.
 function plaqueFront(q, d) {

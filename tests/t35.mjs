@@ -16,6 +16,53 @@ const look = `const look = (x, z, yaw, pitch = 0.15) => { const p = G.player; p.
   const shown = () => [...document.querySelectorAll("#plabels .pl")].filter((d) => d.style.display === "block").map((d) => d.textContent);
   const label = (t) => [...document.querySelectorAll("#plabels .pl")].find((d) => d.textContent === t && d.style.display === "block");`;
 const LETTERS = ["E", "D", "C", "B", "A", "S"];
+// The books' helpers. rec(gate, cls, at) is a record as the store keeps one,
+// T0 a believable time and CL the base classes. books(b) splits hubBooks'
+// result into one list of [x, y, z] per book (each book is as many vertices
+// as the next). spot(v) is where a book's vertices lie: the set that holds
+// them all (s, grade), the board under them (y, or -1), the bay as the reader
+// facing the set reads (0 left, 1 right), the edges lo and hi as the reader's
+// distance from the set's left end, u0 to u1 along the set from its x0 or z0
+// end, w0 to w1 out from the wall, y0 to y1, and clear: above a board and
+// below the next, between the uprights, off the back and inside the face.
+// The reader facing a set looks along (-fx, -fz), so their right is (fz, -fx).
+const BK = `const L = DF.LIB, SH = L.shelf, S = DF.hubShelves(), eps = 1e-4, T0 = 1795000000000, CL = ["assassin", "fighter", "tanker", "mage", "ranger"];
+  const rec = (gate, cls, at, o = {}) => ({ v: 1, mode: "gate", at, gate, cls, coop: false, mate: null, secs: 300, score: 1200, tier: 2, long: 6, broke: 1,
+    kills: {}, landed: 20, dealt: 400, taken: 60, parry: 0, dodge: 0, deaths: 0, boss: null, ...o });
+  const books = (b) => { const out = [], per = b.n ? b.pos.length / b.n : 0;
+    for (let k = 0; k < b.n; k++) { const v = []; for (let i = k * per; i < (k + 1) * per; i += 3) v.push([b.pos[i], b.pos[i + 1], b.pos[i + 2]]); out.push(v); } return out; };
+  const spot = (v) => {
+    const s = S.find((s) => v.every(([x, , z]) => x >= s.x0 - eps && x <= s.x1 + eps && z >= s.z0 - eps && z <= s.z1 + eps));
+    if (!s) return null;
+    const side = !!s.fx, len = side ? s.z1 - s.z0 : s.x1 - s.x0, wall = side ? (s.fx > 0 ? s.x0 : s.x1) : s.fz > 0 ? s.z0 : s.z1;
+    const us = v.map(([x, , z]) => (side ? z - s.z0 : x - s.x0)), ws = v.map(([x, , z]) => (side ? (x - wall) * s.fx : (z - wall) * s.fz)), ys = v.map((p) => p[1]);
+    const u0 = Math.min(...us), u1 = Math.max(...us), w0 = Math.min(...ws), w1 = Math.max(...ws), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    const bi = SH.boards.findIndex((y, i) => i < SH.boards.length - 1 && y0 >= y - eps && y1 <= SH.boards[i + 1] - SH.board + eps);
+    const mid = (len - SH.post) / 2, bay = u1 <= mid + eps ? 0 : u0 >= mid + SH.post - eps ? 1 : -1;
+    const clear = bi >= 0 && bay >= 0 && u0 >= SH.post - eps && u1 <= len - SH.post + eps && w0 >= SH.back - eps && w1 <= SH.deep + eps;
+    const r = side ? -s.fx : s.fz;
+    return { s, grade: s.grade, y: bi >= 0 ? SH.boards[bi] : -1, bay: bay < 0 ? -1 : r > 0 ? bay : 1 - bay,
+      lo: r > 0 ? u0 : len - u1, hi: r > 0 ? u1 : len - u0, u0, u1, w0, w1, y0, y1, clear };
+  };
+  const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+  const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));`;
+// a step with the books' helpers; an async one may await frame()
+const bstep = (name, body, async = false) => ({
+  name,
+  eval: `(${async ? "async " : ""}() => { const { G, cam } = DF; G.manual = true; ${BK} ${body} })()`,
+});
+// a shot of the shelves with the records given ([gate, count] pairs), the
+// player at (x, z) facing yaw with the camera behind them
+const shelfShot = (shot, sets, x, z, yaw, pitch) => ({
+  ...bstep(shot, `
+  DF.runsDrop(); let k = 0;
+  for (const [g, n] of ${JSON.stringify(sets)}) for (let i = 0; i < n; i++, k++) DF.runsAdd(rec(g, CL[(k * 7 + (k >> 2)) % CL.length], T0 + k * 5400000));
+  DF.resetCleared(); DF.setClass("fighter"); DF.enterHub(); DF.show("play"); G.manual = true;
+  const p = G.player; p.x = ${x}; p.z = ${z}; p.yaw = ${yaw}; cam.yaw = ${yaw}; cam.pitch = ${pitch}; cam.px = p.x; cam.pz = p.z; cam.cd = 5.6;
+  return { pass: G.zone === "hub", records: DF.runsAll().length, books: DF.hubBooks(DF.runsAll()).n };`),
+  wait: 700,
+  shot,
+});
 export default [
   step("the library is in the hall's world", `
   DF.resetCleared();
@@ -192,4 +239,182 @@ export default [
   };
   DF.resetCleared(); DF.enterHub();
   return { pass: Object.values(c).every(Boolean), c };`),
+  // ---- the books: one on its gate's shelves for every recorded run ----
+  bstep("a record is a book on its gate's shelf", `
+  DF.runsDrop();
+  [["E", "mage"], ["E", "fighter"], ["D", "ranger"], ["E", "assassin"]].forEach(([g, cls], i) => DF.runsAdd(rec(g, cls, T0 + i * 60000)));
+  const b = DF.hubBooks(DF.runsAll()), sp = books(b).map(spot);
+  DF.runsDrop();
+  const c = {
+    n: b.n === 4,
+    shape: b.pos instanceof Float32Array && b.col instanceof Uint8Array && b.col.length === (b.pos.length / 3) * 4 && b.pos.length % (b.n * 9) === 0,
+    gates: sp.map((o) => o && o.grade).join("") === "EEDE",
+    // above a board, below the next, between the uprights, off the back
+    clear: sp.every((o) => o && o.clear),
+    // 0.17 to 0.27 wide, 0.44 to 0.64 tall, 0.48 deep and 0.22 back from the face
+    sizes: sp.every((o) => o.u1 - o.u0 >= 0.17 - eps && o.u1 - o.u0 <= 0.27 + eps && o.y1 - o.y0 >= 0.44 - eps && o.y1 - o.y0 <= 0.64 + eps &&
+      Math.abs(o.w1 - o.w0 - 0.48) < eps && Math.abs(SH.deep - o.w1 - 0.22) < eps),
+    store: DF.runsAll().length === 0,
+  };
+  return { pass: Object.values(c).every(Boolean), c, sp: sp.map((o) => o && [o.grade, o.y, +o.lo.toFixed(2)]) };`),
+  bstep("books fill eye level first, and a book keeps its place", `
+  DF.runsDrop(); DF.runsAdd(rec("E", "tanker", T0));
+  const one = DF.hubBooks(DF.runsAll()), again = DF.hubBooks(DF.runsAll()), o = spot(books(one)[0]);
+  DF.runsAdd(rec("E", "mage", T0 + 60000));
+  const two = DF.hubBooks(DF.runsAll());
+  DF.runsDrop();
+  const c = {
+    eye: one.n === 1 && o.y === 1.75 && o.bay === 0 && o.lo < 0.2,
+    twice: same(one.pos, again.pos) && same(one.col, again.col),
+    kept: two.n === 2 && same(one.pos, two.pos.subarray(0, one.pos.length)) && same(one.col, two.col.subarray(0, one.col.length)),
+  };
+  // left to right as the reader facing the set reads it, from its left end:
+  // E's is the door's end (z -28), S's the far end (z -33), C's at x -7
+  const first = {};
+  for (const g of ["E", "S", "C"]) {
+    const bs = books(DF.hubBooks([0, 1, 2].map((i) => rec(g, "fighter", T0 + i * 60000)))), sp = bs.map(spot), zs = bs[0].map((v) => v[2]);
+    // the first book's outer edge: E's toward +z, S's toward -z, C's toward -x
+    first[g] = g === "E" ? Math.max(...zs) : g === "S" ? Math.min(...zs) : Math.min(...bs[0].map((v) => v[0]));
+    c["ltr" + g] = sp.length === 3 && sp.every((o) => o.grade === g && o.y === 1.75 && o.bay === 0) && sp[0].hi <= sp[1].lo && sp[1].hi <= sp[2].lo && sp[0].lo < 0.2;
+  }
+  c.ends = first.E > -28.2 && first.E < -28 && first.S < -32.8 && first.S > -33 && first.C < -6.8 && first.C > -7;
+  c.store = DF.runsAll().length === 0;
+  return { pass: Object.values(c).every(Boolean), c, first };`),
+  bstep("a book takes its class's colour", `
+  // the brightest face of book k: its colour as drawn (the bytes squared),
+  // which must be the class's colour darkened by 0.8 to 1, the same in each channel
+  const tone = (b, k, col) => {
+    const per = b.col.length / b.n; let best = null, lum = -1, glow = 0;
+    for (let i = k * per; i < (k + 1) * per; i += 4) { const d = [0, 1, 2].map((j) => (b.col[i + j] / 255) ** 2), l = d[0] + d[1] + d[2]; glow = Math.max(glow, b.col[i + 3]); if (l > lum) { lum = l; best = d; } }
+    const m = Math.max(...best) / Math.max(...col);
+    return { m, ok: glow === 0 && m >= 0.8 - 0.01 && m <= 1 + 1e-6 && best.every((v, j) => Math.abs(Math.sqrt(v) - Math.sqrt(col[j] * m)) <= 2 / 255) };
+  };
+  const C = DF.CLASSES, b = DF.hubBooks([rec("E", "mage", T0), rec("D", "fighter", T0 + 60000)]);
+  const mage = tone(b, 0, C.mage.col), fighter = tone(b, 1, C.fighter.col);
+  // over many records the darkening varies, and every class's colour holds
+  const ids = Object.keys(C), many = DF.hubBooks(ids.flatMap((id, i) => [0, 1, 2].map((j) => rec("E", id, T0 + (i * 3 + j) * 977)))),
+    ms = ids.flatMap((id, i) => [0, 1, 2].map((j) => tone(many, i * 3 + j, C[id].col)));
+  const c = { mage: mage.ok, fighter: fighter.ok, all: many.n === ids.length * 3 && ms.every((t) => t.ok), varies: Math.max(...ms.map((t) => t.m)) - Math.min(...ms.map((t) => t.m)) > 0.05 };
+  return { pass: Object.values(c).every(Boolean), c, mage: +mage.m.toFixed(3), fighter: +fighter.m.toFixed(3) };`),
+  bstep("a full shelf takes no more", `
+  // an hour apart; more than the store keeps, so given to hubBooks directly
+  const many = (g, n) => Array.from({ length: n }, (_, i) => rec(g, CL[i % CL.length], T0 + i * 3600000));
+  const ORDER = [1.75, 2.55, 0.95, 0.12];
+  // eye level first, the left bay before the right, left to right in a bay, none over another
+  const inOrder = (sp) => sp.every((q, k) => { if (!k) return true; const p = sp[k - 1], a = ORDER.indexOf(p.y) * 2 + p.bay, b = ORDER.indexOf(q.y) * 2 + q.bay; return b > a || (b === a && q.lo >= p.hi); });
+  const out = {}, c = {};
+  for (const g of ["E", "C"]) {
+    const list = many(g, 200), a = DF.hubBooks(list), sp = books(a).map(spot);
+    out[g] = a.n;
+    c["fewer" + g] = a.n < 200 && a.n >= 63;
+    c["twice" + g] = same(a.pos, DF.hubBooks(list).pos) && same(a.col, DF.hubBooks(list).col);
+    c["in" + g] = sp.every((o) => o && o.grade === g && o.clear);
+    c["order" + g] = inOrder(sp);
+    c["every" + g] = ORDER.every((y) => [0, 1].every((bay) => sp.some((o) => o.y === y && o.bay === bay)));
+    // the books of the first n records are those of a store of n
+    c["prefix" + g] = same(DF.hubBooks(list.slice(0, 40)).pos, a.pos.subarray(0, DF.hubBooks(list.slice(0, 40)).pos.length));
+  }
+  // as many as the store can keep of one gate all have a book
+  c.kept = DF.hubBooks(many("E", 63)).n === 63 && DF.hubBooks(many("D", 63)).n === 63;
+  // a full E puts nothing on D's shelves
+  const mix = DF.hubBooks([...many("E", 200), rec("D", "mage", T0 - 1)]);
+  c.mix = mix.n === out.E + 1 && books(mix).map(spot).filter((o) => o.grade === "D").length === 1;
+  return { pass: Object.values(c).every(Boolean), c, out };`),
+  bstep("a record the game does not know has no book", `
+  let threw = null, n = -1, one = -1;
+  try {
+    n = DF.hubBooks([rec("Z", "mage", T0), rec("E", "nobody", T0 + 1), rec("Z", "nobody", T0 + 2), rec("E", "constructor", T0 + 3), rec("toString", "mage", T0 + 4), rec("E", "__proto__", T0 + 5)]).n;
+    one = DF.hubBooks([rec("Z", "nobody", T0), rec("E", "mage", T0 + 1)]).n;
+    // and through the store, entering the hall
+    DF.runsDrop(); DF.runsAdd(rec("Z", "nobody", T0)); DF.enterHub();
+  } catch (e) { threw = e.message; }
+  DF.runsDrop(); DF.enterHub();
+  const empty = DF.hubBooks([]);
+  const c = { none: n === 0, one: one === 1, threw: threw === null, empty: empty.n === 0 && empty.pos.length === 0 && empty.col.length === 0, store: DF.runsAll().length === 0 };
+  return { pass: Object.values(c).every(Boolean), c, threw };`),
+  bstep("the hall's own mesh does not know the books", `
+  DF.runsDrop(); DF.resetCleared(); DF.setClass("fighter"); DF.enterHub(); DF.show("play"); G.manual = true;
+  const n0 = G.world.pos.length, s0 = DF.coopWorldSum(G.world);
+  for (let i = 0; i < 50; i++) DF.runsAdd(rec(i % 3 ? "E" : "D", CL[i % CL.length], T0 + i * 60000));
+  DF.enterHub(); G.manual = true;
+  const w = G.world, b = DF.hubBooks(DF.runsAll()), h = DF.genHub();
+  await frame();
+  const tris = DF.R.stats.tris;
+  DF.runsDrop(); DF.enterHub(); G.manual = true;
+  await frame();
+  const bare = DF.R.stats.tris;
+  const c = {
+    len: w.pos.length === n0, sum: DF.coopWorldSum(w) === s0,
+    genHub: same(w.pos, h.pos) && same(w.col, h.col),
+    drawn: b.n === 50 && tris === w.pos.length / 9 + b.pos.length / 9,
+    bare: bare === G.world.pos.length / 9,
+  };
+  return { pass: Object.values(c).every(Boolean), c, tris, bare, books: b.n };`, true),
+  bstep("the shelves are redrawn on every visit", `
+  DF.runsDrop(); for (let i = 0; i < 5; i++) DF.runsAdd(rec("E", CL[i], T0 + i * 60000));
+  DF.enterHub(); DF.show("play"); G.manual = true;
+  await frame(); const t0 = DF.R.stats.tris;
+  DF.runsAdd(rec("D", "ranger", T0 + 10 * 60000));
+  DF.enterHub(); G.manual = true;
+  await frame(); const t1 = DF.R.stats.tris, per = DF.hubBooks([rec("E", "mage", T0)]).pos.length / 9;
+  DF.runsDrop(); DF.enterHub(); G.manual = true;
+  return { pass: per > 0 && t1 - t0 === per, t0, t1, per };`, true),
+  bstep("a run just cleared is on its shelf on arrival", `
+  // what the hall uploads: the last call of R.setWorld
+  const was = DF.R.setWorld, up = [];
+  DF.R.setWorld = (...a) => { up.push(a); return was(...a); };
+  const cleared = JSON.parse(JSON.stringify(DF.CLEARED)), out = {};
+  // the upload holds the hall's mesh as genHub made it, then the books of
+  // every record in the store, and the frame draws them all
+  const arrived = async (cls) => { const last = up[up.length - 1], w = G.world, all = DF.runsAll(), b = DF.hubBooks(all), sp = books(b).map(spot);
+    await frame();
+    return { hub: G.zone === "hub", n: all.length, cls: all[0] && all[0].cls === cls, coop: all[0] && all[0].coop, books: b.n, gate: sp.length === 1 && sp[0].grade === "E" && sp[0].y === 1.75,
+      up: !!last && last[0].length === w.pos.length + b.pos.length && same(last[0].subarray(0, w.pos.length), w.pos) && same(last[0].subarray(w.pos.length), b.pos) &&
+        last[1].length === w.col.length + b.col.length && same(last[1].subarray(w.col.length), b.col),
+      drawn: DF.R.stats.tris === (w.pos.length + b.pos.length) / 9 };
+  };
+  try {
+    // alone: cave E, the Warden killed, back by the pause screen's Return to base, which asks nothing over a dead boss
+    DF.runsDrop(); DF.setClass("mage"); DF.enterCave("E", 99); G.manual = true; G.state = "play";
+    DF.kill(G.enemies.find((e) => e.def.boss));
+    DF.show("pause"); document.getElementById("btnBase").click();
+    out.solo = await arrived("mage");
+    out.solo.asked = G.state === "abandon";
+    // for two: the co-op hall into cave E, the other player kills the Warden,
+    // and both come back through the gate over it
+    if (DF.coopSolo) {
+      DF.runsDrop(); DF.setClass("fighter");
+      const r = DF.coopSolo({ hub: true, seed: 99, ping: 50, mate: "idle", save: true }), h = r.host;
+      DF.show("play"); G.manual = true;
+      const q = G.world.portals.find((o) => o.grade === "E"), p = G.player, f = DF.portalFront(q, 2.5), o = DF.portalFront(q, -0.75), fwd = DF.BIND.fwd;
+      p.x = f.x; p.z = f.z; p.state = "free"; p.yaw = cam.yaw = q.yaw + Math.PI; cam.px = f.x; cam.pz = f.z;
+      DF.keys[fwd] = true;
+      r.step(4, () => { if (G.ask) DF.gateAnswer(true); if (G.trans || G.zone !== "hub" || Math.hypot(G.player.x - o.x, G.player.z - o.z) < 0.8) DF.keys[fwd] = false; if (G.zone === "cave" && !G.trans) return false; });
+      DF.keys[fwd] = false;
+      out.went = G.zone === "cave";
+      r.step(0.5);
+      const boss = [...h.S.byId.values()].find((e) => e.def.boss);
+      let seq = 5000;
+      for (let i = 0; i < 10 && !boss.dead; i++) h.recv(2, h.wire.eventEncode(["hit", ++seq, boss.id, 500, 0, 1, "melee", boss.x, boss.z, boss.state, boss.an]));
+      r.step(2);
+      out.dead = G.bossDead;
+      G.player.x = G.gate.x; G.player.z = G.gate.z;
+      r.step(3, () => (G.zone === "hub" && !G.trans ? false : undefined));
+      out.two = await arrived("fighter");
+      DF.coopEnd("left");
+    } else out.two = { skipped: "a release build has no fake link" };
+  } finally { DF.R.setWorld = was; }
+  DF.runsDrop(); DF.resetCleared();
+  for (const id in cleared) for (const g of cleared[id]) DF.clearGrade(g, id);
+  DF.setClass("fighter"); DF.enterHub(); DF.show("play"); G.manual = true;
+  const ok = (o) => o.hub && o.n === 1 && o.cls && o.books === 1 && o.gate && o.up && o.drawn;
+  const c = { solo: ok(out.solo) && !out.solo.asked && out.solo.coop === false, two: !!out.two.skipped || (out.went && out.dead && ok(out.two) && out.two.coop === true), store: DF.runsAll().length === 0 };
+  return { pass: Object.values(c).every(Boolean), c, out };`, true),
+  // shots: E with 23 and D with 6 from the room's middle facing the left
+  // wall; S with a dozen from in front of the table; then the same as the
+  // first with no records. The last empties the store.
+  shelfShot("t35-books", [["E", 23], ["D", 6]], 0, -31, -Math.PI / 2, 0.15),
+  shelfShot("t35-books-s", [["S", 12]], 2, -30.5, Math.PI / 2, 0.15),
+  shelfShot("t35-books-none", [], 0, -31, -Math.PI / 2, 0.15),
+  bstep("the store is left empty", `DF.runsDrop(); DF.enterHub(); return { pass: DF.runsAll().length === 0 };`),
 ];

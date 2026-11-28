@@ -7,7 +7,9 @@
   whichever world is active, and nothing else is kept loaded.
 - `enterHub(fromGrade, coop = false)` builds the hall and puts the player at
   the start, or in front of that grade's portal looking toward the middle of
-  the hall. With `coop` true it builds the co-op hall (`genHub(true)`) and
+  the hall. It uploads the hall's mesh after `resetRun`, with a book for
+  every record appended (**The books**, below). With `coop` true it builds
+  the co-op hall (`genHub(true)`) and
   does not end co-op: that is a co-op world swap (`coop.md`). `enterCave(gradeId, seed, big = false)` calls
   `newRun(seed, gradeId, big)`; `seed` defaults to a random one.
   `newRun(seed, grade = "E", big = false)` records `G.grade`, sets
@@ -162,6 +164,53 @@
   3.32, each `board` 0.05 thick, running from the back to 0.02 short of the
   face. A dark board in a timber frame stands on the top at the front, its
   middle at `LIB.letterY` 3.85.
+- **The books.** `hubBooks(runs)` (`03b_hub.js`) makes a book for every
+  record in `runs`, oldest first as `runsAll()` gives them, whose `gate`
+  has a set of shelves and whose `cls` is a key of `CLASSES` (its own key:
+  `constructor` or `__proto__` is not a class); any other record has no
+  book and nothing throws. It is pure: it reads the records and writes
+  nothing on them or anywhere else. It returns `{ pos, col, n }`, packed by
+  `meshSink` as the hall's mesh is, 8 triangles a book (the spine, the two
+  sides and the top: nothing sees the back or the underside). Its numbers
+  are `LIB.book`; the shelves' own are read from `LIB.shelf`, never copied.
+  A book is 0.17 to 0.27 m wide (`w`, `wVar`), 0.44 to 0.64 tall (`h`,
+  `hVar`), 0.48 deep (`deep`) and stands 0.22 back from the set's face
+  (`back`), on the board's top face. Its colour is `CLASSES[cls].col`
+  times 0.8 to 1 (`dark` 0.2), the spine at that, the sides at 0.7 and the
+  top at 0.82 of it, glow 0. Its width, height, darkening and the gap
+  after it (`gap` 0.012 plus up to `gapVar` 0.02, and one gap in ten,
+  `wideP`, 0.08 wider, `wide`) are hashes of the record's `at`, so a
+  record's book is the same on every visit.
+  **Where a book goes** is `place`, inside `hubBooks`: each set fills the
+  boards in `LIB.book.order`, indices into `LIB.shelf.boards`: 1.75 (eye
+  level), 2.55, 0.95, then 0.12. On each board the reader's left bay comes
+  before the right, and in a bay the books go left to right, `end` 0.03 m
+  clear of each upright. Left and right are the reader's own, facing the
+  set: they look along (-fx, -fz), so their right is (fz, -fx), worked out
+  from `hubShelves()`' facing, the same for all six. So E and D start at
+  their door end (+z), A and S at their far end (-z), C and B at -x. A
+  book too wide for the room left in its bay goes to the next bay or
+  board; once the last is passed the set is full, and that gate's later
+  records have no book. A side set holds about 71 books, a back set about
+  104 (t35's 200 records hold 71 on E and 104 on C); the store keeps at
+  most 63 of one gate (`RUNS_KEEP` 50 and a best for each of 13 keys: the
+  eight classes alone and the five base classes for two, since a hidden
+  class plays as a base one in co-op; `score.md`), and t35 checks 63 all
+  have a book on a side set. Each
+  book depends only on its own record and those before it on its set, so
+  a newer record moves none.
+  **Why the books are apart from the hall's mesh.** They depend on the
+  store, which the co-op host does not have and which differs between the
+  two pages, while `genHub`'s `pos` must be the same on all three
+  (`coopWorldSum`, `coop.md`). So `G.world.pos` and `G.world.col` stay
+  exactly what `genHub` returned, and only the upload carries the books:
+  `enterHub` calls `resetRun()` and then `R.setWorld` with the hall's
+  arrays and `hubBooks(runsAll())`'s appended (the hall's alone when there
+  are none). After `resetRun`, because its `runEnd` writes the run being
+  left: the run just cleared has its book on arrival, by Return to base,
+  the win screen, the co-op trip back or the room ending alike. Every
+  entry to the hall builds them again, the title's backdrop included; the
+  hall is drawn whole, so `R.stats.tris` counts every book.
 - **The lectern.** `world.lectern` is `{ x: 0, z: -33, yaw: 0 }`: it faces
   the door. A stone foot, a timber post, a top sloped toward the door (1.3
   at its back edge, 1.06 at its front) and the ledger's two pages on it
@@ -407,7 +456,28 @@
   and open letters, D's opening with it, none in a cave); the camera under
   the lintels through both doors at every pitch; and the lights chosen at
   the arrival point with D open (every one of the hall's) and in the room
-  and the corridor (their own). Run `tests/t9.mjs` on the desktop page and
+  and the corridor (their own). Then the books: a record a book on its
+  gate's set, above a board and below the next, between the uprights and
+  of the sizes above; eye level first, the same arrays on two calls, a
+  newer record moving no book, and left to right as the reader reads on E,
+  S and C (each starting at the end named above); the class's colour
+  (bytes squared) within the darkening, for every class; 200 records of
+  one gate fewer books, all clear and in order, on E and on C, 63 all
+  booked, a full E putting nothing on D; an unknown gate or class (and
+  `constructor`, `__proto__`, `toString`) no book and no throw; the
+  hall's `pos`, its length and `coopWorldSum` the same with 50 records as
+  with none, and a frame drawing the hall's triangles and the books'; a
+  record added and the hall entered again drawing one book's 8 more; and
+  a run cleared in cave E 99 on E's eye-level board on arrival, back by
+  the pause screen's Return to base (asking nothing) and for two by the
+  gate over the dead Warden (`DF.coopSolo`, skipped in a release build),
+  read from the last `R.setWorld`. Every step that touches records drops
+  them first, and the last leaves the store empty. Look at
+  `shots/t35-books.png` (E with 23 records, D with 6, from (0, -31)
+  facing the left wall), `shots/t35-books-s.png` (S with a dozen, from
+  (2, -30.5) facing it over the table) and `shots/t35-books-none.png` (the
+  first view with no records: bare shelves).
+  Run `tests/t9.mjs` on the desktop page and
   as `DEVICE=iphone-se` and look at `hub_library_door`, `hub_corridor`,
   `hub_library` and `hub_lectern`, and at `hub_start` beside a copy from
   before a change to the hall's lights.
@@ -479,6 +549,25 @@
   body's radius), so its edge is 0.36 m from the lectern's middle, just
   clear of the stone foot (0.34 m out) and the top (0.3 m). The shelves and
   the table stand on whole metres and stop it at 0.45.
+- The table (x 4 to 6, z -31 to -29) stands a metre in front of S's set
+  and covers the door end of its right bay (as the reader facing it
+  reads, z -30.45 to -29): from the room the lowest board there (0.12)
+  is behind the table top and the bench, and only the tops of its books
+  show. Books reach that board only after about 53 records of S, since
+  it is the last filled (`t35-books-s` holds a dozen, all at eye level).
+- A book keeps its place while the records before it on its set stay.
+  Once the store holds more than it keeps (`RUNS_KEEP`, `score.md`) the
+  oldest record that is not a best is dropped, and every later book on
+  that set moves up into its room.
+- The class colours are bright, unsaturated linear colours (`CYAN` is
+  0.3, 0.9, 1), so after the hall's lights, the tone curve and the gamma
+  the books read as pastels. The five base classes can be told apart
+  (`t35-books`: lavender, cyan, beige, green and tan, the last two the
+  nearest), and so can the hidden three beside them, crimson and magenta
+  the nearest pair of all. Darkening them more (`LIB.book.dark`) barely changes
+  that, since it keeps the hue and saturation; squaring the class colour
+  would give deeper bindings, but the books then would not be the
+  class's `col` (the spec's rule) and t35's colour step would change.
 - The leaving question is kept clear of the four buttons that ask only on
   the screens the tests measure (the desktop page and the smallest phone):
   it sits above the middle and they below it, which holds while the pause

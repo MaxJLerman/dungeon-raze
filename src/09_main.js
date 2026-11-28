@@ -913,6 +913,7 @@ window.DF = {
   hubPlaques,
   LIB,
   hubShelves,
+  hubBooks,
   camUpdate,
   buildLights,
   plaqueFront,
