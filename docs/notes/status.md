@@ -297,10 +297,56 @@
     - On the nine smallest phone sizes the ally's score may not show at big
       numbers.
   - Stages 2 and 3 follow in the same spec: run records, the ledger and the
-    leaving question (`docs/superpowers/plans/2026-11-28-run-records-ledger.md`),
-    then the library
+    leaving question (`feat/run-records`, recorded next), then the library
     (`docs/superpowers/plans/2026-11-28-library.md`). The plan for this stage
     is `docs/superpowers/plans/2026-11-28-score-combo.md`.
+- Branch `feat/run-records` is stage 2 of the same spec: run records, the
+  ledger and the leaving question. The plan is
+  `docs/superpowers/plans/2026-11-28-run-records-ledger.md`; the detail is in
+  `score.md` (the state, Run records, the ledger), `zones.md` (the leaving
+  question) and `coop.md`. Built in four tasks:
+  - A run counts what its record needs (`G.run`, `06a`): kills by type,
+    attacks landed, damage dealt and taken, parries, perfect dodges, deaths,
+    and the boss fight's time, damage taken, deaths and best multiplier,
+    timed while the player is in the chamber with the boss alive. The
+    training dummy changes none of it.
+  - A cleared run is saved when the player leaves the dungeon by any way out
+    (`src/06e_records.js`, storage key `dungeon-raze.runs.v1`): Return to
+    base, Exit to main menu, entering another cave, the exit gate and, in
+    co-op, the trip back and the room ending. The store keeps the newest 50
+    runs and the best of each gate, class and mode. A run left before its
+    boss is dead records nothing, nor does one under the dev menu's
+    switches or on the host. A friend who joins after the boss is dead gets
+    no record.
+  - The ledger screen (`src/08f_ledger.js`, state `"ledger"`): the list of
+    runs, newest first, one run's breakdown and a comparison with a pinned
+    run, with a controller and touch handled and one column at a time on a
+    narrow screen. Every stored string reaches the page as text. **Nothing in
+    the game opens it yet**: only tests do, until the library (stage 3)
+    gives it a door.
+  - Leaving a run whose boss is alive asks "Abandon the run?" first (state
+    `"abandon"`, `#scr-abandon`), with Abandon and Keep fighting. It is asked
+    by Return to base and Exit to main menu on the pause and death screens,
+    and not otherwise. Abandon records nothing, as before.
+  - Covered by `t34` (desktop and `DEVICE=iphone-se`), which holds the
+    counters, the record and its store, the ledger and the question, and by
+    `t28` for co-op (a cleared run for two recorded, and the question for
+    two). `t8` and `t30` answer the question with Abandon where they leave a
+    run.
+  - Not seen by hand: the ledger with a real controller and on a real phone,
+    the question's place under a real mouse (where the pointer comes back to
+    after the lock is released was reasoned from the browser's rules, as for
+    the gate's question), and any of it in Firefox or Safari. Every number of
+    the score, which the record keeps, is still a guess. Since nothing opens
+    the ledger in play, nobody can look at a real record in it until
+    the library is built.
+  - The sweep of the test table at the end of the branch: every script its
+    notes name, and the Node co-op scripts, run one after another. Only
+    t14's "controls screen shows touch settings" and "the rotate screen takes
+    a tap" failed for good, on all 12 devices, which is the known failure.
+    t25 ("rubble never traps it", backlog 12) and coop-e2e (its pages never
+    heard each other, 12 steps) failed once in the sweep and passed on a
+    rerun on their own. Cause of the coop-e2e failure not investigated.
 
 ## Backlog, roughly in the order discussed
 
@@ -353,5 +399,6 @@
     two included. It is older than `feat/coop-warden-two`, but breaking the
     Warden's hold now gives a stagger, and so an execution, on demand.
 14. What remains of the score and combo (`feat/score-combo`, recorded above):
-    tune `SCORE` and the tier lengths after a playtest, then stage 2 (run
-    records, the ledger, the leaving question) and stage 3 (the library).
+    tune `SCORE` and the tier lengths after a playtest, then stage 3 (the
+    library, which gives the ledger a way in). Stage 2 is built
+    (`feat/run-records`, recorded above).

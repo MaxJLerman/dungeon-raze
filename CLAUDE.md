@@ -62,8 +62,10 @@ notes file and a row above.
   at each tier, and a meter that drains in a fight takes it down a tier when
   empty. A hit on the player breaks it. It shows on the HUD, as one row on a
   phone, and in co-op each page scores its own player and shows the other's.
-  Every number is a guess. Run records, the ledger and the library are
-  planned next (`docs/superpowers/plans/`).
+  Every number is a guess. Run records and the ledger are built: a cleared run
+  is saved when it is left, and leaving a run with the boss alive asks first.
+  Only tests open the ledger; the library is planned next
+  (`docs/superpowers/plans/`).
 - Next: the owner's verdict on the combat and a playtest of co-op with two
   people (every number of the Warden for two, `WARDEN2`, is a first guess),
   then widening the game with several agents in parallel. The detail and the
