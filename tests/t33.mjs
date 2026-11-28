@@ -1,6 +1,7 @@
 // Score and combo, solo: what a hit and a kill pay, how combo hits count,
 // the tiers, the meter, what breaks a combo and what does not.
 // Run with: node build.mjs && SCRIPT=$PWD/tests/t33.mjs node test.mjs smoke
+// and under touch on every device: node tests/touch-all.mjs tests/t33.mjs smoke
 // Every step returns an object with a boolean `pass`. Hits are made with
 // DF.hitEnemy on the enemies of cave 99; an enemy is made aware and turned to
 // face the player first (face), so no ambush or backstab multiplies a hit.
@@ -24,6 +25,23 @@ const step = (name, body) => ({
   const hit = (e, dmg, atk) => DF.hitEnemy(face(e), dmg, 0, { src: "melee", atk });
   const boss = () => G.enemies.find((e) => e.def.boss);
   const last = () => G.msgs[G.msgs.length - 1] || {};
+  // the parts of the block that show outside rect r or overflow their own box
+  // (bad), and those a wrapper that hides its overflow has pushed wholly out
+  // of sight (gone: given way); a part the wrapper cuts is bad
+  const spill = (r) => { const s = el("score"), bad = [], gone = [];
+    const out = (q, w) => q.left < w.left - 0.5 || q.right > w.right + 0.5 || q.top < w.top - 0.5 || q.bottom > w.bottom + 0.5;
+    for (const n of s.querySelectorAll("*")) {
+      if (n.closest("[hidden]") || !n.getClientRects().length) continue;
+      const q = n.getBoundingClientRect(), nm = n.id || n.className || "wrap", clips = getComputedStyle(n).overflow !== "visible";
+      let c = n.parentElement; while (c !== s && getComputedStyle(c).overflow === "visible") c = c.parentElement;
+      const w = c.getBoundingClientRect();
+      if (c !== s && (q.top >= w.bottom - 0.5 || q.bottom <= w.top + 0.5 || q.left >= w.right - 0.5 || q.right <= w.left + 0.5)) { gone.push(nm); continue; }
+      if (out(q, r) || (c !== s && out(q, w)) || (!clips && n.clientWidth > 0 && n.scrollWidth > n.clientWidth + 1)) bad.push(nm);
+    }
+    return { bad, gone }; };
+  // under touch the layout's score box; a box of NaN fails every check
+  const tbox = () => DF.TOUCH.on ? (DF.TOUCH.layout && DF.TOUCH.layout.score) || { x: NaN, y: NaN, w: NaN, h: NaN } : null;
+  const shows = (id) => el(id).getClientRects().length > 0;
   // n distinct attacks round the enemies that can pay; where the tier rose
   const climb = (id, n) => { fresh(id); const es = pay(), ups = []; let k = 0, f = G.run.fxN;
     for (let i = 1; i <= n; i++) { hit(es[i % es.length], 0.5, i); const r = G.run;
@@ -178,11 +196,16 @@ export default [
   const m = el("mateBar"); m.hidden = false; const mb = m.getBoundingClientRect(); m.hidden = true;
   const cave = { shown: !s.hidden && a.height > 0, left: Math.abs(a.left - b.left) < 0.5, gap: +(a.top - b.bottom).toFixed(1),
     outside: !v.contains(s) && s.parentNode === el("hud"), mate: +(a.top - mb.bottom).toFixed(1) };
+  // under touch it fills the layout's score box, a row under the vitals
+  const B = tbox(), n = (x) => +x.toFixed(1);
+  const box = B ? { x: n(a.left - B.x), y: n(a.top - B.y), w: n(a.width - B.w), h: n(a.height - B.h) } : null;
+  const placed = B ? Object.values(box).every((d) => Math.abs(d) <= 1) && cave.gap >= 6 : cave.gap >= 12;
   DF.enterHub(); G.state = "play"; G.manual = true; frames(1); const hub = s.hidden && s.getBoundingClientRect().height === 0;
   fresh(); frames(1); const back = !s.hidden;
-  return { pass: cave.shown && cave.left && cave.gap >= 12 && cave.outside && cave.mate > 0 && hub && back, cave, hub, back };`),
+  return { pass: cave.shown && cave.left && placed && cave.outside && cave.mate > 0 && hub && back, touch: !!B, box, cave, hub, back };`),
   step("the combo shows only with a hit", `
-  fresh(); DF.show("play"); frames(1); const none = !cl().contains("show");
+  // a break left playing by an earlier step holds the combo until it ends (0.7 s)
+  fresh(); DF.show("play"); frames(60); const none = !cl().contains("show");
   const read = () => ({ x: el("comboX").textContent, n: el("comboN").textContent, hits: el("comboN").parentNode.textContent.replace(/\\s+/g, " ").trim(),
     next: el("comboNext").textContent, t: [0, 1, 2, 3].filter((i) => cl().contains("t" + i)).join(), show: cl().contains("show") });
   const es = pay(); hit(es[0], 0.5, 1); frames(1); const one = read();
@@ -196,7 +219,11 @@ export default [
   fresh(); DF.show("play"); hit(pay()[0], 0.5, 1); const want = [1, 0.62, 0.25, 0.04], got = [];
   const f = el("comboF"), w = f.parentNode.getBoundingClientRect().width;
   for (const m of want) { G.run.meter = m; frames(1); got.push(+(f.getBoundingClientRect().width / w).toFixed(3)); }
-  return { pass: Math.abs(w - 150) < 0.5 && got.every((g, i) => Math.abs(g - want[i]) <= 0.02), w, got };`),
+  // under touch a 3 px bar along the bottom of the score box, its full width
+  const B = tbox(), r = f.parentNode.getBoundingClientRect();
+  const size = B ? Math.abs(r.left - B.x) <= 1 && Math.abs(r.width - B.w) <= 1 && Math.abs(r.height - 3) <= 0.5 && Math.abs(r.bottom - (B.y + B.h)) <= 1
+    : Math.abs(w - 150) < 0.5;
+  return { pass: size && got.every((g, i) => Math.abs(g - want[i]) <= 0.02), touch: !!B, bar: [r.left, r.top, r.width, r.height].map((x) => +x.toFixed(1)), w, got };`),
   step("the score counts up to its value", `
   fresh(); DF.show("play"); frames(1); G.run.tier = 3; hit(pay()[0], 999, 1);
   const want = G.run.score.toLocaleString("en-US"); frames(1); const mid = el("scoreV").textContent; let at = 0;
@@ -233,15 +260,56 @@ export default [
   return { pass: seen.size === 0 && up.x === "\\u00d74" && up.s && down === "\\u00d72" && brk.fx === "break" && !brk.show, seen: [...seen], up, down, brk };`),
   step("big numbers fit", `
   fresh(); DF.show("play"); hit(pay()[0], 0.5, 1); Object.assign(G.run, { score: 12345678, tier: 7, hits: DF.tierNeed(4, 7), meter: 1 }); frames(40);
-  const s = el("score"), r = s.getBoundingClientRect(), bad = [];
-  for (const n of s.querySelectorAll("*")) {
-    if (n.closest("[hidden]")) continue;
-    const q = n.getBoundingClientRect();
-    if (q.left < r.left - 0.5 || q.right > r.right + 0.5 || q.top < r.top - 0.5 || q.bottom > r.bottom + 0.5 || (n.clientWidth > 0 && n.scrollWidth > n.clientWidth + 1))
-      bad.push(n.id || n.className);
-  }
+  const s = el("score"), r = s.getBoundingClientRect(), B = tbox();
   const text = [el("scoreV").textContent, el("comboX").textContent, el("comboNext").textContent];
-  return { pass: innerWidth === 1280 && r.right < 360 && !bad.length && text.join() === "12,345,678,\\u00d7128,NEXT \\u00d7256 AT 1020", right: r.right, bad, text };`),
+  const textOk = text.join() === "12,345,678,\\u00d7128,NEXT \\u00d7256 AT 1020";
+  if (!B) { const { bad } = spill(r); return { pass: innerWidth === 1280 && r.right < 360 && !bad.length && textOk, right: r.right, bad, text }; }
+  // under touch: inside the layout's box, one row; the next-tier line is
+  // hidden, and only the hit count may give way
+  const { bad, gone } = spill({ left: B.x, right: B.x + B.w, top: B.y, bottom: B.y + B.h });
+  const c = { box: Math.abs(r.left - B.x) <= 1 && Math.abs(r.top - B.y) <= 1 && Math.abs(r.width - B.w) <= 1 && Math.abs(r.height - B.h) <= 1,
+    fit: !bad.length, onlyHits: gone.every((g) => g === "ht" || g === "comboN"), next: !shows("comboNext"), label: !el("score").querySelector(".l").getClientRects().length,
+    seen: !gone.includes("scoreV") && !gone.includes("comboX"), text: textOk };
+  // with room, as at 12,345 and x8, the hit count shows
+  Object.assign(G.run, { score: 12345, tier: 3, hits: DF.tierNeed(4, 3) }); frames(40);
+  const small = spill({ left: B.x, right: B.x + B.w, top: B.y, bottom: B.y + B.h });
+  c.hits = !small.bad.length && !small.gone.length && shows("comboN");
+  return { pass: Object.values(c).every(Boolean), ...c, bad, gone, small, w: B.w, text };`),
+  step("under touch the ally follows in the row", `
+  if (!tbox()) return { pass: true, skip: "not touch" };
+  // a co-op score: ALLY 8,420 x2 follows the player's own in the same row
+  const B = tbox(), a = el("ally"), out = {};
+  for (const [score, tier] of [[12345, 3], [1234567, 3], [12345678, 7]]) {
+    fresh(); DF.show("play"); hit(pay()[0], 0.5, 1); Object.assign(G.run, { score, tier, hits: DF.tierNeed(4, tier), meter: 1 });
+    el("allyV").textContent = "8,420"; el("allyM").textContent = "\\u00d72"; a.hidden = false; frames(40);
+    const { bad, gone } = spill({ left: B.x, right: B.x + B.w, top: B.y, bottom: B.y + B.h });
+    const q = a.getBoundingClientRect(), v = el("scoreV").getBoundingClientRect(), x = el("comboX").getBoundingClientRect();
+    const row = q.top < v.bottom && v.top < q.bottom && q.top < x.bottom && x.top < q.bottom && q.left >= v.right && x.left >= q.right;
+    out[score] = { fit: !bad.length, row, onlyHits: gone.every((g) => g === "ht" || g === "comboN"), ally: !gone.includes("ally"), bad, gone };
+    a.hidden = true; el("allyV").textContent = el("allyM").textContent = "";
+  }
+  frames(1);
+  // the two smaller scores fit beside the ally on every phone; 12,345,678 at
+  // x128 runs past a box under 190 px (iPhone SE, Moto G4), so is checked only
+  // on the wider ones (touch.md, known problems)
+  const ok = (o) => o.fit && o.row && o.onlyHits && o.ally;
+  return { pass: ok(out[12345]) && ok(out[1234567]) && (B.w < 190 || ok(out[12345678])), w: B.w, out };`),
+  step("under touch on the smallest screens the score sits beside the vitals", `
+  if (!tbox()) return { pass: true, skip: "not touch" };
+  return (async () => {
+    const draw = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    // the window cannot be resized in fullscreen; leaving it pauses, and fresh plays again
+    if (document.fullscreenElement) { try { await document.exitFullscreen(); } catch (e) {} await new Promise((r) => setTimeout(r, 150)); }
+    const w0 = innerWidth, h0 = innerHeight, f0 = DF.TOUCH.fakeInsets;
+    DF.TOUCH.fakeInsets = { l: 24, r: 24, t: 0, b: 0 }; await __viewport(498, 280); await draw(); await draw(); DF.TOUCH.relayout(); await draw();
+    const L = DF.TOUCH.layout, B = L.score, v = L.vitals;
+    fresh(); DF.show("play"); hit(pay()[0], 0.5, 1); Object.assign(G.run, { score: 12345678, tier: 7, hits: DF.tierNeed(4, 7), meter: 1 }); frames(40);
+    const r = el("score").getBoundingClientRect(), { bad, gone } = spill({ left: B.x, right: B.x + B.w, top: B.y, bottom: B.y + B.h });
+    const c = { side: B.y === v.y && B.x > v.x + v.w && L.boss.y > v.y, box: Math.abs(r.left - B.x) <= 1 && Math.abs(r.top - B.y) <= 1 && Math.abs(r.width - B.w) <= 1,
+      hits: !shows("comboN"), fit: !bad.length && !gone.length, seen: shows("scoreV") && shows("comboX") };
+    DF.TOUCH.fakeInsets = f0; await __viewport(w0, h0); await draw(); await draw(); DF.TOUCH.relayout(); await draw();
+    return { pass: Object.values(c).every(Boolean), ...c, B, bad, gone, back: innerWidth === w0 };
+  })();`),
   step("the win screen names the score", `
   fresh(); Object.assign(G.run, { score: 12345678, best: 7 }); DF.show("win"); const t = el("winStats").textContent; DF.show("play");
   const i = t.indexOf("Score 12,345,678"), j = t.indexOf("Best \\u00d7128");

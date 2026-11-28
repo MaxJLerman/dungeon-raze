@@ -119,8 +119,8 @@ come in later tasks of `docs/superpowers/plans/2026-11-28-score-combo.md`.
   inside it, at `left: 22px; top: 108px`: its left edge is the vitals', and
   it starts 22 px under their bottom and 11 px under the co-op partner's bar
   (`#mateBar`, which hangs 6 px under the vitals). It is hidden in the hall
-  (`G.zone === "hub"`). Under touch it still sits there until the phone
-  layout gives it a box (later task).
+  (`G.zone === "hub"`). Under touch it fills the layout's score box and is
+  one compact row (`touch.md`).
 - **What it holds.** `.l` "SCORE" (13 px, weight 600, `--dim`), `#scoreV`
   (30 px, tabular numerals), `#ally` (hidden; `ALLY <b id="allyV">`
   `<i id="allyM">`, filled by the co-op task) and `#combo`: a `.streak`, a
@@ -191,6 +191,9 @@ come in later tasks of `docs/superpowers/plans/2026-11-28-score-combo.md`.
   the combo's text and tier class, the meter's width, the count-up, each
   animation playing once and coming off within a second, reduced motion,
   a score of 12,345,678 at ×128 fitting left of 360 px, and the win line.
+  Under touch (`node tests/touch-all.mjs tests/t33.mjs smoke`) the place,
+  meter and fit steps check the layout's score box instead, and two more
+  steps run: the ally in the row and the row beside the vitals (`touch.md`).
 - **Shots to look at:** `shots/t33-tierup.png` (0.1 s into a tier up to ×4:
   the multiplier large and glowing, the streak across it),
   `shots/t33-break.png` (0.25 s into a break: the block red and shaken),

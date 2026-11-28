@@ -3,7 +3,9 @@
 // round attack at the bottom right and the sweep in tests/t13.mjs checks them
 // on every size and notch the game supports.
 const VITALS_H = 64,
-  BOSS_H = 52;
+  BOSS_H = 52,
+  // the score and combo, one row
+  SCORE_H = 22;
 // action and size class; layoutAt places each one and gives it its size
 const TOUCH_BTNS = [
   ["light", "atk"],
@@ -116,7 +118,7 @@ function layoutProblems(L) {
     // move is { x0, y0, x1, y1 }; the others are { x, y, w, h }
     const mv = L.move,
       mr = { x: mv.x0, y: mv.y0, w: mv.x1 - mv.x0, h: mv.y1 - mv.y0 };
-    for (const k of ["vitals", "map", "pause", "boss"])
+    for (const k of ["vitals", "map", "pause", "boss", "score"])
       if (hit(q, L[k])) out.push(b.act + " over " + k);
     if (hit(q, mr)) out.push(b.act + " over move");
   }
@@ -127,9 +129,14 @@ function layoutProblems(L) {
         gap = hexGap(a, b);
       if (gap < 5.5) out.push(a.act + " and " + b.act + " gap " + gap.toFixed(1));
     }
-  for (const k of ["pause", "boss"])
+  for (const k of ["pause", "boss", "score"])
     for (const o of ["vitals", "map"])
       if (hit(L[k], L[o])) out.push(k + " over " + o);
+  for (const o of ["pause", "boss"]) if (hit(L.score, L[o])) out.push("score over " + o);
+  {
+    const mv = L.move;
+    if (hit(L.score, { x: mv.x0, y: mv.y0, w: mv.x1 - mv.x0, h: mv.y1 - mv.y0 })) out.push("score over move");
+  }
   if (L.map.w < 56) out.push("map " + L.map.w.toFixed(1));
   // The stick body, radius R, must sit inside the move area. The sprint ring
   // (1.45 R) is only a drag threshold and the finger is captured wherever it
@@ -139,7 +146,7 @@ function layoutProblems(L) {
   if (L.prompt) {
     const pq = L.prompt;
     for (const b of btns) if (hit(pq, box(b))) out.push("prompt over " + b.act);
-    for (const k of ["vitals", "map", "pause", "boss"]) if (hit(pq, L[k])) out.push("prompt over " + k);
+    for (const k of ["vitals", "map", "pause", "boss", "score"]) if (hit(pq, L[k])) out.push("prompt over " + k);
     const d = L.dpad,
       dq = { x: d.x - d.d / 2, y: d.y - d.d / 2, w: d.d, h: d.d };
     if (dq.x < move.x0 - 0.01 || dq.x + dq.w > move.x1 + 0.01 || dq.y < move.y0 - 0.01 || dq.y + dq.h > move.y1 + 0.01)
@@ -205,11 +212,18 @@ function layoutAt(W, H, ins, scale) {
   const ps = S * 0.866;
   const pause = { x: map.x - g - ps, y: top, w: ps, h: ps };
   const bx = vitals.x + vitals.w + g;
-  let boss = { x: bx, y: vitals.y, w: pause.x - g - bx, h: BOSS_H };
-  if (boss.w < 160)
+  let boss = { x: bx, y: vitals.y, w: pause.x - g - bx, h: BOSS_H },
+    // the score and combo: a row under the vitals, the stick area below it
+    score = { x: vitals.x, y: vitals.y + VITALS_H + g, w: vitals.w, h: SCORE_H };
+  if (boss.w < 160) {
     boss = { x: vitals.x, y: vitals.y + VITALS_H + g, w: vitals.w, h: BOSS_H };
+    // with the boss bar under the vitals there is no room for a row under
+    // it too, so the score takes the row beside the vitals that the boss
+    // bar was too wide for
+    score = { x: bx, y: vitals.y, w: pause.x - g - bx, h: SCORE_H };
+  }
   const x0 = 16 + ins.l,
-    y0 = Math.max(vitals.y + vitals.h, boss.y + boss.h) + g;
+    y0 = Math.max(vitals.y + vitals.h, boss.y + boss.h, score.y + score.h) + g;
   const move = { x0, y0, x1: W * 0.42, y1: H - ins.b };
   const rest = { x: x0 + ring + 4, y: move.y1 - m - ring };
   // In the hall. The Inspect prompt, tapped to open a plaque: low in the
@@ -220,7 +234,7 @@ function layoutAt(W, H, ins, scale) {
     ph = 48,
     over = (r, q) => r.x < q.x + q.w && q.x < r.x + r.w && r.y < q.y + q.h && q.y < r.y + r.h,
     hexBox = (b) => ({ x: b.x - b.d / 2, y: b.y - b.d * 0.433, w: b.d, h: b.d * 0.866 }),
-    clear = (r) => !btns.some((b) => over(r, hexBox(b))) && ![vitals, map, pause, boss].some((q) => over(r, q)),
+    clear = (r) => !btns.some((b) => over(r, hexBox(b))) && ![vitals, map, pause, boss, score].some((q) => over(r, q)),
     leftOf = Math.max(x0, Math.min(W / 2 - pw / 2, Math.min(...btns.map((b) => b.x - b.d / 2)) - g - pw));
   const spots = [
     [W / 2 - pw / 2, H * 0.62 - ph / 2],
@@ -258,7 +272,7 @@ function layoutAt(W, H, ins, scale) {
     cw = Math.min(s * 0.62, 420, hi - lo),
     cx = clamp(W / 2, lo + cw / 2, hi - cw / 2),
     close = { x: cx - cw / 2, y: cy, w: cw, h: chh };
-  return { W, H, scale, ins, P, u, k, S, g, m, R, ring, btns, move, rest, vitals, map, pause, boss, prompt, dpad, close };
+  return { W, H, scale, ins, P, u, k, S, g, m, R, ring, btns, move, rest, vitals, map, pause, boss, score, prompt, dpad, close };
 }
 
 // the largest size at or below o.size, down to 0.8, that passes

@@ -942,12 +942,109 @@
       }
       body.touch #vitals,
       body.touch #map,
-      body.touch #boss {
+      body.touch #boss,
+      body.touch #score {
         box-sizing: border-box;
         right: auto;
         bottom: auto;
         transform: none;
         max-width: none;
+      }
+      /* under touch the score and combo are one row in the layout's score
+         box (08b): the score, the ally's score in co-op, the multiplier and
+         the hit count, over a 3 px meter along the bottom of the box. The hit
+         count wraps out of sight below the row when it has no room, and the
+         row beside the vitals (class side) never shows it */
+      body.touch #score {
+        flex-direction: row;
+        align-items: stretch;
+        gap: 8px;
+        padding-bottom: 3px;
+        container-type: inline-size;
+      }
+      body.touch #score .l,
+      body.touch #comboNext,
+      body.touch #score.side #combo .ht {
+        display: none;
+      }
+      body.touch #scoreV {
+        flex: none;
+        align-self: center;
+        font-size: 18px;
+        letter-spacing: 0.02em;
+      }
+      body.touch #ally {
+        flex: none;
+        align-self: center;
+        margin: 0;
+        font-size: 12px;
+        letter-spacing: 0.06em;
+        white-space: nowrap;
+      }
+      /* in co-op the row holds two scores, so both are smaller */
+      body.touch #score:has(> #ally:not([hidden])) {
+        gap: 6px;
+      }
+      body.touch #score:has(> #ally:not([hidden])) #scoreV {
+        font-size: 15px;
+      }
+      body.touch #score:has(> #ally:not([hidden])) #ally {
+        font-size: 11px;
+        letter-spacing: 0.04em;
+      }
+      body.touch #combo {
+        flex: 1 1 auto;
+        min-width: 0;
+        margin: 0;
+        display: flex;
+      }
+      body.touch #combo .cr {
+        flex: 1 1 auto;
+        min-width: 0;
+        align-items: center;
+        gap: 8px;
+      }
+      body.touch #comboX {
+        flex: none;
+        font-size: 18px;
+        line-height: 1;
+      }
+      /* the hit count's wrapper: a line of nothing comes first, so a hit
+         count too wide for what is left goes to a second line, out of sight */
+      body.touch #combo .cr > div:not(#comboX) {
+        flex: 1 1 0;
+        min-width: 0;
+        align-self: stretch;
+        display: flex;
+        flex-wrap: wrap;
+        align-content: flex-start;
+        align-items: center;
+        overflow: hidden;
+      }
+      body.touch #combo .cr > div:not(#comboX)::before {
+        content: "";
+        height: 100%;
+      }
+      body.touch #combo .ht {
+        font-size: 11px;
+        letter-spacing: 0.1em;
+      }
+      body.touch #comboN {
+        font-size: 14px;
+      }
+      body.touch #combo .bar {
+        position: absolute;
+        right: 0;
+        bottom: -3px;
+        width: 100cqw;
+        height: 3px;
+        margin: 0;
+      }
+      body.touch #combo .streak {
+        left: auto;
+        right: 0;
+        top: 8px;
+        width: 100cqw;
       }
       .vig {
         position: absolute;

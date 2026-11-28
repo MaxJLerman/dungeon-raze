@@ -72,6 +72,7 @@ export default [
       vitals: within("vitals", L().vitals),
       map: within("map", L().map),
       boss: within("boss", L().boss),
+      score: !!L().score && within("score", L().score),
       vitalsFit: fits("vitals"),
       bossFit: fits("boss"),
       hint: getComputedStyle(document.getElementById("hint")).display === "none",
