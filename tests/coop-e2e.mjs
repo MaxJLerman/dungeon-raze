@@ -596,12 +596,22 @@ async function main() {
     await until("the friend hears the host in the hall", () => friend.evaluate(() => DF.net().mates.length === 1 && !DF.net().mates[0].away), 10000);
     const seed2 = await intoE(host2, friend);
     assert.notEqual(seed2, 99, "the second trip's seed");
-    // both leave: the friend first, then the host, whose exit closes the room
+    // both leave: the friend first, then the host, whose exit closes the room.
+    // The Warden is alive, so each is asked first and answers Abandon once the
+    // question's guard is past
     for (const p of [friend, host2])
-      await p.evaluate(() => {
-        DF.show("pause");
-        document.getElementById("btnExit").click();
-      });
+      assert.equal(
+        await p.evaluate(async () => {
+          DF.show("pause");
+          document.getElementById("btnExit").click();
+          const asked = DF.G.state === "abandon";
+          await new Promise((r) => setTimeout(r, 420));
+          document.getElementById("btnAbandon").click();
+          return asked && DF.G.state === "title";
+        }),
+        true,
+        "asked, then out to the main menu",
+      );
     await until("the host's Worker terminated", () => host2.evaluate(() => window.__workers.every((w) => w.__dead === true)), 5000);
   });
 

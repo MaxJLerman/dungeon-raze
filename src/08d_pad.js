@@ -286,11 +286,13 @@ const PAD = {
       PAD.press();
     } else if (taps["P:1"]) {
       delete taps["P:1"];
-      // a menu's Back, or the ledger's (play)
+      // a menu's Back, or the ledger's (play); Stay out at the gate's
+      // question, Keep fighting at the leaving question
       if (MENUS.includes(s) || s === "ledger") {
         const b = $("scr-" + s).querySelector("[data-back]");
         if (b) b.click();
       } else if (s === "enter") $("btnStay").click();
+      else if (s === "abandon") $("btnKeep").click();
     }
     // an action that changed the screen takes what is held with it
     if (G.state !== s)

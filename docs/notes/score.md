@@ -335,7 +335,10 @@ host (`NET && NET.host`): `runEnd`, `runsAdd` and `runsDrop` return,
   two records: nothing is keyed on `at`.
 - `runAtStake()` is `G.zone === "cave" && !G.bossDead`, outside the dev
   menu's switches and not on the host: leaving now would lose a run that
-  could be recorded. It is for the leaving question.
+  could be recorded. **The leaving question** reads it: Return to base and
+  Exit to main menu on the pause and death screens ask `Abandon the run?`
+  while it is true (`leaveAsk`, `zones.md`), and act at once while it is
+  false. A run left with Abandon records nothing, as before.
 - **Co-op.** Each page records its own run, with `coop` true and the other
   player's class and score in `mate`; the host records nothing. Both a
   trip back through the gate over the dead Warden and the room ending in
@@ -535,7 +538,20 @@ stage 3's lectern will.
   only on a narrow screen: the list alone, a real tap on a row showing the
   run with `Runs`, and `Runs` going back, each with nothing outside the
   screen and every button at least 44 px tall. The last step empties the
-  store. Run it on the desktop page and as the smallest phone,
+  store.
+- Then the leaving question, in `qstep`s (`zones.md` has the screen):
+  `ask(id)` opens the pause or death screen in cave E 99 (the player dead
+  for the second) and clicks `id`; `ready()` waits out the guard. Each of
+  the four buttons asks with the heading and the line and leaves the cave
+  as it was; Keep fighting goes back to its screen and Abandon does what
+  it did, writing no record; nothing is asked in the hall, over a dead
+  boss or under god mode; presses in the first 350 ms (a click, Enter,
+  Esc, `abandonAnswer`) answer nothing and start the guard again, and
+  Space never answers; Esc, Enter with and without a focused button, a
+  controller's A on the first focus and B, and on a touch screen the Back
+  gesture (with the entry it arms) answer; the answers lie clear of the
+  four buttons with either line; a world swap under it closes it. Run it
+  on the desktop page and as the smallest phone,
   `DEVICE=iphone-se SCRIPT=$PWD/tests/t34.mjs node test.mjs smoke`.
 - Co-op's scores are checked by `tests/coop-wire.mjs`, `tests/coop-host.mjs`
   (the host's own run untouched by a hit and a kill a page proposed, and
@@ -548,7 +564,9 @@ stage 3's lectern will.
   score, and nothing with the Warden alive or in the dev menu's co-op run;
   a page that joins the cave under way playing it for two and recorded
   when there as the Warden died, and not when it joined with the Warden
-  dead, by the gate or the room ending);
+  dead, by the gate or the room ending; and the leaving question for two:
+  the host's line for Return to base, a death under the question keeping
+  it, and the party's trip closing a friend's);
   `coop.md` says how to run them.
 - Its HUD steps call `DF.HUD.update(1 / 60)` themselves (`frames(n)`) and
   read the DOM; no real frame runs inside a step but in the break's end. They check the block's
@@ -576,6 +594,10 @@ stage 3's lectern will.
   `shots/t34-ledger-empty.png` (the line and Back), and as the smallest
   phone `shots/iphone-se-t34-ledger-list.png` (the list alone, Back under
   it) and `shots/iphone-se-t34-ledger-run.png` (the run, `Runs` and Back).
+- **The leaving question's shots** (t34): `shots/t34-abandon.png` and
+  `shots/iphone-se-t34-abandon.png`, the question over the pause screen in
+  cave E with the HUD under it: the heading, the line and the two answers
+  in the upper half, centred.
 
 ## Known problems
 

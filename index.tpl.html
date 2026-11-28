@@ -1299,6 +1299,20 @@
       #scr-enter .row {
         justify-content: center;
       }
+      /* the leaving question is centred across as the gate's is, and sits in
+         the upper half: Return to base and Exit to main menu, which ask it,
+         lie below the middle of the pause and death screens, and a second
+         click on one must not land on an answer */
+      #scr-abandon {
+        align-items: center;
+        text-align: center;
+        background: rgba(5, 7, 12, 0.62);
+        padding-bottom: 50vh;
+        padding-bottom: 50dvh;
+      }
+      #scr-abandon .row {
+        justify-content: center;
+      }
       /* the ledger (docs/notes/score.md, "The ledger"): the runs in a
          column 420 px wide at the left, the one picked to its right. No
          title and no subheading. Its buttons outrank .scr button and its
@@ -2443,6 +2457,14 @@
       <div class="row">
         <button id="btnEnter" type="button" data-padfirst>Enter</button
         ><button id="btnStay" type="button">Stay out</button>
+      </div>
+    </div>
+    <div id="scr-abandon" class="scr">
+      <h1 id="abandonQ">Abandon the run?</h1>
+      <p class="sub" id="abandonSub">Its score will not be recorded.</p>
+      <div class="row">
+        <button id="btnAbandon" type="button">Abandon</button
+        ><button id="btnKeep" type="button" data-padfirst>Keep fighting</button>
       </div>
     </div>
     <div id="scr-ledger" class="scr">

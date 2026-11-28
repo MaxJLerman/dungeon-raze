@@ -1,7 +1,9 @@
 // What a run counts for its record, solo: attacks landed, damage dealt, kills
 // by type, damage taken, parries, perfect dodges, deaths, the boss fight, the
 // gate and the mode; then the record a cleared run leaves and the store that
-// keeps it (06e_records.js). Each step that touches the store starts with
+// keeps it (06e_records.js); the ledger that shows them (08f_ledger.js); and
+// the question asked before a run is left unrecorded (09_main.js, "Abandon
+// the run?"). Each step that touches the store starts with
 // DF.runsDrop(), since the page's localStorage lasts across steps.
 // Run with: node build.mjs && SCRIPT=$PWD/tests/t34.mjs node test.mjs smoke
 // Every step returns an object with a boolean `pass`. Hits are made with
@@ -96,6 +98,29 @@ const PAD = `const mkPad = (b) => ({ id: "Xbox Wireless Controller (STANDARD GAM
   const pad = (b) => { pads = [mkPad(b)]; DF.PAD.poll(1 / 60); };
   const press = (b) => { pad(b); pad(-1); };
   const unpad = () => { pads = []; DF.PAD.poll(1 / 60); DF.PAD.setActive(false); if (was2) Object.defineProperty(navigator, "getGamepads", was2); else delete navigator.getGamepads; };`;
+// An async step for the leaving question (#scr-abandon, 09_main.js). ON names
+// the screen each of the four buttons that ask sits on; cave() is cave E 99
+// in play; from(id) opens id's screen (the death screen with the player dead);
+// ask(id) opens it, clicks the button and resolves a drawn frame later;
+// ready() waits out the guard against a press already on its way. The mouse
+// lock is stood in for, as in t8, so a refusal cannot set G.noLock.
+const qstep = (name, body, extra = {}) => ({
+  name,
+  eval: `(async () => { const { G } = DF; G.manual = true;
+  const $ = (id) => document.getElementById(id), scr = $("scr-abandon"), up = () => !!scr && scr.classList.contains("show");
+  const draw = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), ready = () => sleep(420);
+  const key = (code) => dispatchEvent(new KeyboardEvent("keydown", { code, bubbles: true, cancelable: true }));
+  const txt = (e) => (e ? e.textContent.trim() : null);
+  const ON = { btnBase: "pause", btnExit: "pause", btnDeadBase: "dead", btnDeadExit: "dead" }, ASKERS = Object.keys(ON);
+  const cave = () => { DF.enterCave("E", 99); G.manual = true; DF.show("play"); return G.player; };
+  const from = (id) => { if (ON[id] === "dead") { const p = G.player; p.state = "dead"; p.hp = 0; p.t = 2; } DF.show(ON[id]); };
+  const ask = async (id) => { from(id); $(id).click(); await draw(); return up(); };
+  const cv = $("c"), lock = { n: 0 }, was = cv.requestPointerLock;
+  cv.requestPointerLock = () => { lock.n++; return Promise.reject(new Error("test")); };
+  try { ${body} } finally { cv.requestPointerLock = was; G.noLock = false; } })()`,
+  ...extra,
+});
 export default [
   step("a fresh run holds every counter at nothing", `
   const r = DF.runFresh();
@@ -573,6 +598,134 @@ export default [
   const c = { was, one: LG.one === false && LG.sel.at === at(23, 18, 12), list: seen($("lgList")), run: !seen(scr.querySelector(".lg-body")), runs: !seen($("btnLedgerList")),
     sel: +rows().find((r) => r.classList.contains("sel")).dataset.i === idx(at(23, 18, 12)), tall: tall(), fits: fits() };
   return { pass: Object.values(c).every(Boolean), c };`),
+  // ---- the leaving question (09_main.js, #scr-abandon) ----
+  qstep("leaving a run asks first", `
+  const out = {};
+  for (const id of ASKERS) {
+    const p = cave(), w = G.world, run = G.run; G.run.score = 500;
+    const shown = await ask(id);
+    const kids = [...scr.children].map((e) => e.tagName + (e.className ? "." + e.className : "")).join(" ");
+    const btn = [...scr.querySelectorAll("button")].map((b) => b.id + ":" + txt(b)).join("|");
+    out[id] = { shown, state: G.state === "abandon", q: txt($("abandonQ")) === "Abandon the run?", sub: txt($("abandonSub")) === "Its score will not be recorded.",
+      kids: kids === "H1 P.sub DIV.row", btn: btn === "btnAbandon:Abandon|btnKeep:Keep fighting",
+      first: $("btnKeep").hasAttribute("data-padfirst") && !$("btnAbandon").hasAttribute("data-padfirst"),
+      only: document.querySelectorAll(".scr.show").length === 1, hud: $("hud").classList.contains("show"),
+      // the cave as it was: the same world, run and player, dead where it was asked on the death screen
+      same: G.zone === "cave" && G.world === w && G.run === run && G.player === p && G.run.score === 500 && (ON[id] === "dead") === (p.state === "dead") };
+  }
+  DF.enterHub(); G.manual = true; DF.show("play");
+  const c = Object.fromEntries(Object.entries(out).map(([k, o]) => [k, Object.values(o).every(Boolean)]));
+  return { pass: Object.values(c).every(Boolean), c, out };`),
+  qstep("Abandon leaves and Keep fighting returns", `
+  const out = {};
+  for (const id of ASKERS) {
+    const p = cave(), w = G.world, dead = ON[id] === "dead"; G.run.score = 500; DF.runsDrop();
+    await ask(id); await ready(); $("btnKeep").click(); await draw();
+    const back = { state: G.state === ON[id], screen: $("scr-" + ON[id]).classList.contains("show") && !up(), cave: G.zone === "cave" && G.world === w && G.run.score === 500,
+      dead: dead ? p.state === "dead" && G.player === p : p.state !== "dead" };
+    // asked again from the screen it came back to, Abandon does what the button did
+    $(id).click(); await draw(); const again = up(); await ready(); $("btnAbandon").click(); await draw();
+    const left = id.endsWith("Base") ? G.zone === "hub" && G.state === "play" && G.player.state !== "dead" && !up() && document.querySelectorAll(".scr.show").length === 0
+      : G.state === "title" && G.zone === "hub" && $("scr-title").classList.contains("show") && !up();
+    out[id] = { ...back, again, left, none: DF.runsAll().length === 0 };
+  }
+  DF.enterHub(); G.manual = true; DF.show("play");
+  const c = Object.fromEntries(Object.entries(out).map(([k, o]) => [k, Object.values(o).every(Boolean)]));
+  return { pass: Object.values(c).every(Boolean), c, out };`),
+  qstep("nothing is asked where nothing is lost", `
+  const out = {}, acted = (id) => !up() && (id.endsWith("Base") ? G.zone === "hub" && G.state === "play" : G.state === "title" && G.zone === "hub");
+  // the hall (whose pause screen has no Return to base)
+  for (const id of ["btnExit", "btnDeadBase", "btnDeadExit"]) { DF.enterHub(); G.manual = true; DF.show("play"); from(id); $(id).click(); await draw(); out["hall " + id] = acted(id); }
+  // a cave whose boss is dead
+  for (const id of ASKERS) { cave(); DF.kill(G.enemies.find((e) => e.def.boss)); from(id); $(id).click(); await draw(); out["cleared " + id] = acted(id); }
+  // under god mode, which saves nothing (local builds only)
+  if (DF.DEV) { DF.devGod(true); for (const id of ASKERS) { cave(); from(id); $(id).click(); await draw(); out["god " + id] = acted(id); } DF.devGod(false); }
+  DF.enterHub(); G.manual = true; DF.show("play"); DF.runsDrop();
+  return { pass: Object.values(out).every(Boolean), out };`),
+  qstep("a press on its way does not answer", `
+  // real time: a try whose waits ran long says nothing and is made again
+  let c = null;
+  for (let i = 0; i < 6 && !c; i++) {
+    cave(); const shown = await ask("btnBase"), t0 = performance.now();
+    // at once: the call itself, a click on each answer and, on a keyboard, Enter on Abandon and Esc
+    DF.abandonAnswer(true); DF.abandonAnswer(false); $("btnAbandon").click(); $("btnKeep").click();
+    if (!DF.TOUCH.on) { $("btnAbandon").focus(); key("Enter"); key("Escape"); }
+    const early = up() && G.state === "abandon" && G.zone === "cave";
+    // each press inside the guard starts it again: a click, Enter (a tap on touch), a click, 200 ms apart
+    await sleep(200); const t1 = performance.now(); $("btnAbandon").click();
+    await sleep(200); const t2 = performance.now(); if (DF.TOUCH.on) $("btnAbandon").click(); else { $("btnAbandon").focus(); key("Enter"); }
+    await sleep(200); const t3 = performance.now(); $("btnAbandon").click();
+    if (t1 - t0 > 330 || t2 - t1 > 330 || t3 - t2 > 330) { DF.enterHub(); G.manual = true; continue; }
+    c = { shown, early, held: up() && G.state === "abandon" && G.zone === "cave" };
+    // Space answers nothing, past the guard too
+    await ready();
+    if (!DF.TOUCH.on) { $("btnAbandon").focus(); key("Space"); $("btnKeep").focus(); key("Space"); c.space = up() && G.state === "abandon" && G.zone === "cave"; }
+    await ready(); $("btnAbandon").click(); c.then = !up() && G.zone === "hub" && G.state === "play";
+  }
+  if (document.activeElement) document.activeElement.blur();
+  DF.enterHub(); G.manual = true; DF.show("play");
+  return { pass: !!c && Object.values(c).every(Boolean), c };`),
+  qstep("every input answers", `
+  const c = {}, back = (s = "pause") => G.state === s && !up() && $("scr-" + s).classList.contains("show") && G.zone === "cave";
+  ${PAD}
+  const ps = history.pushState; let pushed = 0;
+  try {
+    if (!DF.TOUCH.on) {
+      // Esc is Keep fighting, and asks for no mouse lock
+      cave(); await ask("btnBase"); await ready(); const n0 = lock.n; key("Escape"); c.esc = back() && lock.n === n0;
+      // Enter answers as the focused button, Keep fighting with none
+      await ask("btnBase"); await ready(); if (document.activeElement) document.activeElement.blur(); key("Enter"); c.enter = back();
+      await ask("btnDeadBase"); await ready(); $("btnKeep").focus(); key("Enter"); c.enterKeep = back("dead") && G.player.state === "dead";
+      await ask("btnDeadExit"); await ready(); $("btnAbandon").focus(); key("Enter"); c.enterAbandon = G.state === "title" && G.zone === "hub" && !up();
+      document.activeElement.blur();
+    }
+    // a controller: A on the focus the screen opens with, and B, are Keep fighting
+    cave(); pad(-1); await ask("btnBase"); await ready(); pad(-1);
+    c.focus = DF.PAD.focus === $("btnKeep"); press(0); c.a = back();
+    await ask("btnExit"); await ready(); pad(-1); press(1); c.b = back();
+    await ask("btnDeadBase"); await ready(); pad(-1); press(1); c.bDead = back("dead") && G.player.state === "dead";
+    unpad();
+    // the touch Back gesture is Keep fighting, and arms another entry for the next Back
+    if (DF.TOUCH.on) {
+      history.pushState = function (...a) { pushed++; return ps.apply(this, a); };
+      cave(); await ask("btnExit"); await ready(); dispatchEvent(new PopStateEvent("popstate")); c.touchBack = back() && pushed === 1;
+      await ask("btnDeadExit"); await ready(); dispatchEvent(new PopStateEvent("popstate")); c.touchDead = back("dead") && pushed === 2;
+    }
+  } finally { history.pushState = ps; unpad(); }
+  DF.enterHub(); G.manual = true; DF.show("play");
+  return { pass: Object.values(c).every(Boolean), c };`),
+  qstep("the answers are clear of the buttons that asked", `
+  // a second click on the button that asked must not land on an answer
+  const at = {}, box = (id) => { const r = $(id).getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round); };
+  cave(); for (const id of ASKERS) { from(id); at[id] = box(id); }
+  cave(); const shown = await ask("btnBase"), ans = { solo: [box("btnAbandon"), box("btnKeep")] };
+  // the host's longer line (t28) moves nothing onto them either
+  $("abandonSub").textContent = "Both of you go back and the score is not recorded."; ans.host = [box("btnAbandon"), box("btnKeep")];
+  const over = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3], under = [];
+  for (const [k, list] of Object.entries(ans)) for (const [id, r] of Object.entries(at)) if (list.some((b) => over(r, b))) under.push(k + " " + id);
+  const all = [...Object.values(at), ...ans.solo, ...ans.host], sized = all.every((r) => r[2] > r[0] && r[3] > r[1]);
+  const fits = [...ans.solo, ...ans.host].every((r) => r[0] >= 0 && r[1] >= 0 && r[2] <= innerWidth && r[3] <= innerHeight);
+  DF.enterHub(); G.manual = true; DF.show("play");
+  return { pass: shown && sized && fits && under.length === 0, under, at, ans };`),
+  qstep("a world swap under the question closes it", `
+  cave(); const shown = await ask("btnBase");
+  DF.enterHub(); G.manual = true; await draw();
+  const c = { shown, hall: G.state === "play" && !up() && G.zone === "hub" && document.querySelectorAll(".scr.show").length === 0 && $("hud").classList.contains("show") };
+  // asked on the death screen, under another cave
+  cave(); c.shown2 = await ask("btnDeadExit"); DF.enterCave("E", 5); G.manual = true; await draw();
+  c.cave = G.state === "play" && !up() && G.zone === "cave" && G.player.state !== "dead" && document.querySelectorAll(".scr.show").length === 0;
+  // nothing is left to answer
+  await ready(); DF.abandonAnswer(true); c.calm = G.state === "play" && G.zone === "cave" && !up();
+  DF.enterHub(); G.manual = true; DF.show("play");
+  return { pass: Object.values(c).every(Boolean), c };`),
+  // the shot: the question over the pause screen, the HUD under it
+  qstep("the question, to look at", `
+  // well after arriving: the gate's name has gone from the message area
+  cave(); G.msgs = []; G.run.score = 12345; const shown = await ask("btnBase");
+  return { pass: shown && G.state === "abandon" };`, { wait: 600, shot: "t34-abandon" }),
+  step("after the question's shot", `
+  DF.enterHub(); G.manual = true; DF.show("play");
+  return { pass: G.state === "play" && G.zone === "hub" };`),
   step("the ledger's steps leave an empty store", `
   DF.enterHub(); G.state = "play"; G.manual = true; DF.runsDrop();
   return { pass: DF.runsAll().length === 0 && localStorage.getItem(RK) === null && G.state === "play" };`),

@@ -513,6 +513,10 @@ const TOUCH = {
         // Back at a gate's question is "Stay out"
         enterAnswer(false);
         arm();
+      } else if (G.state === "abandon") {
+        // Back at the leaving question is "Keep fighting"
+        abandonAnswer(false);
+        arm();
       } else if (G.state === "ledger") {
         // Back on the ledger is its Back button: play
         ledgerClose();

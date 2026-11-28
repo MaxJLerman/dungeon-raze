@@ -1465,15 +1465,16 @@ function coopBase() {
 // or under reduced motion, builds it at once; otherwise it fades out as a
 // solo gate does and builds it at full black (the transition's swap). A
 // player dead, paused or in a menu is taken along all the same and arrives
-// alive; one on the death screen lands on the play screen. A world this page
+// alive; one on the death screen, the leaving question or the ledger lands
+// on the play screen. A world this page
 // cannot read ends co-op ("bad"), and so does one it builds differently
 // ("cave"); before this page has entered (a friend still on the room screen)
 // either is refused as a bad join is, so the room screen stays, says why and
 // is ready to try again. From the exit gate (won, the host's run time) it
 // says "OUT ALIVE" and the time on arrival, in place of the win screen, and
-// then the run's scores when this player scored: its own, and the other
-// player's last when there was one (G.lastRun, left by the build's
-// resetRun).
+// then the run's scores when there are any (G.lastRun, which the build's
+// resetRun leaves when this player scored or the run had a mate): its own,
+// 0 included, and the other player's last when there was one.
 function coopTravel(d) {
   const fail = (why) => (NET && NET.live ? coopEnd(why) : coopRefuse(why));
   if (!coopWorldOk(d)) return fail("bad");
@@ -1485,9 +1486,10 @@ function coopTravel(d) {
       fail("cave");
       return false;
     }
-    // the death screen, or the ledger (whose state the build's resetRun put
-    // back to play), goes with the world
-    if (G.state === "dead" || $("scr-ledger").classList.contains("show")) show("play");
+    // the death screen, the leaving question or the ledger (whose states the
+    // build's resetRun put back to play) goes with the world
+    if (G.state === "dead" || $("scr-abandon").classList.contains("show") || $("scr-ledger").classList.contains("show"))
+      show("play");
     if (coopNum(d.won)) {
       const t = Math.floor(d.won);
       say("OUT ALIVE", "big", 4);

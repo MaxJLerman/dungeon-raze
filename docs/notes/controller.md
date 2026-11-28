@@ -61,7 +61,10 @@
   (`enter`, `zones.md`) its Stay out button, `#btnStay`; that screen opens
   on `#btnEnter`. On the ledger (`ledger`, `score.md`) B clicks its
   `[data-back]` button, `#btnLedgerBack`, which is play, and the screen
-  opens on the selected row (`data-padfirst`). B is the dodge by default, and one held as the player
+  opens on the selected row (`data-padfirst`). On the leaving question
+  (`abandon`, `zones.md`) B clicks `#btnKeep`, Keep fighting, and the
+  screen opens on it too (`data-padfirst`), so A on the first focus keeps
+  the player in the run. B is the dodge by default, and one held as the player
   goes in is muted by the screen change like any other. `focusables` skips the keyboard
   binding column (`#binds button[data-act]`), which the rebind flow covers.
   A screen opens on its first control, or the one with `data-padfirst`

@@ -1119,14 +1119,19 @@ export default [
         c8 = window.__c8;
       G.manual = true;
       const c = {};
-      // the host's page, dead in the cave
-      let r = c8.solo({ hub: true, seed: 99, ping: 50, mate: "idle" });
+      // the host's page, dead in the cave; save true, since the dev menu's own
+      // co-op run saves nothing and so asks nothing
+      let r = c8.solo({ hub: true, seed: 99, ping: 50, mate: "idle", save: true });
       c.inCave = c8.walkIn("E");
       c8.die();
       c8.step(2.5, () => (G.state === "dead" ? false : undefined));
       await c8.frames();
       c.deadScreen = G.state === "dead" && c8.shown("btnDeadBase");
       document.getElementById("btnDeadBase").click();
+      // the Warden is alive: it asks first, and Abandon is answered once the guard is past
+      c.asked = G.state === "abandon";
+      await new Promise((res) => setTimeout(res, 420));
+      document.getElementById("btnAbandon").click();
       c8.arrive("hub");
       const P = G.player;
       c.base = G.zone === "hub" && P.state !== "dead" && P.hp === P.maxHp && G.state === "play" && !!DF.net() && r.host.S.kind === "hub";
@@ -1160,6 +1165,139 @@ export default [
       c.alive = G.zone === "cave" && F.state !== "dead" && F.hp === F.maxHp && G.state === "play";
       await c8.frames();
       c.friendPlay = !document.getElementById("scr-dead").classList.contains("show");
+      return { pass: Object.values(c).every((v) => v === true), c };
+    },
+  },
+  {
+    // the leaving question (09_main.js): save true, since the dev menu's own
+    // co-op run saves nothing and so asks nothing
+    name: "the host's question names both players",
+    eval: async () => {
+      const { G } = DF,
+        c8 = window.__c8;
+      G.manual = true;
+      const c = {},
+        $ = (id) => document.getElementById(id),
+        up = () => $("scr-abandon").classList.contains("show"),
+        sub = () => $("abandonSub").textContent.trim(),
+        ready = () => new Promise((r) => setTimeout(r, 420));
+      // the host's page in the cave, the Warden alive: its Return to base takes both
+      let r = c8.solo({ hub: true, seed: 99, ping: 50, mate: "idle", save: true });
+      c.inCave = c8.walkIn("E");
+      DF.show("pause");
+      $("btnBase").click();
+      c.base = G.state === "abandon" && up() && sub() === "Both of you go back and the score is not recorded.";
+      await ready();
+      $("btnKeep").click();
+      c.keep = G.state === "pause" && !up() && G.zone === "cave" && r.host.S.kind !== "hub";
+      // its Exit leaves only this page: the first line
+      $("btnExit").click();
+      c.exit = G.state === "abandon" && sub() === "Its score will not be recorded.";
+      await ready();
+      $("btnKeep").click();
+      // the friend's Exit asks with the first line too
+      r = c8.solo({ hub: true, pid: 2, ping: 50, save: true });
+      r.mateAsk("travel", "E", 99);
+      c8.arrive("cave");
+      DF.show("pause");
+      $("btnExit").click();
+      c.friend = G.zone === "cave" && G.state === "abandon" && sub() === "Its score will not be recorded.";
+      await ready();
+      $("btnKeep").click();
+      c.friendKeep = G.state === "pause" && G.zone === "cave" && !!DF.net();
+      // the dev menu's own co-op run records nothing, so its Return to base asks nothing
+      r = c8.solo({ hub: true, seed: 99, ping: 50, mate: "idle" });
+      c8.walkIn("E");
+      DF.show("pause");
+      $("btnBase").click();
+      c.dev = G.state === "play" && !up();
+      c8.arrive("hub");
+      c.devHall = G.zone === "hub" && r.host.S.kind === "hub";
+      DF.show("play");
+      return { pass: Object.values(c).every((v) => v === true), c };
+    },
+  },
+  {
+    name: "a death under the question keeps the question",
+    eval: async () => {
+      const { G } = DF,
+        c8 = window.__c8;
+      G.manual = true;
+      const c = {},
+        $ = (id) => document.getElementById(id),
+        up = () => $("scr-abandon").classList.contains("show"),
+        ready = () => new Promise((r) => setTimeout(r, 420));
+      c8.solo({ hub: true, seed: 99, ping: 50, mate: "idle", save: true });
+      c.inCave = c8.walkIn("E");
+      // asked from pause, the player dies under it: the dungeon runs on, the question stays
+      DF.show("pause");
+      $("btnBase").click();
+      c.asked = G.state === "abandon";
+      c8.die();
+      c8.step(2);
+      await c8.frames();
+      c.kept = G.state === "abandon" && up() && G.player.state === "dead" && !$("scr-dead").classList.contains("show");
+      // Keep fighting goes back to pause, which the death then turns to the death screen
+      await ready();
+      $("btnKeep").click();
+      c.pause = G.state === "pause";
+      c8.step(0.1);
+      await c8.frames();
+      c.dead = G.state === "dead" && $("scr-dead").classList.contains("show");
+      // asked on the death screen, Keep fighting goes back there
+      $("btnDeadExit").click();
+      c.asked2 = G.state === "abandon" && up();
+      c8.step(2);
+      c.kept2 = G.state === "abandon" && up();
+      await ready();
+      $("btnKeep").click();
+      await c8.frames();
+      c.back = G.state === "dead" && $("scr-dead").classList.contains("show") && !up() && G.player.state === "dead" && G.zone === "cave";
+      DF.respawn();
+      DF.show("play");
+      return { pass: Object.values(c).every((v) => v === true), c };
+    },
+  },
+  {
+    name: "the party's trip closes a friend's question",
+    eval: async () => {
+      const { G } = DF,
+        c8 = window.__c8;
+      G.manual = true;
+      const c = {},
+        $ = (id) => document.getElementById(id),
+        up = () => $("scr-abandon").classList.contains("show"),
+        ready = () => new Promise((r) => setTimeout(r, 420)),
+        closed = () => G.state === "play" && !up() && document.querySelectorAll(".scr.show").length === 0 && !!DF.net();
+      const r = c8.solo({ hub: true, pid: 2, ping: 50, save: true });
+      r.mateAsk("travel", "E", 99);
+      c8.arrive("cave");
+      c.inCave = G.zone === "cave";
+      // asked from pause, the host takes the party back to the hall
+      DF.show("pause");
+      $("btnExit").click();
+      c.asked = G.state === "abandon" && up();
+      r.mateAsk("travel", "hub", 0);
+      c8.arrive("hub");
+      await c8.frames();
+      c.hall = G.zone === "hub" && closed();
+      // nothing is left to answer
+      await ready();
+      DF.abandonAnswer(true);
+      c.calm = G.zone === "hub" && closed();
+      // asked on the death screen, the trip into another cave closes it, the player alive
+      r.mateAsk("travel", "E", 99);
+      c8.arrive("cave");
+      c8.die();
+      c8.step(2.5, () => (G.state === "dead" ? false : undefined));
+      await c8.frames();
+      $("btnDeadExit").click();
+      c.askedDead = G.zone === "cave" && G.state === "abandon" && up();
+      r.mateAsk("travel", "hub", 0);
+      c8.arrive("hub");
+      await c8.frames();
+      const P = G.player;
+      c.hallDead = G.zone === "hub" && closed() && P.state !== "dead" && P.hp === P.maxHp;
       return { pass: Object.values(c).every((v) => v === true), c };
     },
   },

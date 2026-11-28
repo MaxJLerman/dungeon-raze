@@ -2055,8 +2055,9 @@ function resetRun() {
   G.bossDead = false;
   G.bossSeen = false;
   G.gate = null;
-  // a world that goes under a gate's question or the ledger takes it with it
-  if (G.state === "enter" || G.state === "ledger") G.state = "play";
+  // a world that goes under a gate's question, the leaving question or the
+  // ledger takes it with it
+  if (G.state === "enter" || G.state === "abandon" || G.state === "ledger") G.state = "play";
   G.ask = null;
   G.askOff = false;
   G.kills = 0;
@@ -5983,8 +5984,9 @@ function update(dt) {
       }
     }
   // in a co-op run a death under the pause screen or a menu shows the dead
-  // screen too, since the dungeon ran on under it
-  if (p.state === "dead" && p.t > 1.6 && (G.state === "play" || (NET && NET.live)))
+  // screen too, since the dungeon ran on under it; the leaving question stays,
+  // and Keep fighting goes back to the screen it was asked from
+  if (p.state === "dead" && p.t > 1.6 && G.state !== "abandon" && (G.state === "play" || (NET && NET.live)))
     G.state = "dead";
   // a local build's test switches top the player up (null in a release build)
   if (DEV) DEV.tick();

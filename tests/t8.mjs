@@ -153,19 +153,24 @@ export default [
   step("class change in the hall", `
   DF.setClass("fighter"); DF.enterHub(); ${near(4)} const x = p.x, z = p.z; DF.setClass("mage"); DF.sim(0.5);
   return { pass: G.player.clsId === "mage" && Math.hypot(G.player.x - x, G.player.z - z) < 0.5 && G.enemies.length === 1 && !d.dead && G.zone === "hub" };`),
-  step("hall screens", `${shown}
+  {
+    name: "hall screens",
+    eval: `(async () => { const { G, cam } = DF; G.manual = true; ${shown}
   const txt = (id) => document.getElementById(id).textContent.trim(), click = (id) => document.getElementById(id).click();
+  // a cave left with its boss alive asks first (t34): Abandon, once the question's guard is past
+  const abandon = async () => { const asked = G.state === "abandon"; await new Promise((r) => setTimeout(r, 420)); click("btnAbandon"); return asked; };
   const c = { play: txt("btnSolo") === "Play solo" };
   // the round trips above cleared E; with nothing cleared D's label reads Sealed in the next step
   DF.resetCleared(); DF.enterHub(); DF.show("pause"); c.hubPause = !shown("btnBase");
   DF.enterCave("E", 99); DF.show("pause"); c.cavePause = shown("btnBase") && txt("btnBase") === "Return to base";
-  click("btnBase"); c.fromPause = G.zone === "hub" && G.state === "play";
+  click("btnBase"); c.askPause = await abandon(); c.fromPause = G.zone === "hub" && G.state === "play";
   DF.enterCave("E", 99); G.player.state = "dead"; G.player.hp = 0; G.player.t = 2; DF.show("play"); DF.sim(0.1); DF.show("dead");
-  c.deadBtns = shown("btnRise") && txt("btnDeadBase") === "Return to base"; click("btnDeadBase");
+  c.deadBtns = shown("btnRise") && txt("btnDeadBase") === "Return to base"; click("btnDeadBase"); c.askDead = await abandon();
   c.fromDead = G.zone === "hub" && G.state === "play" && G.player.state === "free" && G.player.hp === G.player.maxHp;
   DF.enterCave("E", 99); DF.show("win"); c.win = txt("btnAgain") === "Return to base"; click("btnAgain"); c.fromWin = G.zone === "hub" && G.state === "play";
   const q = G.world.portals[0]; G.player.x = q.x; G.player.z = q.z - 8; G.player.yaw = 0; cam.yaw = 0; cam.pitch = 0.1; cam.px = q.x; cam.pz = q.z - 8;
-  return { pass: Object.values(c).every(Boolean), c };`),
+  return { pass: Object.values(c).every(Boolean), c }; })()`,
+  },
   { wait: 500 },
   step("hall HUD", `${shown}
   const L = [...document.querySelectorAll("#plabels > *")].filter((e) => getComputedStyle(e).display !== "none");

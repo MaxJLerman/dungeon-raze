@@ -11,6 +11,7 @@ const SCREENS = [
   "dead",
   "win",
   "enter",
+  "abandon",
   "ledger",
   "class",
   "controls",
@@ -31,6 +32,10 @@ let classFor = null;
 // or press made before it appeared answers nothing.
 const ENTER_GUARD = 350;
 let enterAt = 0;
+// The leaving question ("abandon", leaveAsk): what was asked for and the
+// screen it was asked from, and when it opened, for the same guard.
+let abandonFor = null,
+  abandonAt = 0;
 function show(state) {
   // a plaque closes at once when play stops
   if (state !== "play") closePlaque(true);
@@ -40,6 +45,7 @@ function show(state) {
     $("enterQ").textContent = "Enter gate " + (G.ask ? G.ask.grade : "") + "?";
     enterAt = performance.now();
   } else G.ask = null;
+  if (state === "abandon") abandonAt = performance.now();
   // the ledger is open only in its state: a world that went under it put
   // the state back to play before the frame loop took the screen down
   const ledgerUp = G.state === "ledger" && $("scr-ledger").classList.contains("show");
@@ -59,6 +65,7 @@ function show(state) {
       state === "pause" ||
       state === "dead" ||
       state === "enter" ||
+      state === "abandon" ||
       (MENUS.includes(state) && menuBack !== "title"),
   );
   if (state === "win") {
@@ -146,12 +153,45 @@ function toBase() {
   play();
 }
 // Out to the main menu from the pause, death or win screen: a fresh hall
-// behind it, and nothing asked, since nothing is lost. enterHub ends a
+// behind it (the pause and death screens ask first, leaveAsk). enterHub ends a
 // co-op run for this page first, so a friend's exit leaves the host playing
 // and a host's exit closes the room.
 function toTitle() {
   enterHub();
   show("title");
+}
+// Leaving a run asks first. Return to base and Exit to main menu, on the
+// pause and death screens, call this with act "base" or "title": with a run
+// at stake (runAtStake: a dungeon whose boss is alive, a run that could still
+// be recorded) it remembers act and the screen it was asked from and asks
+// "Abandon the run?" (the "abandon" state); otherwise it acts at once. A co-op
+// host's Return to base takes both players, and its line says so.
+function leaveAsk(act) {
+  if (!runAtStake()) return void (act === "base" ? toBase() : toTitle());
+  if (G.state === "abandon") return;
+  abandonFor = { act, from: G.state };
+  $("abandonSub").textContent =
+    act === "base" && NET && NET.client
+      ? "Both of you go back and the score is not recorded."
+      : "Its score will not be recorded.";
+  show("abandon");
+}
+// The answer to the leaving question: nothing off its screen or inside its
+// guard (ENTER_GUARD, as the gate's, and a press inside it starts it again),
+// else yes does what was asked for and no goes back to the screen it was
+// asked from (in co-op a player who died under it then gets the death screen).
+function abandonAnswer(yes) {
+  if (G.state !== "abandon" || !abandonFor) return;
+  const now = performance.now();
+  if (now - abandonAt < ENTER_GUARD) {
+    abandonAt = now;
+    return;
+  }
+  const { act, from } = abandonFor;
+  abandonFor = null;
+  if (!yes) show(from);
+  else if (act === "base") toBase();
+  else toTitle();
 }
 // Back from a menu, by its Back button, Esc, a pad's back button (which
 // clicks the button) or the Back gesture: the screen it was opened over.
@@ -521,6 +561,8 @@ function frame(now) {
   const reading = $("scr-ledger").classList.contains("show");
   if (G.state === "ledger" && !reading) show("ledger");
   else if (G.state === "play" && reading) show("play");
+  // the leaving question goes with a world that went under it (resetRun)
+  if (G.state === "play" && $("scr-abandon").classList.contains("show")) show("play");
 }
 function boot() {
   if (!R.init(canvas)) {
@@ -611,6 +653,17 @@ function boot() {
       if (e.code === "Enter")
         enterAnswer(document.activeElement !== $("btnStay"));
       else if (e.code === "Escape") enterAnswer(false, false);
+      return;
+    }
+    // the leaving question, as the gate's: Enter presses the focused button
+    // (Keep fighting with none), Esc is Keep fighting and Space, the dodge,
+    // answers nothing
+    if (G.state === "abandon") {
+      if (e.code === "Enter" || e.code === "Space" || e.code === "Escape")
+        e.preventDefault();
+      if (e.repeat) return;
+      if (e.code === "Enter") abandonAnswer(document.activeElement === $("btnAbandon"));
+      else if (e.code === "Escape") abandonAnswer(false);
       return;
     }
     // the ledger: Esc closes it, Space (the dodge) does nothing, and Enter
@@ -704,10 +757,16 @@ function boot() {
     respawn();
     play();
   });
-  for (const id of ["btnAgain", "btnBase", "btnDeadBase"])
-    $(id).addEventListener("click", toBase);
-  for (const id of ["btnExit", "btnDeadExit", "btnWinExit"])
-    $(id).addEventListener("click", toTitle);
+  // a run left from the pause or death screen asks first; the win screen's
+  // run is cleared and recorded, and asks nothing
+  $("btnAgain").addEventListener("click", toBase);
+  $("btnWinExit").addEventListener("click", toTitle);
+  for (const id of ["btnBase", "btnDeadBase"])
+    $(id).addEventListener("click", () => leaveAsk("base"));
+  for (const id of ["btnExit", "btnDeadExit"])
+    $(id).addEventListener("click", () => leaveAsk("title"));
+  $("btnAbandon").addEventListener("click", () => abandonAnswer(true));
+  $("btnKeep").addEventListener("click", () => abandonAnswer(false));
   for (const b of document.querySelectorAll("[data-open]"))
     b.addEventListener("click", () => openMenu(b.dataset.open));
   for (const b of document.querySelectorAll("[data-back]")) b.addEventListener("click", menuGoBack);
@@ -873,6 +932,8 @@ window.DF = {
   setBind,
   toBase,
   toTitle,
+  leaveAsk,
+  abandonAnswer,
   hitEnemy,
   alertE,
   hurtPlayer,

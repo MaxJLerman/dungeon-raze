@@ -63,9 +63,10 @@
   (`G.gate`) asks nothing. A test that walks into a gate answers with
   `DF.gateAnswer(true)`.
 - `resetRun()` clears everything that must not cross a world swap. It
-  clears `G.ask` and `G.askOff`, and an `"enter"` state goes back to
-  `"play"`, so a world that goes under a gate's question takes the question
-  with it. Add new
+  clears `G.ask` and `G.askOff`, and an `"enter"`, `"abandon"` or
+  `"ledger"` state goes back to `"play"`, so a world that goes under a
+  gate's question, the leaving question or the ledger takes it with it.
+  Add new
   per-run state there. It clears `G.inBoss`, the flag for the player being
   inside the boss chamber, `G.chunks`, the crocodile's falling ceiling
   (`respawn` clears it too), `G.waves`, the Warden for two's aftershocks
@@ -117,7 +118,7 @@
 - A button style that outranks `.scr button:hover` and sets a background sets
   the text colour too, or the hover's dark text shows on it.
 - `G` is the single state object. `G.state` is one of `title`, `play`,
-  `pause`, `dead`, `win`, `enter`, `ledger`, `class`, `controls`, `howto`, `coop`, and `show(state)`
+  `pause`, `dead`, `win`, `enter`, `abandon`, `ledger`, `class`, `controls`, `howto`, `coop`, and `show(state)`
   switches screens. `MENUS` in `09_main.js` lists the screens that open on top
   of the title or pause screen and return to it; add a new one there and to
   `SCREENS`.
@@ -151,6 +152,38 @@
   `"enter"` clears `G.ask`, so a question that something else covered
   (a pause) is asked again when play is back and the player still stands
   in the arch.
+- **The leaving question** is the `abandon` state (`#scr-abandon`): the
+  heading `#abandonQ` "Abandon the run?", the line `#abandonSub` and two
+  buttons, `#btnAbandon` "Abandon" and `#btnKeep` "Keep fighting" (with
+  `data-padfirst`, so a stray A keeps the player in the run). Return to
+  base and Exit to main menu on the pause and death screens (`#btnBase`,
+  `#btnExit`, `#btnDeadBase`, `#btnDeadExit`) call `leaveAsk(act)`, `act`
+  `"base"` or `"title"`: with `runAtStake()` false (the hall, a dungeon
+  whose boss is dead, the dev menu's no-save switches, `score.md`) it calls
+  `toBase()` or `toTitle()` at once; otherwise it remembers `act` and the
+  state it was called from in `abandonFor`, sets the line (`Both of you go
+  back and the score is not recorded.` for Return to base in a co-op run,
+  else `Its score will not be recorded.`) and shows the screen. The win
+  screen's two buttons ask nothing: that run is cleared and recorded. It
+  is built in the gate's question's manner: `abandonAnswer(yes)` does
+  nothing off the screen or within `ENTER_GUARD` of it opening
+  (`abandonAt`, set by `show("abandon")`), and a press inside the guard
+  starts the guard again; then yes does the remembered act and no shows
+  the state it came from (the pause screen, or the death screen with the
+  player still dead). On the keyboard Enter answers as the focused button
+  (Keep fighting with none focused), Esc is Keep fighting and Space
+  answers nothing; a controller's A presses the focused button and B is
+  Keep fighting (`controller.md`); the touch Back gesture is Keep fighting
+  and arms another entry (`touch.md`). The HUD stays up under it, solo the
+  game stands still, and in co-op the world runs on under it (`coop.md`:
+  a death under it keeps the question, and the party's trip closes it).
+  It is centred across as the gate's question is, and sits in the upper
+  half of the view (`padding-bottom: 50vh`): the four buttons that ask lie
+  below the middle of their screens, and a second click on one must not
+  land on an answer (t34 holds both answers clear of all four, with either
+  line). It is in `SCREENS`, not in `MENUS`; core never opens it, and the
+  frame loop puts the play screen back when a world swap has put the state
+  back to `"play"` under it.
 - **The ledger** is the `ledger` state (`#scr-ledger`, `08f_ledger.js`),
   the screen of saved runs (`score.md`). It follows the gate's question:
   core opens it by setting the state (stage 3's lectern will), the frame
@@ -202,16 +235,18 @@
   padding. `openMenu` calls it again after `show`, because a line on a
   hidden screen cannot be measured. A taller screen keeps the grid.
 - **Return to base.** `toBase()` is `enterHub(G.grade)` then `play()`, from
-  `#btnBase` (pause, hidden in the hall), `#btnDeadBase` (death) and
-  `#btnAgain` (win). In a co-op run it asks the host to take the party to
+  `#btnBase` (pause, hidden in the hall) and `#btnDeadBase` (death), which
+  ask first through `leaveAsk("base")`, and `#btnAgain` (win), which does
+  not. In a co-op run it asks the host to take the party to
   the hall (`coopBase()`) and then `play()`; a friend's page hides both
   buttons (`show`, `coopLeads()`, `coop.md`).
 - **Exit to main menu.** `toTitle()` is `enterHub()` then `show("title")`:
-  a fresh hall behind the menu. `#btnExit` (pause), `#btnDeadExit` (death)
-  and `#btnWinExit` (win) call it. `enterHub` ends a co-op run for this
+  a fresh hall behind the menu. `#btnExit` (pause) and `#btnDeadExit`
+  (death) call it through `leaveAsk("title")`, which asks first with a run
+  at stake, and `#btnWinExit` (win) calls it directly. `enterHub` ends a co-op run for this
   page first, so a friend's exit leaves the host playing and a host's exit
   closes the room, and `resetRun` clears a portal fade in progress. It
-  asks nothing and leaves fullscreen as it is.
+  leaves fullscreen as it is.
 - `update(dt)` advances the simulation. The frame loop scales `dt` for
   slow motion (`G.slowT`) and skips it for hit-stop (`G.hitstop`).
 - Timings in the data tables are in seconds, so the game is frame-rate
@@ -252,6 +287,9 @@
   another screen); run it as the smallest phone too for the Back
   gesture (`DEVICE=iphone-se`, where its "hall HUD" step fails on `main`
   as well). Look at `shots/t8-enter.png` and `shots/iphone-se-t8-enter.png`.
+  Its "hall screens" step leaves cave E with the boss alive by the pause
+  and death screens' Return to base, so it answers the leaving question
+  with Abandon once the guard is past.
   The cave scripts use `smoke`,
   which enters a cave after playing solo. Both modes press Play solo on the
   main menu and then Enter the hall on the class screen; `title` stays on
@@ -276,13 +314,22 @@
   and, with every hidden class open, that the cards are one line from
   edge to edge on a phone, that a real touch drags it, and that a picked
   card stays in sight (the grid, with nothing cut off, on a taller
-  screen). `node tests/touch-all.mjs tests/t30.mjs title` runs it on
+  screen). Its exits from a cave and from death, and the exit before a
+  class is picked, answer the leaving question with Abandon after the
+  guard. `node tests/touch-all.mjs tests/t30.mjs title` runs it on
   every device.
   Look at `shots/t30-menu.png`, `shots/t30-class.png`,
   `shots/t30-class-all.png` (every class) and the three
   `shots/iphone-se-t30-*.png`.
   `node tests/t30-nogl.mjs` opens the page in a browser with no WebGL 2 and
   checks the message and that both Play buttons are disabled.
+- `tests/t34.mjs` holds the leaving question (`score.md` says how to run
+  it): asked by each of the four buttons in cave E 99 with the cave left as
+  it was, Abandon and Keep fighting for each, nothing asked in the hall,
+  over a dead boss or under god mode, the guard and its restart, Space,
+  Enter, Esc, a controller's A and B, the touch Back gesture, the answers
+  clear of the buttons that asked, and a world swap under it. Look at
+  `shots/t34-abandon.png` and `shots/iphone-se-t34-abandon.png`.
 
 ## Known problems
 
@@ -299,9 +346,8 @@
 - `tests/t8.mjs` as a phone fails "hall HUD" (`fadeOnTop`), on `main` too.
   The cause is not investigated; t8 was a desktop script until the gate's
   question.
-
-- "Return to base" and "Exit to main menu" abandon the cave without asking,
-  because nothing is lost yet. Both will need a confirmation once runs carry
-  rewards. In co-op the host's Return to base takes both players to the
-  hall, and Exit leaves the room (a host's exit ends it for the friend),
-  also without asking.
+- The leaving question's Space rule is tied to the key, as the gate's is.
+- The leaving question is kept clear of the four buttons that ask only on
+  the screens the tests measure (the desktop page and the smallest phone):
+  it sits above the middle and they below it, which holds while the pause
+  screen's buttons stay below the middle on every device.
