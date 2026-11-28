@@ -277,23 +277,29 @@ export default [
   return { pass: Object.values(c).every(Boolean), ...c, bad, gone, small, w: B.w, text };`),
   step("under touch the ally follows in the row", `
   if (!tbox()) return { pass: true, skip: "not touch" };
-  // a co-op score: ALLY 8,420 x2 follows the player's own in the same row
+  // a co-op score: the ally's follows the player's own in the same row. When
+  // the row is short of room it gives way in order, the hit count, then the
+  // ally's multiplier, then the word ALLY, and never past the box's right
+  // edge; the two scores and the player's multiplier always stay
   const B = tbox(), a = el("ally"), out = {};
-  for (const [score, tier] of [[12345, 3], [1234567, 3], [12345678, 7]]) {
+  const cases = [[12345, 3, "8,420", 1], [1234567, 3, "8,420", 1], [1234567, 3, "1,234,567", 5], [12345678, 7, "12,345,678", 7]];
+  for (const [score, tier, av, at] of cases) {
     fresh(); DF.show("play"); hit(pay()[0], 0.5, 1); Object.assign(G.run, { score, tier, hits: DF.tierNeed(4, tier), meter: 1 });
-    el("allyV").textContent = "8,420"; el("allyM").textContent = "\\u00d72"; a.hidden = false; frames(40);
+    el("allyV").textContent = av; el("allyM").textContent = "\u00d7" + 2 ** at; a.hidden = false; frames(40);
     const { bad, gone } = spill({ left: B.x, right: B.x + B.w, top: B.y, bottom: B.y + B.h });
-    const q = a.getBoundingClientRect(), v = el("scoreV").getBoundingClientRect(), x = el("comboX").getBoundingClientRect();
+    const q = el("allyV").getBoundingClientRect(), v = el("scoreV").getBoundingClientRect(), x = el("comboX").getBoundingClientRect();
     const row = q.top < v.bottom && v.top < q.bottom && q.top < x.bottom && x.top < q.bottom && q.left >= v.right && x.left >= q.right;
-    out[score] = { fit: !bad.length, row, onlyHits: gone.every((g) => g === "ht" || g === "comboN"), ally: !gone.includes("ally"), bad, gone };
+    const right = Math.max(...[...el("score").querySelectorAll("*")].filter((n) => n.getClientRects().length && !gone.includes(n.id || n.className))
+      .map((n) => n.getBoundingClientRect().right)) - (B.x + B.w);
+    const g = (k) => gone.includes(k), hits = g("ht");
+    const order = (!g("allyM") || hits) && (!g("aw") || g("allyM")) && !["scoreV", "allyV", "comboX"].some(g);
+    out[score + "/" + av] = { fit: !bad.length && right <= 0.5, row, order, gone, bad, right: +right.toFixed(1) };
     a.hidden = true; el("allyV").textContent = el("allyM").textContent = "";
   }
   frames(1);
-  // the two smaller scores fit beside the ally on every phone; 12,345,678 at
-  // x128 runs past a box under 190 px (iPhone SE, Moto G4), so is checked only
-  // on the wider ones (touch.md, known problems)
-  const ok = (o) => o.fit && o.row && o.onlyHits && o.ally;
-  return { pass: ok(out[12345]) && ok(out[1234567]) && (B.w < 190 || ok(out[12345678])), w: B.w, out };`),
+  // on a box this wide or more everything shows at 12,345 beside 8,420
+  const all = B.w < 190 || !out["12345/8,420"].gone.length;
+  return { pass: all && Object.values(out).every((o) => o.fit && o.row && o.order), w: B.w, all, out };`),
   step("under touch on the smallest screens the score sits beside the vitals", `
   if (!tbox()) return { pass: true, skip: "not touch" };
   return (async () => {

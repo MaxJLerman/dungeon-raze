@@ -112,15 +112,27 @@
   before the gap `g` (6 px or more) under the vitals, so the score row
   clears it with no change of place; t33 checks it on every device.
 - **The compact row.** Under touch `#score` is one row: the score (18 px),
-  the ally's score in co-op (`#ally`, 12 px), the multiplier (18 px) and the
-  hit count, over the meter, a 3 px bar along the bottom of the box (its
-  width is `100cqw`, `#score` being an inline-size container). The `SCORE` label and
-  the next-tier line are hidden. The hit count sits in a wrapper that hides
-  its overflow, behind an empty first item as tall as the row, so a hit
-  count too wide for what is left wraps to a second line out of sight: it
-  gives way whole, never cut, and first. In the row beside the vitals it is
-  always hidden. While `#ally` shows (`:has`), the score drops to 15 px, the
-  ally to 11 px and the gaps to 6 px.
+  the ally's score in co-op (`#ally`, 12 px, its number dim), the multiplier
+  (18 px) and the hit count, over the meter, a 3 px bar along the bottom of
+  the box (its width is `100cqw`, `#score` being an inline-size container).
+  The `SCORE` label and the next-tier line are hidden. `#ally` is
+  `display: contents`, so its parts are items of the row. While it shows
+  (`:has`) the score drops to 14 px and the ally to 11 px.
+- **What gives way.** When the row is short of room it gives way in this
+  order until it fits: the hit count, then the ally's multiplier
+  (`#allyM`), then the word `ALLY`. The player's score and multiplier and
+  the ally's number always stay. Each of the three sits in a `.gw` wrapper
+  (`.gwh`, `.gwm`, `.gwa`) that has no width of its own and at most its
+  content's (`max-width: max-content`), takes only room left over, and
+  hides its overflow behind a first item of nothing as tall as the row, so
+  content wider than the wrapper wraps to a second line out of sight,
+  whole, never cut. The leftover goes by grow: `.gwa` 1,000,000, `.gwm`
+  1,000 and the combo, which holds `.gwh`, 1, so each fills before the next
+  has any. Spacing sits inside what gives way (margins, not `gap`), so a
+  part that goes takes its space with it. In the row beside the vitals the
+  hit count is always hidden. At 12,345,678 and ×128 for both players, on
+  the narrowest box (Moto G4, 166 px), the row fits with about 4 px spare
+  in the fallback fonts.
 
 ## Tests
 
@@ -137,8 +149,9 @@
   its HUD steps check the block against `L.score`: 12,345,678 at ×128 inside
   the box with only the hit count given way, the hit count shown at 12,345
   and ×8, the meter along the box's bottom, the ally in the row (sample text
-  in `#ally`), and, at 498 by 280 with 24 px insets, the row beside the
-  vitals. Look at `shots/<device>-t33-combo.png`.
+  in `#ally`, up to 12,345,678 at ×128 for both players: the order of what
+  gives way and nothing past the box's right edge), and, at 498 by 280 with
+  24 px insets, the row beside the vitals. Look at `shots/<device>-t33-combo.png`.
 - Run `tests/t15.mjs` on every device to look at the controls over the hall
   and over a fight. Open `shots/<device>-touch-hall.png` and
   `shots/<device>-touch-fight.png` and check them by eye.
@@ -159,10 +172,6 @@
   rotate message). Seen on 239d320, before the main menu and the co-op
   lobby, and unchanged by `feat/coop-lobby`. The cause is not
   investigated; the page text may have changed and not the test.
-- In co-op on a phone whose score box is under 190 px wide (iPhone SE, Moto
-  G4) a score of eight digits at ×128 beside the ally's runs past the box's
-  right edge, into the game view; nothing else gives way after the hit
-  count. t33 checks that case only on the wider boxes.
 - The tier up's punch (the multiplier at 2.2 times) is larger than the
   22 px row for a moment and reaches past it, up into the gap under the
   vitals and down toward the stick area.

@@ -952,13 +952,11 @@
       }
       /* under touch the score and combo are one row in the layout's score
          box (08b): the score, the ally's score in co-op, the multiplier and
-         the hit count, over a 3 px meter along the bottom of the box. The hit
-         count wraps out of sight below the row when it has no room, and the
-         row beside the vitals (class side) never shows it */
+         the hit count, over a 3 px meter along the bottom of the box. The
+         row beside the vitals (class side) never shows the hit count */
       body.touch #score {
         flex-direction: row;
         align-items: stretch;
-        gap: 8px;
         padding-bottom: 3px;
         container-type: inline-size;
       }
@@ -970,31 +968,46 @@
       body.touch #scoreV {
         flex: none;
         align-self: center;
+        margin-right: 8px;
         font-size: 18px;
         letter-spacing: 0.02em;
       }
+      /* the ally's parts are items of the row itself */
       body.touch #ally {
-        flex: none;
-        align-self: center;
-        margin: 0;
+        display: contents;
         font-size: 12px;
         letter-spacing: 0.06em;
         white-space: nowrap;
       }
-      /* in co-op the row holds two scores, so both are smaller */
-      body.touch #score:has(> #ally:not([hidden])) {
-        gap: 6px;
+      body.touch #ally[hidden] {
+        display: none;
       }
+      /* dim, so that without the word it is still not the player's own */
+      body.touch #allyV {
+        flex: none;
+        align-self: center;
+        color: var(--dim);
+      }
+      body.touch #ally .aw {
+        margin-right: 4px;
+      }
+      body.touch #allyM {
+        margin-left: 4px;
+      }
+      /* in co-op the row holds two scores, so both are smaller */
       body.touch #score:has(> #ally:not([hidden])) #scoreV {
-        font-size: 15px;
+        margin-right: 6px;
+        font-size: 14px;
       }
       body.touch #score:has(> #ally:not([hidden])) #ally {
         font-size: 11px;
         letter-spacing: 0.04em;
       }
+      body.touch #score:has(> #ally:not([hidden])) #combo {
+        margin-left: 6px;
+      }
       body.touch #combo {
-        flex: 1 1 auto;
-        min-width: 0;
+        flex: 1 0 auto;
         margin: 0;
         display: flex;
       }
@@ -1002,18 +1015,27 @@
         flex: 1 1 auto;
         min-width: 0;
         align-items: center;
-        gap: 8px;
+        gap: 0;
       }
       body.touch #comboX {
         flex: none;
         font-size: 18px;
         line-height: 1;
       }
-      /* the hit count's wrapper: a line of nothing comes first, so a hit
-         count too wide for what is left goes to a second line, out of sight */
-      body.touch #combo .cr > div:not(#comboX) {
-        flex: 1 1 0;
+      /* What gives way when the row is short of room: the hit count first,
+         then the ally's multiplier, then the word ALLY. Each sits in a .gw
+         wrapper that takes only room left over (no width of its own, at most
+         its content's) and hides its overflow, behind a first item of nothing
+         as tall as the row, so content wider than the wrapper wraps to a
+         second line out of sight, whole. The leftover goes to the wrappers
+         by their grow, a thousand times more to each than to the next, so
+         one fills before the next has any; the hit count's is the combo's
+         own, which takes the rest of the row */
+      body.touch #score .gw {
+        flex: 0 0 0;
+        width: 0;
         min-width: 0;
+        max-width: max-content;
         align-self: stretch;
         display: flex;
         flex-wrap: wrap;
@@ -1021,11 +1043,22 @@
         align-items: center;
         overflow: hidden;
       }
-      body.touch #combo .cr > div:not(#comboX)::before {
+      body.touch #score .gw::before {
         content: "";
         height: 100%;
       }
+      body.touch #score .gwa {
+        flex-grow: 1000000;
+      }
+      body.touch #score .gwm {
+        flex-grow: 1000;
+      }
+      body.touch #score .gwh {
+        flex-grow: 1;
+        max-width: none;
+      }
       body.touch #combo .ht {
+        margin-left: 8px;
         font-size: 11px;
         letter-spacing: 0.1em;
       }
@@ -1740,12 +1773,12 @@
       </div>
       <div id="score">
         <span class="l">SCORE</span><span id="scoreV">0</span>
-        <div id="ally" hidden>ALLY <b id="allyV"></b> <i id="allyM"></i></div>
+        <div id="ally" hidden><span class="gw gwa"><span class="aw">ALLY</span></span> <b id="allyV"></b> <span class="gw gwm"><i id="allyM"></i></span></div>
         <div id="combo" class="t0">
           <div class="streak"></div>
           <div class="cr">
             <div id="comboX">×1</div>
-            <div>
+            <div class="gw gwh">
               <div class="ht"><b id="comboN">0</b> HITS</div>
               <div id="comboNext"></div>
             </div>
