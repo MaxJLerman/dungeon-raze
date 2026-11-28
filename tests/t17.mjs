@@ -160,6 +160,41 @@ export default [
     await draw();
     DF.OPT.padHideTouch = true; reset(); DF.show("title");
     return { pass: Object.values(c).every((v) => v === true), c };`),
+  step("How to play opens at its top, by touch and by pad", `
+    // a window short enough that How to play scrolls, its Back below the fold
+    const W = innerWidth, H = innerHeight;
+    try { await __viewport(W, 300); } catch (e) { return { pass: false, e: String(e) }; }
+    await draw(); await draw(); TOUCH.checkPortrait();
+    const s = document.getElementById("scr-howto"), back = s.querySelector("[data-back]");
+    const c = {};
+    // a tap on How to play, no pad listed: PAD.menu still runs and focuses Back
+    DF.show("title"); tick(2); await draw();
+    const r = document.querySelector('#scr-title [data-open="howto"]').getBoundingClientRect();
+    await __touch("touchStart", [{ id: 1, x: r.left + r.width / 2, y: r.top + r.height / 2 }]);
+    await __touch("touchEnd", []);
+    await draw(); tick(2); await draw();
+    c.tapOpened = G.state === "howto";
+    c.overflows = s.scrollHeight > s.clientHeight + 40;
+    c.tapTop = s.scrollTop === 0;
+    back.click(); tick(2);
+    // a pad: the screen opens on Back without scrolling to it
+    const press = (b) => { pads(mk({ b: { [b]: 1 } })); tick(); pads(mk()); tick(2); };
+    pads(mk()); tick(2); DF.PAD.setFocus(document.querySelector('#scr-title [data-open="howto"]'));
+    press(0); await draw();
+    c.padOpened = G.state === "howto" && DF.PAD.focus === back;
+    c.padTop = s.scrollTop === 0;
+    // down with no control below scrolls the screen, up scrolls it back
+    press(13); const y1 = s.scrollTop;
+    for (let i = 0; i < 8; i++) press(13);
+    c.down = y1 > 0;
+    c.bottom = s.scrollTop >= s.scrollHeight - s.clientHeight - 1;
+    for (let i = 0; i < 10; i++) press(12);
+    c.up = s.scrollTop === 0 && DF.PAD.focus === back;
+    press(1); c.back = G.state === "title";
+    try { await __viewport(W, H); } catch (e) { c.restore = String(e); }
+    await draw(); await draw(); TOUCH.checkPortrait();
+    reset(); DF.show("title");
+    return { pass: Object.values(c).every((v) => v === true), c };`),
   step("pad touch fight shot", `
     play(); const p = G.player, n = G.world.nodes.find((q) => q.kind === "room");
     const e = G.enemies.find((q) => q.type === "husk") || G.enemies[0];
