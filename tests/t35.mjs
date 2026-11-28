@@ -280,22 +280,42 @@ export default [
   c.ends = first.E > -28.2 && first.E < -28 && first.S < -32.8 && first.S > -33 && first.C < -6.8 && first.C > -7;
   c.store = DF.runsAll().length === 0;
   return { pass: Object.values(c).every(Boolean), c, first };`),
-  bstep("a book takes its class's colour", `
-  // the brightest face of book k: its colour as drawn (the bytes squared),
-  // which must be the class's colour darkened by 0.8 to 1, the same in each channel
-  const tone = (b, k, col) => {
+  bstep("a book takes its class's binding colour", `
+  // A book's spine as drawn (the bytes squared) is its class's binding
+  // (DF.bookBinding of the class's colour) darkened by 0.8 to 1, the same in
+  // each channel; tone gives that darkening m, the spine's colour and ok.
+  const C = DF.CLASSES, ids = Object.keys(C), bind = Object.fromEntries(ids.map((id) => [id, DF.bookBinding(C[id].col)]));
+  const tone = (b, k, ref) => {
     const per = b.col.length / b.n; let best = null, lum = -1, glow = 0;
     for (let i = k * per; i < (k + 1) * per; i += 4) { const d = [0, 1, 2].map((j) => (b.col[i + j] / 255) ** 2), l = d[0] + d[1] + d[2]; glow = Math.max(glow, b.col[i + 3]); if (l > lum) { lum = l; best = d; } }
-    const m = Math.max(...best) / Math.max(...col);
-    return { m, ok: glow === 0 && m >= 0.8 - 0.01 && m <= 1 + 1e-6 && best.every((v, j) => Math.abs(Math.sqrt(v) - Math.sqrt(col[j] * m)) <= 2 / 255) };
+    const m = Math.max(...best) / Math.max(...ref);
+    return { m, d: best, ok: glow === 0 && m >= 0.8 - 0.01 && m <= 1 + 1e-6 && best.every((v, j) => Math.abs(Math.sqrt(v) - Math.sqrt(ref[j] * m)) <= 2 / 255) };
   };
-  const C = DF.CLASSES, b = DF.hubBooks([rec("E", "mage", T0), rec("D", "fighter", T0 + 60000)]);
-  const mage = tone(b, 0, C.mage.col), fighter = tone(b, 1, C.fighter.col);
-  // over many records the darkening varies, and every class's colour holds
-  const ids = Object.keys(C), many = DF.hubBooks(ids.flatMap((id, i) => [0, 1, 2].map((j) => rec("E", id, T0 + (i * 3 + j) * 977)))),
-    ms = ids.flatMap((id, i) => [0, 1, 2].map((j) => tone(many, i * 3 + j, C[id].col)));
-  const c = { mage: mage.ok, fighter: fighter.ok, all: many.n === ids.length * 3 && ms.every((t) => t.ok), varies: Math.max(...ms.map((t) => t.m)) - Math.min(...ms.map((t) => t.m)) > 0.05 };
-  return { pass: Object.values(c).every(Boolean), c, mage: +mage.m.toFixed(3), fighter: +fighter.m.toFixed(3) };`),
+  // how far apart two colours look: in the bytes' own (square-root) space
+  const far = (a, b) => Math.hypot(...[0, 1, 2].map((j) => Math.sqrt(a[j]) - Math.sqrt(b[j])));
+  // the spread between a colour's strongest and weakest channel, as a share of the strongest
+  const spread = (c) => (Math.max(...c) - Math.min(...c)) / Math.max(...c);
+  const c = {}, out = {};
+  const two = DF.hubBooks([rec("E", "mage", T0), rec("D", "fighter", T0 + 60000)]);
+  c.mage = tone(two, 0, bind.mage).ok; c.fighter = tone(two, 1, bind.fighter).ok;
+  // 40 books of each class: every one within the darkening of its binding,
+  // and the least and the most darkened each nearer its own class's binding
+  // than any other class's
+  c.all = true; c.nearest = true; c.extremes = true;
+  for (const id of ids) {
+    const b = DF.hubBooks(Array.from({ length: 40 }, (_, i) => rec("E", id, T0 + i * 977))), ts = Array.from({ length: b.n }, (_, k) => tone(b, k, bind[id]));
+    if (b.n !== 40 || !ts.every((t) => t.ok)) c.all = false;
+    const lo = ts.reduce((a, t) => (t.m < a.m ? t : a)), hi = ts.reduce((a, t) => (t.m > a.m ? t : a));
+    if (!(lo.m < 0.84 && hi.m > 0.96)) c.extremes = false;
+    for (const t of [lo, hi]) { const near = ids.reduce((a, o) => (far(t.d, bind[o]) < far(t.d, bind[a]) ? o : a)); if (near !== id) { c.nearest = false; out[id] = near; } }
+  }
+  // deeper than the class's own colour: more saturated, its strongest channel 0.45 to 0.6
+  c.saturated = ids.every((id) => spread(bind[id]) > spread(C[id].col));
+  c.deep = ids.every((id) => Math.max(...bind[id]) >= 0.45 && Math.max(...bind[id]) <= 0.6);
+  // the nearest two bindings of any two classes, for the record
+  let near2 = null;
+  for (const a of ids) for (const b of ids) if (a < b) { const d = far(bind[a], bind[b]); if (!near2 || d < near2[2]) near2 = [a, b, +d.toFixed(3)]; }
+  return { pass: Object.values(c).every(Boolean), c, out, near2, bind: Object.fromEntries(ids.map((id) => [id, bind[id].map((v) => +v.toFixed(3))])) };`),
   bstep("a full shelf takes no more", `
   // an hour apart; more than the store keeps, so given to hubBooks directly
   const many = (g, n) => Array.from({ length: n }, (_, i) => rec(g, CL[i % CL.length], T0 + i * 3600000));
@@ -415,6 +435,19 @@ export default [
   // first with no records. The last empties the store.
   shelfShot("t35-books", [["E", 23], ["D", 6]], 0, -31, -Math.PI / 2, 0.15),
   shelfShot("t35-books-s", [["S", 12]], 2, -30.5, Math.PI / 2, 0.15),
+  {
+    ...bstep("t35-books-classes", `
+  // two books of each of the eight classes, side by side on E's eye-level
+  // board, in CLASSES' order; seen over the player's head
+  const ids = Object.keys(DF.CLASSES); DF.runsDrop();
+  ids.forEach((id, i) => [0, 1].forEach((j) => DF.runsAdd(rec("E", id, T0 + (i * 2 + j) * 5400000))));
+  DF.resetCleared(); DF.setClass("fighter"); DF.enterHub(); DF.show("play"); G.manual = true;
+  const p = G.player, yaw = -Math.PI / 2; p.x = -4; p.z = -30.5; p.yaw = yaw; cam.yaw = yaw; cam.pitch = 0.35; cam.px = p.x; cam.pz = p.z; cam.cd = 5.6;
+  const sp = books(DF.hubBooks(DF.runsAll())).map(spot);
+  return { pass: sp.length === 16 && sp.every((o) => o.grade === "E" && o.y === 1.75), books: sp.length };`),
+    wait: 700,
+    shot: "t35-books-classes",
+  },
   shelfShot("t35-books-none", [], 0, -31, -Math.PI / 2, 0.15),
   bstep("the store is left empty", `DF.runsDrop(); DF.enterHub(); return { pass: DF.runsAll().length === 0 };`),
 ];

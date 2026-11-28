@@ -175,9 +175,20 @@
   are `LIB.book`; the shelves' own are read from `LIB.shelf`, never copied.
   A book is 0.17 to 0.27 m wide (`w`, `wVar`), 0.44 to 0.64 tall (`h`,
   `hVar`), 0.48 deep (`deep`) and stands 0.22 back from the set's face
-  (`back`), on the board's top face. Its colour is `CLASSES[cls].col`
-  times 0.8 to 1 (`dark` 0.2), the spine at that, the sides at 0.7 and the
-  top at 0.82 of it, glow 0. Its width, height, darkening and the gap
+  (`back`), on the board's top face. Its colour is its class's binding,
+  `bookBinding(CLASSES[cls].col)`, times 0.8 to 1 (`dark` 0.2), the spine
+  at that, the sides at 0.7 and the top at 0.82 of it, glow 0.
+  **The binding** keeps the class's hue and deepens it: each channel's
+  share of the strongest is raised to `LIB.book.sat` (2, so squared),
+  which pulls the weaker channels down and saturates the colour, and the
+  strongest is set to `LIB.book.bind` (0.55). Fighter's (1, 0.5, 0.18)
+  becomes (0.55, 0.14, 0.02), Assassin's (0.3, 0.9, 1) (0.05, 0.45, 0.55).
+  **Why:** the owner approved the mockup's deep, saturated bindings
+  (`library-inside.html`, its `CLS`); the class colours are bright and
+  pale, and as they are the books read as lavender, cyan, beige and pale
+  green pastels, Tanker's and Fighter's nearly alike. Darkening alone did
+  not help, since it keeps hue and saturation. `bookBinding` is pure and
+  in the host copy's file, though only pages call it. Its width, height, darkening and the gap
   after it (`gap` 0.012 plus up to `gapVar` 0.02, and one gap in ten,
   `wideP`, 0.08 wider, `wide`) are hashes of the record's `at`, so a
   record's book is the same on every visit.
@@ -461,7 +472,12 @@
   of the sizes above; eye level first, the same arrays on two calls, a
   newer record moving no book, and left to right as the reader reads on E,
   S and C (each starting at the end named above); the class's colour
-  (bytes squared) within the darkening, for every class; 200 records of
+  (bytes squared) within the darkening of its binding, for 40 books of
+  every class; the least and the most darkened book of each class nearer
+  its own binding than any other class's (in the bytes' square-root
+  space); every binding more saturated than its class's colour (the
+  spread between its strongest and weakest channel, over the strongest)
+  and its strongest channel 0.45 to 0.6; 200 records of
   one gate fewer books, all clear and in order, on E and on C, 63 all
   booked, a full E putting nothing on D; an unknown gate or class (and
   `constructor`, `__proto__`, `toString`) no book and no throw; the
@@ -475,8 +491,11 @@
   them first, and the last leaves the store empty. Look at
   `shots/t35-books.png` (E with 23 records, D with 6, from (0, -31)
   facing the left wall), `shots/t35-books-s.png` (S with a dozen, from
-  (2, -30.5) facing it over the table) and `shots/t35-books-none.png` (the
-  first view with no records: bare shelves).
+  (2, -30.5) facing it over the table), `shots/t35-books-classes.png`
+  (two books of each of the eight classes in `CLASSES`' order on E's
+  eye-level board, from (-4, -30.5) over the player's head) and
+  `shots/t35-books-none.png` (the first view with no records: bare
+  shelves).
   Run `tests/t9.mjs` on the desktop page and
   as `DEVICE=iphone-se` and look at `hub_library_door`, `hub_corridor`,
   `hub_library` and `hub_lectern`, and at `hub_start` beside a copy from
@@ -559,15 +578,12 @@
   Once the store holds more than it keeps (`RUNS_KEEP`, `score.md`) the
   oldest record that is not a best is dropped, and every later book on
   that set moves up into its room.
-- The class colours are bright, unsaturated linear colours (`CYAN` is
-  0.3, 0.9, 1), so after the hall's lights, the tone curve and the gamma
-  the books read as pastels. The five base classes can be told apart
-  (`t35-books`: lavender, cyan, beige, green and tan, the last two the
-  nearest), and so can the hidden three beside them, crimson and magenta
-  the nearest pair of all. Darkening them more (`LIB.book.dark`) barely changes
-  that, since it keeps the hue and saturation; squaring the class colour
-  would give deeper bindings, but the books then would not be the
-  class's `col` (the spec's rule) and t35's colour step would change.
+- In `t35-books-classes` the eight bindings read as eight colours: teal,
+  burnt orange, khaki, violet, green, crimson, mustard and magenta. The
+  nearest pair is Tanker's khaki and Sapper's mustard, whose own colours
+  are both yellows (1, 0.85, 0.45 and 1, 0.92, 0.15); by the numbers the
+  nearest two bindings are Enforcer's and Fighter's (0.19 apart in the
+  bytes' space), a crimson and an orange that the shot still tells apart.
 - The leaving question is kept clear of the four buttons that ask only on
   the screens the tests measure (the desktop page and the smallest phone):
   it sits above the middle and they below it, which holds while the pause

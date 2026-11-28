@@ -914,6 +914,7 @@ window.DF = {
   LIB,
   hubShelves,
   hubBooks,
+  bookBinding,
   camUpdate,
   buildLights,
   plaqueFront,

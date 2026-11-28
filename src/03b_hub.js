@@ -73,12 +73,14 @@ const LIB = {
   // Books stand between the uprights on these boards.
   shelf: { deep: 1, high: 3.4, post: 0.1, back: 0.05, board: 0.05, boards: [0.12, 0.95, 1.75, 2.55, 3.32] },
   // A book (hubBooks): w wide and h tall, each the least plus up to wVar and
-  // hVar more, deep and set back from the set's face, its class's colour
-  // darkened by up to dark. order lists the boards books fill, as indices
+  // hVar more, deep and set back from the set's face, its binding colour
+  // (bookBinding: the class's colour with each channel's share of the
+  // strongest raised to sat, and the strongest at bind) darkened by up to
+  // dark. order lists the boards books fill, as indices
   // into shelf.boards: eye level (1.75) first, then 2.55, 0.95 and 0.12.
   // end is the room left at each end of a bay, gap the least between two
   // books, gapVar up to that more, and one in wideP gets wide more.
-  book: { w: 0.17, wVar: 0.1, h: 0.44, hVar: 0.2, deep: 0.48, back: 0.22, dark: 0.2, order: [2, 3, 1, 0], end: 0.03, gap: 0.012, gapVar: 0.02, wideP: 0.1, wide: 0.08 },
+  book: { w: 0.17, wVar: 0.1, h: 0.44, hVar: 0.2, deep: 0.48, back: 0.22, bind: 0.55, sat: 2, dark: 0.2, order: [2, 3, 1, 0], end: 0.03, gap: 0.012, gapVar: 0.02, wideP: 0.1, wide: 0.08 },
   // each set's letter: its height, and how far out from the set's face
   letterY: 3.85,
   letterOut: 0.3,
@@ -107,10 +109,22 @@ function hubShelves() {
     ["S", X - d, X, m, a, -1, 0],
   ].map(([grade, x0, x1, z0, z1, fx, fz]) => ({ grade, x0, x1, z0, z1, fx, fz }));
 }
+// A book's binding: its class's colour col deepened, its hue kept. The
+// class colours are bright and pale (CYAN is 0.3, 0.9, 1), which on a book
+// read as pastels; the owner's mockup has deep, saturated bindings. Each
+// channel's share of the strongest is raised to LIB.book.sat, which pulls
+// the weaker channels down and so saturates, and the strongest is set to
+// LIB.book.bind. Pure; hubBooks darkens the result by the record's hash.
+function bookBinding(col) {
+  const K = LIB.book,
+    mx = Math.max(col[0], col[1], col[2], 1e-6);
+  return [0, 1, 2].map((i) => K.bind * Math.pow(Math.max(col[i], 0) / mx, K.sat));
+}
 // The books: one for every record in runs, oldest first as runsAll gives
 // them, whose gate has a set of shelves and whose class is in CLASSES (any
-// other record has none), on its gate's set. A book's size, shade and the
-// gap after it come from a hash of the record's at, and it goes where the
+// other record has none), on its gate's set, in its class's binding colour
+// (bookBinding). A book's size, the darkening of its binding and the gap
+// after it come from a hash of the record's at, and it goes where the
 // books before it on its set left room (place), so a record's book is the
 // same on every visit and a newer record moves none. A set that is full
 // takes no more. Pure: it writes nothing, on the records or anywhere else.
@@ -162,7 +176,7 @@ function hubBooks(runs) {
     fill.t += wd + K.gap + K.gapVar * hv(rec.at, 3) + (hv(rec.at, 4) < K.wideP ? K.wide : 0);
     const h = K.h + K.hVar * hv(rec.at, 1),
       m = 1 - K.dark * hv(rec.at, 2),
-      col = CLASSES[rec.cls].col,
+      col = bookBinding(CLASSES[rec.cls].col),
       c = (k) => [col[0] * m * k, col[1] * m * k, col[2] * m * k],
       // a point u along the set, w out from the wall, at height y
       pt = (u, w, y) => (side ? [wall + s.fx * w, y, s.z0 + u] : [s.x0 + u, y, wall + s.fz * w]),
