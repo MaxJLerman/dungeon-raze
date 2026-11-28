@@ -239,6 +239,56 @@
     pad's B; on Android in fullscreen the first Back likely only leaves
     fullscreen; a player who binds dodge or attack to Enter answers with
     it; no test ends co-op or dies under the question.
+- Branch `feat/score-combo` is stage 1 of
+  `docs/superpowers/specs/2026-11-28-score-combo-library-design.md`: a score
+  and a combo with a multiplier, for a player in a cave, solo and in co-op. The
+  rules and the HUD are in `score.md`; the phone row is in `touch.md` and the
+  wire in `coop.md` (Both scores). Built in four tasks:
+  - The rules (`src/06a_score.js`): a hit pays the health it takes, a kill
+    pays a bonus once per spawn slot, a combo counts one hit per attack, its
+    tier doubles the pay and a meter that drains in a fight takes it down a
+    tier when empty. A hit on the player breaks it. Hooks in `hitEnemy`,
+    `kill`, `hurtPlayer`, `setClass`, the execution and `update`.
+  - The desktop HUD block under the vitals: score, multiplier, hit count, the
+    next tier and the meter, with a tier-up, a step-down and a break animation,
+    reduced motion, and the score and best tier on the win screen.
+  - The phone: one compact row in the layout's score box, beside the vitals on
+    the nine smallest sizes.
+  - Co-op: each page scores its own player. The score and tier ride the state
+    frame (`COOP_V` 5), the other player's shows as the ally line, a kill pays
+    the player the host names, a finish taken back gives its points and paid
+    health back, and the score for both is said on the way out.
+  - Every number is a guess. All of `SCORE` (`pts` 10, `kill` 0.5, `boss` 1,
+    `drain` 5 s, `near` 30 m) and the tier lengths (`N * (2 ** k - 1)` hits,
+    `N` being the class's light chain). Nobody has played a run to see
+    whether a tier comes too soon or too late, whether five seconds of meter
+    is the right grace, or whether the numbers read well beside each other.
+  - Not seen by hand: the tier-up, step-down and break animations (shots
+    only, with the animation held at one time), the phone row on a real
+    phone, and two real pages showing each other's scores through the relay
+    (checked by tests with fake links and two local pages).
+  - Known problems, from `score.md`, `coop.md` and `touch.md`:
+    - On a page a puppet carries no `born`, `fromFall`, `safe` or `aloft`, so
+      in co-op brood rats and fall bloaters would pay and the meter would drain
+      while nothing can be hit. Cave E, the only co-op cave, has neither kind;
+      the wire must carry the flags before gate D opens for two.
+    - Shooting from where no enemy can reach still feeds a combo: the meter
+      holds while an aware enemy is near, and nothing asks if it can reach.
+    - Two attacks with no attack number (a blast and a mine, say) that land in
+      the same step count as one combo hit.
+    - The tier up's punch (the multiplier at 2.2 times) is larger than the
+      phone's 22 px row for a moment and reaches past it. On desktop it
+      reaches the hit count beside it for a moment.
+    - A hit the host refuses keeps its points, since a hit is paid when it is
+      shown. A kill's bonus in co-op comes some steps after the hit, so it is
+      paid at the tier in force when it arrives.
+    - On the nine smallest phone sizes the ally's score may not show at big
+      numbers.
+  - Stages 2 and 3 follow in the same spec: run records, the ledger and the
+    leaving question (`docs/superpowers/plans/2026-11-28-run-records-ledger.md`),
+    then the library
+    (`docs/superpowers/plans/2026-11-28-library.md`). The plan for this stage
+    is `docs/superpowers/plans/2026-11-28-score-combo.md`.
 
 ## Backlog, roughly in the order discussed
 
@@ -290,3 +340,6 @@
 13. `ASK.exec` on the host kills any pinned enemy outright, the Warden for
     two included. It is older than `feat/coop-warden-two`, but breaking the
     Warden's hold now gives a stagger, and so an execution, on demand.
+14. What remains of the score and combo (`feat/score-combo`, recorded above):
+    tune `SCORE` and the tier lengths after a playtest, then stage 2 (run
+    records, the ledger, the leaving question) and stage 3 (the library).

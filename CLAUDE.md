@@ -23,7 +23,7 @@ subagent, name the notes files it must read.
 | Touch layout and controls (`08b`, `08c`) | `touch.md` | t13, t14, t15, t19 |
 | Controller (`08d`) | `controller.md` | t16, t17 |
 | Player states, damage, holds, wading; **recipes: add or tune a move, add a class** | `player.md` | t6 |
-| Score, combo, the meter (`06a`) | `score.md` | t33, t6 |
+| Score, combo, the meter (`06a`); the score block of the HUD (`08_hud.js`), its phone row (`08b`, `08c`) and the score on the wire (`06c`, `07c`) | `score.md`, and `touch.md` or `coop.md` for the last two | t33, t6 |
 | Plaques, codes, unlocks, Enforcer, Sapper, Riftwalker | `hidden-classes.md` | t6, t18, t19, t20, t21 |
 | Enemy AI, bound, hidden, safe and aloft enemies, name tags, the dummy; **recipe: add an enemy** | `enemies.md` | t10, t11, t12, t24 |
 | Behaviour hooks, rat, drowned, brood mother, bloater, eel, siren, grabber (`05b`, `06b`, `07b`) | `d-enemies.md`, `enemies.md` | t23, t24 |
@@ -57,6 +57,13 @@ notes file and a row above.
   a grab only the other player can break, and a last phase that seals the
   chamber and puts the lights out). In co-op D is sealed too. C to S are
   sealed. Grades carry no difficulty or rewards yet.
+- A score and a combo in the caves: a hit pays the health it takes, a kill
+  pays a bonus once, each attack in a combo builds a multiplier that doubles
+  at each tier, and a meter that drains in a fight takes it down a tier when
+  empty. A hit on the player breaks it. It shows on the HUD, as one row on a
+  phone, and in co-op each page scores its own player and shows the other's.
+  Every number is a guess. Run records, the ledger and the library are
+  planned next (`docs/superpowers/plans/`).
 - Next: the owner's verdict on the combat and a playtest of co-op with two
   people (every number of the Warden for two, `WARDEN2`, is a first guess),
   then widening the game with several agents in parallel. The detail and the
