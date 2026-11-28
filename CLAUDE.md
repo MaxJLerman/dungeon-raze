@@ -23,6 +23,7 @@ subagent, name the notes files it must read.
 | Touch layout and controls (`08b`, `08c`) | `touch.md` | t13, t14, t15, t19 |
 | Controller (`08d`) | `controller.md` | t16, t17 |
 | Player states, damage, holds, wading; **recipes: add or tune a move, add a class** | `player.md` | t6 |
+| Score, combo, the meter (`06a`) | `score.md` | t33, t6 |
 | Plaques, codes, unlocks, Enforcer, Sapper, Riftwalker | `hidden-classes.md` | t6, t18, t19, t20, t21 |
 | Enemy AI, bound, hidden, safe and aloft enemies, name tags, the dummy; **recipe: add an enemy** | `enemies.md` | t10, t11, t12, t24 |
 | Behaviour hooks, rat, drowned, brood mother, bloater, eel, siren, grabber (`05b`, `06b`, `07b`) | `d-enemies.md`, `enemies.md` | t23, t24 |

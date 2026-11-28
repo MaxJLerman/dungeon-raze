@@ -306,6 +306,18 @@ const SFX = (() => {
       tone(1.4, 220, 40, 0.7, "sawtooth");
       tone(1.6, 110, 30, 0.6, "sine", 0.1);
     },
+    // a combo reaching tier k: a short rising run, higher with each tier
+    tierUp(k) {
+      const f0 = 440 * 2 ** (Math.min(k, 6) / 6);
+      [1, 1.26, 1.5].forEach((m, i) =>
+        tone(0.16, f0 * m, f0 * m, 0.18, "triangle", i * 0.05),
+      );
+    },
+    // a combo lost: a falling tone over a burst of low noise
+    comboBreak() {
+      tone(0.45, 520, 110, 0.35, "sawtooth");
+      noise(0.3, 600, 90, 0.5, "lowpass", 0.7);
+    },
     win() {
       [392, 494, 587, 784].forEach((f, i) =>
         tone(1.2, f, f, 0.22, "triangle", i * 0.14),

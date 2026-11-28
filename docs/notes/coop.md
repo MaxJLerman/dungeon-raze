@@ -55,11 +55,14 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
     drawn only).
   - `hitEnemy`: `o.pre` marks a client's proposal applied on the host, its
     multipliers already in the damage; `NET.onHit(...)` true means the
-    client has proposed the hit and shown it, and the rest is skipped.
+    client has proposed the hit and shown it, and the rest is skipped but
+    for its `scoreHit`, with the health it guesses the hit took
+    (`score.md`).
   - `hurtPlayer` returns `"remote"` for a remote player (a proxy or a mate)
     and changes nothing, and judges hits off the play screen while
     `NET.live` (the dungeon does not pause).
-  - `kill` calls `NET.onKill(e)`. `bossFell` records no cleared grade on
+  - `kill` pays the kill bonus (`scoreKill`) only with `NET` null, and
+    calls `NET.onKill(e)`. `bossFell` records no cleared grade on
     the host (`NET.host`), and on a client (`NET.client`) records it under
     `G.player.clsId`, the class that played, in place of `OPT.cls`; with
     `NET` set it skips the line "A new gate has opened in the base.", since
@@ -83,6 +86,10 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
     card in a co-op hall but nothing can be entered (`hidden-classes.md`).
     `transUpdate` reads no `NET`: a co-op fade carries its own `swap`
     (`zones.md`).
+  - `06a_score.js`: every function that changes `G.run` (`scoreHit`,
+    `scoreKill`, `scoreHurt`, `scoreBreak`, `scoreUpdate`) returns at once
+    on the host (`NET && NET.host`), and `scoreFighting` is false there:
+    the host scores nothing (`score.md`).
   - `09_main.js`: `frame` calls `NET.frame(dt)` every frame in real time
     and runs the simulation under every screen while `NET.live`
     (`coopStill` keeps a paused player still, and the title's own clock

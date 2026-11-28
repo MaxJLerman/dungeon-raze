@@ -63,6 +63,12 @@ const G = {
   seal: null,
   // how dark the cave is, { v, to }: both 0 to 1, v moving toward to (darkUpdate)
   dark: { v: 0, to: 0 },
+  // this run's score and combo (runFresh, 06a_score.js), the run before
+  // it, { score, best, mate } when it scored, and the count of the
+  // player's attacks, which keys a combo hit
+  run: runFresh(),
+  lastRun: null,
+  atkN: 0,
 };
 const keys = {},
   taps = {},
@@ -1895,6 +1901,8 @@ function setClass(id) {
   saveOpt();
   const p = G.player;
   if (!p) return;
+  // the tiers' lengths change with the class
+  scoreBreak();
   const c = CLASSES[id],
     fr = p.hp / p.maxHp,
     dead = p.state === "dead";
@@ -1994,10 +2002,11 @@ function makeEnemy(s) {
 }
 function spawnEnemies() {
   G.enemies = [];
-  for (const s of G.world.spawns) {
-    if (G.bossDead && EDEF[s.type] && EDEF[s.type].boss) continue;
-    G.enemies.push(makeEnemy(s));
-  }
+  G.world.spawns.forEach((s, i) => {
+    if (G.bossDead && EDEF[s.type] && EDEF[s.type].boss) return;
+    // its place in the spawn list, which a score is paid by
+    G.enemies.push(Object.assign(makeEnemy(s), { slot: i }));
+  });
 }
 // Air for each zone. The cave keeps the renderer's defaults; the hall is a
 // built room, so it is clearer and a little brighter.
@@ -2021,6 +2030,11 @@ function setEnv(e) {
 }
 // Clears everything that must not carry from one world into the next.
 function resetRun() {
+  // the run being left, for whatever reads it after the swap
+  const r = G.run;
+  G.lastRun = r.score > 0 ? { score: r.score, best: r.best, mate: r.mate } : null;
+  G.run = runFresh();
+  G.atkN = 0;
   if (G.world && G.world.clearRocks) G.world.clearRocks();
   G.caveins = [];
   G.mines = [];
@@ -2508,6 +2522,8 @@ function stagger(e, k = 1) {
 // passes it.
 function kill(e, quiet = false) {
   if (e.def.dummy) return;
+  // in co-op the host's kill event says whose the bonus is
+  if (!NET) scoreKill(e);
   e.dead = true;
   e.state = "dead";
   e.t = 0;
@@ -2654,12 +2670,17 @@ function hitEnemy(e, dmg, post, o = {}) {
     mult *= 1.4;
     p.hp = Math.min(p.maxHp, p.hp + dmg * 0.15);
   }
+  const hp0 = e.hp;
   // a co-op client proposes its hit to the host and shows its own guess
-  if (NET && NET.onHit(e, dmg * mult, post, o, mult)) return;
+  if (NET && NET.onHit(e, dmg * mult, post, o, mult)) {
+    scoreHit(e, Math.min(dmg * mult, Math.max(0, hp0)), o);
+    return;
+  }
   e.hp -= dmg * mult;
   if (e.def.dummy) e.hp = e.def.hp;
   // a type's least health after a hit, past every multiplier (the crocodile's marks)
   if (bh && bh.hpFloor) e.hp = Math.max(e.hp, bh.hpFloor(e));
+  scoreHit(e, hp0 - Math.max(0, e.hp), o);
   noticeHit(e, post);
   const [dx, dz] = hitShow(e, o, mult);
   // o.dot: damage over time (a poison cloud's tick). It deals its damage and
@@ -2830,6 +2851,7 @@ function hurtPlayer(dmg, e, atk) {
     p.stam -= dmg * c.blockMul * take;
     p.stamDelay = 0.9;
     p.hp -= dmg * c.chip * take;
+    scoreHurt(dmg * c.chip * take, true);
     p.kx = -kdx * 4;
     p.kz = -kdz * 4;
     SFX.block();
@@ -2849,6 +2871,7 @@ function hurtPlayer(dmg, e, atk) {
   const armored = (c.armor && p.state === "attack") || p.buff === "berserk";
   if (armored) dmg *= 0.85;
   p.hp -= dmg;
+  scoreHurt(dmg, false);
   p.flash = 1;
   G.flashRed = 0.6;
   // a hold's tick, or any hit while held, neither throws the player nor
@@ -2982,6 +3005,7 @@ function playerDie() {
   p.lock = null;
   p.buff = null;
   G.deaths++;
+  scoreBreak();
   G.slowT = 0.8;
   SFX.die();
   PAD.rumble("death");
@@ -3090,6 +3114,9 @@ function fire(spec, a, extra) {
     heavy: !!s.heavy,
     big: !!s.big,
     hitSet: s.pierce ? new Set() : null,
+    // the attack it belongs to: a volley, or one shot over several steps,
+    // is one combo hit
+    atk: G.atkN,
   });
   // a co-op client shows its shot to the other player
   if (NET) NET.onPShot(G.projs[G.projs.length - 1]);
@@ -3104,6 +3131,7 @@ function startMove(id, base, free) {
   }
   p.state = "attack";
   p.move = id;
+  p.atk = ++G.atkN;
   p.t = 0;
   p.hitSet = new Set();
   p.arcDone = false;
@@ -3463,6 +3491,7 @@ function useSpecial(ix, iz, il) {
     say("Not enough focus", "bad", 0.8);
     return false;
   }
+  ++G.atkN;
   if (sp.id === "berserk") {
     p.buff = "berserk";
     p.buffT = 8;
@@ -3587,6 +3616,7 @@ function useTool(ix, iz, il) {
   const p = G.player,
     id = p.cls.tool.id;
   if (p.tool <= 0 || p.toolCD > 0) return false;
+  ++G.atkN;
   if (id === "rush") {
     if (!startMove("trush", il > 0 ? Math.atan2(ix, iz) : p.yaw, true))
       return false;
@@ -4053,7 +4083,7 @@ function playerUpdate(dt) {
             continue;
           if (!w.los(p.x, p.z, e.x, e.z)) continue;
           p.hitSet.add(e);
-          hitEnemy(e, m.dmg, m.post, { heavy: m.heavy, src: "melee" });
+          hitEnemy(e, m.dmg, m.post, { heavy: m.heavy, src: "melee", atk: p.atk });
         }
       }
       const tr = t - m.wind - m.act;
@@ -4228,6 +4258,7 @@ function playerUpdate(dt) {
           e.posture = 0;
           G.hitstop = 0.13;
         } else {
+          scoreHit(e, Math.max(0, e.hp), { src: "exec", atk: ++G.atkN });
           e.hp = 0;
           G.hitstop = 0.13;
           kill(e);
@@ -5773,6 +5804,7 @@ function projUpdate(dt) {
           hitEnemy(e, pr.dmg, pr.post, {
             src: pr.kind,
             heavy: pr.heavy,
+            atk: pr.atk,
             // a crocodile's plate parried back, and the mouth it came from
             plate: !!pr.plate,
             mouth: pr.mouth,
@@ -5862,6 +5894,7 @@ function update(dt) {
   if (!(NET && NET.host)) playerUpdate(dt);
   if (NET) NET.enemies(dt);
   else for (const e of G.enemies) enemyUpdate(e, dt);
+  scoreUpdate(dt);
   if (prev) riftBodies(prev);
   projUpdate(dt);
   bombsUpdate(dt);

@@ -1,0 +1,154 @@
+// Score and combo, solo: what a hit and a kill pay, how combo hits count,
+// the tiers, the meter, what breaks a combo and what does not.
+// Run with: node build.mjs && SCRIPT=$PWD/tests/t33.mjs node test.mjs smoke
+// Every step returns an object with a boolean `pass`. Hits are made with
+// DF.hitEnemy on the enemies of cave 99; an enemy is made aware and turned to
+// face the player first (face), so no ambush or backstab multiplies a hit.
+const step = (name, body) => ({
+  name,
+  eval: `(() => { const { G } = DF; G.manual = true;
+  const fresh = (id = "assassin") => { DF.setClass(id); DF.newRun(99); G.state = "play"; G.manual = true; const p = G.player; p.iframe = 0; return p; };
+  const face = (e) => { const p = G.player; e.aware = true; e.yaw = Math.atan2(p.x - e.x, p.z - e.z); return e; };
+  const pay = () => G.enemies.filter((e) => e.slot !== undefined && !e.def.boss && !e.hidden && !e.dead);
+  const hit = (e, dmg, atk) => DF.hitEnemy(face(e), dmg, 0, { src: "melee", atk });
+  const boss = () => G.enemies.find((e) => e.def.boss);
+  const last = () => G.msgs[G.msgs.length - 1] || {};
+  // n distinct attacks round the enemies that can pay; where the tier rose
+  const climb = (id, n) => { fresh(id); const es = pay(), ups = []; let k = 0, f = G.run.fxN;
+    for (let i = 1; i <= n; i++) { hit(es[i % es.length], 0.5, i); const r = G.run;
+      if (r.tier !== k) { ups.push({ at: i, tier: r.tier, fx: r.fx, fxN: r.fxN - f, msg: last().text, cls: last().cls }); k = r.tier; f = r.fxN; }
+      else if (r.fxN !== f) ups.push({ at: i, stray: r.fx }); }
+    return ups; };
+  ${body} })()`,
+});
+export default [
+  step("chain lengths", `
+  const n = {}; for (const id in DF.CLASSES) n[id] = DF.chainLen(DF.CLASSES[id]);
+  const ids = Object.keys(n);
+  return { pass: ids.length === 8 && n.assassin === 4 && ids.every((id) => id === "assassin" || n[id] === 3), n };`),
+  step("tiers for the Assassin", `
+  const ups = climb("assassin", 28), w = [[4, "good"], [12, "crit"], [28, "hot"]];
+  const ok = ups.length === 3 && ups.every((u, i) => u.at === w[i][0] && u.tier === i + 1 && u.fx === "up" && u.fxN === 1 &&
+    u.msg === "COMBO \\u00d7" + 2 ** (i + 1) && u.cls === w[i][1]);
+  return { pass: ok && G.run.hits === 28, ups, hits: G.run.hits };`),
+  step("tiers for a three-hit class", `
+  const ups = climb("fighter", 21);
+  const ok = ups.length === 3 && ups.every((u, i) => u.at === [3, 9, 21][i] && u.tier === i + 1 && u.fx === "up" && u.fxN === 1);
+  return { pass: ok && DF.tierNeed(3, 4) === 45 && DF.tierNeed(4, 5) === 124, ups };`),
+  step("a hit pays the health it takes at the tier before it", `
+  fresh(); const es = pay(), e = es[0], h0 = e.hp; hit(e, 10, 1);
+  const first = { score: G.run.score, took: h0 - e.hp };
+  hit(es[1], 1, 2); hit(es[2], 1, 3); const s3 = G.run.score; hit(es[3], 1, 4);
+  const reach = { tier: G.run.tier, paid: G.run.score - s3 }; const s4 = G.run.score; hit(es[4], 1, 5);
+  const after = G.run.score - s4;
+  // overkill: a hit of 50 on 5 health pays the 5, and the kill its bonus
+  const o = es[5]; o.hp = 5; const s5 = G.run.score; hit(o, 50, 6);
+  const over = G.run.score - s5, want = 5 * 10 * 2 + Math.round(o.def.hp * 0.5 * 10 * 2);
+  // and no enemy pays more than its full health: 32 of e's 42 are left to pay
+  const s6 = G.run.score; DF.scoreHit(e, 100, { atk: 7 }); const cap = G.run.score - s6;
+  const c = { hundred: first.score === 100 && first.took === 10, reach: reach.tier === 1 && reach.paid === 10, after: after === 20,
+    over: o.dead && over === want, cap: cap === (e.def.hp - 10) * 10 * 2 };
+  return { pass: Object.values(c).every(Boolean), c, first, reach, after, over, want, cap };`),
+  step("one attack through three enemies is one hit", `
+  fresh(); const es = pay(); for (const e of es.slice(0, 3)) hit(e, 2, 7);
+  return { pass: G.run.hits === 1 && G.run.score === 60, hits: G.run.hits, score: G.run.score };`),
+  step("one shot over several steps is one hit", `
+  let p = fresh(), es = pay(); p.iframe = 5; hit(es[0], 1, 9); DF.sim(0.1); hit(es[1], 1, 9); const shot = G.run.hits;
+  p = fresh(); es = pay(); p.iframe = 5; const plain = (e) => DF.hitEnemy(face(e), 1, 0, { src: "melee" });
+  plain(es[0]); plain(es[1]); const same = G.run.hits; DF.sim(1 / 60); plain(es[2]); const next = G.run.hits;
+  return { pass: shot === 1 && same === 1 && next === 2, shot, same, next };`),
+  step("a kill pays its bonus once", `
+  fresh(); const e = pay()[0], s0 = G.run.score; hit(e, 999, 1); const gain = G.run.score - s0;
+  const want = e.def.hp * 10 + Math.round(e.def.hp * 0.5 * 10);
+  const s1 = G.run.score; DF.kill(e); const again = G.run.score - s1;
+  const w = boss(), s2 = G.run.score; DF.scoreKill(w); const bonus = G.run.score - s2; DF.scoreKill(w); const twice = G.run.score - s2;
+  const c = { dead: e.dead, gain: gain === want, again: again === 0, boss: bonus === w.def.hp * 10, twice: twice === bonus };
+  return { pass: Object.values(c).every(Boolean), c, gain, want, bonus };`),
+  step("the killing blow that reaches a tier pays its bonus at the tier before", `
+  fresh(); const es = pay(); for (let i = 1; i <= 3; i++) hit(es[i], 0.5, i);
+  const e = es[0], s0 = G.run.score; hit(e, 999, 4); const gain = G.run.score - s0;
+  const want = e.def.hp * 10 + Math.round(e.def.hp * 0.5 * 10);
+  return { pass: e.dead && G.run.tier === 1 && gain === want, tier: G.run.tier, gain, want };`),
+  step("the meter drains a tier at a time", `
+  const p = fresh(), e = pay()[0], ex = p.x + 8, ez = p.z; G.enemies = [e];
+  e.x = ex; e.z = ez; for (let i = 1; i <= 12; i++) hit(e, 0.5, i);
+  const pin = () => { e.x = ex; e.z = ez; e.aware = true; p.iframe = 1; }, top = { tier: G.run.tier, f: G.run.fxN };
+  DF.sim(5.1, pin); const one = { tier: G.run.tier, hits: G.run.hits, meter: G.run.meter, fx: G.run.fx, fxN: G.run.fxN - top.f };
+  DF.sim(5.1, pin); const zero = { tier: G.run.tier, hits: G.run.hits, meter: G.run.meter, fx: G.run.fx, fxN: G.run.fxN - top.f };
+  const c = { top: top.tier === 2, one: one.tier === 1 && one.hits === DF.tierNeed(4, 1) && one.meter > 0.95 && one.fx === "down" && one.fxN === 1,
+    zero: zero.tier === 0 && zero.hits === 0 && zero.fx === "down" && zero.fxN === 2, best: G.run.best === 2 && G.run.long === 12 };
+  return { pass: Object.values(c).every(Boolean), c, one, zero };`),
+  step("the meter holds out of combat", `
+  const out = {};
+  for (const k of ["unaware", "far", "hidden"]) {
+    const p = fresh(), es = pay(), e = es[1]; for (let i = 1; i <= 5; i++) hit(es[0], 0.5, i);
+    G.enemies = [e]; const ex = p.x + (k === "far" ? 31 : k === "unaware" ? 25 : 10), ez = p.z;
+    Object.assign(e, { x: ex, z: ez, hx: ex, hz: ez, aware: k !== "unaware", state: k === "unaware" ? "idle" : "chase", hidden: k === "hidden" });
+    const was = JSON.stringify([G.run.hits, G.run.tier, G.run.meter]);
+    DF.sim(20, () => { e.x = ex; e.z = ez; if (k !== "unaware") e.aware = true; if (k === "hidden") e.hidden = true; p.iframe = 1; });
+    out[k] = { same: JSON.stringify([G.run.hits, G.run.tier, G.run.meter]) === was, hits: G.run.hits, tier: G.run.tier, aware: e.aware };
+  }
+  return { pass: out.unaware.same && !out.unaware.aware && out.unaware.hits === 5 && out.far.same && out.hidden.same, out };`),
+  step("an unblocked hit breaks it", `
+  const p = fresh(), es = pay(); for (let i = 1; i <= 5; i++) hit(es[i], 0.5, i);
+  const s0 = G.run.score, tier = G.run.tier, res = DF.hurtPlayer(5, null, { dmg: 5, px: p.x, pz: p.z + 1 });
+  const c = { res: res === "hit", tier: tier === 1, hits: G.run.hits === 0 && G.run.tier === 0 && G.run.meter === 0, broke: G.run.broke === 1,
+    score: G.run.score === s0, fx: G.run.fx === "break", msg: G.msgs.some((m) => m.text === "COMBO BROKEN" && m.cls === "bad") };
+  return { pass: Object.values(c).every(Boolean), c };`),
+  step("a block, a parry and a perfect dodge keep it", `
+  const out = {};
+  for (const k of ["block", "parry", "dodge", "chip kills"]) {
+    const p = fresh(), es = pay(); for (let i = 1; i <= 5; i++) hit(es[i], 0.5, i);
+    const was = JSON.stringify([G.run.hits, G.run.tier, G.run.meter, G.run.broke]);
+    if (k === "dodge") { p.state = "dodge"; p.iframe = 0.3; p.pdUsed = false; }
+    else { p.state = "guard"; p.guardT = k === "parry" ? 0 : 1; p.stam = p.maxStam; }
+    if (k === "chip kills") p.hp = 0.5;
+    const hp0 = p.hp, res = DF.hurtPlayer(20, null, { dmg: 20, px: p.x + Math.sin(p.yaw), pz: p.z + Math.cos(p.yaw) });
+    out[k] = { res, lost: +(hp0 - p.hp).toFixed(2), same: JSON.stringify([G.run.hits, G.run.tier, G.run.meter, G.run.broke]) === was, hits: G.run.hits, broke: G.run.broke };
+  }
+  const c = { chip: DF.CLASSES.assassin.chip === 0.12, block: out.block.res === "block" && out.block.lost > 0 && out.block.same,
+    parry: out.parry.res === "parry" && out.parry.same, dodge: out.dodge.res === "none" && out.dodge.same,
+    kills: out["chip kills"].res === "block" && G.player.state === "dead" && out["chip kills"].hits === 0 && out["chip kills"].broke === 1 };
+  return { pass: Object.values(c).every(Boolean), c, out };`),
+  step("after a death the same enemies pay nothing", `
+  fresh(); const e = pay()[0], s = e.slot, w = boss(); hit(e, 999, 1); DF.scoreHit(w, w.def.hp, { atk: 2 });
+  const s1 = G.run.score, dead = e.dead; DF.playerDie(); const broke = G.run.hits === 0; DF.respawn();
+  const e2 = G.enemies.find((o) => o.slot === s); G.run.meter = 0; hit(e2, 5, 3);
+  const a = { score: G.run.score - s1, hits: G.run.hits, meter: G.run.meter }; hit(e2, 999, 4);
+  const b = { score: G.run.score - s1, hits: G.run.hits, dead: e2.dead };
+  hit(boss(), 1, 5); const w2 = { score: G.run.score - s1, hits: G.run.hits };
+  const c = { dead, broke, fresh: e2 !== e, a: a.score === 0 && a.hits === 0 && a.meter === 1, b: b.dead && b.score === 0 && b.hits === 0,
+    boss: w2.hits === 1 && w2.score === 0 };
+  return { pass: Object.values(c).every(Boolean), c, a, b, w2 };`),
+  step("the dummy, born rats, fall bloaters and damage over time pay nothing", `
+  DF.enterHub(); G.state = "play"; const d = G.enemies.find((o) => o.def.dummy), r0 = JSON.stringify(G.run);
+  DF.hitEnemy(face(d), 10, 0, { src: "melee", atk: 1 }); const dummy = JSON.stringify(G.run) === r0;
+  fresh(); const es = pay(), r1 = JSON.stringify(G.run), h0 = es[0].hp;
+  DF.hitEnemy(face(es[0]), 5, 0, { src: "aoe", dot: true }); const dot = JSON.stringify(G.run) === r1 && es[0].hp < h0;
+  const out = {};
+  for (const [k, e] of [["born", es[1]], ["fromFall", es[2]]]) {
+    e[k] = true; G.run.meter = 0.5; hit(e, 5, k === "born" ? 2 : 3); const m = G.run.meter; hit(e, 999, k === "born" ? 4 : 5);
+    out[k] = { meter: m, hits: G.run.hits, score: G.run.score, dead: e.dead };
+  }
+  const none = (o) => o.meter === 1 && o.hits === 0 && o.score === 0 && o.dead;
+  return { pass: dummy && dot && none(out.born) && none(out.fromFall), dummy, dot, out };`),
+  step("a hit that takes nothing off a boss still counts", `
+  fresh(); G.run.meter = 0; DF.scoreHit(boss(), 0, { atk: 99 });
+  return { pass: G.run.hits === 1 && G.run.meter === 1 && G.run.score === 0, run: G.run };`),
+  step("a class change breaks the combo", `
+  fresh("assassin"); const es = pay(); for (let i = 1; i <= 4; i++) hit(es[i], 0.5, i); const t1 = G.run.tier;
+  DF.setClass("fighter"); const after = { tier: G.run.tier, hits: G.run.hits, broke: G.run.broke }; let at = 0;
+  for (let i = 1; i <= 3 && !at; i++) { hit(es[i], 0.5, 10 + i); if (G.run.tier === 1) at = i; }
+  return { pass: t1 === 1 && after.tier === 0 && after.hits === 0 && after.broke === 1 && at === 3, t1, after, at };`),
+  step("a new world starts clean", `
+  const p = fresh(), es = pay(); p.iframe = 5; for (let i = 1; i <= 5; i++) hit(es[i], 0.5, i); DF.sim(1 / 60);
+  const left = G.run.score; DF.enterHub(); const lr = G.lastRun;
+  const hub = !!lr && lr.score === left && lr.best === 1 && lr.mate === null && JSON.stringify(G.run) === JSON.stringify(DF.runFresh());
+  DF.enterCave("E", 99);
+  const cave = JSON.stringify(G.run) === JSON.stringify(DF.runFresh()) && G.atkN === 0;
+  // each enemy's slot is its place in the spawn list
+  const S = G.world.spawns, slots = G.enemies.every((e) => S[e.slot] && S[e.slot].type === e.type && S[e.slot].x === e.hx && S[e.slot].z === e.hz)
+    && new Set(G.enemies.map((e) => e.slot)).size === G.enemies.length;
+  // the hall scored nothing, so leaving it leaves no last run
+  return { pass: left > 0 && hub && cave && slots && G.lastRun === null, left, lr, slots, run: G.run, last: G.lastRun };`),
+];

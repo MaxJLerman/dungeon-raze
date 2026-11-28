@@ -191,7 +191,10 @@
   (stands back up, and is not kicked by the Sapper or dropped by the
   Riftwalker), `caveImpact` and `separate` (not pushed out of the rubble),
   and `riftBodies` and `holesUpdate` (never crosses a rift, never falls).
-  Any new way of killing or moving an enemy must respect it.
+  Any new way of killing or moving an enemy must respect it. The score
+  (`scoreHit`, `scoreKill`, `scoreFighting`) skips it too (`score.md`).
+- `e.slot` is an enemy's index in `G.world.spawns` (`spawnEnemies`), which
+  the score is paid by; an enemy made any other way has none (`score.md`).
 
 ## Recipe: add an enemy
 
