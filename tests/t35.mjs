@@ -63,6 +63,39 @@ const shelfShot = (shot, sets, x, z, yaw, pitch) => ({
   wait: 700,
   shot,
 });
+// The lectern's helpers. stand(x, z, yaw) puts the player there in play, free,
+// the camera behind them, and draws the HUD; pr() is the prompt's text on
+// show ("" with none) and kbd() its key; key() is the name the prompt gives
+// Interact by keyboard or touch; up() is the ledger on show; quiet() is the
+// ledger as it opens (the newest record on show, nothing pinned, every gate,
+// the list); press() is Interact pressed and one step taken (r.step in co-op).
+// The mouse lock is stood in for, as in t8, so a refusal cannot set G.noLock.
+const LT = `const $ = (id) => document.getElementById(id), scr = $("scr-ledger"), up = () => scr.classList.contains("show");
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), ready = () => sleep(420);
+  const stand = (x, z, yaw) => { DF.show("play"); DF.TOUCH.release(); G.manual = true; const p = G.player; p.x = x; p.z = z; p.yaw = yaw; p.state = "free";
+    cam.yaw = yaw; cam.pitch = 0.15; cam.px = x; cam.pz = z; cam.cd = cam.dist; DF.camUpdate(1 / 60); DF.HUD.update(1 / 60); return p; };
+  const pr = () => { const e = $("prompt"); return e.style.display === "none" ? "" : e.textContent.trim(); };
+  const kbd = () => { const k = $("prompt").querySelector("kbd"); return k ? k.textContent : null; };
+  const key = () => (DF.TOUCH.on ? "TAP" : DF.keyName(DF.BIND.interact));
+  const quiet = () => { const all = DF.runsAll(), L = DF.LG; return L.sel === (all[all.length - 1] || null) && L.pin === null && L.filter === "ALL" && L.one === false; };
+  const rows = () => [...document.querySelectorAll("#lgList .lg-row")];
+  const press = (step = DF.sim) => { DF.taps[DF.BIND.interact] = true; step(1 / 60); };
+  const cv = $("c"), was = cv.requestPointerLock;
+  cv.requestPointerLock = () => Promise.reject(new Error("test"));`;
+// an async step with the books' helpers and the lectern's
+const lstep = (name, body, extra = {}) => ({
+  name,
+  eval: `(async () => { const { G, cam } = DF; G.manual = true; ${BK} ${LT}
+  try { ${body} } finally { cv.requestPointerLock = was; G.noLock = false; } })()`,
+  ...extra,
+});
+// a fake standard pad: pad(b) holds button b down (-1 for none) and polls
+const PADS = `const mkPad = (b) => ({ id: "Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)", index: 0, connected: true, mapping: "standard", timestamp: performance.now(),
+    buttons: Array.from({ length: 18 }, (_, i) => ({ pressed: i === b, value: i === b ? 1 : 0 })), axes: [0, 0, 0, 0] });
+  const was2 = Object.getOwnPropertyDescriptor(navigator, "getGamepads"); let pads = [];
+  Object.defineProperty(navigator, "getGamepads", { configurable: true, value: () => pads });
+  const pad = (b) => { pads = [mkPad(b)]; DF.PAD.poll(1 / 60); };
+  const unpad = () => { pads = []; DF.PAD.poll(1 / 60); DF.PAD.setActive(false); if (was2) Object.defineProperty(navigator, "getGamepads", was2); else delete navigator.getGamepads; };`;
 export default [
   step("the library is in the hall's world", `
   DF.resetCleared();
@@ -449,5 +482,140 @@ export default [
     shot: "t35-books-classes",
   },
   shelfShot("t35-books-none", [], 0, -31, -Math.PI / 2, 0.15),
+  // ---- the lectern: standing at it and pressing Interact opens the ledger ----
+  lstep("the lectern is read like a plaque", `
+  DF.runsDrop(); DF.resetCleared(); DF.setClass("fighter"); DF.enterHub();
+  for (let i = 0; i < 2; i++) DF.runsAdd(rec("E", CL[i], T0 + i * 60000));
+  const w = G.world, c = {}, text = () => key() + " Read the ledger";
+  // 2 m in front of it facing it (south), then 2.5 m and turned 1.1 rad: it reads
+  let p = stand(0, -31, Math.PI);
+  c.at = DF.lecternAt() === w.lectern && pr() === text() && kbd() === key();
+  stand(0, -30.5, Math.PI + 1.1); c.edge = DF.lecternAt() === w.lectern && pr() === text();
+  // 3 m away, or facing north, or turned 1.3 rad off it: it does not
+  stand(0, -30, Math.PI); c.far = DF.lecternAt() === null && !/ledger/.test(pr());
+  stand(0, -31, 0); c.north = DF.lecternAt() === null && !/ledger/.test(pr());
+  stand(0, -31, Math.PI - 1.3); c.turned = DF.lecternAt() === null && !/ledger/.test(pr());
+  // not while the player is not free
+  p = stand(0, -31, Math.PI); p.state = "attack"; DF.HUD.update(1 / 60); c.busy = !/ledger/.test(pr()); p.state = "free";
+  // it is not a plaque: the plaques are the three as before
+  c.plaques = w.plaques.length === 3 && !w.plaques.includes(w.lectern) && DF.plaqueAt() === null && w.plaques.every((q) => q.cls);
+  // nothing elsewhere in the hall or in a cave
+  stand(0, -10, Math.PI); c.hall = DF.lecternAt() === null;
+  // Interact opens it, the screen shows after a frame and the player stays put
+  p = stand(0, -31, Math.PI); press(); const x0 = p.x, z0 = p.z;
+  c.open = G.state === "ledger"; await frame(); c.up = up() && quiet() && p.state === "free" && !$("hud").classList.contains("show") && rows().length === 2;
+  // its Back, once the guard is past, is play in the same spot
+  await ready(); $("btnLedgerBack").click(); await frame();
+  c.back = G.state === "play" && !up() && G.zone === "hub" && Math.hypot(p.x - x0, p.z - z0) < 1e-6 && Math.hypot(p.x, p.z + 31) < 0.05 && $("hud").classList.contains("show");
+  DF.ledgerOpen(); c.direct = G.state === "ledger"; await frame(); c.direct = c.direct && up(); await ready(); $("btnLedgerBack").click(); await frame();
+  DF.enterCave("E", 99); G.manual = true; const cp = G.player; cam.yaw = cp.yaw; c.cave = DF.lecternAt() === null;
+  DF.runsDrop(); DF.enterHub(); G.manual = true;
+  return { pass: Object.values(c).every(Boolean), c, pr: pr() };`),
+  lstep("the plaques still read as plaques", `
+  DF.runsDrop(); DF.enterHub(); const c = {}, q = G.world.plaques[0], f = DF.plaqueFront(q, 1.6);
+  const p = stand(f.x, f.z, q.yaw + Math.PI);
+  c.prompt = pr() === key() + " Inspect" && DF.lecternAt() === null && DF.plaqueAt() === q;
+  press(); DF.sim(0.6);
+  c.open = p.state === "inspect" && !!G.insp && G.insp.q === q && G.state === "play" && !up();
+  DF.closePlaque(true); DF.sim(0.1);
+  c.shut = p.state === "free" && G.insp === null && G.state === "play";
+  return { pass: Object.values(c).every(Boolean), c, pr: pr() };`),
+  lstep("it works on a controller and a phone", `
+  DF.runsDrop(); for (let i = 0; i < 12; i++) DF.runsAdd(rec(i % 3 ? "E" : "D", CL[i % CL.length], T0 + i * 60000));
+  DF.enterHub(); const c = {}, out = {};
+  ${PADS}
+  try {
+    // with a pad in use the prompt names its button, and A opens the ledger
+    // (a pad turns active on a press; this one is connected and set in use)
+    stand(0, -31, Math.PI); pad(-1); DF.PAD.setActive(true); DF.HUD.update(1 / 60);
+    const A = DF.actKey("interact");
+    c.pad = DF.PAD.active === true && A !== DF.keyName(DF.BIND.interact) && kbd() === A && pr() === A + " Read the ledger";
+    pad(0); DF.sim(1 / 60); c.a = G.state === "ledger"; await frame(); pad(0); pad(-1); await frame();
+    c.a = c.a && up() && quiet();
+    await ready(); pad(1); pad(-1); await frame(); c.b = G.state === "play" && !up();
+  } finally { unpad(); }
+  if (DF.TOUCH.on) {
+    // under touch it reads TAP and the text, all inside its box
+    stand(0, -31, Math.PI); await frame(); DF.HUD.update(1 / 60);
+    const e = $("prompt"), b = e.getBoundingClientRect(), L = DF.TOUCH.layout.prompt, rg = document.createRange(); rg.selectNodeContents(e);
+    // one line: every piece (the key's box and the words) beside the first, not under it
+    const t = rg.getBoundingClientRect(), rs = [...rg.getClientRects()], lines = rs.every((r) => r.top < rs[0].bottom && r.bottom > rs[0].top) ? 1 : 2;
+    out.box = [L.x, L.y, L.w, L.h].map(Math.round); out.text = [t.left, t.top, t.right, t.bottom].map(Math.round);
+    out.font = e.style.fontSize || "20px";
+    c.tap = kbd() === "TAP" && pr() === "TAP Read the ledger";
+    c.fits = Math.abs(b.left - L.x) < 1 && Math.abs(b.top - L.y) < 1 && Math.abs(b.width - L.w) < 1 && Math.abs(b.height - L.h) < 1 &&
+      t.left >= b.left && t.right <= b.right && t.top >= b.top && t.bottom <= b.bottom && lines === 1 && e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight;
+    // A real tap on it opens the ledger, which is up under the finger before
+    // it lifts: whatever lies there (a row, or the empty ledger's Back) takes
+    // nothing from that tap
+    let id = 50;
+    const tapOpen = async (n, at = 0.5) => {
+      DF.runsDrop(); for (let i = 0; i < n; i++) DF.runsAdd(rec(i % 3 ? "E" : "D", CL[i % CL.length], T0 + i * 60000));
+      DF.enterHub(); stand(0, -31, Math.PI); await frame();
+      const L = DF.TOUCH.layout.prompt, x = L.x + L.w / 2, y = L.y + L.h * at, k = id++;
+      await __touch("touchStart", [{ id: k, x, y }]); await frame(); DF.sim(1 / 60); await frame();
+      const shown = up(), u = document.elementFromPoint(x, y);
+      await __touch("touchEnd", [{ id: k, x, y }]); await sleep(150); await frame();
+      const o = { shown, open: G.state === "ledger" && up(), quiet: quiet(), under: u && (u.closest("button") ? u.closest("button").id || u.closest("button").className : u.id || u.className) };
+      await ready(); DF.ledgerClose(); await frame();
+      return o;
+    };
+    // in its middle with a list, in its middle and high in it (where, on the
+    // smallest phone, the empty ledger's Back lies) with none
+    out.rows = await tapOpen(12); out.none = await tapOpen(0); out.high = await tapOpen(0, 0.2);
+    c.tapRows = out.rows.shown && out.rows.open && out.rows.quiet;
+    c.tapNone = out.none.shown && out.none.open && out.none.quiet && out.high.shown && out.high.open && out.high.quiet;
+  } else c.touch = "a desktop page";
+  DF.runsDrop(); DF.enterHub(); G.manual = true;
+  return { pass: Object.values(c).every((v) => v === true || v === "a desktop page"), c, out };`),
+  lstep("both players can read their own", `
+  if (!DF.coopSolo) return { pass: true, skipped: "a release build has no fake link" };
+  DF.runsDrop(); for (let i = 0; i < 3; i++) DF.runsAdd(rec("E", CL[i], T0 + i * 60000));
+  DF.setClass("fighter"); const c = {};
+  try {
+    const r = DF.coopSolo({ hub: true, ping: 50, mate: "idle" }), h = r.host;
+    const p = stand(0, -31, Math.PI); r.step(0.2);
+    c.hall = G.zone === "hub" && !!DF.net() && DF.net().mates.length === 1;
+    press(r.step); c.open = G.state === "ledger"; await frame(); c.up = up() && quiet() && rows().length === 3;
+    // the other player is in the hall, and the world runs on under the ledger
+    const m = h.S.px.get(2); c.mate = !!m && m.here === true && DF.net().mates.length === 1;
+    const t0 = G.t; G.manual = false; await frame(); await frame(); await frame(); G.manual = true;
+    c.runs = G.t > t0 && G.state === "ledger" && up();
+    const t1 = G.t; r.step(1); c.step = G.t > t1 + 0.9 && G.state === "ledger" && p.state === "free";
+    await ready(); $("btnLedgerBack").click(); await frame(); c.back = G.state === "play" && !up() && G.zone === "hub";
+  } finally { DF.coopEnd("left"); }
+  DF.runsDrop(); DF.enterHub(); G.manual = true; DF.show("play");
+  return { pass: Object.values(c).every(Boolean), c };`),
+  lstep("the pair's trip closes an open ledger", `
+  if (!DF.coopSolo) return { pass: true, skipped: "a release build has no fake link" };
+  DF.runsDrop(); DF.runsAdd(rec("E", "mage", T0)); DF.setClass("fighter"); const c = {};
+  try {
+    // this page is the friend; the host's page asks for the trip
+    const r = DF.coopSolo({ hub: true, pid: 2, ping: 50 });
+    stand(0, -31, Math.PI); r.step(0.2);
+    press(r.step); await frame(); c.open = G.state === "ledger" && up();
+    r.mateAsk("travel", "E", 99);
+    r.step(4, () => (G.zone === "cave" && !G.trans ? false : undefined));
+    // the world swap itself has closed it, before any frame
+    c.swap = G.zone === "cave" && !G.trans && G.state === "play" && !up() && document.querySelectorAll(".scr.show").length === 0 && $("hud").classList.contains("show") && !!DF.net();
+    await frame(); c.play = G.state === "play" && !up() && G.zone === "cave";
+  } finally { DF.coopEnd("left"); }
+  DF.runsDrop(); DF.enterHub(); G.manual = true; DF.show("play");
+  return { pass: Object.values(c).every(Boolean), c };`),
+  lstep("the ledger shows the books' runs", `
+  DF.runsDrop(); [["E", "mage"], ["D", "ranger"], ["E", "tanker"]].forEach(([g, cls], i) => DF.runsAdd(rec(g, cls, T0 + i * 60000)));
+  DF.enterHub(); const all = DF.runsAll(), books = DF.hubBooks(all).n;
+  stand(0, -31, Math.PI); press(); await frame();
+  const rs = rows(), c = { books: books === 3, open: G.state === "ledger" && up(),
+    rows: rs.length === 3 && JSON.stringify(rs.map((r) => all[+r.dataset.i].cls)) === JSON.stringify(["tanker", "ranger", "mage"]) };
+  await ready(); DF.ledgerClose(); await frame(); c.back = G.state === "play";
+  DF.runsDrop(); DF.enterHub(); G.manual = true;
+  return { pass: Object.values(c).every(Boolean), c };`),
+  // the prompt at the lectern, with a few books on the shelves; turned 0.4 rad
+  // off it, so the player's body does not hide it
+  lstep("t35-lectern", `
+  DF.runsDrop(); for (let i = 0; i < 9; i++) DF.runsAdd(rec(i % 3 ? "E" : "D", CL[i % CL.length], T0 + i * 5400000));
+  DF.resetCleared(); DF.setClass("fighter"); DF.enterHub(); stand(0, -30.9, Math.PI + 0.4);
+  return { pass: DF.lecternAt() === G.world.lectern && /Read the ledger/.test(pr()), pr: pr() };`, { wait: 700, shot: "t35-lectern" }),
   bstep("the store is left empty", `DF.runsDrop(); DF.enterHub(); return { pass: DF.runsAll().length === 0 };`),
 ];

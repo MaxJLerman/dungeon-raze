@@ -389,11 +389,11 @@ The screen that lists the saved runs, shows one run's breakdown and
 compares any two. The look is the owner's approved mockup
 (`.superpowers/brainstorm/3443-1795868513/content/ledger-hud.html`, on the
 owner's machine) without its title and subheading, its rows' `Cleared` and
-`Abandoned` and its boss "Not reached.". Nothing in the game opens it yet:
-stage 3's lectern will.
+`Abandoned` and its boss "Not reached.". The library's lectern opens it:
+Interact at it calls `ledgerOpen()` (`zones.md`, **The lectern**).
 
 - **The state** is `"ledger"`, in `SCREENS` and not in `MENUS`. Core opens
-  it by setting `G.state = "ledger"`, which the frame loop shows (`show`),
+  it by setting `G.state = "ledger"` (`ledgerOpen`, from play only), which the frame loop shows (`show`),
   and the frame loop puts the play screen back when the state is `"play"`
   again under it, exactly as for the gate's question (`zones.md`).
   `resetRun` puts a `"ledger"` state back to `"play"`, so a world that goes
@@ -408,6 +408,18 @@ stage 3's lectern will.
   state was not `"ledger"`: a world swap puts the state back before the
   frame loop takes the screen down), which resets `LG`: the newest record
   on show, no pin, `"ALL"`, the list. So the pin is never kept.
+- **The guard.** A fresh `ledgerRender` sets `ledgerAt`, and for
+  `ENTER_GUARD` (350 ms, the gate's question's) after it `ledgerGuard()` is
+  true: nothing on the screen is taken, and the press starts the guard
+  again, so a run of presses never lands. **Why:** the press, click or tap
+  that opened it can land on it: on a phone the prompt is tapped and the
+  list, or the empty ledger's Back, may be under that finger; with a
+  mouse, an attack click as it opens. The screen's click handler (the
+  rows, the chips, the pin and `Runs`, whether a click, a tap, Enter on
+  the focused button or a pad's A, which clicks it) and `ledgerClose`
+  (Back, Esc, a pad's B, the touch Back gesture) both ask it; Esc is
+  guarded as the question's is. `ledgerPick`, `ledgerPin` and
+  `ledgerFilter` are not, so a test may call them at once.
 - **It never writes on a record.** `runsAll()` hands out the store's own
   objects, and anything added to one would be saved; the selection, the pin
   and the filter live in `LG`, which holds references to them.
@@ -429,7 +441,10 @@ stage 3's lectern will.
   show and carries `data-padfirst`; `.pin` gives the pinned row a 3 px
   `--ember` left edge. **Best** is `runsBest(runsAll())`, the records the
   store keeps as bests. With no records the list says `No runs recorded
-  yet.`, and the chips and the run are hidden (`#scr-ledger.none`).
+  yet.`, and the chips and the run are hidden (`#scr-ledger.none`): the
+  screen is then a column, the line with Back beneath it in the middle of
+  the screen, on every size (`#scr-ledger.none.show` outranks the narrow
+  screen's grid). It is a new player's first sight at the lectern.
 - **The run** (`#lgRun`): `#lgGate` (`GATE E`), `#lgCls` (the class),
   `#lgMeta` (`28 Nov 2026 · Time 10:42 · solo`: the date with its year, the
   run's length written as the win screen writes it, `Time m:ss`, so it is
@@ -490,7 +505,8 @@ stage 3's lectern will.
   (it is the dodge; its keydown is prevented, so it presses no focused
   button either). A controller: the focus starts on the selected row, the
   D-pad walks the rows (`PAD.nav`, which scrolls the focused one into
-  view), A picks, B clicks `#btnLedgerBack` (`PAD.menu`). The touch Back
+  view), A picks, B clicks `#btnLedgerBack` (`PAD.menu`); inside the
+  guard neither does anything. The touch Back
   gesture closes it and arms another entry (`touch.md`). `menuGoBack` on
   the ledger is `ledgerClose()`, since `#btnLedgerBack` is a `[data-back]`
   button.
@@ -565,17 +581,25 @@ stage 3's lectern will.
   page's `localStorage` lasts across steps.
 - Then the ledger, in `lstep`s: `open(list)` builds the hall, a store of
   the records given (`DF.runsAdd`) and opens the screen with
-  `DF.show("ledger")`, resolving a drawn frame later; `fill()` is ten
+  `DF.show("ledger")`, resolving a drawn frame later and the guard after
+  (`open(list, false)` does not wait it out); `fill()` is ten
   believable records (both gates, five classes, a co-op run, a beaten
   best); the mouse lock is stood in for, as in t8. The steps: the rows
   newest first with each part, the tags and no title or subheading; the
   chips; a run's breakdown, every line, the bars, the co-op header and the
   dash; pinning, every difference's arrow and class (a multiplier's
   higher, lower and equal), the pinned run showing none, unpinning, no pin after opening again and nothing written
-  on the records; the empty line; damaged records (an unknown class and
+  on the records; the empty line, with Back beneath it, centred; damaged records (an unknown class and
   enemy, no kills, no boss, a class named `constructor`, a comparison with
   a run lacking the number); stored HTML shown as text; Back, Esc, Space
-  doing nothing, a controller's B and the touch Back gesture; the HUD
+  doing nothing, a controller's B and the touch Back gesture; the guard
+  (a real click at a row's place, or a real tap under touch, a chip, the
+  pin, a real Enter on a focused row, Esc, a controller's A and B, the
+  touch Back gesture and Back, all inside 350 ms taking nothing, two more
+  presses under 350 ms apart past 350 ms from the opening still nothing,
+  then the same click picking the row, and `DF.ledgerClose` guarded too;
+  the desktop page has `__click` and `__key`, a real click and key press,
+  from `test.mjs`); the HUD
   hidden and the game standing still; a controller walking 60 rows; a world
   swap closing it, and `G.state = "ledger"` opening it. Before them, gate D
   end to end: a sewer run, 2 s in the crocodile's cavern, the kill, out by
@@ -643,7 +667,8 @@ stage 3's lectern will.
 - **The ledger's shots** (t34): `shots/t34-ledger.png` (ten runs, the
   newest on show), `shots/t34-ledger-pinned.png` (the E Assassin best
   pinned, a later E Assassin compared with it: every line but two red),
-  `shots/t34-ledger-empty.png` (the line and Back), and as the smallest
+  `shots/t34-ledger-empty.png` and `shots/iphone-se-t34-ledger-empty.png`
+  (the line with Back beneath it, centred), and as the smallest
   phone `shots/iphone-se-t34-ledger-list.png` (the list alone, Back under
   it) and `shots/iphone-se-t34-ledger-run.png` (the run, `Runs` and Back).
 - **The leaving question's shots** (t34): `shots/t34-abandon.png` and

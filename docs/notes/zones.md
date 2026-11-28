@@ -227,6 +227,21 @@
   at its back edge, 1.06 at its front) and the ledger's two pages on it
   with glow 1. A warm light hangs over it (`{ x: 0, y: 2.2, z: -33, i: 1.8,
   r: 9 }`, amber, no halo). It is not a plaque: `plaques` stays the three.
+  **Reading it.** `lecternAt()` (`06_game.js`, beside `plaqueAt`) is the
+  hall's `lectern` when `G.zone` is `"hub"`, the player is within 2.6 m of
+  it and the camera faces it within 1.2 rad (the plaques' own numbers),
+  else `null`. While the player is `free` and it holds, the HUD's prompt
+  reads the key (as the plaques': the pad's button with a pad in use,
+  `TAP` under touch, else the bound key's name) and `Read the ledger`, and
+  Interact calls `ledgerOpen()`, which sets `G.state` to `"ledger"` from
+  `"play"` only (in co-op `update` runs under every screen) and nothing
+  else: the frame loop shows the screen, as for the gate's question. A
+  plaque in reach takes the prompt and the press first (`playerUpdate`
+  asks `plaqueAt` before `lecternAt`; the two are far apart). Under touch
+  the prompt is tapped (`touch.md`). Solo the game stands still under the
+  ledger; in co-op the world runs on and the other player plays on, each
+  page reading its own store; the party's trip closes it (`coopTravel`'s
+  swap shows play).
 - **Labels.** `world.labels` lists `{ x, y, z, text, range, grade }`:
   `Library` over the door on the hall's side at (0, 4.5, -16.8), range 16,
   `grade: null`, then each set's letter (`E` to `S`, in `hubShelves` order)
@@ -343,13 +358,16 @@
   back to `"play"` under it.
 - **The ledger** is the `ledger` state (`#scr-ledger`, `08f_ledger.js`),
   the screen of saved runs (`score.md`). It follows the gate's question:
-  core opens it by setting the state (stage 3's lectern will), the frame
+  core opens it by setting the state (`ledgerOpen`, from the lectern), the frame
   loop shows it and puts the play screen back when the state is `"play"`
   again under it, `resetRun` puts a `"ledger"` state back to `"play"` (a
   world that goes under it takes it with it) and `coopTravel`'s swap shows
   play. It is in `SCREENS`, not in `MENUS`. The HUD is hidden under it,
   and solo the game stands still. Its Back, Esc, a pad's B and the touch
-  Back gesture all go to play (`ledgerClose`); Space does nothing.
+  Back gesture all go to play (`ledgerClose`); Space does nothing. It has
+  the gate's question's guard: for `ENTER_GUARD` after it opens nothing on
+  it is taken and a press there starts the guard again (`score.md`), so
+  the press, click or tap that opened it lands on nothing.
 - **The main menu** is the `title` state (`#scr-title`): `#btnSolo` "Play
   solo", `#btnCoop` "Play online", How to play and Controls, and no class
   picker or blurb. It is centred, title over buttons, and its `.row` is a
@@ -496,6 +514,27 @@
   eye-level board, from (-4, -30.5) over the player's head) and
   `shots/t35-books-none.png` (the first view with no records: bare
   shelves).
+  Then the lectern: the prompt with the key's name at (0, -31) facing
+  south and at the edge of its reach, none 3 m away, facing north, turned
+  1.3 rad off, while not free, elsewhere in the hall or in a cave; the
+  plaques still the three; Interact opening the ledger (the screen after
+  a frame, the HUD hidden) and its Back, past the guard, play in the same
+  spot; a plaque's prompt still `Inspect` and its press the close-up; a
+  pad's button named and its A opening the ledger with nothing picked,
+  and B closing it; under touch `TAP`, one line inside its box, and a
+  real tap on it opening the ledger with nothing picked, pinned or
+  filtered, with rows under the finger and with the empty ledger (in the
+  box's middle, and high in it, over the empty ledger's Back on the
+  smallest phone); for two (`DF.coopSolo`, skipped in a release build)
+  the ledger opened in the co-op hall with the other player there, the
+  world running on under it in real frames, and the party's trip through
+  the gate closing it at the swap, before any frame, the page in play in
+  the cave; and three records three rows. Look at `shots/t35-lectern.png`
+  and `shots/iphone-se-t35-lectern.png` (the prompt, from (0, -30.9)
+  turned 0.4 rad off the lectern so the player's body does not hide it:
+  the lectern and its pages right of the player, the prompt over the
+  player's waist). Run it on the desktop page, as `DEVICE=iphone-se`, and
+  `node tests/touch-all.mjs tests/t35.mjs hub`.
   Run `tests/t9.mjs` on the desktop page and
   as `DEVICE=iphone-se` and look at `hub_library_door`, `hub_corridor`,
   `hub_library` and `hub_lectern`, and at `hub_start` beside a copy from

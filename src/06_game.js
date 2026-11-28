@@ -3308,6 +3308,22 @@ function plaqueAt() {
   }
   return null;
 }
+// The library's lectern, when the player is at it as at a plaque (the same
+// 2.6 m and 1.2 rad of the camera's view), or null. It is not a plaque:
+// Interact there opens the ledger (ledgerOpen).
+function lecternAt() {
+  const p = G.player,
+    q = G.world.lectern;
+  if (G.zone !== "hub" || !p || !q) return null;
+  if (Math.hypot(q.x - p.x, q.z - p.z) > 2.6) return null;
+  return Math.abs(angDiff(cam.yaw, Math.atan2(q.x - p.x, q.z - p.z))) < 1.2 ? q : null;
+}
+// Opens the ledger, from play only (in co-op update runs under every screen):
+// core sets the state, and the frame loop shows the screen, as for the gate's
+// question.
+function ledgerOpen() {
+  if (G.state === "play") G.state = "ledger";
+}
 // Inspecting a plaque. G.insp is { q, k, dir, syms, stick } or null: k runs
 // 0 to 1 over 0.5 s while opening (dir 1) and back while closing (dir -1),
 // and drives the camera and the card.
@@ -3893,11 +3909,16 @@ function playerUpdate(dt) {
     iz /= il;
   }
   // at a plaque, Interact opens it and takes the press, even from an action
-  // that shares the key
+  // that shares the key; at the lectern, with no plaque in reach, it opens
+  // the ledger
   if (p.state === "free" && G.zone === "hub") {
     const q = plaqueAt();
     if (q && hit("interact")) {
       openPlaque(q);
+      return;
+    }
+    if (!q && lecternAt() && hit("interact")) {
+      ledgerOpen();
       return;
     }
   }

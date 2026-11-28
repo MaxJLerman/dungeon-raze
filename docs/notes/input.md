@@ -11,8 +11,9 @@
   The plaques release had dodge on B and Interact on Space; `loadOpt` moves a
   save holding exactly that pair to Space and G, unless G is taken.
   In the hall, a free player at a plaque opens it with `interact` before
-  any other action is read. The jump planned for the same button must keep
-  that priority.
+  any other action is read, and at the library's lectern, with no plaque
+  in reach, `interact` opens the ledger the same way. The jump planned for
+  the same button must keep that priority.
 - A touch button does not go through `BIND`. It sets `keys["T:" + action]`
   and `taps["T:" + action]`, and `held(a)` and `hit(a)` read that key beside
   the bound one. `hit` reads both taps so that both are consumed. The stick

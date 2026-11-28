@@ -24,8 +24,9 @@ const SCORE_KEYS = 8;
 // health taken off enemies and lost by the player, unrounded; parry, dodge
 // (perfect dodges) and deaths; boss, { type, secs, taken, deaths, tier } of
 // the fight, null until it starts (scoreBoss); saved, whether the record is
-// written; late, a co-op page that joined with the boss already dead, which
-// did not clear the run and so is not recorded.
+// written; late, a co-op page that was not in the run when the boss died
+// (it joined with the boss already dead, or sat on the room screen as it
+// died), which did not clear the run and so is not recorded.
 function runFresh() {
   return {
     score: 0,

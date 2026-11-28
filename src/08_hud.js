@@ -213,10 +213,23 @@ const HUD = (() => {
     } else if (ex) pr = "<kbd>" + (PAD.active ? actKey("light") : TOUCH.on ? "ATTACK" : keyName(BIND.light)) + "</kbd> Execute";
     else if (p.state === "free" && plaqueAt())
       pr = "<kbd>" + (PAD.active ? actKey("interact") : TOUCH.on ? "TAP" : keyName(BIND.interact)) + "</kbd> Inspect";
+    // the library's lectern: Interact opens the ledger
+    else if (p.state === "free" && lecternAt())
+      pr = "<kbd>" + (PAD.active ? actKey("interact") : TOUCH.on ? "TAP" : keyName(BIND.interact)) + "</kbd> Read the ledger";
     if (el.pr !== pr) {
       el.pr = pr;
       el.prompt.innerHTML = pr;
       el.prompt.style.display = pr ? "block" : "none";
+    }
+    // Under touch the prompt is the layout's box, and its one line is made to
+    // fit it: "Read the ledger" is wider than a phone's box at 20 px. Fitted
+    // again when the text or the box changes, and only while it can be
+    // measured (the HUD is hidden under the ledger).
+    const fit = TOUCH.on && pr ? pr + "|" + el.prompt.style.width : "";
+    if (el.prFit !== fit && (!fit || el.prompt.getClientRects().length)) {
+      el.prFit = fit;
+      el.prompt.style.fontSize = "";
+      for (let f = 19; fit && f >= 11 && el.prompt.scrollWidth > el.prompt.clientWidth; f--) el.prompt.style.fontSize = f + "px";
     }
     plaqueCard();
     // messages

@@ -11,6 +11,19 @@
 // a gate; one: a narrow screen shows the run rather than the list. Reset each
 // time the screen opens.
 const LG = { sel: null, pin: null, filter: "ALL", one: false };
+// The ledger takes nothing for its first ENTER_GUARD ms (the gate's question's
+// guard, 350 ms), counted from ledgerAt, which its opening sets: the press,
+// click or tap that opened it (at the lectern a tap on the prompt, with a row
+// or Back under the finger) or an attack click as it opens must not land on
+// it. ledgerGuard() is true inside the guard, and a press there starts it
+// again, so a run of presses never lands.
+let ledgerAt = 0;
+function ledgerGuard() {
+  const now = performance.now();
+  if (now - ledgerAt >= ENTER_GUARD) return false;
+  ledgerAt = now;
+  return true;
+}
 // Draws the screen from runsAll() and LG; fresh (the screen opening) resets
 // LG first: the newest record on show, no pin, every gate.
 function ledgerRender(fresh) {
@@ -18,6 +31,7 @@ function ledgerRender(fresh) {
     scr = $("scr-ledger"),
     newest = all[all.length - 1] || null;
   if (fresh) {
+    ledgerAt = performance.now();
     LG.sel = newest;
     LG.pin = null;
     LG.filter = "ALL";
@@ -271,14 +285,17 @@ function ledgerFilter(g) {
   ledgerRender();
 }
 // Back to play: Back, Esc (lock false: the browser will not lock the mouse
-// from Esc), a pad's B and the touch Back gesture.
+// from Esc), a pad's B and the touch Back gesture; nothing inside the guard.
 function ledgerClose(lock) {
-  if (G.state !== "ledger") return;
+  if (G.state !== "ledger" || ledgerGuard()) return;
   play(lock);
 }
+// The rows, chips and buttons, by a click, a tap, Enter on the focused one or
+// a pad's A (which clicks it); nothing inside the guard. Back is a [data-back]
+// button, which goes to ledgerClose.
 $("scr-ledger").addEventListener("click", (e) => {
   const b = e.target.closest && e.target.closest("button");
-  if (!b) return;
+  if (!b || b.id === "btnLedgerBack" || G.state !== "ledger" || ledgerGuard()) return;
   if (b.classList.contains("lg-row")) ledgerPick(+b.dataset.i);
   else if (b.classList.contains("lg-chip")) ledgerFilter(b.dataset.f);
   else if (b.id === "btnLedgerPin") ledgerPin();

@@ -652,7 +652,8 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   bad join does: the room screen stays up, shows that line and is ready to
   try again. After a build a player on the death screen, the leaving
   question or the ledger is shown the play screen (the build's `resetRun`
-  has put an `"abandon"` or `"ledger"` state back to `"play"`), so a trip
+  has put an `"abandon"` or `"ledger"` state back to `"play"`; t35 checks
+  the ledger's at the swap, before any frame), so a trip
   the host starts while a friend's question is up closes it; a dead, paused or menu player is taken along all the same,
   alive (the world made a new player). A `world` with `won` a number says
   "OUT ALIVE" (big, 4 s) and "Time m:ss" (the host's clock, as the win
