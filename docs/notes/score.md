@@ -188,7 +188,8 @@ The wire and the page's side are in `coop.md` ("Both scores").
   `payT` is not this step and the bonus is paid at the tier in force when
   it arrives. That is the intended co-op rule.
 - An execution's finish that `coopTakeBack` takes back gives its points
-  back too.
+  back too, and the enemy's `paid` is put back to what it was before the
+  finish, so a later hit on it pays again. The combo hit it counted stays.
 - `scoreUpdate` copies `G.run.score` and `G.run.tier` onto `G.player`
   (the state frame carries them, the whole score every frame), and keeps
   `G.run.mate = { cls, score, tier }` from `NET.mates[0]` while there is
@@ -207,7 +208,7 @@ The wire and the page's side are in `coop.md` ("Both scores").
   holds, what breaks a combo and what keeps it, a death, the dummy, `born`,
   `fromFall` and `dot`, an eel's shock on another enemy and its kill, a floored boss, a class change and a new world.
 - Co-op's scores are checked by `tests/coop-wire.mjs`, `tests/coop-host.mjs`,
-  t27 (a lost pin's points taken back) and t28 (both scores on both pages,
+  t27 (a lost pin's points and paid health taken back) and t28 (both scores on both pages,
   who a kill pays, the line on the way out); `coop.md` says how to run them.
 - Its HUD steps call `DF.HUD.update(1 / 60)` themselves (`frames(n)`) and
   read the DOM; no real frame runs inside a step. They check the block's

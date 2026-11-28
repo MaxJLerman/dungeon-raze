@@ -674,7 +674,10 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   same kill told twice pays once. **A finish taken back:** `CC.exPre` and
   `CC.fin.gain` carry `score` (from `G.run.score`), and `coopTakeBack`
   takes it back with the same `back()` as health, focus, the tool charge
-  and the kill. **Carried:** `scoreUpdate` copies the score and tier onto
+  and the kill. `CC.exPre` also keeps `paid`, what `G.run.paid` had for the
+  enemy's slot before the finish, and `coopTakeBack` puts it back (none
+  before is no entry), so the enemy, alive on the host, pays a later hit
+  again. The combo hit the finish counted stays: a hit shown is counted. **Carried:** `scoreUpdate` copies the score and tier onto
   `G.player`, whose state carries them (the wire, above); the host's
   `recv` copies them from a state onto the proxy, which passes them on in
   the other player's snapshot record and nothing else; `coopMate` copies
@@ -918,7 +921,8 @@ relay: "open" | "error" | "closed" }`; a closed relay leaves the run going
     login, no deploy).
   - Page tests: `tests/t27.mjs` (the client against a hand-stepped host over
     the fake link: puppets, hits, parries, executions (a lost pin's points
-    taken back with the rest), the checksum, a
+    and the enemy's paid health taken back with the rest, and a later hit
+    on it paying again), the checksum, a
     world that differs mid-run, a join's epoch, the other player after a
     swap, puppets and the boss bar scaled for two in the big cave with the
     host's sum and a plain solo run after it, a world for two that says
@@ -1073,10 +1077,7 @@ relay: "open" | "error" | "closed" }`; a closed relay leaves the run going
   would pay, and the meter would drain while nothing can be hit. Co-op has
   only cave E, which has no `born` or `fromFall` enemies. When gate D opens
   for two, the wire must carry those flags.
-- A finish taken back takes back its points, but not what `G.run.paid` has
-  for that enemy or the combo hit it counted: an enemy whose finish the
-  host refused pays this page nothing more for the health the finish took.
-  A hit the host refuses (its guess runs out) keeps its points, since a hit
+- A hit the host refuses (its guess runs out) keeps its points, since a hit
   is paid when it is shown.
 - The crocodile's chunk cap (`CROC.rockCap`) and its landing loop act on
   every entry of `G.chunks`, the seal's capsules included. No world has both

@@ -36,7 +36,7 @@
 //   exE      the enemy of the execution under way, once its pin is sent
 //   exPin    the seq of that pin; exSkip: its finish was withheld; exRec:
 //            its finish has been recorded; exPre: health, focus, tool,
-//            kills and score before its finish
+//            kills, score and the enemy's paid health before its finish
 //   fin      { e, pin, seq, at, pre, gain }: a finish that ran here and that
 //            the host has not yet answered (see coopFinCheck)
 //   judged   how the swings judged here on this player came out, by
@@ -1093,7 +1093,15 @@ function coopExec() {
       p.exDone = true;
       CC.exSkip = true;
       e.ov = null;
-    } else CC.exPre = { hp: p.hp, focus: p.focus, tool: p.tool, kills: G.kills, score: G.run.score };
+    } else
+      CC.exPre = {
+        hp: p.hp,
+        focus: p.focus,
+        tool: p.tool,
+        kills: G.kills,
+        score: G.run.score,
+        paid: G.run.paid[e.slot],
+      };
   } else if (!CC.exSkip && !CC.exRec && CC.exPin && CC.exPre) {
     // the finish ran this step: what it gave, and the event it sent. The
     // dummy's finish kills nothing, so kill() has not told the host: it is
@@ -1146,7 +1154,9 @@ function coopFinCheck() {
 // Takes back what the recorded finish gave: health, focus, the tool charge,
 // the kill and the points, none below what it was before the finish (or
 // below what it is now, if it has fallen since). The enemy's rewards are no
-// longer paid.
+// longer paid, and the health it was marked as having paid is what it was
+// before the finish, so a later hit on it pays again. The combo hit the
+// finish counted stays: a hit shown is counted.
 function coopTakeBack() {
   const f = CC.fin,
     p = G.player,
@@ -1157,6 +1167,10 @@ function coopTakeBack() {
   p.tool = back(p.tool, f.gain.tool, f.pre.tool);
   G.kills = back(G.kills, f.gain.kills, f.pre.kills);
   G.run.score = back(G.run.score, f.gain.score, f.pre.score);
+  if (f.e.slot !== undefined) {
+    if (f.pre.paid === undefined) delete G.run.paid[f.e.slot];
+    else G.run.paid[f.e.slot] = f.pre.paid;
+  }
   f.e.paid = false;
 }
 // True when the latest snapshot has e pinned by the other player.
