@@ -421,10 +421,10 @@ export default [
   c.self = Object.values(lines()).every((l) => l[1] === "" && l[2] === "");
   row(iB).click();
   const boss = "Boss · The Ossuary Warden", L = lines();
-  const want = { "Combo/Highest multiplier": ["×8", "▲ ×4", "up"], "Combo/Longest combo": ["20", "▼ 10", "dn"], "Combo/Times the combo broke": ["5", "=", ""],
+  const want = { "Combo/Highest multiplier": ["×8", "▲ vs ×4", "up"], "Combo/Longest combo": ["20", "▼ 10", "dn"], "Combo/Times the combo broke": ["5", "=", ""],
     "Fighting/Kills": ["15", "▲ 4", "up"], "Fighting/Attacks landed": ["60", "▲ 10", ""], "Fighting/Attacks per kill": ["4.0", "▼ 0.5", "up"], "Fighting/Damage dealt": ["900", "▼ 100", ""],
     "Fighting/Damage taken": ["250", "▼ 50", "up"], "Fighting/Parries": ["1", "▼ 2", "dn"], "Fighting/Perfect dodges": ["2", "=", ""], "Fighting/Deaths": ["2", "▲ 1", "dn"],
-    [boss + "/Time to kill"]: ["2:30", "▼ 0:50", "up"], [boss + "/Damage taken"]: ["70", "▲ 20", "dn"], [boss + "/Deaths to it"]: ["1", "=", ""], [boss + "/Best multiplier held"]: ["×4", "▲ ×2", "up"] };
+    [boss + "/Time to kill"]: ["2:30", "▼ 0:50", "up"], [boss + "/Damage taken"]: ["70", "▲ 20", "dn"], [boss + "/Deaths to it"]: ["1", "=", ""], [boss + "/Best multiplier held"]: ["×4", "▲ vs ×2", "up"] };
   c.diff = JSON.stringify(L) === JSON.stringify(want);
   c.cmp = LG.sel.at === B.at && LG.pin.at === A.at && txt($("lgCmp")).startsWith("Compared with 25 Nov") && txt(pin()) === "COMPARE WITH THIS RUN" && row(iA).classList.contains("pin");
   // the pinned run's button unpins it
@@ -436,7 +436,14 @@ export default [
     Object.values(lines()).every((l) => l[1] === "") && txt($("lgCmp")) === "Not comparing.";
   // nothing was written on the records, nor in the store
   c.clean = JSON.stringify(DF.runsAll()) === snap && JSON.stringify(JSON.parse(localStorage.getItem("dungeon-raze.runs.v1")).runs) === snap;
-  return { pass: Object.values(c).every(Boolean), c, L };`),
+  // a multiplier's difference names the pinned run's multiplier: lower (A against B), then equal (a third run with B's)
+  const mx = () => { const l = lines(); return [l["Combo/Highest multiplier"], l[boss + "/Best multiplier held"]].map((x) => x.slice(1)); };
+  DF.ledgerPick(idx(B.at)); DF.ledgerPin(); DF.ledgerPick(idx(A.at)); const lower = mx();
+  c.lower = JSON.stringify(lower) === JSON.stringify([["▼ vs ×8", "dn"], ["▼ vs ×4", "dn"]]);
+  const C = rec(at(27, 12, 0), 7000, { tier: 3, boss: { type: "warden", secs: 99, taken: 1, deaths: 0, tier: 2 } });
+  DF.runsAdd(C); DF.ledgerPick(idx(C.at)); const equal = mx();
+  c.equal = LG.pin.at === B.at && JSON.stringify(equal) === JSON.stringify([["=", ""], ["=", ""]]);
+  return { pass: Object.values(c).every(Boolean), c, L, lower, equal };`),
   lstep("an empty ledger says so", `
   const shown = await open([]);
   const c = { shown, line: txt($("lgList")) === "No runs recorded yet.", rows: rows().length === 0, sel: LG.sel === null,

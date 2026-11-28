@@ -432,8 +432,11 @@ stage 3's lectern will.
   | Boss | Best multiplier held | higher |
 
 - **Comparing.** With a pin, every other run shows beside each number
-  (`.d`) `▲` or `▼` and the difference in the line's own format (`▲ ×4`,
-  `▼ 0:50`, `▼ 0.5`), or `=`; the class `up` (`--moss`) where this run is
+  (`.d`) `▲` or `▼` and the difference in the line's own format (`▼ 0:50`,
+  `▼ 0.5`), or `=`. The two multiplier lines (Highest multiplier, Best
+  multiplier held) show the arrow and the pinned run's multiplier instead
+  (`▲ vs ×4`, `▼ vs ×8`), since the difference of two multipliers is no
+  multiplier (×8 against ×2 is not ×6, ×2 against ×1 not ×1); the class `up` (`--moss`) where this run is
   better, `dn` (`--blood`) where worse, neither for attacks landed and
   damage dealt. The pinned run itself shows none, and nor does a line
   either run lacks the number for. `#lgCmp` reads `Not comparing.`, `This
@@ -521,8 +524,8 @@ stage 3's lectern will.
   best); the mouse lock is stood in for, as in t8. The steps: the rows
   newest first with each part, the tags and no title or subheading; the
   chips; a run's breakdown, every line, the bars, the co-op header and the
-  dash; pinning, every difference's arrow and class, the pinned run
-  showing none, unpinning, no pin after opening again and nothing written
+  dash; pinning, every difference's arrow and class (a multiplier's
+  higher, lower and equal), the pinned run showing none, unpinning, no pin after opening again and nothing written
   on the records; the empty line; damaged records (an unknown class and
   enemy, no kills, no boss, a class named `constructor`, a comparison with
   a run lacking the number); stored HTML shown as text; Back, Esc, Space

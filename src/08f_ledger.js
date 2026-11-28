@@ -40,6 +40,10 @@ function ledgerRender(fresh) {
     },
     clock = (s) => Math.floor(s / 60) + ":" + two(Math.floor(s % 60)),
     mult = (n) => "×" + numText(n),
+    // a multiplier's difference names the pinned run's multiplier: ×8
+    // against ×4 is "vs ×4", never "×4" (no multiplier is the difference of
+    // two)
+    vsMult = (v, w) => "vs " + mult(w),
     tenth = (n) => n.toFixed(1),
     // a class or enemy by its name, or the id as it is stored
     named = (table, id) => (Object.hasOwn(table, id) ? table[id].name : String(id)),
@@ -69,9 +73,10 @@ function ledgerRender(fresh) {
       return b ? whole(b[k]) : null;
     };
   // Each line: its section, label, value of a record, which way is better
-  // (1 higher, -1 lower, 0 neither) and its format.
+  // (1 higher, -1 lower, 0 neither), its format and, where it is not the
+  // format of the difference, how its difference reads.
   const LINES = [
-    ["Combo", "Highest multiplier", (r) => tierOf(r.tier), 1, mult],
+    ["Combo", "Highest multiplier", (r) => tierOf(r.tier), 1, mult, vsMult],
     ["Combo", "Longest combo", (r) => whole(r.long), 1],
     ["Combo", "Times the combo broke", (r) => whole(r.broke), -1],
     ["Fighting", "Kills", killsOf, 1],
@@ -85,7 +90,7 @@ function ledgerRender(fresh) {
     ["Boss", "Time to kill", bossTime, -1, clock],
     ["Boss", "Damage taken", bossN("taken"), -1],
     ["Boss", "Deaths to it", bossN("deaths"), -1],
-    ["Boss", "Best multiplier held", (r) => tierOf(bossOf(r) && bossOf(r).tier), 1, mult],
+    ["Boss", "Best multiplier held", (r) => tierOf(bossOf(r) && bossOf(r).tier), 1, mult, vsMult],
   ];
   // the best of each key: the highest score, the older of a tie
   const best = new Map();
@@ -174,7 +179,7 @@ function ledgerRender(fresh) {
     const section = (name, head) => {
       const sec = el("div", "lg-sec");
       sec.append(el("h3", "", head));
-      for (const [s, label, val, better, fmt = numText] of LINES) {
+      for (const [s, label, val, better, fmt = numText, vs] of LINES) {
         if (s !== name) continue;
         const v = val(x);
         if (v === null) continue;
@@ -185,7 +190,7 @@ function ledgerRender(fresh) {
           const diff = Math.round((v - w) * 10) / 10;
           if (diff === 0) d.textContent = "=";
           else {
-            d.textContent = (diff > 0 ? "▲ " : "▼ ") + fmt(Math.abs(diff));
+            d.textContent = (diff > 0 ? "▲ " : "▼ ") + (vs ? vs(v, w) : fmt(Math.abs(diff)));
             if (better) d.classList.add(diff > 0 === better > 0 ? "up" : "dn");
           }
         }
