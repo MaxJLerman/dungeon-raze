@@ -1041,7 +1041,8 @@ function coopApply(ev, rt) {
     // event caused it (and not already paid for). The kill bonus is this
     // page's whenever the host names this player, a death guessed here
     // included, at the tier this player's last hit on it was paid at, however
-    // late the event; once per enemy (scoreKill).
+    // late the event; once per enemy (scoreKill). So is the kill in the
+    // run's count by type, and only then.
     const [, eid, pid] = ev,
       e = CC.byId.get(eid);
     if (!e) return;
@@ -1103,6 +1104,7 @@ function coopExec() {
         tool: p.tool,
         kills: G.kills,
         score: G.run.score,
+        dealt: G.run.dealt,
         paidHp: G.run.paid[e.slot],
       };
   } else if (!CC.exSkip && !CC.exRec && CC.exPin && CC.exPre) {
@@ -1125,6 +1127,7 @@ function coopExec() {
         tool: Math.max(0, p.tool - a.tool),
         kills: Math.max(0, G.kills - a.kills),
         score: Math.max(0, G.run.score - a.score),
+        dealt: Math.max(0, G.run.dealt - a.dealt),
       },
     };
   }
@@ -1155,11 +1158,12 @@ function coopFinCheck() {
   else coopTakeBack();
 }
 // Takes back what the recorded finish gave: health, focus, the tool charge,
-// the kill and the points, none below what it was before the finish (or
-// below what it is now, if it has fallen since). The enemy's rewards are no
-// longer paid, and the health it was marked as having paid is what it was
-// before the finish, so a later hit on it pays again. The combo hit the
-// finish counted stays: a hit shown is counted.
+// the kill, the points and the damage dealt, none below what it was before
+// the finish (or below what it is now, if it has fallen since). The enemy's
+// rewards are no longer paid, and the health it was marked as having paid is
+// what it was before the finish, so a later hit on it pays again. The combo
+// hit and the attack landed that the finish counted stay: a hit shown is
+// counted.
 function coopTakeBack() {
   const f = CC.fin,
     p = G.player,
@@ -1170,6 +1174,7 @@ function coopTakeBack() {
   p.tool = back(p.tool, f.gain.tool, f.pre.tool);
   G.kills = back(G.kills, f.gain.kills, f.pre.kills);
   G.run.score = back(G.run.score, f.gain.score, f.pre.score);
+  G.run.dealt = back(G.run.dealt, f.gain.dealt, f.pre.dealt);
   if (f.e.slot !== undefined) {
     if (f.pre.paidHp === undefined) delete G.run.paid[f.e.slot];
     else G.run.paid[f.e.slot] = f.pre.paidHp;

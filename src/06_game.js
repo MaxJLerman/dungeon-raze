@@ -2098,6 +2098,9 @@ function newRun(seed, grade = "E", big = false) {
   SFX.setEcho(!!G.world.sewer);
   R.setWorld(G.world.pos, G.world.col, G.world.mat, G.world.pieces);
   resetRun();
+  // for the run's record: its gate, and whether it is played in co-op
+  G.run.gate = grade;
+  G.run.coop = !!NET;
   G.player = makePlayer(OPT.cls);
   G.checkpoint = G.world.shrines[0];
   spawnEnemies();
@@ -2524,7 +2527,8 @@ function stagger(e, k = 1) {
 // passes it.
 function kill(e, quiet = false) {
   if (e.def.dummy) return;
-  // in co-op the host's kill event says whose the bonus is
+  // the kill bonus and the run's count of kills; in co-op the host's kill
+  // event says whose they are
   if (!NET) scoreKill(e);
   e.dead = true;
   e.state = "dead";
@@ -2812,6 +2816,7 @@ function hurtPlayer(dmg, e, atk) {
       G.slowT = Math.max(G.slowT, 0.4);
       p.focus = Math.min(100, p.focus + 15);
       say("PERFECT DODGE", "good", 0.9);
+      G.run.dodge++;
       SFX.stagger();
     }
     return "none";
@@ -2833,6 +2838,7 @@ function hurtPlayer(dmg, e, atk) {
       p.focus = Math.min(100, p.focus + (fort ? 3 : 10));
       p.stam = Math.min(p.maxStam, p.stam + 10);
       say("PARRY", "good", 0.7);
+      G.run.parry++;
       PAD.rumble("parry");
       if (e && !e.dead) {
         e.posture += atk.pp || (e.def.boss ? 30 : 42);
@@ -3007,6 +3013,10 @@ function playerDie() {
   p.lock = null;
   p.buff = null;
   G.deaths++;
+  // the run's deaths, and the boss fight's when it is on
+  G.run.deaths++;
+  const b = scoreBoss();
+  if (b) b.deaths++;
   scoreBreak();
   G.slowT = 0.8;
   SFX.die();

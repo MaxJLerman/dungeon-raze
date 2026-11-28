@@ -1818,6 +1818,8 @@ export default [
           bonus: s1 - s0,
           want: Math.round(pe.def.hp * DF.SCORE.kill * DF.SCORE.pts * 2 ** k),
           after: G.run.score - s1,
+          // the run's count of kills: this page's kill once, told twice
+          kills: G.run.kills[pe.type] || 0,
         };
       };
       const mate = one(2, false),
@@ -1825,8 +1827,8 @@ export default [
       who = 0;
       return {
         pass:
-          mate.guessed && mate.broken && mate.told && mate.hostDead && mate.paidHit && mate.bonus === 0 &&
-          mine.guessed && mine.broken && mine.told && mine.hostDead && mine.paidHit && mine.bonus === mine.want && mine.want > 0 && mine.after === 0,
+          mate.guessed && mate.broken && mate.told && mate.hostDead && mate.paidHit && mate.bonus === 0 && mate.kills === 0 &&
+          mine.guessed && mine.broken && mine.told && mine.hostDead && mine.paidHit && mine.bonus === mine.want && mine.want > 0 && mine.after === 0 && mine.kills === 1,
         mate,
         mine,
       };

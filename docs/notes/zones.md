@@ -15,7 +15,8 @@
   the world with `WORLD_GEN[grade]` (`genWorld` when the grade has none), and
   hands it `big` only when `grade` is `"E"`, so `big` builds the big cave
   (`world.md`) and any other grade ignores it; it turns
-  the audio echo on for a world with `sewer: true` and starts the run. It is
+  the audio echo on for a world with `sewer: true` and starts the run,
+  setting `G.run.gate` and `G.run.coop` after `resetRun` (`score.md`). It is
   what the cave and sewer tests call.
 - `genHub()` returns every field `genWorld` returns, with empty arrays where a
   field has no meaning, plus `hub: true`, `portals` and `dummySpot`. Keep it

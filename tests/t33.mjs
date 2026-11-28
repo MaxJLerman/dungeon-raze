@@ -267,18 +267,22 @@ export default [
   const none = (o) => o.meter === 1 && o.hits === 0 && o.score === 0 && o.dead;
   return { pass: dummy && dot && none(out.born) && none(out.fromFall), dummy, dot, out };`),
   step("a kill by damage over time pays no bonus", `
-  // the player's hit first: the kill by the tick still pays nothing
-  fresh(); const e = face(pay()[0]); hit(e, 5, 1); const was = JSON.stringify(G.run); e.hp = 3;
+  // the player's hit first: the kill by the tick still pays nothing, though
+  // it is a kill in the run's count (t34)
+  const bare = () => JSON.stringify({ ...G.run, kills: null });
+  fresh(); const e = face(pay()[0]); hit(e, 5, 1); const was = bare(); e.hp = 3;
   DF.hitEnemy(e, 5, 0, { src: "aoe", dot: true });
-  return { pass: e.dead && JSON.stringify(G.run) === was, dead: e.dead, run: G.run };`),
+  return { pass: e.dead && bare() === was && G.run.kills[e.type] === 1, dead: e.dead, run: G.run };`),
   step("an eel's shock on another enemy pays nothing", `
   fresh(); const e = face(pay()[0]), h0 = e.hp; G.run.meter = 0.5; const was = JSON.stringify(G.run);
   DF.hitEnemy(e, 22, 0, { src: "aoe", foe: true });
   return { pass: e.hp < h0 && JSON.stringify(G.run) === was && G.run.hits === 0 && G.run.score === 0 && G.run.meter === 0.5, took: h0 - e.hp, run: G.run };`),
   step("an eel's shock that kills pays no bonus", `
-  fresh(); const e = face(pay()[0]); e.hp = 10; const was = JSON.stringify(G.run);
+  // a kill in the run's count all the same (t34)
+  const bare = () => JSON.stringify({ ...G.run, kills: null });
+  fresh(); const e = face(pay()[0]); e.hp = 10; const was = bare();
   DF.hitEnemy(e, 22, 0, { src: "aoe", foe: true });
-  return { pass: e.dead && JSON.stringify(G.run) === was && G.run.score === 0, dead: e.dead, run: G.run };`),
+  return { pass: e.dead && bare() === was && G.run.score === 0 && G.run.kills[e.type] === 1, dead: e.dead, run: G.run };`),
   step("a hit that takes nothing off a boss still counts", `
   fresh(); G.run.meter = 0; DF.scoreHit(boss(), 0, { atk: 99 });
   return { pass: G.run.hits === 1 && G.run.meter === 1 && G.run.score === 0, run: G.run };`),
@@ -291,10 +295,12 @@ export default [
   return { pass: same && t1 === 1 && after.tier === 0 && after.hits === 0 && after.broke === 1 && at === 3, same, t1, after, at };`),
   step("a new world starts clean", `
   const p = fresh(), es = pay(); p.iframe = 5; for (let i = 1; i <= 5; i++) hit(es[i], 0.5, i); DF.sim(1 / 60);
+  // all but the gate and the mode, which newRun sets (t34)
+  const bare = (r) => JSON.stringify({ ...r, gate: null, coop: false }), clean = bare(DF.runFresh());
   const left = G.run.score; DF.enterHub(); const lr = G.lastRun;
-  const hub = !!lr && lr.score === left && lr.best === 1 && lr.mate === null && JSON.stringify(G.run) === JSON.stringify(DF.runFresh());
+  const hub = !!lr && lr.score === left && lr.best === 1 && lr.mate === null && bare(G.run) === clean && G.run.gate === null && G.run.coop === false;
   DF.enterCave("E", 99);
-  const cave = JSON.stringify(G.run) === JSON.stringify(DF.runFresh()) && G.atkN === 0;
+  const cave = bare(G.run) === clean && G.run.gate === "E" && G.run.coop === false && G.atkN === 0;
   // each enemy's slot is its place in the spawn list
   const S = G.world.spawns, slots = G.enemies.every((e) => S[e.slot] && S[e.slot].type === e.type && S[e.slot].x === e.hx && S[e.slot].z === e.hz)
     && new Set(G.enemies.map((e) => e.slot)).size === G.enemies.length;

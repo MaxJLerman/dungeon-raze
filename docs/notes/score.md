@@ -8,7 +8,8 @@ holds the rules as built, the desktop HUD and co-op; the phone layout is in
 ## The state
 
 - `G.run` is always a `runFresh()`: `{ score, hits, tier, meter, best, long,
-  broke, paid, bonus, atk, fx, fxN, mate }`. `hits` is the combo's hit
+  broke, paid, bonus, atk, fx, fxN, mate }` and the counters a run's record
+  needs (**What a run counts**, below). `hits` is the combo's hit
   count, `tier` its multiplier as a power of two (×1 at 0), `meter` 0 to 1.
   `best` is the highest tier and `long` the longest combo, both raised by
   `scoreHit` as the tier and the count rise, so a break before the next step
@@ -19,6 +20,47 @@ holds the rules as built, the desktop HUD and co-op; the phone layout is in
   should play (`"up"`, `"down"`, `"break"`) and `fxN` is bumped with each,
   so the HUD can tell a new one from the last. `mate` is the other
   player's `{ cls, score, tier }`, in co-op (below), else `null`.
+- **What a run counts**, for its record (stage 2 of the design). All are
+  per run: `runFresh` starts them, so `resetRun` clears them, and a death
+  keeps them.
+  - `gate`: the grade, and `coop`: `!!NET`. `runFresh` has `null` and
+    `false`; `newRun` sets both just after `resetRun`, so the hall's run
+    has `null` and a cave's its grade, the sewer's `"D"`. A new world's
+    `G.run` is therefore a `runFresh()` but for these two (t33). On the
+    host `newRun` sets them too, which is harmless.
+  - `kills`: `{ type: n }`, counted in `scoreKill` before any of its
+    returns but the host's and the dummy's, so every kill but the
+    dummy's, paying or not, a `foe` or `dot` kill included. Each enemy is
+    counted once (`e.tallied`), so the same kill told twice is one.
+    Solo `kill` calls `scoreKill` (`!NET`); on a co-op page `coopApply`
+    calls it where the host's kill event names this player, and only then.
+  - `landed`: distinct attacks that hit an enemy. Every hit `scoreHit`
+    takes (not the dummy, `foe` or `dot`), paying or not (a paid-out enemy,
+    a `born` rat), counts its key once in a second list, `landK`, of the
+    last `SCORE_KEYS` keys, as `atk` is for the combo; the combo's own rule
+    and list are unchanged. `scoreBreak` empties `landK` with `atk`, so an
+    attack whose late hit comes after a break lands again.
+  - `dealt`: the health those hits took (`taken`, unrounded, overkill
+    not counted, as `hitEnemy` passes it). `taken`: every health
+    `hurtPlayer` takes through `scoreHurt`, the block's chip and a hold's
+    ticks included.
+  - `parry` and `dodge`: bumped in `hurtPlayer` beside its `PARRY` and
+    `PERFECT DODGE` lines. `deaths`: in `playerDie`. Neither can run on
+    the host, whose `hurtPlayer` returns `"remote"` for every player, and
+    `playerDie` is called only from `hurtPlayer`.
+  - `boss`: `{ type, secs, taken, deaths, tier }` of the boss fight, `null`
+    until it starts. `scoreBoss()` returns it while the fight is on
+    (`G.inBoss && !G.bossDead`: the player in the boss's chamber, worked
+    out on every page, with the boss alive), making it the first time,
+    and `null` otherwise and on the host. `type` is the world's boss
+    spawn's, `secs` adds `dt` in `scoreUpdate`, `taken` adds in
+    `scoreHurt`, `deaths` in `playerDie`, and `tier` is the highest tier
+    held while it is on, raised in `scoreUpdate` and as a tier is reached
+    in `scoreHit`. `G.bossSeen` is not used: it is set only where enemies
+    think, which in co-op is the host. Time dead in the chamber counts.
+  - `saved`: `false`, for the record's writer.
+- `scoreKey(list, key)` adds `key` to one of the two lists of keys, dropping
+  the oldest past `SCORE_KEYS`, and is false when it was there already.
 - `resetRun` first sets `G.lastRun` to `{ score, best, mate }` of the run
   being left when it scored anything or had a mate (`G.run.mate`, co-op),
   else `null`, and then starts `G.run = runFresh()` and `G.atkN = 0`. So
@@ -65,7 +107,7 @@ holds the rules as built, the desktop HUD and co-op; the phone layout is in
   once per step. Then the meter fills (`meter = 1`), counted or not.
 - **No pay, no count:** the dummy, damage over time (`o.dot`) and a hit
   by anything but the player (`o.foe`) change nothing at all, and nor does
-  a kill either makes. Every `hitEnemy` call made by something other than
+  a kill either makes, but in the run's `kills` (above). Every `hitEnemy` call made by something other than
   the player passes `foe: true`; today that is only the eel's shock on the
   other enemies in its pool (`06b`). A kill by a `foe` or `dot` hit pays no
   kill bonus, whoever did the earlier damage: `scoreHit` notes the step in
@@ -209,7 +251,9 @@ The wire and the page's side are in `coop.md` ("Both scores").
 - An execution's finish that `coopTakeBack` takes back gives its points
   back too, and the enemy's `G.run.paid` entry is put back to what it was
   before the finish (`CC.exPre.paidHp`), so a later hit on it pays again.
-  The combo hit it counted stays.
+  Its `dealt` is given back with the same `back()` (`CC.exPre.dealt`,
+  `CC.fin.gain.dealt`). The combo hit and the attack landed it counted stay.
+  Its kill was never counted in `kills`: that waits for the host's event.
 - `scoreUpdate` copies `G.run.score` and `G.run.tier` onto `G.player`
   (the state frame carries them, the whole score every frame), and keeps
   `G.run.mate = { cls, score, tier }` from `NET.mates[0]` while there is
@@ -242,11 +286,22 @@ The wire and the page's side are in `coop.md` ("Both scores").
   Each fails with any one of `startMove`'s number, `fire`'s stamp,
   `useSpecial`'s and `useTool`'s numbers, the melee and shot hits' `atk`
   or the execution's `scoreHit` taken out.
+- `node build.mjs && SCRIPT=$PWD/tests/t34.mjs node test.mjs smoke`: what a
+  run counts. Attacks landed and damage dealt for two attacks through three
+  husks and a kill, an attack on a paid-out enemy and on a born rat, A, B,
+  A, a break emptying `landK`, `dot` and `foe` hits dealing nothing and a
+  `foe` kill counted; a kill told twice counted once; the dummy changing
+  nothing; damage taken by a block's chip, an open hit and a hold's tick, a
+  parry, a perfect dodge (not twice), a death, all kept by `respawn`; the
+  boss fight timed for 3 s in the chamber and not outside, its type, a hit,
+  a tier and a death inside, a hit and a death outside not its, nothing
+  after the boss is dead; the gate in a cave, the sewer and the hall.
 - Co-op's scores are checked by `tests/coop-wire.mjs`, `tests/coop-host.mjs`
   (the host's own run untouched by a hit and a kill a page proposed, and
-  each proxy's score only what its page sent), t27 (a lost pin's points and
-  paid health taken back) and t28 (both scores on both pages, who a kill
-  pays and at its blow's tier after a break, the line on the way out, with
+  each proxy's score only what its page sent), t27 (a lost pin's points,
+  damage dealt and paid health taken back) and t28 (both scores on both
+  pages, who a kill pays and at its blow's tier after a break, and whose
+  `kills` it counts, once though told twice, the line on the way out, with
   a score of 0 too); `coop.md` says how to run them.
 - Its HUD steps call `DF.HUD.update(1 / 60)` themselves (`frames(n)`) and
   read the DOM; no real frame runs inside a step but in the break's end. They check the block's

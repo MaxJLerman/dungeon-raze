@@ -679,7 +679,10 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   the enemy's slot before the finish (not `e.paid`, the flag that its
   rewards were given), and `coopTakeBack` puts it back (none
   before is no entry), so the enemy, alive on the host, pays a later hit
-  again. The combo hit the finish counted stays: a hit shown is counted. **Carried:** `scoreUpdate` copies the score and tier onto
+  again. They carry `dealt` too, given back the same way. The combo hit
+  and the attack landed that the finish counted stay: a hit shown is
+  counted. The run's `kills` counts a kill only where `scoreKill` is
+  called for this pid, so a finish taken back never counted one. **Carried:** `scoreUpdate` copies the score and tier onto
   `G.player`, whose state carries them (the wire, above); the host's
   `recv` copies them from a state onto the proxy, which passes them on in
   the other player's snapshot record and nothing else; `coopMate` copies
