@@ -11,6 +11,7 @@ const SCREENS = [
   "dead",
   "win",
   "enter",
+  "ledger",
   "class",
   "controls",
   "howto",
@@ -39,6 +40,9 @@ function show(state) {
     $("enterQ").textContent = "Enter gate " + (G.ask ? G.ask.grade : "") + "?";
     enterAt = performance.now();
   } else G.ask = null;
+  // the ledger is open only in its state: a world that went under it put
+  // the state back to play before the frame loop took the screen down
+  const ledgerUp = G.state === "ledger" && $("scr-ledger").classList.contains("show");
   G.state = state;
   for (const s of SCREENS) {
     const e = $("scr-" + s);
@@ -47,6 +51,8 @@ function show(state) {
     e.classList.toggle("show", s === state);
     if (fresh) e.scrollTop = 0;
   }
+  // the ledger is drawn as it shows, from the top when it opens
+  if (state === "ledger") ledgerRender(!ledgerUp);
   $("hud").classList.toggle(
     "show",
     state === "play" ||
@@ -151,6 +157,8 @@ function toTitle() {
 // clicks the button) or the Back gesture: the screen it was opened over.
 // Leaving the room screen first ends a room not yet entered.
 function menuGoBack() {
+  // the ledger's Back is play, not a menu's way back
+  if (G.state === "ledger") return void ledgerClose();
   if (G.state === "coop") coopLeaveRoom();
   show(menuBack);
 }
@@ -508,6 +516,11 @@ function frame(now) {
   const asking = $("scr-enter").classList.contains("show");
   if (G.state === "enter" && !asking) show("enter");
   else if (G.state === "play" && asking) show("play");
+  // the ledger too: core opens it by its state (the lectern), and a world
+  // that goes under it puts the state back to play (resetRun)
+  const reading = $("scr-ledger").classList.contains("show");
+  if (G.state === "ledger" && !reading) show("ledger");
+  else if (G.state === "play" && reading) show("play");
 }
 function boot() {
   if (!R.init(canvas)) {
@@ -598,6 +611,13 @@ function boot() {
       if (e.code === "Enter")
         enterAnswer(document.activeElement !== $("btnStay"));
       else if (e.code === "Escape") enterAnswer(false, false);
+      return;
+    }
+    // the ledger: Esc closes it, Space (the dodge) does nothing, and Enter
+    // presses the focused button as it would anywhere
+    if (G.state === "ledger") {
+      if (e.code === "Space" || e.code === "Escape") e.preventDefault();
+      if (e.code === "Escape" && !e.repeat) ledgerClose(false);
       return;
     }
     const idle =
@@ -867,6 +887,12 @@ window.DF = {
   runEnd,
   runBestKey,
   runAtStake,
+  LG,
+  ledgerRender,
+  ledgerPick,
+  ledgerPin,
+  ledgerFilter,
+  ledgerClose,
   chainLen,
   tierNeed,
   scoreHit,

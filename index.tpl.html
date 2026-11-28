@@ -1299,6 +1299,316 @@
       #scr-enter .row {
         justify-content: center;
       }
+      /* the ledger (docs/notes/score.md, "The ledger"): the runs in a
+         column 420 px wide at the left, the one picked to its right. No
+         title and no subheading. Its buttons outrank .scr button and its
+         hover, so each that sets a background sets the text colour too. */
+      #scr-ledger {
+        padding: max(40px, env(safe-area-inset-top))
+          max(56px, env(safe-area-inset-right))
+          max(40px, env(safe-area-inset-bottom))
+          max(56px, env(safe-area-inset-left));
+        background: linear-gradient(rgba(5, 7, 12, 0.9), rgba(5, 7, 12, 0.93));
+        overflow: hidden;
+      }
+      #scr-ledger.show {
+        display: grid;
+        grid-template-columns: 420px minmax(0, 1fr);
+        grid-template-rows: minmax(0, 1fr);
+        gap: 0 44px;
+        align-items: stretch;
+        align-content: stretch;
+        justify-content: stretch;
+      }
+      .lg-left,
+      #lgRun {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        min-height: 0;
+      }
+      #lgChips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 10px;
+      }
+      #scr-ledger .lg-chip {
+        font-family: var(--body);
+        font-size: 15px;
+        font-weight: 600;
+        letter-spacing: 0.14em;
+        color: var(--dim);
+        background: none;
+        border: 1px solid rgba(232, 226, 212, 0.25);
+        padding: 3px 12px;
+      }
+      #scr-ledger .lg-chip.on {
+        color: var(--abyss);
+        background: var(--bone);
+        border-color: var(--bone);
+      }
+      /* the padding keeps a focus outline inside the scroller; the margin
+         puts the rows back in line with the chips */
+      #lgList {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        margin: -5px -11px -5px -5px;
+        padding: 5px 11px 5px 5px;
+      }
+      #scr-ledger .lg-row {
+        flex: none;
+        display: grid;
+        grid-template-columns: 34px minmax(0, 1fr) auto;
+        gap: 12px;
+        align-items: center;
+        padding: 7px 10px;
+        border: 1px solid rgba(232, 226, 212, 0.14);
+        background: rgba(232, 226, 212, 0.03);
+        color: var(--bone);
+        font-family: var(--body);
+        font-size: 17px;
+        letter-spacing: 0;
+        text-align: left;
+      }
+      @media (hover: hover) {
+        #scr-ledger .lg-row:hover {
+          border-color: rgba(232, 226, 212, 0.45);
+          background: rgba(232, 226, 212, 0.03);
+          color: var(--bone);
+        }
+      }
+      #scr-ledger .lg-row.sel {
+        border-color: var(--bone);
+        background: rgba(232, 226, 212, 0.1);
+      }
+      #scr-ledger .lg-row.pin {
+        box-shadow: inset 3px 0 0 var(--ember);
+      }
+      .lg-g {
+        width: 34px;
+        height: 34px;
+        display: grid;
+        place-items: center;
+        overflow: hidden;
+        font-family: var(--display);
+        font-size: 22px;
+        color: var(--vein);
+        border: 1px solid currentColor;
+      }
+      .lg-row .a,
+      .lg-row .b {
+        display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .lg-row .a {
+        font-size: 18px;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+      }
+      .lg-row .b {
+        font-size: 14px;
+        color: var(--dim);
+        letter-spacing: 0.06em;
+      }
+      .lg-row .best {
+        color: var(--ember);
+      }
+      .lg-row .s {
+        font-size: 22px;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+      }
+      .lg-none {
+        color: var(--dim);
+        font-size: 17px;
+        margin: 4px 0;
+      }
+      .lg-body {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+      }
+      #scr-ledger.none .lg-body,
+      #scr-ledger.none #lgChips {
+        display: none;
+      }
+      .lg-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-end;
+        gap: 16px;
+        padding-bottom: 10px;
+        border-bottom: 1px solid rgba(232, 226, 212, 0.2);
+      }
+      .lg-who {
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+      .lg-kick {
+        font-size: 15px;
+        font-weight: 600;
+        letter-spacing: 0.18em;
+        color: var(--dim);
+      }
+      .lg-meta {
+        font-size: 15px;
+        font-weight: 500;
+        letter-spacing: 0.1em;
+        color: var(--dim);
+      }
+      #lgCls {
+        font-family: var(--display);
+        font-size: 34px;
+        letter-spacing: 0.05em;
+        line-height: 1.1;
+      }
+      .lg-score {
+        flex: none;
+        max-width: 50%;
+        text-align: right;
+        overflow-wrap: anywhere;
+      }
+      #lgScore {
+        font-size: 50px;
+        line-height: 0.95;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+      }
+      .lg-cmp {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-height: 30px;
+        margin: 8px 0 4px;
+        font-size: 15px;
+        letter-spacing: 0.06em;
+        color: var(--dim);
+      }
+      #lgCmp {
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+      #lgCmp b {
+        color: var(--ember);
+        font-weight: 600;
+      }
+      #scr-ledger .lg-btn {
+        flex: none;
+        margin-left: auto;
+        font-family: var(--body);
+        font-size: 14px;
+        font-weight: 600;
+        letter-spacing: 0.12em;
+        color: var(--bone);
+        background: rgba(232, 226, 212, 0.06);
+        border: 1px solid rgba(232, 226, 212, 0.5);
+        padding: 3px 12px;
+      }
+      @media (hover: hover) {
+        #scr-ledger .lg-btn:hover {
+          color: var(--abyss);
+          background: var(--bone);
+        }
+      }
+      #lgGrid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 6px 36px;
+        align-content: start;
+      }
+      .lg-sec h3 {
+        font-family: var(--display);
+        font-weight: 400;
+        font-size: 19px;
+        letter-spacing: 0.08em;
+        margin: 10px 0 4px;
+        overflow-wrap: anywhere;
+      }
+      .lg-st {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto 92px;
+        gap: 10px;
+        align-items: baseline;
+        padding: 2px 0;
+        font-size: 17px;
+        border-bottom: 1px solid rgba(232, 226, 212, 0.07);
+      }
+      .lg-st .k {
+        color: var(--dim);
+        letter-spacing: 0.04em;
+      }
+      .lg-st .v {
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+      }
+      .lg-st .d {
+        font-size: 14px;
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+        color: var(--dim);
+      }
+      .lg-st .d.up {
+        color: var(--moss);
+      }
+      .lg-st .d.dn {
+        color: var(--blood);
+      }
+      .lg-bar {
+        display: grid;
+        grid-template-columns: 130px minmax(0, 1fr) 30px;
+        gap: 10px;
+        align-items: center;
+        padding: 2px 0;
+        font-size: 16px;
+      }
+      .lg-bar .k {
+        color: var(--dim);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .lg-bar .t {
+        height: 6px;
+        background: rgba(232, 226, 212, 0.1);
+      }
+      .lg-bar .t i {
+        display: block;
+        height: 100%;
+        background: var(--bone);
+      }
+      .lg-bar .v {
+        font-weight: 600;
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+      }
+      /* at the bottom, an empty ledger's too */
+      .lg-foot {
+        flex: none;
+        display: flex;
+        gap: 12px;
+        margin-top: auto;
+        padding-top: 12px;
+      }
+      #scr-ledger .lg-foot button {
+        font-size: 18px;
+        padding: 6px 22px;
+      }
+      /* Runs, the way back to the list, is for a narrow screen only */
+      #scr-ledger #btnLedgerList {
+        display: none;
+      }
+      body.touch #scr-ledger button {
+        min-height: 44px;
+      }
       #scr-title .row {
         display: grid;
         grid-template-columns: repeat(4, 1fr);
@@ -1776,6 +2086,53 @@
           font-size: 18px;
         }
       }
+      /* the ledger where its two columns do not fit: the list alone, or
+         (#scr-ledger.one) the run alone with Runs to go back. The foot
+         stays under whichever shows. */
+      @media (max-height: 420px), (max-width: 760px) {
+        #scr-ledger {
+          padding: max(10px, env(safe-area-inset-top))
+            max(20px, env(safe-area-inset-right))
+            max(10px, env(safe-area-inset-bottom))
+            max(20px, env(safe-area-inset-left));
+        }
+        #scr-ledger.show {
+          grid-template-columns: minmax(0, 1fr);
+          grid-template-rows: minmax(0, 1fr) auto;
+        }
+        #scr-ledger.one .lg-left,
+        #scr-ledger:not(.one) .lg-body {
+          display: none;
+        }
+        #scr-ledger.one #btnLedgerList {
+          display: inline-block;
+        }
+        .lg-foot {
+          padding-top: 8px;
+        }
+        #lgCls {
+          font-size: 26px;
+        }
+        #lgScore {
+          font-size: 36px;
+        }
+        .lg-cmp {
+          margin: 4px 0 2px;
+        }
+        .lg-sec h3 {
+          font-size: 17px;
+          margin: 6px 0 2px;
+        }
+        .lg-st {
+          grid-template-columns: minmax(0, 1fr) auto 64px;
+          gap: 8px;
+          font-size: 15px;
+        }
+        .lg-bar {
+          grid-template-columns: 110px minmax(0, 1fr) 26px;
+          font-size: 15px;
+        }
+      }
     </style>
   </head>
   <body>
@@ -2086,6 +2443,37 @@
       <div class="row">
         <button id="btnEnter" type="button" data-padfirst>Enter</button
         ><button id="btnStay" type="button">Stay out</button>
+      </div>
+    </div>
+    <div id="scr-ledger" class="scr">
+      <div class="lg-left">
+        <div id="lgChips"></div>
+        <div id="lgList"></div>
+      </div>
+      <div id="lgRun">
+        <div class="lg-body">
+          <div class="lg-head">
+            <div class="lg-who">
+              <div class="lg-kick" id="lgGate"></div>
+              <div id="lgCls"></div>
+              <div class="lg-meta" id="lgMeta"></div>
+            </div>
+            <div class="lg-score">
+              <div class="lg-kick">SCORE</div>
+              <div id="lgScore"></div>
+              <div class="lg-meta" id="lgMate"></div>
+            </div>
+          </div>
+          <div class="lg-cmp">
+            <span id="lgCmp"></span
+            ><button id="btnLedgerPin" class="lg-btn" type="button"></button>
+          </div>
+          <div id="lgGrid"></div>
+        </div>
+        <div class="lg-foot">
+          <button id="btnLedgerList" type="button">Runs</button
+          ><button id="btnLedgerBack" type="button" data-back="1">Back</button>
+        </div>
       </div>
     </div>
     <div id="scr-win" class="scr">

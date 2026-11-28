@@ -1,9 +1,10 @@
-# Score and combo (`06a_score.js`), run records (`06e_records.js`)
+# Score and combo (`06a_score.js`), run records (`06e_records.js`), the ledger (`08f_ledger.js`)
 
 The design is stages 1 and 2 of
 `docs/superpowers/specs/2026-11-28-score-combo-library-design.md`. This file
-holds the rules as built, the desktop HUD, co-op and the records a cleared
-run leaves (**Run records**, below); the phone layout is in `touch.md`.
+holds the rules as built, the desktop HUD, co-op, the records a cleared
+run leaves (**Run records**, below) and the screen that shows them (**The
+ledger**); the phone layout of the HUD is in `touch.md`.
 
 ## The state
 
@@ -349,6 +350,123 @@ host (`NET && NET.host`): `runEnd`, `runsAdd` and `runsDrop` return,
   recorded. `runAtStake` is unchanged: the boss is dead, so leaving loses
   nothing and nothing is asked.
 
+## The ledger (`08f_ledger.js`, `#scr-ledger`)
+
+The screen that lists the saved runs, shows one run's breakdown and
+compares any two. The look is the owner's approved mockup
+(`.superpowers/brainstorm/3443-1795868513/content/ledger-hud.html`, on the
+owner's machine) without its title and subheading, its rows' `Cleared` and
+`Abandoned` and its boss "Not reached.". Nothing in the game opens it yet:
+stage 3's lectern will.
+
+- **The state** is `"ledger"`, in `SCREENS` and not in `MENUS`. Core opens
+  it by setting `G.state = "ledger"`, which the frame loop shows (`show`),
+  and the frame loop puts the play screen back when the state is `"play"`
+  again under it, exactly as for the gate's question (`zones.md`).
+  `resetRun` puts a `"ledger"` state back to `"play"`, so a world that goes
+  under it takes it with it, and `coopTravel`'s swap shows play when the
+  screen is up. The HUD is hidden under it. Solo the game stands still (the
+  frame loop simulates only in `"play"` and `"dead"`); in co-op the world
+  runs on under it, as under every screen. It is not in the co-op host copy.
+- **`LG`** = `{ sel, pin, filter, one }`: the record on show, the pinned
+  record or `null`, `"ALL"` or a gate, and whether a narrow screen is
+  showing the run rather than the list. `show("ledger")` calls
+  `ledgerRender(fresh)`, fresh when the screen opens (it was not up, or the
+  state was not `"ledger"`: a world swap puts the state back before the
+  frame loop takes the screen down), which resets `LG`: the newest record
+  on show, no pin, `"ALL"`, the list. So the pin is never kept.
+- **It never writes on a record.** `runsAll()` hands out the store's own
+  objects, and anything added to one would be saved; the selection, the pin
+  and the filter live in `LG`, which holds references to them.
+- `ledgerPick(i)` shows `runsAll()[i]` (and on a narrow screen the run in
+  place of the list); `ledgerPin()` pins the record on show, or unpins it;
+  `ledgerFilter(g)` shows one gate's rows (the run on show becomes the
+  newest of them when it is not one; a filter with no rows goes back to
+  `"ALL"`); `ledgerClose(lock)` is `play(lock)`, only from the ledger.
+  `ledgerRender` puts the keyboard and pad focus back on the same control
+  after it redraws (a row by its `data-i`, a chip by its `data-f`), or on
+  `Runs` or the selected row where that control is gone.
+- **The list** (`#lgChips`, `#lgList`): `ALL GATES` and a `GATE X` chip per
+  gate with a record (`data-f`), in `GRADE_IDS` order and any unknown gate
+  after; then one `<button class="lg-row" data-i>` per record, newest
+  first, `data-i` its index in `runsAll()`. A row holds the gate's letter
+  (`.lg-g`), the class's name (`.lg-c`) with the tag `co-op`, the date
+  (`.lg-d`, `28 Nov, 14:32`) with the tags `Best` and `Pinned` (`.lg-tag`,
+  the last two in `--ember`) and the score (`.s`). `.sel` marks the run on
+  show and carries `data-padfirst`; `.pin` gives the pinned row a 3 px
+  `--ember` left edge. **Best** is worked out here from `runsAll()` with
+  `runBestKey`: the highest score of each key, the older of a tie, as
+  `runsKeep` keeps them. With no records the list says `No runs recorded
+  yet.`, and the chips and the run are hidden (`#scr-ledger.none`).
+- **The run** (`#lgRun`): `#lgGate` (`GATE E`), `#lgCls` (the class),
+  `#lgMeta` (`28 Nov 2026 · 10:42 · solo`: the date with its year, the run
+  time as `m:ss`, `solo` or `co-op`), `#lgScore`, and under it `#lgMate`
+  (`Ally · Tanker · 18,240`, co-op only). Then `#lgCmp` and
+  `#btnLedgerPin` (`COMPARE WITH THIS RUN`, or `UNPIN` on the pinned run),
+  and `#lgGrid`: two columns, Combo and Fighting on the left, `Kills by
+  enemy` (a bar per type by its `EDEF` name, the most killed first, against
+  the most) and `Boss · <name>` on the right. `#btnLedgerBack` (`Back`,
+  `data-back`) and, on a narrow screen showing the run, `#btnLedgerList`
+  (`Runs`) sit at the bottom. Dates use fixed month names and the page's
+  local time, never the browser's locale.
+- **The lines and their better direction.** Attacks per kill is `landed /
+  kills` to one decimal, a dash with no kills; kills is the sum of `kills`;
+  a multiplier is `×` and `2 ** tier`; the boss's damage taken is rounded.
+
+  | Section | Line | Better |
+  | --- | --- | --- |
+  | Combo | Highest multiplier | higher |
+  | Combo | Longest combo | higher |
+  | Combo | Times the combo broke | lower |
+  | Fighting | Kills | higher |
+  | Fighting | Attacks landed | neither |
+  | Fighting | Attacks per kill | lower |
+  | Fighting | Damage dealt | neither |
+  | Fighting | Damage taken | lower |
+  | Fighting | Parries | higher |
+  | Fighting | Perfect dodges | higher |
+  | Fighting | Deaths | lower |
+  | Boss | Time to kill | lower |
+  | Boss | Damage taken | lower |
+  | Boss | Deaths to it | lower |
+  | Boss | Best multiplier held | higher |
+
+- **Comparing.** With a pin, every other run shows beside each number
+  (`.d`) `▲` or `▼` and the difference in the line's own format (`▲ ×4`,
+  `▼ 0:50`, `▼ 0.5`), or `=`; the class `up` (`--moss`) where this run is
+  better, `dn` (`--blood`) where worse, neither for attacks landed and
+  damage dealt. The pinned run itself shows none, and nor does a line
+  either run lacks the number for. `#lgCmp` reads `Not comparing.`, `This
+  run is pinned. Open another to compare.` or `Compared with` and the
+  pinned run.
+- **A damaged record shows what it can.** The store keeps any entry with a
+  finite `at` and `score` and a string `gate` and `cls` (`runOk`), so
+  everything else is checked here: an unknown class or enemy type shows
+  its id as stored (`Object.hasOwn`, so `constructor` is not a class), a
+  line whose number is missing or not finite is left out, a section with
+  no lines is left out, `kills` or `boss` that is not an object leaves its
+  section out. **Every stored string reaches the page through
+  `textContent`**; the screen builds its rows and lines with
+  `createElement`, never `innerHTML`.
+- **Input.** Mouse and touch: the rows, chips and buttons. Keyboard: Tab
+  and Enter on the focused button, Esc closes (`ledgerClose(false)`, since
+  the browser will not lock the mouse from Esc), and Space does nothing
+  (it is the dodge; its keydown is prevented, so it presses no focused
+  button either). A controller: the focus starts on the selected row, the
+  D-pad walks the rows (`PAD.nav`, which scrolls the focused one into
+  view), A picks, B clicks `#btnLedgerBack` (`PAD.menu`). The touch Back
+  gesture closes it and arms another entry (`touch.md`). `menuGoBack` on
+  the ledger is `ledgerClose()`, since `#btnLedgerBack` is a `[data-back]`
+  button.
+- **Layout.** At 1280 the list is a column 420 px wide at the left and the
+  run is to its right, 44 px apart, inside 40 px and 56 px of padding; the
+  list and the run each scroll on their own. Under `(max-height: 420px),
+  (max-width: 760px)` one column shows at a time: the list, or with
+  `#scr-ledger.one` (`LG.one`) the run with `Runs` to go back; the foot
+  with Back stays under whichever shows. Under touch every button is at
+  least 44 px tall. The ledger's buttons outrank `.scr button:hover`, so
+  each that sets a background sets the text colour too (`zones.md`).
+
 ## Tests
 
 - `node build.mjs && SCRIPT=$PWD/tests/t33.mjs node test.mjs smoke`, and t6
@@ -396,6 +514,26 @@ host (`NET && NET.host`): `runEnd`, `runsAdd` and `runsDrop` return,
   step that touches the store calls `DF.runsDrop()` first (after
   `fresh()`, which leaves the run before and may record it), since the
   page's `localStorage` lasts across steps.
+- Then the ledger, in `lstep`s: `open(list)` builds the hall, a store of
+  the records given (`DF.runsAdd`) and opens the screen with
+  `DF.show("ledger")`, resolving a drawn frame later; `fill()` is ten
+  believable records (both gates, five classes, a co-op run, a beaten
+  best); the mouse lock is stood in for, as in t8. The steps: the rows
+  newest first with each part, the tags and no title or subheading; the
+  chips; a run's breakdown, every line, the bars, the co-op header and the
+  dash; pinning, every difference's arrow and class, the pinned run
+  showing none, unpinning, no pin after opening again and nothing written
+  on the records; the empty line; damaged records (an unknown class and
+  enemy, no kills, no boss, a class named `constructor`, a comparison with
+  a run lacking the number); stored HTML shown as text; Back, Esc, Space
+  doing nothing, a controller's B and the touch Back gesture; the HUD
+  hidden and the game standing still; a controller walking 60 rows; a world
+  swap closing it, and `G.state = "ledger"` opening it. Three steps run
+  only on a narrow screen: the list alone, a real tap on a row showing the
+  run with `Runs`, and `Runs` going back, each with nothing outside the
+  screen and every button at least 44 px tall. The last step empties the
+  store. Run it on the desktop page and as the smallest phone,
+  `DEVICE=iphone-se SCRIPT=$PWD/tests/t34.mjs node test.mjs smoke`.
 - Co-op's scores are checked by `tests/coop-wire.mjs`, `tests/coop-host.mjs`
   (the host's own run untouched by a hit and a kill a page proposed, and
   each proxy's score only what its page sent), t27 (a lost pin's points,
@@ -429,6 +567,12 @@ host (`NET && NET.host`): `runEnd`, `runsAdd` and `runsDrop` return,
   time and holds `HUD.update` (`DF.HUD.held`) until the next step puts it
   back. The tests block Google Fonts, so the shots show the fallback fonts,
   not Marcellus SC and Barlow Condensed.
+- **The ledger's shots** (t34): `shots/t34-ledger.png` (ten runs, the
+  newest on show), `shots/t34-ledger-pinned.png` (the E Assassin best
+  pinned, a later E Assassin compared with it: every line but two red),
+  `shots/t34-ledger-empty.png` (the line and Back), and as the smallest
+  phone `shots/iphone-se-t34-ledger-list.png` (the list alone, Back under
+  it) and `shots/iphone-se-t34-ledger-run.png` (the run, `Runs` and Back).
 
 ## Known problems
 

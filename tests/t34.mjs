@@ -28,6 +28,74 @@ const step = (name, body) => ({
   const RK = "dungeon-raze.runs.v1";
   ${body} })()`,
 });
+// An async step for the ledger (08f_ledger.js). open(list) builds the hall, a
+// store of the records given and opens the screen as a test does, with
+// DF.show("ledger"), resolving once a frame has drawn it. The mouse lock is
+// stood in for, as in t8, so a refusal cannot set G.noLock for later steps.
+// mk makes a believable record of a gate's cleared run; at(d, h, m) is a
+// local time in November 2026.
+const lstep = (name, body, extra = {}) => ({
+  name,
+  eval: `(async () => { const { G, LG } = DF; G.manual = true;
+  const $ = (id) => document.getElementById(id), scr = $("scr-ledger"), up = () => !!scr && scr.classList.contains("show");
+  const draw = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const key = (code) => dispatchEvent(new KeyboardEvent("keydown", { code, bubbles: true, cancelable: true }));
+  const rows = () => [...document.querySelectorAll("#lgList .lg-row")];
+  const seen = (e) => !!e && e.getClientRects().length > 0;
+  const txt = (e) => (e ? e.textContent.trim() : null);
+  const at = (d, h, m) => new Date(2026, 10, d, h, m).getTime();
+  const rec = (at, score, o = {}) => ({ v: 1, mode: "gate", at, gate: "E", cls: "assassin", coop: false, mate: null, secs: 60, score, tier: 0, long: 0, broke: 0,
+    kills: {}, landed: 0, dealt: 0, taken: 0, parry: 0, dodge: 0, deaths: 0, boss: null, ...o });
+  const mk = (gate, cls, t, score, o = {}) => rec(t, score, { gate, cls, secs: 700, tier: 2, long: 30, broke: 4,
+    kills: gate === "D" ? { rat: 14, drowned: 9, bloater: 5, eel: 3, siren: 2, grabber: 2, croc: 1 } : { husk: 21, spit: 8, brute: 4, warden: 1 },
+    landed: 160, dealt: 5200, taken: 240, parry: 6, dodge: 3, deaths: 1,
+    boss: { type: gate === "D" ? "croc" : "warden", secs: 150, taken: 60, deaths: 0, tier: 1 }, ...o });
+  // ten runs over nine days: both gates, five classes, a co-op one, a best beaten
+  const fill = () => [
+    mk("E", "ranger", at(20, 19, 5), 11880, { secs: 1010, tier: 1, long: 18, broke: 9, landed: 140, dealt: 4380, taken: 410, parry: 1, dodge: 2, deaths: 2 }),
+    mk("E", "assassin", at(21, 21, 40), 16420, { secs: 812, long: 26, broke: 7, parry: 4, dodge: 6 }),
+    mk("E", "fighter", at(23, 18, 12), 21350, { coop: true, mate: { cls: "tanker", score: 18240 }, secs: 905, tier: 3, long: 41, broke: 6, kills: { husk: 34, spit: 12, brute: 7, warden: 1 }, landed: 228, dealt: 8120, taken: 355, parry: 7, dodge: 1, deaths: 1,
+      boss: { type: "warden", secs: 214, taken: 120, deaths: 1, tier: 2 } }),
+    mk("E", "assassin", at(24, 20, 3), 24880, { secs: 688, tier: 3, long: 52, broke: 3, kills: { husk: 24, spit: 9, brute: 5, warden: 1 }, landed: 151, dealt: 5480, taken: 165, parry: 9, dodge: 8, deaths: 0,
+      boss: { type: "warden", secs: 121, taken: 34, deaths: 0, tier: 3 } }),
+    mk("E", "tanker", at(25, 17, 48), 13960, { secs: 940, tier: 1, long: 20, broke: 5, taken: 520, parry: 12, dodge: 0, deaths: 1 }),
+    mk("D", "assassin", at(26, 22, 15), 29710, { secs: 1104, tier: 3, long: 44, broke: 8, landed: 248, dealt: 9020, taken: 380, parry: 5, dodge: 7, deaths: 2,
+      boss: { type: "croc", secs: 263, taken: 140, deaths: 1, tier: 2 } }),
+    mk("E", "mage", at(27, 13, 30), 15120, { secs: 760, long: 24, broke: 6, parry: 0, dodge: 4 }),
+    mk("E", "assassin", at(27, 19, 55), 21300, { secs: 702, long: 38, broke: 5, parry: 6, dodge: 7 }),
+    mk("D", "fighter", at(28, 10, 12), 26470, { secs: 1180, tier: 2, long: 33, broke: 10, kills: { rat: 22, drowned: 11, bloater: 6, eel: 4, siren: 3, grabber: 3, brood: 1, croc: 1 }, landed: 262, dealt: 9610, taken: 470, parry: 8, dodge: 2, deaths: 2,
+      boss: { type: "croc", secs: 301, taken: 165, deaths: 1, tier: 1 } }),
+    mk("D", "assassin", at(28, 14, 32), 41760, { secs: 642, tier: 4, long: 63, broke: 4, kills: { rat: 30, drowned: 12, bloater: 9, eel: 5, siren: 3, croc: 1 }, landed: 214, dealt: 6890, taken: 312, parry: 9, dodge: 4, deaths: 1,
+      boss: { type: "croc", secs: 185, taken: 87.6, deaths: 1, tier: 2 } }),
+  ];
+  const idx = (t) => DF.runsAll().findIndex((r) => r.at === t);
+  const open = async (list = []) => { DF.enterHub(); G.state = "play"; G.manual = true; DF.runsDrop(); for (const r of list) DF.runsAdd(r); DF.show("ledger"); await draw(); return up(); };
+  // the stat lines on show, by section heading and label: [value, difference, its class]
+  const lines = () => { const o = {}; for (const s of document.querySelectorAll("#lgGrid .lg-sec")) { const h = txt(s.querySelector("h3"));
+    for (const l of s.querySelectorAll(".lg-st")) { const d = l.querySelector(".d"); o[h + "/" + txt(l.querySelector(".k"))] = [txt(l.querySelector(".v")), txt(d), d.classList.contains("up") ? "up" : d.classList.contains("dn") ? "dn" : ""]; } }
+    return o; };
+  const heads = () => [...document.querySelectorAll("#lgGrid .lg-sec h3")].map(txt);
+  // the buttons on show under 44 px tall, and what reaches outside the screen: anything past its sides, or a
+  // scroller, chip line or foot past its top or bottom
+  const short = () => [...scr.querySelectorAll("button")].filter(seen).filter((b) => b.getBoundingClientRect().height < 43.5).map((b) => b.id || b.className);
+  const outside = () => [...scr.querySelectorAll("*")].filter(seen).filter((e) => { const r = e.getBoundingClientRect(), box = e.matches("#lgList, .lg-body, .lg-foot, #lgChips");
+    return r.width > 0 && (r.left < -0.5 || r.right > innerWidth + 0.5 || (box && (r.top < -0.5 || r.bottom > innerHeight + 0.5))); }).map((e) => e.id || e.className || e.tagName);
+  const tall = () => short().length === 0, fits = () => outside().length === 0 && scr.scrollWidth <= scr.clientWidth;
+  const cv = $("c"), lock = { n: 0 }, was = cv.requestPointerLock;
+  cv.requestPointerLock = () => { lock.n++; return Promise.reject(new Error("test")); };
+  try { ${body} } finally { cv.requestPointerLock = was; G.noLock = false; } })()`,
+  ...extra,
+});
+// a fake standard pad, for the ledger's controller steps: pad(b) holds button
+// b down (-1 for none), press(b) presses and lets go, each with a poll
+const PAD = `const mkPad = (b) => ({ id: "Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)", index: 0, connected: true, mapping: "standard", timestamp: performance.now(),
+    buttons: Array.from({ length: 18 }, (_, i) => ({ pressed: i === b, value: i === b ? 1 : 0 })), axes: [0, 0, 0, 0] });
+  const was2 = Object.getOwnPropertyDescriptor(navigator, "getGamepads"); let pads = [];
+  Object.defineProperty(navigator, "getGamepads", { configurable: true, value: () => pads });
+  const pad = (b) => { pads = [mkPad(b)]; DF.PAD.poll(1 / 60); };
+  const press = (b) => { pad(b); pad(-1); };
+  const unpad = () => { pads = []; DF.PAD.poll(1 / 60); DF.PAD.setActive(false); if (was2) Object.defineProperty(navigator, "getGamepads", was2); else delete navigator.getGamepads; };`;
 export default [
   step("a fresh run holds every counter at nothing", `
   const r = DF.runFresh();
@@ -285,4 +353,220 @@ export default [
   const after = localStorage.getItem("dungeon-raze.v2");
   G.state = "play";
   return { pass: typeof before === "string" && before.length > 0 && after === before, before: before && before.length, same: after === before };`),
+  // ---- the ledger (08f_ledger.js) ----
+  lstep("the ledger lists the runs, newest first", `
+  const A = at(20, 9, 5), B = at(28, 14, 32);
+  const shown = await open([rec(A, 1200, { cls: "fighter" }), rec(A + 1000, 34567, { gate: "D" }), rec(B, 1234567, { cls: "ranger", coop: true, mate: { cls: "mage", score: 900 } }), rec(A + 2000, 800, { cls: "fighter" })]);
+  const all = DF.runsAll(), rs = rows(), r0 = rs[0], tags = (r) => [...r.querySelectorAll(".lg-tag")].map(txt);
+  const c = { shown, state: G.state === "ledger",
+    order: JSON.stringify(rs.map((r) => all[+r.dataset.i].at)) === JSON.stringify([B, A + 2000, A + 1000, A]),
+    buttons: rs.every((r) => r.tagName === "BUTTON"),
+    first: txt(r0.querySelector(".lg-g")) === "E" && txt(r0.querySelector(".lg-c")) === "Ranger" && txt(r0.querySelector(".lg-d")) === "28 Nov, 14:32" && txt(r0.querySelector(".s")) === "1,234,567",
+    // co-op on the co-op run; Best on each key's best: E ranger for two, D assassin, and the higher of the two E fighters
+    tags: JSON.stringify(rs.map(tags)) === JSON.stringify([["co-op", "Best"], [], ["Best"], ["Best"]]),
+    rest: txt(rs[1].querySelector(".lg-c")) === "Fighter" && txt(rs[2].querySelector(".lg-g")) === "D" && txt(rs[2].querySelector(".s")) === "34,567" && txt(rs[3].querySelector(".lg-d")) === "20 Nov, 09:05",
+    sel: LG.sel === all[+r0.dataset.i] && r0.classList.contains("sel") && rs.filter((r) => r.classList.contains("sel")).length === 1 && LG.pin === null && LG.filter === "ALL",
+    // no title and no subheading
+    bare: !scr.querySelector("h1") && !scr.querySelector(".sub"),
+    hud: !$("hud").classList.contains("show"), only: document.querySelectorAll(".scr.show").length === 1 };
+  return { pass: Object.values(c).every(Boolean), c, rows: rs.map((r) => r.textContent) };`),
+  lstep("the chips filter by gate", `
+  await open(fill());
+  const chips = () => [...document.querySelectorAll("#lgChips .lg-chip")], all = DF.runsAll();
+  const c = { chips: JSON.stringify(chips().map(txt)) === JSON.stringify(["ALL GATES", "GATE E", "GATE D"]) && chips()[0].classList.contains("on"), all: rows().length === 10 };
+  chips()[2].click();
+  c.d = LG.filter === "D" && rows().length === 3 && rows().every((r) => all[+r.dataset.i].gate === "D" && txt(r.querySelector(".lg-g")) === "D") &&
+    chips()[2].classList.contains("on") && !chips()[0].classList.contains("on") && LG.sel.gate === "D";
+  // the run on show follows the filter: the newest of the gate
+  DF.ledgerFilter("E");
+  c.e = rows().length === 7 && rows().every((r) => all[+r.dataset.i].gate === "E") && LG.sel.gate === "E" && LG.sel.at === at(27, 19, 55) && rows()[0].classList.contains("sel");
+  chips()[0].click(); c.back = LG.filter === "ALL" && rows().length === 10;
+  return { pass: Object.values(c).every(Boolean), c };`),
+  lstep("a run's breakdown", `
+  await open(fill());
+  const all = DF.runsAll(), top = all[all.length - 1];
+  const c = { sel: LG.sel === top && top.at === at(28, 14, 32),
+    head: txt($("lgGate")) === "GATE D" && txt($("lgCls")) === "Assassin" && txt($("lgMeta")) === "28 Nov 2026 · 10:42 · solo" && txt($("lgScore")) === "41,760" && txt($("lgMate")) === "" };
+  const boss = "Boss · Old Sluicejaw", L = lines();
+  c.heads = JSON.stringify(heads()) === JSON.stringify(["Combo", "Fighting", "Kills by enemy", boss]);
+  c.cols = JSON.stringify([...$("lgGrid").children].map((col) => [...col.querySelectorAll("h3")].map(txt))) === JSON.stringify([["Combo", "Fighting"], ["Kills by enemy", boss]]);
+  const want = { "Combo/Highest multiplier": "×16", "Combo/Longest combo": "63", "Combo/Times the combo broke": "4",
+    "Fighting/Kills": "60", "Fighting/Attacks landed": "214", "Fighting/Attacks per kill": "3.6", "Fighting/Damage dealt": "6,890", "Fighting/Damage taken": "312",
+    "Fighting/Parries": "9", "Fighting/Perfect dodges": "4", "Fighting/Deaths": "1",
+    [boss + "/Time to kill"]: "3:05", [boss + "/Damage taken"]: "88", [boss + "/Deaths to it"]: "1", [boss + "/Best multiplier held"]: "×4" };
+  c.lines = JSON.stringify(Object.keys(L)) === JSON.stringify(Object.keys(want)) && Object.entries(want).every(([k, v]) => L[k][0] === v && L[k][1] === "" && L[k][2] === "");
+  // a bar per enemy type, by its name, the most killed first and full
+  const bars = [...document.querySelectorAll("#lgGrid .lg-bar")].map((b) => [txt(b.querySelector(".k")), txt(b.querySelector(".v")), Math.round(parseFloat(b.querySelector(".t i").style.width))]);
+  c.bars = JSON.stringify(bars) === JSON.stringify([["Rat", "30", 100], ["Drowned", "12", 40], ["Bloater", "9", 30], ["Eel", "5", 17], ["Siren", "3", 10], ["Old Sluicejaw", "1", 3]]);
+  // a co-op run: the partner's class and score under the score
+  DF.ledgerPick(idx(at(23, 18, 12)));
+  c.coop = LG.sel.at === at(23, 18, 12) && txt($("lgGate")) === "GATE E" && txt($("lgCls")) === "Fighter" && txt($("lgMeta")) === "23 Nov 2026 · 15:05 · co-op" &&
+    txt($("lgScore")) === "21,350" && txt($("lgMate")) === "Ally · Tanker · 18,240" && heads()[3] === "Boss · The Ossuary Warden";
+  // with no kills, a dash for attacks per kill
+  DF.runsAdd(rec(at(28, 23, 0), 500, { kills: {}, landed: 12 })); DF.ledgerPick(idx(at(28, 23, 0)));
+  const L2 = lines(); c.none = L2["Fighting/Kills"][0] === "0" && L2["Fighting/Attacks per kill"][0] === "–" && !heads().includes("Kills by enemy");
+  return { pass: Object.values(c).every(Boolean), c, L, bars };`),
+  lstep("pinning compares", `
+  const A = rec(at(25, 12, 0), 9000, { tier: 2, long: 30, broke: 5, kills: { husk: 10, warden: 1 }, landed: 50, dealt: 1000, taken: 300, parry: 3, dodge: 2, deaths: 1,
+    boss: { type: "warden", secs: 200, taken: 50, deaths: 1, tier: 1 } });
+  const B = rec(at(26, 12, 0), 8000, { tier: 3, long: 20, broke: 5, kills: { husk: 14, warden: 1 }, landed: 60, dealt: 900, taken: 250, parry: 1, dodge: 2, deaths: 2,
+    boss: { type: "warden", secs: 150, taken: 70, deaths: 1, tier: 2 } });
+  const snap = JSON.stringify([A, B]);
+  await open([A, B]);
+  const iA = idx(A.at), iB = idx(B.at), row = (i) => rows().find((r) => +r.dataset.i === i), pin = () => $("btnLedgerPin"), tags = (r) => [...r.querySelectorAll(".lg-tag")].map(txt);
+  const c = { start: LG.sel.at === B.at && txt(pin()) === "COMPARE WITH THIS RUN" && !rows().some((r) => r.classList.contains("pin")) && txt($("lgCmp")) === "Not comparing." };
+  DF.ledgerPick(iA); DF.ledgerPin();
+  c.pinned = LG.pin === DF.runsAll()[iA] && row(iA).classList.contains("pin") && tags(row(iA)).includes("Pinned") && !row(iB).classList.contains("pin") && !tags(row(iB)).includes("Pinned") && txt(pin()) === "UNPIN";
+  // the pinned run itself shows no differences
+  c.self = Object.values(lines()).every((l) => l[1] === "" && l[2] === "");
+  row(iB).click();
+  const boss = "Boss · The Ossuary Warden", L = lines();
+  const want = { "Combo/Highest multiplier": ["×8", "▲ ×4", "up"], "Combo/Longest combo": ["20", "▼ 10", "dn"], "Combo/Times the combo broke": ["5", "=", ""],
+    "Fighting/Kills": ["15", "▲ 4", "up"], "Fighting/Attacks landed": ["60", "▲ 10", ""], "Fighting/Attacks per kill": ["4.0", "▼ 0.5", "up"], "Fighting/Damage dealt": ["900", "▼ 100", ""],
+    "Fighting/Damage taken": ["250", "▼ 50", "up"], "Fighting/Parries": ["1", "▼ 2", "dn"], "Fighting/Perfect dodges": ["2", "=", ""], "Fighting/Deaths": ["2", "▲ 1", "dn"],
+    [boss + "/Time to kill"]: ["2:30", "▼ 0:50", "up"], [boss + "/Damage taken"]: ["70", "▲ 20", "dn"], [boss + "/Deaths to it"]: ["1", "=", ""], [boss + "/Best multiplier held"]: ["×4", "▲ ×2", "up"] };
+  c.diff = JSON.stringify(L) === JSON.stringify(want);
+  c.cmp = LG.sel.at === B.at && LG.pin.at === A.at && txt($("lgCmp")).startsWith("Compared with 25 Nov") && txt(pin()) === "COMPARE WITH THIS RUN" && row(iA).classList.contains("pin");
+  // the pinned run's button unpins it
+  row(iA).click(); pin().click(); c.unpin = LG.pin === null && txt(pin()) === "COMPARE WITH THIS RUN" && !rows().some((r) => r.classList.contains("pin"));
+  // the pin is not kept: the screen opened again has none
+  DF.ledgerPin(); row(iB).click(); DF.ledgerClose(); const closed = G.state === "play" && !up();
+  DF.show("ledger"); await draw();
+  c.again = closed && up() && LG.pin === null && LG.sel.at === B.at && LG.filter === "ALL" && !rows().some((r) => r.classList.contains("pin")) &&
+    Object.values(lines()).every((l) => l[1] === "") && txt($("lgCmp")) === "Not comparing.";
+  // nothing was written on the records, nor in the store
+  c.clean = JSON.stringify(DF.runsAll()) === snap && JSON.stringify(JSON.parse(localStorage.getItem("dungeon-raze.runs.v1")).runs) === snap;
+  return { pass: Object.values(c).every(Boolean), c, L };`),
+  lstep("an empty ledger says so", `
+  const shown = await open([]);
+  const c = { shown, line: txt($("lgList")) === "No runs recorded yet.", rows: rows().length === 0, sel: LG.sel === null,
+    body: !seen(scr.querySelector(".lg-body")), back: seen($("btnLedgerBack")), chips: !seen($("lgChips")) };
+  DF.ledgerPin(); DF.ledgerPick(0); DF.ledgerFilter("E");
+  c.calm = LG.pin === null && LG.sel === null && rows().length === 0 && txt($("lgList")) === "No runs recorded yet.";
+  return { pass: Object.values(c).every(Boolean), c };`, { wait: 600, shot: "t34-ledger-empty" }),
+  lstep("a damaged record shows what it can", `
+  const odd = rec(at(1, 1, 0), 10, { cls: "nobody", kills: { ghost: 3, husk: 2 }, boss: null });
+  const bare = rec(at(2, 1, 0), 20, { coop: true, mate: "someone" });
+  for (const k of ["kills", "landed", "boss", "secs", "tier"]) delete bare[k];
+  const weird = rec(at(3, 1, 0), 30, { gate: "Q", cls: "constructor", coop: true, mate: { cls: 7 }, kills: [4, 5], long: "many", boss: { type: "ghost", secs: "long", taken: null } });
+  const full = rec(at(4, 1, 0), 40, { kills: { husk: 3 }, landed: 9, boss: { type: "warden", secs: 90, taken: 10, deaths: 0, tier: 1 } });
+  const out = {}, bars = () => [...document.querySelectorAll("#lgGrid .lg-bar .k")].map(txt);
+  try {
+    out.shown = await open([odd, bare, weird, full]);
+    DF.ledgerPick(idx(odd.at)); out.odd = { cls: txt($("lgCls")), heads: heads(), bars: bars(), row: txt(rows().find((r) => +r.dataset.i === idx(odd.at)).querySelector(".lg-c")) };
+    DF.ledgerPick(idx(bare.at)); out.bare = { heads: heads(), lines: Object.keys(lines()), meta: txt($("lgMeta")), mate: txt($("lgMate")) };
+    DF.ledgerPick(idx(weird.at));
+    out.weird = { cls: txt($("lgCls")), gate: txt($("lgGate")), heads: heads(), lines: Object.keys(lines()), mate: txt($("lgMate")), chips: [...document.querySelectorAll("#lgChips .lg-chip")].map(txt) };
+    // compared with a run that lacks a number, that line shows no difference
+    DF.ledgerPick(idx(odd.at)); DF.ledgerPin(); DF.ledgerPick(idx(full.at)); out.vsOdd = lines();
+    DF.ledgerPick(idx(bare.at)); DF.ledgerPin(); DF.ledgerPick(idx(full.at)); out.vsBare = lines();
+    out.threw = false;
+  } catch (e) { out.threw = e.message; }
+  if (out.threw !== false) return { pass: false, out };
+  const W = "Boss · The Ossuary Warden";
+  const c = { shown: out.shown,
+    odd: out.odd.cls === "nobody" && out.odd.row === "nobody" && JSON.stringify(out.odd.bars) === JSON.stringify(["ghost", "Husk"]) && !out.odd.heads.some((h) => h.startsWith("Boss")),
+    bare: !out.bare.heads.includes("Kills by enemy") && !out.bare.heads.some((h) => h.startsWith("Boss")) &&
+      !out.bare.lines.some((l) => /Kills$|Attacks landed|Attacks per kill|Highest multiplier/.test(l)) && out.bare.lines.includes("Fighting/Damage dealt") &&
+      out.bare.meta === "2 Nov 2026 · co-op" && out.bare.mate === "",
+    weird: out.weird.cls === "constructor" && out.weird.gate === "GATE Q" && !out.weird.heads.includes("Kills by enemy") && !out.weird.heads.some((h) => h.startsWith("Boss")) &&
+      !out.weird.lines.includes("Combo/Longest combo") && !out.weird.lines.includes("Fighting/Kills") && out.weird.chips.join("|") === "ALL GATES|GATE E|GATE Q" && out.weird.mate === "",
+    vsOdd: out.vsOdd[W + "/Time to kill"][1] === "" && out.vsOdd[W + "/Best multiplier held"][1] === "" && out.vsOdd["Fighting/Kills"][1] === "▼ 2",
+    vsBare: out.vsBare["Fighting/Kills"][1] === "" && out.vsBare["Fighting/Attacks per kill"][1] === "" && out.vsBare["Fighting/Attacks landed"][1] === "" && out.vsBare["Fighting/Damage dealt"][1] === "=" };
+  return { pass: Object.values(c).every(Boolean), c, out };`),
+  lstep("stored text is shown as text", `
+  const bad = "<img src=x onerror=window.__x=1>";
+  delete window.__x;
+  const B = rec(at(5, 5, 5), 50, { cls: bad, gate: bad, coop: true, mate: { cls: bad, score: 1 }, kills: { [bad]: 2 }, boss: { type: bad, secs: 10, taken: 1, deaths: 0, tier: 0 } });
+  await open([B, rec(at(6, 6, 6), 60)]);
+  DF.ledgerPick(idx(B.at)); DF.ledgerPin();
+  const c = { cls: txt($("lgCls")) === bad, gate: txt($("lgGate")) === "GATE " + bad, mate: txt($("lgMate")) === "Ally · " + bad + " · 1",
+    row: rows().some((r) => txt(r.querySelector(".lg-c")) === bad && txt(r.querySelector(".lg-g")) === bad),
+    chip: [...document.querySelectorAll("#lgChips .lg-chip")].some((e) => txt(e) === "GATE " + bad),
+    bar: [...document.querySelectorAll("#lgGrid .lg-bar .k")].some((e) => txt(e) === bad), boss: heads().includes("Boss · " + bad) };
+  // the comparing line names the pinned run
+  DF.ledgerPick(idx(at(6, 6, 6))); c.cmp = txt($("lgCmp")).includes(bad);
+  await sleep(300);
+  c.none = window.__x === undefined && !scr.querySelector("img");
+  return { pass: Object.values(c).every(Boolean), c };`),
+  lstep("it closes back to play", `
+  const list = fill(), c = {};
+  const back = () => G.state === "play" && !up() && G.zone === "hub" && $("hud").classList.contains("show") && document.querySelectorAll(".scr.show").length === 0;
+  ${PAD}
+  try {
+    // the HUD is hidden, and solo the game stands still under it
+    await open(list); c.hud = !$("hud").classList.contains("show");
+    const t0 = G.t; G.manual = false; await draw(); await draw(); G.manual = true; c.still = G.t === t0 && G.state === "ledger" && up();
+    await open(list); $("btnLedgerBack").click(); c.button = back() && $("btnLedgerBack").hasAttribute("data-back") && txt($("btnLedgerBack")) === "Back";
+    if (!DF.TOUCH.on) {
+      // Space is the dodge and does nothing here; Esc closes it and asks for no mouse lock
+      await open(list); key("Space"); c.space = G.state === "ledger" && up();
+      const n0 = lock.n; key("Escape"); c.esc = back() && lock.n === n0;
+    }
+    await open(list); pad(-1); pad(-1); press(1); c.b = back();
+    if (DF.TOUCH.on) { await open(list); dispatchEvent(new PopStateEvent("popstate")); c.touchBack = back(); }
+  } finally { unpad(); }
+  return { pass: Object.values(c).every(Boolean), c };`),
+  lstep("a controller walks the list", `
+  // the newest 50 of one key and ten older bests of others: 60 rows
+  const list = [], ten = [["D", "assassin"], ["D", "fighter"], ["D", "tanker"], ["D", "mage"], ["D", "ranger"], ["E", "assassin"], ["E", "tanker"], ["E", "mage"], ["E", "ranger"], ["E", "enforcer"]];
+  ten.forEach(([g, cls], i) => list.push(mk(g, cls, at(1, 8, i), 5000 + i)));
+  for (let i = 0; i < 50; i++) list.push(mk("E", "fighter", at(10, 8, i), 1000 + i * 10));
+  const narrow = matchMedia("(max-height: 420px), (max-width: 760px)").matches, c = {};
+  ${PAD}
+  try {
+    c.shown = await open(list); c.n = rows().length === 60;
+    pad(-1); pad(-1);
+    const all = DF.runsAll(), at0 = () => (DF.PAD.focus && DF.PAD.focus.classList.contains("lg-row") ? rows().indexOf(DF.PAD.focus) : -1);
+    c.first = at0() === 0;
+    press(13); c.down = at0() === 1; press(13); c.down2 = at0() === 2; press(12); c.up = at0() === 1;
+    press(0); const r1 = rows()[1]; c.a = LG.sel === all[+r1.dataset.i] && r1.classList.contains("sel");
+    // a narrow screen shows the run, with the focus on the way back to the list
+    if (narrow) { c.runs = DF.PAD.focus === $("btnLedgerList"); press(0); }
+    c.kept = at0() === 1;
+    for (let i = 0; i < 40; i++) press(13);
+    const lr = $("lgList").getBoundingClientRect(), fr = DF.PAD.focus.getBoundingClientRect();
+    c.far = at0() === 41 && $("lgList").scrollTop > 0 && fr.top >= lr.top - 1 && fr.bottom <= lr.bottom + 1;
+  } finally { unpad(); }
+  return { pass: Object.values(c).every(Boolean), c };`),
+  lstep("a world swap under it closes it", `
+  const shown = await open(fill());
+  DF.enterHub(); G.manual = true; await draw();
+  const c = { shown, play: G.state === "play" && !up() && document.querySelectorAll(".scr.show").length === 0 && $("hud").classList.contains("show") };
+  // core opens it by its state, and the frame loop shows it
+  G.state = "ledger"; await draw(); c.core = up() && rows().length === 10 && LG.pin === null && !$("hud").classList.contains("show");
+  DF.enterCave("E", 5); G.manual = true; await draw(); c.cave = G.state === "play" && !up() && G.zone === "cave";
+  DF.enterHub(); G.manual = true; await draw();
+  return { pass: Object.values(c).every(Boolean), c };`),
+  // the shots: a full ledger, then one compared with a pinned run
+  lstep("a full ledger", `
+  const shown = await open(fill());
+  return { pass: shown && rows().length === 10 && LG.sel.at === at(28, 14, 32) };`, { wait: 600, shot: "t34-ledger" }),
+  lstep("a full ledger, compared", `
+  await open(fill()); DF.ledgerPick(idx(at(24, 20, 3))); DF.ledgerPin(); DF.ledgerPick(idx(at(27, 19, 55)));
+  return { pass: LG.pin.at === at(24, 20, 3) && LG.sel.at === at(27, 19, 55) && rows().some((r) => r.classList.contains("pin")) };`, { wait: 600, shot: "t34-ledger-pinned" }),
+  // a narrow screen (the smallest phone): one column at a time
+  lstep("one column at a time: the list", `
+  if (!matchMedia("(max-height: 420px), (max-width: 760px)").matches) return { pass: true, skipped: "a wide screen" };
+  const shown = await open(fill());
+  const c = { shown, list: seen($("lgList")) && rows().length === 10, run: !seen(scr.querySelector(".lg-body")), runs: !seen($("btnLedgerList")), back: seen($("btnLedgerBack")),
+    tall: tall(), fits: fits() };
+  return { pass: Object.values(c).every(Boolean), c, short: short(), out: outside() };`, { wait: 600, shot: "t34-ledger-list" }),
+  lstep("one column at a time: a tap shows the run", `
+  if (!matchMedia("(max-height: 420px), (max-width: 760px)").matches) return { pass: true, skipped: "a wide screen" };
+  await open(fill()); const all = DF.runsAll(), r = rows()[2], b = r.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
+  if (DF.TOUCH.on) { await __touch("touchStart", [{ id: 1, x, y }]); await __touch("touchEnd", [{ id: 1, x, y }]); await sleep(150); } else r.click();
+  const c = { picked: LG.one === true && LG.sel === all[+r.dataset.i], list: !seen($("lgList")), run: seen(scr.querySelector(".lg-body")) && txt($("lgCls")) === txt(r.querySelector(".lg-c")) && txt($("lgScore")) === txt(r.querySelector(".s")),
+    runs: seen($("btnLedgerList")) && txt($("btnLedgerList")) === "Runs", back: seen($("btnLedgerBack")), tall: tall(), fits: fits() };
+  return { pass: Object.values(c).every(Boolean), c, short: short(), out: outside() };`, { wait: 600, shot: "t34-ledger-run" }),
+  lstep("one column at a time: Runs goes back to the list", `
+  if (!matchMedia("(max-height: 420px), (max-width: 760px)").matches) return { pass: true, skipped: "a wide screen" };
+  await open(fill()); DF.ledgerPick(idx(at(23, 18, 12))); const was = seen($("btnLedgerList")), b = $("btnLedgerList").getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
+  if (DF.TOUCH.on) { await __touch("touchStart", [{ id: 1, x, y }]); await __touch("touchEnd", [{ id: 1, x, y }]); await sleep(150); } else $("btnLedgerList").click();
+  const c = { was, one: LG.one === false && LG.sel.at === at(23, 18, 12), list: seen($("lgList")), run: !seen(scr.querySelector(".lg-body")), runs: !seen($("btnLedgerList")),
+    sel: +rows().find((r) => r.classList.contains("sel")).dataset.i === idx(at(23, 18, 12)), tall: tall(), fits: fits() };
+  return { pass: Object.values(c).every(Boolean), c };`),
+  step("the ledger's steps leave an empty store", `
+  DF.enterHub(); G.state = "play"; G.manual = true; DF.runsDrop();
+  return { pass: DF.runsAll().length === 0 && localStorage.getItem(RK) === null && G.state === "play" };`),
 ];

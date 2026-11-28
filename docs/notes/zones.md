@@ -117,7 +117,7 @@
 - A button style that outranks `.scr button:hover` and sets a background sets
   the text colour too, or the hover's dark text shows on it.
 - `G` is the single state object. `G.state` is one of `title`, `play`,
-  `pause`, `dead`, `win`, `enter`, `class`, `controls`, `howto`, `coop`, and `show(state)`
+  `pause`, `dead`, `win`, `enter`, `ledger`, `class`, `controls`, `howto`, `coop`, and `show(state)`
   switches screens. `MENUS` in `09_main.js` lists the screens that open on top
   of the title or pause screen and return to it; add a new one there and to
   `SCREENS`.
@@ -151,6 +151,15 @@
   `"enter"` clears `G.ask`, so a question that something else covered
   (a pause) is asked again when play is back and the player still stands
   in the arch.
+- **The ledger** is the `ledger` state (`#scr-ledger`, `08f_ledger.js`),
+  the screen of saved runs (`score.md`). It follows the gate's question:
+  core opens it by setting the state (stage 3's lectern will), the frame
+  loop shows it and puts the play screen back when the state is `"play"`
+  again under it, `resetRun` puts a `"ledger"` state back to `"play"` (a
+  world that goes under it takes it with it) and `coopTravel`'s swap shows
+  play. It is in `SCREENS`, not in `MENUS`. The HUD is hidden under it,
+  and solo the game stands still. Its Back, Esc, a pad's B and the touch
+  Back gesture all go to play (`ledgerClose`); Space does nothing.
 - **The main menu** is the `title` state (`#scr-title`): `#btnSolo` "Play
   solo", `#btnCoop` "Play online", How to play and Controls, and no class
   picker or blurb. It is centred, title over buttons, and its `.row` is a

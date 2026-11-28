@@ -1,0 +1,288 @@
+// ---------- the ledger ----------
+// The screen that lists the saved runs, shows one run's breakdown and
+// compares any two (docs/notes/score.md, "The ledger"). Core opens it by
+// setting G.state = "ledger" and the frame loop shows it; show("ledger")
+// calls ledgerRender. Not in the co-op host copy.
+// It never writes on a record: runsAll() hands out the store's own objects,
+// and anything added to one would be saved. A store can be edited by hand,
+// so every stored string reaches the page through textContent, and every
+// number is checked before it is shown.
+// sel: the record on show; pin: the pinned record or null; filter: "ALL" or
+// a gate; one: a narrow screen shows the run rather than the list. Reset each
+// time the screen opens.
+const LG = { sel: null, pin: null, filter: "ALL", one: false };
+// Draws the screen from runsAll() and LG; fresh (the screen opening) resets
+// LG first: the newest record on show, no pin, every gate.
+function ledgerRender(fresh) {
+  const all = runsAll(),
+    scr = $("scr-ledger"),
+    newest = all[all.length - 1] || null;
+  if (fresh) {
+    LG.sel = newest;
+    LG.pin = null;
+    LG.filter = "ALL";
+    LG.one = false;
+  }
+  // a record no longer kept is let go
+  if (!all.includes(LG.sel)) LG.sel = newest;
+  if (!all.includes(LG.pin)) LG.pin = null;
+  const fin = Number.isFinite,
+    obj = (v) => !!v && typeof v === "object" && !Array.isArray(v),
+    two = (n) => String(n).padStart(2, "0"),
+    MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+    // "28 Nov, 14:32" for a row, "28 Nov 2026" for the run, in fixed words
+    // so they read the same in every locale
+    when = (at, year) => {
+      const d = new Date(at);
+      if (isNaN(d)) return "";
+      const day = d.getDate() + " " + MON[d.getMonth()];
+      return year ? day + " " + d.getFullYear() : day + ", " + two(d.getHours()) + ":" + two(d.getMinutes());
+    },
+    clock = (s) => Math.floor(s / 60) + ":" + two(Math.floor(s % 60)),
+    mult = (n) => "×" + numText(n),
+    tenth = (n) => n.toFixed(1),
+    // a class or enemy by its name, or the id as it is stored
+    named = (table, id) => (Object.hasOwn(table, id) ? table[id].name : String(id)),
+    el = (tag, cls, text) => {
+      const e = document.createElement(tag);
+      if (cls) e.className = cls;
+      if (text != null) e.textContent = text;
+      return e;
+    },
+    // the numbers a line reads: whole, or null where the record has none
+    whole = (v) => (fin(v) ? Math.round(v) : null),
+    killsOf = (r) => (obj(r.kills) ? Object.values(r.kills).reduce((s, n) => (fin(n) ? s + n : s), 0) : null),
+    perKill = (r) => {
+      const k = killsOf(r),
+        l = whole(r.landed);
+      if (k === null || l === null) return null;
+      return k > 0 ? Math.round((l / k) * 10) / 10 : "–";
+    },
+    tierOf = (t) => (fin(t) && fin(2 ** t) ? 2 ** t : null),
+    bossOf = (r) => (obj(r.boss) ? r.boss : null),
+    bossTime = (r) => {
+      const b = bossOf(r);
+      return b && fin(b.secs) && b.secs >= 0 ? Math.round(b.secs) : null;
+    },
+    bossN = (k) => (r) => {
+      const b = bossOf(r);
+      return b ? whole(b[k]) : null;
+    };
+  // Each line: its section, label, value of a record, which way is better
+  // (1 higher, -1 lower, 0 neither) and its format.
+  const LINES = [
+    ["Combo", "Highest multiplier", (r) => tierOf(r.tier), 1, mult],
+    ["Combo", "Longest combo", (r) => whole(r.long), 1],
+    ["Combo", "Times the combo broke", (r) => whole(r.broke), -1],
+    ["Fighting", "Kills", killsOf, 1],
+    ["Fighting", "Attacks landed", (r) => whole(r.landed), 0],
+    ["Fighting", "Attacks per kill", perKill, -1, tenth],
+    ["Fighting", "Damage dealt", (r) => whole(r.dealt), 0],
+    ["Fighting", "Damage taken", (r) => whole(r.taken), -1],
+    ["Fighting", "Parries", (r) => whole(r.parry), 1],
+    ["Fighting", "Perfect dodges", (r) => whole(r.dodge), 1],
+    ["Fighting", "Deaths", (r) => whole(r.deaths), -1],
+    ["Boss", "Time to kill", bossTime, -1, clock],
+    ["Boss", "Damage taken", bossN("taken"), -1],
+    ["Boss", "Deaths to it", bossN("deaths"), -1],
+    ["Boss", "Best multiplier held", (r) => tierOf(bossOf(r) && bossOf(r).tier), 1, mult],
+  ];
+  // the best of each key: the highest score, the older of a tie
+  const best = new Map();
+  for (const r of all) {
+    const k = runBestKey(r),
+      o = best.get(k);
+    if (!o || r.score > o.score) best.set(k, r);
+  }
+  // the rows on show, newest first; a filter with none of them is let go
+  let shown = all.map((r, i) => [r, i]).reverse();
+  if (LG.filter !== "ALL" && !shown.some(([r]) => r.gate === LG.filter)) LG.filter = "ALL";
+  if (LG.filter !== "ALL") shown = shown.filter(([r]) => r.gate === LG.filter);
+  // what has the focus, to give it back once the screen is drawn again
+  const keyOf = (e) =>
+    e && scr.contains(e) ? (e.dataset.i != null ? "i" + e.dataset.i : e.dataset.f != null ? "f" + e.dataset.f : e.id) : null;
+  const padKey = keyOf(PAD.focus),
+    kbKey = keyOf(document.activeElement),
+    listTop = $("lgList").scrollTop;
+  scr.classList.toggle("none", !all.length);
+  scr.classList.toggle("one", LG.one && !!LG.sel);
+  // the chips: every gate, then one per gate with a record, in the gates'
+  // order and any the game does not know after
+  const gates = [...new Set(all.map((r) => r.gate))].sort((a, b) => {
+    const i = GRADE_IDS.indexOf(a),
+      j = GRADE_IDS.indexOf(b);
+    return (i < 0 ? 99 : i) - (j < 0 ? 99 : j) || (a < b ? -1 : a > b ? 1 : 0);
+  });
+  const chips = $("lgChips");
+  chips.replaceChildren();
+  for (const g of ["ALL", ...gates]) {
+    const b = el("button", "lg-chip" + (g === LG.filter ? " on" : ""), g === "ALL" ? "ALL GATES" : "GATE " + g);
+    b.type = "button";
+    b.dataset.f = g;
+    chips.append(b);
+  }
+  // the rows
+  const list = $("lgList");
+  list.replaceChildren();
+  if (!all.length) list.append(el("p", "lg-none", "No runs recorded yet."));
+  for (const [r, i] of shown) {
+    const b = el("button", "lg-row" + (r === LG.sel ? " sel" : "") + (r === LG.pin ? " pin" : ""));
+    b.type = "button";
+    b.dataset.i = i;
+    if (r === LG.sel) b.setAttribute("data-padfirst", "");
+    const a = el("span", "a"),
+      d = el("span", "b"),
+      t = el("span", "lg-t");
+    a.append(el("span", "lg-c", named(CLASSES, r.cls)));
+    if (r.coop) a.append(" · ", el("span", "lg-tag", "co-op"));
+    d.append(el("span", "lg-d", when(r.at)));
+    if (best.get(runBestKey(r)) === r) d.append(" · ", el("span", "lg-tag best", "Best"));
+    if (r === LG.pin) d.append(" · ", el("span", "lg-tag best", "Pinned"));
+    t.append(a, d);
+    b.append(el("span", "lg-g", r.gate), t, el("span", "s", numText(r.score)));
+    list.append(b);
+  }
+  list.scrollTop = listTop;
+  // the run on show
+  const x = LG.sel,
+    o = LG.pin && LG.pin !== x ? LG.pin : null,
+    grid = $("lgGrid");
+  grid.replaceChildren();
+  if (x) {
+    $("lgGate").textContent = "GATE " + x.gate;
+    $("lgCls").textContent = named(CLASSES, x.cls);
+    const meta = [when(x.at, true)];
+    if (fin(x.secs) && x.secs >= 0) meta.push(clock(Math.round(x.secs)));
+    meta.push(x.coop ? "co-op" : "solo");
+    $("lgMeta").textContent = meta.filter(Boolean).join(" · ");
+    $("lgScore").textContent = numText(x.score);
+    const m = x.coop && obj(x.mate) ? x.mate : null,
+      ally = [];
+    if (m && typeof m.cls === "string") ally.push(named(CLASSES, m.cls));
+    if (m && fin(m.score)) ally.push(numText(m.score));
+    $("lgMate").textContent = ally.length ? "Ally · " + ally.join(" · ") : "";
+    const cmp = $("lgCmp");
+    cmp.replaceChildren();
+    if (o)
+      cmp.append(
+        "Compared with ",
+        el("b", "", [when(o.at), "Gate " + o.gate, named(CLASSES, o.cls), numText(o.score)].filter(Boolean).join(" · ")),
+      );
+    else cmp.textContent = LG.pin === x ? "This run is pinned. Open another to compare." : "Not comparing.";
+    $("btnLedgerPin").textContent = LG.pin === x ? "UNPIN" : "COMPARE WITH THIS RUN";
+    // a section of lines, left out where the record has none of them
+    const section = (name, head) => {
+      const sec = el("div", "lg-sec");
+      sec.append(el("h3", "", head));
+      for (const [s, label, val, better, fmt = numText] of LINES) {
+        if (s !== name) continue;
+        const v = val(x);
+        if (v === null) continue;
+        const w = o ? val(o) : null,
+          d = el("span", "d");
+        // a difference where both runs have the number
+        if (typeof v === "number" && typeof w === "number") {
+          const diff = Math.round((v - w) * 10) / 10;
+          if (diff === 0) d.textContent = "=";
+          else {
+            d.textContent = (diff > 0 ? "▲ " : "▼ ") + fmt(Math.abs(diff));
+            if (better) d.classList.add(diff > 0 === better > 0 ? "up" : "dn");
+          }
+        }
+        const line = el("div", "lg-st");
+        line.append(el("span", "k", label), el("span", "v", typeof v === "number" ? fmt(v) : v), d);
+        sec.append(line);
+      }
+      return sec.children.length > 1 ? sec : null;
+    };
+    const left = el("div", "lg-col"),
+      right = el("div", "lg-col");
+    left.append(...[section("Combo", "Combo"), section("Fighting", "Fighting")].filter(Boolean));
+    // a bar per enemy type, the most killed first, against the most
+    const kills = obj(x.kills)
+      ? Object.entries(x.kills)
+          .filter(([, n]) => fin(n) && n > 0)
+          .sort((a, b) => b[1] - a[1])
+      : [];
+    if (kills.length) {
+      const sec = el("div", "lg-sec"),
+        top = kills[0][1];
+      sec.append(el("h3", "", "Kills by enemy"));
+      for (const [type, n] of kills) {
+        const bar = el("div", "lg-bar"),
+          track = el("span", "t"),
+          fill = el("i");
+        fill.style.width = (n / top) * 100 + "%";
+        track.append(fill);
+        bar.append(el("span", "k", named(EDEF, type)), track, el("span", "v", numText(n)));
+        sec.append(bar);
+      }
+      right.append(sec);
+    }
+    const b = bossOf(x);
+    if (b) {
+      const sec = section("Boss", typeof b.type === "string" ? "Boss · " + named(EDEF, b.type) : "Boss");
+      if (sec) right.append(sec);
+    }
+    grid.append(left, right);
+  }
+  // the focus goes back where it was, or where the screen now leaves the
+  // way on: the run's way back to the list, or the row on show
+  const find = (k) =>
+    k && (k[0] === "i" || k[0] === "f")
+      ? scr.querySelector("[data-" + k[0] + '="' + CSS.escape(k.slice(1)) + '"]')
+      : k && $(k);
+  const visible = (e) => !!e && e.getClientRects().length > 0;
+  const back = (k) => {
+    const e = find(k);
+    if (visible(e)) return e;
+    if (visible($("btnLedgerList"))) return $("btnLedgerList");
+    return list.querySelector(".lg-row.sel") || list.querySelector(".lg-row") || $("btnLedgerBack");
+  };
+  if (padKey) PAD.setFocus(back(padKey));
+  if (kbKey) back(kbKey).focus();
+}
+// Shows the record at i in runsAll(); on a narrow screen the run then takes
+// the place of the list.
+function ledgerPick(i) {
+  const r = runsAll()[i];
+  if (!r) return;
+  LG.sel = r;
+  LG.one = true;
+  ledgerRender();
+  document.querySelector("#scr-ledger .lg-body").scrollTop = 0;
+}
+// Pins the record on show, so every other shows how it differs; on the
+// pinned record it unpins. The pin is not saved.
+function ledgerPin() {
+  if (!LG.sel) return;
+  LG.pin = LG.pin === LG.sel ? null : LG.sel;
+  ledgerRender();
+}
+// Shows the runs of one gate, or "ALL"; the run on show becomes the newest
+// of them when it is not one.
+function ledgerFilter(g) {
+  LG.filter = g;
+  if (g !== "ALL" && (!LG.sel || LG.sel.gate !== g)) {
+    const of = runsAll().filter((r) => r.gate === g);
+    if (of.length) LG.sel = of[of.length - 1];
+  }
+  ledgerRender();
+}
+// Back to play: Back, Esc (lock false: the browser will not lock the mouse
+// from Esc), a pad's B and the touch Back gesture.
+function ledgerClose(lock) {
+  if (G.state !== "ledger") return;
+  play(lock);
+}
+$("scr-ledger").addEventListener("click", (e) => {
+  const b = e.target.closest && e.target.closest("button");
+  if (!b) return;
+  if (b.classList.contains("lg-row")) ledgerPick(+b.dataset.i);
+  else if (b.classList.contains("lg-chip")) ledgerFilter(b.dataset.f);
+  else if (b.id === "btnLedgerPin") ledgerPin();
+  else if (b.id === "btnLedgerList") {
+    LG.one = false;
+    ledgerRender();
+  }
+});

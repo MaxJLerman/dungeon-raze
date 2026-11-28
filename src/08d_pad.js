@@ -286,7 +286,8 @@ const PAD = {
       PAD.press();
     } else if (taps["P:1"]) {
       delete taps["P:1"];
-      if (MENUS.includes(s)) {
+      // a menu's Back, or the ledger's (play)
+      if (MENUS.includes(s) || s === "ledger") {
         const b = $("scr-" + s).querySelector("[data-back]");
         if (b) b.click();
       } else if (s === "enter") $("btnStay").click();

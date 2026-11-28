@@ -2055,8 +2055,8 @@ function resetRun() {
   G.bossDead = false;
   G.bossSeen = false;
   G.gate = null;
-  // a world that goes under a gate's question takes the question with it
-  if (G.state === "enter") G.state = "play";
+  // a world that goes under a gate's question or the ledger takes it with it
+  if (G.state === "enter" || G.state === "ledger") G.state = "play";
   G.ask = null;
   G.askOff = false;
   G.kills = 0;

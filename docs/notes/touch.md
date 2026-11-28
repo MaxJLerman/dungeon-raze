@@ -56,7 +56,8 @@
   gate's question (`enter`, `zones.md`) it is Stay out (`enterAnswer(false)`)
   and arms another (on Android in fullscreen the first Back likely only
   leaves fullscreen, as it does in play, and the second is Stay out; not
-  tried on a phone). From the
+  tried on a phone). On the ledger (`score.md`) it closes the ledger
+  (`ledgerClose()`, play) and arms another. From the
   pause, dead and win screens it only arms another, and from a menu it goes
   to the menu's return screen as that screen's Back button does, so a second
   Back does not leave the page. `TOUCH.menuOpen`, which `openMenu` calls

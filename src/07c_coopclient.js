@@ -1485,7 +1485,9 @@ function coopTravel(d) {
       fail("cave");
       return false;
     }
-    if (G.state === "dead") show("play");
+    // the death screen, or the ledger (whose state the build's resetRun put
+    // back to play), goes with the world
+    if (G.state === "dead" || $("scr-ledger").classList.contains("show")) show("play");
     if (coopNum(d.won)) {
       const t = Math.floor(d.won);
       say("OUT ALIVE", "big", 4);
