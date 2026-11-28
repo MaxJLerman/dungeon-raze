@@ -46,9 +46,14 @@ function scorePays(e) {
 // Every hit hitEnemy accepts. taken: the health it removed. It pays that
 // health, up to what the enemy has left to pay, at the tier in force, then
 // counts as a combo hit once per attack, then fills the meter. A hit by
-// anything but the player (o.foe) scores nothing.
+// anything but the player (o.foe) scores nothing, and nor does a kill it
+// makes (scoreKill).
 function scoreHit(e, taken, o) {
-  if ((NET && NET.host) || e.def.dummy || o.dot || o.foe) return;
+  if ((NET && NET.host) || e.def.dummy || o.dot) return;
+  if (o.foe) {
+    e.foeT = G.t;
+    return;
+  }
   const r = G.run;
   if (scorePays(e)) {
     const was = r.paid[e.slot] || 0,
@@ -77,9 +82,11 @@ function scoreHit(e, taken, o) {
   r.meter = 1;
 }
 // A kill's bonus, once per spawn slot, at the tier the killing hit paid at
-// when it came in this step, else at the tier in force
+// when it came in this step, else at the tier in force. None for a kill by
+// a foe's hit, which came in this step too.
 function scoreKill(e) {
-  if ((NET && NET.host) || e.def.dummy || !scorePays(e)) return;
+  if ((NET && NET.host) || e.def.dummy || !scorePays(e) || e.foeT === G.t)
+    return;
   const r = G.run;
   if (r.bonus[e.slot]) return;
   r.bonus[e.slot] = true;

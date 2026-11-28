@@ -31,7 +31,8 @@ tasks of `docs/superpowers/plans/2026-11-28-score-combo.md`.
   way (the brood mother's rats, `born`; Old Sluicejaw's fall bloaters,
   `fromFall`) has no slot.
 - `e.payK` and `e.payT` are the tier a hit on `e` was paid at and the step
-  (`G.t`) it came in, for its kill bonus (below).
+  (`G.t`) it came in, for its kill bonus (below). `e.foeT` is the step of
+  the last `foe` hit on it, whose kill pays no bonus.
 
 ## The rules
 
@@ -56,7 +57,10 @@ tasks of `docs/superpowers/plans/2026-11-28-score-combo.md`.
   by anything but the player (`o.foe`) change nothing at all. Every
   `hitEnemy` call made by something other than the player passes `foe:
   true`; today that is only the eel's shock on the other enemies in its
-  pool (`06b`). An enemy with no slot, or `born` or `fromFall`, pays
+  pool (`06b`). A kill by a `foe` hit pays no kill bonus either, whoever
+  did the earlier damage: `scoreHit` notes the step in `e.foeT` and
+  `scoreKill` pays nothing in that step. The bonus is not marked paid, but
+  the enemy is dead, so it cannot be paid later in the run. An enemy with no slot, or `born` or `fromFall`, pays
   nothing and counts nothing but still fills the meter, so it keeps a
   combo alive and never grows it. A paid-out enemy (killed, and back after
   a death) counts nothing too, except a boss.
@@ -133,7 +137,7 @@ tasks of `docs/superpowers/plans/2026-11-28-score-combo.md`.
   a hit and a kill pay and at which tier, one attack through several
   enemies and one shot over several steps, the meter's drain and where it
   holds, what breaks a combo and what keeps it, a death, the dummy, `born`,
-  `fromFall` and `dot`, an eel's shock on another enemy, a floored boss, a class change and a new world.
+  `fromFall` and `dot`, an eel's shock on another enemy and its kill, a floored boss, a class change and a new world.
 
 ## Known problems
 
