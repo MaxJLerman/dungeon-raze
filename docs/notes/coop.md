@@ -92,6 +92,14 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
     on the host (`NET && NET.host`), and `scoreFighting` is false there:
     the host scores nothing (`score.md`). `scoreUpdate` on a page keeps
     `G.run.mate` from `NET.mates[0]` (below, **Both scores**).
+  - `06e_records.js`: `runEnd` writes no record on the host (`NET &&
+    NET.host`), `runsAll`, `runsAdd` and `runsDrop` do nothing there, and
+    `runAtStake` is false there (`score.md`, **Run records**). A page
+    records its own cleared run for two as it is left: the swap back to the
+    hall (`coopBuild`'s `enterHub(from, true)`, whose `resetRun` calls
+    `runEnd`) and the room ending (`coopEnd`'s `enterHub()`, by which time
+    `NET` is `null`) both write it, with `coop` true and `G.run.mate` as
+    the record's `mate`.
   - `09_main.js`: `frame` calls `NET.frame(dt)` every frame in real time
     and runs the simulation under every screen while `NET.live`
     (`coopStill` keeps a paused player still, and the title's own clock

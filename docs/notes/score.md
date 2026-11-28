@@ -1,9 +1,9 @@
-# Score and combo (`06a_score.js`)
+# Score and combo (`06a_score.js`), run records (`06e_records.js`)
 
-The design is stage 1 of
+The design is stages 1 and 2 of
 `docs/superpowers/specs/2026-11-28-score-combo-library-design.md`. This file
-holds the rules as built, the desktop HUD and co-op; the phone layout is in
-`touch.md`.
+holds the rules as built, the desktop HUD, co-op and the records a cleared
+run leaves (**Run records**, below); the phone layout is in `touch.md`.
 
 ## The state
 
@@ -58,10 +58,12 @@ holds the rules as built, the desktop HUD and co-op; the phone layout is in
     held while it is on, raised in `scoreUpdate` and as a tier is reached
     in `scoreHit`. `G.bossSeen` is not used: it is set only where enemies
     think, which in co-op is the host. Time dead in the chamber counts.
-  - `saved`: `false`, for the record's writer.
+  - `saved`: `false` until `runEnd` writes the run's record (**Run
+    records**), so a run is written once.
 - `scoreKey(list, key)` adds `key` to one of the two lists of keys, dropping
   the oldest past `SCORE_KEYS`, and is false when it was there already.
-- `resetRun` first sets `G.lastRun` to `{ score, best, mate }` of the run
+- `resetRun` first calls `runEnd()` (**Run records**), then sets
+  `G.lastRun` to `{ score, best, mate }` of the run
   being left when it scored anything or had a mate (`G.run.mate`, co-op),
   else `null`, and then starts `G.run = runFresh()` and `G.atkN = 0`. So
   `G.lastRun` holds the world just left: a cave left for the hall leaves its
@@ -263,6 +265,74 @@ The wire and the page's side are in `coop.md` ("Both scores").
 - The ally line (`#ally`) shows in a cave while there is a mate:
   `#allyV` its score with separators, `#allyM` its multiplier.
 
+## Run records (`06e_records.js`)
+
+Only a cleared run is recorded: one whose boss is dead, written as it is
+left. `06e` sorts after `06d` and is in the co-op host copy, so it has no DOM
+and names nothing from `07` on; `localStorage` is `undefined` there (a
+Worker, Node, or the page's own host copy, which is handed none), so every
+read and write is inside `try`, and nothing in the file does anything on the
+host (`NET && NET.host`): `runEnd`, `runsAdd` and `runsDrop` return,
+`runsAll` gives `[]`, `runAtStake` is false.
+
+- **When it is written.** `runEnd()` writes `runRecord()` with `runsAdd` and
+  sets `G.run.saved`, only when `G.run.gate` is set (a dungeon, not the
+  hall), `G.bossDead`, `!G.run.saved`, `!(DEV && DEV.noSave())` and
+  `!(NET && NET.host)`. It is called first thing in `resetRun`, before
+  `G.run`, `G.runT`, `G.deaths`, `G.bossDead` or the player are replaced,
+  and every way out of a dungeon builds a new world and so passes there:
+  Return to base and Exit to main menu (pause, death and win screens),
+  `enterCave` into another, and in co-op the swap back to the hall
+  (`coopBuild`, `enterHub(from, true)`) and the room ending (`coopEnd`'s
+  `enterHub()`, with `NET` already `null`). The solo exit gate also calls it
+  just before it sets `G.state = "win"`, so the run is written as the win
+  screen comes up; the swap after that writes nothing (`saved`). A run
+  left with the boss alive, by any way, records nothing, and so does one
+  lost by closing the tab. **`G.world` is already the next world** when
+  `resetRun` runs (`newRun` and `enterHub` build it first), so `runEnd`
+  reads nothing of it, and `DEV.noSave()` still knows a dev run then by
+  its `G.run` (`dev-menu.md`).
+- **The record** (`runRecord()`, the run in `G.run` as it stands): `{ v: 1,
+  mode: "gate", at, gate, cls, coop, mate, secs, score, tier, long, broke,
+  kills, landed, dealt, taken, parry, dodge, deaths, boss }`. `at` is
+  `Date.now()`; `cls` `G.player.clsId`, the class the run ended with;
+  `coop` and `gate` `G.run`'s; `mate` `{ cls, score }` of `G.run.mate`, or
+  `null`; `secs` `G.runT` rounded; `tier` `G.run.best`, the highest
+  reached; `long`, `broke`, `landed`, `parry`, `dodge`, `deaths` (the
+  run's, `G.run.deaths`) as they are; `kills` a copy; `dealt` and `taken`
+  rounded; `boss` a copy of `G.run.boss` with `secs` rounded (its `taken`
+  is not), or `null` if the fight never started. `v` and `mode` let endless
+  mode and later changes add to the store without breaking it.
+- **The store.** One key, `RUNS_KEY` = `dungeon-raze.runs.v1`, holding
+  `{ v: 1, runs: [...] }`; the settings' `dungeon-raze.v2` is never
+  touched. `runsAll()` reads it on first use into a cache (`runsMem`) and
+  returns the kept records oldest first, **as a shallow copy of the
+  cache**, so a caller that sorts, reverses or splices what it gets cannot
+  change the store (the records themselves are shared: do not edit them).
+  A missing key, text that is not JSON, a `v` that is not 1 or a `runs`
+  that is not an array is an empty store, and never throws; entries that
+  are not objects with a finite `at` and `score` and a string `gate` and
+  `cls` are dropped (`runOk`); anything else in a kept entry (a class or
+  enemy type no one knows, a missing count) is left for the ledger to show
+  as it can. What is read goes through `runsKeep`. `runsAdd(rec)` adds to
+  the cache, applies `runsKeep` and writes the key inside `try`; a write
+  that fails (storage full or refused, as the hosted single page may) leaves
+  the cache as it is, so the record lasts for the session. `runsDrop()`
+  forgets the cache and removes the key, for tests (`DF.runsDrop`).
+- **What is kept.** `runsKeep(list)` is pure: it returns, oldest first by
+  `at` (records with the same `at` in the order they came), the newest
+  `RUNS_KEEP` (50) and, for each `runBestKey(r)` (`gate|cls|1` solo,
+  `gate|cls|2` co-op), the one with the highest score, the older of a tie.
+  Dropping the oldest never drops a best. Two runs in one millisecond are
+  two records: nothing is keyed on `at`.
+- `runAtStake()` is `G.zone === "cave" && !G.bossDead`, outside the dev
+  menu's switches and not on the host: leaving now would lose a run that
+  could be recorded. It is for the leaving question.
+- **Co-op.** Each page records its own run, with `coop` true and the other
+  player's class and score in `mate`; the host records nothing. Both a
+  trip back through the gate over the dead Warden and the room ending in
+  the dungeon write it (t28).
+
 ## Tests
 
 - `node build.mjs && SCRIPT=$PWD/tests/t33.mjs node test.mjs smoke`, and t6
@@ -295,14 +365,31 @@ The wire and the page's side are in `coop.md` ("Both scores").
   parry, a perfect dodge (not twice), a death, all kept by `respawn`; the
   boss fight timed for 3 s in the chamber and not outside, its type, a hit,
   a tier and a death inside, a hit and a death outside not its, nothing
-  after the boss is dead; the gate in a cave, the sewer and the hall.
+  after the boss is dead; the gate in a cave, the sewer and the hall. Then
+  the records: every field of a record of a run with a hurt, a kill and
+  two seconds of boss fight; one record left by each way out of a cleared
+  run (the exit gate, Return to base, Exit, another cave), none by any way
+  out with the boss alive (the death screen's two too); the win screen and
+  the swap after it writing once; nothing under god mode or in a run the
+  dev menu started (skipped in a release build); `runAtStake`; the newest
+  50 and the bests (solo and co-op apart, a tie keeping the older,
+  `runsKeep` changing nothing it is given, `runsAll` handing out a copy);
+  a store that is not JSON, of another shape or version, or holding bad
+  entries; a write that throws keeping the record for the session; two
+  runs in one millisecond; and the settings byte for byte the same. Each
+  step that touches the store calls `DF.runsDrop()` first (after
+  `fresh()`, which leaves the run before and may record it), since the
+  page's `localStorage` lasts across steps.
 - Co-op's scores are checked by `tests/coop-wire.mjs`, `tests/coop-host.mjs`
   (the host's own run untouched by a hit and a kill a page proposed, and
   each proxy's score only what its page sent), t27 (a lost pin's points,
   damage dealt and paid health taken back) and t28 (both scores on both
   pages, who a kill pays and at its blow's tier after a break, and whose
   `kills` it counts, once though told twice, the line on the way out, with
-  a score of 0 too); `coop.md` says how to run them.
+  a score of 0 too, and a cleared run for two recorded on the page by the
+  trip back and by the room ending, with the other player's class and
+  score, and nothing with the Warden alive or in the dev menu's co-op run);
+  `coop.md` says how to run them.
 - Its HUD steps call `DF.HUD.update(1 / 60)` themselves (`frames(n)`) and
   read the DOM; no real frame runs inside a step but in the break's end. They check the block's
   place under the bars and the partner's bar and its absence in the hall,
@@ -345,4 +432,13 @@ The wire and the page's side are in `coop.md` ("Both scores").
 - In co-op the meter drains while an enemy is aware of either player: a
   puppet's `aware` is the host's flag, set for whichever player it hunts.
 - `G.run.mate` keeps a departed partner's last score, so the line on the
-  way out still names them.
+  way out still names them, and so does the run's record.
+- A friend who joins a room while the pair is in a dungeon builds that
+  cave in `coopJoin` before `NET` is set, so `newRun` gives the run
+  `coop: false`, and its record (with a `mate`) counts as solo for the
+  bests. A run that starts from the co-op hall, as every room does, is
+  right.
+- A friend who joins a room whose dungeon's boss is already dead has a
+  cleared run at once (`coopBuild` sets `G.bossDead` from the join), so
+  leaving it records a run they never fought, even when they leave from
+  the room screen before entering (`coopLeaveRoom`'s `enterHub`).

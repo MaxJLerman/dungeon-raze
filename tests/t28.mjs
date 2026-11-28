@@ -1879,6 +1879,75 @@ export default [
     },
   },
   {
+    name: "a cleared run for two is recorded on the page",
+    eval: () => {
+      const { G } = DF,
+        c8 = window.__c8;
+      G.manual = true;
+      // the gates cleared before, put back at the end: these runs are saved
+      const cleared = JSON.parse(JSON.stringify(DF.CLEARED));
+      // a run for two from the co-op hall into the cave, with the Warden
+      // killed by the other player when dead is true; save false is the dev
+      // menu's run, which records nothing
+      const run = (dead, save = true) => {
+        DF.runsDrop();
+        const r = c8.solo({ hub: true, seed: 99, ping: 50, mate: "idle", save });
+        const went = c8.walkIn("E");
+        r.mate.p.score = 18240;
+        c8.step(0.5);
+        if (dead) c8.hostKill(2, [...r.host.S.byId.values()].find((e) => e.def.boss));
+        c8.step(2);
+        return { went, dead: G.bossDead, cls: G.player.clsId, mate: c8.mate() && c8.mate().clsId };
+      };
+      const intoGate = () => {
+        G.player.x = G.gate.x;
+        G.player.z = G.gate.z;
+        return c8.arrive("hub");
+      };
+      const read = (s) => {
+        const all = DF.runsAll(),
+          r = all[0] || {};
+        return { ...s, n: all.length, rec: { gate: r.gate, cls: r.cls, coop: r.coop, mate: r.mate }, zone: G.zone };
+      };
+      const out = {};
+      // the trip back: through the gate over the dead Warden, or the host's
+      // Return to base with it alive
+      let s = run(true);
+      intoGate();
+      out.trip = read(s);
+      s = run(false);
+      DF.toBase();
+      c8.arrive("hub");
+      out.tripAlive = read(s);
+      // the room ending in the dungeon
+      s = run(true);
+      DF.coopEnd("host");
+      out.end = read(s);
+      s = run(false);
+      DF.coopEnd("host");
+      out.endAlive = read(s);
+      // the dev menu's own co-op run
+      s = run(true, false);
+      intoGate();
+      out.dev = read(s);
+      DF.runsDrop();
+      DF.resetCleared();
+      for (const id in cleared) for (const g of cleared[id]) DF.clearGrade(g, id);
+      DF.show("play");
+      // one record, of this page's class, for two, the other player's class and score in it
+      const ok = (o) => o.went && o.dead && o.n === 1 && o.rec.gate === "E" && o.rec.cls === o.cls && o.rec.coop === true &&
+        !!o.rec.mate && o.rec.mate.cls === o.mate && o.rec.mate.cls !== o.cls && o.rec.mate.score === 18240;
+      const c = {
+        trip: ok(out.trip) && out.trip.zone === "hub",
+        tripAlive: out.tripAlive.went && !out.tripAlive.dead && out.tripAlive.zone === "hub" && out.tripAlive.n === 0,
+        end: ok(out.end) && out.end.zone === "hub",
+        endAlive: out.endAlive.went && !out.endAlive.dead && out.endAlive.zone === "hub" && out.endAlive.n === 0,
+        dev: out.dev.went && out.dev.dead && out.dev.zone === "hub" && out.dev.n === 0,
+      };
+      return { pass: Object.values(c).every(Boolean), c, out };
+    },
+  },
+  {
     name: "a fight with the other player in view, for the screenshot",
     eval: () => {
       const { G } = DF,

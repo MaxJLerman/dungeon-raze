@@ -221,14 +221,26 @@ function devBuild() {
   devRender();
 }
 if (devHost(location)) {
-  // run: the world a dev action started, kept through respawn (same world)
+  // run: the world a dev action started, kept through respawn (same world).
+  // Setting it also keeps that world's G.run (runR): the next world is built
+  // before resetRun records the run being left, and only G.run still names
+  // that run then.
   DEV = {
     god: false,
     unlocked: new Set(),
-    run: null,
+    runW: null,
+    runR: null,
+    get run() {
+      return DEV.runW;
+    },
+    set run(w) {
+      DEV.runW = w;
+      DEV.runR = w ? G.run : null;
+    },
     tick: devTick,
-    // a boss kill now is not saved as a cleared grade
-    noSave: () => DEV.god || (!!G.world && DEV.run === G.world),
+    // a boss kill now is not saved as a cleared grade, and a run left now
+    // is not recorded
+    noSave: () => DEV.god || (!!G.world && DEV.run === G.world) || (!!DEV.runR && DEV.runR === G.run),
   };
   Object.assign(DF, { DEV, devUnlockAll, devGate, devBigCave, devBoss, devGod, devWardenTwo, devWardenPhase, devWardenRun: devWardenLive });
   devBuild();

@@ -2031,6 +2031,8 @@ function setEnv(e) {
 }
 // Clears everything that must not carry from one world into the next.
 function resetRun() {
+  // a cleared run being left is recorded, before anything of it is reset
+  runEnd();
   // the run being left, for whatever reads it after the swap: one that
   // scored, or had a mate (co-op), whose score is said on the way out
   const r = G.run;
@@ -4406,6 +4408,8 @@ function playerUpdate(dt) {
     // in a co-op run the host takes both players back to the hall
     if (NET) NET.onGate();
     else {
+      // the cleared run is recorded as the win screen comes up
+      runEnd();
       G.state = "win";
       SFX.win();
     }

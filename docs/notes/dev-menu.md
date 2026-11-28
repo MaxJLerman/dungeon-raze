@@ -35,8 +35,15 @@
   rest point before the boss; a cave with only one would start at arrival.
 - **Nothing is saved.** `devGate` and `devBoss` set `DEV.run` to the world
   they built (kept through `respawn`, which keeps the world), and
-  `DEV.noSave()` is true for that world or while god mode is on; `kill`
-  then skips `clearGrade`, so a dev kill opens no gate for good.
+  `DEV.noSave()` is true for that world or while god mode is on. `DEV.run`
+  is an accessor: setting it also keeps that world's `G.run` in `DEV.runR`
+  (the world itself in `DEV.runW`), and `noSave()` is true while `G.run` is
+  that run too. That is for the run's record: `newRun` and `enterHub`
+  build the next world before `resetRun` calls `runEnd`, so by then only
+  `G.run` still names the dev run. Core reads `DEV.noSave()` in three
+  places: `bossFell` skips `clearGrade`, so a dev kill opens no gate for
+  good; `runEnd` writes no run record (`score.md`); and `runAtStake` is
+  false, so the leaving question is not asked of a dev run.
 - **Co-op alone, with lag** (`#devCoop`, `src/dev/20_lagdial.js`, the lag
   dial in `coop.md`). `coopSolo(o)` (`DF.coopSolo`) runs a co-op run alone
   against a host stepped on the page. Besides the link's `ping`, `jit`,
