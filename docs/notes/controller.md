@@ -68,6 +68,13 @@
   pause screen, because a co-op host's copy buttons come first; on the
   room screen `#coopHost`, or `#coopJoin` when an invite link opened it). The focus is drawn by
   `.padfocus`, styled under `body.pad`. A range takes left and right.
+  The focus a screen opens on does not scroll it (`setFocus` with `scroll`
+  false): a screen starts at its top, as `show` leaves it. `PAD.menu` runs
+  under touch with no pad listed too, so a focus that scrolled would scroll a
+  phone's screen as well; How to play, whose only control is Back at its
+  foot, opened at its bottom on a phone that way. Every later move of the
+  focus scrolls it into view. Up or down with no control that way scrolls
+  the screen by 40% of its height, so a pad can read past the last control.
   `PAD.menu` does not run while `PAD.rebind` is set.
 - Rebinding. `PAD.startRebind(a)` waits for a pad button, which the Controls
   menu shows as "Press a controller button". It arms once every button is
@@ -109,7 +116,8 @@
   `navigator.getGamepads`: `SCRIPT=$PWD/tests/t16.mjs node test.mjs smoke`.
   Set `DF.G.manual` and call `DF.PAD.poll` yourself, as the steps do.
 - Run `tests/t17.mjs` after any change to how a pad and touch share the screen.
-  It uses a phone with a fake pad. Shots of the fight and the Controls menu go
+  It uses a phone with a fake pad, and checks that How to play opens at its
+  top by a tap and by a pad and that the D-pad scrolls it. Shots of the fight and the Controls menu go
   to `shots/`:
   `DEVICE=oneplus-13 SCRIPT=$PWD/tests/t17.mjs node test.mjs smoke`.
 

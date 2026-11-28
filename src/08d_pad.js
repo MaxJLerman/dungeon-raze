@@ -180,15 +180,19 @@ const PAD = {
         e.getClientRects().length > 0,
     );
   },
-  setFocus(el, list) {
+  // scroll false leaves the screen where it is, for the focus a screen opens
+  // on: a screen starts at its top (show), even when its first control is
+  // below it, as How to play's Back is on a phone
+  setFocus(el, list, scroll = true) {
     if (PAD.focus) PAD.focus.classList.remove("padfocus");
     PAD.focus = el;
     if (!el) return;
     PAD.focusIdx = Math.max(0, (list || PAD.focusables()).indexOf(el));
     el.classList.add("padfocus");
-    try {
-      el.scrollIntoView({ block: "nearest" });
-    } catch (e) {}
+    if (scroll)
+      try {
+        el.scrollIntoView({ block: "nearest" });
+      } catch (e) {}
   },
   // the nearest control ahead along dir, by distance along plus twice across
   nav(dir) {
@@ -220,6 +224,12 @@ const PAD = {
       }
     }
     if (best) PAD.setFocus(best, list);
+    // up or down with no control that way scrolls the screen, so a pad can
+    // read a screen taller than the window past its last control
+    else if (v[1]) {
+      const s = cur.closest(".scr.show");
+      if (s) s.scrollTop += v[1] * Math.max(40, s.clientHeight * 0.4);
+    }
   },
   // one step in a direction: a range takes left and right, else focus moves
   step(dir) {
@@ -270,6 +280,7 @@ const PAD = {
       PAD.setFocus(
         (screenChanged ? first : list[Math.min(PAD.focusIdx, list.length - 1)]) || null,
         list,
+        !screenChanged,
       );
     }
     if (!dir) PAD.rep = null;
