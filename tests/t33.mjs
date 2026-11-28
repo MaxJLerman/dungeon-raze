@@ -42,6 +42,26 @@ const step = (name, body) => ({
   // under touch the layout's score box; a box of NaN fails every check
   const tbox = () => DF.TOUCH.on ? (DF.TOUCH.layout && DF.TOUCH.layout.score) || { x: NaN, y: NaN, w: NaN, h: NaN } : null;
   const shows = (id) => el(id).getClientRects().length > 0;
+  // under touch with the ally's score shown (allyV and its multiplier x2^at):
+  // what gave way, whether it gave way in order (the hit count, the ally's
+  // multiplier, the word ALLY, then the ally's score), whether the row reads
+  // own score, own multiplier, then the ally's, and how far past the box's
+  // right edge anything shows
+  const allyRow = (B, score, tier, av, at) => {
+    const a = el("ally");
+    fresh(); DF.show("play"); hit(pay()[0], 0.5, 1); Object.assign(G.run, { score, tier, hits: DF.tierNeed(4, tier), meter: 1 });
+    el("allyV").textContent = av; el("allyM").textContent = "\u00d7" + 2 ** at; a.hidden = false; frames(40);
+    const { bad, gone } = spill({ left: B.x, right: B.x + B.w, top: B.y, bottom: B.y + B.h });
+    const g = (k) => gone.includes(k), r = (id) => el(id).getBoundingClientRect();
+    const v = r("scoreV"), x = r("comboX"), q = r("allyV"), same = (p, o) => p.top < o.bottom && o.top < p.bottom;
+    const row = same(v, x) && x.left >= v.right && (g("allyV") || (same(q, x) && q.left >= x.right));
+    const right = Math.max(...[...el("score").querySelectorAll("*")].filter((n) => n.getClientRects().length && !gone.includes(n.id || n.className))
+      .map((n) => n.getBoundingClientRect().right)) - (B.x + B.w);
+    const hitsOut = g("ht") || !shows("comboN");
+    const order = (!g("allyM") || hitsOut) && (!g("aw") || g("allyM")) && (!g("allyV") || g("aw")) && !g("scoreV") && !g("comboX");
+    const own = !bad.includes("scoreV") && !bad.includes("comboX") && v.left >= B.x - 0.5 && x.right <= B.x + B.w + 0.5;
+    a.hidden = true; el("allyV").textContent = el("allyM").textContent = ""; frames(1);
+    return { fit: !bad.length && right <= 0.5, row, order, own, gone, bad, right: +right.toFixed(1) }; };
   // n distinct attacks round the enemies that can pay; where the tier rose
   const climb = (id, n) => { fresh(id); const es = pay(), ups = []; let k = 0, f = G.run.fxN;
     for (let i = 1; i <= n; i++) { hit(es[i % es.length], 0.5, i); const r = G.run;
@@ -277,29 +297,18 @@ export default [
   return { pass: Object.values(c).every(Boolean), ...c, bad, gone, small, w: B.w, text };`),
   step("under touch the ally follows in the row", `
   if (!tbox()) return { pass: true, skip: "not touch" };
-  // a co-op score: the ally's follows the player's own in the same row. When
-  // the row is short of room it gives way in order, the hit count, then the
-  // ally's multiplier, then the word ALLY, and never past the box's right
-  // edge; the two scores and the player's multiplier always stay
-  const B = tbox(), a = el("ally"), out = {};
+  // a co-op score: the ally's follows the player's score, multiplier and hit
+  // count in the same row. When the row is short of room it gives way in
+  // order, the hit count, then the ally's multiplier, then the word ALLY,
+  // and never past the box's right edge; the two scores and the player's
+  // multiplier always stay
+  const B = tbox(), out = {};
   const cases = [[12345, 3, "8,420", 1], [1234567, 3, "8,420", 1], [1234567, 3, "1,234,567", 5], [12345678, 7, "12,345,678", 7]];
-  for (const [score, tier, av, at] of cases) {
-    fresh(); DF.show("play"); hit(pay()[0], 0.5, 1); Object.assign(G.run, { score, tier, hits: DF.tierNeed(4, tier), meter: 1 });
-    el("allyV").textContent = av; el("allyM").textContent = "\u00d7" + 2 ** at; a.hidden = false; frames(40);
-    const { bad, gone } = spill({ left: B.x, right: B.x + B.w, top: B.y, bottom: B.y + B.h });
-    const q = el("allyV").getBoundingClientRect(), v = el("scoreV").getBoundingClientRect(), x = el("comboX").getBoundingClientRect();
-    const row = q.top < v.bottom && v.top < q.bottom && q.top < x.bottom && x.top < q.bottom && q.left >= v.right && x.left >= q.right;
-    const right = Math.max(...[...el("score").querySelectorAll("*")].filter((n) => n.getClientRects().length && !gone.includes(n.id || n.className))
-      .map((n) => n.getBoundingClientRect().right)) - (B.x + B.w);
-    const g = (k) => gone.includes(k), hits = g("ht");
-    const order = (!g("allyM") || hits) && (!g("aw") || g("allyM")) && !["scoreV", "allyV", "comboX"].some(g);
-    out[score + "/" + av] = { fit: !bad.length && right <= 0.5, row, order, gone, bad, right: +right.toFixed(1) };
-    a.hidden = true; el("allyV").textContent = el("allyM").textContent = "";
-  }
-  frames(1);
-  // on a box this wide or more everything shows at 12,345 beside 8,420
-  const all = B.w < 190 || !out["12345/8,420"].gone.length;
-  return { pass: all && Object.values(out).every((o) => o.fit && o.row && o.order), w: B.w, all, out };`),
+  for (const [score, tier, av, at] of cases) out[score + "/" + av] = allyRow(B, score, tier, av, at);
+  // on a box 210 px wide or more everything shows at 12,345 beside 8,420
+  const all = B.w < 210 || !out["12345/8,420"].gone.length;
+  const ok = (o) => o.fit && o.row && o.order && o.own && !o.gone.includes("allyV");
+  return { pass: all && Object.values(out).every(ok), w: B.w, all, out };`),
   step("under touch on the smallest screens the score sits beside the vitals", `
   if (!tbox()) return { pass: true, skip: "not touch" };
   return (async () => {
@@ -307,14 +316,23 @@ export default [
     // the window cannot be resized in fullscreen; leaving it pauses, and fresh plays again
     if (document.fullscreenElement) { try { await document.exitFullscreen(); } catch (e) {} await new Promise((r) => setTimeout(r, 150)); }
     const w0 = innerWidth, h0 = innerHeight, f0 = DF.TOUCH.fakeInsets;
-    DF.TOUCH.fakeInsets = { l: 24, r: 24, t: 0, b: 0 }; await __viewport(498, 280); await draw(); await draw(); DF.TOUCH.relayout(); await draw();
-    const L = DF.TOUCH.layout, B = L.score, v = L.vitals;
-    fresh(); DF.show("play"); hit(pay()[0], 0.5, 1); Object.assign(G.run, { score: 12345678, tier: 7, hits: DF.tierNeed(4, 7), meter: 1 }); frames(40);
-    const r = el("score").getBoundingClientRect(), { bad, gone } = spill({ left: B.x, right: B.x + B.w, top: B.y, bottom: B.y + B.h });
-    const c = { side: B.y === v.y && B.x > v.x + v.w && L.boss.y > v.y, box: Math.abs(r.left - B.x) <= 1 && Math.abs(r.top - B.y) <= 1 && Math.abs(r.width - B.w) <= 1,
-      hits: !shows("comboN"), fit: !bad.length && !gone.length, seen: shows("scoreV") && shows("comboX") };
-    DF.TOUCH.fakeInsets = f0; await __viewport(w0, h0); await draw(); await draw(); DF.TOUCH.relayout(); await draw();
-    return { pass: Object.values(c).every(Boolean), ...c, B, bad, gone, back: innerWidth === w0 };
+    // the size and insets come back even if a check throws
+    try {
+      DF.TOUCH.fakeInsets = { l: 24, r: 24, t: 0, b: 0 }; await __viewport(498, 280); await draw(); await draw(); DF.TOUCH.relayout(); await draw();
+      const L = DF.TOUCH.layout, B = L.score, v = L.vitals;
+      fresh(); DF.show("play"); hit(pay()[0], 0.5, 1); Object.assign(G.run, { score: 12345678, tier: 7, hits: DF.tierNeed(4, 7), meter: 1 }); frames(40);
+      const r = el("score").getBoundingClientRect(), { bad, gone } = spill({ left: B.x, right: B.x + B.w, top: B.y, bottom: B.y + B.h });
+      const c = { side: B.y === v.y && B.x > v.x + v.w && L.boss.y > v.y, box: Math.abs(r.left - B.x) <= 1 && Math.abs(r.top - B.y) <= 1 && Math.abs(r.width - B.w) <= 1,
+        hits: !shows("comboN"), fit: !bad.length && !gone.length, seen: shows("scoreV") && shows("comboX") };
+      // in co-op at the worst case: here the ally's score may give way too,
+      // last, but the player's score and multiplier stay whole
+      const coop = allyRow(B, 12345678, 7, "12,345,678", 7), small = allyRow(B, 12345, 3, "8,420", 1);
+      c.coop = coop.fit && coop.row && coop.order && coop.own;
+      c.small = small.fit && small.row && small.order && small.own;
+      return { pass: Object.values(c).every(Boolean), ...c, B, bad, gone, coop, small };
+    } finally {
+      DF.TOUCH.fakeInsets = f0; await __viewport(w0, h0); await draw(); await draw(); DF.TOUCH.relayout(); await draw();
+    }
   })();`),
   step("the win screen names the score", `
   fresh(); Object.assign(G.run, { score: 12345678, best: 7 }); DF.show("win"); const t = el("winStats").textContent; DF.show("play");

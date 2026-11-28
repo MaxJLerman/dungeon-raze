@@ -111,28 +111,39 @@
 - The co-op partner's bar (`#mateBar`, 4 px, 1 px under the vitals) ends
   before the gap `g` (6 px or more) under the vitals, so the score row
   clears it with no change of place; t33 checks it on every device.
-- **The compact row.** Under touch `#score` is one row: the score (18 px),
-  the ally's score in co-op (`#ally`, 12 px, its number dim), the multiplier
-  (18 px) and the hit count, over the meter, a 3 px bar along the bottom of
-  the box (its width is `100cqw`, `#score` being an inline-size container).
-  The `SCORE` label and the next-tier line are hidden. `#ally` is
-  `display: contents`, so its parts are items of the row. While it shows
-  (`:has`) the score drops to 14 px and the ally to 11 px.
+- **The compact row.** Under touch `#score` is one row: the player's score
+  (18 px), multiplier (18 px) and hit count, then in co-op the ally's score
+  (`#ally`: `ALLY`, the number, dim, and its multiplier, 12 px), over the
+  meter, a 3 px bar along the bottom of the box. `#ally` is `display:
+  contents` and its parts take `order: 1`, so they are items of the row
+  after the combo; the combo takes the room they leave, so they sit at the
+  box's right. While `#ally` shows (`:has`) the score drops to 14 px and the
+  ally to 11 px. The `SCORE` label and the next-tier line are hidden.
+- `#combo` is `position: static` under touch, so the meter and the streak
+  are placed in `#score`'s box and span all of it. A break therefore
+  animates `.cr` and the meter, not `#combo`: a transform on `#combo` would
+  make it their box for the 0.7 s.
 - **What gives way.** When the row is short of room it gives way in this
   order until it fits: the hit count, then the ally's multiplier
   (`#allyM`), then the word `ALLY`. The player's score and multiplier and
-  the ally's number always stay. Each of the three sits in a `.gw` wrapper
-  (`.gwh`, `.gwm`, `.gwa`) that has no width of its own and at most its
+  the ally's number always stay, except in the row beside the vitals
+  (`.side`), where the hit count is always hidden and the ally's number
+  gives way last, after the word: on those smallest sizes the partner's
+  score may not show at big numbers. Each part that can give way sits in a
+  `.gw` wrapper (`.gwh`, `.gwm`, `.gwa`, and `.gwv` round `#allyV`, a
+  wrapper only in `.side`) that has no width of its own and at most its
   content's (`max-width: max-content`), takes only room left over, and
   hides its overflow behind a first item of nothing as tall as the row, so
   content wider than the wrapper wraps to a second line out of sight,
-  whole, never cut. The leftover goes by grow: `.gwa` 1,000,000, `.gwm`
-  1,000 and the combo, which holds `.gwh`, 1, so each fills before the next
-  has any. Spacing sits inside what gives way (margins, not `gap`), so a
-  part that goes takes its space with it. In the row beside the vitals the
-  hit count is always hidden. At 12,345,678 and ×128 for both players, on
-  the narrowest box (Moto G4, 166 px), the row fits with about 4 px spare
-  in the fallback fonts.
+  whole, never cut. The leftover goes by grow: `.gwv` 10^9 (in `.side`),
+  `.gwa` 10^6, `.gwm` 1,000 and the combo, which holds `.gwh`, 1, so each
+  fills before the next has any. The order of giving way does not depend
+  on where a part sits in the row. Spacing sits inside what gives way
+  (margins, not `gap`), so a part that goes takes its space with it. At
+  12,345,678 and ×128 for both players the row fits on the narrowest box
+  (Moto G4, 166 px) with about 5 px spare in the fallback fonts, giving way
+  as far as the word `ALLY`; beside the vitals (136 px) the ally's number
+  goes too.
 
 ## Tests
 
@@ -150,8 +161,10 @@
   the box with only the hit count given way, the hit count shown at 12,345
   and ×8, the meter along the box's bottom, the ally in the row (sample text
   in `#ally`, up to 12,345,678 at ×128 for both players: the order of what
-  gives way and nothing past the box's right edge), and, at 498 by 280 with
-  24 px insets, the row beside the vitals. Look at `shots/<device>-t33-combo.png`.
+  gives way, the row reading own first, nothing past the box's right edge),
+  and, at 498 by 280 with 24 px insets, the row beside the vitals, solo and
+  with the ally at the worst case. That step restores the size and insets
+  in a `finally`. Look at `shots/<device>-t33-combo.png`.
 - Run `tests/t15.mjs` on every device to look at the controls over the hall
   and over a fight. Open `shots/<device>-touch-hall.png` and
   `shots/<device>-touch-fight.png` and check them by eye.

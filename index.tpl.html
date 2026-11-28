@@ -951,14 +951,14 @@
         max-width: none;
       }
       /* under touch the score and combo are one row in the layout's score
-         box (08b): the score, the ally's score in co-op, the multiplier and
-         the hit count, over a 3 px meter along the bottom of the box. The
-         row beside the vitals (class side) never shows the hit count */
+         box (08b): the player's score, multiplier and hit count, then in
+         co-op the ally's score, over a 3 px meter along the bottom of the
+         box. The row beside the vitals (class side) never shows the hit
+         count */
       body.touch #score {
         flex-direction: row;
         align-items: stretch;
         padding-bottom: 3px;
-        container-type: inline-size;
       }
       body.touch #score .l,
       body.touch #comboNext,
@@ -972,7 +972,8 @@
         font-size: 18px;
         letter-spacing: 0.02em;
       }
-      /* the ally's parts are items of the row itself */
+      /* the ally's parts are items of the row itself, after the combo; the
+         combo takes the room they leave, so they sit at the box's right */
       body.touch #ally {
         display: contents;
         font-size: 12px;
@@ -982,14 +983,20 @@
       body.touch #ally[hidden] {
         display: none;
       }
-      /* dim, so that without the word it is still not the player's own */
-      body.touch #allyV {
+      body.touch #ally > * {
+        order: 1;
+      }
+      body.touch #ally .gwv {
         flex: none;
         align-self: center;
+      }
+      /* dim, so that without the word it is still not the player's own */
+      body.touch #allyV {
+        margin-left: 5px;
         color: var(--dim);
       }
       body.touch #ally .aw {
-        margin-right: 4px;
+        margin-left: 8px;
       }
       body.touch #allyM {
         margin-left: 4px;
@@ -1003,13 +1010,21 @@
         font-size: 11px;
         letter-spacing: 0.04em;
       }
-      body.touch #score:has(> #ally:not([hidden])) #combo {
-        margin-left: 6px;
-      }
+      /* static, so the meter and the streak span the whole box; a break
+         moves the row and the meter, not the combo, as a transform on the
+         combo would make it their box */
       body.touch #combo {
+        position: static;
         flex: 1 0 auto;
         margin: 0;
         display: flex;
+      }
+      body.touch #combo.brk {
+        animation: none;
+      }
+      body.touch #combo.brk .cr,
+      body.touch #combo.brk .bar {
+        animation: comboBrk 0.7s ease-in forwards;
       }
       body.touch #combo .cr {
         flex: 1 1 auto;
@@ -1023,15 +1038,18 @@
         line-height: 1;
       }
       /* What gives way when the row is short of room: the hit count first,
-         then the ally's multiplier, then the word ALLY. Each sits in a .gw
-         wrapper that takes only room left over (no width of its own, at most
-         its content's) and hides its overflow, behind a first item of nothing
-         as tall as the row, so content wider than the wrapper wraps to a
-         second line out of sight, whole. The leftover goes to the wrappers
-         by their grow, a thousand times more to each than to the next, so
-         one fills before the next has any; the hit count's is the combo's
-         own, which takes the rest of the row */
-      body.touch #score .gw {
+         then the ally's multiplier, then the word ALLY, and in the row
+         beside the vitals last the ally's score. Each sits in a wrapper that
+         takes only room left over (no width of its own, at most its
+         content's) and hides its overflow, behind a first item of nothing as
+         tall as the row, so content wider than the wrapper wraps to a second
+         line out of sight, whole. The leftover goes to the wrappers by their
+         grow, a thousand times more to each than to the next, so one fills
+         before the next has any; the hit count's is the combo's own, which
+         takes the rest of the row. The player's score and multiplier never
+         give way */
+      body.touch #score .gw,
+      body.touch #score.side .gwv {
         flex: 0 0 0;
         width: 0;
         min-width: 0;
@@ -1043,9 +1061,13 @@
         align-items: center;
         overflow: hidden;
       }
-      body.touch #score .gw::before {
+      body.touch #score .gw::before,
+      body.touch #score.side .gwv::before {
         content: "";
         height: 100%;
+      }
+      body.touch #score.side .gwv {
+        flex-grow: 1000000000;
       }
       body.touch #score .gwa {
         flex-grow: 1000000;
@@ -1067,17 +1089,17 @@
       }
       body.touch #combo .bar {
         position: absolute;
+        left: 0;
         right: 0;
-        bottom: -3px;
-        width: 100cqw;
+        bottom: 0;
+        width: auto;
         height: 3px;
         margin: 0;
       }
       body.touch #combo .streak {
-        left: auto;
+        left: 0;
         right: 0;
         top: 8px;
-        width: 100cqw;
       }
       .vig {
         position: absolute;
@@ -1773,7 +1795,7 @@
       </div>
       <div id="score">
         <span class="l">SCORE</span><span id="scoreV">0</span>
-        <div id="ally" hidden><span class="gw gwa"><span class="aw">ALLY</span></span> <b id="allyV"></b> <span class="gw gwm"><i id="allyM"></i></span></div>
+        <div id="ally" hidden><span class="gw gwa"><span class="aw">ALLY</span></span> <span class="gwv"><b id="allyV"></b></span> <span class="gw gwm"><i id="allyM"></i></span></div>
         <div id="combo" class="t0">
           <div class="streak"></div>
           <div class="cr">

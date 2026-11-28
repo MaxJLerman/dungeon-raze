@@ -123,8 +123,9 @@ come in later tasks of `docs/superpowers/plans/2026-11-28-score-combo.md`.
   one compact row (`touch.md`).
 - **What it holds.** `.l` "SCORE" (13 px, weight 600, `--dim`), `#scoreV`
   (30 px, tabular numerals), `#ally` (hidden; `ALLY <b id="allyV">`
-  `<i id="allyM">`, filled by the co-op task; the word and `#allyM` each sit
-  in a `.gw` wrapper that lets them give way under touch, `touch.md`) and
+  `<i id="allyM">`, filled by the co-op task; the word, `#allyV` and
+  `#allyM` each sit in a wrapper that lets them give way under touch,
+  `touch.md`) and
   `#combo`: a `.streak`, a row `.cr` of `#comboX` (the multiplier, `--display` at 44 px) beside
   `.ht` (`#comboN` at 20 px, then the word `HITS`) over `#comboNext` (`NEXT
   ×8 AT 28`, 12 px, `--dim`), and a `.bar` 150 px by 6 px with `#comboF`.
