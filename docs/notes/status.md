@@ -266,7 +266,16 @@
   - Not seen by hand: the tier-up, step-down and break animations (shots
     only, with the animation held at one time), the phone row on a real
     phone, and two real pages showing each other's scores through the relay
-    (checked by tests with fake links and two local pages).
+    (checked by tests with fake links and two local pages). The phone row's
+    giving way rests on flex-grow ratios (10^9, 10^6, 1,000, 1) checked only
+    in Chromium; Safari has not been tried.
+  - After the whole-branch review: real attacks (keys and `DF.sim`) drive
+    t33; `best` and `long` are raised by `scoreHit`, so a break in the same
+    step cannot lose them; a kill pays at the tier of the player's last hit
+    on the enemy (`e.payK`), in co-op too; a kill by damage over time pays no
+    bonus; the class already in play keeps the combo; a co-op run with a
+    mate leaves `G.lastRun` at a score of 0; the last 8 attack keys are
+    remembered; and a break's end hides the phone row at once.
   - Known problems, from `score.md`, `coop.md` and `touch.md`:
     - On a page a puppet carries no `born`, `fromFall`, `safe` or `aloft`, so
       in co-op brood rats and fall bloaters would pay and the meter would drain
@@ -275,13 +284,16 @@
     - Shooting from where no enemy can reach still feeds a combo: the meter
       holds while an aware enemy is near, and nothing asks if it can reach.
     - Two attacks with no attack number (a blast and a mine, say) that land in
-      the same step count as one combo hit.
+      the same step count as one combo hit, and one such attack whose hits
+      land over several steps (a Drop on several enemies) counts once per
+      step.
+    - In co-op the meter drains while an enemy is aware of either player, and
+      `G.run.mate` keeps a departed partner's last score for the way out.
     - The tier up's punch (the multiplier at 2.2 times) is larger than the
       phone's 22 px row for a moment and reaches past it. On desktop it
       reaches the hit count beside it for a moment.
     - A hit the host refuses keeps its points, since a hit is paid when it is
-      shown. A kill's bonus in co-op comes some steps after the hit, so it is
-      paid at the tier in force when it arrives.
+      shown.
     - On the nine smallest phone sizes the ally's score may not show at big
       numbers.
   - Stages 2 and 3 follow in the same spec: run records, the ledger and the

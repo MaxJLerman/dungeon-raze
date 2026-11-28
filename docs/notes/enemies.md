@@ -214,6 +214,10 @@
    refuses, ground it may not stand on, something it does each step) is a hook
    in `EBEH` (`06b_ebeh.js`), not a branch in `enemyUpdate`. Anything that
    moves the type must go through `eStep`.
+6. A hit it deals to another enemy goes through `hitEnemy` like every
+   other, with `foe: true` in its options: `hitEnemy` cannot tell who
+   struck, and without it the player's score would pay for the hit, count
+   it in the combo and pay the kill's bonus (`score.md`).
 
 ## Tests
 
