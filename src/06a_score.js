@@ -8,8 +8,13 @@
 // drain: seconds a full meter lasts in a fight; near: how far off an aware
 // enemy keeps the meter draining.
 const SCORE = { pts: 10, kill: 0.5, boss: 1, drain: 5, near: 30 };
-// A run's score and combo. paid: health paid for, by spawn slot; bonus: the
-// slots whose kill bonus is paid; atk: the key of the last attack counted;
+// How many attacks back a combo hit remembers, so the late shot of a volley
+// that a swing came between still counts as the volley
+const SCORE_KEYS = 8;
+// A run's score and combo. best and long: the highest tier and the longest
+// combo, kept as they happen; paid: health paid for, by spawn slot; bonus:
+// the slots whose kill bonus is paid; atk: the keys of the last attacks
+// counted (SCORE_KEYS of them);
 // fx and fxN: the last thing the HUD should show ("up", "down", "break") and
 // a counter bumped with each; mate: the other player's, in co-op.
 function runFresh() {
@@ -23,7 +28,7 @@ function runFresh() {
     broke: 0,
     paid: {},
     bonus: {},
-    atk: null,
+    atk: [],
     fx: null,
     fxN: 0,
     mate: null,
@@ -46,11 +51,11 @@ function scorePays(e) {
 // Every hit hitEnemy accepts. taken: the health it removed. It pays that
 // health, up to what the enemy has left to pay, at the tier in force, then
 // counts as a combo hit once per attack, then fills the meter. A hit by
-// anything but the player (o.foe) scores nothing, and nor does a kill it
-// makes (scoreKill).
+// anything but the player (o.foe) or damage over time (o.dot) scores
+// nothing, and nor does a kill it makes (scoreKill).
 function scoreHit(e, taken, o) {
-  if ((NET && NET.host) || e.def.dummy || o.dot) return;
-  if (o.foe) {
+  if ((NET && NET.host) || e.def.dummy) return;
+  if (o.foe || o.dot) {
     e.foeT = G.t;
     return;
   }
@@ -60,15 +65,17 @@ function scoreHit(e, taken, o) {
       amt = Math.max(0, Math.min(taken, e.def.hp - was));
     r.score += Math.round(amt * SCORE.pts * 2 ** r.tier);
     r.paid[e.slot] = was + amt;
-    // the tier this hit paid at, for a kill bonus in the same step
+    // the tier this hit paid at, for its kill bonus, however late the kill
     e.payK = r.tier;
-    e.payT = G.t;
     const key = o.atk !== undefined ? "a" + o.atk : "t" + G.t;
-    if ((was < e.def.hp || e.def.boss) && key !== r.atk) {
-      r.atk = key;
+    if ((was < e.def.hp || e.def.boss) && !r.atk.includes(key)) {
+      r.atk.push(key);
+      if (r.atk.length > SCORE_KEYS) r.atk.shift();
       r.hits++;
+      r.long = Math.max(r.long, r.hits);
       if (r.hits >= tierNeed(chainLen(G.player.cls), r.tier + 1)) {
         r.tier++;
+        r.best = Math.max(r.best, r.tier);
         r.fx = "up";
         r.fxN++;
         say(
@@ -81,16 +88,17 @@ function scoreHit(e, taken, o) {
   }
   r.meter = 1;
 }
-// A kill's bonus, once per spawn slot, at the tier the killing hit paid at
-// when it came in this step, else at the tier in force. None for a kill by
-// a foe's hit, which came in this step too.
+// A kill's bonus, once per spawn slot, at the tier the player's last hit on
+// it was paid at (e.payK), else at the tier in force: a co-op kill event
+// that comes later pays at its blow's tier. None for a kill by a foe's hit
+// or damage over time, which came in this step.
 function scoreKill(e) {
   if ((NET && NET.host) || e.def.dummy || !scorePays(e) || e.foeT === G.t)
     return;
   const r = G.run;
   if (r.bonus[e.slot]) return;
   r.bonus[e.slot] = true;
-  const k = e.payT === G.t ? e.payK : r.tier;
+  const k = e.payK !== undefined ? e.payK : r.tier;
   r.score += Math.round(
     e.def.hp * (e.def.boss ? SCORE.boss : SCORE.kill) * SCORE.pts * 2 ** k,
   );
@@ -114,7 +122,7 @@ function scoreBreak() {
   r.hits = 0;
   r.tier = 0;
   r.meter = 0;
-  r.atk = null;
+  r.atk = [];
 }
 // True while an enemy that could be hit is hunting the player close by
 function scoreFighting() {
@@ -132,7 +140,8 @@ function scoreFighting() {
       Math.hypot(e.x - p.x, e.z - p.z) <= SCORE.near,
   );
 }
-// The meter drains in a fight; empty, it drops one tier and fills again
+// The meter drains in a fight; empty, it drops one tier and fills again.
+// best and long are raised by scoreHit as they happen and never lowered.
 function scoreUpdate(dt) {
   if (NET && NET.host) return;
   const r = G.run,
@@ -152,8 +161,6 @@ function scoreUpdate(dt) {
       }
     }
   }
-  r.best = Math.max(r.best, r.tier);
-  r.long = Math.max(r.long, r.hits);
   p.score = r.score;
   p.tier = r.tier;
   // in co-op, the other player's as its page last sent them (kept when it

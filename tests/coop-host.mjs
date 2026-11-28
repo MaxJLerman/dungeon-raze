@@ -518,13 +518,18 @@ check("snapshots: 20 a second, the other player in each, enemies by range", () =
 });
 check("a player's score and tier reach the other's snapshot, and the host scores nothing", () => {
   const h = cave(),
-    s = h.G.world.spawn;
+    s = h.G.world.spawn,
+    e = husk(h, 37),
+    // a host's run as it starts, untouched
+    clean = JSON.stringify(cave().G.run);
   const a = fakeClient(h, 1, "fighter"),
     b = fakeClient(h, 2, "fighter");
-  run(h, 0.5, () => {
-    a.at(s.x, s.z, { score: 1234, tier: 3 });
-    b.at(s.x + 1, s.z);
-  });
+  const q = spot(h, e, 4),
+    both = () => {
+      a.at(q.x, q.z, { score: 1234, tier: 3 });
+      b.at(s.x + 1, s.z);
+    };
+  run(h, 1, both);
   const rec = b.snap.players[0],
     mine = a.snap.players[0];
   assert.equal(rec.pid, 1);
@@ -534,9 +539,21 @@ check("a player's score and tier reach the other's snapshot, and the host scores
   assert.equal(mine.pid, 2);
   assert.deepEqual([mine.score, mine.tier], [0, 0]);
   assert.deepEqual([h.S.px.get(1).score, h.S.px.get(1).tier], [1234, 3]);
-  // the host's own run stays empty
-  assert.equal(h.G.run.score, 0);
-  assert.equal(h.G.run.hits, 0);
+  // a hit and a kill that a page proposes: the host keeps no score of its
+  // own, marks nothing on the enemy for one, and passes on only what each
+  // page sent
+  assert.equal(e.aware, true, "the husk did not wake");
+  a.ev("hit", e.id, 10, 0, 0, "melee", null, null, "chase", e.an);
+  assert.equal(e.hp, 32, "the hit did not land");
+  a.ev("hit", e.id, 40, 0, 0, "melee", null, null, e.state, e.an);
+  assert.equal(e.dead, true, "the kill did not land");
+  run(h, 0.5, both);
+  assert.equal(JSON.stringify(h.G.run), clean);
+  assert.equal(e.payK, undefined);
+  assert.deepEqual([h.S.px.get(1).score, h.S.px.get(1).tier], [1234, 3]);
+  assert.deepEqual([h.S.px.get(2).score, h.S.px.get(2).tier], [0, 0]);
+  assert.deepEqual([b.snap.players[0].score, b.snap.players[0].tier], [1234, 3]);
+  assert.deepEqual([a.snap.players[0].score, a.snap.players[0].tier], [0, 0]);
 });
 check("leaving removes the proxy, tells the other, and the host plays on", () => {
   const h = cave(),

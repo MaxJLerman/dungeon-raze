@@ -1901,8 +1901,9 @@ function setClass(id) {
   saveOpt();
   const p = G.player;
   if (!p) return;
-  // the tiers' lengths change with the class
-  scoreBreak();
+  // the tiers' lengths change with the class; the class already in play
+  // changes nothing
+  if (p.cls !== CLASSES[id]) scoreBreak();
   const c = CLASSES[id],
     fr = p.hp / p.maxHp,
     dead = p.state === "dead";
@@ -2030,9 +2031,10 @@ function setEnv(e) {
 }
 // Clears everything that must not carry from one world into the next.
 function resetRun() {
-  // the run being left, for whatever reads it after the swap
+  // the run being left, for whatever reads it after the swap: one that
+  // scored, or had a mate (co-op), whose score is said on the way out
   const r = G.run;
-  G.lastRun = r.score > 0 ? { score: r.score, best: r.best, mate: r.mate } : null;
+  G.lastRun = r.score > 0 || r.mate ? { score: r.score, best: r.best, mate: r.mate } : null;
   G.run = runFresh();
   G.atkN = 0;
   if (G.world && G.world.clearRocks) G.world.clearRocks();

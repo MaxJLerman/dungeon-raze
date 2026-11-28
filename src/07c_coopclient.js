@@ -36,7 +36,9 @@
 //   exE      the enemy of the execution under way, once its pin is sent
 //   exPin    the seq of that pin; exSkip: its finish was withheld; exRec:
 //            its finish has been recorded; exPre: health, focus, tool,
-//            kills, score and the enemy's paid health before its finish
+//            kills, score and the enemy's paid health (paidHp, from
+//            G.run.paid; not e.paid, which says its rewards were given)
+//            before its finish
 //   fin      { e, pin, seq, at, pre, gain }: a finish that ran here and that
 //            the host has not yet answered (see coopFinCheck)
 //   judged   how the swings judged here on this player came out, by
@@ -1038,7 +1040,8 @@ function coopApply(ev, rt) {
     // settled. Otherwise it dies, with kill's rewards when this player's
     // event caused it (and not already paid for). The kill bonus is this
     // page's whenever the host names this player, a death guessed here
-    // included, at the tier in force now; once per enemy (scoreKill).
+    // included, at the tier this player's last hit on it was paid at, however
+    // late the event; once per enemy (scoreKill).
     const [, eid, pid] = ev,
       e = CC.byId.get(eid);
     if (!e) return;
@@ -1100,7 +1103,7 @@ function coopExec() {
         tool: p.tool,
         kills: G.kills,
         score: G.run.score,
-        paid: G.run.paid[e.slot],
+        paidHp: G.run.paid[e.slot],
       };
   } else if (!CC.exSkip && !CC.exRec && CC.exPin && CC.exPre) {
     // the finish ran this step: what it gave, and the event it sent. The
@@ -1168,8 +1171,8 @@ function coopTakeBack() {
   G.kills = back(G.kills, f.gain.kills, f.pre.kills);
   G.run.score = back(G.run.score, f.gain.score, f.pre.score);
   if (f.e.slot !== undefined) {
-    if (f.pre.paid === undefined) delete G.run.paid[f.e.slot];
-    else G.run.paid[f.e.slot] = f.pre.paid;
+    if (f.pre.paidHp === undefined) delete G.run.paid[f.e.slot];
+    else G.run.paid[f.e.slot] = f.pre.paidHp;
   }
   f.e.paid = false;
 }

@@ -2,9 +2,11 @@
 // the tiers, the meter, what breaks a combo and what does not.
 // Run with: node build.mjs && SCRIPT=$PWD/tests/t33.mjs node test.mjs smoke
 // and under touch on every device: node tests/touch-all.mjs tests/t33.mjs smoke
-// Every step returns an object with a boolean `pass`. Hits are made with
+// Every step returns an object with a boolean `pass`. Most hits are made with
 // DF.hitEnemy on the enemies of cave 99; an enemy is made aware and turned to
 // face the player first (face), so no ambush or backstab multiplies a hit.
+// The real-attack steps press keys (K) and run DF.sim, with the enemies put
+// by hand along the most open way from the player (lane, put, hold).
 //
 // The HUD steps drive DF.HUD.update themselves (frames(n), n steps of 1/60 s)
 // and read the DOM; no real frame runs inside a step. A shot step freezes the
@@ -25,6 +27,26 @@ const step = (name, body) => ({
   const hit = (e, dmg, atk) => DF.hitEnemy(face(e), dmg, 0, { src: "melee", atk });
   const boss = () => G.enemies.find((e) => e.def.boss);
   const last = () => G.msgs[G.msgs.length - 1] || {};
+  // for real attacks: K(a) presses action a for one step; lane(len) turns the
+  // player and the camera along the most open way from where they stand;
+  // put(e, d, s) sets e d metres ahead on that way and s to its right, facing
+  // the player, and hold() keeps every enemy put there where it was put, aware
+  // and facing, and the player out of harm, each step
+  const K = (a) => { DF.taps[DF.BIND[a]] = true; };
+  const lane = (len) => { const p = G.player, w = G.world; let best = -1, by = 0;
+    for (let i = 0; i < 64; i++) { const a = (i / 64) * Math.PI * 2; let m = 99;
+      for (let d = 0; d <= len; d += 0.5) m = Math.min(m, w.fieldAt(p.x + Math.sin(a) * d, p.z + Math.cos(a) * d));
+      if (m > best) { best = m; by = a; } }
+    p.yaw = DF.cam.yaw = by; DF.cam.px = p.x; DF.cam.pz = p.z; return best; };
+  const spots = new Map();
+  const put = (e, d, s = 0) => { const p = G.player, a = p.yaw;
+    e.x = e.hx = p.x + Math.sin(a) * d - Math.cos(a) * s; e.z = e.hz = p.z + Math.cos(a) * d + Math.sin(a) * s;
+    e.state = "idle"; e.kx = e.kz = 0; spots.set(e, [e.x, e.z]); return face(e); };
+  const hold = () => { G.player.iframe = 1; for (const [e, [x, z]] of spots) if (!e.dead) { e.x = x; e.z = z; e.kx = e.kz = 0; face(e); } };
+  // the steps (DF.sim's i) at which each of es first lost health
+  const track = (es) => { const h0 = es.map((e) => e.hp), at = es.map(() => -1);
+    return { at, h0, see: (i) => es.forEach((e, j) => { if (at[j] < 0 && e.hp < h0[j]) at[j] = i; }),
+      paid: () => es.reduce((s, e, j) => s + Math.round((h0[j] - Math.max(0, e.hp)) * 10), 0) }; };
   // the parts of the block that show outside rect r or overflow their own box
   // (bad), and those a wrapper that hides its overflow has pushed wholly out
   // of sight (gone: given way); a part the wrapper cuts is bad
@@ -106,6 +128,44 @@ export default [
   p = fresh(); es = pay(); p.iframe = 5; const plain = (e) => DF.hitEnemy(face(e), 1, 0, { src: "melee" });
   plain(es[0]); plain(es[1]); const same = G.run.hits; DF.sim(1 / 60); plain(es[2]); const next = G.run.hits;
   return { pass: shot === 1 && same === 1 && next === 2, shot, same, next };`),
+  step("attacks in the order A, B, A count two", `
+  // a volley, a swing, then a late shot of the volley
+  fresh(); const es = pay(); hit(es[0], 0.5, 1); hit(es[1], 0.5, 2); hit(es[2], 0.5, 1);
+  return { pass: G.run.hits === 2, hits: G.run.hits, atk: G.run.atk };`),
+  // ---- real attacks, by input and DF.sim ----
+  step("a real swing through two enemies is one hit, the next swing another", `
+  // b is out of reach when the swing lands on a, and is put in reach on the
+  // next step, still in the swing: one hit over two steps
+  const p = fresh(); spots.clear(); lane(8); const es = pay().slice(0, 2), [a, b] = es; G.enemies = es;
+  put(a, 1.6); put(b, 7); const w = track(es); let moved = false;
+  K("light"); DF.sim(0.45, (i) => { hold(); w.see(i); if (w.at[0] >= 0 && !moved) { moved = true; put(b, 1.4, 0.5); } });
+  const one = { hits: G.run.hits, score: G.run.score, at: w.at.slice(), paid: w.paid() };
+  DF.sim(0.5, hold); put(a, 1.6); put(b, 1.6, 0.5); K("light"); DF.sim(0.45, hold);
+  const c = { both: one.at[0] >= 0 && one.at[1] > one.at[0], one: one.hits === 1 && one.score > 0 && one.score === one.paid, two: G.run.hits === 2 };
+  return { pass: Object.values(c).every(Boolean), c, one, hits: G.run.hits };`),
+  step("a piercing arrow over several steps is one hit, a volley another", `
+  // the Ranger's drawn shot through two enemies 5 m apart, then its volley
+  const p = fresh("ranger"); spots.clear(); lane(14); const es = pay().slice(0, 2), [a, b] = es; G.enemies = es;
+  put(a, 5); put(b, 10); p.focus = 100; const w = track(es);
+  K("heavy"); DF.sim(1.2, (i) => { hold(); w.see(i); });
+  const one = { hits: G.run.hits, at: w.at.slice(), score: G.run.score, paid: w.paid() };
+  p.state = "free"; p.stam = p.maxStam; put(a, 5); put(b, 10); K("special"); DF.sim(1, hold);
+  const c = { both: one.at[0] >= 0 && one.at[1] > one.at[0], one: one.hits === 1 && one.score === one.paid, volley: G.run.hits === 2 && p.focus < 100 };
+  return { pass: Object.values(c).every(Boolean), c, one, hits: G.run.hits, focus: p.focus };`),
+  step("a tool counts once", `
+  // the Fighter's Rend, a wave through two enemies, after a swing
+  const p = fresh("fighter"); spots.clear(); lane(12); const es = pay().slice(0, 2), [a, b] = es; G.enemies = es;
+  put(a, 1.8); put(b, 8); K("light"); DF.sim(0.6, hold); const swing = G.run.hits;
+  p.state = "free"; put(a, 3); put(b, 7); const w = track(es); let wave = false;
+  K("tool"); DF.sim(1, (i) => { hold(); w.see(i); wave = wave || G.projs.some((q) => q.kind === "wave"); });
+  const c = { swing: swing === 1, wave, both: w.at[0] >= 0 && w.at[1] > w.at[0], once: G.run.hits === 2 };
+  return { pass: Object.values(c).every(Boolean), c, swing, at: w.at, hits: G.run.hits };`),
+  step("a solo execution pays the health left and the kill bonus, and counts one hit", `
+  const p = fresh(); spots.clear(); lane(6); const e = pay()[0]; G.enemies = [e]; put(e, 2);
+  e.hp = e.def.hp * 0.6; e.state = "stagger"; e.t = 0; e.dur = 3; const left = e.hp, s0 = G.run.score;
+  K("light"); DF.sim(1.2, () => { G.player.iframe = 1; });
+  const want = Math.round(left * 10) + Math.round(e.def.hp * 0.5 * 10), gain = G.run.score - s0;
+  return { pass: e.dead && gain === want && G.run.hits === 1, dead: e.dead, gain, want, hits: G.run.hits, state: p.state };`),
   step("a kill pays its bonus once", `
   fresh(); const e = pay()[0], s0 = G.run.score; hit(e, 999, 1); const gain = G.run.score - s0;
   const want = e.def.hp * 10 + Math.round(e.def.hp * 0.5 * 10);
@@ -117,7 +177,17 @@ export default [
   fresh(); const es = pay(); for (let i = 1; i <= 3; i++) hit(es[i], 0.5, i);
   const e = es[0], s0 = G.run.score; hit(e, 999, 4); const gain = G.run.score - s0;
   const want = e.def.hp * 10 + Math.round(e.def.hp * 0.5 * 10);
-  return { pass: e.dead && G.run.tier === 1 && gain === want, tier: G.run.tier, gain, want };`),
+  // one never hit pays at the tier in force
+  const u = es[6], s1 = G.run.score; DF.kill(u); const unhit = G.run.score - s1;
+  // a kill that comes later, after the combo is broken (as a co-op page's
+  // kill event does), pays at the tier its last hit was paid at: so does a boss
+  const o = es[4], w = boss(); hit(o, 1, 5); DF.scoreHit(w, 0, { atk: 6 });
+  G.player.iframe = 5; DF.scoreBreak(); DF.sim(1 / 60); const broken = G.run.tier === 0 && G.run.hits === 0;
+  const s2 = G.run.score; DF.kill(o); const late = G.run.score - s2;
+  const s3 = G.run.score; DF.scoreKill(w); const lateBoss = G.run.score - s3;
+  const c = { blow: e.dead && gain === want, unhit: unhit === Math.round(u.def.hp * 0.5 * 10 * 2), broken,
+    late: o.dead && late === Math.round(o.def.hp * 0.5 * 10 * 2), boss: lateBoss === w.def.hp * 10 * 2 };
+  return { pass: Object.values(c).every(Boolean), c, gain, want, unhit, late, lateBoss };`),
   step("the meter drains a tier at a time", `
   const p = fresh(), e = pay()[0], ex = p.x + 8, ez = p.z; G.enemies = [e];
   e.x = ex; e.z = ez; for (let i = 1; i <= 12; i++) hit(e, 0.5, i);
@@ -127,17 +197,32 @@ export default [
   const c = { top: top.tier === 2, one: one.tier === 1 && one.hits === DF.tierNeed(4, 1) && one.meter > 0.95 && one.fx === "down" && one.fxN === 1,
     zero: zero.tier === 0 && zero.hits === 0 && zero.fx === "down" && zero.fxN === 2, best: G.run.best === 2 && G.run.long === 12 };
   return { pass: Object.values(c).every(Boolean), c, one, zero };`),
+  step("the best tier and the longest combo hold when a break comes before the next step", `
+  const p = fresh(), es = pay(); for (let i = 1; i <= 12; i++) hit(es[i % es.length], 0.5, i);
+  const top = G.run.tier; p.iframe = 0; DF.hurtPlayer(5, null, { dmg: 5, px: p.x, pz: p.z + 1 });
+  const now = { hits: G.run.hits, best: G.run.best, long: G.run.long };
+  // and the steps after lower neither
+  p.iframe = 5; DF.sim(0.1); const later = { best: G.run.best, long: G.run.long };
+  return { pass: top === 2 && now.hits === 0 && now.best === 2 && now.long === 12 && later.best === 2 && later.long === 12, top, now, later };`),
   step("the meter holds out of combat", `
   const out = {};
-  for (const k of ["unaware", "far", "hidden"]) {
+  // an aware enemy close by that cannot be hit: hidden, safe (the eel under
+  // the water), aloft (the crocodile in the wall) or falling (a Drop)
+  const flag = { hidden: { hidden: true }, safe: { safe: true }, aloft: { aloft: true }, fall: { state: "fall", y: 50, vy: 0 } };
+  for (const k of ["unaware", "far", "hidden", "safe", "aloft", "fall"]) {
     const p = fresh(), es = pay(), e = es[1]; for (let i = 1; i <= 5; i++) hit(es[0], 0.5, i);
     G.enemies = [e]; const ex = p.x + (k === "far" ? 31 : k === "unaware" ? 25 : 10), ez = p.z;
-    Object.assign(e, { x: ex, z: ez, hx: ex, hz: ez, aware: k !== "unaware", state: k === "unaware" ? "idle" : "chase", hidden: k === "hidden" });
+    Object.assign(e, { x: ex, z: ez, hx: ex, hz: ez, aware: k !== "unaware", state: k === "unaware" ? "idle" : "chase" }, flag[k]);
     const was = JSON.stringify([G.run.hits, G.run.tier, G.run.meter]);
-    DF.sim(20, () => { e.x = ex; e.z = ez; if (k !== "unaware") e.aware = true; if (k === "hidden") e.hidden = true; p.iframe = 1; });
+    DF.sim(20, () => { e.x = ex; e.z = ez; if (k !== "unaware") e.aware = true; if (flag[k]) Object.assign(e, flag[k]); p.iframe = 1; });
     out[k] = { same: JSON.stringify([G.run.hits, G.run.tier, G.run.meter]) === was, hits: G.run.hits, tier: G.run.tier, aware: e.aware };
   }
-  return { pass: out.unaware.same && !out.unaware.aware && out.unaware.hits === 5 && out.far.same && out.hidden.same, out };`),
+  // the same enemy with no flag drains it (the control)
+  const p = fresh(), es = pay(), e = es[1]; for (let i = 1; i <= 5; i++) hit(es[0], 0.5, i);
+  G.enemies = [e]; const ex = p.x + 10, ez = p.z; Object.assign(e, { x: ex, z: ez, hx: ex, hz: ez, aware: true, state: "chase" });
+  DF.sim(1, () => { e.x = ex; e.z = ez; e.aware = true; p.iframe = 1; }); const drains = G.run.meter < 0.9;
+  const held = ["far", "hidden", "safe", "aloft", "fall"].every((k) => out[k].same);
+  return { pass: out.unaware.same && !out.unaware.aware && out.unaware.hits === 5 && held && drains, drains, out };`),
   step("an unblocked hit breaks it", `
   const p = fresh(), es = pay(); for (let i = 1; i <= 5; i++) hit(es[i], 0.5, i);
   const s0 = G.run.score, tier = G.run.tier, res = DF.hurtPlayer(5, null, { dmg: 5, px: p.x, pz: p.z + 1 });
@@ -181,6 +266,11 @@ export default [
   }
   const none = (o) => o.meter === 1 && o.hits === 0 && o.score === 0 && o.dead;
   return { pass: dummy && dot && none(out.born) && none(out.fromFall), dummy, dot, out };`),
+  step("a kill by damage over time pays no bonus", `
+  // the player's hit first: the kill by the tick still pays nothing
+  fresh(); const e = face(pay()[0]); hit(e, 5, 1); const was = JSON.stringify(G.run); e.hp = 3;
+  DF.hitEnemy(e, 5, 0, { src: "aoe", dot: true });
+  return { pass: e.dead && JSON.stringify(G.run) === was, dead: e.dead, run: G.run };`),
   step("an eel's shock on another enemy pays nothing", `
   fresh(); const e = face(pay()[0]), h0 = e.hp; G.run.meter = 0.5; const was = JSON.stringify(G.run);
   DF.hitEnemy(e, 22, 0, { src: "aoe", foe: true });
@@ -194,9 +284,11 @@ export default [
   return { pass: G.run.hits === 1 && G.run.meter === 1 && G.run.score === 0, run: G.run };`),
   step("a class change breaks the combo", `
   fresh("assassin"); const es = pay(); for (let i = 1; i <= 4; i++) hit(es[i], 0.5, i); const t1 = G.run.tier;
+  // picking the class already in play changes nothing
+  const r0 = JSON.stringify(G.run); DF.setClass("assassin"); const same = JSON.stringify(G.run) === r0;
   DF.setClass("fighter"); const after = { tier: G.run.tier, hits: G.run.hits, broke: G.run.broke }; let at = 0;
   for (let i = 1; i <= 3 && !at; i++) { hit(es[i], 0.5, 10 + i); if (G.run.tier === 1) at = i; }
-  return { pass: t1 === 1 && after.tier === 0 && after.hits === 0 && after.broke === 1 && at === 3, t1, after, at };`),
+  return { pass: same && t1 === 1 && after.tier === 0 && after.hits === 0 && after.broke === 1 && at === 3, same, t1, after, at };`),
   step("a new world starts clean", `
   const p = fresh(), es = pay(); p.iframe = 5; for (let i = 1; i <= 5; i++) hit(es[i], 0.5, i); DF.sim(1 / 60);
   const left = G.run.score; DF.enterHub(); const lr = G.lastRun;
@@ -207,7 +299,11 @@ export default [
   const S = G.world.spawns, slots = G.enemies.every((e) => S[e.slot] && S[e.slot].type === e.type && S[e.slot].x === e.hx && S[e.slot].z === e.hz)
     && new Set(G.enemies.map((e) => e.slot)).size === G.enemies.length;
   // the hall scored nothing, so leaving it leaves no last run
-  return { pass: left > 0 && hub && cave && slots && G.lastRun === null, left, lr, slots, run: G.run, last: G.lastRun };`),
+  const none = G.lastRun === null;
+  // a run with a mate (co-op) is kept at a score of 0 too, for the line on the way out
+  fresh(); G.run.mate = { cls: "mage", score: 50, tier: 1 }; DF.enterHub(); const m = G.lastRun;
+  const mate = !!m && m.score === 0 && !!m.mate && m.mate.score === 50;
+  return { pass: left > 0 && hub && cave && slots && none && mate, left, lr, slots, none, m, run: G.run };`),
   // ---- the HUD ----
   step("the block sits under the bars", `
   fresh(); DF.show("play"); frames(1);
@@ -266,6 +362,26 @@ export default [
     down: down.on === "down" && down.x === "\\u00d72" && down.off === "" && down.later === "",
     brk: brk.fx === "break" && brk.on === "brk" && brk.keep === "\\u00d72,4,true" && brk.mid === brk.keep && brk.off === "" && !brk.show };
   return { pass: Object.values(c).every(Boolean), c, up, down, brk };`),
+  step("as a break ends nothing of the combo shows", `
+  // real frames are drawn between the HUD's steps here, so the styles and the
+  // show fade run as in play. Under touch the break moves the row and the
+  // meter, not #combo: when it ends they must not show again while #combo
+  // fades. Each sample is #combo's opacity times its row's or meter's
+  const p = fresh(); DF.show("play"); frames(1); const es = pay(); for (let i = 1; i <= 12; i++) hit(es[i % es.length], 0.5, i); frames(60);
+  return (async () => {
+    const real = DF.HUD.update, raf = () => new Promise((r) => requestAnimationFrame(r));
+    const c = el("combo"), op = (q) => +getComputedStyle(q).opacity;
+    const seen = () => +(op(c) * Math.max(op(c.querySelector(".cr")), op(c.querySelector(".bar")))).toFixed(3);
+    DF.HUD.update = () => {};
+    try {
+      p.iframe = 0; DF.hurtPlayer(5, null, { dmg: 5, px: p.x, pz: p.z + 1 });
+      let n = 0; const during = [];
+      while (n < 60) { real(1 / 60); n++; if (!cl().contains("brk")) break; if (n === 6) during.push(seen()); await raf(); }
+      const after = [seen()];
+      for (let i = 0; i < 8; i++) { await raf(); real(1 / 60); after.push(seen()); }
+      return { pass: n === Math.ceil(0.7 * 60) && during[0] > 0.5 && Math.max(...after) < 0.02 && !cl().contains("show"), n, during, after };
+    } finally { DF.HUD.update = real; }
+  })();`),
   step("reduced motion animates nothing", `
   DF.setRM(true); const p = fresh(), e = pay()[0], ex = p.x + 8, ez = p.z; G.enemies = [e]; e.x = ex; e.z = ez;
   DF.show("play"); frames(1);

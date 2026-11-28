@@ -122,7 +122,9 @@
 - `#combo` is `position: static` under touch, so the meter and the streak
   are placed in `#score`'s box and span all of it. A break therefore
   animates `.cr` and the meter, not `#combo`: a transform on `#combo` would
-  make it their box for the 0.7 s.
+  make it their box for the 0.7 s. They come back to opaque as it ends, so
+  `scoreHud` takes `show` off `#combo` then with its fade off, hiding it at
+  once (`score.md`); with the fade they showed `×1 0 HITS` for 0.2 s.
 - **What gives way.** When the row is short of room it gives way in this
   order until it fits: the hit count, then the ally's multiplier
   (`#allyM`), then the word `ALLY`. The player's score and multiplier and
@@ -143,7 +145,8 @@
   12,345,678 and ×128 for both players the row fits on the narrowest box
   (Moto G4, 166 px) with about 5 px spare in the fallback fonts, giving way
   as far as the word `ALLY`; beside the vitals (136 px) the ally's number
-  goes too.
+  goes too. On a box 210 px wide or more the row shows everything at
+  12,345 beside 8,420 at ×8 and ×2 (t33's ally step).
 
 ## Tests
 
@@ -164,7 +167,8 @@
   gives way, the row reading own first, nothing past the box's right edge),
   and, at 498 by 280 with 24 px insets, the row beside the vitals, solo and
   with the ally at the worst case. That step restores the size and insets
-  in a `finally`. Look at `shots/<device>-t33-combo.png`.
+  in a `finally`. Another draws real frames through the end of a break and
+  checks that nothing of the combo shows just after it. Look at `shots/<device>-t33-combo.png`.
 - Run `tests/t15.mjs` on every device to look at the controls over the hall
   and over a fight. Open `shots/<device>-touch-hall.png` and
   `shots/<device>-touch-fight.png` and check them by eye.

@@ -1782,10 +1782,15 @@ export default [
           pe = c8.pup(37);
         c8.near(he, 1.5);
         c8.step(0.5);
+        // the killing blow lands at x4, and the combo is broken before the
+        // host's kill event arrives: the bonus is still paid at x4
+        const k = 2;
+        Object.assign(G.run, { tier: k, hits: DF.tierNeed(DF.chainLen(G.player.cls), k), meter: 1 });
         DF.hitEnemy(pe, 60, 0, { src: "melee" });
         const guessed = pe.dead,
-          s0 = G.run.score,
-          k = G.run.tier;
+          s0 = G.run.score;
+        DF.scoreBreak();
+        const broken = G.run.tier === 0 && G.run.hits === 0;
         let ev = null;
         const h = r.host,
           send = h.send;
@@ -1804,10 +1809,12 @@ export default [
         DF.devGod(false);
         return {
           guessed,
+          broken,
+          told: !!ev,
           hostDead: he.dead,
           kBy: he.kBy,
           hit: s0,
-          paidHit: s0 === Math.round(pe.def.hp * DF.SCORE.pts),
+          paidHit: s0 === Math.round(pe.def.hp * DF.SCORE.pts * 2 ** k),
           bonus: s1 - s0,
           want: Math.round(pe.def.hp * DF.SCORE.kill * DF.SCORE.pts * 2 ** k),
           after: G.run.score - s1,
@@ -1818,8 +1825,8 @@ export default [
       who = 0;
       return {
         pass:
-          mate.guessed && mate.hostDead && mate.paidHit && mate.bonus === 0 &&
-          mine.guessed && mine.hostDead && mine.paidHit && mine.bonus === mine.want && mine.want > 0 && mine.after === 0,
+          mate.guessed && mate.broken && mate.told && mate.hostDead && mate.paidHit && mate.bonus === 0 &&
+          mine.guessed && mine.broken && mine.told && mine.hostDead && mine.paidHit && mine.bonus === mine.want && mine.want > 0 && mine.after === 0,
         mate,
         mine,
       };
@@ -1832,7 +1839,7 @@ export default [
         c8 = window.__c8;
       G.manual = true;
       // out through the gate with the Warden dead, this page's score as set
-      const out = (mate) => {
+      const out = (mate, score = 48260) => {
         const r = c8.solo(mate ? { ping: 100, mate: "idle" } : { ping: 100 });
         DF.devGod(true);
         const h = r.host,
@@ -1844,7 +1851,7 @@ export default [
         h.recv(9, h.wire.eventEncode(["at", ++c8.seq, h.S.epoch]));
         for (let i = 0; i < 20 && !wd.dead; i++) c8.ask(9, ["hit", wd.id, 500, 0, 1, "melee", wd.x, wd.z, wd.state, wd.an]);
         h.leave(9);
-        G.run.score = 48260;
+        G.run.score = score;
         c8.step(2);
         const log = c8.msgLog();
         log();
@@ -1857,13 +1864,16 @@ export default [
       };
       const two = out(true),
         alone = out(false),
+        // a player who scored nothing still hears the ally's score
+        nil = out(true, 0),
         at = (o, t) => o.said.indexOf(t);
       const c = {
         two: two.hall && at(two, "You 48,260 · Ally 18,240") > at(two, "OUT ALIVE") && two.said.some((t) => /^Time /.test(t)) &&
           at(two, "You 48,260 · Ally 18,240") > two.said.findIndex((t) => /^Time /.test(t)),
         alone: alone.hall && at(alone, "You 48,260") >= 0 && !alone.said.some((t) => /Ally/.test(t)),
+        nil: nil.hall && at(nil, "You 0 · Ally 18,240") > at(nil, "OUT ALIVE"),
       };
-      return { pass: c.two && c.alone, c, two: two.said, alone: alone.said };
+      return { pass: c.two && c.alone && c.nil, c, two: two.said, alone: alone.said, nil: nil.said };
     },
   },
   {

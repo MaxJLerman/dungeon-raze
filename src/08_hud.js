@@ -321,9 +321,15 @@ const HUD = (() => {
         sc.fxT = FX_T[f];
       }
     }
+    // A break that ends hides the block at once, with no fade: under touch
+    // it moved the row and the meter, not #combo, and they come back as it
+    // ends, so a fade of #combo would show them (x1, 0 hits) for 0.2 s
+    let cut = false;
     if (sc.fxC) {
       sc.fxT -= dt;
       if (sc.fxT <= 0 || RM) {
+        cut = sc.fxC === "brk";
+        if (cut) c.style.transition = "none";
         c.classList.remove(sc.fxC);
         sc.fxC = "";
       }
@@ -339,6 +345,10 @@ const HUD = (() => {
       el.comboX.textContent = "×" + 2 ** k;
       el.comboN.textContent = r.hits;
       el.comboNext.textContent = "NEXT ×" + 2 ** (k + 1) + " AT " + tierNeed(N, k + 1);
+    }
+    if (cut) {
+      void c.offsetWidth;
+      c.style.transition = "";
     }
     const mw = (sat(r.meter) * 100).toFixed(1) + "%";
     if (el.mw !== mw) {

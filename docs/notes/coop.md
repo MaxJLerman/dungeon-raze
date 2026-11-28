@@ -669,13 +669,15 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   event names: `coopApply`'s kill branch calls `scoreKill(e)` whenever its
   pid is `CC.pid`, a death guessed here included (`kill` on a page pays no
   bonus, `NET` being set), and never for the other player's pid. The event
-  arrives some steps after the hit, so the bonus is paid at the tier in
-  force when it arrives, not the hit's (`score.md`); once per slot, so the
-  same kill told twice pays once. **A finish taken back:** `CC.exPre` and
+  arrives some steps after the hit, and the bonus is paid at `e.payK`, the
+  tier this page's last hit on the enemy was paid at, so the killing
+  blow's, not the tier in force when it arrives (`score.md`); once per
+  slot, so the same kill told twice pays once. **A finish taken back:** `CC.exPre` and
   `CC.fin.gain` carry `score` (from `G.run.score`), and `coopTakeBack`
   takes it back with the same `back()` as health, focus, the tool charge
-  and the kill. `CC.exPre` also keeps `paid`, what `G.run.paid` had for the
-  enemy's slot before the finish, and `coopTakeBack` puts it back (none
+  and the kill. `CC.exPre` also keeps `paidHp`, what `G.run.paid` had for
+  the enemy's slot before the finish (not `e.paid`, the flag that its
+  rewards were given), and `coopTakeBack` puts it back (none
   before is no entry), so the enemy, alive on the host, pays a later hit
   again. The combo hit the finish counted stays: a hit shown is counted. **Carried:** `scoreUpdate` copies the score and tier onto
   `G.player`, whose state carries them (the wire, above); the host's
@@ -690,9 +692,10 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   only when they differ, as the rest of the HUD does (t33 fills the line by
   hand outside co-op and relies on it). **On the way out:** after a swap
   with `won` set and `G.lastRun` not null (this player scored in the run
-  just left; `resetRun` in the build left it), the page says, after "OUT
+  just left, or it had a mate; `resetRun` in the build left it), the page says, after "OUT
   ALIVE" and the time, `You 48,260 · Ally 18,240` (class `""`, 6 s), the
-  second half only when `G.lastRun.mate` is set.
+  second half only when `G.lastRun.mate` is set; a player who scored
+  nothing beside a mate hears `You 0 · Ally 18,240`.
 - **The Worker driver** (`COOP_HOST.worker(scope)`). It reads `WebSocket`,
   `setInterval` and `performance` from `scope` or the global, inside that
   function only. The page posts `{ start: { hub: true, relay, code } }` (the
@@ -859,7 +862,9 @@ relay: "open" | "error" | "closed" }`; a closed relay leaves the run going
     and a leave, a friend who joins it again under way, its extras, the
     enemy count over seeds 1 to 20 and 99, the build time and a minute's
     step cost, each printed; a player's score and tier reaching the other's
-    snapshot and the host's own run left empty), and the Worker driver with a stand-in for the Worker's
+    snapshot, and after a hit and a kill a page proposed the host's own run
+    still as it started and each proxy's score only what its page sent),
+    and the Worker driver with a stand-in for the Worker's
     global (the 0.25 s cap, the pid byte, relay notices, a closed relay,
     stop, and a gate that does not stop it; a start in the hall, as the page
     posts it, and one with a seed and a grade in a cave).
@@ -939,8 +944,10 @@ relay: "open" | "error" | "closed" }`; a closed relay leaves the run going
     the friend arriving beside the host's arrival point, both scores on both
     pages (the ally line in a cave, hidden in the hall, this page's score in
     the other's snapshot), a kill paid to the player the host names (no
-    bonus for the other's pid on a death guessed here, one for this page's,
-    once), the scores said on the way out, with and without a mate),
+    bonus for the other's pid on a death guessed here, one for this page's
+    at its killing blow's tier though the combo broke before the event
+    came, once), the scores said on the way out, with and without a mate,
+    and with a mate at a score of 0),
     both with `smoke`; `tests/t32.mjs` (the Warden for two on the page,
     `smoke`: the boss bar's three notches for two and none alone; look at
     `shots/t32-bar.png`, three notches at a quarter, half and three
@@ -1079,6 +1086,8 @@ relay: "open" | "error" | "closed" }`; a closed relay leaves the run going
   for two, the wire must carry those flags.
 - A hit the host refuses (its guess runs out) keeps its points, since a hit
   is paid when it is shown.
+- `G.run.mate` keeps a departed partner's last score, so the line on the
+  way out still names them.
 - The crocodile's chunk cap (`CROC.rockCap`) and its landing loop act on
   every entry of `G.chunks`, the seal's capsules included. No world has both
   today.
