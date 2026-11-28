@@ -112,11 +112,12 @@ function runsDrop() {
     /* storage may be unavailable */
   }
 }
-// The run being left: written once, when it is a dungeon's run whose boss is
-// dead, outside the dev menu's switches and not on the co-op host.
+// The run being left: written once, when it is a dungeon's run whose boss
+// died with this player in it (not late), outside the dev menu's switches
+// and not on the co-op host.
 function runEnd() {
   const r = G.run;
-  if (!r.gate || !G.bossDead || r.saved) return;
+  if (!r.gate || !G.bossDead || r.saved || r.late) return;
   if ((DEV && DEV.noSave()) || (NET && NET.host)) return;
   runsAdd(runRecord());
   r.saved = true;

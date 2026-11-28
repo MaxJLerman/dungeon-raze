@@ -60,6 +60,13 @@ run leaves (**Run records**, below); the phone layout is in `touch.md`.
     think, which in co-op is the host. Time dead in the chamber counts.
   - `saved`: `false` until `runEnd` writes the run's record (**Run
     records**), so a run is written once.
+  - `late`: `false`, and true only on a co-op page that joined a dungeon
+    whose boss was already dead (below, **Co-op** under **Run records**).
+    `G.bossDead` means what it always has; `late` only stops the record.
+  - A friend who joins a room while the pair is in a dungeon builds that
+    cave in `coopJoin` before `NET` is set, so `newRun` gives it `coop:
+    false`; `coopJoin` sets `G.run.coop = true` once `NET` is assigned,
+    for a dungeon's run (`G.run.gate` set; the hall's run is left alone).
 - `scoreKey(list, key)` adds `key` to one of the two lists of keys, dropping
   the oldest past `SCORE_KEYS`, and is false when it was there already.
 - `resetRun` first calls `runEnd()` (**Run records**), then sets
@@ -277,8 +284,8 @@ host (`NET && NET.host`): `runEnd`, `runsAdd` and `runsDrop` return,
 
 - **When it is written.** `runEnd()` writes `runRecord()` with `runsAdd` and
   sets `G.run.saved`, only when `G.run.gate` is set (a dungeon, not the
-  hall), `G.bossDead`, `!G.run.saved`, `!(DEV && DEV.noSave())` and
-  `!(NET && NET.host)`. It is called first thing in `resetRun`, before
+  hall), `G.bossDead`, `!G.run.saved`, `!G.run.late`, `!(DEV &&
+  DEV.noSave())` and `!(NET && NET.host)`. It is called first thing in `resetRun`, before
   `G.run`, `G.runT`, `G.deaths`, `G.bossDead` or the player are replaced,
   and every way out of a dungeon builds a new world and so passes there:
   Return to base and Exit to main menu (pause, death and win screens),
@@ -332,6 +339,15 @@ host (`NET && NET.host`): `runEnd`, `runsAdd` and `runsDrop` return,
   player's class and score in `mate`; the host records nothing. Both a
   trip back through the gate over the dead Warden and the room ending in
   the dungeon write it (t28).
+- **A record needs this player in the run when its boss died.** A friend
+  who joins a room whose dungeon's boss is already dead did not clear it:
+  `coopJoin` sets `G.run.late` when the join's world has `G.bossDead`
+  (`coopBuild` takes it from the join data), and `runEnd` writes nothing
+  for a late run, by the gate, by the room ending or from the room screen
+  before entering (`coopLeaveRoom`'s `enterHub`). A page that was in the
+  run when the boss died, a join straight into the dungeon included, is
+  recorded. `runAtStake` is unchanged: the boss is dead, so leaving loses
+  nothing and nothing is asked.
 
 ## Tests
 
@@ -388,7 +404,10 @@ host (`NET && NET.host`): `runEnd`, `runsAdd` and `runsDrop` return,
   `kills` it counts, once though told twice, the line on the way out, with
   a score of 0 too, and a cleared run for two recorded on the page by the
   trip back and by the room ending, with the other player's class and
-  score, and nothing with the Warden alive or in the dev menu's co-op run);
+  score, and nothing with the Warden alive or in the dev menu's co-op run;
+  a page that joins the cave under way playing it for two and recorded
+  when there as the Warden died, and not when it joined with the Warden
+  dead, by the gate or the room ending);
   `coop.md` says how to run them.
 - Its HUD steps call `DF.HUD.update(1 / 60)` themselves (`frames(n)`) and
   read the DOM; no real frame runs inside a step but in the break's end. They check the block's
@@ -433,12 +452,3 @@ host (`NET && NET.host`): `runEnd`, `runsAdd` and `runsDrop` return,
   puppet's `aware` is the host's flag, set for whichever player it hunts.
 - `G.run.mate` keeps a departed partner's last score, so the line on the
   way out still names them, and so does the run's record.
-- A friend who joins a room while the pair is in a dungeon builds that
-  cave in `coopJoin` before `NET` is set, so `newRun` gives the run
-  `coop: false`, and its record (with a `mate`) counts as solo for the
-  bests. A run that starts from the co-op hall, as every room does, is
-  right.
-- A friend who joins a room whose dungeon's boss is already dead has a
-  cleared run at once (`coopBuild` sets `G.bossDead` from the join), so
-  leaving it records a run they never fought, even when they leave from
-  the room screen before entering (`coopLeaveRoom`'s `enterHub`).

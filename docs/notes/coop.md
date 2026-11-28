@@ -99,7 +99,10 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
     hall (`coopBuild`'s `enterHub(from, true)`, whose `resetRun` calls
     `runEnd`) and the room ending (`coopEnd`'s `enterHub()`, by which time
     `NET` is `null`) both write it, with `coop` true and `G.run.mate` as
-    the record's `mate`.
+    the record's `mate`. `coopJoin` sets `G.run.coop` true once `NET` is
+    assigned (the join's world was built before it), and `G.run.late` when
+    the joined dungeon's boss is already dead, so a late friend's run is not
+    recorded (`score.md`).
   - `09_main.js`: `frame` calls `NET.frame(dt)` every frame in real time
     and runs the simulation under every screen while `NET.live`
     (`coopStill` keeps a paused player still, and the title's own clock

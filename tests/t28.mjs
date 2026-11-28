@@ -1948,6 +1948,71 @@ export default [
     },
   },
   {
+    name: "a friend who joins a run under way plays it for two, and is recorded only when there as the boss died",
+    eval: () => {
+      const { G } = DF,
+        c8 = window.__c8;
+      G.manual = true;
+      const cleared = JSON.parse(JSON.stringify(DF.CLEARED));
+      // a page that joins the host's cave, not the hall; with dead, a player 9
+      // kills the Warden and leaves before it joins
+      const join = (dead) => {
+        DF.runsDrop();
+        const r = c8.solo({
+          ping: 50,
+          mate: "idle",
+          save: true,
+          before: dead
+            ? (h) => {
+                const ask = (ev) => h.recv(9, h.wire.eventEncode([ev[0], ++c8.seq, ...ev.slice(1)]));
+                h.recv(9, h.wire.eventEncode(["hello", 0, h.v, "fighter", h.build]));
+                ask(["at", h.S.epoch]);
+                const wd = [...h.S.byId.values()].find((e) => e.def.boss);
+                for (let i = 0; i < 20 && !wd.dead; i++) ask(["hit", wd.id, 500, 0, 1, "melee", wd.x, wd.z, wd.state, wd.an]);
+                h.leave(9);
+              }
+            : null,
+        });
+        c8.step(0.5);
+        return { r, cave: G.zone === "cave", coop: G.run.coop, late: G.run.late, dead: G.bossDead };
+      };
+      const intoGate = () => {
+        G.player.x = G.gate.x;
+        G.player.z = G.gate.z;
+        return c8.arrive("hub");
+      };
+      const out = {};
+      // there when the Warden dies: out through its gate
+      let s = join(false);
+      c8.hostKill(2, [...s.r.host.S.byId.values()].find((e) => e.def.boss));
+      c8.step(2);
+      const there = { dead: G.bossDead, late: G.run.late };
+      intoGate();
+      const all = DF.runsAll();
+      out.there = { cave: s.cave, coop: s.coop, late: s.late, wasDead: s.dead, ...there, hub: G.zone === "hub", n: all.length, recCoop: all[0] && all[0].coop };
+      // joined with the Warden dead: out through its gate, and by the room ending
+      s = join(true);
+      intoGate();
+      out.lateGate = { cave: s.cave, coop: s.coop, late: s.late, dead: s.dead, hub: G.zone === "hub", n: DF.runsAll().length };
+      s = join(true);
+      DF.coopEnd("host");
+      out.lateEnd = { cave: s.cave, late: s.late, dead: s.dead, hub: G.zone === "hub", n: DF.runsAll().length };
+      DF.runsDrop();
+      DF.resetCleared();
+      for (const id in cleared) for (const g of cleared[id]) DF.clearGrade(g, id);
+      DF.show("play");
+      const t = out.there,
+        g = out.lateGate,
+        e = out.lateEnd;
+      const c = {
+        there: t.cave && t.coop === true && t.late === false && !t.wasDead && t.dead && t.hub && t.n === 1 && t.recCoop === true,
+        lateGate: g.cave && g.coop === true && g.late === true && g.dead && g.hub && g.n === 0,
+        lateEnd: e.cave && e.late === true && e.dead && e.hub && e.n === 0,
+      };
+      return { pass: Object.values(c).every(Boolean), c, out };
+    },
+  },
+  {
     name: "a fight with the other player in view, for the screenshot",
     eval: () => {
       const { G } = DF,

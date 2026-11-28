@@ -461,6 +461,13 @@ function coopJoin(j) {
     onBlast: coopBlast,
     taken: coopTaken,
   };
+  // a dungeon's run the join built is one for two (newRun ran before NET
+  // was set), and one joined with its boss already dead is not this
+  // player's to record; the hall's run is left as it is
+  if (G.run.gate) {
+    G.run.coop = true;
+    if (G.bossDead) G.run.late = true;
+  }
   for (const q of Array.isArray(j.peers) ? j.peers : [])
     if (Array.isArray(q) && coopNum(q[0]) && typeof q[1] === "string") coopPeer(q[0], q[1]);
 }

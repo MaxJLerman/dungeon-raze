@@ -24,7 +24,8 @@ const SCORE_KEYS = 8;
 // health taken off enemies and lost by the player, unrounded; parry, dodge
 // (perfect dodges) and deaths; boss, { type, secs, taken, deaths, tier } of
 // the fight, null until it starts (scoreBoss); saved, whether the record is
-// written.
+// written; late, a co-op page that joined with the boss already dead, which
+// did not clear the run and so is not recorded.
 function runFresh() {
   return {
     score: 0,
@@ -52,6 +53,7 @@ function runFresh() {
     deaths: 0,
     boss: null,
     saved: false,
+    late: false,
   };
 }
 // The number of moves in a class's light chain

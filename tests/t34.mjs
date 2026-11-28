@@ -32,7 +32,7 @@ export default [
   step("a fresh run holds every counter at nothing", `
   const r = DF.runFresh();
   const c = { kills: JSON.stringify(r.kills) === "{}", zero: [r.landed, r.dealt, r.taken, r.parry, r.dodge, r.deaths].every((v) => v === 0),
-    boss: r.boss === null, saved: r.saved === false, gate: r.gate === null, coop: r.coop === false };
+    boss: r.boss === null, saved: r.saved === false, late: r.late === false, gate: r.gate === null, coop: r.coop === false };
   return { pass: Object.values(c).every(Boolean), c, r };`),
   step("a run counts its fighting", `
   fresh(); const hs = pay().filter((e) => e.type === "husk").slice(0, 3), h0 = hs.map((e) => e.hp);
