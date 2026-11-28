@@ -108,14 +108,18 @@ function devWardenPhase(n) {
 }
 // God mode: hurtPlayer takes nothing and grabPlayer refuses while it is on,
 // and tick keeps everything full. It stays on through world swaps and is
-// off on every page load. Returns the new setting.
+// off on every page load. A run in which it was ever on saves nothing: the
+// run is kept in DEV.runR (noSave) as it is switched on and on every tick.
+// Returns the new setting.
 function devGod(on = !DEV.god) {
   DEV.god = !!on;
+  if (DEV.god) DEV.runR = G.run;
   devRender();
   return DEV.god;
 }
 function devTick() {
   const p = G.player;
+  if (DEV.god) DEV.runR = G.run;
   if (!DEV.god || !p || p.state === "dead") return;
   p.hp = p.maxHp;
   p.stam = p.maxStam;

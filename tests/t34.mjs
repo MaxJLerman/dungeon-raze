@@ -183,6 +183,27 @@ export default [
     dodge: out.dodge.res === "none" && out.dodge.dodge === 1 && out.dodge.again === 1,
     death: out.death === 1, kept: out.kept, fight: G.run.boss === null };
   return { pass: Object.values(c).every(Boolean), c, out };`),
+  step("a blow past the player's health counts only the health they had", `
+  const out = {};
+  // in the boss's chamber, so the fight counts it too; the Warden kept out of the way
+  let p = fresh(); const bc = G.world.boss; G.enemies = []; p.x = bc.x; p.z = bc.z;
+  DF.sim(1 / 60, () => { p.iframe = 1; }); p.iframe = 0; p.state = "free";
+  // a hit that takes health and leaves the player standing still breaks the combo
+  G.run.hits = 3; p.hp = 50; DF.hurtPlayer(5, null, { dmg: 5, px: p.x + 1, pz: p.z });
+  out.open = { broke: G.run.broke, hits: G.run.hits, taken: G.run.taken };
+  // a killing blow of 60 at 5 health
+  p.state = "free"; p.hp = 5; G.run.hits = 3; const t0 = G.run.taken, b = G.run.boss, b0 = b && b.taken;
+  DF.hurtPlayer(60, null, { dmg: 60, px: p.x + 1, pz: p.z });
+  out.over = { taken: G.run.taken - t0, boss: b && b.taken - b0, dead: p.state === "dead", hits: G.run.hits };
+  // a block's chip that kills: only what was left
+  p = fresh(); p.state = "guard"; p.guardT = 1; p.stam = p.maxStam; p.hp = 0.5;
+  const t1 = G.run.taken; DF.hurtPlayer(200, null, { dmg: 200, px: p.x + Math.sin(p.yaw), pz: p.z + Math.cos(p.yaw) });
+  out.chip = { taken: G.run.taken - t1, dead: p.state === "dead" };
+  G.state = "play";
+  const c = { open: out.open.broke === 1 && out.open.hits === 0 && near(out.open.taken, 5),
+    over: near(out.over.taken, 5) && near(out.over.boss, 5) && out.over.dead && out.over.hits === 0,
+    chip: near(out.chip.taken, 0.5) && out.chip.dead };
+  return { pass: Object.values(c).every(Boolean), c, out };`),
   step("the boss fight is timed while the player is in the chamber", `
   const p = fresh(), bc = G.world.boss, w = G.enemies.find((e) => e.def.boss), out = { type: w.type };
   // the Warden stays alive and out of the way: only the chamber is timed
@@ -231,7 +252,8 @@ export default [
   const keys = ["v", "mode", "at", "gate", "cls", "coop", "mate", "secs", "score", "tier", "long", "broke", "kills", "landed", "dealt", "taken", "parry", "dodge", "deaths", "boss"];
   const c = { keys: JSON.stringify(Object.keys(r).sort()) === JSON.stringify(keys.slice().sort()),
     head: r.v === 1 && r.mode === "gate" && r.gate === "E" && r.cls === "assassin" && r.coop === false && r.mate === null && Math.abs(r.at - Date.now()) < 5000,
-    secs: r.secs === 62, score: r.score === run.score && r.score > 0, tier: r.tier === run.best, long: r.long === run.long && r.long > 0,
+    // the run's time floored, as the win screen writes it; the boss's rounded
+    secs: r.secs === 61, score: r.score === run.score && r.score > 0, tier: r.tier === run.best, long: r.long === run.long && r.long > 0,
     counts: r.broke === 4 && r.parry === 2 && r.dodge === 3 && r.landed === run.landed && r.deaths === run.deaths,
     whole: r.dealt === Math.round(run.dealt) && r.taken === Math.round(run.taken) && r.taken === 3 && Number.isInteger(r.dealt),
     kills: r.kills !== kills && JSON.stringify(r.kills) === JSON.stringify(run.kills) && r.kills.husk === 1 && r.kills.warden === 1,
@@ -282,13 +304,16 @@ export default [
   clear(); DF.toBase(); out.godBase = DF.runsAll().length;
   fresh(); clear(); outGate(); out.godGate = DF.runsAll().length; DF.toTitle(); out.godTitle = DF.runsAll().length;
   DF.devGod(false);
+  // a run in which god mode was ever on saves nothing: on for the kill and off before leaving, or on and off with a step between
+  fresh(); DF.devGod(true); clear(); DF.devGod(false); DF.toBase(); out.godOff = DF.runsAll().length; DF.runsDrop();
+  fresh(); DF.devGod(true); DF.sim(1 / 60, () => { G.player.iframe = 1; }); DF.devGod(false); clear(); DF.toBase(); out.godOnce = DF.runsAll().length; DF.runsDrop();
   // a run the dev menu started, left for a world it did not
   DF.devBoss("E", 5); G.manual = true; clear(); DF.toBase(); out.boss = DF.runsAll().length;
   DF.devGate("E"); G.manual = true; clear(); DF.enterCave("E", 5); out.gate = DF.runsAll().length;
   // with the switches off a run is recorded again
   fresh(); clear(); DF.toBase(); out.after = DF.runsAll().length;
   G.state = "play";
-  const c = { god: out.godBase === 0 && out.godGate === 0 && out.godTitle === 0, run: out.boss === 0 && out.gate === 0, after: out.after === 1 };
+  const c = { god: out.godBase === 0 && out.godGate === 0 && out.godTitle === 0, godOff: out.godOff === 0 && out.godOnce === 0, run: out.boss === 0 && out.gate === 0, after: out.after === 1 };
   return { pass: Object.values(c).every(Boolean), c, out };`),
   step("a run is at stake in a dungeon whose boss is alive", `
   fresh(); const out = { cave: DF.runAtStake() };
@@ -323,11 +348,15 @@ export default [
   // what runsAll hands out cannot change the store
   const got = DF.runsAll(); got.reverse(); got.length = 1; out.copy = DF.runsAll().length === 52 && DF.runsAll()[0].at === 10;
   out.keys = [DF.runBestKey(rec(1, 1)), DF.runBestKey(rec(1, 1, { coop: true, gate: "D", cls: "ranger" }))];
+  // the best of each key, worked out once for the store and the ledger: the highest score, the older of a tie, in any order given
+  const bl = [rec(5, 100), rec(3, 100), rec(4, 50), rec(6, 70, { cls: "ranger" }), rec(7, 80, { coop: true })], bcopy = JSON.stringify(bl);
+  out.best = { ats: DF.runsBest(bl).map((r) => r.at).sort((a, b) => a - b), same: JSON.stringify(bl) === bcopy, own: DF.runsBest(bl).every((r) => bl.includes(r)) };
   const c = { sixty: out.sixty.n === 51 && out.sixty.third && out.sixty.order && out.sixty.newest && out.sixty.stored === 51,
     beaten: out.beaten.n === 50 && !out.beaten.third && out.beaten.top && out.beaten.oldest === 1011,
     modes: out.modes.n === 52 && out.modes.solo && out.modes.coop && !out.modes.others && out.modes.first === 10 && out.modes.second === 11,
     pure: out.pure.same && JSON.stringify(out.pure.ats) === "[3,4,5]", tie: JSON.stringify(out.tie) === "[0,2]",
-    copy: out.copy, keys: out.keys[0] === "E|assassin|1" && out.keys[1] === "D|ranger|2" };
+    copy: out.copy, keys: out.keys[0] === "E|assassin|1" && out.keys[1] === "D|ranger|2",
+    best: JSON.stringify(out.best.ats) === "[3,6,7]" && out.best.same && out.best.own };
   return { pass: Object.values(c).every(Boolean), c, out };`),
   step("a store that will not parse is an empty store", `
   const good = rec(1, 10), out = {};
@@ -344,6 +373,41 @@ export default [
   out.rewrite = s.v === 1 && s.runs.length === 1 && s.runs[0].at === 1;
   DF.runsDrop();
   const c = { text: out.text === 0, array: out.array === 0, v2: out.v2 === 0, runs: out.runs === 0, mixed: out.mixed === 1, odd: out.odd === 1, rewrite: out.rewrite };
+  return { pass: Object.values(c).every(Boolean), c, out };`),
+  step("a store of a later version is left alone", `
+  const out = {}, later = JSON.stringify({ v: 2, runs: [{ v: 2, at: 1, score: 5, gate: "E", cls: "assassin", extra: true }], more: "a later build's" });
+  DF.runsDrop(); localStorage.setItem(RK, later);
+  out.before = DF.runsAll().length;
+  DF.runsAdd(rec(9, 90)); DF.runsAdd(rec(10, 100));
+  // byte for byte as it was; the records live for the session
+  out.same = localStorage.getItem(RK) === later; out.session = DF.runsAll().map((r) => r.at);
+  // a cleared run left over it is not written either
+  fresh(); clear(); DF.toBase(); G.state = "play"; out.after = localStorage.getItem(RK) === later; out.n = DF.runsAll().length;
+  // with no usable v (missing, or not a number) it is the wrong shape, and written over as before
+  const over = (raw) => { DF.runsDrop(); localStorage.setItem(RK, raw); DF.runsAdd(rec(3, 30)); const s = JSON.parse(localStorage.getItem(RK)); return s.v === 1 && s.runs.length === 1 && s.runs[0].at === 3; };
+  out.none = over(JSON.stringify({ runs: [rec(1, 1)] })); out.str = over(JSON.stringify({ v: "2", runs: [] })); out.arr = over("[1,2]");
+  DF.runsDrop();
+  const c = { before: out.before === 0, same: out.same, session: JSON.stringify(out.session) === "[9,10]", after: out.after && out.n === 3, none: out.none, str: out.str, arr: out.arr };
+  return { pass: Object.values(c).every(Boolean), c, out };`),
+  step("two pages of the game on one store keep each other's records", `
+  DF.runsDrop(); const out = {};
+  // another page of the same browser: it reads the key and writes its own record on it
+  const other = (r) => { const d = JSON.parse(localStorage.getItem(RK)); d.runs.push(r); localStorage.setItem(RK, JSON.stringify(d)); };
+  const ats = () => JSON.parse(localStorage.getItem(RK)).runs.map((r) => r.at);
+  DF.runsAdd(rec(1000, 10)); other(rec(2000, 20));
+  // the cache is not read again on every call
+  out.cached = DF.runsAll().map((r) => r.at);
+  DF.runsAdd(rec(3000, 30));
+  out.key = ats(); out.all = DF.runsAll().map((r) => r.at);
+  // again, and nothing is doubled: the same record on the key and in the cache is one, two alike from two runs are two
+  other(rec(4000, 40)); DF.runsAdd(rec(5000, 50)); DF.runsAdd(rec(5000, 50));
+  out.key2 = ats(); out.all2 = DF.runsAll().map((r) => r.at);
+  // a page that loads the key now has them all
+  const raw = localStorage.getItem(RK); DF.runsDrop(); localStorage.setItem(RK, raw); out.loaded = DF.runsAll().map((r) => r.at);
+  DF.runsDrop();
+  const c = { cached: JSON.stringify(out.cached) === "[1000]", key: JSON.stringify(out.key) === "[1000,2000,3000]", all: JSON.stringify(out.all) === "[1000,2000,3000]",
+    key2: JSON.stringify(out.key2) === "[1000,2000,3000,4000,5000,5000]", all2: JSON.stringify(out.all2) === JSON.stringify(out.key2),
+    loaded: JSON.stringify(out.loaded) === JSON.stringify(out.key2) };
   return { pass: Object.values(c).every(Boolean), c, out };`),
   step("a write that fails keeps the record for the session", `
   fresh(); DF.runsDrop(); const set = Storage.prototype.setItem, out = {};
@@ -379,6 +443,26 @@ export default [
   G.state = "play";
   return { pass: typeof before === "string" && before.length > 0 && after === before, before: before && before.length, same: after === before };`),
   // ---- the ledger (08f_ledger.js) ----
+  lstep("a cleared sewer run is recorded, and the ledger shows it", `
+  // gate D end to end: a couple of seconds in the crocodile's cavern, the kill, out by the gate
+  DF.setClass("fighter"); DF.newRun(5, "D"); G.state = "play"; G.manual = true; DF.runsDrop();
+  const p = G.player, bc = G.world.boss, croc = G.enemies.find((e) => e.def.boss), out = { type: croc && croc.type, gate: G.run.gate, stake: DF.runAtStake() };
+  p.x = bc.x + bc.r * 0.5; p.z = bc.z;
+  DF.sim(2, () => { p.iframe = 1; p.hp = p.maxHp; });
+  out.inBoss = G.inBoss; out.secs = G.run.boss && G.run.boss.secs;
+  DF.kill(croc); out.dead = G.bossDead;
+  DF.sim(3, () => { p.iframe = 1; if (G.gate) { p.x = G.gate.x; p.z = G.gate.z; } if (G.state === "win") return false; });
+  out.win = G.state === "win";
+  const all = DF.runsAll(), r = all[0] || {};
+  out.n = all.length; out.rec = { gate: r.gate, cls: r.cls, boss: r.boss && r.boss.type, kill: r.kills && r.kills[croc.type], secs: r.boss && r.boss.secs };
+  DF.enterHub(); G.state = "play"; G.manual = true; DF.show("ledger"); await draw();
+  out.heads = [...document.querySelectorAll("#lgGrid .lg-sec h3")].map(txt); out.lgGate = txt($("lgGate"));
+  out.chips = [...document.querySelectorAll("#lgChips .lg-chip")].map(txt); out.row = txt(rows()[0] && rows()[0].querySelector(".lg-g"));
+  DF.ledgerClose(); DF.runsDrop();
+  const c = { sewer: out.gate === "D" && out.stake === true && out.inBoss === true && Math.abs(out.secs - 2) <= 0.1 && out.dead && out.win,
+    rec: out.n === 1 && out.rec.gate === "D" && out.rec.cls === "fighter" && out.rec.boss === out.type && out.type === "croc" && out.rec.kill === 1 && out.rec.secs === 2,
+    ledger: out.heads.includes("Boss · Old Sluicejaw") && out.lgGate === "GATE D" && JSON.stringify(out.chips) === JSON.stringify(["ALL GATES", "GATE D"]) && out.row === "D" };
+  return { pass: Object.values(c).every(Boolean), c, out };`),
   lstep("the ledger lists the runs, newest first", `
   const A = at(20, 9, 5), B = at(28, 14, 32);
   const shown = await open([rec(A, 1200, { cls: "fighter" }), rec(A + 1000, 34567, { gate: "D" }), rec(B, 1234567, { cls: "ranger", coop: true, mate: { cls: "mage", score: 900 } }), rec(A + 2000, 800, { cls: "fighter" })]);
@@ -411,7 +495,7 @@ export default [
   await open(fill());
   const all = DF.runsAll(), top = all[all.length - 1];
   const c = { sel: LG.sel === top && top.at === at(28, 14, 32),
-    head: txt($("lgGate")) === "GATE D" && txt($("lgCls")) === "Assassin" && txt($("lgMeta")) === "28 Nov 2026 · 10:42 · solo" && txt($("lgScore")) === "41,760" && txt($("lgMate")) === "" };
+    head: txt($("lgGate")) === "GATE D" && txt($("lgCls")) === "Assassin" && txt($("lgMeta")) === "28 Nov 2026 · Time 10:42 · solo" && txt($("lgScore")) === "41,760" && txt($("lgMate")) === "" };
   const boss = "Boss · Old Sluicejaw", L = lines();
   c.heads = JSON.stringify(heads()) === JSON.stringify(["Combo", "Fighting", "Kills by enemy", boss]);
   c.cols = JSON.stringify([...$("lgGrid").children].map((col) => [...col.querySelectorAll("h3")].map(txt))) === JSON.stringify([["Combo", "Fighting"], ["Kills by enemy", boss]]);
@@ -425,7 +509,7 @@ export default [
   c.bars = JSON.stringify(bars) === JSON.stringify([["Rat", "30", 100], ["Drowned", "12", 40], ["Bloater", "9", 30], ["Eel", "5", 17], ["Siren", "3", 10], ["Old Sluicejaw", "1", 3]]);
   // a co-op run: the partner's class and score under the score
   DF.ledgerPick(idx(at(23, 18, 12)));
-  c.coop = LG.sel.at === at(23, 18, 12) && txt($("lgGate")) === "GATE E" && txt($("lgCls")) === "Fighter" && txt($("lgMeta")) === "23 Nov 2026 · 15:05 · co-op" &&
+  c.coop = LG.sel.at === at(23, 18, 12) && txt($("lgGate")) === "GATE E" && txt($("lgCls")) === "Fighter" && txt($("lgMeta")) === "23 Nov 2026 · Time 15:05 · co-op" &&
     txt($("lgScore")) === "21,350" && txt($("lgMate")) === "Ally · Tanker · 18,240" && heads()[3] === "Boss · The Ossuary Warden";
   // with no kills, a dash for attacks per kill
   DF.runsAdd(rec(at(28, 23, 0), 500, { kills: {}, landed: 12 })); DF.ledgerPick(idx(at(28, 23, 0)));
@@ -598,6 +682,27 @@ export default [
   const c = { was, one: LG.one === false && LG.sel.at === at(23, 18, 12), list: seen($("lgList")), run: !seen(scr.querySelector(".lg-body")), runs: !seen($("btnLedgerList")),
     sel: +rows().find((r) => r.classList.contains("sel")).dataset.i === idx(at(23, 18, 12)), tall: tall(), fits: fits() };
   return { pass: Object.values(c).every(Boolean), c };`),
+  lstep("one column at a time: Runs comes back to a row far down the list", `
+  if (!matchMedia("(max-height: 420px), (max-width: 760px)").matches) return { pass: true, skipped: "a wide screen" };
+  const list = [];
+  for (let i = 0; i < 40; i++) list.push(mk("E", "fighter", at(10, 8, i), 1000 + i * 10));
+  const tap = async (e) => { const b = e.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
+    if (DF.TOUCH.on) { await __touch("touchStart", [{ id: 1, x, y }]); await __touch("touchEnd", [{ id: 1, x, y }]); await sleep(150); } else e.click(); };
+  // the 35th row, scrolled to as a finger would, then picked
+  // a phone with no controller: no pad focus, nothing focused
+  const far = async (pick) => { await open(list); DF.PAD.setFocus(null); if (document.activeElement) document.activeElement.blur();
+    const r = rows()[34], i = +r.dataset.i; r.scrollIntoView({ block: "center" }); await draw();
+    const top0 = $("lgList").scrollTop; await pick(r); return { i, top0, picked: LG.one === true && LG.sel === DF.runsAll()[i] }; };
+  const back = async (i, how) => { await how(); await draw();
+    const s = document.querySelector("#lgList .lg-row.sel"), lr = $("lgList").getBoundingClientRect(), sr = s && s.getBoundingClientRect();
+    return { back: LG.one === false && seen($("lgList")) && !!s && +s.dataset.i === i, inView: !!sr && sr.top >= lr.top - 1 && sr.bottom <= lr.bottom + 1,
+      list: [lr.top, lr.bottom].map(Math.round), row: sr && [sr.top, sr.bottom].map(Math.round), focus: document.activeElement === document.body ? "none" : document.activeElement.id || document.activeElement.className, pad: !!DF.PAD.focus }; };
+  // as on iOS, where a tap focuses no button, so no focus is given back to the row to scroll it
+  const a = await far((r) => DF.ledgerPick(+r.dataset.i)), ios = await back(a.i, () => $("btnLedgerList").click());
+  // a tap here, which in Chromium focuses the button (and the focus goes back to the row)
+  const b = await far(tap), tapped = await back(b.i, () => tap($("btnLedgerList")));
+  const c = { far: a.top0 > 0 && b.top0 > 0, picked: a.picked && b.picked, ios: ios.back && ios.inView && ios.focus === "none" && !ios.pad, tapped: tapped.back && tapped.inView, fits: fits() };
+  return { pass: Object.values(c).every(Boolean), c, a, ios, b, tapped };`),
   // ---- the leaving question (09_main.js, #scr-abandon) ----
   qstep("leaving a run asks first", `
   const out = {};

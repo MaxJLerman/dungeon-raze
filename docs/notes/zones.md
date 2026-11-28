@@ -162,8 +162,10 @@
   whose boss is dead, the dev menu's no-save switches, `score.md`) it calls
   `toBase()` or `toTitle()` at once; otherwise it remembers `act` and the
   state it was called from in `abandonFor`, sets the line (`Both of you go
-  back and the score is not recorded.` for Return to base in a co-op run,
-  else `Its score will not be recorded.`) and shows the screen. The win
+  back and the score is not recorded.` for the host's page's Return to
+  base with another player in the room, `coopLeads()` and `NET.mates`;
+  else, the host alone in its room included, `Its score will not be
+  recorded.`) and shows the screen. The win
   screen's two buttons ask nothing: that run is cleared and recorded. It
   is built in the gate's question's manner: `abandonAnswer(yes)` does
   nothing off the screen or within `ENTER_GUARD` of it opening

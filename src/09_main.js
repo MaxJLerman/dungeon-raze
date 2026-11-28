@@ -165,13 +165,14 @@ function toTitle() {
 // at stake (runAtStake: a dungeon whose boss is alive, a run that could still
 // be recorded) it remembers act and the screen it was asked from and asks
 // "Abandon the run?" (the "abandon" state); otherwise it acts at once. A co-op
-// host's Return to base takes both players, and its line says so.
+// host's Return to base takes both players, and its line says so while there
+// is another player in the room; alone, it has the solo line.
 function leaveAsk(act) {
   if (!runAtStake()) return void (act === "base" ? toBase() : toTitle());
   if (G.state === "abandon") return;
   abandonFor = { act, from: G.state };
   $("abandonSub").textContent =
-    act === "base" && NET && NET.client
+    act === "base" && NET && NET.client && coopLeads() && NET.mates.length > 0
       ? "Both of you go back and the score is not recorded."
       : "Its score will not be recorded.";
   show("abandon");
@@ -947,6 +948,7 @@ window.DF = {
   runRecord,
   runEnd,
   runBestKey,
+  runsBest,
   runAtStake,
   LG,
   ledgerRender,

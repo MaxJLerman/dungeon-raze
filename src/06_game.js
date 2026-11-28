@@ -2858,11 +2858,13 @@ function hurtPlayer(dmg, e, atk) {
       return "parry";
     }
     // god mode (a local build's test switch) blocks for nothing
-    const take = DEV && DEV.god ? 0 : 1;
+    const take = DEV && DEV.god ? 0 : 1,
+      chip = dmg * c.chip * take;
     p.stam -= dmg * c.blockMul * take;
     p.stamDelay = 0.9;
-    p.hp -= dmg * c.chip * take;
-    scoreHurt(dmg * c.chip * take, true);
+    // the run counts the health lost, not the chip past it
+    scoreHurt(Math.max(0, Math.min(chip, p.hp)), true);
+    p.hp -= chip;
     p.kx = -kdx * 4;
     p.kz = -kdz * 4;
     SFX.block();
@@ -2881,8 +2883,10 @@ function hurtPlayer(dmg, e, atk) {
   if (DEV && DEV.god) return "none";
   const armored = (c.armor && p.state === "attack") || p.buff === "berserk";
   if (armored) dmg *= 0.85;
+  // the health lost, not a killing blow's overkill; any hit that takes
+  // health breaks the combo, as before
+  scoreHurt(Math.max(0, Math.min(dmg, p.hp)), false);
   p.hp -= dmg;
-  scoreHurt(dmg, false);
   p.flash = 1;
   G.flashRed = 0.6;
   // a hold's tick, or any hit while held, neither throws the player nor

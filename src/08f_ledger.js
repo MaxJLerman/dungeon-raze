@@ -92,13 +92,8 @@ function ledgerRender(fresh) {
     ["Boss", "Deaths to it", bossN("deaths"), -1],
     ["Boss", "Best multiplier held", (r) => tierOf(bossOf(r) && bossOf(r).tier), 1, mult, vsMult],
   ];
-  // the best of each key: the highest score, the older of a tie
-  const best = new Map();
-  for (const r of all) {
-    const k = runBestKey(r),
-      o = best.get(k);
-    if (!o || r.score > o.score) best.set(k, r);
-  }
+  // the best of each key, as the store keeps them
+  const best = new Set(runsBest(all));
   // the rows on show, newest first; a filter with none of them is let go
   let shown = all.map((r, i) => [r, i]).reverse();
   if (LG.filter !== "ALL" && !shown.some(([r]) => r.gate === LG.filter)) LG.filter = "ALL";
@@ -141,7 +136,7 @@ function ledgerRender(fresh) {
     a.append(el("span", "lg-c", named(CLASSES, r.cls)));
     if (r.coop) a.append(" · ", el("span", "lg-tag", "co-op"));
     d.append(el("span", "lg-d", when(r.at)));
-    if (best.get(runBestKey(r)) === r) d.append(" · ", el("span", "lg-tag best", "Best"));
+    if (best.has(r)) d.append(" · ", el("span", "lg-tag best", "Best"));
     if (r === LG.pin) d.append(" · ", el("span", "lg-tag best", "Pinned"));
     t.append(a, d);
     b.append(el("span", "lg-g", r.gate), t, el("span", "s", numText(r.score)));
@@ -157,7 +152,8 @@ function ledgerRender(fresh) {
     $("lgGate").textContent = "GATE " + x.gate;
     $("lgCls").textContent = named(CLASSES, x.cls);
     const meta = [when(x.at, true)];
-    if (fin(x.secs) && x.secs >= 0) meta.push(clock(Math.round(x.secs)));
+    // the run's length as the win screen writes it, never read as a time of day
+    if (fin(x.secs) && x.secs >= 0) meta.push("Time " + clock(Math.floor(x.secs)));
     meta.push(x.coop ? "co-op" : "solo");
     $("lgMeta").textContent = meta.filter(Boolean).join(" · ");
     $("lgScore").textContent = numText(x.score);
@@ -289,5 +285,10 @@ $("scr-ledger").addEventListener("click", (e) => {
   else if (b.id === "btnLedgerList") {
     LG.one = false;
     ledgerRender();
+    // the list's place was lost while it was hidden, and where nothing gives
+    // the focus back to the row (iOS focuses no button on a tap) nothing
+    // would scroll to it: the row on show is brought into view
+    const sel = $("lgList").querySelector(".lg-row.sel");
+    if (sel) sel.scrollIntoView({ block: "nearest" });
   }
 });

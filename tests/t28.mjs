@@ -1190,7 +1190,8 @@ export default [
       await ready();
       $("btnKeep").click();
       c.keep = G.state === "pause" && !up() && G.zone === "cave" && r.host.S.kind !== "hub";
-      // its Exit leaves only this page: the first line
+      // its Exit asks with the first line (it closes the room, so it ends the
+      // friend's run too; the copy for that case waits for the owner)
       $("btnExit").click();
       c.exit = G.state === "abandon" && sub() === "Its score will not be recorded.";
       await ready();
@@ -1205,6 +1206,15 @@ export default [
       await ready();
       $("btnKeep").click();
       c.friendKeep = G.state === "pause" && G.zone === "cave" && !!DF.net();
+      // the host's page alone in its room: nobody else goes back, so the first line
+      r = c8.solo({ hub: true, seed: 99, ping: 50, save: true });
+      c.aloneCave = c8.walkIn("E") && DF.net().mates.length === 0;
+      DF.show("pause");
+      $("btnBase").click();
+      c.alone = G.state === "abandon" && up() && sub() === "Its score will not be recorded.";
+      await ready();
+      $("btnKeep").click();
+      c.aloneKeep = G.state === "pause" && G.zone === "cave";
       // the dev menu's own co-op run records nothing, so its Return to base asks nothing
       r = c8.solo({ hub: true, seed: 99, ping: 50, mate: "idle" });
       c8.walkIn("E");
@@ -2068,6 +2078,17 @@ export default [
       s = run(true, false);
       intoGate();
       out.dev = read(s);
+      // the host's page alone in its room: the small cave, and a run of one
+      // player, so not a co-op record
+      DF.runsDrop();
+      const a = c8.solo({ hub: true, seed: 99, ping: 50, save: true }),
+        wentAlone = c8.walkIn("E");
+      c8.step(0.5);
+      c8.hostKill(1, [...a.host.S.byId.values()].find((e) => e.def.boss));
+      c8.step(2);
+      s = { went: wentAlone, dead: G.bossDead, cls: G.player.clsId, mates: DF.net().mates.length, two: a.host.S.n };
+      intoGate();
+      out.alone = read(s);
       DF.runsDrop();
       DF.resetCleared();
       for (const id in cleared) for (const g of cleared[id]) DF.clearGrade(g, id);
@@ -2081,6 +2102,8 @@ export default [
         end: ok(out.end) && out.end.zone === "hub",
         endAlive: out.endAlive.went && !out.endAlive.dead && out.endAlive.zone === "hub" && out.endAlive.n === 0,
         dev: out.dev.went && out.dev.dead && out.dev.zone === "hub" && out.dev.n === 0,
+        alone: out.alone.went && out.alone.dead && out.alone.mates === 0 && out.alone.two === 1 && out.alone.zone === "hub" && out.alone.n === 1 &&
+          out.alone.rec.gate === "E" && out.alone.rec.cls === out.alone.cls && out.alone.rec.coop === false && out.alone.rec.mate === null,
       };
       return { pass: Object.values(c).every(Boolean), c, out };
     },
@@ -2135,6 +2158,39 @@ export default [
       s = join(true);
       DF.coopEnd("host");
       out.lateEnd = { cave: s.cave, late: s.late, dead: s.dead, hub: G.zone === "hub", n: DF.runsAll().length };
+      // joined with the Warden alive but still on the room screen (not live)
+      // when it died: the kill is applied there, and entering afterwards is
+      // late; so is never entering, the room ending
+      const wait = () => {
+        DF.runsDrop();
+        const r = c8.solo({ ping: 50, mate: "idle", save: true, enter: false });
+        c8.step(0.5);
+        return { r, i: { live: DF.net().live, cave: G.zone === "cave", late: G.run.late, dead: G.bossDead } };
+      };
+      const boss = (r) => [...r.host.S.byId.values()].find((e) => e.def.boss);
+      s = wait();
+      c8.hostKill(2, boss(s.r));
+      c8.step(2);
+      const off = { dead: G.bossDead, late: G.run.late, live: DF.net().live };
+      DF.coopEnter();
+      out.enteredAfter = { ...s.i, off, on: { live: DF.net().live, late: G.run.late } };
+      intoGate();
+      Object.assign(out.enteredAfter, { hub: G.zone === "hub", n: DF.runsAll().length });
+      s = wait();
+      c8.hostKill(2, boss(s.r));
+      c8.step(2);
+      out.never = { ...s.i, deadAfter: G.bossDead };
+      DF.coopEnd("host");
+      Object.assign(out.never, { hub: G.zone === "hub", n: DF.runsAll().length });
+      // entered before the Warden died: there, and recorded
+      s = wait();
+      DF.coopEnter();
+      const inLate = G.run.late;
+      c8.hostKill(2, boss(s.r));
+      c8.step(2);
+      out.enteredBefore = { ...s.i, inLate, deadAfter: G.bossDead };
+      intoGate();
+      Object.assign(out.enteredBefore, { hub: G.zone === "hub", n: DF.runsAll().length });
       DF.runsDrop();
       DF.resetCleared();
       for (const id in cleared) for (const g of cleared[id]) DF.clearGrade(g, id);
@@ -2146,6 +2202,9 @@ export default [
         there: t.cave && t.coop === true && t.late === false && !t.wasDead && t.dead && t.hub && t.n === 1 && t.recCoop === true,
         lateGate: g.cave && g.coop === true && g.late === true && g.dead && g.hub && g.n === 0,
         lateEnd: e.cave && e.late === true && e.dead && e.hub && e.n === 0,
+        enteredAfter: (({ live, cave, dead, off, on, hub, n }) => !live && cave && !dead && off.dead && !off.live && on.live && on.late === true && hub && n === 0)(out.enteredAfter),
+        never: (({ live, cave, dead, deadAfter, hub, n }) => !live && cave && !dead && deadAfter && hub && n === 0)(out.never),
+        enteredBefore: (({ live, cave, dead, inLate, deadAfter, hub, n }) => !live && cave && !dead && inLate === false && deadAfter && hub && n === 1)(out.enteredBefore),
       };
       return { pass: Object.values(c).every(Boolean), c, out };
     },

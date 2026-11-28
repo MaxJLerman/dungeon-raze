@@ -101,20 +101,30 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
     records its own cleared run for two as it is left: the swap back to the
     hall (`coopBuild`'s `enterHub(from, true)`, whose `resetRun` calls
     `runEnd`) and the room ending (`coopEnd`'s `enterHub()`, by which time
-    `NET` is `null`) both write it, with `coop` true and `G.run.mate` as
-    the record's `mate`. `coopJoin` sets `G.run.coop` true once `NET` is
-    assigned (the join's world was built before it), and `G.run.late` when
-    the joined dungeon's boss is already dead, so a late friend's run is not
-    recorded (`score.md`).
+    `NET` is `null`) both write it, with `G.run.mate` as the record's `mate`
+    and `coop` true only when there is one: the host's page alone in its
+    room gets the small cave and a solo record (`coop: G.run.coop &&
+    !!G.run.mate`; `G.run.coop` itself stays "in a room"). `coopJoin` sets
+    `G.run.coop` true once `NET` is assigned (the join's world was built
+    before it). **A page records only a dungeon it was in when the boss
+    died:** `coopBuild` marks a dungeon's run `G.run.late` when it builds it
+    while the page is not live (the join, or a trip while the page is still
+    on the room screen), and `coopEnter` sets `late = G.bossDead` as the
+    page goes live, once. So a page that joins over a dead boss, or that sat
+    on the room screen while the boss died (the kill event is applied there)
+    and enters after, or never enters, writes nothing (`score.md`).
   - `09_main.js`: `frame` calls `NET.frame(dt)` every frame in real time
     and runs the simulation under every screen while `NET.live`
     (`coopStill` keeps a paused player still, and the title's own clock
     does not also advance then). `show` hides `#btnBase` and `#btnDeadBase`
     when `!coopLeads()` (a friend's page in a co-op run). `leaveAsk`
-    (the leaving question, `zones.md`) reads `NET.client` for its line:
-    the host's page's Return to base says `Both of you go back and the
-    score is not recorded.`; every other leaving, a friend's Exit
-    included, says `Its score will not be recorded.`. `runAtStake` is
+    (the leaving question, `zones.md`) reads `NET.client`, `coopLeads()`
+    and `NET.mates` for its line: the host's page's Return to base with
+    another player in the room says `Both of you go back and the score is
+    not recorded.`; every other leaving, the host alone in its room, its
+    Exit (which closes the room and so ends the friend's run too; that
+    copy waits for the owner) and a friend's Exit included, says `Its
+    score will not be recorded.`. `runAtStake` is
     false in the dev menu's own co-op run (`coopSolo` without `save`), so
     that run asks nothing. `toBase` during a
     co-op run (`NET.client`) calls `coopBase()` and `play()` in place of
@@ -669,7 +679,7 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   nothing; `zones.md`; the next trip is a fresh cave from a new seed) and
   its pause and death screens' Return to base takes both to the hall,
   asking first while the boss is alive (`Both of you go back and the score
-  is not recorded.`); the
+  is not recorded.`, or the solo line with nobody else in the room); the
   friend's screens do not show Return to base, and the friend stepping into
   a gate is told "Only the host can open a gate.", and is neither asked nor
   thrown out. The friend's ways out are
@@ -857,7 +867,9 @@ relay: "open" | "error" | "closed" }`; a closed relay leaves the run going
   idle unless `mate` says otherwise), and `out.mateAsk(name, ...args)` has
   it ask the host anything (`travel` included). `coopSolo({ two: true })`
   starts the host's cave as a dungeon for two, so the big cave (passed to
-  `host.start`; nothing for the hall). Without `save` the dev run
+  `host.start`; nothing for the hall). `enter: false` leaves the page out
+  of the run (no `coopEnter()`), as a page still on the room screen; a
+  test lets it in with `DF.coopEnter()`. Without `save` the dev run
   (`DEV.run`) follows the run from world to world, so nothing it does is
   saved. The page's end of the fake link has `solo = true`, which the dev menu's Warden for two button reads (`dev-menu.md`). The fake link draws its jitter
   and loss from `cfg.rnd` (`Math.random` when unset); `coopSolo` takes
@@ -965,8 +977,8 @@ relay: "open" | "error" | "closed" }`; a closed relay leaves the run going
     (the big cave, in pieces, with the host's sum) and back, a second trip, the friend taken along and turned away at a
     gate without being asked or thrown out, a paused player taken along, the feed's line, Return to base
     (answering the leaving question with Abandon), the leaving question
-    (the host's line for both, the first line for its Exit and a friend's,
-    none in the dev menu's run, a death under it keeping it, Keep fighting
+    (the host's line for both, the first line for its Exit, for the host
+    alone in its room and for a friend's, none in the dev menu's run, a death under it keeping it, Keep fighting
     back to pause and then the death screen, or back to the death screen,
     and a trip of the party's closing a friend's, from pause and from the
     death screen), an
@@ -980,7 +992,11 @@ relay: "open" | "error" | "closed" }`; a closed relay leaves the run going
     bonus for the other's pid on a death guessed here, one for this page's
     at its killing blow's tier though the combo broke before the event
     came, once), the scores said on the way out, with and without a mate,
-    and with a mate at a score of 0),
+    and with a mate at a score of 0, a cleared run recorded with `coop`
+    true for two and false for the host alone in its room, and a page that
+    sat on the room screen while the Warden died recorded neither when it
+    enters after nor when it never enters, but recorded when it entered
+    before),
     both with `smoke`; `tests/t32.mjs` (the Warden for two on the page,
     `smoke`: the boss bar's three notches for two and none alone; look at
     `shots/t32-bar.png`, three notches at a quarter, half and three

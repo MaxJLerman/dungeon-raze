@@ -12,8 +12,11 @@ const RUNS_KEY = "dungeon-raze.runs.v1",
   RUNS_KEEP = 50;
 // The kept records, oldest first, once read; null until the first use.
 let runsMem = null;
-// The record of the run in G.run, as it stands. secs, dealt and taken are
-// whole; tier is the highest reached; kills and boss are copies.
+// The record of the run in G.run, as it stands. secs is floored, as the win
+// screen writes the run's time; dealt, taken and the boss's secs are rounded;
+// tier is the highest reached; kills and boss are copies. coop is true only
+// when the run had another player in it (a mate), not for a host alone in a
+// room.
 function runRecord() {
   const r = G.run,
     m = r.mate,
@@ -24,9 +27,9 @@ function runRecord() {
     at: Date.now(),
     gate: r.gate,
     cls: G.player.clsId,
-    coop: r.coop,
+    coop: r.coop && !!m,
     mate: m ? { cls: m.cls, score: m.score } : null,
-    secs: Math.round(G.runT),
+    secs: Math.floor(G.runT),
     score: r.score,
     tier: r.best,
     long: r.long,
@@ -45,20 +48,26 @@ function runRecord() {
 function runBestKey(r) {
   return r.gate + "|" + r.cls + "|" + (r.coop ? 2 : 1);
 }
-// The records of list to keep, oldest first: the newest RUNS_KEEP by at,
-// and for each runBestKey the one with the highest score (the older of a
-// tie). Records with the same at keep the order they came in. Changes
-// nothing it is given.
-function runsKeep(list) {
-  const all = list.slice().sort((a, b) => a.at - b.at),
-    keep = new Set(all.slice(Math.max(0, all.length - RUNS_KEEP))),
-    best = new Map();
-  for (const r of all) {
+// The best record of each runBestKey in list: the highest score, the older
+// (by at) of a tie, the first given of a tie in the same millisecond. Returns
+// those records, the list's own objects; changes nothing it is given. The
+// store keeps them (runsKeep) and the ledger tags them.
+function runsBest(list) {
+  const best = new Map();
+  for (const r of list) {
     const k = runBestKey(r),
       o = best.get(k);
-    if (!o || r.score > o.score) best.set(k, r);
+    if (!o || r.score > o.score || (r.score === o.score && r.at < o.at)) best.set(k, r);
   }
-  for (const r of best.values()) keep.add(r);
+  return [...best.values()];
+}
+// The records of list to keep, oldest first: the newest RUNS_KEEP by at,
+// and the bests (runsBest). Records with the same at keep the order they
+// came in. Changes nothing it is given.
+function runsKeep(list) {
+  const all = list.slice().sort((a, b) => a.at - b.at),
+    keep = new Set(all.slice(Math.max(0, all.length - RUNS_KEEP)));
+  for (const r of runsBest(all)) keep.add(r);
   return all.filter((r) => keep.has(r));
 }
 // A stored entry the store can use: an object with a numeric at and score
@@ -73,29 +82,53 @@ function runOk(r) {
     typeof r.cls === "string"
   );
 }
-// The kept records, oldest first, read from the key on first use. A key
-// missing or unreadable, of another version or with no list of runs is an
-// empty store. A copy of the list, so a caller's sort or splice cannot
-// change the store.
+// What the key holds now: its usable records, [] where it is missing,
+// refused, not JSON or of the wrong shape (written over by the next add), or
+// null where it is an object whose v is a number other than 1: a later
+// build's store, which this build reads as empty and never writes over.
+function runsDisk() {
+  let d;
+  try {
+    d = JSON.parse(localStorage.getItem(RUNS_KEY) || "null");
+  } catch (e) {
+    /* storage may be unavailable, or the key not JSON */
+    return [];
+  }
+  if (!d || typeof d !== "object" || Array.isArray(d)) return [];
+  if (Number.isFinite(d.v) && d.v !== 1) return null;
+  return d.v === 1 && Array.isArray(d.runs) ? d.runs.filter(runOk) : [];
+}
+// The kept records, oldest first, read from the key on first use (and again
+// by each add, runsAdd), not on every call. A copy of the list, so a caller's
+// sort or splice cannot change the store.
 function runsAll() {
   if (NET && NET.host) return [];
-  if (!runsMem) {
-    runsMem = [];
-    try {
-      const d = JSON.parse(localStorage.getItem(RUNS_KEY) || "null");
-      if (d && d.v === 1 && Array.isArray(d.runs))
-        runsMem = runsKeep(d.runs.filter(runOk));
-    } catch (e) {
-      /* storage may be unavailable, or the key not JSON */
-    }
-  }
+  if (!runsMem) runsMem = runsKeep(runsDisk() || []);
   return runsMem.slice();
 }
-// Adds a record and writes the store. Where storage is refused or full the
-// record is kept for the session all the same.
+// Adds a record and writes the store. The key is read again first and what
+// another page of the game wrote on it since is merged in: a record on the
+// key the cache lacks is added, one in the cache the key lacks is kept (a
+// write refused earlier), and one in both is one (the same text; two alike
+// from two runs stay two). A later build's store is not written: the record
+// is kept for the session, as it is where storage is refused or full.
 function runsAdd(rec) {
   if (NET && NET.host) return;
-  runsMem = runsKeep([...runsAll(), rec]);
+  const disk = runsDisk(),
+    list = [...runsAll(), rec],
+    have = new Map();
+  for (const r of list) {
+    const k = JSON.stringify(r);
+    have.set(k, (have.get(k) || 0) + 1);
+  }
+  for (const r of disk || []) {
+    const k = JSON.stringify(r),
+      n = have.get(k) || 0;
+    if (n) have.set(k, n - 1);
+    else list.push(r);
+  }
+  runsMem = runsKeep(list);
+  if (!disk) return;
   try {
     localStorage.setItem(RUNS_KEY, JSON.stringify({ v: 1, runs: runsMem }));
   } catch (e) {

@@ -292,9 +292,14 @@ function coopBegin(link, { cls, seed = null, drive = null, onRefuse = null } = {
   };
   link.send(coopEventEncode(["hello", 0, COOP_V, cls, COOP_BUILD]));
 }
-// Lets this player into the run the join built.
+// Lets this player into the run the join built. A dungeon's run built while
+// this page was not live (coopBuild marked it late) is this player's to
+// record only if its boss is still alive now: a page left on the room screen
+// while the boss died, its kill applied there, entered too late.
 function coopEnter() {
-  if (NET && NET.client) NET.live = true;
+  if (!NET || !NET.client || NET.live) return;
+  NET.live = true;
+  if (G.run.gate) G.run.late = G.bossDead;
 }
 // Leaves co-op, whatever state it was in, and leaves single player working:
 // the link is closed and NET (with its mates) and CC are cleared. The run's
@@ -462,12 +467,10 @@ function coopJoin(j) {
     taken: coopTaken,
   };
   // a dungeon's run the join built is one for two (newRun ran before NET
-  // was set), and one joined with its boss already dead is not this
-  // player's to record; the hall's run is left as it is
-  if (G.run.gate) {
-    G.run.coop = true;
-    if (G.bossDead) G.run.late = true;
-  }
+  // was set); the hall's run is left as it is. Whether it is this player's
+  // to record is settled as the page goes live (coopEnter): coopBuild marked
+  // it late
+  if (G.run.gate) G.run.coop = true;
   for (const q of Array.isArray(j.peers) ? j.peers : [])
     if (Array.isArray(q) && coopNum(q[0]) && typeof q[1] === "string") coopPeer(q[0], q[1]);
 }
@@ -515,6 +518,12 @@ function coopBuild(d) {
   if (d.n === 2) G.edef = coopTwoDefs();
   coopPuppets(d);
   G.bossDead = !!d.bossDead;
+  // a dungeon built while this page is not in the run (the join, or a trip
+  // while it is still on the room screen) is late until the page goes live
+  // with the boss alive (coopEnter): a page that was not in the dungeon when
+  // its boss died did not clear it, and leaving from the room screen records
+  // nothing
+  if (G.run.gate && !(NET && NET.live)) G.run.late = true;
   // built after the boss died: its gate is open, as bossFell leaves it
   if (G.bossDead && G.world.boss) openGate();
   // built while the Warden for two's seal stands: its rock before the first

@@ -42,9 +42,10 @@ ledger**); the phone layout of the HUD is in `touch.md`.
     and list are unchanged. `scoreBreak` empties `landK` with `atk`, so an
     attack whose late hit comes after a break lands again.
   - `dealt`: the health those hits took (`taken`, unrounded, overkill
-    not counted, as `hitEnemy` passes it). `taken`: every health
-    `hurtPlayer` takes through `scoreHurt`, the block's chip and a hold's
-    ticks included.
+    not counted, as `hitEnemy` passes it). `taken`: the health the player
+    lost, as `hurtPlayer` passes it to `scoreHurt`: the block's chip and a
+    hold's ticks included, and a blow past the health left counting only
+    what was left (60 at 5 health is 5).
   - `parry` and `dodge`: bumped in `hurtPlayer` beside its `PARRY` and
     `PERFECT DODGE` lines. `deaths`: in `playerDie`. Neither can run on
     the host, whose `hurtPlayer` returns `"remote"` for every player, and
@@ -61,9 +62,11 @@ ledger**); the phone layout of the HUD is in `touch.md`.
     think, which in co-op is the host. Time dead in the chamber counts.
   - `saved`: `false` until `runEnd` writes the run's record (**Run
     records**), so a run is written once.
-  - `late`: `false`, and true only on a co-op page that joined a dungeon
-    whose boss was already dead (below, **Co-op** under **Run records**).
-    `G.bossDead` means what it always has; `late` only stops the record.
+  - `late`: `false`, and true only on a co-op page whose dungeon's boss
+    died before this player was in it: a join over a dead boss, or a page
+    still on the room screen when it died (below, **Co-op** under **Run
+    records**). `G.bossDead` means what it always has; `late` only stops
+    the record.
   - A friend who joins a room while the pair is in a dungeon builds that
     cave in `coopJoin` before `NET` is set, so `newRun` gives it `coop:
     false`; `coopJoin` sets `G.run.coop = true` once `NET` is assigned,
@@ -157,9 +160,11 @@ ledger**); the phone layout of the HUD is in `touch.md`.
 - The regular execution in `playerUpdate` sets `e.hp = 0` and calls `kill`
   without `hitEnemy`, so it calls `scoreHit` itself first with the health
   it removes. The boss's execution goes through `hitEnemy`.
-- `hurtPlayer` calls `scoreHurt(amount, blocked)` wherever it takes health:
-  the block's chip (blocked, keeps the combo) and the hit past every guard
-  (breaks it). Parry, perfect dodge, invulnerability and god mode take no
+- `hurtPlayer` calls `scoreHurt(amount, blocked)` wherever it takes health,
+  with the health lost (`min(damage, p.hp)`, so no overkill), just before
+  it takes it: the block's chip (blocked, keeps the combo) and the hit past
+  every guard (breaks it). The player is alive there, so a hit that takes
+  any health passes more than 0 and breaks the combo as before. Parry, perfect dodge, invulnerability and god mode take no
   health and return before. A chip that kills breaks the combo through
   `playerDie`, which calls `scoreBreak`. A hold's ticks are unblocked
   `dot` hits, so they break it.
@@ -304,8 +309,11 @@ host (`NET && NET.host`): `runEnd`, `runsAdd` and `runsDrop` return,
   mode: "gate", at, gate, cls, coop, mate, secs, score, tier, long, broke,
   kills, landed, dealt, taken, parry, dodge, deaths, boss }`. `at` is
   `Date.now()`; `cls` `G.player.clsId`, the class the run ended with;
-  `coop` and `gate` `G.run`'s; `mate` `{ cls, score }` of `G.run.mate`, or
-  `null`; `secs` `G.runT` rounded; `tier` `G.run.best`, the highest
+  `gate` `G.run`'s; `coop` `G.run.coop && !!G.run.mate`, true only when
+  the run had another player in it (a host alone in its room is solo: the
+  small cave, no Ally line, the solo best); `mate` `{ cls, score }` of
+  `G.run.mate`, or `null`; `secs` `G.runT` floored, as the win screen and
+  the co-op way-out line write the run's time; `tier` `G.run.best`, the highest
   reached; `long`, `broke`, `landed`, `parry`, `dodge`, `deaths` (the
   run's, `G.run.deaths`) as they are; `kills` a copy; `dealt` and `taken`
   rounded; `boss` a copy of `G.run.boss` with `secs` rounded (its `taken`
@@ -317,20 +325,37 @@ host (`NET && NET.host`): `runEnd`, `runsAdd` and `runsDrop` return,
   returns the kept records oldest first, **as a shallow copy of the
   cache**, so a caller that sorts, reverses or splices what it gets cannot
   change the store (the records themselves are shared: do not edit them).
-  A missing key, text that is not JSON, a `v` that is not 1 or a `runs`
-  that is not an array is an empty store, and never throws; entries that
-  are not objects with a finite `at` and `score` and a string `gate` and
-  `cls` are dropped (`runOk`); anything else in a kept entry (a class or
-  enemy type no one knows, a missing count) is left for the ledger to show
-  as it can. What is read goes through `runsKeep`. `runsAdd(rec)` adds to
-  the cache, applies `runsKeep` and writes the key inside `try`; a write
-  that fails (storage full or refused, as the hosted single page may) leaves
-  the cache as it is, so the record lasts for the session. `runsDrop()`
+  `runsDisk()` reads the key: a missing key, text that is not JSON, an
+  array, or an object with no usable `v` (none, or not a number) or with
+  `v: 1` and a `runs` that is not an array is an empty store, and never
+  throws; entries that are not objects with a finite `at` and `score` and
+  a string `gate` and `cls` are dropped (`runOk`); anything else in a kept
+  entry (a class or enemy type no one knows, a missing count) is left for
+  the ledger to show as it can. What is read goes through `runsKeep`.
+  **A later build's store is left alone:** an object whose `v` is a number
+  other than 1 reads as empty here, and this build never writes over it
+  (its records are kept for the session only). So a later shape must use
+  a new `v` (or a new key), and an older build will not destroy it.
+  `runsAdd(rec)` reads the key again and merges what is on it with the
+  cache and `rec`, so two pages of the game in one browser (co-op tried in
+  two tabs) keep each other's records: a record on the key the cache lacks
+  is added, one in the cache the key lacks is kept (a write that failed
+  before), and one in both is one, matched by its JSON text as a multiset
+  (two alike from two runs in one millisecond stay two). Then `runsKeep`,
+  and the key is written inside `try`, unless it holds a later build's
+  store; a write that fails (storage full or refused, as the hosted single
+  page may) leaves the cache as it is, so the record lasts for the
+  session. `runsAll()` does not read the key again on each call: another
+  page's records show from the next add. `runsDrop()`
   forgets the cache and removes the key, for tests (`DF.runsDrop`).
 - **What is kept.** `runsKeep(list)` is pure: it returns, oldest first by
   `at` (records with the same `at` in the order they came), the newest
-  `RUNS_KEEP` (50) and, for each `runBestKey(r)` (`gate|cls|1` solo,
-  `gate|cls|2` co-op), the one with the highest score, the older of a tie.
+  `RUNS_KEEP` (50) and the bests. `runsBest(list)` (`DF.runsBest`, for the
+  store, the ledger and stage 3) is the one place the bests are worked
+  out: for each `runBestKey(r)` (`gate|cls|1` solo, `gate|cls|2` co-op)
+  the record with the highest score, the older by `at` of a tie, whatever
+  order the list is in; it returns the list's own records and changes
+  nothing.
   Dropping the oldest never drops a best. Two runs in one millisecond are
   two records: nothing is keyed on `at`.
 - `runAtStake()` is `G.zone === "cave" && !G.bossDead`, outside the dev
@@ -339,18 +364,23 @@ host (`NET && NET.host`): `runEnd`, `runsAdd` and `runsDrop` return,
   Exit to main menu on the pause and death screens ask `Abandon the run?`
   while it is true (`leaveAsk`, `zones.md`), and act at once while it is
   false. A run left with Abandon records nothing, as before.
-- **Co-op.** Each page records its own run, with `coop` true and the other
-  player's class and score in `mate`; the host records nothing. Both a
+- **Co-op.** Each page records its own run, with the other player's class
+  and score in `mate` and `coop` true when there was one; the host's page
+  alone in its room records a solo run. The host records nothing. Both a
   trip back through the gate over the dead Warden and the room ending in
   the dungeon write it (t28).
-- **A record needs this player in the run when its boss died.** A friend
-  who joins a room whose dungeon's boss is already dead did not clear it:
-  `coopJoin` sets `G.run.late` when the join's world has `G.bossDead`
-  (`coopBuild` takes it from the join data), and `runEnd` writes nothing
-  for a late run, by the gate, by the room ending or from the room screen
-  before entering (`coopLeaveRoom`'s `enterHub`). A page that was in the
-  run when the boss died, a join straight into the dungeon included, is
-  recorded. `runAtStake` is unchanged: the boss is dead, so leaving loses
+- **A record needs this player in the run when its boss died.** A page
+  that was not in the dungeon then did not clear it. `coopBuild` marks a
+  dungeon's run `G.run.late` when it builds it while the page is not live
+  (the join, or a trip while the page is still on the room screen), and
+  `coopEnter`, as the page goes live (once), sets `late = G.bossDead`. So a
+  join over a dead boss is late (`coopBuild` takes `G.bossDead` from the
+  join data), and so is a page that joined with the boss alive but was
+  still on the room screen when it died (the kill event is applied there):
+  entering after it, or never entering. `runEnd` writes nothing for a late
+  run, by the gate, by the room ending or from the room screen
+  (`coopLeaveRoom`'s `enterHub`). A page that was in the run when the boss
+  died, a join straight into the dungeon included, is recorded. `runAtStake` is unchanged: the boss is dead, so leaving loses
   nothing and nothing is asked.
 
 ## The ledger (`08f_ledger.js`, `#scr-ledger`)
@@ -397,13 +427,13 @@ stage 3's lectern will.
   (`.lg-d`, `28 Nov, 14:32`) with the tags `Best` and `Pinned` (`.lg-tag`,
   the last two in `--ember`) and the score (`.s`). `.sel` marks the run on
   show and carries `data-padfirst`; `.pin` gives the pinned row a 3 px
-  `--ember` left edge. **Best** is worked out here from `runsAll()` with
-  `runBestKey`: the highest score of each key, the older of a tie, as
-  `runsKeep` keeps them. With no records the list says `No runs recorded
+  `--ember` left edge. **Best** is `runsBest(runsAll())`, the records the
+  store keeps as bests. With no records the list says `No runs recorded
   yet.`, and the chips and the run are hidden (`#scr-ledger.none`).
 - **The run** (`#lgRun`): `#lgGate` (`GATE E`), `#lgCls` (the class),
-  `#lgMeta` (`28 Nov 2026 · 10:42 · solo`: the date with its year, the run
-  time as `m:ss`, `solo` or `co-op`), `#lgScore`, and under it `#lgMate`
+  `#lgMeta` (`28 Nov 2026 · Time 10:42 · solo`: the date with its year, the
+  run's length written as the win screen writes it, `Time m:ss`, so it is
+  not read as a time of day, `solo` or `co-op`), `#lgScore`, and under it `#lgMate`
   (`Ally · Tanker · 18,240`, co-op only). Then `#lgCmp` and
   `#btnLedgerPin` (`COMPARE WITH THIS RUN`, or `UNPIN` on the pinned run),
   and `#lgGrid`: two columns, Combo and Fighting on the left, `Kills by
@@ -469,7 +499,11 @@ stage 3's lectern will.
   list and the run each scroll on their own. Under `(max-height: 420px),
   (max-width: 760px)` one column shows at a time: the list, or with
   `#scr-ledger.one` (`LG.one`) the run with `Runs` to go back; the foot
-  with Back stays under whichever shows. Under touch every button is at
+  with Back stays under whichever shows. The list loses its place while it
+  is hidden, so `Runs` brings the selected row into view
+  (`scrollIntoView({ block: "nearest" })`) after the list shows again: on
+  iOS a tap focuses no button, so no focus given back would scroll it.
+  Under touch every button is at
   least 44 px tall. The ledger's buttons outrank `.scr button:hover`, so
   each that sets a background sets the text colour too (`zones.md`).
 
@@ -502,7 +536,10 @@ stage 3's lectern will.
   A, a break emptying `landK`, `dot` and `foe` hits dealing nothing and a
   `foe` kill counted; a kill told twice counted once; the dummy changing
   nothing; damage taken by a block's chip, an open hit and a hold's tick, a
-  parry, a perfect dodge (not twice), a death, all kept by `respawn`; the
+  parry, a perfect dodge (not twice), a death, all kept by `respawn`; a
+  blow past the player's health (an open one in the boss's chamber, and a
+  block's chip) counting only the health left, in the run and the boss
+  fight, and a hit that takes health still breaking the combo; the
   boss fight timed for 3 s in the chamber and not outside, its type, a hit,
   a tier and a death inside, a hit and a death outside not its, nothing
   after the boss is dead; the gate in a cave, the sewer and the hall. Then
@@ -510,13 +547,19 @@ stage 3's lectern will.
   two seconds of boss fight; one record left by each way out of a cleared
   run (the exit gate, Return to base, Exit, another cave), none by any way
   out with the boss alive (the death screen's two too); the win screen and
-  the swap after it writing once; nothing under god mode or in a run the
-  dev menu started (skipped in a release build); `runAtStake`; the newest
-  50 and the bests (solo and co-op apart, a tie keeping the older,
-  `runsKeep` changing nothing it is given, `runsAll` handing out a copy);
-  a store that is not JSON, of another shape or version, or holding bad
-  entries; a write that throws keeping the record for the session; two
-  runs in one millisecond; and the settings byte for byte the same. Each
+  the swap after it writing once; nothing under god mode, in a run where
+  it was on and switched off before leaving, or in a run the dev menu
+  started (skipped in a release build); `runAtStake`; the newest 50 and
+  the bests (solo and co-op apart, a tie keeping the older, `runsKeep`
+  changing nothing it is given, `runsAll` handing out a copy, `runsBest`
+  in any order); a store that is not JSON, of another shape or version, or
+  holding bad entries; a later version's store byte for byte the same
+  after adds and a cleared run, its records kept for the session, and one
+  with no usable `v` written over; two pages on one key through real
+  `localStorage` (the other page's record kept by the next add, not read
+  on every call, nothing doubled); a write that throws keeping the record
+  for the session; two runs in one millisecond; and the settings byte for
+  byte the same. Each
   step that touches the store calls `DF.runsDrop()` first (after
   `fresh()`, which leaves the run before and may record it), since the
   page's `localStorage` lasts across steps.
@@ -534,10 +577,15 @@ stage 3's lectern will.
   a run lacking the number); stored HTML shown as text; Back, Esc, Space
   doing nothing, a controller's B and the touch Back gesture; the HUD
   hidden and the game standing still; a controller walking 60 rows; a world
-  swap closing it, and `G.state = "ledger"` opening it. Three steps run
-  only on a narrow screen: the list alone, a real tap on a row showing the
-  run with `Runs`, and `Runs` going back, each with nothing outside the
-  screen and every button at least 44 px tall. The last step empties the
+  swap closing it, and `G.state = "ledger"` opening it. Before them, gate D
+  end to end: a sewer run, 2 s in the crocodile's cavern, the kill, out by
+  the gate, one record of gate D with the crocodile as its boss and its
+  kill counted, and the ledger showing `Boss · Old Sluicejaw` and a `GATE
+  D` chip. Four steps run only on a narrow screen: the list alone, a real
+  tap on a row showing the run with `Runs`, and `Runs` going back, each
+  with nothing outside the screen and every button at least 44 px tall,
+  and `Runs` back to the 35th of 40 rows with it in the list's view, as on
+  iOS (nothing focused, no pad focus) and by a real tap. The last step empties the
   store.
 - Then the leaving question, in `qstep`s (`zones.md` has the screen):
   `ask(id)` opens the pause or death screen in cave E 99 (the player dead
@@ -564,9 +612,13 @@ stage 3's lectern will.
   score, and nothing with the Warden alive or in the dev menu's co-op run;
   a page that joins the cave under way playing it for two and recorded
   when there as the Warden died, and not when it joined with the Warden
-  dead, by the gate or the room ending; and the leaving question for two:
-  the host's line for Return to base, a death under the question keeping
-  it, and the party's trip closing a friend's);
+  dead, by the gate or the room ending, nor when it sat on the room screen
+  (`coopSolo({ enter: false })`) as the Warden died and entered after or
+  never, but recorded when it entered before; the host's page alone in
+  its room recorded with `coop` false and no mate; and the leaving question
+  for two: the host's line for Return to base, the solo line for the host
+  alone in its room, a death under the question keeping it, and the
+  party's trip closing a friend's);
   `coop.md` says how to run them.
 - Its HUD steps call `DF.HUD.update(1 / 60)` themselves (`frames(n)`) and
   read the DOM; no real frame runs inside a step but in the break's end. They check the block's
