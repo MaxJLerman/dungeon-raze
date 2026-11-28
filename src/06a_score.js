@@ -45,9 +45,10 @@ function scorePays(e) {
 }
 // Every hit hitEnemy accepts. taken: the health it removed. It pays that
 // health, up to what the enemy has left to pay, at the tier in force, then
-// counts as a combo hit once per attack, then fills the meter.
+// counts as a combo hit once per attack, then fills the meter. A hit by
+// anything but the player (o.foe) scores nothing.
 function scoreHit(e, taken, o) {
-  if ((NET && NET.host) || e.def.dummy || o.dot) return;
+  if ((NET && NET.host) || e.def.dummy || o.dot || o.foe) return;
   const r = G.run;
   if (scorePays(e)) {
     const was = r.paid[e.slot] || 0,

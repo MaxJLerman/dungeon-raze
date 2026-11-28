@@ -103,7 +103,8 @@ table runs exactly as before.
   glowing, so a hit only lands then. In a hunt, every `EEL.every` (8 s) it
   glows for `EEL.glow` (1.2 s) and then shocks its whole pool (`eelShock`): 22
   to the player standing in the water of its body, and 22 and 20 posture to
-  every other enemy in it but eels (`aoe`). Someone on the bank is safe. The
+  every other enemy in it but eels (`aoe`, with `foe: true`, so the hit
+  scores nothing for the player: `score.md`). Someone on the bank is safe. The
   shock goes in `G.shocks` and `drawShocks` lights the pool for `EEL.lit`
   (0.4 s). A hunt that ends starts the count again; an idle eel and a dead
   one never glow.

@@ -132,6 +132,10 @@ export default [
   }
   const none = (o) => o.meter === 1 && o.hits === 0 && o.score === 0 && o.dead;
   return { pass: dummy && dot && none(out.born) && none(out.fromFall), dummy, dot, out };`),
+  step("an eel's shock on another enemy pays nothing", `
+  fresh(); const e = face(pay()[0]), h0 = e.hp; G.run.meter = 0.5; const was = JSON.stringify(G.run);
+  DF.hitEnemy(e, 22, 0, { src: "aoe", foe: true });
+  return { pass: e.hp < h0 && JSON.stringify(G.run) === was && G.run.hits === 0 && G.run.score === 0 && G.run.meter === 0.5, took: h0 - e.hp, run: G.run };`),
   step("a hit that takes nothing off a boss still counts", `
   fresh(); G.run.meter = 0; DF.scoreHit(boss(), 0, { atk: 99 });
   return { pass: G.run.hits === 1 && G.run.meter === 1 && G.run.score === 0, run: G.run };`),

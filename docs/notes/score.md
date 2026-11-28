@@ -52,8 +52,11 @@ tasks of `docs/superpowers/plans/2026-11-28-score-combo.md`.
   attack's key differs from `G.run.atk`. The key is `"a" + o.atk` when the
   hit carries `o.atk`, else `"t" + G.t`: hits with no attack number count
   once per step. Then the meter fills (`meter = 1`), counted or not.
-- **No pay, no count:** the dummy and damage over time (`o.dot`) change
-  nothing at all. An enemy with no slot, or `born` or `fromFall`, pays
+- **No pay, no count:** the dummy, damage over time (`o.dot`) and a hit
+  by anything but the player (`o.foe`) change nothing at all. Every
+  `hitEnemy` call made by something other than the player passes `foe:
+  true`; today that is only the eel's shock on the other enemies in its
+  pool (`06b`). An enemy with no slot, or `born` or `fromFall`, pays
   nothing and counts nothing but still fills the meter, so it keeps a
   combo alive and never grows it. A paid-out enemy (killed, and back after
   a death) counts nothing too, except a boss.
@@ -130,7 +133,7 @@ tasks of `docs/superpowers/plans/2026-11-28-score-combo.md`.
   a hit and a kill pay and at which tier, one attack through several
   enemies and one shot over several steps, the meter's drain and where it
   holds, what breaks a combo and what keeps it, a death, the dummy, `born`,
-  `fromFall` and `dot`, a floored boss, a class change and a new world.
+  `fromFall` and `dot`, an eel's shock on another enemy, a floored boss, a class change and a new world.
 
 ## Known problems
 
@@ -140,5 +143,3 @@ tasks of `docs/superpowers/plans/2026-11-28-score-combo.md`.
   reach the player.
 - Two attacks with no number (a blast and a mine, say) that land in the
   same step count as one hit.
-- Every hit `hitEnemy` accepts is the player's, so an eel's shock that
-  hurts other enemies in its pool (`06b`) pays the player and counts.
