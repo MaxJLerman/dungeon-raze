@@ -130,8 +130,10 @@ These come from CLAUDE.md and the notes:
 
 ## The place
 
-- **Glades and root tunnels**, about the small cave's size: a 4 by 4 plan
-  (`CAVE_PLAN`), with rest points (shrines) like the cave's.
+- **Glades and root tunnels**, bigger than an E gate: a 5 by 5 plan (25
+  glades against the cave's 16), sized by the rank table (below), with rest
+  points (shrines) spaced as the cave's are, so a longer run has more of
+  them. It is drawn in pieces (`cutPieces`), as the big cave for two is.
 - **Twistier than the cave (owner).** Tunnels bend more, and glades have
   alcoves and side pockets. There are more corners to hide behind, both for
   enemies waiting round a bend and for a player slipping up on a pack: the
@@ -155,8 +157,6 @@ These come from CLAUDE.md and the notes:
   matters.
 - **Sound.** Wet and muffled: drips, a slow creak of stalks, the puff of a
   pod. It is generated in `04_audio.js` as the rest is.
-- **Drawn in pieces.** The level is cut into pieces (`cutPieces`) if its
-  triangle count needs it, as the sewer and the big cave are.
 - **The end of a run (this branch only).** The heart glade, at the end of
   `path`, is where the mother fungus will live. It holds the exit, which
   opens once the heart glade's pack is dead. It is not a clear: no
@@ -257,9 +257,15 @@ and the heart glade the hardest pack.
   - damage ×1.2;
   - wind-ups ×0.9, so quicker;
   - one more enemy allowed to attack at once (`takeToken`'s 2 becomes 3);
-  - packs about a fifth bigger.
+  - packs about a fifth bigger;
+  - a bigger dungeon: a 5 by 5 plan instead of E's 4 by 4.
 
   All of these are guesses, tuned after play.
+- **Bigger as well as harder (owner).** A rank up must feel worth the
+  step, and harder enemies alone may not be enough to feel. So the table
+  also sets a dungeon's size, and each rank's gates are bigger than the rank
+  below's. A gate's generator reads its plan size from the table, as it
+  reads pack size.
 - **Health, damage and wind-ups** come through the run's enemy table:
   `G.edef`, which co-op already uses for two.
 - **The attack limit** comes from the run's rank.
@@ -310,7 +316,9 @@ and the heart glade the hardest pack.
   - stalks are solid and curtains are not;
   - rest points;
   - the spawn checks;
-  - the build time and triangle count against the sewer's.
+  - the build time and triangle count against the sewer's and the big
+    cave's, and the pieces drawn per view;
+  - the plan size from the rank table (5 by 5 for D).
 - **A new enemy test, through the simulation (`DF.sim`)**, for each type:
   - the puffer's swell, spray, blot and death cloud;
   - the crawler's ripple, snare (no move, dodge or sprint; attack and guard
