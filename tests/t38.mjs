@@ -16,6 +16,43 @@ const camAt = `const camAt = (x, z, yaw, pitch, D) => { const fx = Math.sin(yaw)
       const vx = x - fz * so, vz = z + fx * so, cp = Math.cos(pitch), sp = Math.sin(pitch); let t = 1;
       for (let i = 1; i <= 16; i++) { const u = i / 16, X = vx - fx * cp * D * u, Y = 1.62 + sp * D * u, Z = vz - fz * cp * D * u; if (w.fieldAt(X, Z) < 0.4 || Y > w.ceilAt(X, Z) - 0.4 || Y < 0.35) { t = (i - 1) / 16; break; } }
       const cd = Math.max(0.6, D * t); return [vx - fx * cp * cd, vz - fz * cp * cd]; };`;
+// The see-through steps' kit (after t32's canvas read). findView(w, kind,
+// place) finds a prop of that kind in a glade or the heart and a heading
+// whose place(prop, dx, dz) gives the player P on open floor and the eye E
+// in the open under the ceiling, in sight of each other with no stalk and
+// no other tall cap or curtain near the line. see(pick) pins the camera at
+// E looking at P, and the lights and the see-through segment to those of
+// the frame drawn with the player, then reads that frame and the one with
+// the player 40 m off, with R.seeOff false and then true.
+const seeKit = `const R = DF.R, R0 = (window.__R0 ||= { setCam: R.setCam, setLights: R.setLights, setSee: R.setSee, end: R.end });
+  const unpin = () => { Object.assign(R, R0); R.seeOff = false; }; unpin();
+  const segD = (q, a, b) => { const dx = b.x - a.x, dz = b.z - a.z, t = Math.max(0, Math.min(1, ((q.x - a.x) * dx + (q.z - a.z) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(q.x - a.x - dx * t, q.z - a.z - dz * t); };
+  const findView = (w, kind, place) => { for (const c of w.props) { if (c.kind !== kind || !w.nodes.some((n) => (n.kind === "glade" || n.kind === "heart") && Math.hypot(c.x - n.x, c.z - n.z) < n.r - 2)) continue;
+      for (let k = 0; k < 16; k++) { const yaw = (k * Math.PI) / 8, dx = Math.sin(yaw), dz = Math.cos(yaw), { P, E } = place(c, dx, dz);
+        if (w.fieldAt(P.x, P.z) < 1.2 || w.fieldAt(E.x, E.z) < 0.6 || E.y > w.ceilAt(E.x, E.z) - 0.4 || !w.los(E.x, E.z, P.x, P.z)) continue;
+        if (w.stalks.some((t) => segD(t, E, P) < t.r + 1)) continue;
+        if (w.props.some((q) => q !== c && (q.kind === "tall" || q.kind === "curtain") && segD(q, E, P) < q.r + 1)) continue;
+        return { c, P, E, dx, dz }; } } return null; };
+  const see = async ({ P, E, dx, dz }) => { const p = G.player; let mode = "with", L = null, S = null, box = null, seg = true;
+    R.setCam = () => R0.setCam(E.x, E.y, E.z, P.x, 1.0, P.z, 1.08);
+    R.setLights = (list) => { if (mode === "with") L = list.map((o) => ({ ...o, c: o.c.slice() })); R0.setLights(L); };
+    R.setSee = (a, b) => { if (mode === "with") { S = [{ x: a.x, y: a.y, z: a.z }, { x: b.x, y: b.y, z: b.z }];
+        seg = seg && Math.abs(a.x - R.cam.x) + Math.abs(a.y - R.cam.y) + Math.abs(a.z - R.cam.z) < 1e-4 && Math.abs(b.x - p.x) + Math.abs(b.y - 1.1) + Math.abs(b.z - p.z) < 1e-4; }
+      R0.setSee(S[0], S[1]); };
+    const grab = () => new Promise((res, rej) => { const late = setTimeout(() => { R.end = R0.end; rej(new Error("no frame drawn in 15 s")); }, 15000);
+      R.end = function () { R0.end.apply(this, arguments); R.end = R0.end; clearTimeout(late);
+        const c = document.getElementById("c"), k = c.width / c.clientWidth;
+        if (!box) { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+          for (const sx of [-0.35, 0.35]) for (const sz of [-0.35, 0.35]) for (const sy of [0.05, 1.8]) { const q = R.toScreen(P.x + sx, sy, P.z + sz); if (!q) continue;
+            x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]); x1 = Math.max(x1, q[0]); y1 = Math.max(y1, q[1]); }
+          box = [Math.max(0, Math.floor(x0 * k)), Math.max(0, Math.floor(y0 * k)), Math.min(c.width, Math.ceil(x1 * k)), Math.min(c.height, Math.ceil(y1 * k))]; }
+        const cv = document.createElement("canvas"); cv.width = c.width; cv.height = c.height; const x = cv.getContext("2d", { willReadFrequently: true }); x.drawImage(c, 0, 0);
+        res(x.getImageData(box[0], box[1], box[2] - box[0], box[3] - box[1]).data); }; });
+    const diff = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])) > 24) n++; return n / (a.length / 4); };
+    const pair = async (off) => { R.seeOff = off; mode = "with"; p.x = P.x; p.z = P.z; p.yaw = Math.atan2(dx, dz); await grab(); const a = await grab();
+      mode = "without"; p.x = P.x + dx * 40; p.z = P.z + dz * 40; await grab(); const b = await grab(); p.x = P.x; p.z = P.z; return diff(a, b); };
+    try { const diffOn = +(await pair(false)).toFixed(3), diffOff = +(await pair(true)).toFixed(3); return { diffOn, diffOff, seg, box }; }
+    finally { mode = "with"; window.__pinned = { P, E }; unpin(); } };`;
 export default [
   grove("25 glades, every one reachable, path ends at the heart", `const n = w.nodes;
   const reach = n.every((o) => w.route(w.spawn.x, w.spawn.z, o.x, o.z, 0.5) !== null);
@@ -26,7 +63,7 @@ export default [
   step("every world has heart, stalks and props", `const ok = (w) => w.heart === null && Array.isArray(w.stalks) && w.stalks.length === 0 && Array.isArray(w.props) && w.props.length === 0;
   DF.newRun(99); const cave = ok(G.world); DF.newRun(99, "cave", true); const big = ok(G.world);
   const sewer = ok(DF.genSewer(5)), hall = ok(DF.genHub()), g = DF.genGrove(5);
-  const grove = !!g.heart && g.stalks.length > 0 && Array.isArray(g.props) && g.props.length === 0;
+  const grove = !!g.heart && g.stalks.length > 0 && Array.isArray(g.props) && g.props.length > 0;
   return { pass: cave && big && sewer && hall && grove, cave, big, sewer, hall, grove };`),
   step("tunnels twist more than the cave's", `${groves}
   const ratio = (w) => w.edges.map((e) => { let l = 0; for (let i = 1; i < e.pts.length; i++) l += Math.hypot(e.pts[i].x - e.pts[i - 1].x, e.pts[i].z - e.pts[i - 1].z);
@@ -114,6 +151,59 @@ export default [
   return { pass: shut && mine.length >= 3 && open && c.win && c.noBoss && c.noRecord, c };`),
   step("a Grove run is not a clear and the arch stays sealed", `
   return { pass: G.gid === "grove" && G.state === "win" && DF.archOpen(DF.gateDef("grove"), false) === false && !DF.gateCleared("grove") };`),
+  // ---- the dressing (Task 3) ----
+  step("props are scenery and plenty", `${groves} const bad = [], got = {}, KINDS = ["cap", "tall", "curtain", "hang"];
+  for (const s of ${SEEDS}) { const w = gen(s), n = {}; let mat3 = 0;
+    for (let i = 0; i < w.mat.length; i++) if (w.mat[i] === 3) mat3++;
+    for (const q of w.props) { n[q.kind] = (n[q.kind] || 0) + 1;
+      if (!KINDS.includes(q.kind)) bad.push([s, "kind", q.kind]);
+      if (!(w.fieldAt(q.x, q.z) > 0)) bad.push([s, "in rock", q.kind, +w.fieldAt(q.x, q.z).toFixed(2)]);
+      if (q.kind === "curtain" && !(q.h >= 0.6 && q.h <= 1)) bad.push([s, "curtain bottom", +q.h.toFixed(2)]);
+      if (q.kind === "tall" && !(q.h >= 2.5 && q.h <= 4)) bad.push([s, "tall", +q.h.toFixed(2)]); }
+    for (const o of w.nodes) { if (o.kind !== "glade" && o.kind !== "heart") continue;
+      const near = (k) => w.props.filter((q) => q.kind === k && Math.hypot(q.x - o.x, q.z - o.z) < o.r).length;
+      if (near("tall") < 3 || near("curtain") < 2) bad.push([s, "glade", o.id, near("tall"), near("curtain")]); }
+    if (!w.props.length || !mat3) bad.push([s, "none", w.props.length, mat3]);
+    got[s] = { ...n, mat3 }; }
+  return { pass: bad.length === 0, got, bad: bad.slice(0, 8) };`),
+  // Ruling P1: a lurkcap spawn (Task 6) stands among caps. Glade 5's world
+  // dressed again with a lurkcap added to its spawns
+  step("the dressing puts caps round a lurkcap", `const w = DF.genGrove(5), n = w.nodes.find((o) => o.kind === "glade");
+  const q = { type: "lurkcap", x: n.x + 3, z: n.z, yaw: 0, node: n.id }, d = DF.dressGrove({ ...w, spawns: [...w.spawns, q] }, () => {});
+  const near = d.props.filter((o) => o.kind === "cap" && Math.hypot(o.x - q.x, o.z - q.z) < 2).length;
+  const plain = DF.dressGrove(w, () => {}).props.filter((o) => o.kind === "cap" && Math.hypot(o.x - q.x, o.z - q.z) < 2).length;
+  return { pass: near >= 2 && near > plain, near, plain };`),
+  // A curtain between the camera and the player: the frame with the player
+  // and the frame without it (moved 40 m off), with the rule on and off. The
+  // camera, the lights and the see-through segment are pinned to those of
+  // the frame with the player, so the two frames differ by the player alone.
+  // diff is the share of the player's projected box whose pixels differ by
+  // more than 24 in a channel.
+  astep("a curtain between the camera and the player lets the player show", `${seeKit}
+  DF.newRun(5, "grove"); DF.show("play"); G.state = "play"; const w = G.world; for (const e of G.enemies) e.x += 500;
+  const pick = findView(w, "curtain", (c, dx, dz) => ({ P: { x: c.x + dx * 2.5, z: c.z + dz * 2.5 }, E: { x: c.x - dx * 3, y: 3.2, z: c.z - dz * 3 } }));
+  if (!pick) return { pass: false, why: "no curtain with a clear view" };
+  const r = await see(pick);
+  return { pass: r.diffOn > 0.3 && r.diffOff < 0.1 && r.seg, ...r, at: [Math.round(pick.c.x), Math.round(pick.c.z)] };`),
+  // Review Focus 4: the camera inside a tall cap's head, 0.4 of its radius
+  // from the middle and 0.25 m under its top, looking at the player 5.4 m off
+  astep("the camera inside a prop is still see-through", `${seeKit}
+  DF.newRun(5, "grove"); DF.show("play"); G.state = "play"; const w = G.world; for (const e of G.enemies) e.x += 500;
+  const pick = findView(w, "tall", (c, dx, dz) => { const E = { x: c.x - dx * 0.4 * c.r, y: c.h - 0.25, z: c.z - dz * 0.4 * c.r }; return { P: { x: E.x + dx * 5.4, z: E.z + dz * 5.4 }, E }; });
+  if (!pick) return { pass: false, why: "no tall cap with a clear view" };
+  const r = await see(pick), inside = Math.hypot(pick.E.x - pick.c.x, pick.E.z - pick.c.z) < pick.c.r;
+  return { pass: r.diffOn > 0.3 && inside && r.seg, inside, ...r, at: [Math.round(pick.c.x), Math.round(pick.c.z)] };`),
+  step("every world says its sounds", `DF.newRun(99); const cave = G.world.sounds; DF.newRun(99, "cave", true); const big = G.world.sounds;
+  const sewer = DF.genSewer(5).sounds, hall = DF.genHub().sounds, grove = DF.genGrove(5).sounds;
+  const fns = typeof DF.SFX.creak === "function" && typeof DF.SFX.puff === "function";
+  return { pass: grove === "grove" && cave === null && big === null && sewer === null && hall === null && fns, cave, big, sewer, hall, grove, fns };`),
+  // with every rate in GROVE.sound raised to 5 a second for 4 s, each sound
+  // is heard in the Grove and none in the cave
+  step("the Grove creaks, drips and puffs and the cave does not", `const S = DF.SFX, n = { creak: 0, drip: 0, puff: 0 }, keep = {}, was = { ...DF.GROVE.sound };
+  for (const k in n) { keep[k] = S[k]; S[k] = () => n[k]++; } for (const k in DF.GROVE.sound) DF.GROVE.sound[k] = 5;
+  const run = (gid, seed) => { DF.newRun(seed, gid); DF.show("play"); G.state = "play"; G.player.hp = G.player.maxHp = 1e9; for (const e of G.enemies) e.x += 500; for (const k in n) n[k] = 0; DF.sim(4); return { ...n }; };
+  let grove, cave; try { grove = run("grove", 5); cave = run("cave", 99); } finally { Object.assign(S, keep); Object.assign(DF.GROVE.sound, was); }
+  return { pass: grove.creak > 0 && grove.drip > 0 && grove.puff > 0 && cave.creak + cave.drip + cave.puff === 0, grove, cave };`),
   // ---- for looking at ----
   // the whole Grove from above, drawn from its field: rock dark, floor by
   // its distance from the wall, stalks white, alcove centres cyan, spawns
@@ -135,4 +225,10 @@ export default [
   { ...grove("a twisting tunnel, for looking at", `const e = w.edges.slice().sort((a, b) => b.pts.length - a.pts.length)[0], A = w.nodes[e.a];
     const out = e.pts.filter((q) => D(q, A) > A.r + 4), q0 = out[1], q1 = out[3];
     return { ...look(q0.x, q0.z, Math.atan2(q1.x - q0.x, q1.z - q0.z), 0.2), e: [e.a, e.b] };`), wait: 400, shot: "grove_tunnel" },
+  // the view of the curtain step, its camera pinned again, the rule on
+  { ...grove("a curtain between the camera and the player, for looking at", `const q = window.__pinned; if (!q) return { pass: false, why: "the curtain step found no view" };
+    const R = DF.R, R0 = window.__R0; look(q.P.x, q.P.z, Math.atan2(q.P.x - q.E.x, q.P.z - q.E.z), 0.3);
+    R.setCam = () => R0.setCam(q.E.x, q.E.y, q.E.z, q.P.x, 1.0, q.P.z, 1.08); return { pass: true };`), wait: 400, shot: "grove_curtain" },
+  { ...grove("the heart glade, for looking at", `if (window.__R0) Object.assign(DF.R, window.__R0);
+    const h = w.heart; return look(h.x, h.z - h.r * 0.75, 0, 0.3);`), wait: 400, shot: "grove_heart" },
 ];

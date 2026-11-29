@@ -2362,11 +2362,13 @@ const ENV_CAVE = {
   },
   ENV_HUB = { amb: [0.15, 0.17, 0.22], fog: [0.03, 0.035, 0.05], fogD: 0.014 },
   // the sewer: damp and green-dark, with thicker fog than the cave
-  ENV_SEWER = { amb: [0.07, 0.11, 0.08], fog: [0.015, 0.03, 0.02], fogD: 0.032 };
+  ENV_SEWER = { amb: [0.07, 0.11, 0.08], fog: [0.015, 0.03, 0.02], fogD: 0.032 },
+  // the Grove: dark blue-green, lit mostly by its caps (grove.md)
+  ENV_GROVE = { amb: [0.05, 0.08, 0.09], fog: [0.01, 0.03, 0.035], fogD: 0.036 };
 // How each gate builds its world and what its air is like, by gate id. A gate
 // not listed (one not built yet) gets the cave.
 const GATE_GEN = { cave: genWorld, sewer: genSewer, grove: genGrove },
-  GATE_ENV = { sewer: ENV_SEWER };
+  GATE_ENV = { sewer: ENV_SEWER, grove: ENV_GROVE };
 // Copies, so nothing that later adjusts R.env can change the presets.
 function setEnv(e) {
   R.env.amb = e.amb.slice();
@@ -2758,6 +2760,16 @@ function dripsUpdate(dt) {
       SFX.drip();
   }
   G.drips = keep;
+}
+// The Grove's sounds: a stalk's creak, a drip and a pod's puff, each at
+// random times, GROVE.sound of them a second on average, while the world says
+// its sounds are the Grove's. Nothing to clear: each step draws afresh.
+function groveSoundsUpdate(dt) {
+  if (G.world.sounds !== "grove") return;
+  const r = GROVE.sound;
+  if (Math.random() < r.creak * dt) SFX.creak();
+  if (Math.random() < r.drip * dt) SFX.drip();
+  if (Math.random() < r.puff * dt) SFX.puff();
 }
 function ghost(p) {
   G.ghosts.push({ x: p.x, z: p.z, t: 0, c: p.cls.col });
@@ -6748,6 +6760,7 @@ function update(dt) {
   for (const r of G.rings) r.t += dt;
   G.rings = G.rings.filter((r) => r.t < r.dur);
   if (G.world.sewer) dripsUpdate(dt);
+  groveSoundsUpdate(dt);
   for (const g of G.ghosts) g.t += dt;
   G.ghosts = G.ghosts.filter((g) => g.t < 0.35);
   if (G.gate) G.gate.t += dt;

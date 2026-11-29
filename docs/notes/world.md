@@ -19,10 +19,12 @@
   `losHigh`. Readers must guard them: `G.world.labels || []`,
   `G.world.lectern` checked before use (`lecternAt`), and
   `w.losHigh || w.los` (`labelSeen` in `08_hud.js`).
-- **Three fields the Grove brought** are on every world: `heart` (`null`
+- **Four fields the Grove brought** are on every world: `heart` (`null`
   but in the Grove, where it is the heart glade, `{ node, x, z, r }`, which
   `heartUpdate` reads), `stalks` (`[]` but in the Grove, its solid columns,
-  `[{ x, z, r }]`) and `props` (`[]`; the Grove's dressing will fill it).
+  `[{ x, z, r }]`), `props` (`[]` but in the Grove, its scenery,
+  `[{ kind, x, z, r, h }]`, `grove.md`) and `sounds` (`null` but in the
+  Grove, `"grove"`, which `groveSoundsUpdate` reads).
   `boss` may be `null` too (the hall and the Grove): `update` then keeps
   `G.inBoss` false (`grove.md`).
 - Walls come from marching squares on the same grid, so what you see matches

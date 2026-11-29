@@ -313,8 +313,9 @@ function fieldFns(F, minX, minZ, W, H, Wt) {
 // how far past a rock's capsule its points are kept as a distance estimate
 const ROCK_PAD = 3;
 // What the world shader draws on a triangle: 0 is plain, as the cave and the
-// hall are throughout.
-const MAT = { BRICK: 1, WATER: 2 };
+// hall are throughout. PROP is the Grove's scenery, which the shader thins
+// out between the camera and the player (rendering.md).
+const MAT = { BRICK: 1, WATER: 2, PROP: 3 };
 // Collects world triangles: positions as floats, colours square-root encoded
 // in bytes with the glow amount in the alpha byte, and one material byte per
 // vertex. tri takes one colour for the face, triC one per corner.
@@ -1113,5 +1114,6 @@ function genWorld(seed, big = false) {
     heart: null,
     stalks: [],
     props: [],
+    sounds: null,
   };
 }

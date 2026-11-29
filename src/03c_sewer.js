@@ -1590,5 +1590,6 @@ function genSewer(seed) {
     heart: null,
     stalks: [],
     props: [],
+    sounds: null,
   };
 }

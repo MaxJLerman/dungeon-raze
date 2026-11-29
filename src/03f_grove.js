@@ -44,8 +44,13 @@ const GROVE = {
   // `edge`-th rim cell, the sight lines count walls `slack` thinner than
   // world.los does (as CAVE_PIECE), and the fog is 99% at fog / fogD
   piece: { runs: 6, reach: 6, pad: 3, sample: 3, edge: 2, slack: 0.5, fog: 2.146 },
+  // the Grove's sounds (groveSoundsUpdate in 06_game.js), each so many a
+  // second on average, at random times: the creak of a stalk, a drip, a pod's
+  // puff
+  sound: { creak: 0.1, drip: 0.6, puff: 0.08 },
 };
-// Placeholder colours until the Grove is dressed (linear rgb)
+// The Grove's ground, walls and stalks (linear rgb); its props' colours are in
+// 03g_grovedress.js
 const GROVE_MOSS = hexc(0x3d5a30),
   GROVE_SOIL = hexc(0x4a3b2c),
   GROVE_STALK = hexc(0xa89a7c),
@@ -127,8 +132,8 @@ function groveLine(Rn, A, B) {
 // opens (heartUpdate in 06_game.js). It returns the shape every generator
 // does (world.md), with boss null: a boss would make G.inBoss quiet the heart
 // glade's pack. The layout and the spawns draw from Rn alone; the dressing
-// (Task 3) draws from a stream of its own, rng((seed * 7919 + 17) >>> 0) as
-// the sewer's Rd, so it never moves them.
+// (dressGrove in 03g_grovedress.js) draws from a stream of its own,
+// rng((seed * 7919 + 17) >>> 0) as the sewer's Rd, so it never moves them.
 function genGrove(seed) {
   const S = GROVE,
     rs = rankScale(gateDef("grove").rank),
@@ -470,6 +475,9 @@ function genGrove(seed) {
       tri(at(a0, 0.4, 0.8), at(a1, 0.8, 1.15), at(a0, 0.8, 1.15), mulc(st, m * 1.2));
     }
 
+  // ---- the props and the glades' lights, from the dressing's own stream ----
+  const dress = dressGrove({ seed, nodes, edges, spawns, stalks, shrines, spawn, fieldAt, ceilAt }, tri);
+
   // ---- pieces ----
   // world.los with walls counted GROVE.piece.slack thinner, for the lists
   const losSlack = (ax, az, bx, bz) => {
@@ -540,8 +548,8 @@ function genGrove(seed) {
     pos: cutUp.pos,
     col: cutUp.col,
     mat: cutUp.mat,
-    lights: [],
-    halos: [],
+    lights: dress.lights,
+    halos: dress.halos,
     shrines,
     spawns,
     spawn,
@@ -549,6 +557,7 @@ function genGrove(seed) {
     spawnYaw: Math.atan2(nodes[path[1]].x - spawn.x, nodes[path[1]].z - spawn.z),
     heart: { node: hn.id, x: hn.x, z: hn.z, r: hn.r },
     stalks,
-    props: [],
+    props: dress.props,
+    sounds: "grove",
   };
 }

@@ -1204,6 +1204,8 @@ function render() {
   R.env.glow = darkMul();
   R.env.ambK = darkK(WARDEN2.dark.amb);
   buildLights();
+  // a prop between the camera and the player is thinned out (rendering.md)
+  R.setSee(R.cam, { x: p.x, y: 1.1, z: p.z });
   R.begin();
   R.drawWorld(visiblePieces(w, R.cam.x, R.cam.z, p.x, p.z));
   posePlayer(p);

@@ -1387,6 +1387,7 @@ function genHub(coop = false) {
     heart: null,
     stalks: [],
     props: [],
+    sounds: null,
     portals,
     mouths,
     plaques,

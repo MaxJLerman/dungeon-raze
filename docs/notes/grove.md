@@ -68,29 +68,99 @@ Enter a gate reaches it, and a release build cannot.
   carry `{ type, x, z, yaw, node }`.
 - **The draw streams.** Everything above draws from `Rn = rng(seed)`, in the
   order plan, tunnels, alcoves, stalks, spawns. The mesh draws nothing.
-  The dressing (Task 3) draws from its own stream,
+  The dressing (`dressGrove`, below) draws from its own stream,
   `rng((seed * 7919 + 17) >>> 0)` as the sewer's `Rd`, so it never moves the
-  layout or the spawns (and may read the spawns, to put caps by them).
-- **The mesh** is plain until Task 3: floor and ceiling sheets over the
+  layout or the spawns (it reads the spawns, to put caps by lurkcaps).
+- **The mesh**: floor and ceiling sheets over the
   field as the cave's, walls from `marchWalls` in rows leaning in to meet
   the ceiling, the stalks' walls pale (`GROVE_STALK`), the rest in moss and
   soil, and the cave's shrine plinth at each rest point. The ceiling is
   `ceil.base + ceil.rise * sqrt(field + 0.5)`, at most `ceil.top`, so it
   rises to 9 to 10 m over a glade's middle and dips to meet each stalk,
-  which then reads as a column flaring into the roof. `world.mat` is all 0
-  (plain). No lights or halos yet: the player's lamp and the lit shrine
-  light it.
+  which then reads as a column flaring into the roof. All of it is plain
+  (material 0); the props, written after it, are `MAT.PROP`.
 - **Pieces.** It is drawn in pieces, as the big cave (`world.md`):
   `cutPieces` with each glade's circle, `e.pts` as a tunnel's line,
   `GROVE.piece` (`runs` 6, `reach` 6, `pad` 3, `sample` 3, `edge` 2), a
   sight line that counts walls `slack` (0.5 m) thinner than `world.los`,
   and `sees: !COOP_HEADLESS_HERE`. `world.cut` is `groveCut()`,
-  `GROVE.piece.fog` over the fog of `GATE_ENV.grove`, or the cave's while
-  the Grove has no air of its own (71.5 m). Whole, a Grove is up to about
-  173,000 triangles (seeds 2, 5 and 9); the busiest frame along the way to the heart on
-  seeds 2, 5 and 9 drew about 24,800 (cave 99 whole is 81,835).
+  `GROVE.piece.fog` over the fog of `GATE_ENV.grove` (`ENV_GROVE`, 59.6 m).
+  The props are cut with the rest. Whole, a Grove is about 255,000
+  triangles with its props (seeds 2, 5 and 9; 173,000 before them, of which
+  the props are about 83,000, most of them the thousand small caps); the
+  busiest frame along the way to the heart on seeds 2, 5 and 9 drew about
+  30,200 (24,800 before the props; cave 99 whole is 81,835).
 - **Build time.** About 450 to 550 ms (`genGrove(11)` in headless Chromium),
   most of it the sight lines.
+
+## The look (`dressGrove` in `03g_grovedress.js`, numbers in `GROVE_DRESS`)
+
+The theme is an attack on sight: glades are read by the glow of their caps,
+the gaps between are dark but not black, and props break up the view across
+a glade so a player sees glimpses, not the whole room.
+
+- **Props** (`world.props`, `[{ kind, x, z, r, h }]`). Mesh only: none is in
+  `F`, so they block nothing (movement, sight, routes, shots, the camera) and
+  are walked through. Every triangle of one is written with `MAT.PROP`, so
+  the see-through rule thins it out between the camera and the player
+  (`rendering.md`). `r` is a cap's head radius, a curtain's or a hanging
+  fungus's spread; `h` is the height of the free end: a cap's or a tall
+  cap's top, a curtain's or a hanging fungus's lowest point. Kinds:
+  - `"cap"`: a small glowing cap, head 0.22 to 0.55 m, 0.35 to 1.1 m high:
+    a stem and a dome in a `GROVE_GLOW` colour, its gills glowing most. In
+    clusters of 3 to 6 within 1.2 m: 4 to 7 by each glade's walls (where the
+    field is 0.5 to 2.5), one in every alcove, 0 to 3 at each stalk's foot,
+    one in half the tunnels, and 3 or 4 round every `"lurkcap"` spawn
+    (Ruling P1 of the plan: Task 6's lurkcaps stand among caps), 0.9 to
+    1.7 m off it. About 1,000 a Grove.
+  - `"tall"`: a tall cap, 2.5 to 4 m (and at least 1 m under the roof), its
+    head 0.9 to 1.6 m across with its stem nearly under it. 3 to 5 a glade,
+    5 to 7 in the heart, where the field is at least 1.2.
+  - `"curtain"`: a ring of root strips from the roof (0.4 m into it) down to
+    a ragged edge, the lowest strip's bottom 0.6 to 1 m over the floor (`h`)
+    and the rest up to 0.35 m higher, their tips pale. The strips overlap,
+    so from any side a curtain hides what is behind it. 0.8 to 1.3 m across,
+    2 to 4 a glade, 3 to 4 in the heart, and one in about a third of the
+    tunnels, where the field is at least its radius and 0.4 more.
+  - `"hang"`: hanging fungus, 3 to 6 thin tendrils from the roof, each with
+    a glowing bulb at its end, none lower than 2.6 m. 2 to 4 a glade, one in
+    about a third of the tunnels.
+
+  Tall caps and curtains keep 0.4 m from stalks and 0.5 m from each other,
+  2.5 m from shrines and from where the player lands, and 3 m from the
+  heart's middle, where the exit opens. The start and the rest glades take
+  half the tall caps and curtains (at least one each). Every prop stands
+  where `fieldAt` is above 0.
+- **Glow.** `GROVE_GLOW` is the caps' palette: four blue-green linear
+  colours, each with the glow (0.6 to 1) its vertices carry in the alpha
+  byte, as the cave's crystals. A dome's top carries 0.7 of it, the gills all
+  of it, a stem a quarter. Task 6's lurkcap is drawn in these colours while
+  it hides.
+- **Light.** `ENV_GROVE` (`06_game.js`, in `GATE_ENV`) is the Grove's air,
+  a first guess: ambient `[0.05, 0.08, 0.09]`, fog `[0.01, 0.03, 0.035]`,
+  `fogD` 0.036 (the cave's ambient is about twice as bright and its fog
+  0.03). Each glade has one light (`world.lights`), the heart two, under its
+  biggest tall caps' heads in their colour, `i` 1.15 and `r` 13, breathing
+  as a crystal's; `buildLights` takes the nearest as for any world. Each
+  cluster of caps by a wall or in an alcove has a halo 0.5 m up (`s` 1.1) in
+  one of its caps' colours (`world.halos`), drawn as the cave's crystals'.
+  Looked at (`grove_glade`, `grove_heart`, `grove_tunnel`, and
+  `iphone-se-grove_glade`): the caps and the far halos read in the dark,
+  the floor round the player is lit by the lamp, the tunnels fall away to
+  dark green-grey, not black. The stalks are pale and the lamp washes them
+  when close; nothing was tuned past the first guesses.
+
+## Sound
+
+- Every world has `sounds`: `null`, or `"grove"` for the Grove.
+  `groveSoundsUpdate(dt)` (`06_game.js`, from `update` beside
+  `dripsUpdate`) plays, while `G.world.sounds === "grove"`, `SFX.creak()`
+  (a stalk: a run of low sawtooth rasps falling in pitch over a narrow
+  noise), `SFX.drip()` (the sewer's drip, dry, as the Grove has no echo) and
+  `SFX.puff()` (a pod: a soft low-passed burst of noise and a low thump),
+  each at random times, `GROVE.sound` of them a second on average (creak
+  0.1, drip 0.6, puff 0.08). Each step draws afresh, so there is no state to
+  clear. All three are quiet; none has been heard by a person yet.
 
 ## The exit (`heartUpdate`, `openGate` in `06_game.js`)
 
@@ -123,11 +193,21 @@ Enter a gate reaches it, and a release build cannot.
   the camera can see in a drawn piece (seeds 2, 5 and 9); no frame over cave
   99's triangles; the exit opening once the heart's pack that can be hit is
   dead, the win screen and no record; and the arch still sealed and the
-  gate not cleared. Look at `shots/grove_top.png` (the field from above:
+  gate not cleared. The dressing's steps: props over seeds 1, 5, 7 and 99
+  (every one on open floor, at least 3 tall caps and 2 curtains in every
+  glade and the heart, curtains' bottoms 0.6 to 1 m, tall caps 2.5 to 4 m,
+  `MAT.PROP` in the mesh); caps round a lurkcap (`DF.dressGrove` on Grove 5
+  with one added to its spawns); the see-through rule behind a curtain and
+  from inside a tall cap's head (`rendering.md`); `sounds` on every world;
+  and, with `GROVE.sound` raised to 5 a second for 4 s, each sound played in
+  the Grove and none in the cave. Look at `shots/grove_top.png` (the field from above:
   floor green by depth, stalks white, alcove centres cyan, spawns red,
   shrines amber, the heart blue; north is up), `shots/grove_glade.png` (the
-  glade with the most stalks) and `shots/grove_tunnel.png` (along the
-  longest tunnel).
+  glade with the most stalks), `shots/grove_tunnel.png` (along the
+  longest tunnel), `shots/grove_heart.png` (into the heart glade from its
+  south edge) and `shots/grove_curtain.png` (a curtain between the camera
+  and the player, thinned out round the line between them), and
+  `iphone-se-grove_glade` (`DEVICE=iphone-se`).
 - `tests/t22.mjs` holds `GOLD` hashes of Groves 1, 7 and 99 (mesh, colours,
   materials, spawns, pieces, lights and halos): "Grove layouts keep their
   hashes". Change them only for a change meant to alter the Grove, and say
@@ -137,7 +217,8 @@ Enter a gate reaches it, and a release build cannot.
 
 - None of it has been played by hand. Every number in `GROVE` was set by
   tests and screenshots only.
-- The spawns are the cave's types and the mesh is plain, with no lights of
-  its own, until the later tasks.
+- The spawns are the cave's types until Task 6.
+- Every number of the look (`GROVE_GLOW`, `GROVE_DRESS`, `ENV_GROVE`) and
+  of the sounds is a first guess, set by screenshots only.
 - An alcove placed by the fallback may open onto one of its own glade's
   tunnel mouths.

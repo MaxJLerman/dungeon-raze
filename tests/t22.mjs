@@ -23,8 +23,10 @@ export default [
     got[s] = [h(w.pos), h(w.col), h(w.mat), h(w.Wt), hs(JSON.stringify(w.spawns)), hs(JSON.stringify(w.pieces)) ^ h(w.pieceGrid), hs(JSON.stringify([w.lights, w.halos, w.grates, w.shafts]))]; }
   return { pass: JSON.stringify(got) === JSON.stringify(GOLD), got };`),
   // Glowcap Grove's mesh, materials, spawns, pieces and lights for three
-  // seeds (set when its layout went in, the Grove's Task 2)
-  step("Grove layouts keep their hashes", `const GOLD = {"1":[595717331,2032668752,0,-70473900,172738904,1850997772],"7":[1741210613,-1613625048,0,935023998,754810327,1850997772],"99":[229651470,-524497784,0,-1810782989,1774820872,1850997772]};
+  // seeds (set when its layout went in, the Grove's Task 2; the mesh,
+  // materials, pieces and lights moved with its props, glades' lights and
+  // halos and its own fog in Task 3, the spawns did not)
+  step("Grove layouts keep their hashes", `const GOLD = {"1":[-1909292928,814003944,283945072,-70473900,-366337800,1305105637],"7":[932828548,438854432,-617174528,935023998,-1217797881,805628869],"99":[1590602505,-1291542336,47070528,-1810782989,-498381530,578010817]};
   const h = (a) => { let x = 0; for (let i = 0; i < a.length; i++) x = (x * 31 + Math.round(a[i] * 1000)) | 0; return x; };
   const hs = (s) => { let x = 0; for (let i = 0; i < s.length; i++) x = (x * 31 + s.charCodeAt(i)) | 0; return x; };
   const got = {}; for (const s of [1, 7, 99]) { const w = DF.genGrove(s);
