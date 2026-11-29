@@ -298,8 +298,8 @@ const HUD = (() => {
           s = onScreen(l.x, l.y, l.z);
           text = l.text;
           // a shelf's letter is lit while its rank's portal is open
-          letter = !!l.grade;
-          const q = letter && ps.find((o) => o.rank === l.grade);
+          letter = !!l.rank;
+          const q = letter && ps.find((o) => o.rank === l.rank);
           sealed = letter && !(q && q.open);
         }
       }

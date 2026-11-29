@@ -973,6 +973,8 @@ window.DF = {
   runsAdd,
   runsDrop,
   runRecord,
+  runMigrate,
+  gateName,
   runEnd,
   runBestKey,
   runsBest,

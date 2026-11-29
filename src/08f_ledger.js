@@ -129,17 +129,17 @@ function ledgerRender(fresh) {
     listTop = $("lgList").scrollTop;
   scr.classList.toggle("none", !all.length);
   scr.classList.toggle("one", LG.one && !!LG.sel);
-  // the chips: every gate, then one per gate with a record, in the gates'
-  // order and any the game does not know after
+  // the chips: every gate, then one per gate with a record, in GATES' order
+  // and any the game does not know after, by id
   const gates = [...new Set(all.map((r) => r.gate))].sort((a, b) => {
-    const i = GRADE_IDS.indexOf(a),
-      j = GRADE_IDS.indexOf(b);
+    const i = GATES.findIndex((d) => d.id === a),
+      j = GATES.findIndex((d) => d.id === b);
     return (i < 0 ? 99 : i) - (j < 0 ? 99 : j) || (a < b ? -1 : a > b ? 1 : 0);
   });
   const chips = $("lgChips");
   chips.replaceChildren();
   for (const g of ["ALL", ...gates]) {
-    const b = el("button", "lg-chip" + (g === LG.filter ? " on" : ""), g === "ALL" ? "ALL GATES" : "GATE " + g);
+    const b = el("button", "lg-chip" + (g === LG.filter ? " on" : ""), g === "ALL" ? "ALL GATES" : gateName(g));
     b.type = "button";
     b.dataset.f = g;
     chips.append(b);
@@ -162,7 +162,7 @@ function ledgerRender(fresh) {
     if (best.has(r)) d.append(" · ", el("span", "lg-tag best", "Best"));
     if (r === LG.pin) d.append(" · ", el("span", "lg-tag best", "Pinned"));
     t.append(a, d);
-    b.append(el("span", "lg-g", r.gate), t, el("span", "s", numText(r.score)));
+    b.append(el("span", "lg-g", typeof r.rank === "string" && r.rank ? r.rank : "?"), t, el("span", "s", numText(r.score)));
     list.append(b);
   }
   list.scrollTop = listTop;
@@ -172,7 +172,7 @@ function ledgerRender(fresh) {
     grid = $("lgGrid");
   grid.replaceChildren();
   if (x) {
-    $("lgGate").textContent = "GATE " + x.gate;
+    $("lgGate").textContent = gateName(x.gate) + (typeof x.rank === "string" && x.rank ? " · " + x.rank + "-rank" : "");
     $("lgCls").textContent = named(CLASSES, x.cls);
     const meta = [when(x.at, true)];
     // the run's length as the win screen writes it, never read as a time of day
@@ -190,7 +190,7 @@ function ledgerRender(fresh) {
     if (o)
       cmp.append(
         "Compared with ",
-        el("b", "", [when(o.at), "Gate " + o.gate, named(CLASSES, o.cls), numText(o.score)].filter(Boolean).join(" · ")),
+        el("b", "", [when(o.at), "Gate " + gateName(o.gate), named(CLASSES, o.cls), numText(o.score)].filter(Boolean).join(" · ")),
       );
     else cmp.textContent = LG.pin === x ? "This run is pinned. Open another to compare." : "Not comparing.";
     $("btnLedgerPin").textContent = LG.pin === x ? "UNPIN" : "COMPARE WITH THIS RUN";

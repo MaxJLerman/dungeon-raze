@@ -181,8 +181,8 @@
   -3.67, though the drawn gap was 1.3 m), and the table stands 2 m clear
   of S's shelves (at x 4 to 6 the 1 m behind it was closed). t35 walks
   along every wall of shelves, end to end, 0.7 m off their faces.
-- **The shelves.** `hubShelves()` lists six `{ grade, x0, x1, z0, z1, fx,
-  fz }`, in `GRADE_IDS` order: the footprint (x0 < x1, z0 < z1), 1 m deep,
+- **The shelves.** `hubShelves()` lists six `{ rank, x0, x1, z0, z1, fx,
+  fz }`, one set a rank, in `GRADE_IDS` order: the footprint (x0 < x1, z0 < z1), 1 m deep,
   and the unit direction the face looks. Walking in (facing -Z, left at
   -X): E then D on the left wall (x -8 to -7; z -33 to -28, then -38 to
   -33), C then B on the back wall (z -39 to -38; x -7 to 0, then 0 to 7), A
@@ -198,10 +198,12 @@
   face. A dark board in a timber frame stands on the top at the front, its
   middle at `LIB.letterY` 3.85.
 - **The books.** `hubBooks(runs)` (`03b_hub.js`) makes a book for every
-  record in `runs`, oldest first as `runsAll()` gives them, whose `gate`
-  has a set of shelves and whose `cls` is a key of `CLASSES` (its own key:
+  record in `runs`, oldest first as `runsAll()` gives them, whose `rank`
+  has a set of shelves, whose `gate` is one of that rank's four
+  (`rankGates(rank)`) and whose `cls` is a key of `CLASSES` (its own key:
   `constructor` or `__proto__` is not a class); any other record has no
-  book and nothing throws. It is pure: it reads the records and writes
+  book and nothing throws (a record of a gate the game does not know, one
+  with no rank, or a gate under the wrong rank). It is pure: it reads the records and writes
   nothing on them or anywhere else. It returns `{ pos, col, n }`, packed by
   `meshSink` as the hall's mesh is, 8 triangles a book (the spine, the two
   sides and the top: nothing sees the back or the underside). Its numbers
@@ -225,23 +227,29 @@
   after it (`gap` 0.012 plus up to `gapVar` 0.02, and one gap in ten,
   `wideP`, 0.08 wider, `wide`) are hashes of the record's `at`, so a
   record's book is the same on every visit.
-  **Where a book goes** is `place`, inside `hubBooks`: each set fills the
-  boards in `LIB.book.order`, indices into `LIB.shelf.boards`: 1.75 (eye
-  level), 2.55, 0.95, then 0.12. On each board the reader's left bay comes
+  **Where a book goes** is `place`, inside `hubBooks`: a record's set is
+  its rank's and its board is its gate's index in `rankGates(rank)`, in
+  `LIB.book.order`, indices into `LIB.shelf.boards`: the rank's first gate
+  (the cave, for E) on 1.75 (eye level), its second (the sewer) on 2.55, its
+  third on 0.95, its fourth on 0.12. A set of E's holds the cave's and the
+  sewer's books on boards of their own. On a board the reader's left bay comes
   before the right, and in a bay the books go left to right, `end` 0.03 m
   clear of each upright. Left and right are the reader's own, facing the
   set: they look along (-fx, -fz), so their right is (fz, -fx), worked out
   from `hubShelves()`' facing, the same for all six. So E and D start at
   their door end (+z), A and S at their far end (-z), C and B at -x. A
-  book too wide for the room left in its bay goes to the next bay or
-  board; once the last is passed the set is full, and that gate's later
-  records have no book. A side set holds about 71 books, a back set about
-  104 (t35's 200 records hold 71 on E and 104 on C); the store keeps at
-  most 64 of one gate (`RUNS_KEEP` 50 and a best for each of 14 keys: the
-  nine classes alone and the five online classes for two, since a hidden
-  class and the Healer play as another in co-op; `score.md`), and t35
-  checks 64 all have a book on a side set. Each
-  book depends only on its own record and those before it on its set, so
+  book too wide for the room left in its bay goes to the next bay; once the
+  second is passed the board is full, and that gate's later records have no
+  book (it does not spill onto another gate's board). **A board holds
+  about 18 books on a side set and 25 on a back set** (t35's 200 records
+  hold 18 on the cave's and 25 on C's first), while the store keeps up to
+  64 of one gate (`RUNS_KEEP` 50 and a best for each of 14 keys: the nine
+  classes alone and the five online classes for two, since a hidden class
+  and the Healer play as another in co-op; `score.md`). So a gate's oldest
+  records fill its board and a run past them has no book: the ledger holds
+  every record, the shelf the first 18 or 25. The split of the shelves is
+  the design's (a board a gate), not tuned. Each
+  book depends only on its own record and those before it on its board, so
   a newer record moves none.
   **Why the books are apart from the hall's mesh.** They depend on the
   store, which the co-op host does not have and which differs between the
@@ -275,9 +283,9 @@
   ledger; in co-op the world runs on and the other player plays on, each
   page reading its own store; the party's trip closes it (`coopTravel`'s
   swap shows play).
-- **Labels.** `world.labels` lists `{ x, y, z, text, range, grade }`:
+- **Labels.** `world.labels` lists `{ x, y, z, text, range, rank }`:
   `Library` over the door on the hall's side at (0, 4.5, -16.8), range 16,
-  `grade: null`, then each set's letter (`E` to `S`, in `hubShelves` order)
+  `rank: null`, then each set's letter (`E` to `S`, in `hubShelves` order)
   over its set at `LIB.letterY` 3.85, `LIB.letterOut` -0.01 out from its
   face (the dark board it is drawn over stands 0.02 behind the face, so the
   point is on that board: 0.3 out, the letters seen from the lectern sat on
@@ -562,30 +570,35 @@
   and the corridor (their own). Then the books: a record a book on its
   gate's set, above a board and below the next, between the uprights and
   of the sizes above; eye level first, the same arrays on two calls, a
-  newer record moving no book, and left to right as the reader reads on E,
-  S and C (each starting at the end named above); the class's colour
+  newer record moving no book, and left to right as the reader reads on the
+  cave, the spire and the rime hollow (E's, S's and C's first gates, each
+  starting at the end named above); the class's colour
   (bytes squared) within the darkening of its binding, for 40 books of
-  every class; the least and the most darkened book of each class nearer
+  every class (spread over E's four gates, since one board holds fewer);
+  the least and the most darkened book of each class nearer
   its own binding than any other class's (in the bytes' square-root
   space); every binding more saturated than its class's colour (the
   spread between its strongest and weakest channel, over the strongest)
-  and its strongest channel 0.45 to 0.6; 200 records of
-  one gate fewer books, all clear and in order, on E and on C, 64 all
-  booked, a full E putting nothing on D; an unknown gate or class (and
+  and its strongest channel 0.45 to 0.6; the cave and the sewer on E's
+  set on boards of their own (1.75 and 2.55, all four gates' boards and a
+  record whose rank does not hold its gate with no book); 200 records of
+  one gate fewer books, all clear and in order on the gate's board, on the
+  cave and on the rime hollow, 64 the same count as 200, a full cave
+  board putting nothing on the sewer's; an unknown gate or class (and
   `constructor`, `__proto__`, `toString`) no book and no throw; the
   hall's `pos`, its length and `coopWorldSum` the same with 50 records as
   with none, and a frame drawing the hall's triangles and the books'; a
   record added and the hall entered again drawing one book's 8 more; and
-  a run cleared in cave E 99 on E's eye-level board on arrival, back by
+  a run cleared in the cave 99 on its board on arrival, back by
   the pause screen's Return to base (asking nothing) and for two by the
   gate over the dead Warden (`DF.coopSolo`, skipped in a release build),
   read from the last `R.setWorld`. Every step that touches records drops
   them first, and the last leaves the store empty. Look at
-  `shots/t35-books.png` (E with 23 records, D with 6, from (0, -31)
-  facing the left wall), `shots/t35-books-s.png` (S with a dozen, from
+  `shots/t35-books.png` (the cave with 23 records, the sewer with 6, from (0, -31)
+  facing the left wall), `shots/t35-books-s.png` (the spire with a dozen, from
   (2, -30.5) facing it over the table), `shots/t35-books-classes.png`
   (two books of each of the nine classes in `CLASSES`' order, 18 books, on
-  E's eye-level board and the 18th on the board above, from (-4, -30.5)
+  the cave's board, which holds 17 of them, from (-4, -30.5)
   over the player's head) and
   `shots/t35-books-none.png` (the first view with no records: bare
   shelves).
@@ -707,16 +720,13 @@
   the bench and only the tops of its books showed. Now, with S full and
   seen from (-1, -29.5), the books on that board show over the table top,
   the nearer ones partly behind it (one view, not a committed shot).
-  Books reach that board only after about 53 records of S, since it is
-  the last filled (`t35-books-s` holds a dozen, all at eye level).
-- A book keeps its place while the records before it on its set stay.
+- A book keeps its place while the records before it on its board stay.
   Once the store holds more than it keeps (`RUNS_KEEP`, `score.md`) the
   oldest record that is not a best is dropped, and every later book on
-  that set moves up into its room.
+  that board moves up into its room.
 - In `t35-books-classes` the nine bindings read as nine colours: teal,
   burnt orange, khaki, violet, green, the Healer's blue, crimson, mustard
-  and magenta (18 books: 17 fill the eye-level board, the last goes to the
-  board above). The
+  and magenta (18 books: 17 fill the cave's board, and the last has no book). The
   nearest pair is Tanker's khaki and Sapper's mustard, whose own colours
   are both yellows (1, 0.85, 0.45 and 1, 0.92, 0.15); by the numbers the
   nearest two bindings are Enforcer's and Fighter's (0.19 apart in the

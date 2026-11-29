@@ -143,9 +143,10 @@ const LIB = {
   // being sampled once a metre, stop the player in it
   table: [3, -31, 5, -29],
 };
-// The six sets of shelves, one per gate, in GRADE_IDS order: { grade, x0, x1,
+// The six sets of shelves, one per rank, in GRADE_IDS order: { rank, x0, x1,
 // z0, z1, fx, fz }, the footprint (x0 < x1, z0 < z1) and the unit direction
-// the face looks. Walking in (facing -Z, left at -X): E then D on the left
+// the face looks. The rank's four gates each have a board of the set
+// (hubBooks). Walking in (facing -Z, left at -X): E then D on the left
 // wall from the door, C and B on the back wall, A then S on the right wall
 // toward the door.
 function hubShelves() {
@@ -161,7 +162,7 @@ function hubShelves() {
     ["B", 0, X - d, B, B + d, 0, 1],
     ["A", X - d, X, b, m, -1, 0],
     ["S", X - d, X, m, a, -1, 0],
-  ].map(([grade, x0, x1, z0, z1, fx, fz]) => ({ grade, x0, x1, z0, z1, fx, fz }));
+  ].map(([rank, x0, x1, z0, z1, fx, fz]) => ({ rank, x0, x1, z0, z1, fx, fz }));
 }
 // A book's binding: its class's colour col deepened, its hue kept. The
 // class colours are bright and pale (CYAN is 0.3, 0.9, 1), which on a book
@@ -175,12 +176,14 @@ function bookBinding(col) {
   return [0, 1, 2].map((i) => K.bind * Math.pow(Math.max(col[i], 0) / mx, K.sat));
 }
 // The books: one for every record in runs, oldest first as runsAll gives
-// them, whose gate has a set of shelves and whose class is in CLASSES (any
-// other record has none), on its gate's set, in its class's binding colour
-// (bookBinding). A book's size, the darkening of its binding and the gap
+// them, whose rank has a set of shelves, whose gate is one of that rank's
+// four and whose class is in CLASSES (any other record has none), on its
+// rank's set and on the board its gate has: the gate's place among the
+// rank's gates picks the board, in LIB.book.order. A book is in its class's
+// binding colour (bookBinding). A book's size, the darkening of its binding and the gap
 // after it come from a hash of the record's at, and it goes where the
-// books before it on its set left room (place), so a record's book is the
-// same on every visit and a newer record moves none. A set that is full
+// books before it on its board left room (place), so a record's book is the
+// same on every visit and a newer record moves none. A board that is full
 // takes no more. Pure: it writes nothing, on the records or anywhere else.
 // Returns { pos, col, n }, packed by meshSink as the hall's mesh is. The
 // books are not part of genHub's mesh, which must be the same on the co-op
@@ -188,21 +191,21 @@ function bookBinding(col) {
 function hubBooks(runs) {
   const { post, boards, deep } = LIB.shelf,
     K = LIB.book,
-    sets = new Map(hubShelves().map((s) => [s.grade, { s, fill: { k: 0, t: K.end } }])),
+    sets = new Map(hubShelves().map((s) => [s.rank, { s, fills: K.order.map(() => ({ k: 0, t: K.end })) }])),
     { P, C, tri } = meshSink(),
     // a hash in [0, 1) of a record's at, a different one for each k
     hv = (at, k) => hash2((at % 1e6) * 7 + k * 7919, Math.floor(at / 1e6) + k * 104729);
-  // Where the next book on a set goes, wd wide: fill.k counts the places on
-  // the set used up (each board in K.order, each in two bays, the reader's
+  // Where the next book on a board goes, wd wide: bi is the board, as an
+  // index into K.order, fill.k counts the bays of it used up (the reader's
   // left bay first) and fill.t is how far from the bay's left end, as the
   // reader facing the set sees it, the next book may start. len is the
   // set's length and r is +1 where the reader's right runs toward the set's
   // far end (+u) and -1 where it runs back. Returns the board's height and
   // the book's span along the set from its x0 or z0 end, or null once the
-  // set is full. A book that does not fit moves on to the next place.
-  const place = (fill, len, r, wd) => {
-    for (; fill.k < K.order.length * 2; fill.k++, fill.t = K.end) {
-      const y = boards[K.order[fill.k >> 1]],
+  // board is full. A book that does not fit moves on to the next place.
+  const place = (fill, bi, len, r, wd) => {
+    for (; fill.k < 2; fill.k++, fill.t = K.end) {
+      const y = boards[K.order[bi]],
         // the bay at the set's far end (+u), or the one at its x0 or z0 end
         far = r > 0 ? fill.k & 1 : 1 - (fill.k & 1),
         a = far ? (len + post) / 2 : post,
@@ -215,9 +218,11 @@ function hubBooks(runs) {
   };
   let n = 0;
   for (const rec of runs) {
-    const set = rec && sets.get(rec.gate);
-    if (!set || !Object.prototype.hasOwnProperty.call(CLASSES, rec.cls)) continue;
-    const { s, fill } = set,
+    const set = rec && sets.get(rec.rank),
+      bi = set ? rankGates(rec.rank).findIndex((g) => g.id === rec.gate) : -1;
+    if (bi < 0 || !Object.prototype.hasOwnProperty.call(CLASSES, rec.cls)) continue;
+    const { s, fills } = set,
+      fill = fills[bi],
       side = !!s.fx,
       len = side ? s.z1 - s.z0 : s.x1 - s.x0,
       wall = side ? (s.fx > 0 ? s.x0 : s.x1) : s.fz > 0 ? s.z0 : s.z1,
@@ -225,7 +230,7 @@ function hubBooks(runs) {
       // along a side set and +x along a back one
       r = side ? -s.fx : s.fz,
       wd = K.w + K.wVar * hv(rec.at, 0),
-      q = place(fill, len, r, wd);
+      q = place(fill, bi, len, r, wd);
     if (!q) continue;
     fill.t += wd + K.gap + K.gapVar * hv(rec.at, 3) + (hv(rec.at, 4) < K.wideP ? K.wide : 0);
     const h = K.h + K.hVar * hv(rec.at, 1),
@@ -786,16 +791,16 @@ function genHub(coop = false) {
 
   // ---- labels: the door's name over it on the hall's side, and each set's
   // letter over it, out from its face. The HUD draws them as the gates'.
-  const labels = [{ x: 0, y: 4.5, z: -HZ + 0.2, text: "Library", range: 16, grade: null }];
+  const labels = [{ x: 0, y: 4.5, z: -HZ + 0.2, text: "Library", range: 16, rank: null }];
   for (const s of shelves) {
     const out = LIB.shelf.deep / 2 + LIB.letterOut;
     labels.push({
       x: (s.x0 + s.x1) / 2 + s.fx * out,
       y: LIB.letterY,
       z: (s.z0 + s.z1) / 2 + s.fz * out,
-      text: s.grade,
+      text: s.rank,
       range: 14,
-      grade: s.grade,
+      rank: s.rank,
     });
   }
 

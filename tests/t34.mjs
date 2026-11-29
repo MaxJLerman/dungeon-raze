@@ -25,7 +25,7 @@ const step = (name, body) => ({
   // into the exit gate over the dead boss, until the win screen's state
   const outGate = () => { const p = G.player; DF.sim(3, () => { p.iframe = 1; if (G.gate) { p.x = G.gate.x; p.z = G.gate.z; } if (G.state === "win") return false; }); return G.state === "win"; };
   // a record as the store keeps one, for the store's own steps
-  const rec = (at, score, o = {}) => ({ v: 1, mode: "gate", at, gate: "E", cls: "assassin", coop: false, mate: null, secs: 60, score, tier: 0, long: 0, broke: 0,
+  const rec = (at, score, o = {}) => ({ v: 1, mode: "gate", at, gate: "cave", rank: "E", twist: null, cls: "assassin", coop: false, mate: null, secs: 60, score, tier: 0, long: 0, broke: 0,
     kills: {}, landed: 0, dealt: 0, taken: 0, parry: 0, dodge: 0, deaths: 0, boss: null, ...o });
   const RK = "dungeon-raze.runs.v1";
   ${body} })()`,
@@ -47,28 +47,28 @@ const lstep = (name, body, extra = {}) => ({
   const seen = (e) => !!e && e.getClientRects().length > 0;
   const txt = (e) => (e ? e.textContent.trim() : null);
   const at = (d, h, m) => new Date(2026, 10, d, h, m).getTime();
-  const rec = (at, score, o = {}) => ({ v: 1, mode: "gate", at, gate: "E", cls: "assassin", coop: false, mate: null, secs: 60, score, tier: 0, long: 0, broke: 0,
+  const rec = (at, score, o = {}) => ({ v: 1, mode: "gate", at, gate: "cave", rank: "E", twist: null, cls: "assassin", coop: false, mate: null, secs: 60, score, tier: 0, long: 0, broke: 0,
     kills: {}, landed: 0, dealt: 0, taken: 0, parry: 0, dodge: 0, deaths: 0, boss: null, ...o });
   const mk = (gate, cls, t, score, o = {}) => rec(t, score, { gate, cls, secs: 700, tier: 2, long: 30, broke: 4,
-    kills: gate === "D" ? { rat: 14, drowned: 9, bloater: 5, eel: 3, siren: 2, grabber: 2, croc: 1 } : { husk: 21, spit: 8, brute: 4, warden: 1 },
+    kills: gate === "sewer" ? { rat: 14, drowned: 9, bloater: 5, eel: 3, siren: 2, grabber: 2, croc: 1 } : { husk: 21, spit: 8, brute: 4, warden: 1 },
     landed: 160, dealt: 5200, taken: 240, parry: 6, dodge: 3, deaths: 1,
-    boss: { type: gate === "D" ? "croc" : "warden", secs: 150, taken: 60, deaths: 0, tier: 1 }, ...o });
+    boss: { type: gate === "sewer" ? "croc" : "warden", secs: 150, taken: 60, deaths: 0, tier: 1 }, ...o });
   // ten runs over nine days: both gates, five classes, a co-op one, a best beaten
   const fill = () => [
-    mk("E", "ranger", at(20, 19, 5), 11880, { secs: 1010, tier: 1, long: 18, broke: 9, landed: 140, dealt: 4380, taken: 410, parry: 1, dodge: 2, deaths: 2 }),
-    mk("E", "assassin", at(21, 21, 40), 16420, { secs: 812, long: 26, broke: 7, parry: 4, dodge: 6 }),
-    mk("E", "fighter", at(23, 18, 12), 21350, { coop: true, mate: { cls: "tanker", score: 18240 }, secs: 905, tier: 3, long: 41, broke: 6, kills: { husk: 34, spit: 12, brute: 7, warden: 1 }, landed: 228, dealt: 8120, taken: 355, parry: 7, dodge: 1, deaths: 1,
+    mk("cave", "ranger", at(20, 19, 5), 11880, { secs: 1010, tier: 1, long: 18, broke: 9, landed: 140, dealt: 4380, taken: 410, parry: 1, dodge: 2, deaths: 2 }),
+    mk("cave", "assassin", at(21, 21, 40), 16420, { secs: 812, long: 26, broke: 7, parry: 4, dodge: 6 }),
+    mk("cave", "fighter", at(23, 18, 12), 21350, { coop: true, mate: { cls: "tanker", score: 18240 }, secs: 905, tier: 3, long: 41, broke: 6, kills: { husk: 34, spit: 12, brute: 7, warden: 1 }, landed: 228, dealt: 8120, taken: 355, parry: 7, dodge: 1, deaths: 1,
       boss: { type: "warden", secs: 214, taken: 120, deaths: 1, tier: 2 } }),
-    mk("E", "assassin", at(24, 20, 3), 24880, { secs: 688, tier: 3, long: 52, broke: 3, kills: { husk: 24, spit: 9, brute: 5, warden: 1 }, landed: 151, dealt: 5480, taken: 165, parry: 9, dodge: 8, deaths: 0,
+    mk("cave", "assassin", at(24, 20, 3), 24880, { secs: 688, tier: 3, long: 52, broke: 3, kills: { husk: 24, spit: 9, brute: 5, warden: 1 }, landed: 151, dealt: 5480, taken: 165, parry: 9, dodge: 8, deaths: 0,
       boss: { type: "warden", secs: 121, taken: 34, deaths: 0, tier: 3 } }),
-    mk("E", "tanker", at(25, 17, 48), 13960, { secs: 940, tier: 1, long: 20, broke: 5, taken: 520, parry: 12, dodge: 0, deaths: 1 }),
-    mk("D", "assassin", at(26, 22, 15), 29710, { secs: 1104, tier: 3, long: 44, broke: 8, landed: 248, dealt: 9020, taken: 380, parry: 5, dodge: 7, deaths: 2,
+    mk("cave", "tanker", at(25, 17, 48), 13960, { secs: 940, tier: 1, long: 20, broke: 5, taken: 520, parry: 12, dodge: 0, deaths: 1 }),
+    mk("sewer", "assassin", at(26, 22, 15), 29710, { secs: 1104, tier: 3, long: 44, broke: 8, landed: 248, dealt: 9020, taken: 380, parry: 5, dodge: 7, deaths: 2,
       boss: { type: "croc", secs: 263, taken: 140, deaths: 1, tier: 2 } }),
-    mk("E", "mage", at(27, 13, 30), 15120, { secs: 760, long: 24, broke: 6, parry: 0, dodge: 4 }),
-    mk("E", "assassin", at(27, 19, 55), 21300, { secs: 702, long: 38, broke: 5, parry: 6, dodge: 7 }),
-    mk("D", "fighter", at(28, 10, 12), 26470, { secs: 1180, tier: 2, long: 33, broke: 10, kills: { rat: 22, drowned: 11, bloater: 6, eel: 4, siren: 3, grabber: 3, brood: 1, croc: 1 }, landed: 262, dealt: 9610, taken: 470, parry: 8, dodge: 2, deaths: 2,
+    mk("cave", "mage", at(27, 13, 30), 15120, { secs: 760, long: 24, broke: 6, parry: 0, dodge: 4 }),
+    mk("cave", "assassin", at(27, 19, 55), 21300, { secs: 702, long: 38, broke: 5, parry: 6, dodge: 7 }),
+    mk("sewer", "fighter", at(28, 10, 12), 26470, { secs: 1180, tier: 2, long: 33, broke: 10, kills: { rat: 22, drowned: 11, bloater: 6, eel: 4, siren: 3, grabber: 3, brood: 1, croc: 1 }, landed: 262, dealt: 9610, taken: 470, parry: 8, dodge: 2, deaths: 2,
       boss: { type: "croc", secs: 301, taken: 165, deaths: 1, tier: 1 } }),
-    mk("D", "assassin", at(28, 14, 32), 41760, { secs: 642, tier: 4, long: 63, broke: 4, kills: { rat: 30, drowned: 12, bloater: 9, eel: 5, siren: 3, croc: 1 }, landed: 214, dealt: 6890, taken: 312, parry: 9, dodge: 4, deaths: 1,
+    mk("sewer", "assassin", at(28, 14, 32), 41760, { secs: 642, tier: 4, long: 63, broke: 4, kills: { rat: 30, drowned: 12, bloater: 9, eel: 5, siren: 3, croc: 1 }, landed: 214, dealt: 6890, taken: 312, parry: 9, dodge: 4, deaths: 1,
       boss: { type: "croc", secs: 185, taken: 87.6, deaths: 1, tier: 2 } }),
   ];
   const idx = (t) => DF.runsAll().findIndex((r) => r.at === t);
@@ -250,9 +250,9 @@ export default [
   G.run.parry = 2; G.run.dodge = 3; G.run.broke = 4; G.runT = 61.6;
   DF.kill(w);
   DF.runsDrop(); const kills = G.run.kills, run = JSON.parse(JSON.stringify(G.run)), r = DF.runRecord();
-  const keys = ["v", "mode", "at", "gate", "cls", "coop", "mate", "secs", "score", "tier", "long", "broke", "kills", "landed", "dealt", "taken", "parry", "dodge", "deaths", "boss"];
+  const keys = ["v", "mode", "at", "gate", "rank", "twist", "cls", "coop", "mate", "secs", "score", "tier", "long", "broke", "kills", "landed", "dealt", "taken", "parry", "dodge", "deaths", "boss"];
   const c = { keys: JSON.stringify(Object.keys(r).sort()) === JSON.stringify(keys.slice().sort()),
-    head: r.v === 1 && r.mode === "gate" && r.gate === "cave" && r.cls === "assassin" && r.coop === false && r.mate === null && Math.abs(r.at - Date.now()) < 5000,
+    head: r.v === 1 && r.mode === "gate" && r.gate === "cave" && r.rank === "E" && r.twist === null && r.cls === "assassin" && r.coop === false && r.mate === null && Math.abs(r.at - Date.now()) < 5000,
     // the run's time floored, as the win screen writes it; the boss's rounded
     secs: r.secs === 61, score: r.score === run.score && r.score > 0, tier: r.tier === run.best, long: r.long === run.long && r.long > 0,
     counts: r.broke === 4 && r.parry === 2 && r.dodge === 3 && r.landed === run.landed && r.deaths === run.deaths,
@@ -348,7 +348,7 @@ export default [
   out.tie = DF.runsKeep(tie).map((r) => r.at).slice(0, 2);
   // what runsAll hands out cannot change the store
   const got = DF.runsAll(); got.reverse(); got.length = 1; out.copy = DF.runsAll().length === 52 && DF.runsAll()[0].at === 10;
-  out.keys = [DF.runBestKey(rec(1, 1)), DF.runBestKey(rec(1, 1, { coop: true, gate: "D", cls: "ranger" }))];
+  out.keys = [DF.runBestKey(rec(1, 1)), DF.runBestKey(rec(1, 1, { coop: true, gate: "sewer", cls: "ranger" }))];
   // the best of each key, worked out once for the store and the ledger: the highest score, the older of a tie, in any order given
   const bl = [rec(5, 100), rec(3, 100), rec(4, 50), rec(6, 70, { cls: "ranger" }), rec(7, 80, { coop: true })], bcopy = JSON.stringify(bl);
   out.best = { ats: DF.runsBest(bl).map((r) => r.at).sort((a, b) => a - b), same: JSON.stringify(bl) === bcopy, own: DF.runsBest(bl).every((r) => bl.includes(r)) };
@@ -356,7 +356,7 @@ export default [
     beaten: out.beaten.n === 50 && !out.beaten.third && out.beaten.top && out.beaten.oldest === 1011,
     modes: out.modes.n === 52 && out.modes.solo && out.modes.coop && !out.modes.others && out.modes.first === 10 && out.modes.second === 11,
     pure: out.pure.same && JSON.stringify(out.pure.ats) === "[3,4,5]", tie: JSON.stringify(out.tie) === "[0,2]",
-    copy: out.copy, keys: out.keys[0] === "E|assassin|1" && out.keys[1] === "D|ranger|2",
+    copy: out.copy, keys: out.keys[0] === "cave|assassin|1" && out.keys[1] === "sewer|ranger|2",
     best: JSON.stringify(out.best.ats) === "[3,6,7]" && out.best.same && out.best.own };
   return { pass: Object.values(c).every(Boolean), c, out };`),
   step("a store that will not parse is an empty store", `
@@ -390,6 +390,33 @@ export default [
   DF.runsDrop();
   const c = { before: out.before === 0, same: out.same, session: JSON.stringify(out.session) === "[9,10]", after: out.after && out.n === 3, none: out.none, str: out.str, arr: out.arr };
   return { pass: Object.values(c).every(Boolean), c, out };`),
+  step("old E and D records read as the cave and the sewer", `
+  DF.runsDrop(); localStorage.setItem(RK, JSON.stringify({ v: 1, runs: [
+    { v: 1, mode: "gate", at: 1, gate: "E", cls: "fighter", score: 10, secs: 60 },
+    { v: 1, mode: "gate", at: 2, gate: "D", cls: "fighter", score: 20, secs: 60 },
+    { v: 1, mode: "gate", at: 3, gate: "Q", cls: "fighter", score: 30, secs: 60 }] }));
+  const a = DF.runsAll();
+  const c = { n: a.length === 3, cave: a[0].gate === "cave" && a[0].rank === "E" && a[0].twist === null, sewer: a[1].gate === "sewer" && a[1].rank === "E" && a[1].twist === null,
+    // a gate the game does not know keeps its id and gets no rank
+    odd: a[2].gate === "Q" && a[2].rank === undefined && a[2].twist === null,
+    // a record that has a rank keeps it, and a twist
+    keeps: JSON.stringify(DF.runMigrate({ gate: "cave", rank: "S", twist: "x" })) === JSON.stringify({ gate: "cave", rank: "S", twist: "x" }),
+    name: DF.gateName("sewer") === "The Sewer" && DF.gateName("Q") === "Q" && DF.gateName("__proto__") === "__proto__" };
+  DF.runsDrop();
+  return { pass: Object.values(c).every(Boolean), c, a };`),
+  step("adding to a carried-over store makes no duplicates", `
+  DF.runsDrop(); localStorage.setItem(RK, JSON.stringify({ v: 1, runs: [
+    { v: 1, mode: "gate", at: 1, gate: "E", cls: "fighter", score: 10, secs: 60 },
+    { v: 1, mode: "gate", at: 2, gate: "D", cls: "fighter", score: 20, secs: 60 }] }));
+  const before = DF.runsBest(DF.runsAll()).map((r) => DF.runBestKey(r)).sort().join();
+  DF.runsAdd({ v: 1, mode: "gate", at: 3, gate: "cave", rank: "E", twist: null, cls: "ranger", score: 5, secs: 60 });
+  const a = DF.runsAll(), after = DF.runsBest(a.filter((r) => r.cls === "fighter")).map((r) => DF.runBestKey(r)).sort().join();
+  // a second add, and the store as the next page load reads it
+  DF.runsAdd({ v: 1, mode: "gate", at: 4, gate: "sewer", rank: "E", twist: null, cls: "ranger", score: 6, secs: 60 });
+  const b = DF.runsAll(); const disk = JSON.parse(localStorage.getItem(RK)).runs;
+  const c = { n: a.length === 3, same: before === after && after === "cave|fighter|1,sewer|fighter|1", n2: b.length === 4, disk: disk.length === 4 };
+  DF.runsDrop();
+  return { pass: Object.values(c).every(Boolean), c, before, after };`),
   step("two pages of the game on one store keep each other's records", `
   DF.runsDrop(); const out = {};
   // another page of the same browser: it reads the key and writes its own record on it
@@ -462,11 +489,11 @@ export default [
   DF.ledgerClose(); DF.runsDrop();
   const c = { sewer: out.gate === "sewer" && out.stake === true && out.inBoss === true && Math.abs(out.secs - 2) <= 0.1 && out.dead && out.win,
     rec: out.n === 1 && out.rec.gate === "sewer" && out.rec.cls === "fighter" && out.rec.boss === out.type && out.type === "croc" && out.rec.kill === 1 && out.rec.secs === 2,
-    ledger: out.heads.includes("Boss · Old Sluicejaw") && out.lgGate === "GATE sewer" && JSON.stringify(out.chips) === JSON.stringify(["ALL GATES", "GATE sewer"]) && out.row === "sewer" };
+    ledger: out.heads.includes("Boss · Old Sluicejaw") && out.lgGate === "The Sewer · E-rank" && JSON.stringify(out.chips) === JSON.stringify(["ALL GATES", "The Sewer"]) && out.row === "E" };
   return { pass: Object.values(c).every(Boolean), c, out };`),
   lstep("the ledger lists the runs, newest first", `
   const A = at(20, 9, 5), B = at(28, 14, 32);
-  const shown = await open([rec(A, 1200, { cls: "fighter" }), rec(A + 1000, 34567, { gate: "D" }), rec(B, 1234567, { cls: "ranger", coop: true, mate: { cls: "mage", score: 900 } }), rec(A + 2000, 800, { cls: "fighter" })]);
+  const shown = await open([rec(A, 1200, { cls: "fighter" }), rec(A + 1000, 34567, { gate: "sewer" }), rec(B, 1234567, { cls: "ranger", coop: true, mate: { cls: "mage", score: 900 } }), rec(A + 2000, 800, { cls: "fighter" })]);
   const all = DF.runsAll(), rs = rows(), r0 = rs[0], tags = (r) => [...r.querySelectorAll(".lg-tag")].map(txt);
   const c = { shown, state: G.state === "ledger",
     order: JSON.stringify(rs.map((r) => all[+r.dataset.i].at)) === JSON.stringify([B, A + 2000, A + 1000, A]),
@@ -474,7 +501,7 @@ export default [
     first: txt(r0.querySelector(".lg-g")) === "E" && txt(r0.querySelector(".lg-c")) === "Ranger" && txt(r0.querySelector(".lg-d")) === "28 Nov, 14:32" && txt(r0.querySelector(".s")) === "1,234,567",
     // co-op on the co-op run; Best on each key's best: E ranger for two, D assassin, and the higher of the two E fighters
     tags: JSON.stringify(rs.map(tags)) === JSON.stringify([["co-op", "Best"], [], ["Best"], ["Best"]]),
-    rest: txt(rs[1].querySelector(".lg-c")) === "Fighter" && txt(rs[2].querySelector(".lg-g")) === "D" && txt(rs[2].querySelector(".s")) === "34,567" && txt(rs[3].querySelector(".lg-d")) === "20 Nov, 09:05",
+    rest: txt(rs[1].querySelector(".lg-c")) === "Fighter" && txt(rs[2].querySelector(".lg-g")) === "E" && txt(rs[2].querySelector(".s")) === "34,567" && txt(rs[3].querySelector(".lg-d")) === "20 Nov, 09:05",
     sel: LG.sel === all[+r0.dataset.i] && r0.classList.contains("sel") && rs.filter((r) => r.classList.contains("sel")).length === 1 && LG.pin === null && LG.filter === "ALL",
     // no title and no subheading
     bare: !scr.querySelector("h1") && !scr.querySelector(".sub"),
@@ -483,20 +510,20 @@ export default [
   lstep("the chips filter by gate", `
   await open(fill());
   const chips = () => [...document.querySelectorAll("#lgChips .lg-chip")], all = DF.runsAll();
-  const c = { chips: JSON.stringify(chips().map(txt)) === JSON.stringify(["ALL GATES", "GATE E", "GATE D"]) && chips()[0].classList.contains("on"), all: rows().length === 10 };
+  const c = { chips: JSON.stringify(chips().map(txt)) === JSON.stringify(["ALL GATES", "The Cave", "The Sewer"]) && chips()[0].classList.contains("on"), all: rows().length === 10 };
   chips()[2].click();
-  c.d = LG.filter === "D" && rows().length === 3 && rows().every((r) => all[+r.dataset.i].gate === "D" && txt(r.querySelector(".lg-g")) === "D") &&
-    chips()[2].classList.contains("on") && !chips()[0].classList.contains("on") && LG.sel.gate === "D";
+  c.d = LG.filter === "sewer" && rows().length === 3 && rows().every((r) => all[+r.dataset.i].gate === "sewer" && txt(r.querySelector(".lg-g")) === "E") &&
+    chips()[2].classList.contains("on") && !chips()[0].classList.contains("on") && LG.sel.gate === "sewer";
   // the run on show follows the filter: the newest of the gate
-  DF.ledgerFilter("E");
-  c.e = rows().length === 7 && rows().every((r) => all[+r.dataset.i].gate === "E") && LG.sel.gate === "E" && LG.sel.at === at(27, 19, 55) && rows()[0].classList.contains("sel");
+  DF.ledgerFilter("cave");
+  c.e = rows().length === 7 && rows().every((r) => all[+r.dataset.i].gate === "cave") && LG.sel.gate === "cave" && LG.sel.at === at(27, 19, 55) && rows()[0].classList.contains("sel");
   chips()[0].click(); c.back = LG.filter === "ALL" && rows().length === 10;
   return { pass: Object.values(c).every(Boolean), c };`),
   lstep("a run's breakdown", `
   await open(fill());
   const all = DF.runsAll(), top = all[all.length - 1];
   const c = { sel: LG.sel === top && top.at === at(28, 14, 32),
-    head: txt($("lgGate")) === "GATE D" && txt($("lgCls")) === "Assassin" && txt($("lgMeta")) === "28 Nov 2026 · Time 10:42 · solo" && txt($("lgScore")) === "41,760" && txt($("lgMate")) === "" };
+    head: txt($("lgGate")) === "The Sewer · E-rank" && txt($("lgCls")) === "Assassin" && txt($("lgMeta")) === "28 Nov 2026 · Time 10:42 · solo" && txt($("lgScore")) === "41,760" && txt($("lgMate")) === "" };
   const boss = "Boss · Old Sluicejaw", L = lines();
   c.heads = JSON.stringify(heads()) === JSON.stringify(["Combo", "Fighting", "Kills by enemy", boss]);
   c.cols = JSON.stringify([...$("lgGrid").children].map((col) => [...col.querySelectorAll("h3")].map(txt))) === JSON.stringify([["Combo", "Fighting"], ["Kills by enemy", boss]]);
@@ -510,7 +537,7 @@ export default [
   c.bars = JSON.stringify(bars) === JSON.stringify([["Rat", "30", 100], ["Drowned", "12", 40], ["Bloater", "9", 30], ["Eel", "5", 17], ["Siren", "3", 10], ["Old Sluicejaw", "1", 3]]);
   // a co-op run: the partner's class and score under the score
   DF.ledgerPick(idx(at(23, 18, 12)));
-  c.coop = LG.sel.at === at(23, 18, 12) && txt($("lgGate")) === "GATE E" && txt($("lgCls")) === "Fighter" && txt($("lgMeta")) === "23 Nov 2026 · Time 15:05 · co-op" &&
+  c.coop = LG.sel.at === at(23, 18, 12) && txt($("lgGate")) === "The Cave · E-rank" && txt($("lgCls")) === "Fighter" && txt($("lgMeta")) === "23 Nov 2026 · Time 15:05 · co-op" &&
     txt($("lgScore")) === "21,350" && txt($("lgMate")) === "Ally · Tanker · 18,240" && heads()[3] === "Boss · The Ossuary Warden";
   // with no kills, a dash for attacks per kill
   DF.runsAdd(rec(at(28, 23, 0), 500, { kills: {}, landed: 12 })); DF.ledgerPick(idx(at(28, 23, 0)));
@@ -564,14 +591,14 @@ export default [
   const box = { line: [t.left, t.top, t.right, t.bottom].map(Math.round), back: [b.left, b.top, b.right, b.bottom].map(Math.round), w: innerWidth, h: innerHeight };
   c.centred = Math.abs(mid(t) - innerWidth / 2) < 2 && Math.abs(mid(b) - innerWidth / 2) < 2 && b.top >= t.bottom && b.top - t.bottom < 48 &&
     Math.abs((t.top + b.bottom) / 2 - innerHeight / 2) < 4;
-  DF.ledgerPin(); DF.ledgerPick(0); DF.ledgerFilter("E");
+  DF.ledgerPin(); DF.ledgerPick(0); DF.ledgerFilter("cave");
   c.calm = LG.pin === null && LG.sel === null && rows().length === 0 && txt($("lgList")) === "No runs recorded yet.";
   return { pass: Object.values(c).every(Boolean), c, box };`, { wait: 600, shot: "t34-ledger-empty" }),
   lstep("a damaged record shows what it can", `
   const odd = rec(at(1, 1, 0), 10, { cls: "nobody", kills: { ghost: 3, husk: 2 }, boss: null });
   const bare = rec(at(2, 1, 0), 20, { coop: true, mate: "someone" });
   for (const k of ["kills", "landed", "boss", "secs", "tier"]) delete bare[k];
-  const weird = rec(at(3, 1, 0), 30, { gate: "Q", cls: "constructor", coop: true, mate: { cls: 7 }, kills: [4, 5], long: "many", boss: { type: "ghost", secs: "long", taken: null } });
+  const weird = rec(at(3, 1, 0), 30, { gate: "Q", rank: null, cls: "constructor", coop: true, mate: { cls: 7 }, kills: [4, 5], long: "many", boss: { type: "ghost", secs: "long", taken: null } });
   const full = rec(at(4, 1, 0), 40, { kills: { husk: 3 }, landed: 9, boss: { type: "warden", secs: 90, taken: 10, deaths: 0, tier: 1 } });
   const out = {}, bars = () => [...document.querySelectorAll("#lgGrid .lg-bar .k")].map(txt);
   try {
@@ -592,20 +619,20 @@ export default [
     bare: !out.bare.heads.includes("Kills by enemy") && !out.bare.heads.some((h) => h.startsWith("Boss")) &&
       !out.bare.lines.some((l) => /Kills$|Attacks landed|Attacks per kill|Highest multiplier/.test(l)) && out.bare.lines.includes("Fighting/Damage dealt") &&
       out.bare.meta === "2 Nov 2026 · co-op" && out.bare.mate === "",
-    weird: out.weird.cls === "constructor" && out.weird.gate === "GATE Q" && !out.weird.heads.includes("Kills by enemy") && !out.weird.heads.some((h) => h.startsWith("Boss")) &&
-      !out.weird.lines.includes("Combo/Longest combo") && !out.weird.lines.includes("Fighting/Kills") && out.weird.chips.join("|") === "ALL GATES|GATE E|GATE Q" && out.weird.mate === "",
+    weird: out.weird.cls === "constructor" && out.weird.gate === "Q" && !out.weird.heads.includes("Kills by enemy") && !out.weird.heads.some((h) => h.startsWith("Boss")) &&
+      !out.weird.lines.includes("Combo/Longest combo") && !out.weird.lines.includes("Fighting/Kills") && out.weird.chips.join("|") === "ALL GATES|The Cave|Q" && out.weird.mate === "",
     vsOdd: out.vsOdd[W + "/Time to kill"][1] === "" && out.vsOdd[W + "/Best multiplier held"][1] === "" && out.vsOdd["Fighting/Kills"][1] === "▼ 2",
     vsBare: out.vsBare["Fighting/Kills"][1] === "" && out.vsBare["Fighting/Attacks per kill"][1] === "" && out.vsBare["Fighting/Attacks landed"][1] === "" && out.vsBare["Fighting/Damage dealt"][1] === "=" };
   return { pass: Object.values(c).every(Boolean), c, out };`),
   lstep("stored text is shown as text", `
   const bad = "<img src=x onerror=window.__x=1>";
   delete window.__x;
-  const B = rec(at(5, 5, 5), 50, { cls: bad, gate: bad, coop: true, mate: { cls: bad, score: 1 }, kills: { [bad]: 2 }, boss: { type: bad, secs: 10, taken: 1, deaths: 0, tier: 0 } });
+  const B = rec(at(5, 5, 5), 50, { cls: bad, gate: bad, rank: null, coop: true, mate: { cls: bad, score: 1 }, kills: { [bad]: 2 }, boss: { type: bad, secs: 10, taken: 1, deaths: 0, tier: 0 } });
   await open([B, rec(at(6, 6, 6), 60)]);
   DF.ledgerPick(idx(B.at)); DF.ledgerPin();
-  const c = { cls: txt($("lgCls")) === bad, gate: txt($("lgGate")) === "GATE " + bad, mate: txt($("lgMate")) === "Ally · " + bad + " · 1",
-    row: rows().some((r) => txt(r.querySelector(".lg-c")) === bad && txt(r.querySelector(".lg-g")) === bad),
-    chip: [...document.querySelectorAll("#lgChips .lg-chip")].some((e) => txt(e) === "GATE " + bad),
+  const c = { cls: txt($("lgCls")) === bad, gate: txt($("lgGate")) === bad, mate: txt($("lgMate")) === "Ally · " + bad + " · 1",
+    row: rows().some((r) => txt(r.querySelector(".lg-c")) === bad && txt(r.querySelector(".lg-g")) === "?"),
+    chip: [...document.querySelectorAll("#lgChips .lg-chip")].some((e) => txt(e) === bad),
     bar: [...document.querySelectorAll("#lgGrid .lg-bar .k")].some((e) => txt(e) === bad), boss: heads().includes("Boss · " + bad) };
   // the comparing line names the pinned run
   DF.ledgerPick(idx(at(6, 6, 6))); c.cmp = txt($("lgCmp")).includes(bad);
@@ -666,9 +693,9 @@ export default [
   return { pass: Object.values(c).every(Boolean), c };`),
   lstep("a controller walks the list", `
   // the newest 50 of one key and ten older bests of others: 60 rows
-  const list = [], ten = [["D", "assassin"], ["D", "fighter"], ["D", "tanker"], ["D", "mage"], ["D", "ranger"], ["E", "assassin"], ["E", "tanker"], ["E", "mage"], ["E", "ranger"], ["E", "enforcer"]];
+  const list = [], ten = [["sewer", "assassin"], ["sewer", "fighter"], ["sewer", "tanker"], ["sewer", "mage"], ["sewer", "ranger"], ["cave", "assassin"], ["cave", "tanker"], ["cave", "mage"], ["cave", "ranger"], ["cave", "enforcer"]];
   ten.forEach(([g, cls], i) => list.push(mk(g, cls, at(1, 8, i), 5000 + i)));
-  for (let i = 0; i < 50; i++) list.push(mk("E", "fighter", at(10, 8, i), 1000 + i * 10));
+  for (let i = 0; i < 50; i++) list.push(mk("cave", "fighter", at(10, 8, i), 1000 + i * 10));
   const narrow = matchMedia("(max-height: 420px), (max-width: 760px)").matches, c = {};
   ${PAD}
   try {
@@ -726,7 +753,7 @@ export default [
   lstep("one column at a time: Runs comes back to a row far down the list", `
   if (!matchMedia("(max-height: 420px), (max-width: 760px)").matches) return { pass: true, skipped: "a wide screen" };
   const list = [];
-  for (let i = 0; i < 40; i++) list.push(mk("E", "fighter", at(10, 8, i), 1000 + i * 10));
+  for (let i = 0; i < 40; i++) list.push(mk("cave", "fighter", at(10, 8, i), 1000 + i * 10));
   const tap = async (e) => { const b = e.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
     if (DF.TOUCH.on) { await __touch("touchStart", [{ id: 1, x, y }]); await __touch("touchEnd", [{ id: 1, x, y }]); await sleep(150); } else e.click(); };
   // the 35th row, scrolled to as a finger would, then picked
