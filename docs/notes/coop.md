@@ -57,7 +57,8 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   - `projUpdate` passes over a shot with `own === "m"` (the other player's,
     drawn only).
   - `hitEnemy`: `o.pre` marks a client's proposal applied on the host, its
-    multipliers already in the damage; `NET.onHit(...)` true means the
+    multipliers already in the damage, and takes no life steal (the mace's
+    or the guardian's: on the host `G.player` is the proxy); `NET.onHit(...)` true means the
     client has proposed the hit and shown it, and the rest is skipped but
     for its `scoreHit`, with the health it guesses the hit took
     (`score.md`).
@@ -532,7 +533,9 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   hello with no build included), `started` (the host's page has sent its
   first state, so its player has pressed Start; sent once to a friend
   already in), `shot`, `ring`, `roar` (`["roar", eid, t, phase]`, the
-  phase a boss has entered), `kill` (with whose event caused it),
+  phase a boss has entered), `kill` (`["kill", eid, pid, t, ward]`: whose
+  event caused it, and 1 when the killing hit was the Healer's guardian's,
+  from the host's `e.wardKill`, else 0),
   `reset`, `seal` (`["seal", eid, t]`, the Warden for two's seal has
   begun, above), `held`, `freed` and `crush` (`[name, eid, pid, t]`, the Warden
   for two's hold, above), `fed` (`["fed", eid, t]`, a dungeon for two's boss fed on a
@@ -600,6 +603,25 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   acked them or 2 s pass. Executions are asked for with `pin` and finished
   with `exec`; the first pin to reach the host wins, and rewards a finish
   gave are taken back if the other player's pin or kill came first.
+  **A hit's request** is `["hit", seq, eid, dmg, post, flags, src, fx, fz,
+  seenState, seenAn, knock]`: `flags` 1 heavy, 2 damage over time, 4 the
+  Healer's guardian (`o.ward`), 8 its first strike's cut (`o.cancel`);
+  `seenState` and `seenAn` the puppet's state and swing as this page saw it
+  before its guess; `knock` the move's own knock (`o.knock`, 0 for none:
+  the book slam's 16). `ASK.hit` passes `ward`, `cancel` and a finite
+  `knock` above 0, held to 20, into `hitEnemy` (none keeps the default 5,
+  or 9 heavy). Before it, beside its favour to the attacker: a `cancel`
+  on a non-boss that the page saw outside its act, and that is in the act
+  of that same swing (`e.an === seenAn`), is put back in `"wind"` for
+  `hitReact`'s cut to take (`e.plan` dropped, `e.cd` at least
+  `HEALER.cancelCD`), since the act is still undecided on the host. That
+  protects the healer only: the partner's page has judged the act on its
+  own player already. A cancel of another swing's act does nothing, and
+  never a boss's. The page guesses the cut with `hitReact` (held by
+  `e.ov`). **A guardian kill:** `coopHit` sets `e.wardKill` from `o.ward`
+  before its guessed `kill`, and `coopApply`'s kill branch sets it from
+  the event's ward field before `kill` or `scoreKill`, so the page pays no
+  bonus, focus or tool for it, whichever of the two saw the kill first.
   `coopBegin(link, { cls, seed, drive, onRefuse })` sends the hello (`seed`
   is the first trip's, below); `coopEnter()` makes the run live;
   `coopEnd(why)` leaves co-op from anything (`"host"` goes to the title and
@@ -943,6 +965,11 @@ relay: "open" | "error" | "closed" }`; a closed relay leaves the run going
     again after each world, and `c.world` is the latest description. A test
     that joins a player some other way (`host.join`, a hello) must send that
     player's `at` itself, or the host ignores it.
+  - `node tests/coop-healer.mjs`: the Healer on the host copy in Node: a
+    guardian's cancel of a wind-up (state, plan, cooldown), of the act of
+    the swing the page saw and not of another's, never of a boss; a ward
+    hit leaving the proxy's health alone; the slam's knock (16, 1e9 as 20,
+    `NaN`, below 0 and 0 as none); the kill event's ward field, 1 and 0.
   - `node tests/coop-warden.mjs`: the Warden for two on the host copy in
     Node with two scripted players: its health, posture and marks, the
     solo definition untouched and a cave for one's Warden as today, a roar

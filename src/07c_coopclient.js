@@ -380,7 +380,7 @@ const COOP_TAKE = {
   ring: (m) => coopNums(m, 6) && m[3] > 0 && m[4] > 0,
   // ["roar", eid, t, phase]: a boss has entered phase 2, 3 or 4
   roar: (m) => coopNums(m, 4) && CC.byId.has(m[1]) && [2, 3, 4].includes(m[3]),
-  // ["kill", eid, pid, t]
+  // ["kill", eid, pid, t, ward]: ward 1 when the guardian's hit killed it
   kill: (m) => coopNums(m, 4) && CC.byId.has(m[1]),
   // ["fed", eid, t]: the boss has fed on a player who died in its chamber
   fed: (m) => coopNums(m, 3) && CC.byId.has(m[1]),
@@ -1057,10 +1057,12 @@ function coopApply(ev, rt) {
     // page's whenever the host names this player, a death guessed here
     // included, at the tier this player's last hit on it was paid at, however
     // late the event; once per enemy (scoreKill). So is the kill in the
-    // run's count by type, and only then.
-    const [, eid, pid] = ev,
+    // run's count by type, and only then. A kill the host says was the
+    // guardian's (ward) pays no bonus, focus or tool, whoever guessed what.
+    const [, eid, pid, , ward] = ev,
       e = CC.byId.get(eid);
     if (!e) return;
+    e.wardKill = !!ward;
     // an execution's finish that paid here: kept only if this player killed it
     if (CC.fin && CC.fin.e === e) {
       if (pid === CC.pid) CC.fin = null;
@@ -1214,9 +1216,12 @@ function coopHit(e, dmg, post, o, mult = 1) {
     po = coopR2(post),
     ox = o.fx !== undefined ? o.fx : p.x,
     oz = o.fz !== undefined ? o.fz : p.z;
+  // flags: 1 heavy, 2 damage over time, 4 the guardian's, 8 its cut of a
+  // wind-up; last, the move's own knock (0 for none)
   const seq = coopAsk(
-    "hit", e.id, dm, po, (o.heavy ? 1 : 0) | (o.dot ? 2 : 0), o.src || "",
-    coopR2(ox), coopR2(oz), e.state, e.an || 0,
+    "hit", e.id, dm, po,
+    (o.heavy ? 1 : 0) | (o.dot ? 2 : 0) | (o.ward ? 4 : 0) | (o.cancel ? 8 : 0), o.src || "",
+    coopR2(ox), coopR2(oz), e.state, e.an || 0, o.knock || 0,
   );
   const pe = e.state === "stagger" ? 0 : po * (e.state === "wind" ? 1.25 : 1);
   CC.pend.push({ seq, e, dmg: dm, post: pe, life: COOP_GUESS });
@@ -1230,7 +1235,9 @@ function coopHit(e, dmg, post, o, mult = 1) {
   e.posture += pe;
   if (d.boss) return true;
   if (e.hp <= 0) {
-    // dies here at once; the host reaches the same end through the hit
+    // dies here at once; the host reaches the same end through the hit. A
+    // guardian's kill feeds nothing (kill reads it), as in single player.
+    e.wardKill = !!o.ward;
     if (e.paid) coopDie(e);
     else {
       CC.inHit = seq;

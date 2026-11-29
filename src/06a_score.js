@@ -143,7 +143,9 @@ function scoreHit(e, taken, o) {
 // A kill's bonus, once per spawn slot, at the tier the player's last hit on
 // it was paid at (e.payK), else at the tier in force: a co-op kill event
 // that comes later pays at its blow's tier. None for a kill by a foe's hit
-// or damage over time, which came in this step. Every kill but the dummy's
+// or damage over time, which came in this step, nor for the Healer's
+// guardian's (e.wardKill: in co-op the host's kill event says so, however
+// late it comes). Every kill but the dummy's
 // is counted in kills once (e.tallied), whoever made it: kill calls this
 // solo, and a co-op page's coopApply where the host's event names this
 // player, the same kill told twice included.
@@ -154,7 +156,7 @@ function scoreKill(e) {
     e.tallied = true;
     r.kills[e.type] = (r.kills[e.type] || 0) + 1;
   }
-  if (!scorePays(e) || e.foeT === G.t || r.bonus[e.slot]) return;
+  if (!scorePays(e) || e.wardKill || e.foeT === G.t || r.bonus[e.slot]) return;
   r.bonus[e.slot] = true;
   const k = e.payK !== undefined ? e.payK : r.tier;
   r.score += Math.round(

@@ -138,7 +138,12 @@ ledger**); the phone layout of the HUD is in `touch.md`.
   `dealt` or `landed`. It gives no focus either (`hitShow`), so it cannot pay
   for the next guardian, and a kill it makes gives no focus or tool charge
   either (`e.wardKill`, `player.md`); the kill still counts in `kills`, as
-  every kill does. The dummy returns first, as for any hit.
+  every kill does. `scoreKill` pays no bonus while `e.wardKill` is set,
+  beside `e.foeT === G.t`: in co-op the kill bonus comes with the host's
+  `kill` event steps after the hit, when `foeT` is no longer this step, and
+  that event's ward field (`coop.md`) sets `e.wardKill` first. Solo,
+  `hitEnemy` sets it before `kill`, so nothing changes there. The dummy
+  returns first, as for any hit.
 - **Tiers.** With `N = chainLen(cls)` (the number of moves in the class's
   light chain: the Assassin's 4, every other class 3), tier `k` needs
   `tierNeed(N, k) = N * (2 ** k - 1)` hits. Reaching one sets `fx = "up"`,

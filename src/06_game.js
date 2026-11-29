@@ -2932,8 +2932,9 @@ function hitEnemy(e, dmg, post, o = {}) {
       p.hp +
         dmg * mult * (c.counter && p.countering ? HEALER.counterSteal : c.steal),
     );
-  // the guardian's strike heals the healer by a share of it
-  if (o.ward) p.hp = Math.min(p.maxHp, p.hp + dmg * HEALER.wardSteal);
+  // the guardian's strike heals the healer by a share of it (on its own
+  // page, never into a co-op host's proxy)
+  if (o.ward && !o.pre) p.hp = Math.min(p.maxHp, p.hp + dmg * HEALER.wardSteal);
   const hp0 = e.hp;
   // a co-op client proposes its hit to the host and shows its own guess
   if (NET && NET.onHit(e, dmg * mult, post, o, mult)) {

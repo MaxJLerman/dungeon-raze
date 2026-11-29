@@ -499,7 +499,8 @@ const COOP_HOST = COOP_HEADLESS_HERE
         ver++;
         // the Warden for two's death lifts the seal
         if (e.def.duo) sealEnd(true);
-        all(["kill", e.id, by, now()]);
+        // and whether the Healer's guardian made it: its page pays nothing for it
+        all(["kill", e.id, by, now(), e.wardKill ? 1 : 0]);
       }
       // After a hit (or host.phase) took boss e from phase ph0 to a later
       // one: both pages are told of the roar, and a Warden for two entering
@@ -523,14 +524,22 @@ const COOP_HOST = COOP_HEADLESS_HERE
         return e && !e.dead ? e : null;
       };
       const ASK = {
-        hit(px, [eid, dmg, post, flags, src, fx, fz, seenState, seenAn]) {
+        hit(px, [eid, dmg, post, flags, src, fx, fz, seenState, seenAn, knock]) {
           const e = live1(eid);
           if (!e || !num(dmg) || dmg < 0 || dmg > COOP.MAX_DMG) return;
           if (!num(post) || post < 0) return;
           const fl = num(flags) ? flags : 0,
             heavy = !!(fl & 1),
             dot = !!(fl & 2),
+            // the Healer's guardian, and its first strike that cuts a wind-up
+            ward = !!(fl & 4),
+            cancel = !!(fl & 8),
             d = e.def;
+          // A guardian's cut of the swing its page saw wound up, the host's
+          // enemy already in that swing's act: back in its wind-up, for
+          // hitReact's cut to take as on the page. Never a boss's.
+          if (cancel && !d.boss && seenState !== "act" && e.state === "act" && e.an === seenAn)
+            e.state = "wind";
           // Favour the attacker: the client saw the enemy before this swing
           // and its hit would flinch it, so the flinch stands here too.
           const flinch = hitFlinches(d, heavy, dot, seenState);
@@ -563,6 +572,10 @@ const COOP_HOST = COOP_HEADLESS_HERE
               dot,
               fx: num(fx) ? fx : undefined,
               fz: num(fz) ? fz : undefined,
+              ward,
+              cancel,
+              // a move's own knock (the book slam's), held to 0 to 20
+              knock: num(knock) && knock > 0 ? clamp(knock, 0, 20) : undefined,
               pre: true,
             }),
           );

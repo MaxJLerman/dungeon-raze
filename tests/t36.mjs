@@ -36,6 +36,32 @@ const first = (name, type, dist, atks) =>
   }
   return { pass: Object.values(out).every((s) => s === "hit") && Object.keys(out).length === ${atks.length}, out };`,
   );
+// Stage 2, task 2: `online(name, body)` is a co-op run alone (DF.coopSolo, cave 99) with this page's
+// player the Healer, 2 m in front of the host's lone husk 37 (`he`, its puppet here `pe`), facing it,
+// the husk's attacks held off (cd 99) and its health full. `kills` logs every kill event the page is
+// sent. `ward()` calls the guardian with its plain strikes and first strikes stopped (cd and first
+// 99), and `wind()` puts the host's husk in the wind-up of a new swing of its swipe, aimed at the
+// healer, its attack free to plan. The run is ended after the body.
+const online = (name, body) => ({
+  name,
+  eval: `(() => { DF.setClass("healer"); const { G, cam } = DF; G.manual = true; const kills = [];
+  const r = DF.coopSolo({ tamper: (ev) => { if (ev[0] === "kill") kills.push(ev); return ev; } }); DF.show("play");
+  try {
+  const p = G.player, w = G.world, h = r.host, K = (a) => { DF.taps[DF.BIND[a]] = true; }, CD = DF.HEALER.cancelCD;
+  const he = h.S.byId.get(37), pe = DF.CC.byId.get(37);
+  if (!he || !pe || p.clsId !== "healer") return { why: "no run", cls: p.clsId };
+  he.cd = 99; he.aware = true;
+  const x0 = he.x, z0 = he.z, y0 = he.yaw;
+  // this player d m from the host's husk where it stands, as near in front of where it first stood as there is room
+  const near = (d) => { for (let i = 0; i < 72; i++) { const a = y0 + ((i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI) / 36, x = he.x + Math.sin(a) * d, z = he.z + Math.cos(a) * d;
+    if (w.fieldAt(x, z) > 0.8 && w.los(he.x, he.z, x, z)) { p.x = x; p.z = z; p.yaw = cam.yaw = Math.atan2(he.x - x, he.z - z); cam.px = x; cam.pz = z; p.state = "free"; return true; } } return false; };
+  if (!near(2)) return { why: "no spot" };
+  r.step(0.3);
+  const ward = () => { p.focus = 100; K("special"); r.step(0.05); if (!G.ward) return false; G.ward.cd = 99; G.ward.first = 99; G.ward.aim = null; return true; };
+  const wind = () => { const a = he.def.atks.swipe; Object.assign(he, { state: "wind", t: 0, atk: a, plan: a, an: (he.an || 0) + 1, hitDone: false, cd: 0, tg: 1, yaw: Math.atan2(p.x - he.x, p.z - he.z) }); };
+  ${body}
+  } finally { DF.coopEnd("test"); } })()`,
+});
 export default [
   one(
     "healer mace steals life",
@@ -724,6 +750,63 @@ export default [
   const r = fight(true), c = fight(false); DF.setClass("healer");
   return { pass: !r.why && !r.dead && r.hp > 0 && r.kills >= 1, bot: r, control: { hp: c.hp, dead: c.dead, kills: c.kills } }; })()`,
   },
+  online(
+    "online, a guardian's first strike proposes ward and cancel",
+    `if (!ward()) return { why: "no guardian" };
+  wind(); G.ward.first = 0;
+  const log = []; let struck = -1, landed = -1, maxCd = -99;
+  r.step(1, (i) => {
+    if (struck < 0 && G.ward.aim === pe) struck = i;
+    if (landed < 0 && he.cd >= CD) landed = i;
+    maxCd = Math.max(maxCd, he.cd);
+    log.push([pe.state, he.state]);
+  });
+  // each run of one state, in order
+  const runs = (k) => log.map((x) => x[k]).filter((x, i, l) => x !== l[i - 1]).join(" "), seen = runs(0), host = runs(1);
+  return { pass: struck >= 0 && landed >= 0 && landed - struck <= 2 && maxCd >= CD && he.plan === null && !log.some((x) => x[0] === "act") && p.hp === p.maxHp,
+    struck, landed, maxCd: +maxCd.toFixed(2), plan: he.plan && Object.keys(he.plan).length, seen, host, hp: p.hp };`,
+  ),
+  online(
+    "online, a guardian kill gives no bonus, focus or tool",
+    `if (!ward()) return { why: "no guardian" };
+  he.hp = 5; r.step(0.3);
+  const hp5 = pe.hp;
+  // the kill's tool roll always comes up while this runs
+  const rnd = Math.random; Math.random = () => 0;
+  let o;
+  try {
+    p.focus = 20; p.tool = 0;
+    const s0 = G.run.score, k0 = G.run.kills.husk || 0;
+    wind(); G.ward.first = 0;
+    r.step(1.5, () => (kills.length && pe.dead ? false : undefined));
+    r.step(0.2);
+    o = { hp5, killed: he.dead && pe.dead, ward: kills.length ? kills[0][4] : null, by: kills.length ? kills[0][2] : null, score: G.run.score - s0, focus: p.focus, tool: p.tool, kills: (G.run.kills.husk || 0) - k0 };
+  } finally { Math.random = rnd; }
+  return { pass: o.hp5 === 5 && o.killed && o.ward === 1 && o.by === 1 && o.score === 0 && o.focus === 20 && o.tool === 0 && o.kills === 1, ...o };`,
+  ),
+  online(
+    "online, the book slam shoves",
+    `// how far the host's husk moves from where move k's hit found it, over the flinch that hit
+  // gives it (in which it does not walk: only its knock moves it)
+  const shove = (k) => {
+    Object.assign(he, { x: x0, z: z0, yaw: y0, kx: 0, kz: 0, hp: he.def.hp, posture: 0, state: "chase", cd: 99 });
+    r.step(0.5); if (!near(2)) return null; r.step(0.05);
+    const hp0 = he.hp; let at = null, most = 0, move = "";
+    K(k);
+    r.step(1.2, () => {
+      if (p.state === "attack") move = p.move;
+      if (!at && he.hp < hp0) at = { x: he.x, z: he.z };
+      if (!at) return;
+      most = Math.max(most, Math.hypot(he.x - at.x, he.z - at.z));
+      if (he.state !== "hit") return false;
+    });
+    return { move, hit: !!at, most: +most.toFixed(2) };
+  };
+  // over the 0.32 s flinch a knock of k moves it about 0.09 k: the slam's 16 about 1.4 m, h1's
+  // plain 5 about 0.45, and a heavy hit's own 9 (the slam without its knock) about 0.8
+  const a = shove("light"), b = shove("heavy");
+  return { pass: !!a && !!b && a.move === "h1" && b.move === "hslam" && a.hit && b.hit && b.most - a.most >= 0.75, h1: a, hslam: b };`,
+  ),
   // looks: the idle figure, mid-chain, the guard pose and the card
   {
     name: "look: the healer idle",
