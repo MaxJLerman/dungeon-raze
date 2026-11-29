@@ -339,7 +339,7 @@ with what to check in a first session with a friend.
 
 ## What is in the game
 
-- **Classes:** Assassin, Fighter, Tanker, Mage, Ranger, Healer (solo only for now). Each has its own attack
+- **Classes:** Assassin, Fighter, Tanker, Mage, Ranger, Healer (solo and in co-op). Each has its own attack
   chain, heavy attack, limited-use tool, focus-costing ability and passive trait.
 - **Shared combat:** stamina, guard with a timed parry, dodge with brief
   invulnerability, lock-on, enemy posture that breaks into an execution, three
