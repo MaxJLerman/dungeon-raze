@@ -155,9 +155,13 @@ tool `mend` and the ability `ward` (named "Guardian"). Both are built (below).
   - `wardCan(e)`: not dead, falling, hidden, aloft or safe.
   - `wardTarget()`: `p.lock` within `wardLock` (6 m) of the healer, else
     `p.lastHit` within `wardLock`, else the nearest `aware` enemy within
-    `wardNear` (5 m); each must pass `wardCan`. No line of sight is asked.
+    `wardNear` (5 m); each must pass `wardCan` and `wardSees`.
+  - `wardSees(e)`: `G.world.los` from the healer to the enemy is clear. It
+    is asked after the reach (the dearer test last), in `wardTarget` and
+    `wardFirst` alike, so the guardian never strikes, or wakes, anything
+    behind rock.
   - `wardFirst()`: while `first` is 0, the one nearest enemy within `firstR`
-    (4 m, centre to centre) that passes `wardCan` and is in `"wind"` with an
+    (4 m, centre to centre) that passes `wardCan` and `wardSees` and is in `"wind"` with an
     attack whose `kind` is not `"shot"` or `"volley"`, or in `"hold"` holding
     the healer (`p.hold.by`). It is struck with `cancel: !e.def.boss` and
     `first = firstCD` (2.5 s); one per step, so two wind-ups in one step get
@@ -170,6 +174,15 @@ tool `mend` and the ability `ward` (named "Guardian"). Both are built (below).
     hit that is not `o.ward`, `o.foe` or `o.dot`, before a type's hook can
     refuse it (a drowned's cover still makes it the last hit), and `kill`
     clears it. `makePlayer`, `setClass`, `resetRun` and `respawn` clear it.
+  - **A kill it makes feeds nothing.** `hitEnemy` sets `e.wardKill` on the
+    enemy an `o.ward` hit kills, just before `kill`, and `kill` then gives
+    no focus and no tool charge (the 40% roll is still drawn, so other
+    draws are unchanged). The rest of the kill is as any kill.
+  - **The HUD.** While `G.ward` is out the ability line (`08_hud.js`, the
+    buff line) shows `GUARDIAN 12s` (its time left, after any buff and
+    Mend) in place of `GUARDIAN READY`, the focus bar does not glow ready,
+    and the touch ABILITY button is drawn empty (`touch.md`). Look:
+    `shots/t36-ward.png`.
   - `G.ward = null` in `setClass`, `resetRun` (and so `newRun` and
     `enterHub`), `respawn` and `playerDie`. Tests: `tests/t36.mjs`, the
     task 4 steps and the three `t36-ward*` screenshots.

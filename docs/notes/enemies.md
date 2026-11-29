@@ -151,7 +151,10 @@
   falling, hidden, aloft or safe). In `hitEnemy` an `o.ward` hit gets no
   Riftwalker bonus, no ambush, backstab or Berserk multiplier (nor Berserk's
   heal), heals the player `HEALER.wardSteal` of its damage (never past full),
-  and is not recorded in `p.lastHit`. `hitShow` gives it sparks in the class
+  and is not recorded in `p.lastHit`; an enemy it kills is marked
+  `e.wardKill` for `kill`, which then gives no focus or tool charge. It
+  only picks an enemy the healer has a clear line to (`wardSees`), so it
+  never strikes or wakes anything behind rock. `hitShow` gives it sparks in the class
   colour washed pale (`wardPale`) and a soft hit sound (`SFX.hit` at 0.4),
   and no hit-stop, shake, focus or rumble; a poise 0 enemy is still knocked
   back from `fx, fz`. `noticeHit(e, post, o)` (and `blockHit`, which passes

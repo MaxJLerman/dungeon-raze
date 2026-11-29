@@ -2754,10 +2754,12 @@ function kill(e, quiet = false) {
   e.token = false;
   e.y = 0;
   G.kills++;
-  const p = G.player;
-  p.focus = Math.min(100, p.focus + (e.born ? BROOD.focus : 6));
+  const p = G.player,
+    // a kill by the Healer's guardian feeds nothing: it cannot pay for itself
+    fed = !e.wardKill;
+  if (fed) p.focus = Math.min(100, p.focus + (e.born ? BROOD.focus : 6));
   // the roll is taken for every enemy, so E's draws are as they were
-  if (Math.random() < 0.4 && !e.born) p.tool = Math.min(p.cls.tool.max, p.tool + 1);
+  if (Math.random() < 0.4 && !e.born && fed) p.tool = Math.min(p.cls.tool.max, p.tool + 1);
   if (!quiet) {
     SFX.kill();
     sparks(e.x, e.def.top * 0.5, e.z, 26, e.fig.eye, 7, 0.7, 0.14);
@@ -2935,6 +2937,8 @@ function hitEnemy(e, dmg, post, o = {}) {
     e.kz = dz * k;
   }
   if (e.hp <= 0) {
+    // a guardian's kill gives no focus and no tool charge (kill reads it)
+    if (o.ward) e.wardKill = true;
     kill(e);
     return;
   }
@@ -3992,11 +3996,18 @@ function wardStrike(e, cancel) {
 function wardCan(e) {
   return !e.dead && e.state !== "fall" && !e.hidden && !e.aloft && !e.safe;
 }
+// and only what the healer has a clear line to: it never strikes, or wakes,
+// what is behind rock. Asked last, after the cheaper tests and the reach.
+function wardSees(e) {
+  const p = G.player;
+  return G.world.los(p.x, p.z, e.x, e.z);
+}
 // Its plain target: the lock within wardLock of the healer, else the enemy
-// the player last hit within wardLock, else the nearest hunter within wardNear.
+// the player last hit within wardLock, else the nearest hunter within
+// wardNear; each in the healer's sight (wardSees).
 function wardTarget() {
   const p = G.player,
-    near = (e, r) => e && wardCan(e) && Math.hypot(e.x - p.x, e.z - p.z) <= r;
+    near = (e, r) => e && wardCan(e) && Math.hypot(e.x - p.x, e.z - p.z) <= r && wardSees(e);
   if (near(p.lock, HEALER.wardLock)) return p.lock;
   if (near(p.lastHit, HEALER.wardLock)) return p.lastHit;
   let b = null,
@@ -4004,7 +4015,7 @@ function wardTarget() {
   for (const e of G.enemies)
     if (e.aware && wardCan(e)) {
       const d = Math.hypot(e.x - p.x, e.z - p.z);
-      if (d <= bd) {
+      if (d <= bd && wardSees(e)) {
         bd = d;
         b = e;
       }
@@ -4012,8 +4023,8 @@ function wardTarget() {
   return b;
 }
 // The one enemy it strikes first this step, once its cooldown is clear: the
-// nearest within firstR in the wind-up of anything but a shot or a volley,
-// or holding the healer.
+// nearest within firstR and in sight in the wind-up of anything but a shot or
+// a volley, or holding the healer.
 function wardFirst() {
   const p = G.player;
   if (G.ward.first > 0) return null;
@@ -4025,7 +4036,7 @@ function wardFirst() {
       hold = e.state === "hold" && p.hold && p.hold.by === e;
     if (!wind && !hold) continue;
     const d = Math.hypot(e.x - p.x, e.z - p.z);
-    if (d <= bd) {
+    if (d <= bd && wardSees(e)) {
       bd = d;
       b = e;
     }

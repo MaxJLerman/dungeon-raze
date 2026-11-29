@@ -140,8 +140,12 @@ The guardian's first strike (`wardFirst`, `player.md`) sees an enemy in the
 shared `"wind"` state with an attack that is not a `"shot"` or `"volley"`,
 or in `"hold"` holding the healer, within `HEALER.firstR` (4 m, centre to
 centre) and passing `wardCan`; a non-boss is cancelled into `"hit"`
-(`o.cancel`, `enemies.md`). Each D type, checked one by one (t36 has a step
-for each type marked so):
+(`o.cancel`, `enemies.md`). Two things stand as built, by ruling: the reach is measured
+centre to centre (so a long wind-up begun from beyond 4 m, a siren's
+lunge or song, is not seen), and a strike a type's hook blocks (the
+drowned's cover) still spends the 2.5 s cooldown. The guardian also needs a
+clear line from the healer (`wardSees`). Each D type, checked one by one
+(t36 has a step for each type marked so):
 
 - **Rat** (t36): bite and pounce wind up in the shared state: seen and
   cancelled. A brood mother's rats are rats.

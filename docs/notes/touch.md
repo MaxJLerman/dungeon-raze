@@ -112,7 +112,10 @@
   play. The Execute prompt and the class kit
   show the button names (ATTACK, HEAVY, TOOL, ABILITY) under touch, and How to
   play names the pause button. Button hover styles apply only where
-  `(hover: hover)`, so a tap leaves nothing highlighted.
+  `(hover: hover)`, so a tap leaves nothing highlighted. The ABILITY
+  button is drawn empty while focus is short of its cost, and for the
+  Healer also while a guardian is out (`G.ward`), since it cannot be
+  called again then (`player.md`).
 - The stick lands where the thumb does, but its origin is clamped so the stick
   body stays inside the stick area, clear of the health bars. Landing at an
   edge therefore starts with the stick already pushed.

@@ -410,6 +410,55 @@ export default [
   r.e = call(); DF.enterHub(); r.e = r.e && !G.ward;
   return { pass: Object.values(r).every(Boolean), ...r };`,
   ),
+  one(
+    "a hunter behind rock is not struck",
+    "husk",
+    3,
+    // a spot in the cave and one 2.5 to 4.5 m from it, both open, with rock between (cave 99 has
+    // one such pair, between a tunnel and its neighbour)
+    `let a = null, b = null; const pts = [];
+  for (const g of w.edges) for (const q of g.pts) pts.push(q);
+  for (const n of w.nodes) pts.push(n);
+  for (const n of pts) {
+    if (w.fieldAt(n.x, n.z) < 0.8) continue;
+    for (let k = 0; k < 64 && !b; k++) {
+      const an = (k / 64) * Math.PI * 2, r = 2.5 + (k % 5) * 0.5, x = n.x + Math.sin(an) * r, z = n.z + Math.cos(an) * r;
+      if (w.fieldAt(x, z) > 0.7 && !w.los(n.x, n.z, x, z)) { a = n; b = { x, z }; }
+    }
+    if (b) break;
+  }
+  if (!b) return { pass: false, found: false };
+  p.x = a.x; p.z = a.z; e.x = b.x; e.z = b.z; e.hx = e.x; e.hz = e.z; e.kx = e.kz = 0;
+  // it hunts but stays where it is (a long flinch)
+  e.aware = true; e.state = "hit"; e.t = 0; e.hitT = 99;
+  p.focus = 100; K("special"); DF.sim(2); const plain = e.hp === e.def.hp;
+  p.lock = e; const lock = DF.wardTarget() === null; p.lock = null;
+  e.state = "wind"; e.atk = e.def.atks.swipe; G.ward.first = 0; const first = DF.wardFirst() === null;
+  // the same husk in sight is struck
+  e.state = "hit"; e.t = 0; p.x = e.x + 1.5; p.z = e.z; w.resolve(p, 0.6); const seen = w.los(p.x, p.z, e.x, e.z);
+  G.ward.cd = 0; DF.sim(0.1);
+  return { pass: plain && lock && first && seen && e.hp < e.def.hp, plain, lock, first, seen, hp: e.hp, d: Math.hypot(a.x - b.x, a.z - b.z) };`,
+  ),
+  one(
+    "a guardian kill gives no focus and no tool charge",
+    "husk",
+    3,
+    `p.focus = 100; K("special"); DF.sim(0.05); G.ward.cd = 99; p.tool = 0;
+  const rnd = Math.random; Math.random = () => 0;
+  const fo = p.focus; e.hp = 1; G.ward.cd = 0; DF.sim(1 / 60); const a = e.dead && p.focus === fo && p.tool === 0;
+  // a kill by anything else gives both (a blast's own focus too)
+  const f = DF.makeEnemy({ type: "husk", x: e.x, z: e.z, yaw: e.yaw, node: -1 }); f.hp = 1; f.aware = true; G.enemies.push(f);
+  DF.hitEnemy(f, 5, 5, { src: "aoe" }); Math.random = rnd;
+  return { pass: a && f.dead && p.focus === fo + 2 + 6 && p.tool === 1, a, fo, focus: p.focus, tool: p.tool };`,
+  ),
+  {
+    name: "the ability line shows the guardian's time while it is out",
+    eval: `(() => { DF.setClass("healer"); DF.newRun(99); const { G } = DF; G.state = "play"; G.manual = true; DF.show("play"); const p = G.player; G.enemies = [];
+  p.focus = 100; DF.HUD.update(0.016); const t0 = document.getElementById("blinkR").textContent;
+  DF.taps[DF.BIND.special] = true; DF.sim(3); DF.HUD.update(0.016); const t1 = document.getElementById("blinkR").textContent;
+  p.focus = 100; DF.HUD.update(0.016); const t2 = document.getElementById("blinkR").textContent;
+  return { pass: t0 === "GUARDIAN READY" && /^GUARDIAN 1[23]s$/.test(t1) && /^GUARDIAN \\d+s$/.test(t2), t0, t1, t2 }; })()`,
+  },
   {
     name: "healer cannot play online yet",
     eval: `(() => ({ pass: DF.coopBaseCls("healer") !== "healer" && !DF.classOnline("healer") && DF.classOnline("tanker")

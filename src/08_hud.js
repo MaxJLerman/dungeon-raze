@@ -107,7 +107,8 @@ const HUD = (() => {
     el.st.style.width = sat(p.stam / p.maxStam) * 100 + "%";
     el.stBar.classList.toggle("out", p.stam <= 0);
     el.fo.style.width = sat(p.focus / 100) * 100 + "%";
-    el.fo.classList.toggle("ready", p.focus >= p.cls.special.cost);
+    // the Healer's guardian cannot be called again while one is out
+    el.fo.classList.toggle("ready", p.focus >= p.cls.special.cost && !G.ward);
     if (el.hintCls !== p.clsId) {
       el.hintCls = p.clsId;
       hint();
@@ -119,10 +120,12 @@ const HUD = (() => {
       el.flasks.innerHTML = pips(p.flasks, 3, "◆");
       el.knives.innerHTML = pips(p.tool, cl.tool.max, cl.tool.ch);
     }
-    // the buff line: Berserk or Fortress, and a Mend running beside it
+    // the buff line: Berserk or Fortress, a Mend and the Healer's guardian
+    // running beside it (the guardian's time in place of READY)
     const bl = [];
     if (p.buff) bl.push(p.buff.toUpperCase() + " " + Math.ceil(p.buffT) + "s");
     if (p.mend) bl.push("MEND " + Math.ceil(p.mend.left) + "s");
+    if (G.ward) bl.push(cl.special.name.toUpperCase() + " " + Math.ceil(G.ward.t) + "s");
     const bt = bl.length
       ? bl.join(" · ")
       : p.focus >= cl.special.cost

@@ -136,9 +136,9 @@ ledger**); the phone layout of the HUD is in `touch.md`.
   (`meter = 1`) only when the combo has something to keep (`hits > 0` or
   `tier > 0`), and returns: no points, no combo hit, no `payK`, nothing in
   `dealt` or `landed`. It gives no focus either (`hitShow`), so it cannot pay
-  for the next guardian; the kill itself still gives `kill`'s focus and
-  tool roll and counts in `kills`, as every kill does. The dummy returns
-  first, as for any hit.
+  for the next guardian, and a kill it makes gives no focus or tool charge
+  either (`e.wardKill`, `player.md`); the kill still counts in `kills`, as
+  every kill does. The dummy returns first, as for any hit.
 - **Tiers.** With `N = chainLen(cls)` (the number of moves in the class's
   light chain: the Assassin's 4, every other class 3), tier `k` needs
   `tierNeed(N, k) = N * (2 ** k - 1)` hits. Reaching one sets `fx = "up"`,
