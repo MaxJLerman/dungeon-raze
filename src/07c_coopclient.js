@@ -372,7 +372,7 @@ function coopRecv(buf) {
 // One that fails is ignored.
 const coopNum = (v) => typeof v === "number" && Number.isFinite(v);
 const coopNums = (m, n) => m.length >= n && m.slice(1, n).every(coopNum);
-const COOP_EV_T = { shot: 8, ring: 5, roar: 2, kill: 3, fed: 2, held: 3, freed: 3, crush: 3, seal: 2, mended: 1 };
+const COOP_EV_T = { shot: 8, ring: 5, roar: 2, kill: 3, fed: 2, held: 3, freed: 3, crush: 3, seal: 2, mended: 1, found: 2 };
 const COOP_TAKE = {
   // ["shot", eid, x, y, z, vx, vz, dmg, t]
   shot: (m) => coopNums(m, 9) && CC.byId.has(m[1]),
@@ -395,6 +395,8 @@ const COOP_TAKE = {
   // ["mended", t, from, pids]: the Healer pid from has landed a Mend, which
   // reached the players in pids (a list of pids, itself among them)
   mended: (m) => coopNums(m, 3) && Array.isArray(m[3]) && m[3].every(coopNum),
+  // ["found", pid, t]: an enemy on the host has touched this hidden healer
+  found: (m) => coopNums(m, 3),
 };
 // The host events applied as they arrive, with their checks.
 const COOP_NOW = {
@@ -721,6 +723,22 @@ function coopEnemies(dt) {
   for (const q of CC.pend) q.life -= dt;
   CC.pend = CC.pend.filter((q) => q.seq > CC.ackR && q.life > 0);
   for (const m of NET.mates) coopMate(m, dt, rt);
+  // a hidden healer is found by the touch of a puppet as drawn here, as
+  // enemyUpdate's rule finds one, so it is shown at once on its own screen;
+  // the host's touch (touchFind) is the one that wakes the enemy
+  const p = G.player;
+  if (p.veil)
+    for (const e of G.enemies)
+      if (
+        !e.dead &&
+        !e.def.dummy &&
+        !e.hidden &&
+        !e.aloft &&
+        Math.hypot(p.x - e.x, p.z - e.z) < e.r + p.r + HEALER.touch
+      ) {
+        unveil(p);
+        break;
+      }
   // an enemy's shot stops at the other player's body, as it would at this one's
   for (const pr of G.projs) {
     if (pr.own !== "e" || pr.life <= 0) continue;
@@ -1063,6 +1081,10 @@ function coopApply(ev, rt) {
       }
     }
     for (const m of NET.mates) if (m.pid !== CC.pid && pids.includes(m.pid)) m.mend = { left: HEALER.mendT, rate: 0 };
+  } else if (ev[0] === "found") {
+    // the host's touch found this player hidden: shown, as its own touch
+    // shows it (the host's proxy stays found till this page says so)
+    if (ev[1] === CC.pid) unveil(p);
   } else if (ev[0] === "seal") {
     // the chamber closes as on the host: its rock falls from when the host
     // began it, or is down at once when this comes late or quietly; a seal

@@ -151,6 +151,44 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   two's: its attention, below). This leaves the
   single-player code and its tests alone, at the cost of the leaks listed in
   Known problems.
+- **The Healer's Stillness on the host** (`06d`, `07c`; `unseen` in
+  `enemies.md`). `unseen(e, p = G.player)` takes the player it asks about;
+  inside an enemy's step `as` has pointed `G.player` at its target, so
+  every existing caller (`canSee`, the idle wake-up, `alertE`, `noticeHit`'s
+  `told`, the `EBEH` hooks) asks about the right proxy, whose `px.veil`
+  comes from its page's state. Outside a step the host passes the proxy.
+  **`nearest`** (and so `pick`, which falls back to it) passes over a proxy
+  `unseen` by the enemy (a boss and an arena enemy never are) while any
+  other is `live`; with nobody else it keeps its target, or takes the
+  nearest hidden one when its target is not live, so it cannot see them
+  and searches as in single player (it never falls to the placeholder and
+  gives up, nor keeps attacking past `PURSUIT.lostT`). **The hit's turn**
+  in `ASK.hit` skips a hidden proposer (`unseen(e, px)`) for a `ward` or
+  `dot` hit, as `noticeHit`'s `told` does; pages never propose a `foe` hit,
+  and a healer's own mace hit turns it as ever. **Found by touch:**
+  `touchFind()` runs at the start of the host's `enemies(dt)`, after
+  `present()` and before any enemy steps. For each `live` proxy with
+  `px.veil`, the first enemy that is not dead, the dummy, falling
+  (`"fall"`), `hidden` or `aloft` within `e.r + px.r + HEALER.touch` finds
+  it: `px.veil = false`, `px.found = true`, `tell(px.pid, ["found", pid,
+  t])` and `as(px, () => alertE(e))`. It is needed beside `enemyUpdate`'s
+  own touch rule (unchanged), which sees only the enemy's target, and a
+  hidden healer is rarely that once `nearest` passes over it. **The latch:**
+  `recv` sets `px.veil = s.veil && !px.found` and clears `px.found` on a
+  state with the veil off, so a state the page sent before it heard of the
+  finding does not hide the healer again; after that the usual 1.5 s of
+  stillness hides them. Each finding sends one `found`, since the veil
+  stays off until the page's state clears the latch. `found` is sent only
+  to that player and only for a `live` proxy, which is there, so it is not
+  in `BOUND`. **On the page** `COOP_TAKE.found` checks the shape
+  (`COOP_EV_T` index 2) and `coopApply` calls `unveil(G.player)` when the
+  pid is its own (the page still owns its veil). `coopEnemies` also judges
+  touch on its own player after the puppets move: any enemy not dead, the
+  dummy, `hidden` or `aloft` within `e.r + p.r + HEALER.touch` of a veiled
+  player calls `unveil(p)`, so the healer is shown at once on its own
+  screen; it wakes nothing (the host's touch does). Tests:
+  `tests/coop-healer.mjs` (the Stillness checks) and `tests/t36.mjs` (the
+  three task 4 `online` steps).
 - **Worlds and travel** (the host, `06d`). A room's world is the hall
   (`S.kind` `"hub"`) or a grade's cave from a seed (`"cave"`).
   `host.start({ hub: true })` starts in the hall, as every room the page
@@ -187,7 +225,8 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   and a `gate` or `travel` crossing a swap does nothing), it is not `live()`
   (not hunted) and not counted by `wipe()`, it is sent no snapshots, and
   `all` and `others` skip it for the world-bound events `shot`, `ring`,
-  `roar`, `kill`, `reset`, `fed`, `held`, `freed`, `crush`, `seal` and `mended`. A counter (`ver`) is raised by every kill and
+  `roar`, `kill`, `reset`, `fed`, `held`, `freed`, `crush`, `seal` and `mended`
+  (`found` is sent only for a proxy that is there: Stillness above). A counter (`ver`) is raised by every kill and
   wipe and by the seal's beginning, and remembered on each proxy when its join or world is sent; an `at`
   that finds it changed is answered with `reset` (the enemies again). An
   event that swaps the world is not acknowledged, since the new world's
@@ -548,7 +587,8 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   world-bound: the healer's pid and the sorted pids its Mend reached, itself among them, which
   are every other proxy `live` (there, not away, alive) within `HEALER.mendR` of the healer's
   proxy as each last said where it was; a page takes it at the drawn time, `COOP_EV_T` index 1,
-  and `COOP_TAKE.mended` checks its shape). A client checks a join's
+  and `COOP_TAKE.mended` checks its shape), `found` (`["found", pid, t]`, to that player
+  only: the host's touch has found it hidden; `COOP_EV_T` index 2; Stillness above). A client checks a join's
   or a world's shape before building anything (`coopWorldOk`: an epoch `e`
   that is a whole number from 1; kind `"hub"`,
   or `"cave"` with a grade in `COOP.GRADES` and a finite seed; a string sum;
@@ -668,10 +708,8 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   sides, and the save is not changed. The Healer is online since stage 2
   (it no longer carries `offline`; `tests/t36.mjs` checks that it plays
   online); the room screen's line for a class that does not play online
-  still serves the hidden ones. Stage 2 must also change `unseen(e)` (Stillness,
-  `enemies.md`): it reads `G.player`, which is one player; it must take the
-  enemy's target player (the host copy has proxies, not a `G.player` per
-  enemy). Host proxies now also carry `p.lastHit` (`hitEnemy` writes it for a
+  still serves the hidden ones. `unseen(e, p)` takes the player since
+  stage 2 (the Healer's Stillness on the host, above). Host proxies now also carry `p.lastHit` (`hitEnemy` writes it for a
   co-op hit as for any, `player.md`); nothing reads it there, so it is
   harmless today, but stage 2's guardian would aim by it.
 - **The client between worlds** (`07c`). `coopBuild(d)` builds the world a
@@ -991,7 +1029,13 @@ relay: "open" | "error" | "closed" }`; a closed relay leaves the run going
     `NaN`, below 0 and 0 as none); the kill event's ward field, 1 and 0; the
     Mend: `mended` naming both players at 5 m, only the healer at 7 m, beside
     a dead, an away or a not-yet-there partner, nothing from a proxy that is
-    not a Healer or a healer that is dead, and two healers each reaching both.
+    not a Healer or a healer that is dead, and two healers each reaching both;
+    Stillness: a husk passing over a hidden healer for the fighter (and back
+    once shown, past `COOP.STICK`), keeping a hidden healer it cannot see
+    with the partner dead (searching, no swing, `canSee` false through the
+    host's test exports `as` and `canSee`), a boss keeping a hidden one, a
+    ward and a dot hit from a hidden healer not turning it and a mace hit
+    turning it, and a touch sending one `found`, the latch and its end.
   - `node tests/coop-warden.mjs`: the Warden for two on the host copy in
     Node with two scripted players: its health, posture and marks, the
     solo definition untouched and a cave for one's Warden as today, a roar

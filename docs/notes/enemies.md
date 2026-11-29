@@ -48,10 +48,15 @@
   `alertE(e)` (with the sound). A searching enemy heads for the last-seen
   spot, which is often where the healer stands, so this is how a hidden
   healer is found. A boss and an arena enemy are never fooled. The D types'
-  own senses are in `d-enemies.md`. **For stage 2 (co-op):** `unseen(e)`
-  reads `G.player`, the one local player; with two players it must take the
-  enemy's target player (whose `veil` counts), and so must the touch rule.
-  Tests: `tests/t36.mjs`, the Stillness steps, and two steps of
+  own senses are in `d-enemies.md`. **`unseen(e, p = G.player)` takes a
+  player.** Every caller in `06_game.js` and `06b` passes none: in single
+  player that is the one player, and on the co-op host `as` points
+  `G.player` at the enemy's target for its step, so they ask about that
+  proxy's `veil`. Host code outside a step (`nearest`, `ASK.hit`'s turn)
+  passes the proxy. The host also runs its own touch rule over every hidden
+  proxy before the enemies step (`touchFind`), and a page judges touch on
+  its own player against the puppets: both in `coop.md`, the Healer's
+  Stillness on the host. Tests: `tests/t36.mjs`, the Stillness steps, and two steps of
   `tests/t24.mjs`.
 - **Search.** After `PURSUIT.lostT` of broken sight, `chase` hands on to
   `search` (`toSearch`), which has three steps in `e.sub`: `go` routes to the

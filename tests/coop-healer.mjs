@@ -1,5 +1,6 @@
 // The Healer in co-op, on the host: what its guardian's hits and cancels,
-// and its book slam's knock, do there.
+// and its book slam's knock, do there; Mend between the players; and
+// Stillness against the host's enemies.
 // Run with: node build.mjs && node tests/coop-healer.mjs
 import assert from "node:assert/strict";
 import { loadHost, fakeClient, run, check, done } from "./lib/coop.mjs";
@@ -228,5 +229,120 @@ check("two healers mend each other", () => {
     assert.deepEqual(m.map((ev) => ev[2]), [1, 2]);
     for (const ev of m) assert.deepEqual(ev[3], [1, 2]);
   }
+});
+// Stillness: the page sends its veil in every state; the host's enemies
+// pass over a hidden healer for the other player, and find one by touch.
+// A host on cave 99 with the healer pid 1 and a fighter pid 2, both having
+// arrived, and the lone husk 37 awake.
+function hide() {
+  const { h, a } = cave(),
+    b = fakeClient(h, 2, "fighter"),
+    e = husk(h, 37);
+  e.aware = true;
+  e.state = "chase";
+  e.cd = 99;
+  return { h, a, b, e };
+}
+const found = (c) => c.events.filter((ev) => ev[0] === "found");
+check("an enemy passes over a hidden healer for the other player", () => {
+  const { h, a, b, e } = hide(),
+    qa = spot(h, e, 4),
+    qb = spot(h, e, 8);
+  e.tg = 1;
+  const both = () => {
+    a.at(qa.x, qa.z, { veil: true });
+    b.at(qb.x, qb.z);
+  };
+  both();
+  assert.equal(h.S.px.get(1).veil, true);
+  run(h, 1 / 60, both);
+  assert.equal(e.tg, 2);
+  // and back to the healer, nearer by more than COOP.STICK, once the veil
+  // is off
+  run(h, 1 / 60, () => {
+    a.at(qa.x, qa.z);
+    b.at(qb.x, qb.z);
+  });
+  assert.equal(e.tg, 1);
+});
+check("with nobody else to hunt it loses the hidden healer", () => {
+  const { h, a, b, e } = hide(),
+    qa = spot(h, e, 6),
+    w = h.G.world.spawn;
+  // it last saw the healer where it stands, half a second ago (past
+  // PURSUIT.lostT: within it a hunter may still swing, as in single player)
+  Object.assign(e, { tg: 1, cd: 0, lsx: e.x, lsz: e.z, lvx: 0, lvz: 0, lost: 0.5 });
+  const states = new Set();
+  run(h, 1, () => {
+    a.at(qa.x, qa.z, { veil: true });
+    b.at(w.x, w.z, { state: "dead", hp: 0 });
+    states.add(e.state);
+  });
+  assert.equal(e.tg, 1, "it left its target for nobody");
+  assert.ok(!states.has("wind") && !states.has("act"), [...states].join());
+  let sees = null;
+  h.as(h.S.px.get(1), () => (sees = h.canSee(e)));
+  assert.equal(sees, false);
+  assert.equal(e.aware, true, "it gave up at once");
+  assert.equal(e.state, "search");
+});
+check("a boss always finds a hidden healer", () => {
+  const { h, a, b } = hide(),
+    e = h.G.enemies.find((q) => q.def.boss),
+    bc = h.G.world.boss,
+    qa = spot(h, e, 4),
+    qb = spot(h, e, 6);
+  assert.ok(Math.hypot(qa.x - bc.x, qa.z - bc.z) < bc.r && Math.hypot(qb.x - bc.x, qb.z - bc.z) < bc.r);
+  Object.assign(e, { aware: true, state: "chase", cd: 99, tg: 1 });
+  run(h, 0.2, () => {
+    a.at(qa.x, qa.z, { veil: true });
+    b.at(qb.x, qb.z);
+  });
+  assert.equal(h.S.px.get(1).veil, true);
+  assert.equal(e.tg, 1);
+});
+check("a guardian hit from a hidden healer does not turn the enemy on them", () => {
+  const { h, a, b, e } = hide(),
+    qa = spot(h, e, 2),
+    qb = spot(h, e, 1.5);
+  const both = () => {
+    a.at(qa.x, qa.z, { veil: true });
+    b.at(qb.x, qb.z);
+  };
+  run(h, 0.1, both);
+  assert.equal(e.tg, 2);
+  // the guardian's, then a dot's
+  a.ev("hit", e.id, 2, 0, WARD, "ward", null, null, e.state, e.an, 0);
+  assert.equal(e.tg, 2, "a ward hit turned it");
+  a.ev("hit", e.id, 2, 0, 2, "", null, null, e.state, e.an, 0);
+  assert.equal(e.tg, 2, "a dot hit turned it");
+  // the healer's own mace does
+  a.ev("hit", e.id, 2, 0, 0, "melee", null, null, e.state, e.an, 0);
+  assert.equal(e.tg, 1);
+});
+check("a touch finds the healer, tells it once and holds until the veil is off", () => {
+  const { h, a } = cave(),
+    e = husk(h, 37),
+    px = h.S.px.get(1);
+  assert.equal(e.aware, false);
+  // the proxy 0.3 m from the husk, hidden
+  const q = { x: e.x + 0.3, z: e.z };
+  a.at(q.x, q.z, { veil: true });
+  assert.equal(px.veil, true);
+  run(h, 0.2, () => a.at(q.x, q.z, { veil: true }));
+  const f = found(a);
+  assert.equal(f.length, 1, JSON.stringify(f));
+  assert.equal(f[0][1], 1);
+  assert.equal(typeof f[0][2], "number");
+  assert.equal(e.aware, true, "the husk did not wake");
+  // a state sent before the page heard keeps the veil off
+  a.at(q.x, q.z, { veil: true });
+  assert.equal(px.veil, false);
+  assert.equal(px.found, true);
+  // the page unveiled: a state with it off, then hidden again
+  a.at(q.x, q.z, { veil: false });
+  assert.equal(px.found, false);
+  a.at(q.x, q.z, { veil: true });
+  assert.equal(px.veil, true);
 });
 done();

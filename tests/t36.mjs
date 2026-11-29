@@ -42,11 +42,14 @@ const first = (name, type, dist, atks) =>
 // sent. `ward()` calls the guardian with its plain strikes and first strikes stopped (cd and first
 // 99), and `wind()` puts the host's husk in the wind-up of a new swing of its swipe, aimed at the
 // healer, its attack free to plan. The run is ended after the body. `cls` (default "healer") is the
-// class this page plays; `mends` logs every mended event the page is sent (task 3).
+// class this page plays; `mends` logs every mended event the page is sent (task 3), `founds` every
+// found (task 4). `hide(d)` (task 4) puts this player d m from the host's husk, which stands idle,
+// unaware and turned away from them, and holds them still 1.6 s: true when they are then hidden.
+// `away()` puts the husk so where it stands.
 const online = (name, body, cls = "healer", mate = null) => ({
   name,
-  eval: `(() => { DF.setClass("${cls}"); const { G, cam } = DF; G.manual = true; const kills = [], mends = [];
-  const r = DF.coopSolo({ ${mate ? `mate: "${mate}", ` : ""}tamper: (ev) => { if (ev[0] === "kill") kills.push(ev); if (ev[0] === "mended") mends.push(ev); return ev; } }); DF.show("play");
+  eval: `(() => { DF.setClass("${cls}"); const { G, cam } = DF; G.manual = true; const kills = [], mends = [], founds = [];
+  const r = DF.coopSolo({ ${mate ? `mate: "${mate}", ` : ""}tamper: (ev) => { if (ev[0] === "kill") kills.push(ev); if (ev[0] === "mended") mends.push(ev); if (ev[0] === "found") founds.push(ev); return ev; } }); DF.show("play");
   try {
   const p = G.player, w = G.world, h = r.host, K = (a) => { DF.taps[DF.BIND[a]] = true; }, CD = DF.HEALER.cancelCD;
   const he = h.S.byId.get(37), pe = DF.CC.byId.get(37);
@@ -59,6 +62,9 @@ const online = (name, body, cls = "healer", mate = null) => ({
   if (!near(2)) return { why: "no spot" };
   r.step(0.3);
   const ward = () => { p.focus = 100; K("special"); r.step(0.05); if (!G.ward) return false; G.ward.cd = 99; G.ward.first = 99; G.ward.aim = null; return true; };
+  const away = () => Object.assign(he, { aware: false, state: "idle", tg: 0, hx: he.x, hz: he.z, yaw: Math.atan2(he.x - p.x, he.z - p.z) });
+  // (the 0.2 s first lets the host's proxy follow this player there, or it wakes the husk from where it was)
+  const hide = (d) => { if (!near(d)) return false; r.step(0.2); away(); r.step(1.6); return p.veil === true; };
   const wind = () => { const a = he.def.atks.swipe; Object.assign(he, { state: "wind", t: 0, atk: a, plan: a, an: (he.an || 0) + 1, hitDone: false, cd: 0, tg: 1, yaw: Math.atan2(p.x - he.x, p.z - he.z) }); };
   ${body}
   } finally { DF.coopEnd("test"); } })()`,
@@ -866,6 +872,42 @@ export default [
   return { pass: !!seen && Math.abs(seen.left - DF.HEALER.mendT) < 0.2 && seen.rate === 0 && during && DF.net().mates[0].mend === null, seen, during, after: DF.net().mates[0].mend };`,
     "healer",
     "idle",
+  ),
+  // Stage 2, task 4: Stillness against the host's enemies.
+  online(
+    "online, a still healer is hidden from the host",
+    `if (!hide(8)) return { why: "not hidden", veil: p.veil };
+  const px = h.S.px.get(1), hid = px.veil;
+  // the husk turns to face the hidden healer, 8 m off in its sight (15 m)
+  he.yaw = Math.atan2(p.x - he.x, p.z - he.z); r.step(1);
+  const o = { hid, veil: px.veil, page: p.veil, aware: he.aware, d: +Math.hypot(he.x - p.x, he.z - p.z).toFixed(2) };
+  // shown, the same husk wakes
+  DF.unveil(p); he.yaw = Math.atan2(p.x - he.x, p.z - he.z); r.step(0.5);
+  return { pass: o.hid && o.veil && o.page && !o.aware && w.los(he.x, he.z, p.x, p.z) && he.aware, ...o, after: he.aware };`,
+  ),
+  online(
+    "online, found by the host's touch",
+    `if (!hide(8)) return { why: "not hidden", veil: p.veil };
+  const px = h.S.px.get(1), hx = he.x, hz = he.z;
+  // the host's husk onto the hidden healer's proxy
+  he.x = px.x + 0.3; he.z = px.z;
+  let off = -1; r.step(0.5, (i) => { if (off < 0 && !p.veil) off = i; });
+  const n = founds.length;
+  // the husk back where it stood, and 1.6 s still hides the healer again
+  Object.assign(he, { x: hx, z: hz }); away(); r.step(1.6);
+  const again = p.veil === true && px.veil === true && !px.found;
+  // a found alone, with no puppet near: for the other player it does nothing, for this one it shows them
+  DF.CC.evq.push(["found", 2, DF.CC.rt]); r.step(1 / 60); const other = p.veil;
+  DF.CC.evq.push(["found", 1, DF.CC.rt]); r.step(1 / 60);
+  return { pass: off >= 0 && n === 1 && founds[0][1] === 1 && again && other === true && p.veil === false, off, founds: n, again, other, veil: p.veil };`,
+  ),
+  online(
+    "online, found by the page's own touch",
+    `if (!hide(3.5)) return { why: "not hidden", veil: p.veil };
+  // the puppet drawn 0.3 m from the healer, the host's husk 3.5 m off (out of its touch): one step
+  const lim = pe.r + p.r + DF.HEALER.touch; pe.gx = p.x + 0.3; pe.gz = p.z; r.step(1 / 60);
+  const d = Math.hypot(pe.x - p.x, pe.z - p.z);
+  return { pass: d < lim && !p.veil && founds.length === 0 && Math.hypot(he.x - p.x, he.z - p.z) > 3, d: +d.toFixed(2), lim, veil: p.veil, founds: founds.length };`,
   ),
   {
     name: "mendStep never lowers health",

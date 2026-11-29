@@ -229,8 +229,13 @@ hook left alone is listed with the reason.
   tell an unseen enemy nothing: `o.dot`). No change.
 - **Old Sluicejaw** (`croc`) and its fall bloaters: a boss and arena
   enemies, never fooled (`unseen` is false for them). No change.
-- **The Warden for two** (`EBEH.warden`, the co-op host only): a boss, and
-  the Healer does not play online in stage 1. No change.
+- **The Warden for two** (`EBEH.warden`, the co-op host only): a boss,
+  never fooled. No change.
+
+Every hook above calls `unseen(e)` with no player. On the co-op host the
+hooks run inside `as`, so `G.player` is the enemy's target and its `veil`
+is the one asked about (`coop.md`, the Healer's Stillness on the host). No
+D type plays online yet (D is sealed in co-op).
 
 ## Tests
 

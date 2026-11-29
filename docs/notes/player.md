@@ -246,6 +246,9 @@ tool `mend` and the ability `ward` (named "Guardian"). Both are built (below).
     new player through `makePlayer` after `resetRun`).
   - **Being found** is the touch rule in `enemyUpdate` and what enemies do
     is `unseen(e)`, both in `enemies.md`; the D types in `d-enemies.md`.
+    Online the page still owns `p.veil`: it is shown by a puppet's touch
+    as drawn there and by the host's `found`, both in `coop.md` (the
+    Healer's Stillness on the host).
     The combo is left alone: the meter drains as ever while aware enemies
     are near.
   - The HUD shows `HIDDEN` (`#veilM`, `08_hud.js`, class `on` while

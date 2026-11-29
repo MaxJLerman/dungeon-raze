@@ -3990,10 +3990,12 @@ function unveil(p) {
   p.veil = false;
   p.stillT = 0;
 }
-// True when e cannot find the player: the Healer is hidden and e is neither
-// a boss nor in the boss's fight (e.inArena), which always know.
-function unseen(e) {
-  return !!G.player.veil && !e.def.boss && !e.inArena;
+// True when e cannot find player p: the Healer is hidden and e is neither
+// a boss nor in the boss's fight (e.inArena), which always know. p is the
+// one player, or on the co-op host the enemy's target (as points G.player
+// at it for the enemy's step); the host passes a proxy outside a step.
+function unseen(e, p = G.player) {
+  return !!p.veil && !e.def.boss && !e.inArena;
 }
 // ---- the Healer's guardian spirit ----
 // G.ward while one is out: { t, cd, first, x, z, y, aim, dash }. t is the
