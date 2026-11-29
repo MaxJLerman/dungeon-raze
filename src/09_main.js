@@ -5,6 +5,7 @@ const canvas = $("c");
 let RM = !!(
   window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches
 );
+G.rm = RM;
 const SCREENS = [
   "title",
   "pause",
@@ -599,6 +600,7 @@ function frame(now) {
   camUpdate(dt);
   render();
   HUD.update(dt);
+  drawBlots();
   TOUCH.update(dt);
   if (G.state === "dead" && !$("scr-dead").classList.contains("show"))
     show("dead");
@@ -1125,6 +1127,10 @@ window.DF = {
   chooseAtk,
   BROOD,
   CLOUD,
+  BLOT,
+  blotPlayer,
+  blotCover,
+  blotsUpdate,
   EEL,
   SIREN,
   GRAB,
@@ -1184,7 +1190,7 @@ window.DF = {
   coopSeed: (seed) => (CR.seed = seed === null || seed === undefined ? null : seed),
   coopInvite,
   coopInviteUrl,
-  setRM: (on) => (RM = !!on),
+  setRM: (on) => (G.rm = RM = !!on),
   sim(sec, each) {
     const n = Math.round(sec * 60);
     for (let i = 0; i < n; i++) {

@@ -179,6 +179,65 @@ a glade so a player sees glimpses, not the whole room.
 - A death after the exit opened leaves it open (`respawn` does not touch
   `G.gate`).
 
+## Blots (`06f_blots.js` the rules, `08g_blots.js` the drawing, numbers in `BLOT`)
+
+Spores blot the screen as ink does in Mario Kart: dark splats over the game
+view, never over the HUD or the touch controls. Nothing makes one yet but
+`blotPlayer(n)`, which Task 5's spore puffer and spore cloud call.
+
+- **State.** `G.blots: [{ x, y, r, t, seed }]`. `x` and `y` are shares of the
+  screen's width and height (0 to 1), `r` a share of its shorter side, `t`
+  the age in seconds. So a resize or a turn of a phone keeps each blot where
+  it was on the screen, and only the canvas changes size. `G.view` (`{ w, h }`,
+  set by `drawBlots` each frame, 16 by 9 until then) is the screen's shape
+  for the rules; `G.rm` is `RM` (`09_main.js` sets both, `DF.setRM` too),
+  which `06f` cannot read: it is in the host copy, with no DOM and no `RM`.
+- **`BLOT`** (all guesses): `cap` 0.35, `clear` 0.2, `rMin` 0.09, `rMax`
+  0.16, `life` 4 s, `fade` 1.5 s (the last of the life), `drift` 0.02 (of
+  the screen's height a second, downward).
+- **The cap.** `blotCover()` is the sum of `PI * r * r` in shorter-side
+  squares. The screen is never smaller than that square, so it is never less
+  than the share truly covered and holding it at `cap` holds the cap (a
+  drawn splat fills about 0.5 to 0.6 of its disc, so it reads as 0.12 or
+  less of the screen at the cap, and fading blots count in full). A blot
+  that would take it over refreshes the oldest (`t = 0`, same place).
+  `blotPlayer` returns how many it added or refreshed.
+- **Placement.** A centre at least `clear` shorter sides from the screen's
+  middle, taken by a trial that keeps a place more often the further out it
+  is, so the edges are hit more than the middle. It uses `Math.random`.
+- **When it does nothing.** `blotPlayer` returns 0 in god mode and unless
+  `G.state === "play"`.
+- **Life.** `blotsUpdate(dt)`, from `update` beside `cloudsUpdate`, ages
+  them, drifts `y` down unless `G.rm`, and drops them at `life`. `update`
+  runs only in play, so a pause holds them, with no timer of their own.
+- **Clearing.** `G.blots = []` in `resetRun()` (a new run, and the hall,
+  since `enterHub` calls it) and in `respawn()`.
+- **Drawing.** `drawBlots()` runs every frame from `frame()` after
+  `HUD.update`, whatever the state, so the blots show under the pause screen.
+  `#blots` is a `<canvas class="vig">` between `#vigW` and `#hud` (absolute,
+  no z-index, `pointer-events: none`, opacity 1), so it is over the world,
+  under every HUD block and `#touch` (z-index 3) and under `#fade` and the
+  screens. It is sized to `round(innerWidth * devicePixelRatio)` by the
+  same for the height whenever that changes, and cleared and redrawn each
+  frame, or left alone while empty. A splat is drawn from its `seed`: a body
+  of 11 to 16 points with spikes and dips, joined by curves, and 3 to 6
+  droplets, all inside `r`. The colour is `rgba(6, 12, 8, 0.92 * fade)`,
+  dark green-black. Do not use `#fade` for anything like this: it sits
+  above the HUD.
+- **Tests** (`tests/t39.mjs`, smoke; also `DEVICE=iphone-se` and
+  `DEVICE=iphone-16-pro-max`): the cap holds and the oldest is refreshed
+  in place; the middle is spared over 20 fresh fills; they are gone after
+  `life`; a death, a new run and the hall clear them; a pause, a dead
+  state and god mode add none; reduced motion holds them still; a pause
+  (the Escape key on real frames) holds them and play after it ages them; the
+  layer's place in the DOM and its style; the canvas holds blots, within the
+  cap, and is empty with none; a phone turned and turned back keeps the
+  canvas to the window and each blot's `x`, `y` and `r` (phones only). Look
+  at `shots/t39-blots.png` and the two `-t39-blots.png` phone copies: the
+  HUD, the stick, the buttons and the pause button sit on top of the blots.
+- **Known.** The blots' look and every number are guesses; none has been
+  played. The rotate step also puts a phone through the portrait pause.
+
 ## Tests
 
 - `tests/t38.mjs` (smoke): `SCRIPT=$PWD/tests/t38.mjs node test.mjs smoke`.

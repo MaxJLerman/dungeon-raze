@@ -114,7 +114,8 @@
   `"ledger"` state goes back to `"play"`, so a world that goes under a
   gate's question, the leaving question or the ledger takes it with it.
   Add new
-  per-run state there. It clears `G.inBoss`, the flag for the player being
+  per-run state there. It clears `G.blots`, the ink blots (`grove.md`;
+  `respawn` clears them too), and `G.inBoss`, the flag for the player being
   inside the boss chamber, `G.chunks`, the crocodile's falling ceiling
   (`respawn` clears it too), `G.waves`, the Warden for two's aftershocks
   (`respawn` empties it too), `G.seal`, the Warden for two's seal

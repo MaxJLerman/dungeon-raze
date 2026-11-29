@@ -116,6 +116,11 @@
   button is drawn empty while focus is short of its cost, and for the
   Healer also while a guardian is out (`G.ward`), since it cannot be
   called again then (`player.md`).
+- The Grove's ink blots (`#blots`, `grove.md`) are a canvas in the DOM before
+  `#hud`, so they sit under every HUD block and under `#touch` (z-index 3):
+  the controls are never covered. It follows the window's size (`innerWidth`
+  by `innerHeight`, in device pixels), so a turn of the phone resizes it and
+  keeps each blot at its share of the screen (t39, phones).
 - The Controls screen's Controller layout tab (`controller.md`) is for a
   pad. Under touch with no pad listed, the tabs and the layout pane are not
   shown and the screen is its Bindings pane, with the touch settings.

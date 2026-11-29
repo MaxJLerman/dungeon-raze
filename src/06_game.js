@@ -56,6 +56,11 @@ const G = {
   holes: [],
   // poison clouds left by bloaters, { x, z, r, t, tick }
   clouds: [],
+  // the ink blots on this player's screen (06f_blots.js), and the screen's
+  // shape and whether motion is reduced, which the main file keeps
+  blots: [],
+  view: null,
+  rm: false,
   // the pools an eel has shocked, { body, room, t, dur }
   shocks: [],
   // the aftershocks of the Warden for two's slam, { x, z, t, o, hit } (waveStart)
@@ -2391,6 +2396,7 @@ function resetRun() {
   G.rifts = [];
   G.holes = [];
   G.clouds = [];
+  G.blots = [];
   G.shocks = [];
   G.waves = [];
   G.chunks = [];
@@ -2643,6 +2649,7 @@ function respawn() {
   G.rifts = [];
   G.holes = [];
   G.clouds = [];
+  G.blots = [];
   G.shocks = [];
   G.waves = [];
   G.chunks = [];
@@ -6722,6 +6729,7 @@ function update(dt) {
   riftsUpdate(dt);
   holesUpdate(dt);
   cloudsUpdate(dt);
+  blotsUpdate(dt);
   shocksUpdate(dt);
   wavesUpdate(dt);
   if (G.seal) sealUpdate(dt);
