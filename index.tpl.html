@@ -1320,6 +1320,34 @@
       #scr-title h1 {
         margin-bottom: clamp(8px, 4vh, 36px);
       }
+      /* The sound button (docs/notes/zones.md): small, in the main menu's top
+         right corner inside the safe area, out of the flow so the title and
+         the four buttons stay where they are. The owner chose this size. */
+      .scr #btnSound {
+        position: absolute;
+        top: max(18px, env(safe-area-inset-top));
+        right: max(20px, env(safe-area-inset-right));
+        display: flex;
+        align-items: center;
+        gap: 0.45em;
+        padding: 7px 14px;
+        font-family: var(--body);
+        font-size: 18px;
+        letter-spacing: 0.03em;
+      }
+      #btnSound svg {
+        width: 1.25em;
+        height: 1.25em;
+        flex: none;
+      }
+      /* the speaker is struck through when sound is off */
+      #btnSound .slash,
+      #btnSound.off .waves {
+        display: none;
+      }
+      #btnSound.off .slash {
+        display: inline;
+      }
       /* the gate's question sits in the middle: the mouse comes back where
          play took it, over Resume, Rise again or Enter the hall at the left,
          and no answer may lie under it there */
@@ -2448,6 +2476,21 @@
         ><button type="button" data-open="howto">How to play</button
         ><button type="button" data-open="controls">Controls</button>
       </div>
+      <button id="btnSound" type="button" aria-pressed="true">
+        <svg
+          viewBox="0 0 20 20"
+          aria-hidden="true"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M3 8v4h3l4 3.5v-11L6 8H3z" />
+          <path class="waves" d="M13 7.5a3.5 3.5 0 010 5M15 5a7 7 0 010 10" />
+          <path class="slash" d="M3 3l14 14" /></svg
+        ><span id="soundTxt">Sound on</span>
+      </button>
     </div>
     <div id="scr-pause" class="scr">
       <h1>Paused</h1>

@@ -78,7 +78,11 @@ may be mixed up. A PlayStation
 pad is shown with its own button names. Pressing a pad button switches the
 prompts to the pad. A key, the mouse or a touch switches them back. The
 Controls menu rebinds every button, sets the camera speed of the stick and turns
-vibration off. Chrome and Edge recognise the most controllers. When a pad is
+vibration off. Its Controller layout tab offers two layouts, Shoulder attacks
+(strike with R1 and R2, the default) and Face attacks (strike with Square and
+Triangle), and draws the controller with what every button does. Interact is on
+the attack button, and Cross or A and the D-pad are left empty for a jump and
+for abilities to come. Chrome and Edge recognise the most controllers. When a pad is
 connected on a touch device the on-screen buttons are hidden, unless that setting
 is turned off.
 
@@ -437,8 +441,8 @@ Screenshots go to `shots/`.
 | `tests/t13.mjs` | Touch layout geometry, hit shapes and a size sweep. Run in `title` mode                 |
 | `tests/t14.mjs` | Touch play with real touches under device emulation: buttons, stick, look, settings, portrait, Back |
 | `tests/t15.mjs` | Screenshots of the hall and a fight with touch controls on every device                 |
-| `tests/t16.mjs` | Controller input with a faked Gamepad API: buttons, sticks, camera, menus, rebinding, rumble |
-| `tests/t17.mjs` | A controller with touch on a phone: the buttons hide and return, with screenshots. Run with `DEVICE=oneplus-13` |
+| `tests/t16.mjs` | Controller input with a faked Gamepad API: buttons, sticks, camera, menus, rebinding, rumble, the two layouts and the Controller layout tab with its drawn controller |
+| `tests/t17.mjs` | A controller with touch on a phone: the buttons hide and return and the Controller layout tab fits, with screenshots. Run with `DEVICE=oneplus-13` |
 | `tests/t18.mjs` | Interact and dodge bindings, the plaques, the close-up view, saved unlocks. Run in `hub` mode |
 | `tests/t19.mjs` | The plaques by touch on every device. Run in `hub` mode with `touch-all.mjs` |
 | `tests/t20.mjs` | Rock in the walkable field and the cave-in that uses it. Run in `smoke` mode |
@@ -452,7 +456,7 @@ Screenshots go to `shots/`.
 | `tests/t27.mjs` | Co-op client against a hand-stepped host over a fake link: puppets, hits, parries, executions, the cave checksum, the big cave for two. Run in `smoke` mode |
 | `tests/t28.mjs` | Co-op: the other player on screen and the party rules, a cleared run for two recorded on the page (solo for the host alone in its room, nothing for a page not in the dungeon as its boss died), and the leaving question for two (the host's line, the solo line alone, a death under it, a trip closing it). Run in `smoke` mode |
 | `tests/t29.mjs` | Co-op room screen up to the network: the button, codes, messages, the class fallback, a Worker host that starts in the hall, the friend's button naming the hall or the dungeon, a world refused before entering, the class cards in the room, the copy buttons, an invite link, the friend waiting for Start, a lost connection, the pause screen's code, Back by touch, Exit to main menu from a hosted run. Run in `title` mode, also with `DEVICE=oneplus-13` |
-| `tests/t30.mjs` | The main menu: its four buttons and no class picker, the solo path through the class screen and the online path straight to the room screen, the line of class cards that scrolls sideways on a phone, Back, exits to the main menu from the hall, a cave, death (answering the leaving question) and the win screen. Run in `title` mode, also with `DEVICE=iphone-se`. `node tests/t30-nogl.mjs` checks the menu in a browser with no WebGL 2 |
+| `tests/t30.mjs` | The main menu: its four buttons and no class picker, the sound button in its corner (place, size, the saved setting, audio starting muted), the solo path through the class screen and the online path straight to the room screen, the line of class cards that scrolls sideways on a phone, Back, exits to the main menu from the hall, a cave, death (answering the leaving question) and the win screen. Run in `title` mode, also with `DEVICE=iphone-se`. `node tests/t30-nogl.mjs` checks the menu in a browser with no WebGL 2 |
 | `tests/t31.mjs` | The big cave for two (`genWorld` with `big`): 36 rooms all reachable, a route of at least 10 rooms over 200 seeds, rest points along it, packs that deepen, tunnel guards, crystals, grade E only; its pieces: every camera's view drawn, no view or frame over cave 99's whole count, build time, hashes; with screenshots. Run in `smoke` mode |
 | `tests/t32.mjs` | The Warden for two on the page: the boss bar's notches at its phase marks for two and none alone, the aftershock (hurts once, a dodge and a guard, none in phase 1), the grab (held, broken by the other player, the crush, a refused seize), the seal (the rock after its warning, a player brought to the door, a death getting up inside, a join, a wipe and the Warden's death opening it), no sealed frame over cave 99's triangles, and the dark (the sealed chamber dimmer, the Warden's wind-up still bright, the light back after), with screenshots. Run in `smoke` mode, also with `DEVICE=iphone-se` |
 | `tests/t33.mjs` | Score and combo, solo: what a hit and a kill pay and at which tier, one combo hit per attack (through several enemies, over several steps, with real swings, shots, a tool, a volley and an execution driven by keys), the tiers for four and three, the meter's drain and where it holds, what breaks a combo (a hit, a death, a class change) and what keeps it (a block, a parry, a perfect dodge), an enemy paying once per run, the dummy, rats, fall bloaters and damage over time, and a new world starting clean; the desktop HUD block (its place, text, tier colour, meter, count-up, animations, reduced motion, big numbers) and the score on the win screen, with shots `t33-tierup`, `t33-break` and `t33-combo`. Run in `smoke` mode |

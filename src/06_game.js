@@ -191,6 +191,8 @@ const OPT = {
   tsize: 1,
   topac: 0.6,
   tnotch: true,
+  // sound on or off, set through setSound (09_main.js)
+  sound: true,
 };
 // a touch button sets "T:action" and a pad button "P:i"; both are read here
 // beside the bound key
@@ -402,6 +404,7 @@ function loadOpt() {
       if (num(d.o.tsize, 0.8, 1.2)) OPT.tsize = d.o.tsize;
       if (num(d.o.topac, 0.2, 1)) OPT.topac = d.o.topac;
       if (typeof d.o.tnotch === "boolean") OPT.tnotch = d.o.tnotch;
+      OPT.sound = typeof d.o.sound === "boolean" ? d.o.sound : true;
     }
   } catch (e) {
     /* ignore */

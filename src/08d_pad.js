@@ -550,7 +550,7 @@ const PAD = {
     // the sound button has no pad meaning of its own, so a pad press is taken here
     if (inPlay && PAD_BIND.mute && taps[PAD_BIND.mute]) {
       delete taps[PAD_BIND.mute];
-      SFX.toggle();
+      toggleSound();
     }
     // the latch reads the tap without consuming it
     if (inPlay && PAD_BIND.sprint && taps[PAD_BIND.sprint]) PAD.sprint = !PAD.sprint;

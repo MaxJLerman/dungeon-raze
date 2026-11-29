@@ -869,19 +869,37 @@ export default [
   c.off = DF.PAD.active === false && !document.body.classList.contains("pad");
   return { pass: Object.values(c).every(Boolean), c };`),
   step("the sound button works from a pad once bound", `
-  stage(); let n = 0; const orig = DF.SFX.toggle; DF.SFX.toggle = () => { n++; };
-  const c = {};
-  try {
-    pads(mk({ b: { 8: 1 } })); tick(2); pads(mk()); tick(2);
-    c.unbound = n === 0;
-    DF.PAD_BIND.mute = "P:8";
-    pads(mk({ b: { 8: 1 } })); tick(2); c.tapGone = taps["P:8"] !== true; pads(mk()); tick(2);
-    c.once = n === 1;
-    pads(mk({ b: { 8: 1 } })); tick(2); pads(mk()); tick(2);
-    c.twice = n === 2;
-  } finally { DF.SFX.toggle = orig; }
-  DF.show("title"); reset();
-  return { pass: Object.values(c).every(Boolean), c, n };`),
+  stage(); DF.setSound(true);
+  const c = {}, saved = () => JSON.parse(localStorage.getItem("dungeon-raze.v2")).o.sound;
+  pads(mk({ b: { 8: 1 } })); tick(2); pads(mk()); tick(2);
+  c.unbound = DF.OPT.sound === true;
+  DF.PAD_BIND.mute = "P:8";
+  pads(mk({ b: { 8: 1 } })); tick(2); c.tapGone = taps["P:8"] !== true; pads(mk()); tick(2);
+  c.once = DF.OPT.sound === false && saved() === false && document.getElementById("btnSound").textContent.trim() === "Sound off";
+  pads(mk({ b: { 8: 1 } })); tick(2); pads(mk()); tick(2);
+  c.twice = DF.OPT.sound === true && saved() === true && document.getElementById("btnSound").textContent.trim() === "Sound on";
+  DF.show("title"); reset(); DF.setSound(true);
+  return { pass: Object.values(c).every(Boolean), c };`),
+  step("a pad reaches the sound button on the main menu", `
+  const b = document.getElementById("btnSound"), c = {};
+  const press = (i) => { pads(mk({ b: { [i]: 1 } })); tick(2); pads(mk()); tick(3); };
+  DF.show("pause"); DF.show("title"); DF.setSound(true); pads(mk()); tick(2);
+  c.opensOnSolo = DF.PAD.focus === document.getElementById("btnSolo");
+  // up from the top row is the corner button, and nothing else is up there
+  DF.PAD.setFocus(document.getElementById("btnCoop")); press(12); c.upFromOnline = DF.PAD.focus === b;
+  DF.PAD.setFocus(document.getElementById("btnSolo")); press(12); c.upFromSolo = DF.PAD.focus === b;
+  press(0); c.pressed = DF.OPT.sound === false && G.state === "title" && b.textContent.trim() === "Sound off";
+  press(0); c.again = DF.OPT.sound === true && DF.PAD.focus === b;
+  press(13); c.downLeaves = DF.PAD.focus !== b && document.getElementById("scr-title").contains(DF.PAD.focus);
+  DF.setSound(true); reset(); return { pass: Object.values(c).every(Boolean), c };`),
+  step("the M key flips the saved sound setting in play", `
+  stage(); DF.setSound(true); const c = {};
+  const key = (o) => window.dispatchEvent(new KeyboardEvent("keydown", { code: DF.BIND.mute, key: "m", ...o }));
+  key(); c.off = DF.OPT.sound === false && document.getElementById("btnSound").textContent.trim() === "Sound off";
+  key({ repeat: true }); c.noRepeat = DF.OPT.sound === false;
+  key(); c.on = DF.OPT.sound === true;
+  window.dispatchEvent(new KeyboardEvent("keyup", { code: DF.BIND.mute, key: "m" }));
+  DF.show("title"); reset(); DF.setSound(true); return { pass: Object.values(c).every(Boolean), c };`),
   step("a non-standard pad with an axis at rest off-centre is ignored until it centres", `
   const p = stage(); const pitch = cam.pitch;
   const odd = (ax) => mk({ mapping: "", id: "Wireless Controller (Vendor: 054c Product: 0ce6)", axes: ax });

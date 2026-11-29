@@ -387,7 +387,23 @@
   beneath. Its `.sub` is empty and hidden, and only `boot()` shows it, to
   say the browser has no WebGL 2. Nothing else shows there but a co-op
   line: it carries no note about turning a phone, which the rotate screen
-  says to a phone held upright (`touch.md`). Play solo opens the class screen with `openMenu("class",
+  says to a phone held upright (`touch.md`). **The sound button**
+  (`#btnSound`) sits in its top right corner, inside the safe area and out
+  of the flow (`position: absolute`), so the title and the four buttons do
+  not move: a speaker in inline SVG and "Sound on", or the speaker struck
+  through (class `off`) and "Sound off". The owner chose its size from
+  three: 18 px body text, a speaker 1.25 em, padding 7 px by 14 px, 18 px
+  from the top and 20 px from the right. It comes after the `.row` in the
+  markup, so the screen still opens on Play solo, and a pad reaches it by
+  pressing up from the top row. It is on the main menu only: the pause
+  screen's top right corner holds the minimap. Sound is `OPT.sound`, saved
+  under `o`, and `setSound(v)` in `09_main.js` is the one way it changes:
+  it sets the option, calls `SFX.set`, saves and redraws the button. The
+  button, the mute key (in play) and a pad's mute binding all call
+  `toggleSound()`. `boot()` hands the saved setting to `SFX.set` before
+  audio can start, and `SFX.init` starts the volume from it, so a mute
+  holds through the first click; it used to be undone there, and lost on
+  reload. Play solo opens the class screen with `openMenu("class",
   "solo")`; the pause screen's Change class calls `openMenu("class")` with
   no reason. `classFor` holds it (`"solo"`, or `null` from pause) and
   `classRender()` sets the screen from it: from Play solo the forward

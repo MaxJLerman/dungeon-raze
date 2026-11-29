@@ -433,6 +433,25 @@ function finishPadRebind(code) {
   renderControls();
   renderPicker();
 }
+// ---- sound on or off ----
+// The one way sound is turned on or off: the main menu's corner button, the
+// mute key and a pad's mute binding all come here. It is saved, and the
+// button always shows it.
+function setSound(v) {
+  OPT.sound = !!v;
+  SFX.set(OPT.sound);
+  saveOpt();
+  soundShow();
+}
+function toggleSound() {
+  setSound(!OPT.sound);
+}
+function soundShow() {
+  const b = $("btnSound");
+  b.classList.toggle("off", !OPT.sound);
+  b.setAttribute("aria-pressed", String(OPT.sound));
+  $("soundTxt").textContent = OPT.sound ? "Sound on" : "Sound off";
+}
 function finishRebind(code) {
   if (code) setBind(rebind, code);
   rebind = null;
@@ -607,6 +626,10 @@ function boot() {
     return;
   }
   loadOpt();
+  // the saved sound setting, before audio can start
+  SFX.set(OPT.sound);
+  soundShow();
+  $("btnSound").addEventListener("click", toggleSound);
   HUD.init();
   TOUCH.init();
   PAD.init();
@@ -671,7 +694,7 @@ function boot() {
         document.pointerLockElement !== canvas
       )
         show("pause");
-      if (e.code === BIND.mute && !e.repeat) SFX.toggle();
+      if (e.code === BIND.mute && !e.repeat) toggleSound();
       return;
     }
     // the gate's question: Enter enters and Esc stays out. Space is the
@@ -943,6 +966,7 @@ window.DF = {
   applyPadLayout,
   padDrawSvg,
   renderControls,
+  setSound,
   DEFAULT_BINDS,
   setPadBind,
   padName,

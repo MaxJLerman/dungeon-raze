@@ -14,7 +14,7 @@
   bindable code: 0 to 8, 10 to 15 and 17. `P:9` (Menu or Options) pauses in
   play and resumes from pause, and is fixed. The D-pad is bindable in play and
   moves menu focus on a menu. `mute` is bindable too: `poll` consumes its
-  tap in play and calls `SFX.toggle`. `setPadBind` swaps with the action that
+  tap in play and calls `toggleSound` (`zones.md`). `setPadBind` swaps with the action that
   held the code.
 - Layouts. `PAD_LAYOUTS` holds two tables with the keys of `DEFAULT_PAD`:
   `shoulder` (which is `DEFAULT_PAD`: attacks on R1 and R2, flask on
@@ -138,8 +138,10 @@
   (`enter`, `zones.md`) its Stay out button, `#btnStay`; that screen opens
   on `#btnEnter`. On the ledger (`ledger`, `score.md`) B clicks its
   `[data-back]` button, `#btnLedgerBack`, which is play (A and B do
-  nothing inside its guard; the A that opened it at the lectern is held
-  through the screen change and muted), and the screen
+  nothing inside its guard; the press that opened it at the lectern is
+  Interact, on the attack button since the layouts, which a menu does not
+  read, and any button held through the screen change is muted), and the
+  screen
   opens on the selected row (`data-padfirst`). On the leaving question
   (`abandon`, `zones.md`) B clicks `#btnKeep`, Keep fighting, and the
   screen opens on it too (`data-padfirst`), so A on the first focus keeps
