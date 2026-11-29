@@ -509,6 +509,16 @@ function marchWalls(F, minX, minZ, W, H, seg) {
     }
 }
 
+// The cave's packs, by a room's depth (genWorld). The Grove's placeholder
+// spawns take their sizes (genGrove).
+const CAVE_PACKS = [
+  ["husk", "husk"],
+  ["husk", "husk", "spit"],
+  ["brute", "husk"],
+  ["husk", "husk", "husk", "spit"],
+  ["brute", "spit", "husk"],
+  ["brute", "brute", "spit"],
+];
 // The cave's room graph. The big cave is the same on a 6 by 6 grid.
 const CAVE_PLAN = {
   GX: 4,
@@ -952,14 +962,7 @@ function genWorld(seed, big = false) {
     shrines.push({ x: sx, z: sz, node: sid, lit: sid === start.id, restT: 0 });
   }
   // spawns
-  const PACKS = [
-    ["husk", "husk"],
-    ["husk", "husk", "spit"],
-    ["brute", "husk"],
-    ["husk", "husk", "husk", "spit"],
-    ["brute", "spit", "husk"],
-    ["brute", "brute", "spit"],
-  ];
+  const PACKS = CAVE_PACKS.slice();
   // The big cave adds two larger packs and picks by a room's depth as a
   // share of the deepest room that holds a pack.
   let deepest = 0;
@@ -1107,5 +1110,8 @@ function genWorld(seed, big = false) {
       nodes[path[1]].x - start.x,
       nodes[path[1]].z - start.z,
     ),
+    heart: null,
+    stalks: [],
+    props: [],
   };
 }

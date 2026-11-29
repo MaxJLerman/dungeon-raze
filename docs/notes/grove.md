@@ -1,0 +1,143 @@
+# Glowcap Grove (a D gate, `grove`)
+
+The first D gate: glades joined by twisting root tunnels, with giant stalks.
+The design is `docs/superpowers/specs/2026-11-29-glowcap-grove-design.md`;
+the shared builders, the field and the shape every generator returns are in
+`world.md`. Its `GATES` entry stays `live: false`, so only the dev menu's
+Enter a gate reaches it, and a release build cannot.
+
+## Layout (`genGrove` in `03f_grove.js`, numbers in `GROVE`)
+
+- **Plan.** `planGraph` and `linkGraph`, as the cave, on a square grid whose
+  side is the rank's `rankScale(rank).plan` (D: 5 by 5, so 25 glades), read
+  at call time from `gateDef("grove").rank`, so `DF.genGrove(seed)` works on
+  its own. Glades are circles, `GROVE.rMin` to `rMin + rVar` across (10 to
+  14 m radius), `SP` 50 m apart with `jit` 16; the start's radius is
+  `startR`, the heart's `heartR` (15).
+- **Kinds.** Every node has `kind`: `"start"` (node 0), `"heart"` (the plan's
+  last node, the end of `path`), `"rest"` (`path[3]`, `path[6]` ... while the
+  index is below `path.length - 1`) or `"glade"`. No node is `"room"` or
+  `"boss"`, and `world.boss` is `null`: a `boss` would set `G.inBoss` there,
+  and then `alertE` would not wake the heart's pack. `world.heart` is
+  `{ node, x, z, r }` of the heart glade.
+- **Root tunnels** (`groveLine`). Each edge's `pts` runs from one glade's
+  centre to the other's, about 2.5 m apart, each point `{ x, z, r }` with `r`
+  swelling by `tunVar` round `tunR` (3.1). Straight out to a mouth 1 m past
+  the rim, turned 0.35 to 0.75 rad off the line between the glades; a
+  Catmull-Rom curve through 2 to 4 bends, each swung 6 to 9 m to alternate
+  sides of the line between the mouths (at most `swayCap` of the gap
+  between bends); then straight in. Over seeds 1, 7 and 99 the mean of a
+  tunnel's length over the distance between its glades is 1.45 against the
+  cave's 1.29.
+- **Alcoves.** Every glade but the start and the heart has 1 to 3 pockets
+  off its rim, `n.alcoves: [{ x, z, r }]`: discs of radius 3 to 4.5 whose
+  centre stands `alcoveOut` (0.75) of a radius past the rim, leaving a neck
+  about 4 m wide. One keeps 3 m from every other glade, 1.5 m from every
+  other alcove and 2 m of rock from every tunnel point outside its own
+  glade, so it never breaks into another way through. A glade with none
+  after 48 tries (four or five tunnels, about 1 glade in 90) tries 48 more
+  of radius 3 that may open onto the first 4 m of a tunnel past its rim
+  (one of its own mouths). Over seeds 1 to 150 every such glade has one.
+  The start and the heart have `alcoves: []`.
+- **The field.** Glades, tunnels and alcoves go into `F` with `max`, then
+  noise (two `vnoise` octaves, about ±0.8), then the stalks with `min`.
+  `world.F` is returned for tests; game code does not read it.
+- **Stalks.** Solid columns, `world.stalks: [{ x, z, r }]`, radius 1.1 to
+  1.7, each centred on a grid point and written into `F` as a hole (`F` the
+  least of what is there and the distance to the circle less `r`, over a
+  box wide enough that the field has no step), as the sewer's piers are. So
+  they block movement, sight, routes, shots and the camera with no reader
+  knowing of them, and `marchWalls` draws their footprint. Every glade
+  tries 2 to 4. Each keeps `walk` (2.2 m) to the wall and to other stalks,
+  is out of each lane into its glade (the outer `lane`, 35%, of the line
+  from the middle to a mouth, clear by the tunnel's radius, and to an
+  alcove, clear by the alcove's), 3 m from every shrine, from where the
+  player lands and from the heart's middle, where the exit opens. Spawns
+  are placed after them and keep 1.5 m off. About 2.4 to 3.2 a glade.
+- **Rest points.** `shrines[0]` is the lit start, 3.5 m from the centre of
+  node 0, where the player lands; then one in each rest glade in path order,
+  2 m from its centre. Rest glades hold no enemies.
+- **Spawns (placeholder: Task 6 replaces them).** Cave types only (`husk`,
+  `brute`, `spit`). Each glade of kind `"glade"` takes one of the cave's
+  packs (`CAVE_PACKS` in `03_world.js`), picked by its depth as a share of
+  the deepest glade's plus 0 or 1, its size `round(length * pack)` with
+  the rank's `pack` (D 1.2), the types repeated in order. The heart takes the
+  longest pack, at least 3 (5 in D). A member stands where `fieldAt` is at
+  least 1.2 after `resolve`, 1.5 m clear of every stalk and 2 m of every
+  shrine, or is left out after 30 tries. There are no tunnel posts. Spawns
+  carry `{ type, x, z, yaw, node }`.
+- **The draw streams.** Everything above draws from `Rn = rng(seed)`, in the
+  order plan, tunnels, alcoves, stalks, spawns. The mesh draws nothing.
+  The dressing (Task 3) draws from its own stream,
+  `rng((seed * 7919 + 17) >>> 0)` as the sewer's `Rd`, so it never moves the
+  layout or the spawns (and may read the spawns, to put caps by them).
+- **The mesh** is plain until Task 3: floor and ceiling sheets over the
+  field as the cave's, walls from `marchWalls` in rows leaning in to meet
+  the ceiling, the stalks' walls pale (`GROVE_STALK`), the rest in moss and
+  soil, and the cave's shrine plinth at each rest point. The ceiling is
+  `ceil.base + ceil.rise * sqrt(field + 0.5)`, at most `ceil.top`, so it
+  rises to 9 to 10 m over a glade's middle and dips to meet each stalk,
+  which then reads as a column flaring into the roof. `world.mat` is all 0
+  (plain). No lights or halos yet: the player's lamp and the lit shrine
+  light it.
+- **Pieces.** It is drawn in pieces, as the big cave (`world.md`):
+  `cutPieces` with each glade's circle, `e.pts` as a tunnel's line,
+  `GROVE.piece` (`runs` 6, `reach` 6, `pad` 3, `sample` 3, `edge` 2), a
+  sight line that counts walls `slack` (0.5 m) thinner than `world.los`,
+  and `sees: !COOP_HEADLESS_HERE`. `world.cut` is `groveCut()`,
+  `GROVE.piece.fog` over the fog of `GATE_ENV.grove`, or the cave's while
+  the Grove has no air of its own (71.5 m). Whole, a Grove is up to about
+  173,000 triangles (seeds 2, 5 and 9); the busiest frame along the way to the heart on
+  seeds 2, 5 and 9 drew about 24,800 (cave 99 whole is 81,835).
+- **Build time.** About 450 to 550 ms (`genGrove(11)` in headless Chromium),
+  most of it the sight lines.
+
+## The exit (`heartUpdate`, `openGate` in `06_game.js`)
+
+- `openGate(at = G.world.boss)` sets `G.gate = { x: at.x, z: at.z, t: 0 }`;
+  `bossFell` calls it as before.
+- `heartUpdate()` runs each step of `update` while `G.world.heart` is set
+  and there is no `G.gate`. Once no enemy with `e.node === heart.node`,
+  not dead, not `hidden` and not the dummy remains, it calls
+  `openGate(G.world.heart)`, says "The way out opens" and plays
+  `SFX.shrine()`. A hidden enemy (under the floor, not yet revealed) does
+  not count, so a player is never left hunting what they cannot find.
+- Stepping into it is the solo exit (`playerUpdate`): `runEnd()`, then
+  `G.state = "win"`. `G.bossDead` stays false, so `runEnd` writes no record
+  and nothing calls `clearGate`: a Grove run is never a clear. The next
+  branch puts the mother fungus in the heart glade in place of this.
+- A death after the exit opened leaves it open (`respawn` does not touch
+  `G.gate`).
+
+## Tests
+
+- `tests/t38.mjs` (smoke): `SCRIPT=$PWD/tests/t38.mjs node test.mjs smoke`.
+  It checks 25 glades all reachable with the heart at the end of `path`
+  and `boss` null; the three new fields on every world; tunnels that twist
+  more than the cave's (mean length ratio over seeds 1, 7 and 99 more than
+  the cave's plus 0.05, every tunnel at least 4 points); alcoves, stalks
+  (solid, blocking sight across their centre, clear of spawns and shrines,
+  at least 2 a glade on average), rest points and spawns (open floor, cave
+  types, none in the start or rest glades, the heart's pack at least 3 and
+  the largest) over seeds 1, 5, 7 and 99; the build under 2 s; every point
+  the camera can see in a drawn piece (seeds 2, 5 and 9); no frame over cave
+  99's triangles; the exit opening once the heart's pack that can be hit is
+  dead, the win screen and no record; and the arch still sealed and the
+  gate not cleared. Look at `shots/grove_top.png` (the field from above:
+  floor green by depth, stalks white, alcove centres cyan, spawns red,
+  shrines amber, the heart blue; north is up), `shots/grove_glade.png` (the
+  glade with the most stalks) and `shots/grove_tunnel.png` (along the
+  longest tunnel).
+- `tests/t22.mjs` holds `GOLD` hashes of Groves 1, 7 and 99 (mesh, colours,
+  materials, spawns, pieces, lights and halos): "Grove layouts keep their
+  hashes". Change them only for a change meant to alter the Grove, and say
+  so in the commit.
+
+## Known problems
+
+- None of it has been played by hand. Every number in `GROVE` was set by
+  tests and screenshots only.
+- The spawns are the cave's types and the mesh is plain, with no lights of
+  its own, until the later tasks.
+- An alcove placed by the fallback may open onto one of its own glade's
+  tunnel mouths.

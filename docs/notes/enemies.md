@@ -306,7 +306,7 @@ Every number is a first guess, with no playtest behind it.
    `unb: true` makes it unblockable and shows the red warning.
 2. Add a figure in `makeEnemyFig`, with `f.rim` and `f.eye`. A D type puts
    its figure in `EFIG` and its pose in `EPOSE` (`05b_dbodies.js`) instead.
-3. Reference the type name in `PACKS` in `03_world.js`, or, for the sewer, in
+3. Reference the type name in `CAVE_PACKS` in `03_world.js`, or, for the sewer, in
    the spawn block at the end of `genSewer`.
 4. An attack with special movement needs a `kind` and handling in the `wind`
    and `act` cases of `enemyUpdate`. See `slam`, `charge`, `shot`, `volley`.

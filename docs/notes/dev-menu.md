@@ -23,7 +23,7 @@
 - **Enter a gate** (`[data-dev-gate]`, `devGate(gid)`) runs `enterCave`
   for any of the 24 `GATES`, a row to a rank with each gate's name,
   ignoring `archOpen`; a gate that is not built gets the cave (`GATE_GEN`,
-  `zones.md`), the sewer its own. It clears nothing (`CLEARED` is
+  `zones.md`), the sewer and Glowcap Grove their own (`grove.md`). It clears nothing (`CLEARED` is
   untouched).
 - **Big cave (co-op size)** (`[data-dev-big]`, `devBigCave(seed?)`) is the last
   button of E's row of Enter a gate. It runs `enterCave("cave", seed, true)`, the

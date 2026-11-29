@@ -1587,5 +1587,8 @@ function genSewer(seed) {
     spawn,
     plaques: [],
     spawnYaw: Math.atan2(n0.x - spawn.x, n0.z - spawn.z),
+    heart: null,
+    stalks: [],
+    props: [],
   };
 }

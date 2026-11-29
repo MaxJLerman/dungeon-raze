@@ -22,6 +22,14 @@ export default [
   const got = {}; for (const s of [1, 5, 9]) { const w = DF.genSewer(s);
     got[s] = [h(w.pos), h(w.col), h(w.mat), h(w.Wt), hs(JSON.stringify(w.spawns)), hs(JSON.stringify(w.pieces)) ^ h(w.pieceGrid), hs(JSON.stringify([w.lights, w.halos, w.grates, w.shafts]))]; }
   return { pass: JSON.stringify(got) === JSON.stringify(GOLD), got };`),
+  // Glowcap Grove's mesh, materials, spawns, pieces and lights for three
+  // seeds (set when its layout went in, the Grove's Task 2)
+  step("Grove layouts keep their hashes", `const GOLD = {"1":[595717331,2032668752,0,-70473900,172738904,1850997772],"7":[1741210613,-1613625048,0,935023998,754810327,1850997772],"99":[229651470,-524497784,0,-1810782989,1774820872,1850997772]};
+  const h = (a) => { let x = 0; for (let i = 0; i < a.length; i++) x = (x * 31 + Math.round(a[i] * 1000)) | 0; return x; };
+  const hs = (s) => { let x = 0; for (let i = 0; i < s.length; i++) x = (x * 31 + s.charCodeAt(i)) | 0; return x; };
+  const got = {}; for (const s of [1, 7, 99]) { const w = DF.genGrove(s);
+    got[s] = [h(w.pos), h(w.col), h(w.mat), hs(JSON.stringify(w.spawns)), hs(JSON.stringify(w.pieces)) ^ h(w.pieceGrid), hs(JSON.stringify([w.lights, w.halos]))]; }
+  return { pass: JSON.stringify(got) === JSON.stringify(GOLD), got };`),
   step("every world reads water as dry", `const h = DF.genHub(); DF.newRun(99); const w = G.world;
     const ok = (x) => x.waterAt(0, 0) === 0 && x.bodyAt(0, 0) === -1 && Array.isArray(x.bodies) && Array.isArray(x.grates) && Array.isArray(x.wallTunnels) && Array.isArray(x.shafts);
     const F = new Float32Array(25).fill(1), Wt = new Float32Array(25); Wt[12] = 1; const f = DF.fieldFns(F, 0, 0, 4, 4, Wt);

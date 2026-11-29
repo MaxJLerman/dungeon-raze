@@ -2365,7 +2365,7 @@ const ENV_CAVE = {
   ENV_SEWER = { amb: [0.07, 0.11, 0.08], fog: [0.015, 0.03, 0.02], fogD: 0.032 };
 // How each gate builds its world and what its air is like, by gate id. A gate
 // not listed (one not built yet) gets the cave.
-const GATE_GEN = { cave: genWorld, sewer: genSewer },
+const GATE_GEN = { cave: genWorld, sewer: genSewer, grove: genGrove },
   GATE_ENV = { sewer: ENV_SEWER };
 // Copies, so nothing that later adjusts R.env can change the presets.
 function setEnv(e) {
@@ -3046,9 +3046,24 @@ function bossFell(e, quiet = false) {
     say("A new gate has opened in the base.", "good", 6);
   SFX.win();
 }
-// The gate out of a run, over the boss's chamber, once its boss is dead.
-function openGate() {
-  G.gate = { x: G.world.boss.x, z: G.world.boss.z, t: 0 };
+// The gate out of a run, over the boss's chamber once its boss is dead, or
+// at another spot (the Grove's heart glade, heartUpdate).
+function openGate(at = G.world.boss) {
+  G.gate = { x: at.x, z: at.z, t: 0 };
+}
+// The Grove's way out, for this branch only (the next puts its boss in the
+// heart glade). Each play step of a world with a heart and no exit yet: once
+// no enemy of the heart glade that can be hit is left, the exit opens in its
+// middle. A hidden one (under the floor, not yet revealed) does not count,
+// so a player is never left hunting what they cannot find. It is not a
+// clear: G.bossDead stays false, so the exit writes no record.
+function heartUpdate() {
+  const h = G.world.heart;
+  for (const e of G.enemies)
+    if (e.node === h.node && !e.dead && !e.hidden && !e.def.dummy) return;
+  openGate(h);
+  say("The way out opens", "good", 4);
+  SFX.shrine();
 }
 // What any hit does to the one it lands on, before damage and knock: it
 // flashes, hunts (past the leash), learns where the player is and fills
@@ -6698,6 +6713,7 @@ function update(dt) {
   shocksUpdate(dt);
   wavesUpdate(dt);
   if (G.seal) sealUpdate(dt);
+  if (G.world.heart && !G.gate) heartUpdate();
   darkUpdate(dt);
   for (const q of G.pending) {
     q.t -= dt;
