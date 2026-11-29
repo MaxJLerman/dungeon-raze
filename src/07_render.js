@@ -549,9 +549,9 @@ function poseEnemy(e) {
   sinkInWater(f, e.x, e.z);
 }
 // The glowing surface inside an open portal frame: a soft fill, three swirling
-// bands and a few rising motes, all in the grade's colour.
+// bands and a few rising motes, all in the rank's colour.
 function drawPortal(q) {
-  const c = GRADES[q.grade].col,
+  const c = GRADES[q.rank].col,
     ax = Math.cos(q.yaw),
     az = -Math.sin(q.yaw),
     cx = q.x - Math.sin(q.yaw) * 0.85,

@@ -362,10 +362,13 @@ with what to check in a first session with a friend.
   (the Ossuary Warden, the siren, Old Sluicejaw). Levels are not implemented
   yet, so today the colour is fixed per enemy type.
 - **Base of operations:** a built hall where every session starts. Six portal
-  frames stand along the far wall in rank order, E to S. E is open from the
-  start, and walking into it starts a new cave. D opens once the boss of E has
-  been killed, and walking into it starts a new sewer. C to S are sealed until
-  their zones are built. Grades do not yet change difficulty or rewards. The
+  frames stand along the far wall in rank order, E to S. Each rank has four
+  gates (24 in all, named in `GATES`); a frame leads to its rank's first open
+  gate. E is open from the start, and walking into it starts a new cave. The
+  sewer is an E gate too, reached from the dev menu until the rank rooms give
+  it an arch. D to S are sealed until one of their gates is built; a rank
+  opens once any gate of the rank below is cleared. Ranks do not yet change
+  difficulty or rewards. The
   pause, death and win screens return
   you to the hall. Three plaques hang on the left-hand wall; walk up to one and
   press Interact (G, or A / Cross) to look at it.
@@ -429,7 +432,7 @@ Screenshots go to `shots/`.
 | `tests/t5.mjs`  | Forty generated caves for blocked tunnels and bad spawn points                          |
 | `tests/t6.mjs`  | Every class: chain, heavy, tool, ability, rebinding, bot run per class                  |
 | `tests/t7.mjs`  | Screenshots of the menus and each class                                                 |
-| `tests/t8.mjs`  | The hall, portals, the gate's question (Enter, Stay out and the throw out of the arch), D opening once E is cleared, transition, training dummy and return to base (answering the leaving question). Run in `hub` mode |
+| `tests/t8.mjs`  | The hall, portals, the gate's question (Enter, Stay out and the throw out of the arch), each frame's gate and D staying sealed while it has no live gate, transition, training dummy and return to base (answering the leaving question). Run in `hub` mode |
 | `tests/t9.mjs`  | Screenshots of the hall, portal, dummy, the library and the arrival in the cave. Run in `hub` mode, also with `DEVICE=iphone-se` |
 | `tests/t10.mjs` | Enemy name tags, threat colours, look zone, How to play screen                          |
 | `tests/t11.mjs` | Screenshots of the name tags and the How to play screen                                 |
@@ -443,7 +446,7 @@ Screenshots go to `shots/`.
 | `tests/t19.mjs` | The plaques by touch on every device. Run in `hub` mode with `touch-all.mjs` |
 | `tests/t20.mjs` | Rock in the walkable field and the cave-in that uses it. Run in `smoke` mode |
 | `tests/t21.mjs` | The Riftwalker's rift ends, crossing and Drop. Run in `smoke` mode |
-| `tests/t22.mjs` | The sewer: water, D opening and the save, the layout over many seeds, brick and water drawing, only drawing what is seen, screenshots. Run in `smoke` mode |
+| `tests/t22.mjs` | The sewer: water, the table of gates, ranks opening and the save (old grade letters carried over), the layout over many seeds, brick and water drawing, only drawing what is seen, screenshots. Run in `smoke` mode |
 | `tests/t23.mjs` | The D enemies: behaviour hooks, the rat, the drowned and the brood mother, their bodies, and where the sewer places them, with screenshots. Run in `smoke` mode |
 | `tests/t24.mjs` | The siren, eel, bloater and drain grabber: rules for enemies bound to water or a wall, the held player, each type, and where the sewer places them, with screenshots. Run in `smoke` mode |
 | `tests/t25.mjs` | Old Sluicejaw, the D boss: its body, place, modes, death roll, health marks, a whole D run from the hall, the tunnel phase and its plates, the falling ceiling, the bloaters down the falls and its shadow, the Healer's guardian striking its wind-up on land without cancelling it, with screenshots. Run in `smoke` mode |

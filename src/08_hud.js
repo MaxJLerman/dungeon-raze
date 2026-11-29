@@ -289,7 +289,7 @@ const HUD = (() => {
         const q = ps[i];
         if (q && Math.hypot(q.x - p.x, q.z - p.z) < 16) {
           s = onScreen(q.x, 4.3, q.z);
-          text = GRADES[q.grade].name + (q.open ? "" : " · Sealed");
+          text = GRADES[q.rank].name + (q.open ? "" : " · Sealed");
           sealed = !q.open;
         }
       } else {
@@ -297,9 +297,9 @@ const HUD = (() => {
         if (l && labelSeen(l)) {
           s = onScreen(l.x, l.y, l.z);
           text = l.text;
-          // a shelf's letter is lit while its gate is open
+          // a shelf's letter is lit while its rank's portal is open
           letter = !!l.grade;
-          const q = letter && ps.find((o) => o.grade === l.grade);
+          const q = letter && ps.find((o) => o.rank === l.grade);
           sealed = letter && !(q && q.open);
         }
       }

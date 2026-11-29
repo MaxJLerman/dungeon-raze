@@ -224,7 +224,7 @@ const info = (p) =>
 const walkE = (p, ds) =>
   p.evaluate((ds) => {
     const { G } = DF,
-      q = G.world.portals.find((o) => o.grade === "E"),
+      q = G.world.portals.find((o) => o.gate === "cave"),
       way = ds.map((d) => DF.portalFront(q, d)),
       w0 = G.world;
     clearInterval(window.__steer);

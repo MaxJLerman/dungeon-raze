@@ -459,7 +459,7 @@ export default [
       DF.show("play");
       const joined = !!DF.net() && G.zone === "hub";
       // the host's page steps into E's gate
-      const q = G.world.portals.find((o) => o.grade === "E"),
+      const q = G.world.portals.find((o) => o.gate === "cave"),
         o = DF.portalFront(q, -0.75),
         p = G.player;
       p.x = o.x;
@@ -497,7 +497,7 @@ export default [
         hall = { x: m.x, z: m.z, away: m.away };
       // the host's page steps into E's gate; at the first step in the new
       // world the other player has had no snapshot of it yet
-      const q = G.world.portals.find((o) => o.grade === "E"),
+      const q = G.world.portals.find((o) => o.gate === "cave"),
         o = DF.portalFront(q, -0.75),
         p = G.player;
       p.x = o.x;
@@ -540,7 +540,7 @@ export default [
         co = window.__co;
       G.manual = true;
       const bad = {
-        grade: (j) => (j.grade = "D"),
+        gate: (j) => (j.gate = "sewer"),
         seedString: (j) => (j.seed = "99"),
         seedNull: (j) => (j.seed = null),
         sum: (j) => (j.sum = 123),
@@ -609,7 +609,7 @@ export default [
       G.manual = true;
       co.solo({ ping: 0 });
       const was = !!DF.net();
-      DF.enterCave("E", 7);
+      DF.enterCave("cave", 7);
       DF.sim(1 / 60);
       const ended = DF.net() === null && DF.CC.link === null;
       // the cave's own enemies hunt again
@@ -702,7 +702,7 @@ export default [
       });
       DF.show("play");
       const joined = !!DF.net() && G.zone === "hub";
-      const q = G.world.portals.find((o) => o.grade === "E"),
+      const q = G.world.portals.find((o) => o.gate === "cave"),
         o = DF.portalFront(q, -0.75),
         p = G.player;
       p.x = o.x;
@@ -1699,13 +1699,13 @@ export default [
         puppetDead: pw.dead,
         bossDead: G.bossDead,
         gate: !!G.gate,
-        cleared: DF.gradeCleared("E"),
+        cleared: DF.gateCleared("cave"),
       };
       // the save as it was
       DF.resetCleared();
       return {
         pass:
-          awake && ringOk && notGuessed && roar && res.hostDead && res.killedBy === 1 && res.puppetDead && res.bossDead && res.gate && res.cleared === true && DF.gradeCleared("E") === false,
+          awake && ringOk && notGuessed && roar && res.hostDead && res.killedBy === 1 && res.puppetDead && res.bossDead && res.gate && res.cleared === true && DF.gateCleared("cave") === false,
         ...res,
       };
     },
@@ -1748,8 +1748,8 @@ export default [
         pass:
           res.played === base &&
           res.bossDead &&
-          JSON.stringify(res.cleared) === JSON.stringify({ [base]: ["E"] }) &&
-          JSON.stringify(res.saved) === JSON.stringify({ [base]: ["E"] }),
+          JSON.stringify(res.cleared) === JSON.stringify({ [base]: ["cave"] }) &&
+          JSON.stringify(res.saved) === JSON.stringify({ [base]: ["cave"] }),
         ...res,
       };
     },

@@ -51,8 +51,8 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
     is true (never on the host, which has no player; on a page, when it
     leads and has no trip asked for: `coopLeads() && !CC.trip`) and the
     state is `"play"` (a paused leader in a gate is asked on Resume), and
-    otherwise calls `NET.onPortal(grade)` at once, as it did before gates
-    asked. `gateAnswer(true)` calls `NET.onPortal(grade)` in place of
+    otherwise calls `NET.onPortal(gate)` (the portal's gate id) at once, as
+    it did before gates asked. `gateAnswer(true)` calls `NET.onPortal(gate)` in place of
     `startTrans` (a no-op on the host; the client's `coopPortal`).
   - `projUpdate` passes over a shot with `own === "m"` (the other player's,
     drawn only).
@@ -67,11 +67,11 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
     `NET.live` (the dungeon does not pause).
   - `kill` pays the kill bonus (`scoreKill`) only with `NET` null (on a
     page the host's `kill` event pays it, below), and
-    calls `NET.onKill(e)`. `bossFell` records no cleared grade on
+    calls `NET.onKill(e)`. `bossFell` records no cleared gate on
     the host (`NET.host`), and on a client (`NET.client`) records it under
     `G.player.clsId`, the class that played, in place of `OPT.cls`; with
     `NET` set it skips the line "A new gate has opened in the base.", since
-    the co-op hall keeps D sealed. `kill(e, quiet)` and `bossFell(e, quiet)` take a second argument only
+    the co-op hall keeps every rank above E sealed. `kill(e, quiet)` and `bossFell(e, quiet)` take a second argument only
     the client passes: the same state with no sound, sparks, slow motion or
     message. `openGate()` (the gate over the boss's chamber) is shared by
     `bossFell`, a world built after the boss's death and a client's
@@ -131,7 +131,7 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
     false in the dev menu's own co-op run (`coopSolo` without `save`), so
     that run asks nothing. `toBase` during a
     co-op run (`NET.client`) calls `coopBase()` and `play()` in place of
-    `enterHub(G.grade)`. `menuGoBack()` is the one way back from a
+    `enterHub(G.gid)`. `menuGoBack()` is the one way back from a
     menu (its Back button, Esc, the pad's back button, which clicks the
     button, and the touch Back gesture in `08c_touch.js`); on the room
     screen it calls `coopLeaveRoom()` first. `openMenu("coop")` calls
@@ -190,22 +190,25 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   `tests/coop-healer.mjs` (the Stillness checks) and `tests/t36.mjs` (the
   three task 4 `online` steps).
 - **Worlds and travel** (the host, `06d`). A room's world is the hall
-  (`S.kind` `"hub"`) or a grade's cave from a seed (`"cave"`).
-  `host.start({ hub: true })` starts in the hall, as every room the page
-  hosts does; `host.start({ seed, grade })` still starts in a cave (the lag
-  dial, t27, t28 and the Node tests). Every world comes from
-  one internal `build(kind, grade, seed, from, won, two)`: `S.n` settled
-  first (below), then `enterHub(from, true)` or `newRun(seed, grade, S.n
+  (`S.kind` `"hub"`) or a gate's dungeon from a seed (`"cave"`, whatever the
+  gate). `host.start({ hub: true })` starts in the hall, as every room the
+  page hosts does; `host.start({ seed, gate = "cave" })` still starts in a
+  dungeon (the lag dial, t27, t28 and the Node tests). Every world comes from
+  one internal `build(kind, gid, seed, from, won, two)`: `S.n` settled
+  first (below), then `enterHub(from, true)` or `newRun(seed, gid, S.n
   === 2)`, the placeholder re-pointed, `number()`, and
   `S.epoch` raised by one (the first world is epoch 1). Every proxy is
   taken along: moved to where the world put its player (the cave's start,
-  or 3.5 m in front of `from`'s gate in the hall), pid 2's `COOP.BESIDE`
+  or 3.5 m in front of the portal to `from`, a gate id, in the hall), pid 2's `COOP.BESIDE`
   (1.2 m) to the right of that point (`coopSpot`, below), full health, state
   `"free"`, its `seen` cleared, `heard` `-Infinity`, `ack` 0 and `here`
   false; then each is sent `world`. `S.n` is the players the world was
-  built for: 2 for a dungeon for two (below), else 1. The co-op hall has E open and every other
-  gate sealed whatever the save says (`genHub(true)`), so the host, which
-  has no save, and both pages build one mesh. **Each page shows its own
+  built for: 2 for a dungeon for two (below), else 1. The co-op hall's open
+  gates are those built for two (`two`) in an open rank, and the save is
+  not read there (`hubPortals(true)`, `rankOpen` and `archOpen` with
+  `coop`, `zones.md`): E's frame to the cave open, every other sealed,
+  the sewer included, whatever a page's save has cleared. So the host,
+  which has no save, and both pages build one mesh. **Each page shows its own
   books** on the library's shelves (`zones.md`, **The books**): they come
   from that page's store and are only in what `enterHub` uploads, never
   in `G.world.pos`, which is what `coopWorldSum` reads, so two pages with
@@ -215,9 +218,11 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   `resetRun` before the upload, so its book is there on arrival (t35).
   On the host `runsAll()` is `[]`, so it uploads the hall alone, to its
   stand-in `R.setWorld`. `NET` is set once in `start`,
-  before the first build. **Only pid 1 travels** (`travel`): to a grade in
-  `COOP.GRADES` (`["E"]`) with a finite seed from the hall, or to `"hub"`
-  from a cave (back in front of that grade's gate). Anything else is
+  before the first build. **Only pid 1 travels** (`travel`): to a gate in
+  `COOP.GATES` (the ids of the gates with `live` and `two`, derived from
+  `GATES`: `["cave"]`) with a finite seed from the hall, or to `"hub"`
+  from a dungeon (back in front of the portal to `G.gid`, the gate the
+  party was in). The sewer, live but not built for two, is refused. Anything else is
   ignored. **A proxy is not there** (`here` false) from its join or a world
   until its `at` for the current epoch arrives: its states are ignored, of
   its events only `at` is heard (the rest are dropped unacknowledged, so a
@@ -246,14 +251,14 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   makes the usual cave, and a friend who joins it mid-run gets that cave
   and changes nothing. A friend who leaves a cave for two and joins again
   gets it back, enemies as they stand. The hall is never tuned and
-  the dummy never scaled. `host.start({ seed, grade, two: true })` forces
+  the dummy never scaled. `host.start({ seed, gate, two: true })` forces
   it (tests, `coopSolo({ two })`). The count travels as `n` in `join` and
   `world`. **The big cave:** a cave for two is the big cave (`world.md`):
-  the host builds `newRun(seed, grade, S.n === 2)`, so `S.n === 2` and
-  `world.big` go together for grade E; any other grade ignores `big` (a
-  sewer started for two in a test is the sewer, with `n` 2). The page
-  decides from the description alone: `coopBuild` builds `enterCave(grade,
-  seed, d.n === 2)`. No new field travels; a world whose `n` does not match
+  the host builds `newRun(seed, gid, S.n === 2)`, so `S.n === 2` and
+  `world.big` go together for the cave (the gate with `big`); any other
+  gate ignores `big` (a sewer started for two in a test is the sewer, with
+  `n` 2). The page decides from the description alone: `coopBuild` builds
+  `enterCave(d.gate, seed, d.n === 2)`. No new field travels; a world whose `n` does not match
   what the host built gives another sum and is refused (`"cave"`, t27).
   The host copy skips the pieces' sight lines (`sees:
   !COOP_HEADLESS_HERE` in `genWorld`), so its pieces' `sees` are empty and
@@ -549,7 +554,7 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   (`["at", seq, e]`: this page is in the world of epoch `e`; a page sends it
   as soon as it has applied a join, a joiner of a cave included, and must
   send it for every `world`), `travel` (`["travel", seq, to, seed]`, `to`
-  `"hub"` or a grade in `COOP.GRADES`, `seed` ignored for `"hub"`; pid 1
+  `"hub"` or a gate id in `COOP.GATES`, `seed` ignored for `"hub"`; pid 1
   only), `hit`, `parry`, `pin`,
   `exec`, `gate`, `pshot`, `pblast`, `mend` (`["mend", seq]`: this page's Healer has landed
   a Mend; taken only from a proxy that is `live` and of class `healer`), `seized` (`["seized", seq, eid, an]`,
@@ -558,16 +563,17 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   proxy becomes that class where it stands, with the same share of health,
   one that is not online as the first online class, and the other player is told with
   the host's own `cls`). The host's events carry a world description `D =
-  { e, kind, grade, seed, sum, n, enemies, dead, bossDead, seal, t }`: the epoch,
-  `"hub"` or `"cave"`, the grade (`null` in the hall), the seed (0 in the
+  { e, kind, gate, seed, sum, n, enemies, dead, bossDead, seal, t }`: the epoch,
+  `"hub"` or `"cave"` (any gate's dungeon), the gate id (`null` in the hall), the seed (0 in the
   hall), the world's checksum, the players it was built for, the enemy
   list, dead ids, the boss's death, whether the Warden for two's seal
   stands (`reset` carries it too) and host time. `join` is `["join", { v,
   pid, started, peers, ...D }]`; `world` is `["world", { ...D, from, won
-  }]`, sent to every player on each swap (`from`, the grade whose gate the
-  party comes out of in the hall, else `null`; `won`, the host's run time
+  }]`, sent to every player on each swap (`from`, the gate id the
+  party comes back from (the host's `G.gid`), whose portal it comes out of
+  in the hall, else `null`; `won`, the host's run time
   when the exit gate caused it, else `null`). `gate` with the boss dead is a
-  swap to the hall in front of the grade's gate with `won` set; with the boss
+  swap to the hall in front of that gate's portal with `won` set; with the boss
   alive, or in the hall, it does nothing. There is no `end`: a room outlives
   every run.
   The rest: `no` (`["no", "version"]` for a hello whose
@@ -591,16 +597,17 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   only: the host's touch has found it hidden; `COOP_EV_T` index 2; Stillness above). A client checks a join's
   or a world's shape before building anything (`coopWorldOk`: an epoch `e`
   that is a whole number from 1; kind `"hub"`,
-  or `"cave"` with a grade in `COOP.GRADES` and a finite seed; a string sum;
+  or `"cave"` with a gate in `COOP.GATES` and a finite seed; a string sum;
   enemy and dead lists of the right shape with known types; for a join, pid
   1 or 2) and refuses a join it cannot read as `"bad"` (a world as
   `coopEnd("bad")`, or, before this page has entered, as a join is
   refused); it then builds the world (`coopBuild`) and refuses it
   if `coopWorldSum` (FNV-1a over the mesh positions) differs; it never reads
   its own spawn list, only the host's. All numbers are in `COOP`. `COOP_V`
-  is 6 (1 before `world`, `travel` and `at`; 2 until a world for two
+  is 7 (1 before `world`, `travel` and `at`; 2 until a world for two
   meant the big cave; 3 until the Warden for two's four phases; 4 until
-  the players' scores; 5 until the Healer). An
+  the players' scores; 5 until the Healer; 6 until gates had ids, when
+  `travel`, the world description and `from` carried a grade letter). An
   enemy's record carries its flags in byte 17: 1 aware, 4 dead, 8 and 16
   the pin, and the phase less one in 32 and 64 (bit 2 is no longer set), so
   `coopSnapDecode` gives `phase` 1 to 4. **The players' scores** (`COOP_V`
@@ -722,7 +729,7 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   harmless today, but stage 2's guardian would aim by it.
 - **The client between worlds** (`07c`). `coopBuild(d)` builds the world a
   join or a `world` describes without leaving co-op (`enterHub(d.from,
-  true)` or `enterCave(grade, seed, d.n === 2)`), returns false if its sum differs,
+  true)` or `enterCave(d.gate, seed, d.n === 2)`), returns false if its sum differs,
   makes this player the class co-op plays where the world put them, makes
   the puppets, opens the gate over a dead boss, and clears what belonged to
   the last world: `CC.seq` (the `at` is 1 again), `pend`, `ackR`, `evq`,
@@ -764,7 +771,7 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   alive (the world made a new player). A `world` with `won` a number says
   "OUT ALIVE" (big, 4 s) and "Time m:ss" (the host's clock, as the win
   screen writes it) on arrival. `coopLeads()` is true with no co-op run or
-  as pid 1. `coopPortal(grade)` (`NET.onPortal`): pid 1 asks `travel` once
+  as pid 1. `coopPortal(gid)` (`NET.onPortal`, a gate id): pid 1 asks `travel` once
   per world (`CC.trip`), the first trip with `coopBegin`'s `seed` and every
   later one with a random seed; pid 2 is told "Only the host can open a
   gate." once each time it steps in (`CC.portT`). `coopBase()` asks `travel`
@@ -787,9 +794,9 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   each player's own. Kill rewards go to the player whose event killed. The
   boss's death clears E for each in their own save, with no line about a
   new gate. Either player in the exit gate takes both back to the hall in
-  front of E's gate: there is no win screen in co-op, each sees "OUT ALIVE"
+  front of the cave's portal (E's frame): there is no win screen in co-op, each sees "OUT ALIVE"
   and the run's time, and the room stays open. **Only the host's page leads**:
-  it opens a hall gate (it alone is asked "Enter gate E?", with the hall
+  it opens a hall gate (it alone is asked "Enter The Cave (E-rank)?", with the hall
   running on under the question as under pause; Enter asks the host to
   travel, Stay out throws that player out of the arch and asks the host
   nothing; `zones.md`; the next trip is a fresh cave from a new seed) and
@@ -852,8 +859,8 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
 - **The Worker driver** (`COOP_HOST.worker(scope)`). It reads `WebSocket`,
   `setInterval` and `performance` from `scope` or the global, inside that
   function only. The page posts `{ start: { hub: true, relay, code } }` (the
-  driver passes `hub` to `start`, and still takes `{ seed, grade }` in its
-  place for a cave), then its frames, then `{ stop: true }`. It ticks the host from
+  driver passes `hub` to `start`, and still takes `{ seed, gate }` in its
+  place for a cave; a start with no `gate` is the cave), then its frames, then `{ stop: true }`. It ticks the host from
   `setInterval` at 60 a second with real elapsed time, never more than
   `COOP.TICK_MAX` (0.25 s) a call, so a stalled Worker drops time rather
   than send a backlog. Frames for pid 1 go to the page by `postMessage`
@@ -1023,7 +1030,7 @@ relay: "open" | "error" | "closed" }`; a closed relay leaves the run going
     and the Worker driver with a stand-in for the Worker's
     global (the 0.25 s cap, the pid byte, relay notices, a closed relay,
     stop, and a gate that does not stop it; a start in the hall, as the page
-    posts it, and one with a seed and a grade in a cave).
+    posts it, and one with a seed and a gate in a cave).
     `fakeClient(host, pid, cls, { at = true })` in `tests/lib/coop.mjs`
     answers every join and world with `at` at once, as a page does; with
     `at` false the test sends it with `c.arrive()`. Its event numbers start
@@ -1219,7 +1226,7 @@ relay: "open" | "error" | "closed" }`; a closed relay leaves the run going
   `hitEnemy`. If `hitEnemy` refuses the hit (a hidden, safe or falling enemy,
   or a type hook that blocks it) the forced `"wind"` stands. E has no such
   hook, so it cannot happen there today; restore the state when the hit did
-  not land before D opens to co-op.
+  not land before the sewer or any gate with such a hook opens to co-op.
 - The numbers of a dungeon for two (`COOP_TWO`) are the owner's starting
   guesses and have not been played by hand. A friend who joins a cave built
   for one makes it easier: the count is taken only when the cave is built.
@@ -1227,7 +1234,7 @@ relay: "open" | "error" | "closed" }`; a closed relay leaves the run going
   16 rooms and about 47 alone. How long such a run takes, and whether that
   is too long, has not been tried by hand.
 
-- Co-op is grade E, two players and the five online base classes (the
+- Co-op is the cave (the only gate built for two, `COOP.GATES`), two players and the five online base classes (the
   Healer is solo only for now), and assumes
   desktop Chrome or Safari. It has not been played by hand or between two
   machines. The relay is deployed on the owner's Cloudflare account, free
@@ -1238,11 +1245,11 @@ relay: "open" | "error" | "closed" }`; a closed relay leaves the run going
   draws). An enemy's last-seen memory can leak between the two players:
   `seeingMate` copies a pack-mate's sighting of the other player, and a
   target switch keeps the old target's last-seen spot.
-- D's grabs and the siren's song are not safe on a co-op host: their callers
+- The sewer's grabs and the siren's song are not safe on a co-op host: their callers
   treat `hurtPlayer`'s `"remote"` as a hit that landed and would
-  `grabPlayer` a proxy. Co-op is E only, where nothing grabs but the Warden
+  `grabPlayer` a proxy. Co-op is the cave only, where nothing grabs but the Warden
   for two, whose seize does not go through that path (a page judges it and
-  the host times the hold). Fix this before hosting D.
+  the host times the hold). Fix this before hosting the sewer or any other gate for two.
 - The Warden for two's grab is untested by hand: its numbers (`WARDEN2.seize`)
   are first guesses, and so is the throw toward the chamber's centre, which
   can carry the player through the Warden itself when it stands between
@@ -1270,8 +1277,8 @@ relay: "open" | "error" | "closed" }`; a closed relay leaves the run going
 - What a page cannot know of the score's rules: puppets carry no `born`,
   `fromFall`, `safe` or `aloft`, so on a page brood rats and fall bloaters
   would pay, and the meter would drain while nothing can be hit. Co-op has
-  only cave E, which has no `born` or `fromFall` enemies. When gate D opens
-  for two, the wire must carry those flags.
+  only the cave, which has no `born` or `fromFall` enemies. When the sewer
+  or another gate with them opens for two, the wire must carry those flags.
 - A hit the host refuses (its guess runs out) keeps its points, since a hit
   is paid when it is shown.
 - `G.run.mate` keeps a departed partner's last score, so the line on the

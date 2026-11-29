@@ -114,7 +114,7 @@ const qstep = (name, body, extra = {}) => ({
   const key = (code) => dispatchEvent(new KeyboardEvent("keydown", { code, bubbles: true, cancelable: true }));
   const txt = (e) => (e ? e.textContent.trim() : null);
   const ON = { btnBase: "pause", btnExit: "pause", btnDeadBase: "dead", btnDeadExit: "dead" }, ASKERS = Object.keys(ON);
-  const cave = () => { DF.enterCave("E", 99); G.manual = true; DF.show("play"); return G.player; };
+  const cave = () => { DF.enterCave("cave", 99); G.manual = true; DF.show("play"); return G.player; };
   const from = (id) => { if (ON[id] === "dead") { const p = G.player; p.state = "dead"; p.hp = 0; p.t = 2; } DF.show(ON[id]); };
   const ask = async (id) => { from(id); $(id).click(); await draw(); return up(); };
   const cv = $("c"), lock = { n: 0 }, was = cv.requestPointerLock;
@@ -236,8 +236,8 @@ export default [
   step("the run knows its gate", `
   fresh(); const cave = { gate: G.run.gate, coop: G.run.coop };
   DF.enterHub(); G.manual = true; const hub = { gate: G.run.gate, coop: G.run.coop };
-  DF.newRun(5, "D"); G.manual = true; const sewer = { gate: G.run.gate, coop: G.run.coop };
-  const c = { cave: cave.gate === "E" && cave.coop === false, hub: hub.gate === null && hub.coop === false, sewer: sewer.gate === "D" && sewer.coop === false };
+  DF.newRun(5, "sewer"); G.manual = true; const sewer = { gate: G.run.gate, coop: G.run.coop };
+  const c = { cave: cave.gate === "cave" && cave.coop === false, hub: hub.gate === null && hub.coop === false, sewer: sewer.gate === "sewer" && sewer.coop === false };
   return { pass: Object.values(c).every(Boolean), c, cave, hub, sewer };`),
   // ---- the record and the store (06e_records.js) ----
   step("a record holds the run", `
@@ -252,7 +252,7 @@ export default [
   DF.runsDrop(); const kills = G.run.kills, run = JSON.parse(JSON.stringify(G.run)), r = DF.runRecord();
   const keys = ["v", "mode", "at", "gate", "cls", "coop", "mate", "secs", "score", "tier", "long", "broke", "kills", "landed", "dealt", "taken", "parry", "dodge", "deaths", "boss"];
   const c = { keys: JSON.stringify(Object.keys(r).sort()) === JSON.stringify(keys.slice().sort()),
-    head: r.v === 1 && r.mode === "gate" && r.gate === "E" && r.cls === "assassin" && r.coop === false && r.mate === null && Math.abs(r.at - Date.now()) < 5000,
+    head: r.v === 1 && r.mode === "gate" && r.gate === "cave" && r.cls === "assassin" && r.coop === false && r.mate === null && Math.abs(r.at - Date.now()) < 5000,
     // the run's time floored, as the win screen writes it; the boss's rounded
     secs: r.secs === 61, score: r.score === run.score && r.score > 0, tier: r.tier === run.best, long: r.long === run.long && r.long > 0,
     counts: r.broke === 4 && r.parry === 2 && r.dodge === 3 && r.landed === run.landed && r.deaths === run.deaths,
@@ -265,13 +265,13 @@ export default [
   return { pass: Object.values(c).every(Boolean), c, r };`),
   step("a cleared run is written on each way out", `
   const out = {};
-  const ways = { gate: () => outGate(), base: () => DF.toBase(), title: () => DF.toTitle(), cave: () => DF.enterCave("E", 5) };
+  const ways = { gate: () => outGate(), base: () => DF.toBase(), title: () => DF.toTitle(), cave: () => DF.enterCave("cave", 5) };
   for (const k in ways) {
     // fresh() first: it leaves the run before, which may be cleared
     fresh(); DF.runsDrop(); const cleared = clear(), score = G.run.score;
     ways[k]();
     const all = DF.runsAll(), r = all[0] || {};
-    out[k] = { cleared, n: all.length, ok: r.gate === "E" && r.cls === "assassin" && r.coop === false && r.v === 1 && r.mode === "gate" && r.score === score && score > 0 };
+    out[k] = { cleared, n: all.length, ok: r.gate === "cave" && r.cls === "assassin" && r.coop === false && r.v === 1 && r.mode === "gate" && r.score === score && score > 0 };
   }
   G.state = "play";
   const c = Object.fromEntries(Object.entries(out).map(([k, o]) => [k, o.cleared && o.n === 1 && o.ok]));
@@ -279,7 +279,7 @@ export default [
   step("a run left with the boss alive writes nothing", `
   // the exit gate is there only over a dead boss; the death screen's two ways are Return to base and Exit
   fresh(); DF.runsDrop(); const out = {};
-  const ways = { base: () => DF.toBase(), title: () => DF.toTitle(), cave: () => DF.enterCave("E", 5),
+  const ways = { base: () => DF.toBase(), title: () => DF.toTitle(), cave: () => DF.enterCave("cave", 5),
     deadBase: () => { DF.playerDie(); G.state = "dead"; DF.toBase(); }, deadTitle: () => { DF.playerDie(); G.state = "dead"; DF.toTitle(); } };
   for (const k in ways) { fresh(); G.run.score = 500; ways[k](); out[k] = DF.runsAll().length; }
   G.state = "play";
@@ -309,8 +309,8 @@ export default [
   fresh(); DF.devGod(true); clear(); DF.devGod(false); DF.toBase(); out.godOff = DF.runsAll().length; DF.runsDrop();
   fresh(); DF.devGod(true); DF.sim(1 / 60, () => { G.player.iframe = 1; }); DF.devGod(false); clear(); DF.toBase(); out.godOnce = DF.runsAll().length; DF.runsDrop();
   // a run the dev menu started, left for a world it did not
-  DF.devBoss("E", 5); G.manual = true; clear(); DF.toBase(); out.boss = DF.runsAll().length;
-  DF.devGate("E"); G.manual = true; clear(); DF.enterCave("E", 5); out.gate = DF.runsAll().length;
+  DF.devBoss("cave", 5); G.manual = true; clear(); DF.toBase(); out.boss = DF.runsAll().length;
+  DF.devGate("cave"); G.manual = true; clear(); DF.enterCave("cave", 5); out.gate = DF.runsAll().length;
   // with the switches off a run is recorded again
   fresh(); clear(); DF.toBase(); out.after = DF.runsAll().length;
   G.state = "play";
@@ -321,7 +321,7 @@ export default [
   if (DF.DEV) { DF.devGod(true); out.god = DF.runAtStake(); DF.devGod(false); }
   clear(); out.dead = DF.runAtStake();
   DF.enterHub(); G.manual = true; out.hub = DF.runAtStake();
-  DF.newRun(5, "D"); G.manual = true; out.sewer = DF.runAtStake();
+  DF.newRun(5, "sewer"); G.manual = true; out.sewer = DF.runAtStake();
   const c = { cave: out.cave === true, god: out.god !== true, dead: out.dead === false, hub: out.hub === false, sewer: out.sewer === true };
   return { pass: Object.values(c).every(Boolean), c, out };`),
   step("the newest 50 and the bests are kept", `
@@ -445,8 +445,8 @@ export default [
   return { pass: typeof before === "string" && before.length > 0 && after === before, before: before && before.length, same: after === before };`),
   // ---- the ledger (08f_ledger.js) ----
   lstep("a cleared sewer run is recorded, and the ledger shows it", `
-  // gate D end to end: a couple of seconds in the crocodile's cavern, the kill, out by the gate
-  DF.setClass("fighter"); DF.newRun(5, "D"); G.state = "play"; G.manual = true; DF.runsDrop();
+  // the sewer end to end: a couple of seconds in the crocodile's cavern, the kill, out by the gate
+  DF.setClass("fighter"); DF.newRun(5, "sewer"); G.state = "play"; G.manual = true; DF.runsDrop();
   const p = G.player, bc = G.world.boss, croc = G.enemies.find((e) => e.def.boss), out = { type: croc && croc.type, gate: G.run.gate, stake: DF.runAtStake() };
   p.x = bc.x + bc.r * 0.5; p.z = bc.z;
   DF.sim(2, () => { p.iframe = 1; p.hp = p.maxHp; });
@@ -460,9 +460,9 @@ export default [
   out.heads = [...document.querySelectorAll("#lgGrid .lg-sec h3")].map(txt); out.lgGate = txt($("lgGate"));
   out.chips = [...document.querySelectorAll("#lgChips .lg-chip")].map(txt); out.row = txt(rows()[0] && rows()[0].querySelector(".lg-g"));
   DF.ledgerClose(); DF.runsDrop();
-  const c = { sewer: out.gate === "D" && out.stake === true && out.inBoss === true && Math.abs(out.secs - 2) <= 0.1 && out.dead && out.win,
-    rec: out.n === 1 && out.rec.gate === "D" && out.rec.cls === "fighter" && out.rec.boss === out.type && out.type === "croc" && out.rec.kill === 1 && out.rec.secs === 2,
-    ledger: out.heads.includes("Boss · Old Sluicejaw") && out.lgGate === "GATE D" && JSON.stringify(out.chips) === JSON.stringify(["ALL GATES", "GATE D"]) && out.row === "D" };
+  const c = { sewer: out.gate === "sewer" && out.stake === true && out.inBoss === true && Math.abs(out.secs - 2) <= 0.1 && out.dead && out.win,
+    rec: out.n === 1 && out.rec.gate === "sewer" && out.rec.cls === "fighter" && out.rec.boss === out.type && out.type === "croc" && out.rec.kill === 1 && out.rec.secs === 2,
+    ledger: out.heads.includes("Boss · Old Sluicejaw") && out.lgGate === "GATE sewer" && JSON.stringify(out.chips) === JSON.stringify(["ALL GATES", "GATE sewer"]) && out.row === "sewer" };
   return { pass: Object.values(c).every(Boolean), c, out };`),
   lstep("the ledger lists the runs, newest first", `
   const A = at(20, 9, 5), B = at(28, 14, 32);
@@ -692,7 +692,7 @@ export default [
   const c = { shown, play: G.state === "play" && !up() && document.querySelectorAll(".scr.show").length === 0 && $("hud").classList.contains("show") };
   // core opens it by its state, and the frame loop shows it
   G.state = "ledger"; await draw(); c.core = up() && rows().length === 10 && LG.pin === null && !$("hud").classList.contains("show");
-  DF.enterCave("E", 5); G.manual = true; await draw(); c.cave = G.state === "play" && !up() && G.zone === "cave";
+  DF.enterCave("cave", 5); G.manual = true; await draw(); c.cave = G.state === "play" && !up() && G.zone === "cave";
   DF.enterHub(); G.manual = true; await draw();
   return { pass: Object.values(c).every(Boolean), c };`),
   // the shots: a full ledger, then one compared with a pinned run
@@ -858,7 +858,7 @@ export default [
   DF.enterHub(); G.manual = true; await draw();
   const c = { shown, hall: G.state === "play" && !up() && G.zone === "hub" && document.querySelectorAll(".scr.show").length === 0 && $("hud").classList.contains("show") };
   // asked on the death screen, under another cave
-  cave(); c.shown2 = await ask("btnDeadExit"); DF.enterCave("E", 5); G.manual = true; await draw();
+  cave(); c.shown2 = await ask("btnDeadExit"); DF.enterCave("cave", 5); G.manual = true; await draw();
   c.cave = G.state === "play" && !up() && G.zone === "cave" && G.player.state !== "dead" && document.querySelectorAll(".scr.show").length === 0;
   // nothing is left to answer
   await ready(); DF.abandonAnswer(true); c.calm = G.state === "play" && G.zone === "cave" && !up();

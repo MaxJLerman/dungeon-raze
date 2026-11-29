@@ -358,7 +358,7 @@ export default [
   const c = {};
   DF.enterHub();
   const hall = G.enemies.length;
-  DF.enterCave("E", 99); DF.show("play"); G.kills = 3; DF.show("pause");
+  DF.enterCave("cave", 99); DF.show("play"); G.kills = 3; DF.show("pause");
   await frames();
   c.both = shown(id("btnBase")) && shown(id("btnExit"));
   c.order = id("btnBase").nextElementSibling === id("btnExit");
@@ -372,7 +372,7 @@ export default [
 
   step("exit from death", `
   const c = {};
-  DF.enterCave("E", 99); G.player.state = "dead"; G.player.hp = 0; G.player.t = 2; DF.show("play"); DF.sim(0.1); DF.show("dead");
+  DF.enterCave("cave", 99); G.player.state = "dead"; G.player.hp = 0; G.player.t = 2; DF.show("play"); DF.sim(0.1); DF.show("dead");
   await frames();
   c.btn = shown(id("btnDeadExit")) && txt("btnDeadExit") === "Exit to main menu";
   c.last = $("#scr-dead .row").lastElementChild === id("btnDeadExit");
@@ -386,7 +386,7 @@ export default [
 
   step("exit from the win screen", `
   const c = {};
-  DF.enterCave("E", 99); DF.show("win");
+  DF.enterCave("cave", 99); DF.show("win");
   await frames();
   c.btn = shown(id("btnWinExit")) && txt("btnWinExit") === "Exit to main menu";
   c.last = $("#scr-win .row").lastElementChild === id("btnWinExit");
@@ -400,7 +400,7 @@ export default [
   // Review Focus 3
   step("the class picked after an exit is the one played", `
   const c = {};
-  DF.enterCave("E", 99); DF.show("play"); DF.show("pause");
+  DF.enterCave("cave", 99); DF.show("play"); DF.show("pause");
   id("btnExit").click();
   c.asked = await abandon();
   const to = other();
@@ -420,7 +420,7 @@ export default [
   G.manual = true;
   try {
     DF.enterHub(); DF.show("play");
-    G.trans = { t: 0, grade: "E", swapped: false };
+    G.trans = { t: 0, gate: "cave", swapped: false };
     DF.sim(0.05);
     c.fading = !!G.trans && G.zone === "hub";
     DF.toTitle();

@@ -1,4 +1,4 @@
-# The sewer (grade D)
+# The sewer (an E gate, `sewer`)
 
 The water layer (`waterAt`, `bodyAt`) and the builders shared with the cave are
 in `world.md`.
@@ -158,9 +158,9 @@ in `world.md`.
 ## Tests
 
 - Run `tests/t22.mjs` after any change to the sewer, water, `fieldFns`,
-  `meshSink`, the world shader, `visiblePieces`, cleared grades or portal
-  opening: `SCRIPT=$PWD/tests/t22.mjs node test.mjs smoke`. It starts a run
-  with `DF.newRun(seed, "D")`, which does not read `LIVE_GRADES`.
+  `meshSink`, the world shader, `visiblePieces`, `GATES`, cleared gates or
+  portal opening: `SCRIPT=$PWD/tests/t22.mjs node test.mjs smoke`. It starts
+  a run with `DF.newRun(seed, "sewer")`, which reads no clears.
   It checks that `genWorld` is unchanged (hashes of caves 1, 7 and 99), that
   `genSewer` is unchanged (hashes of the mesh, materials, `Wt`, spawns, pieces
   and dressing for seeds 1, 5 and 9; update them only for a change meant to
@@ -196,12 +196,17 @@ in `world.md`.
   checks six seeds.
 - Sewer decoration (brick heaps, plinths, ribs, pipes) blocks nothing, so a
   body can stand inside a heap.
-- D is open on the published page to anyone who has killed E's boss, and
-  none of it has been played by hand. It fights the D enemies everywhere
+- The sewer is an E gate (`gateDef("sewer").rank` is `"E"`), always open,
+  with none of its numbers changed by the move from D. Its arch is not in
+  the hall yet: the hall's six frames each lead to their rank's first open
+  gate, and E's is the cave's, so on the published page the sewer is
+  reached only from the dev menu until the rank rooms give it an arch
+  (`zones.md`). None of it has been played by hand. It fights the D enemies everywhere
   (rat, drowned and brood mother in brood rooms and tunnels, siren or eels
   with rats and bloaters in pool rooms, bloaters in gutters, grabbers at
   grates) and Old Sluicejaw in the cavern, which leaps into its wall
   tunnels and throws plates at each mark until a parried plate knocks it
-  down, and below half health its ceiling falls in on the ring. Grades
-  still carry no difficulty or rewards, so clearing D gives nothing but
-  the record that it was cleared.
+  down, and below half health its ceiling falls in on the ring. Ranks
+  still carry no difficulty or rewards, so clearing the sewer gives
+  nothing but the record that it was cleared (and, as for the cave, it
+  counts as E cleared toward D, once D has a live gate).

@@ -24,11 +24,16 @@ ledger**); the phone layout of the HUD is in `touch.md`.
 - **What a run counts**, for its record (stage 2 of the design). All are
   per run: `runFresh` starts them, so `resetRun` clears them, and a death
   keeps them.
-  - `gate`: the grade, and `coop`: `!!NET`. `runFresh` has `null` and
-    `false`; `newRun` sets both just after `resetRun`, so the hall's run
-    has `null` and a cave's its grade, the sewer's `"D"`. A new world's
-    `G.run` is therefore a `runFresh()` but for these two (t33). On the
-    host `newRun` sets them too, which is harmless.
+  - `gate`: the gate's id, `rank`: its rank, and `coop`: `!!NET`.
+    `runFresh` has `null`, `null` and `false`; `newRun` sets all three just
+    after `resetRun`, so the hall's run has `null` and a dungeon's its gate
+    id (`"cave"`, the sewer's `"sewer"`) and `"E"`. A new world's `G.run`
+    is therefore a `runFresh()` but for these three (t33). On the host
+    `newRun` sets them too, which is harmless. A record (`runRecord`)
+    carries `gate` but not yet `rank`, and the library's shelves are still
+    keyed by rank letter, so a record of a run played now (gate `"cave"`
+    or `"sewer"`) gets no book until records, the ledger and the library
+    learn gate ids; the ledger shows the id as it is (`GATE cave`).
   - `kills`: `{ type: n }`, counted in `scoreKill` before any of its
     returns but the host's and the dummy's, so every kill but the
     dummy's, paying or not, a `foe` or `dot` kill included. Each enemy is
@@ -713,8 +718,8 @@ Interact at it calls `ledgerOpen()` (`zones.md`, **The lectern**).
 - In co-op puppets carry no `born`, `fromFall`, `safe` or `aloft`, so on a
   page the rules that read them cannot apply fully (no pay for brood rats
   and fall bloaters; the meter not draining while nothing can be hit).
-  Cave E, the only co-op cave, has no `born` or `fromFall` enemies. When
-  gate D opens for two, the wire must carry those flags (`coop.md`).
+  The cave, the only co-op gate, has no `born` or `fromFall` enemies. When
+  the sewer or another gate with them opens for two, the wire must carry those flags (`coop.md`).
 - At 0.1 s into a tier up the enlarged multiplier reaches the hit count
   beside it for a moment.
 - Every number in `SCORE` is a guess, and so are the tier lengths.

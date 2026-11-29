@@ -418,9 +418,9 @@ const COOP_NOW = {
 };
 
 // A world this page can build, as join and world describe it: an epoch
-// that is a whole number from 1, the hall or a cave of a grade co-op plays
-// from a finite seed, and every list of its shape. Checked before anything
-// is built, so a bad one leaves nothing half made.
+// that is a whole number from 1, the hall or the dungeon of a gate co-op
+// plays (COOP.GATES) from a finite seed, and every list of its shape.
+// Checked before anything is built, so a bad one leaves nothing half made.
 function coopWorldOk(d) {
   const id = (v) => Number.isInteger(v) && v >= 0,
     enemy = (q) =>
@@ -429,7 +429,7 @@ function coopWorldOk(d) {
   return (
     Number.isInteger(d.e) &&
     d.e > 0 &&
-    (d.kind === "hub" || (d.kind === "cave" && COOP.GRADES.includes(d.grade) && coopNum(d.seed))) &&
+    (d.kind === "hub" || (d.kind === "cave" && COOP.GATES.includes(d.gate) && coopNum(d.seed))) &&
     typeof d.sum === "string" &&
     Array.isArray(d.enemies) &&
     d.enemies.every(enemy) &&
@@ -479,23 +479,23 @@ function coopJoin(j) {
   for (const q of Array.isArray(j.peers) ? j.peers : [])
     if (Array.isArray(q) && coopNum(q[0]) && typeof q[1] === "string") coopPeer(q[0], q[1]);
 }
-// Builds the world d describes, as a join or a world event carries it,
-// without leaving co-op: the co-op hall (in front of d.from's gate when it
-// came from one) or the grade's cave from its seed, the big cave when it was
-// built for two (d.n 2, as the host's build decides). False, with nothing
-// more done, when its checksum is not the host's. Otherwise this player is
-// made the class co-op plays (where the world put them), the host's enemies
+// Builds the world d describes, as a join or a world event carries it, without
+// leaving co-op: the co-op hall (in front of the portal to d.from, a gate id,
+// when it came from one) or gate d.gate's dungeon from its seed, the big cave
+// when it was built for two (d.n 2, as the host's build decides). False, with
+// nothing more done, when its checksum is not the host's. Otherwise this player
+// is made the class co-op plays (where the world put them), the host's enemies
 // become the puppets, the gate over a dead boss opens, and everything that
-// belonged to the last world goes: event numbers, guesses, queued events,
-// an execution under way, a gate or trip asked for, the other player's
-// snapshots. The friend (pid 2) arrives COOP.BESIDE to the right of the
-// world's arrival point (coopSpot), the host's page on it. The other player
-// is not drawn where it stood in the last world: it waits, away, where it
-// arrives until a snapshot of this world moves it. Then the host is told
-// this page is there (at), and of its class.
+// belonged to the last world goes: event numbers, guesses, queued events, an
+// execution under way, a gate or trip asked for, the other player's snapshots.
+// The friend (pid 2) arrives COOP.BESIDE to the right of the world's arrival
+// point (coopSpot), the host's page on it. The other player is not drawn where
+// it stood in the last world: it waits, away, where it arrives until a snapshot
+// of this world moves it. Then the host is told this page is there (at), and of
+// its class.
 function coopBuild(d) {
   if (d.kind === "hub") enterHub(typeof d.from === "string" ? d.from : null, true);
-  else enterCave(d.grade, d.seed, d.n === 2);
+  else enterCave(d.gate, d.seed, d.n === 2);
   CC.world = G.world;
   if (coopWorldSum(G.world) !== d.sum) return false;
   // a hidden class plays as the first base class, as on the host; the save
@@ -1515,13 +1515,13 @@ function coopLeads() {
 // The host's page asks the host to travel there, once per world: the first
 // trip with coopBegin's seed, any later one with a random seed. The friend
 // cannot open a gate and is told so, once each time it steps in.
-function coopPortal(grade) {
+function coopPortal(gid) {
   if (coopLeads()) {
     if (CC.trip) return;
     CC.trip = true;
     const seed = CC.seed !== null ? CC.seed : (Math.random() * 1e9) | 0 || 7;
     CC.seed = null;
-    coopAsk("travel", grade, seed);
+    coopAsk("travel", gid, seed);
     return;
   }
   if (!(G.t - CC.portT < 0.1)) say("Only the host can open a gate.", "", 2.5);

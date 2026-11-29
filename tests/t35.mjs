@@ -144,7 +144,7 @@ export default [
     spawn: w.spawn.x === 0 && w.spawn.z === -10 && w.spawnYaw === 0,
     dummy: w.dummySpot.x === -5 && w.dummySpot.z === -1 && w.dummySpot.yaw === Math.PI,
     plaques: JSON.stringify(w.plaques) === JSON.stringify([["enforcer", -11], ["sapper", -7], ["riftwalker", -3]].map(([id, z]) => ({ id, cls: id, x: 14.85, z, yaw: -Math.PI / 2 }))),
-    portals: P.length === 6 && P.every((q, i) => q.x === 11.5 - i * 4.6 && q.z === 16 && q.yaw === Math.PI && q.grade === "EDCBAS"[i] && q.open === (i === 0)),
+    portals: P.length === 6 && P.every((q, i) => q.x === 11.5 - i * 4.6 && q.z === 16 && q.yaw === Math.PI && q.rank === "EDCBAS"[i] && q.open === (i === 0)),
   };
   return { pass: Object.values(c).every(Boolean), c };`),
   step("the corridor is two seconds' walk", `
@@ -207,8 +207,10 @@ export default [
   const tris = (w) => { const m = new Map(), v = w.pos; for (let i = 0; i < v.length; i += 9) { const k = Array.from(v.subarray(i, i + 9), (n) => n.toFixed(3)).join(","); m.set(k, (m.get(k) || 0) + 1); } return m; };
   const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
   const solo = DF.genHub(), co = DF.genHub(true), co2 = DF.genHub(true);
-  // with E cleared the solo hall's D is open: only D's frame may differ
-  DF.clearGrade("E", "fighter"); const open = DF.genHub(); DF.resetCleared();
+  // with a D gate built and E cleared the solo hall's D is open: only D's
+  // frame may differ
+  const grove = DF.gateDef("grove"); grove.live = true;
+  DF.clearGate("cave", "fighter"); const open = DF.genHub(); DF.resetCleared(); grove.live = false;
   const A = tris(open), B = tris(co), odd = [];
   for (const [k, n] of A) if ((B.get(k) || 0) !== n) odd.push(k);
   for (const [k, n] of B) if ((A.get(k) || 0) !== n) odd.push(k);
@@ -244,17 +246,18 @@ export default [
   const seen = {};
   for (const yaw of [Math.PI / 2, -Math.PI / 2, Math.PI]) { look(0, -31, yaw); for (const t of letters) { const d = label(t); if (d) seen[t] = d.classList.contains("sealed"); } }
   c.sealed = letters.every((t) => seen[t] === (t !== "E"));
-  // a cleared E opens D, and D's letter with it
-  DF.clearGrade("E", "fighter"); DF.enterHub(); G.manual = true; look(0, -31, -Math.PI / 2); const dl = label("D");
+  // a cleared E opens D once D has a gate built, and D's letter with it
+  const grove = DF.gateDef("grove"); grove.live = true;
+  DF.clearGate("cave", "fighter"); DF.enterHub(); G.manual = true; look(0, -31, -Math.PI / 2); const dl = label("D");
   c.dOpen = !!dl && !dl.classList.contains("sealed");
-  DF.resetCleared();
+  grove.live = false; DF.resetCleared();
   // only the hall has losHigh: a world with labels and without it is read
   // with its own los, and nothing throws
   const lh = G.world.losHigh; let noHigh = null;
   try { delete G.world.losHigh; look(0, -31, -Math.PI / 2); noHigh = shown(); } catch (e) { noHigh = "threw " + e.message; } finally { G.world.losHigh = lh; }
   c.noHigh = Array.isArray(noHigh) && noHigh.length > 0;
   // a cave has none
-  DF.enterCave("E", 99); G.manual = true; const p = G.player; let cave = [];
+  DF.enterCave("cave", 99); G.manual = true; const p = G.player; let cave = [];
   for (const yaw of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) { look(p.x, p.z, yaw); cave = cave.concat(shown()); }
   c.cave = G.world.labels === undefined && !cave.some((t) => t === "Library" || letters.includes(t));
   DF.enterHub(); G.manual = true; look(0, -10, 0);
@@ -285,7 +288,8 @@ export default [
   DF.enterHub();
   return { pass: bad.length === 0 && jamb <= JAMB_MAX, bad: bad.slice(0, 12), n: bad.length, jamb };`),
   step("the library's lights leave the gates theirs", `
-  ${look} DF.resetCleared(); DF.clearGrade("E", "fighter"); DF.setClass("fighter"); DF.enterHub(); G.manual = true;
+  ${look} DF.resetCleared(); const grove = DF.gateDef("grove"); grove.live = true;
+  DF.clearGate("cave", "fighter"); DF.setClass("fighter"); DF.enterHub(); G.manual = true; grove.live = false;
   const w = G.world, got = [], was = DF.R.setLights;
   DF.R.setLights = (L) => { got.push(L.slice()); return was(L); };
   try {
@@ -443,7 +447,7 @@ export default [
   await frame(); const t1 = DF.R.stats.tris, per = DF.hubBooks([rec("E", "mage", T0)]).pos.length / 9;
   DF.runsDrop(); DF.enterHub(); G.manual = true;
   return { pass: per > 0 && t1 - t0 === per, t0, t1, per };`, true),
-  bstep("a run just cleared is on its shelf on arrival", `
+  bstep("a run just cleared is in the store and the upload on arrival", `
   // what the hall uploads: the last call of R.setWorld
   const was = DF.R.setWorld, up = [];
   DF.R.setWorld = (...a) => { up.push(a); return was(...a); };
@@ -452,14 +456,14 @@ export default [
   // every record in the store, and the frame draws them all
   const arrived = async (cls) => { const last = up[up.length - 1], w = G.world, all = DF.runsAll(), b = DF.hubBooks(all), sp = books(b).map(spot);
     await frame();
-    return { hub: G.zone === "hub", n: all.length, cls: all[0] && all[0].cls === cls, coop: all[0] && all[0].coop, books: b.n, gate: sp.length === 1 && sp[0].grade === "E" && sp[0].y === 1.75,
+    return { hub: G.zone === "hub", n: all.length, cls: all[0] && all[0].cls === cls, coop: all[0] && all[0].coop, books: b.n, gate: all[0] && all[0].gate === "cave" && sp.length === 0,
       up: !!last && last[0].length === w.pos.length + b.pos.length && same(last[0].subarray(0, w.pos.length), w.pos) && same(last[0].subarray(w.pos.length), b.pos) &&
         last[1].length === w.col.length + b.col.length && same(last[1].subarray(w.col.length), b.col),
       drawn: DF.R.stats.tris === (w.pos.length + b.pos.length) / 9 };
   };
   try {
     // alone: cave E, the Warden killed, back by the pause screen's Return to base, which asks nothing over a dead boss
-    DF.runsDrop(); DF.setClass("mage"); DF.enterCave("E", 99); G.manual = true; G.state = "play";
+    DF.runsDrop(); DF.setClass("mage"); DF.enterCave("cave", 99); G.manual = true; G.state = "play";
     DF.kill(G.enemies.find((e) => e.def.boss));
     DF.show("pause"); document.getElementById("btnBase").click();
     out.solo = await arrived("mage");
@@ -470,7 +474,7 @@ export default [
       DF.runsDrop(); DF.setClass("fighter");
       const r = DF.coopSolo({ hub: true, seed: 99, ping: 50, mate: "idle", save: true }), h = r.host;
       DF.show("play"); G.manual = true;
-      const q = G.world.portals.find((o) => o.grade === "E"), p = G.player, f = DF.portalFront(q, 2.5), o = DF.portalFront(q, -0.75), fwd = DF.BIND.fwd;
+      const q = G.world.portals.find((o) => o.gate === "cave"), p = G.player, f = DF.portalFront(q, 2.5), o = DF.portalFront(q, -0.75), fwd = DF.BIND.fwd;
       p.x = f.x; p.z = f.z; p.state = "free"; p.yaw = cam.yaw = q.yaw + Math.PI; cam.px = f.x; cam.pz = f.z;
       DF.keys[fwd] = true;
       r.step(4, () => { if (G.ask) DF.gateAnswer(true); if (G.trans || G.zone !== "hub" || Math.hypot(G.player.x - o.x, G.player.z - o.z) < 0.8) DF.keys[fwd] = false; if (G.zone === "cave" && !G.trans) return false; });
@@ -489,9 +493,10 @@ export default [
     } else out.two = { skipped: "a release build has no fake link" };
   } finally { DF.R.setWorld = was; }
   DF.runsDrop(); DF.resetCleared();
-  for (const id in cleared) for (const g of cleared[id]) DF.clearGrade(g, id);
+  for (const id in cleared) for (const g of cleared[id]) DF.clearGate(g, id);
   DF.setClass("fighter"); DF.enterHub(); DF.show("play"); G.manual = true;
-  const ok = (o) => o.hub && o.n === 1 && o.cls && o.books === 1 && o.gate && o.up && o.drawn;
+  // a run's record holds its gate id, which no shelf has yet: it gets no book
+  const ok = (o) => o.hub && o.n === 1 && o.cls && o.books === 0 && o.gate && o.up && o.drawn;
   const c = { solo: ok(out.solo) && !out.solo.asked && out.solo.coop === false, two: !!out.two.skipped || (out.went && out.dead && ok(out.two) && out.two.coop === true), store: DF.runsAll().length === 0 };
   return { pass: Object.values(c).every(Boolean), c, out };`, true),
   // shots: E with 23 and D with 6 from the room's middle facing the left
@@ -541,7 +546,7 @@ export default [
   await ready(); $("btnLedgerBack").click(); await frame();
   c.back = G.state === "play" && !up() && G.zone === "hub" && Math.hypot(p.x - x0, p.z - z0) < 1e-6 && Math.hypot(p.x, p.z + 31) < 0.05 && $("hud").classList.contains("show");
   DF.ledgerOpen(); c.direct = G.state === "ledger"; await frame(); c.direct = c.direct && up(); await ready(); $("btnLedgerBack").click(); await frame();
-  DF.enterCave("E", 99); G.manual = true; const cp = G.player; cam.yaw = cp.yaw; c.cave = DF.lecternAt() === null;
+  DF.enterCave("cave", 99); G.manual = true; const cp = G.player; cam.yaw = cp.yaw; c.cave = DF.lecternAt() === null;
   DF.runsDrop(); DF.enterHub(); G.manual = true;
   return { pass: Object.values(c).every(Boolean), c, pr: pr() };`),
   lstep("the plaques still read as plaques", `
@@ -667,7 +672,7 @@ export default [
     const r = DF.coopSolo({ hub: true, pid: 2, ping: 50 });
     stand(0, -31, Math.PI); r.step(0.2);
     press(r.step); await frame(); c.open = G.state === "ledger" && up();
-    r.mateAsk("travel", "E", 99);
+    r.mateAsk("travel", "cave", 99);
     r.step(4, () => (G.zone === "cave" && !G.trans ? false : undefined));
     // the world swap itself has closed it, before any frame
     c.swap = G.zone === "cave" && !G.trans && G.state === "play" && !up() && document.querySelectorAll(".scr.show").length === 0 && $("hud").classList.contains("show") && !!DF.net();

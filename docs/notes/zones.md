@@ -2,24 +2,43 @@
 
 ## Zones (`06_game.js`, `03b_hub.js`)
 
+- **Gates.** `GATES` (in `03b_hub.js`) lists every gate, `{ id, rank, name,
+  live, two, big }`, in rank order and arch order within a rank, four a
+  rank: 24, of which only `cave` and `sewer` (both E) are `live` and only
+  `cave` is `two` (built for two) and `big`. `id` is the key in saves,
+  records and the wire; `rank` is one of `GRADE_IDS`; `name` is what the
+  gate's question and the dev menu show. `gateDef(id)` is the entry or
+  `null` (an own-property lookup: `"__proto__"` is null), `rankGates(rank)`
+  a rank's four in arch order. The entries are plain objects: a test may
+  set one `live` and must put it back. `GRADE_IDS` and `GRADES` stay, as
+  the ranks and their colours (`GRADES[r].name` is "E-rank gate", the
+  frame's label).
 - `G.zone` is `"hub"` for the hall or `"cave"`, and stays `"cave"` for every
-  grade's run, the sewer included. `G.grade` says which. `G.world` holds
-  whichever world is active, and nothing else is kept loaded.
-- `enterHub(fromGrade, coop = false)` builds the hall and puts the player at
-  the start, or in front of that grade's portal looking toward the middle of
-  the hall. It uploads the hall's mesh after `resetRun`, with a book for
+  gate's run, the sewer included. `G.gid` says which gate (an id of
+  `GATES`) and `G.grade` its rank; both are the gate last entered, set by
+  `newRun` and not cleared in the hall or by `resetRun` (`toBase` and the
+  co-op host read `G.gid` there). `G.gate` is something else: the exit gate
+  over a dead boss. `G.world` holds whichever world is active, and nothing
+  else is kept loaded.
+- `enterHub(fromGate, coop = false)` builds the hall and puts the player at
+  the start, or in front of the portal whose `gate` is `fromGate`, looking
+  toward the middle of the hall. It uploads the hall's mesh after `resetRun`, with a book for
   every record appended (**The books**, below). With `coop` true it builds
   the co-op hall (`genHub(true)`) and
-  does not end co-op: that is a co-op world swap (`coop.md`). `enterCave(gradeId, seed, big = false)` calls
-  `newRun(seed, gradeId, big)`; `seed` defaults to a random one.
-  `newRun(seed, grade = "E", big = false)` records `G.grade`, sets
-  the air from `ENV_GRADE[grade]` (the cave's when the grade has none), builds
-  the world with `WORLD_GEN[grade]` (`genWorld` when the grade has none), and
-  hands it `big` only when `grade` is `"E"`, so `big` builds the big cave
-  (`world.md`) and any other grade ignores it; it turns
-  the audio echo on for a world with `sewer: true` and starts the run,
-  setting `G.run.gate` and `G.run.coop` after `resetRun` (`score.md`). It is
-  what the cave and sewer tests call.
+  does not end co-op: that is a co-op world swap (`coop.md`). `enterCave(gid, seed, big = false)` calls
+  `newRun(seed, gid, big)` and says the gate's name and rank as the banner
+  ("THE CAVE · E-RANK"); `seed` defaults to a random one.
+  `newRun(seed, gid = "cave", big = false)` throws `unknown gate` for an id
+  with no `gateDef`, records `G.gid` and `G.grade` (the rank), sets the air
+  from `GATE_ENV[gid]` (the cave's when the gate has none), builds the world
+  with `GATE_GEN[gid]` (`genWorld` when the gate has none: a gate not built
+  yet gets the cave, as the dev menu shows), and hands it `big` only for a
+  gate with `big`, so `big` builds the big cave (`world.md`) and any other
+  gate ignores it; it turns the audio echo on for a world with `sewer: true`
+  and starts the run, setting `G.run.gate` (the gate id), `G.run.rank` and
+  `G.run.coop` after `resetRun` (`score.md`). It is what the cave and sewer
+  tests call, with `"cave"` or `"sewer"`. `GATE_GEN` and `GATE_ENV` live in
+  `06_game.js`, not beside `GATES`, because `ENV_SEWER` is declared there.
 - `genHub()` returns every field `genWorld` returns, with empty arrays where a
   field has no meaning, plus `hub: true`, `portals`, `dummySpot`, and the
   library's `lectern`, `labels` and `losHigh` (below). Keep it
@@ -31,30 +50,35 @@
   both collide and pack triangles the same way.
 - The hall is centred on the origin with north at +Z. The player starts facing
   +Z, so E, at +X, is on their left.
-- A portal is `{ x, z, yaw, grade, open }`, listed in `hubPortals()`. The
-  position is a point on the floor in front of the frame and `yaw` faces into
-  the hall. The frame, its collision block, floor ring, glow, light, label and
+- A portal is `{ x, z, yaw, rank, gate, open }`, listed in `hubPortals()`:
+  one frame per rank, which stands for its rank and leads to `gate`, the
+  rank's first gate whose arch is open (`archOpen`), or the rank's first
+  gate when none is (then sealed). So E's frame leads to the cave, and the
+  sewer, an E gate too, has no frame of its own yet: only the dev menu and
+  tests (`newRun(seed, "sewer")`, or a frame's `gate` pointed at it, t25)
+  enter it. The position is a point on the floor in front of the frame and
+  `yaw` faces into the hall. The frame, its collision block, floor ring, glow, light, label and
   return point are all built from the entry. Its opening sits `PORTAL_IN`
   behind the position, and stepping within `PORTAL_R` of the opening of an
   open one asks before the trip (**A gate asks first**, below). The trip is
   `startTrans` (in a co-op run `NET.onPortal`, `coop.md`), which fades out, swaps the world at full black and fades
   in. The transition is advanced by `update`, which does nothing else while
   `G.trans` is set, so `DF.sim` drives it in tests. `G.trans` is `{ t,
-  swapped, grade }`, or `{ t, swapped, swap }` for a transition that makes
+  swapped, gate }` (a gate id), or `{ t, swapped, swap }` for a transition that makes
   its own world (a co-op world swap, `coopTravel`): at full black
-  `transUpdate` calls `swap()` in place of `enterCave(grade)`, and a `swap`
+  `transUpdate` calls `swap()` in place of `enterCave(gate)`, and a `swap`
   that returns false has left the world for good (co-op ended), so the fade
   stops there with `G.trans` null and `G.fade` 0. `RM` (reduced motion) is
   a `let`; `DF.setRM(on)` sets it for a test.
 - **A gate asks first.** The portal check at the end of `update` calls
-  `gateAsk(q)` for the open gate the player stands in: `G.ask` is `{ grade,
-  yaw }` and `G.state` is `"enter"`, whose screen the frame loop shows (core
+  `gateAsk(q)` for the open gate the player stands in: `G.ask` is `{ gate,
+  yaw }`, the portal's gate id and facing, and `G.state` is `"enter"`, whose screen the frame loop shows (core
   has no DOM, as with the win screen). The check does nothing while `G.ask`
   is set, and asks only while the state is `"play"`: in a co-op run
   `update` runs under a pause or a menu too, and there the question waits
   for play to come back. `gateAnswer(yes)` is the answer, and does nothing with none
   asked: it clears `G.ask`, puts an `"enter"` state back to `"play"`, and
-  then yes is the trip (`startTrans(grade)`, or `NET.onPortal(grade)` in a
+  then yes is the trip (`startTrans(gate)`, or `NET.onPortal(gate)` in a
   co-op run) and no throws the player out of the arch, `startDodge(sin yaw,
   cos yaw, 1, true)`: a free dodge of the class's full distance the way the
   gate faces, whichever way they walked in, with their facing, their lock
@@ -89,7 +113,7 @@
   (`sealDoor`) in place of the checkpoint: the seal outlives one player's
   death and not a wipe (`coop.md`).
 - `R.env` (ambient and fog) is set per zone from `ENV_HUB`, `ENV_CAVE` and, for
-  the sewer, `ENV_SEWER` (damp green-dark, thicker fog), through `ENV_GRADE`.
+  the sewer, `ENV_SEWER` (damp green-dark, thicker fog), through `GATE_ENV`.
   `setEnv` copies the preset.
 - In the hall, focus and tool charges refill on their own, the minimap is
   hidden and the run timer does not advance.
@@ -267,7 +291,8 @@
   door is in the way. The eye's sight keeps a letter from showing through
   the corridor's walls when the player has stepped into the room and the
   camera is still in the corridor. A letter takes the sealed style (grey,
-  `.pl.letter.sealed`) when its gate's portal in this world is not open,
+  `.pl.letter.sealed`) when its rank's portal in this world is not open
+  (the portal whose `rank` is the label's `grade`),
   and is cyan otherwise, drawn in the display face at 26 px over its board
   (`.pl.letter`, centred on its point, where a gate's name sits above its
   own).
@@ -280,21 +305,32 @@
 
 ## Game state and time (`06_game.js`, `09_main.js`)
 
-- **Cleared grades.** `CLEARED` maps a class id to the grades its boss kill has
-  cleared, saved as `c` in `dungeon-raze.v2`. `clearGrade(grade, cls)` records
-  one (true when new), `gradeCleared(grade)` is true if any class cleared it,
-  and `resetCleared()` empties it. A saved `c` that is not an object loads as
-  nothing cleared. `kill` records the grade when a boss dies, and says "A new
-  gate has opened in the base." when that opens the next portal (not in a
-  co-op run, whose hall keeps D sealed).
-- **Which gates are open.** `LIVE_GRADES` (in `03b_hub.js`) is the set of
-  grades whose content is finished. `portalOpen(grade)`: E is always open;
-  a higher grade is open when it is in `LIVE_GRADES` and the grade below is
-  cleared. `hubPortals()` takes `open` from it. `hubPortals(true)`, the
-  co-op hall's, ignores the save: E open, every other gate sealed, so a
-  co-op host with no save and both pages build the same mesh. It holds E and D, so D opens
-  once E's boss is dead and C to S stay sealed. A test that takes D out
-  through `DF.LIVE_GRADES` puts it back before it ends.
+- **Cleared gates.** `CLEARED` maps a class id to the gate ids its boss
+  kills have cleared, saved as `c` in `dungeon-raze.v2`. `clearGate(gid,
+  cls)` records one (true when new; false for a class not in `CLASSES` or
+  an id with no `gateDef`), `gateCleared(gid)` is true if any class cleared
+  it, `rankCleared(rank)` if any class cleared any gate of that rank, and
+  `resetCleared()` empties it. A saved `c` that is not an object loads as
+  nothing cleared. **Old saves carry over:** a save from before gates had
+  ids holds grade letters, and on load `"E"` becomes `"cave"` and `"D"`
+  `"sewer"`; anything else that is not a gate id is dropped. `kill` clears
+  the gate being run (`G.gid`, `"cave"` when there is none) when a boss
+  dies (`bossFell`), and says "A new gate has opened in the base." when
+  that takes the next rank from closed to open (not in a co-op run, whose
+  hall keeps every rank above E sealed). Today no rank above E has a live
+  gate, so the line is never said.
+- **Which gates are open.** A gate's `live` says its content is finished.
+  `rankOpen(rank, coop = false)`: E is always open; a higher rank is open
+  when it has a `live` gate and any gate of the rank below is cleared, by
+  any class (`rankCleared`). `archOpen(def, coop = false)` is
+  `rankOpen(def.rank, coop) && def.live && (!coop || def.two)`, and
+  `hubPortals()` takes `open` from it. With `coop` (the co-op hall's) the
+  save is not read: only gates built for two open, so E alone, with the
+  cave, and a co-op host with no save and both pages build the same mesh
+  whatever the pages' saves hold. Today D has no `live` gate, so D stays
+  sealed with E cleared and a Warden kill opens nothing (C to S stay
+  sealed too). A test that sets a gate `live` (t8, t22, t35 use
+  `gateDef("grove")`) puts it back before it ends.
 
 - A button style that outranks `.scr button:hover` and sets a background sets
   the text colour too, or the hover's dark text shows on it.
@@ -304,7 +340,8 @@
   of the title or pause screen and return to it; add a new one there and to
   `SCREENS`.
 - **The gate's question** is the `enter` state (`#scr-enter`): the heading
-  `#enterQ`, "Enter gate E?" with the gate's letter and no second line, and
+  `#enterQ`, "Enter The Cave (E-rank)?", the gate's name and rank (`"Enter "
+  + name + " (" + rank + "-rank)?"`), and no second line, and
   two buttons, `#btnEnter` "Enter" (with `data-padfirst`) and `#btnStay`
   "Stay out". It sits in the middle of the view (`#scr-enter` in the
   template), not at the left as the other screens do: the browser gives
@@ -423,7 +460,7 @@
   `cardsReveal()` brings the chosen card into the line clear of the
   padding. `openMenu` calls it again after `show`, because a line on a
   hidden screen cannot be measured. A taller screen keeps the grid.
-- **Return to base.** `toBase()` is `enterHub(G.grade)` then `play()`, from
+- **Return to base.** `toBase()` is `enterHub(G.gid)` then `play()`, from
   `#btnBase` (pause, hidden in the hall) and `#btnDeadBase` (death), which
   ask first through `leaveAsk("base")`, and `#btnAgain` (win), which does
   not. In a co-op run it asks the host to take the party to
@@ -441,26 +478,35 @@
 - Timings in the data tables are in seconds, so the game is frame-rate
   independent.
 
-## Recipe: open another portal
+## Recipe: add a gate
 
-1. Give the grade a generator in `WORLD_GEN` (`genWorld` for the cave,
-   `genSewer` for D) and, if its air differs, an entry in `ENV_GRADE`. A grade
-   with neither entry gets the cave. The new generator must return the same
-   shape as `genWorld` and `genHub`, including `waterAt`, `bodyAt`, `bodies`,
-   `grates`, `wallTunnels`, `shafts` and `pieces`.
-2. Add the grade to `LIVE_GRADES` in `03b_hub.js`, only when its enemies and
-   boss are finished (D went in once the crocodile was). `portalOpen` then
-   opens its frame once the grade below is cleared (a boss kill saves that,
-   see `CLEARED`). The frame, glow, trigger, label and return point all
-   follow from the `hubPortals()` entry.
-   Moving a gate is a change to that list.
-3. Give `EDEF` entries for its enemies, with `wade` where water matters, and
-   point its spawn packs at them. Until then a live grade runs on E's types
-   (D has its own types throughout, the crocodile in the cavern).
-4. Extend `tests/t8.mjs` and `tests/t22.mjs`: t8's "D opens once E is
-   cleared" step expects E and D open with E cleared and the rest sealed,
-   "frames are solid" walks into the sealed frames only, and t22 takes D out
-   of `LIVE_GRADES` and back through `DF` to check a grade that is not live.
+1. Add its entry to `GATES` in `03b_hub.js`, in its rank's arch slot (four
+   a rank; the roster's names fill them today, `live` false): `id` a short
+   lowercase word, never changed once a save or record holds it.
+2. Give it a generator in `GATE_GEN` in `06_game.js` (`genWorld` for the
+   cave, `genSewer` for the sewer) and, if its air differs, an entry in
+   `GATE_ENV`. A gate with neither gets the cave. The new generator must
+   return the same shape as `genWorld` and `genHub`, including `waterAt`,
+   `bodyAt`, `bodies`, `grates`, `wallTunnels`, `shafts` and `pieces`.
+   Set `big` only for a gate whose generator takes `big` as its second
+   argument.
+3. Set `live` only when its enemies and boss are finished (the sewer went
+   in once the crocodile was). `archOpen` then opens it once its rank is
+   open (`rankOpen`: E always, a higher rank once any gate of the rank
+   below is cleared, a boss kill saving that in `CLEARED`). Its rank's
+   frame leads to the rank's first open gate (`hubPortals`); the frame,
+   glow, trigger, label and return point all follow from that entry.
+   Set `two` only when it is built for two: then `COOP.GATES` holds it and
+   the co-op hall opens it (`coop.md`).
+4. Give `EDEF` entries for its enemies, with `wade` where water matters, and
+   point its spawn packs at them. Until then a live gate runs on the cave's
+   types (the sewer has its own types throughout, the crocodile in the
+   cavern).
+5. Extend `tests/t8.mjs` and `tests/t22.mjs`: t8's "D stays sealed with E
+   cleared" step expects which frames are open with E cleared, "frames are
+   solid" walks into the sealed frames only, and t22's table and rank steps
+   (`DF.GATES`, `rankOpen`, `archOpen`) say which gates are live. A test
+   that sets a gate `live` puts it back.
 
 ## Tests
 
@@ -476,7 +522,13 @@
   another screen); run it as the smallest phone too for the Back
   gesture (`DEVICE=iphone-se`, where its "hall HUD" step fails on `main`
   as well). Look at `shots/t8-enter.png` and `shots/iphone-se-t8-enter.png`.
-  Its "hall screens" step leaves cave E with the boss alive by the pause
+  t8 also holds the frames' gates (`cave` for E, each other rank's
+  first gate), D sealed with the cave cleared, the question's text for
+  The Cave and, with Glowcap Grove set `live` for the step, for a D gate;
+  t22 holds `GATES` (24, four a rank, which are live and built for two),
+  the rank rule, an old save's `E` and `D` read as the cave and the sewer,
+  and that `newRun` throws on an id that is not a gate.
+  Its "hall screens" step leaves the cave with the boss alive by the pause
   and death screens' Return to base, so it answers the leaving question
   with Abandon once the guard is past.
   The cave scripts use `smoke`,
@@ -496,16 +548,17 @@
   each wall of shelves 0.7 m off its face, both ways along the back, end
   to end past the braziers and the table with no stop and no push off
   the line; the solo and
-  co-op halls the same mesh but for an open D's frame; the labels (the door
+  co-op halls the same mesh but for an open D's frame (Glowcap Grove set
+  `live` for the step and put back, as D has no live gate); the labels (the door
   from the arrival point and no letter anywhere in the hall, every letter
   and never the door in the room, the door not from the corridor, the
   letters behind the corridor's walls hidden from the room's door, sealed
-  and open letters, D's opening with it, a world with labels and no
+  and open letters, D's opening with it (Glowcap Grove `live` again), a world with labels and no
   `losHigh` read with its `los`, none in a cave); the camera under the
   lintels through both doors at every pitch, always 0.3 m under the
   ceiling, with at most 11 views off the door's middle let stand closer
   than 0.3 m to a jamb; and the lights chosen at
-  the arrival point with D open (every one of the hall's) and in the room
+  the arrival point with D open (the same way; every one of the hall's) and in the room
   and the corridor (their own). Then the books: a record a book on its
   gate's set, above a board and below the next, between the uprights and
   of the sizes above; eye level first, the same arrays on two calls, a

@@ -91,7 +91,7 @@ if (mode !== "title") {
   await p.waitForTimeout(300);
   if (mode === "smoke")
     await p.evaluate(() => {
-      if (DF.enterCave) DF.enterCave("E");
+      if (DF.enterCave) DF.enterCave("cave");
     });
   const info = await p.evaluate(() => {
     const { G } = DF;

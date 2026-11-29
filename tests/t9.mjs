@@ -35,22 +35,22 @@ export default [
   },
   {
     name: "hub_fade",
-    eval: `(() => { DF.enterHub(); ${at(11.5, 14, 0)} G.trans = { t: 0.4, grade: "E", swapped: true }; G.fade = 1; return { pass: true }; })()`,
+    eval: `(() => { DF.enterHub(); ${at(11.5, 14, 0)} G.trans = { t: 0.4, gate: "cave", swapped: true }; G.fade = 1; return { pass: true }; })()`,
     wait: 500,
     shot: "hub_fade",
   },
   {
     name: "cave_arrival",
-    eval: `(() => { DF.enterHub(); DF.startTrans("E", true); const { G } = DF; G.manual = true; DF.show("play"); return { pass: G.zone === "cave" && !G.trans }; })()`,
+    eval: `(() => { DF.enterHub(); DF.startTrans("cave", true); const { G } = DF; G.manual = true; DF.show("play"); return { pass: G.zone === "cave" && !G.trans }; })()`,
     wait: 900,
     shot: "cave_arrival",
   },
   // what a returning player sees first, from each end of the row
-  ...["E", "S"].map((g) => ({
-    name: "hub_return_" + g,
+  ...[["E", "cave"], ["S", "spire"]].map(([r, g]) => ({
+    name: "hub_return_" + r,
     eval: `(() => { const { G } = DF; DF.enterHub("${g}"); G.manual = true; DF.show("play"); return { pass: G.zone === "hub" }; })()`,
     wait: 700,
-    shot: "hub_return_" + g,
+    shot: "hub_return_" + r,
   })),
   { eval: `(() => { DF.enterHub(); return { pass: true }; })()` },
 ];

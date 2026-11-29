@@ -263,11 +263,13 @@ w, i)` makes it under wall tunnel `i` (a random one when not given):
   breaks off a bite and leaps with nothing landing after, ends a death
   roll with the player freed, hits all through a tunnel phase stop at the
   cap below that mark, the three fall at 600, 400 and 200 and then
-  it dies and D is cleared, and an execution at a mark stops there and
-  plays out before it leaps. Then a whole D run: from the hall with E
-  cleared, through the D portal into a sewer, onto the cavern's ring, hit
-  to each mark once it is up and killed, D cleared, the gate out open and
-  "OLD SLUICEJAW FALLS" shown. Then the tunnel phase: the leap to a mouth,
+  it dies and the sewer is cleared, and an execution at a mark stops there and
+  plays out before it leaps. Then a whole sewer run: from the hall,
+  through E's frame with its entry pointed at the sewer (the sewer, an E
+  gate, has no arch of its own yet, `zones.md`), the question answered,
+  onto the cavern's ring, hit to each mark once it is up and killed, the
+  sewer cleared, the gate out open, "OLD SLUICEJAW FALLS" shown and no
+  "new gate" line. Then the tunnel phase: the leap to a mouth,
   the plan's counts, real plates hitting a pinned player for
   `CROC.plateDmg` (and the chip when guarding), the warning before each
   later mouth, the drop back into the water unhurt, nothing but shots

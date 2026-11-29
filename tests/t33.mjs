@@ -295,12 +295,12 @@ export default [
   return { pass: same && t1 === 1 && after.tier === 0 && after.hits === 0 && after.broke === 1 && at === 3, same, t1, after, at };`),
   step("a new world starts clean", `
   const p = fresh(), es = pay(); p.iframe = 5; for (let i = 1; i <= 5; i++) hit(es[i], 0.5, i); DF.sim(1 / 60);
-  // all but the gate and the mode, which newRun sets (t34)
-  const bare = (r) => JSON.stringify({ ...r, gate: null, coop: false }), clean = bare(DF.runFresh());
+  // all but the gate, its rank and the mode, which newRun sets (t34)
+  const bare = (r) => JSON.stringify({ ...r, gate: null, rank: null, coop: false }), clean = bare(DF.runFresh());
   const left = G.run.score; DF.enterHub(); const lr = G.lastRun;
-  const hub = !!lr && lr.score === left && lr.best === 1 && lr.mate === null && bare(G.run) === clean && G.run.gate === null && G.run.coop === false;
-  DF.enterCave("E", 99);
-  const cave = bare(G.run) === clean && G.run.gate === "E" && G.run.coop === false && G.atkN === 0;
+  const hub = !!lr && lr.score === left && lr.best === 1 && lr.mate === null && bare(G.run) === clean && G.run.gate === null && G.run.rank === null && G.run.coop === false;
+  DF.enterCave("cave", 99);
+  const cave = bare(G.run) === clean && G.run.gate === "cave" && G.run.rank === "E" && G.run.coop === false && G.atkN === 0;
   // each enemy's slot is its place in the spawn list
   const S = G.world.spawns, slots = G.enemies.every((e) => S[e.slot] && S[e.slot].type === e.type && S[e.slot].x === e.hx && S[e.slot].z === e.hz)
     && new Set(G.enemies.map((e) => e.slot)).size === G.enemies.length;

@@ -17,30 +17,30 @@ function devUnlockAll() {
   devRender();
   return added;
 }
-// Through any gate, open or not, into a fresh world of that grade. Grades
-// with no world of their own get the cave, as WORLD_GEN says.
-function devGate(grade) {
-  enterCave(grade);
+// Through any gate, open or not, into a fresh world of the gate gid. Gates
+// not built yet get the cave, as GATE_GEN says.
+function devGate(gid) {
+  enterCave(gid);
   DEV.run = G.world;
   play();
 }
 // The cave a co-op pair enters, walked alone: E's 36-room cave, with no net.
 // Without a seed the cave is a random one, as through the gate.
 function devBigCave(seed) {
-  enterCave("E", seed, true);
+  enterCave("cave", seed, true);
   DEV.run = G.world;
   play();
 }
-// The bosses there are to jump to, by grade.
+// The bosses there are to jump to, by gate.
 const DEV_BOSSES = [
-  ["E", "The Warden"],
-  ["D", "Old Sluicejaw"],
+  ["cave", "The Warden"],
+  ["sewer", "Old Sluicejaw"],
 ];
-// A fresh run of the grade that starts at its last rest point, the one
+// A fresh run of the gate gid that starts at its last rest point, the one
 // nearest the boss, lit and made the checkpoint so a death wakes there too.
 // A cave too short for one starts at its arrival rest point.
-function devBoss(grade, seed) {
-  enterCave(grade, seed);
+function devBoss(gid, seed) {
+  enterCave(gid, seed);
   DEV.run = G.world;
   const w = G.world,
     p = G.player,
@@ -159,13 +159,18 @@ function devBuild() {
     '<p class="sub">Local builds only. Nothing here is saved.</p>' +
     '<div class="row"><button type="button" id="devUnlock"></button>' +
     '<button type="button" id="devGod"></button></div>' +
-    '<p class="sub">Enter a gate</p><div class="row">' +
+    // every gate, a row to a rank, with the big cave last in E's
+    '<p class="sub">Enter a gate</p>' +
     GRADE_IDS.map(
-      (g) =>
-        '<button type="button" data-dev-gate="' + g + '">' + GRADES[g].name + "</button>",
+      (r, i) =>
+        '<div class="row">' +
+        rankGates(r)
+          .map((g) => '<button type="button" data-dev-gate="' + g.id + '">' + g.name + "</button>")
+          .join("") +
+        (i === 0 ? '<button type="button" data-dev-big="1">Big cave (co-op size)</button>' : "") +
+        "</div>",
     ).join("") +
-    '<button type="button" data-dev-big="1">Big cave (co-op size)</button>' +
-    '</div><p class="sub">Jump to a boss</p><div class="row">' +
+    '<p class="sub">Jump to a boss</p><div class="row">' +
     DEV_BOSSES.map(
       ([g, name]) =>
         '<button type="button" data-dev-boss="' + g + '">' + name + "</button>",
@@ -242,7 +247,7 @@ if (devHost(location)) {
       DEV.runR = w ? G.run : null;
     },
     tick: devTick,
-    // a boss kill now is not saved as a cleared grade, and a run left now
+    // a boss kill now is not saved as a cleared gate, and a run left now
     // is not recorded
     noSave: () => DEV.god || (!!G.world && DEV.run === G.world) || (!!DEV.runR && DEV.runR === G.run),
   };

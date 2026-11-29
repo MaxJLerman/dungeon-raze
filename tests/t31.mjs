@@ -3,7 +3,7 @@
 const step = (name, body) => ({ name, eval: `(() => { const { G, cam } = DF; G.manual = true; ${body} })()` });
 // a big cave run from a seed, with a helper that puts the player and camera
 // somewhere to look
-const cave = (name, body, seed = 7) => step(name, `DF.newRun(${seed}, "E", true); DF.show("play"); G.state = "play";
+const cave = (name, body, seed = 7) => step(name, `DF.newRun(${seed}, "cave", true); DF.show("play"); G.state = "play";
   const w = G.world, p = G.player;
   const look = (x, z, yaw, pitch) => { p.x = x; p.z = z; p.yaw = yaw; cam.yaw = yaw; cam.pitch = pitch; cam.px = x; cam.pz = z; cam.cd = 5.6; for (const e of G.enemies) e.x += 500; return { pass: true }; };
   ${body}`);
@@ -11,11 +11,11 @@ const cave = (name, body, seed = 7) => step(name, `DF.newRun(${seed}, "E", true)
 const REST = `const restAt = (L) => { const r = [0]; for (let i = 3; i <= L - 4; i += 3) r.push(i); r.push(L - 2); return r; };`;
 export default [
   step("a plain run is the small cave", `const look = () => ({ big: G.world.big, nodes: G.world.nodes.length, enemies: G.enemies.length });
-  DF.newRun(99); const a = look(); DF.enterCave("E", 99); const b = look();
+  DF.newRun(99); const a = look(); DF.enterCave("cave", 99); const b = look();
   const ok = (o) => o.big === false && o.nodes === 16 && o.enemies === 47;
   return { pass: ok(a) && ok(b), a, b };`),
   step("36 rooms, every one reachable", `const got = {}; let ok = true;
-  for (const s of [1, 7, 99]) { DF.newRun(s, "E", true); const w = G.world;
+  for (const s of [1, 7, 99]) { DF.newRun(s, "cave", true); const w = G.world;
     const r = w.route(w.spawn.x, w.spawn.z, w.boss.x, w.boss.z, 0.6);
     const c = { big: w.big === true, n: w.nodes.length === 36, depth: w.nodes.every((n) => n.depth >= 0),
       start: w.start === w.nodes[0] && w.start.r === 9.5, boss: w.boss === w.nodes[35] && w.boss.r === 16.5, route: r !== null };
@@ -23,14 +23,14 @@ export default [
   return { pass: ok, got };`),
   step("the route is at least 10 rooms", `const lens = {}; let short = [];
   for (let s = 1; s <= 200; s++) { const L = DF.bigCaveGraph(s).path.length; lens[L] = (lens[L] || 0) + 1; if (L < 10) short.push(s); }
-  const same = [1, 7, 99].every((s) => { const g = DF.bigCaveGraph(s).path.join(); DF.newRun(s, "E", true); return G.world.path.join() === g; });
+  const same = [1, 7, 99].every((s) => { const g = DF.bigCaveGraph(s).path.join(); DF.newRun(s, "cave", true); return G.world.path.join() === g; });
   return { pass: short.length === 0 && same, lens, short, same };`),
-  step("the same seed gives the same cave", `DF.newRun(7, "E", true); const a = G.world; DF.newRun(7, "E", true); const b = G.world;
+  step("the same seed gives the same cave", `DF.newRun(7, "cave", true); const a = G.world; DF.newRun(7, "cave", true); const b = G.world;
   const eq = (x, y) => x.length === y.length && x.every((v, i) => v === y[i]);
   const c = { fresh: a !== b, pos: eq(a.pos, b.pos), spawns: JSON.stringify(a.spawns) === JSON.stringify(b.spawns), path: a.path.join() === b.path.join() };
   return { pass: Object.values(c).every(Boolean), c, tris: a.pos.length / 9 };`),
   step("rest points are spread along the route", `${REST} const bad = {}, counts = {};
-  for (let s = 1; s <= 20; s++) { DF.newRun(s, "E", true); const w = G.world, L = w.path.length;
+  for (let s = 1; s <= 20; s++) { DF.newRun(s, "cave", true); const w = G.world, L = w.path.length;
     const at = w.shrines.map((q) => w.path.indexOf(q.node)), want = restAt(L), rest = new Set(w.shrines.map((q) => q.node));
     const c = { rule: at.join() === want.join(), apart: at.every((v, i) => i === 0 || v - at[i - 1] >= 2),
       four: L < 10 || L > 12 || at.length === 4, lit: w.shrines[0].lit === true && w.shrines.slice(1).every((q) => !q.lit),
@@ -38,7 +38,7 @@ export default [
     counts[s] = L + ":" + at.join("/"); if (!Object.values(c).every(Boolean)) bad[s] = { c, at, want }; }
   return { pass: Object.keys(bad).length === 0, bad, counts };`),
   step("packs deepen with the cave", `const bad = {}, top = {}, totals = {};
-  for (let s = 1; s <= 20; s++) { DF.newRun(s, "E", true); const w = G.world, groups = {};
+  for (let s = 1; s <= 20; s++) { DF.newRun(s, "cave", true); const w = G.world, groups = {};
     for (const e of w.spawns) if (e.node >= 0 && e.type !== "warden") (groups[e.node] = groups[e.node] || []).push(e.type);
     const ids = Object.keys(groups).map(Number), deep = Math.max(...ids.map((i) => w.nodes[i].depth)), use = {};
     const c = { shallow: true, deep: true };
@@ -54,21 +54,21 @@ export default [
     if (!Object.values(c).every(Boolean)) bad[s] = { c, use }; }
   return { pass: Object.keys(bad).length === 0, bad, top, totals };`),
   step("tunnel guards stay out of the Warden's keep-out", `const bad = {}, posts = {};
-  for (let s = 1; s <= 20; s++) { DF.newRun(s, "E", true); const w = G.world, b = w.boss, keep = b.r + DF.PURSUIT.bossPad;
+  for (let s = 1; s <= 20; s++) { DF.newRun(s, "cave", true); const w = G.world, b = w.boss, keep = b.r + DF.PURSUIT.bossPad;
     const g = w.spawns.filter((e) => e.node === -1); posts[s] = g.length;
     const near = g.filter((e) => Math.hypot(e.x - b.x, e.z - b.z) < keep); if (near.length) bad[s] = near; }
   return { pass: Object.keys(bad).length === 0, bad, posts };`),
   step("as lit as the small cave", `const got = {}; let ok = true;
-  for (const s of [1, 7, 99]) { DF.newRun(s, "E", true); const w = G.world, L = w.lights, b = w.boss;
+  for (const s of [1, 7, 99]) { DF.newRun(s, "cave", true); const w = G.world, L = w.lights, b = w.boss;
     let close = 0; for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) if (Math.hypot(L[i].x - L[j].x, L[i].z - L[j].z) < 12.5) close++;
     const red = L.filter((q) => Math.hypot(q.x - b.x, q.z - b.z) < 40);
     const c = { n: L.length, count: L.length >= 100 && L.length <= 116, apart: close === 0, red: red.length > 0 && red.every((q) => q.c === DF.CRY.red) };
     got[s] = c; if (!(c.count && c.apart && c.red)) ok = false; }
   return { pass: ok, got };`),
-  step("big is for grade E only", `DF.newRun(5, "D", true); const w = G.world;
+  step("big is for a gate with big only", `DF.newRun(5, "sewer", true); const w = G.world;
   return { pass: w.sewer === true && !w.big, sewer: w.sewer, big: w.big };`),
   // culling: the big cave is cut into pieces as the sewer is (t22)
-  step("the big cave is in pieces and the small cave is not", `DF.newRun(99, "E", true); const w = G.world, ps = w.pieces || [], nv = w.pos.length / 3;
+  step("the big cave is in pieces and the small cave is not", `DF.newRun(99, "cave", true); const w = G.world, ps = w.pieces || [], nv = w.pos.length / 3;
   const rs = ps.map((q) => [q.first, q.count]).sort((a, b) => a[0] - b[0]); let end = 0, apart = true;
   for (const [f, n] of rs) { if (f < end || n < 0) apart = false; end = f + n; }
   const c = { n: ps.length >= 150 && ps.length <= 230, all: ps.reduce((a, q) => a + q.count, 0) === nv && end <= nv, apart, cut: Math.abs(w.cut - 71.53) < 0.01 };
@@ -84,7 +84,7 @@ export default [
   // triangles than the whole of cave 99. Without CAVE_PIECE.slack seeds 5
   // and 13 miss here
   step("everything the camera can see is in a drawn piece", `DF.newRun(99); const cap = G.world.pos.length / 9, out = { views: 0, miss: 0, bad: [], most: 0, at: null, sum: 0 };
-  for (const s of [1, 5, 7, 13, 42, 99]) { DF.newRun(s, "E", true); const w = G.world, P = [], bn = w.boss, cut = w.cut, tris = w.pieces.map((q) => q.count / 3);
+  for (const s of [1, 5, 7, 13, 42, 99]) { DF.newRun(s, "cave", true); const w = G.world, P = [], bn = w.boss, cut = w.cut, tris = w.pieces.map((q) => q.count / 3);
     const camAt = (x, z, yaw, pitch, D) => { const fx = Math.sin(yaw), fz = Math.cos(yaw); let so = 0.6; if (w.fieldAt(x - fz * so, z + fx * so) < 0.5) so = 0;
       const vx = x - fz * so, vz = z + fx * so, cp = Math.cos(pitch), sp = Math.sin(pitch); let t = 1;
       for (let i = 1; i <= 16; i++) { const u = i / 16, X = vx - fx * cp * D * u, Y = 1.62 + sp * D * u, Z = vz - fz * cp * D * u; if (w.fieldAt(X, Z) < 0.4 || Y > w.ceilAt(X, Z) - 0.4 || Y < 0.35) { t = (i - 1) / 16; break; } }
@@ -109,7 +109,7 @@ export default [
   { name: "the big cave draws no more in a frame than the whole of cave 99", eval: `(async () => { const { G, cam } = DF; G.manual = true;
     DF.newRun(99); const cap = G.world.pos.length / 9, frame = () => new Promise((r) => requestAnimationFrame(() => r()));
     let most = 0, at = null, fewest = 1e9;
-    for (const s of [1, 7, 99]) { DF.newRun(s, "E", true); DF.show("play"); G.state = "play"; const w = G.world, p = G.player; for (const e of G.enemies) e.x += 500;
+    for (const s of [1, 7, 99]) { DF.newRun(s, "cave", true); DF.show("play"); G.state = "play"; const w = G.world, p = G.player; for (const e of G.enemies) e.x += 500;
       const r = [w.spawn, ...w.route(w.spawn.x, w.spawn.z, w.boss.x, w.boss.z, 0.6)], cum = [0];
       for (let i = 1; i < r.length; i++) cum.push(cum[i - 1] + Math.hypot(r[i].x - r[i - 1].x, r[i].z - r[i - 1].z));
       for (let k = 0; k < 20; k++) { const d = (cum[cum.length - 1] * (k + 0.5)) / 20; let i = 1; while (i < r.length - 1 && cum[i] < d) i++;
@@ -121,26 +121,26 @@ export default [
   // a player who crosses the cave at once (as a co-op partner's view can)
   // is drawn from the pieces where they now stand
   { name: "a player moved across the cave is drawn where they stand", eval: `(async () => { const { G, cam } = DF; G.manual = true; const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
-    DF.newRun(99, "E", true); DF.show("play"); G.state = "play"; const w = G.world, p = G.player; for (const e of G.enemies) e.x += 500;
+    DF.newRun(99, "cave", true); DF.show("play"); G.state = "play"; const w = G.world, p = G.player; for (const e of G.enemies) e.x += 500;
     const from = w.pieceAt(p.x, p.z); await frame(); await frame();
     const n = w.nodes[w.path[w.path.length - 2]]; p.x = n.x; p.z = n.z; cam.px = p.x; cam.pz = p.z; await frame(); await frame();
     const tris = DF.R.stats.tris, here = w.pieceAt(p.x, p.z), ids = DF.visiblePieces(w, DF.R.cam.x, DF.R.cam.z, p.x, p.z) || [];
     // the list is the frame's: the triangles drawn are the listed pieces' (the renderer's camera is still the frame's)
     const listed = ids.reduce((a, id) => a + w.pieces[id].count / 3, 0);
     return { pass: tris > 0 && here >= 0 && from >= 0 && ids.includes(here) && !ids.includes(from) && tris === listed, tris, listed, here, from, n: ids.length }; })()` },
-  step("the camera outside every piece still draws the player's pieces", `DF.newRun(99, "E", true); const w = G.world, b = w.boss, own = w.pieceAt(b.x, b.z);
+  step("the camera outside every piece still draws the player's pieces", `DF.newRun(99, "cave", true); const w = G.world, b = w.boss, own = w.pieceAt(b.x, b.z);
   const out = DF.visiblePieces(w, w.minX - 50, w.minZ - 50, w.spawn.x, w.spawn.z), miss = [];
   for (let h = 0; h < 8; h++) { const yaw = (h * Math.PI) / 4, ids = DF.visiblePieces(w, b.x - Math.sin(yaw) * 22, b.z - Math.cos(yaw) * 22, b.x, b.z, false) || [];
     if (!ids.includes(own)) miss.push(h); }
   return { pass: Array.isArray(out) && out.length > 0 && own >= 0 && miss.length === 0, outside: out && out.length, own, miss };`),
-  step("the big cave builds in under 2 seconds", `const t0 = performance.now(); DF.newRun(11, "E", true); const ms = Math.round(performance.now() - t0);
+  step("the big cave builds in under 2 seconds", `const t0 = performance.now(); DF.newRun(11, "cave", true); const ms = Math.round(performance.now() - t0);
   return { pass: ms < 2000, ms, aim: 800 };`),
   // the mesh, route, spawns and pieces for three seeds: a change that only
   // moves code must leave these as they are
   step("the big cave is unchanged", `const GOLD = {"1":[49292376,-1715126544,"0,7,13,14,8,9,15,22,28,34,35",-119219537,-1372375455],"7":[-533294947,-1454439616,"0,1,2,3,9,16,22,28,29,35",1908779748,558383828],"99":[-1104761871,-544085576,"0,6,12,18,19,20,27,33,34,35",1892390956,-1106085883]};
   const h = (a) => { let x = 0; for (let i = 0; i < a.length; i++) x = (x * 31 + Math.round(a[i] * 1000)) | 0; return x; };
   const hs = (s) => { let x = 0; for (let i = 0; i < s.length; i++) x = (x * 31 + s.charCodeAt(i)) | 0; return x; };
-  const got = {}; for (const s of [1, 7, 99]) { DF.newRun(s, "E", true); const w = G.world;
+  const got = {}; for (const s of [1, 7, 99]) { DF.newRun(s, "cave", true); const w = G.world;
     got[s] = [h(w.pos), h(w.col), w.path.join(","), hs(JSON.stringify(w.spawns)), hs(JSON.stringify(w.pieces)) ^ h(w.pieceGrid)]; }
   return { pass: JSON.stringify(got) === JSON.stringify(GOLD), got };`),
   // to look at: the start, a room on the route, a tunnel on the route and the

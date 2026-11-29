@@ -20,18 +20,20 @@
   locked class in `DEV.unlocked`, which `classOpen` reads beside
   `UNLOCKED`. It is never saved; a dev class chosen and saved falls back to
   the first pickable class on the next load.
-- **Enter a gate** (`[data-dev-gate]`, `devGate(grade)`) runs `enterCave`
-  for any of `GRADE_IDS`, ignoring `portalOpen`; C to S get the cave. It
-  clears nothing (`CLEARED` is untouched).
+- **Enter a gate** (`[data-dev-gate]`, `devGate(gid)`) runs `enterCave`
+  for any of the 24 `GATES`, a row to a rank with each gate's name,
+  ignoring `archOpen`; a gate that is not built gets the cave (`GATE_GEN`,
+  `zones.md`), the sewer its own. It clears nothing (`CLEARED` is
+  untouched).
 - **Big cave (co-op size)** (`[data-dev-big]`, `devBigCave(seed?)`) is the last
-  button of the Enter a gate row. It runs `enterCave("E", seed, true)`, the
+  button of E's row of Enter a gate. It runs `enterCave("cave", seed, true)`, the
   36-room cave a co-op pair gets, with no net, and sets `DEV.run` as
   `devGate` does. Without a seed the cave is random. It is for walking and
-  looking at the big cave alone; a Return to base and gate E give the small
+  looking at the big cave alone; a Return to base and the cave's gate give the small
   cave again, since only a co-op swap or this button passes `big`.
-- **Jump to a boss** (`[data-dev-boss]`, `devBoss(grade, seed?)`, the list
-  in `DEV_BOSSES`) starts a fresh run at its last rest point, lit and made
-  the checkpoint, facing `world.boss`. Seeds 1 to 12 of E and D all have a
+- **Jump to a boss** (`[data-dev-boss]`, `devBoss(gid, seed?)`, the list
+  in `DEV_BOSSES`, by gate id: `cave` and `sewer`) starts a fresh run at its last rest point, lit and made
+  the checkpoint, facing `world.boss`. Seeds 1 to 12 of the cave and the sewer all have a
   rest point before the boss; a cave with only one would start at arrival.
 - **Nothing is saved.** `devGate` and `devBoss` set `DEV.run` to the world
   they built (kept through `respawn`, which keeps the world), and
@@ -44,7 +46,7 @@
   that run too. That is for the run's record: `newRun` and `enterHub`
   build the next world before `resetRun` calls `runEnd`, so by then only
   `G.run` still names the dev run. Core reads `DEV.noSave()` in three
-  places: `bossFell` skips `clearGrade`, so a dev kill opens no gate for
+  places: `bossFell` skips `clearGate`, so a dev kill opens no gate for
   good; `runEnd` writes no run record (`score.md`); and `runAtStake` is
   false, so the leaving question is not asked of a dev run.
 - **Co-op alone, with lag** (`#devCoop`, `src/dev/20_lagdial.js`, the lag

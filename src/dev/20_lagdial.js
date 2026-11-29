@@ -54,7 +54,7 @@ function coopSolo({
   }
   // marks the link as the fake one, which no real room has (devWardenTwo)
   pair.client.solo = true;
-  host.start(hub ? { hub: true } : { seed, grade: "E", two });
+  host.start(hub ? { hub: true } : { seed, gate: "cave", two });
   if (before) before(host);
   const out = {
     host,

@@ -1,6 +1,6 @@
 // ---------- base of operations: the hall ----------
-// Portal grades, lowest to highest. Difficulty and rewards are not attached
-// yet; a grade is only an id, a display name and a colour.
+// Ranks, lowest to highest, and each rank's colour. Difficulty and rewards
+// are not attached yet; a rank is only an id, a display name and a colour.
 const GRADE_IDS = ["E", "D", "C", "B", "A", "S"];
 const GRADES = {};
 [0x4de8ff, 0x6dff9a, 0xffe45c, 0xff9a3c, 0xff4a3a, 0xc070ff].forEach(
@@ -21,27 +21,76 @@ const PORTAL_WALL = 1,
   FRAME_DEPTH = 0.5,
   PORTAL_IN = 0.75,
   PORTAL_R = 1;
+// Every gate, in rank order and in arch order within a rank, four a rank.
+// id is the key in saves and records; name is what the arch, the gate's
+// question and the dev menu show. live: built and enterable. two: built for
+// two, so open in the co-op hall. big: newRun hands big to its generator (the
+// cave's version for two). How a gate builds its world and its air are
+// GATE_GEN and GATE_ENV (06_game.js). The entries are plain objects a test may
+// change and put back.
+const GATES = [
+  ["E", "cave", "The Cave", true, true, true],
+  ["E", "sewer", "The Sewer", true],
+  ["E", "wood", "Hollow Wood"],
+  ["E", "station", "Drowned Station"],
+  ["D", "flats", "Salt Flats"],
+  ["D", "quarry", "The Quarry"],
+  ["D", "grove", "Glowcap Grove"],
+  ["D", "monastery", "The Monastery"],
+  ["C", "rime", "Rime Hollow"],
+  ["C", "hive", "The Wax Hive"],
+  ["C", "warren", "Crystal Warren"],
+  ["C", "canopy", "Canopy Walk"],
+  ["B", "marsh", "Stilt Marsh"],
+  ["B", "tidal", "Tidal Temple"],
+  ["B", "foundry", "The Foundry"],
+  ["B", "storm", "Storm Valley"],
+  ["A", "fortress", "The Fortress"],
+  ["A", "lantern", "Lantern Street"],
+  ["A", "giants", "Giants' Rest"],
+  ["A", "mirror", "Mirror Palace"],
+  ["S", "spire", "The Spire"],
+  ["S", "nest", "The Great Nest"],
+  ["S", "isles", "Sky Isles"],
+  ["S", "deadgod", "Dead God's World"],
+].map(([rank, id, name, live = false, two = false, big = false]) => ({ id, rank, name, live, two, big }));
+const GATE_BY_ID = Object.create(null);
+for (const g of GATES) GATE_BY_ID[g.id] = g;
+// the gate of that id, or null; no prototype, so "__proto__" is only a key
+function gateDef(id) {
+  return (typeof id === "string" && GATE_BY_ID[id]) || null;
+}
+// the rank's four, in arch order
+function rankGates(rank) {
+  return GATES.filter((g) => g.rank === rank);
+}
+// E is always open. A higher rank is open when it has a live gate and any
+// gate of the rank below is cleared, by any class. coop: the co-op hall,
+// whatever the save holds: only gates built for two open there and the save
+// is not read, so the host (which has no save) and both pages build one
+// mesh; E alone opens in co-op.
+function rankOpen(rank, coop = false) {
+  const i = GRADE_IDS.indexOf(rank);
+  if (i < 0) return false;
+  if (coop) return i === 0 && rankGates(rank).some((g) => g.live && g.two);
+  return i === 0 || (rankGates(rank).some((g) => g.live) && rankCleared(GRADE_IDS[i - 1]));
+}
+// a gate's arch is open when its rank is, it is built, and in co-op it is
+// built for two
+function archOpen(def, coop = false) {
+  return rankOpen(def.rank, coop) && def.live && (!coop || def.two);
+}
 // Where the six frames stand: a row along the north wall in rank order, with
 // E at +X. An entry is all the hall needs to build, collide, light and label
-// a portal, so opening or moving one is a change to this list.
-// Grades whose gate is built and can be entered. A gate also needs the grade
-// before it cleared, see portalOpen.
-const LIVE_GRADES = new Set(["E", "D"]);
-function portalOpen(grade) {
-  if (grade === "E") return true;
-  const i = GRADE_IDS.indexOf(grade);
-  return i > 0 && LIVE_GRADES.has(grade) && gradeCleared(GRADE_IDS[i - 1]);
-}
-// coop: the co-op hall, whatever the save holds: E open and every other gate
-// sealed, so the host (which has no save) and both pages build one mesh.
+// a portal, so moving one is a change to this list. Each frame stands for its
+// rank and leads to the rank's first gate whose arch is open (the rank's
+// first gate when none is, which is then sealed).
 function hubPortals(coop = false) {
-  return GRADE_IDS.map((grade, i) => ({
-    x: 11.5 - i * 4.6,
-    z: 16,
-    yaw: PI,
-    grade,
-    open: coop ? grade === "E" : portalOpen(grade),
-  }));
+  return GRADE_IDS.map((rank, i) => {
+    const gs = rankGates(rank),
+      g = gs.find((d) => archOpen(d, coop)) || gs[0];
+    return { x: 11.5 - i * 4.6, z: 16, yaw: PI, rank, gate: g.id, open: archOpen(g, coop) };
+  });
 }
 // Plaques on the hall's +X wall, the player's left at the start, one per
 // hidden class, between the pillars. A plaque is { id, cls, x, z, yaw }: x, z
@@ -511,7 +560,7 @@ function genHub(coop = false) {
   // portal. The open one is left empty for the glowing surface; the rest are
   // bricked up. Everything is placed in the portal's own axes.
   portals.forEach((q, qi) => {
-    const g = GRADES[q.grade].col,
+    const g = GRADES[q.rank].col,
       L = frameOf(q).local,
       wf = PORTAL_WALL - FRAME_DEPTH;
     // a block in the portal's axes; the face against the wall is left out
@@ -527,7 +576,7 @@ function genHub(coop = false) {
     block(-1.7, 0, wf, -1.2, 3.4, STONE_TRIM);
     block(1.2, 0, wf, 1.7, 3.4, STONE_TRIM);
     block(-1.95, 3.4, wf - 0.1, 1.95, 4.0, sh(STONE_TRIM, 1.15));
-    // keystone gem in the grade's colour: lit when open, dull when sealed
+    // keystone gem in the rank's colour: lit when open, dull when sealed
     const gw = wf - 0.12;
     quad(
       L(0, 3.95, gw),
@@ -724,7 +773,7 @@ function genHub(coop = false) {
         x: portalFront(q, 0.4).x,
         y: 2,
         z: portalFront(q, 0.4).z,
-        c: GRADES[q.grade].col,
+        c: GRADES[q.rank].col,
         i: 2.1,
         r: 15,
         ph: 0,

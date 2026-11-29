@@ -10,7 +10,7 @@ const warden = (h) => h.G.enemies.find((e) => e.def.boss);
 // clients arrive by themselves). boss is the Warden.
 function duo(seed = 99) {
   const h = loadHost();
-  h.start({ seed, grade: "E", two: true });
+  h.start({ seed, gate: "cave", two: true });
   const a = fakeClient(h, 1, "fighter"),
     b = fakeClient(h, 2, "mage");
   return { h, a, b, boss: warden(h) };
@@ -18,7 +18,7 @@ function duo(seed = 99) {
 // A host on cave 99 built for one, with one player in it.
 function solo(seed = 99) {
   const h = loadHost();
-  h.start({ seed, grade: "E" });
+  h.start({ seed, gate: "cave" });
   const a = fakeClient(h, 1, "fighter");
   return { h, a, boss: warden(h) };
 }
@@ -705,7 +705,7 @@ check("the ring is closed and leaves ten metres, on 40 caves", () => {
     side = 2 * N + 1,
     bad = [];
   for (let seed = 1; seed <= 40; seed++) {
-    h.start({ seed, grade: "E", two: true });
+    h.start({ seed, gate: "cave", two: true });
     h.seal.now();
     const w = h.G.world,
       B = w.boss,
@@ -741,7 +741,7 @@ check("the ring is closed and leaves ten metres, on 40 caves", () => {
 check("two copies lay the same rock", () => {
   const one = loadHost(),
     two = loadHost();
-  for (const h of [one, two]) h.start({ seed: 7, grade: "E", two: true });
+  for (const h of [one, two]) h.start({ seed: 7, gate: "cave", two: true });
   assert.deepEqual(one.seal.ring(one.G.world), two.seal.ring(two.G.world));
   assert.equal(one.seal.ring(one.G.world).length, 24);
   for (const h of [one, two]) h.seal.now();
@@ -829,7 +829,7 @@ check("a Warden in a tunnel mouth is moved in, on four caves", () => {
     // furthest on each of 720 headings) that the ring's rock does not
     // reach: laid on a copy of the same cave, which lays the same rock.
     const probe = loadHost();
-    probe.start({ seed, grade: "E", two: true });
+    probe.start({ seed, gate: "cave", two: true });
     const pw = probe.G.world,
       PB = pw.boss,
       R = warden(probe).r,
@@ -951,7 +951,7 @@ check("its death lifts the seal", () => {
 });
 check("a friend who joins in phase 4 is told the seal stands", () => {
   const h = loadHost();
-  h.start({ seed: 99, grade: "E", two: true });
+  h.start({ seed: 99, gate: "cave", two: true });
   const a = fakeClient(h, 1, "fighter"),
     boss = warden(h),
     q = inChamber(h, 6, 0),
