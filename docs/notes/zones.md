@@ -143,7 +143,8 @@
   Its lists: six pillars, seven braziers (the hall's four, at x ±12 and z
   -5 and 3, then the library's three), and with nothing cleared eleven
   lights: the seven braziers' (radius 17 in the hall, 8 in the corridor,
-  10 in the room), one per open arch (the cave's and the sewer's), the
+  10 in the room), one per open arch (the cave's and the sewer's, each
+  reaching `lr`, **An arch's light**), the
   cool wash over the mouths and the lectern's. A brazier's `lr` is its
   light's radius. Seven halos, one per brazier: in the hall a halo is drawn
   as a brazier's flame, so nothing else gets one.
@@ -178,6 +179,29 @@
   (running half the width past a bend, and a metre into the hall and the
   room, so the boxes join) and one for each room. The plaques, the spawn
   and the library are where they were.
+- **An arch's light.** An open arch has a light in its rank's colour
+  `ARCH_LIGHT.out` (0.4 m) in front of it at `ARCH_LIGHT.y` 2. The
+  renderer has no shadows, so a light lights every floor within its reach
+  through any wall. So an arch's reach, `lr` on its entry
+  (`archLightR(q)`), is `ARCH_LIGHT.r` (10 m) or, where its room stands
+  near another floor, `ARCH_LIGHT.gap` (0.5 m) short of the nearest floor
+  not its rank's (`hubFloors()`: every rank's corridor and room, the
+  hall's and the library's), to a tenth of a metre down. A room's lights
+  then reach only that room and its corridor whichever gates are live.
+  The floors near: C's and B's rooms are 2 m apart, D's and A's corridors
+  pass 2 m from C's and B's corridors and rooms, and E's and S's
+  corridors 2 m from D's and A's. Each slot's `lr`, in arch order:
+
+  | Rank | Far left | Far right | Left wall | Right wall |
+  | --- | --- | --- | --- | --- |
+  | E | cave 10 | sewer 10 | wood 9.5 | station 7.8 |
+  | D | flats 10 | quarry 10 | grove 7.8 | monastery 10 |
+  | C | rime 7.9 | hive 4.5 | warren 5.9 | canopy 2.9 |
+  | B | marsh 4.5 | tidal 7.9 | foundry 2.9 | storm 5.9 |
+  | A | fortress 10 | lantern 10 | giants 10 | mirror 7.8 |
+  | S | spire 10 | nest 10 | isles 7.8 | deadgod 9.5 |
+
+  The short ones are a known problem (below).
 - **The library** (`LIB`, `hubShelves` in `03b_hub.js`) is behind the
   arrival point: a door in the middle of the south wall, a corridor and a
   room, part of both halls (solo and co-op build the same mesh). `LIB` holds
@@ -597,9 +621,9 @@
 5. Extend `tests/t8.mjs` and `tests/t22.mjs`: t8's "D stays sealed with E
    cleared" step expects which mouths and arches are open with E cleared,
    "sealed arches and mouths are solid" walks into the sealed ones only,
-   and t35's "a room's own lights are picked in it" checks an open arch's
-   light reaches no other rank's floor (see **Known problems** for the
-   slots where it would), and t22's table and rank steps
+   and t35's "a room's own lights are picked in it" checks that each of
+   the 24 slots' lights, as it would be when open, reaches no other rank's
+   floor, and t22's table and rank steps
    (`DF.GATES`, `rankOpen`, `archOpen`) say which gates are live. A test
    that sets a gate `live` puts it back.
 
@@ -678,8 +702,10 @@
   the arrival point with D open (the four braziers and the wash, every one
   of the hall's own) and in the library's room and corridor (their own);
   and in E's room, from its door and its middle facing five ways, both
-  open arches' lights picked, each in E's colour and reaching no floor but
-  E's own. Then the books: a record a book on its
+  open arches' lights picked, each in E's colour and its arch's `lr`; and
+  every one of the 24 slots' lights, as it would be when its gate is open,
+  reaching no floor but its own rank's (read from `AREAS`, not from
+  `hubFloors`, so the rule is checked against its own sum). Then the books: a record a book on its
   gate's set, above a board and below the next, between the uprights and
   of the sizes above; eye level first, the same arrays on two calls, a
   newer record moving no book, and left to right as the reader reads on the
@@ -753,7 +779,9 @@
   out of what is drawn, the light raised and the fog off), `hub_mouths`
   (the six from the hall's middle), `hub_sealed`, `hub_portal` (the cave's
   and the sewer's arches), `hub_room_E` to `hub_room_S` (each room from its
-  door), `hub_return_E` and `hub_return_S`.
+  door), `hub_lit_E` to `hub_lit_S` (the same with all four of the room's
+  arches open, from `enterHub(null, arches)`, to see every slot's light),
+  `hub_return_E` and `hub_return_S`.
 - Run `tests/t30.mjs` after any change to the main menu, the class screen's
   forward button or cards, or Exit to main menu, on the desktop page and on the
   smallest phone:
@@ -813,18 +841,19 @@
   sweep, off the door's middle, and fails at a 12th). Only the walls' part
   is let pass there: the camera stays 0.3 m under the ceiling in every
   view, and it never looks from beyond a lintel.
-- **An arch's light reaches 10 m, and some slots would reach a
-  neighbour.** The renderer has no shadows, so a light lights every floor
-  within its radius, walls or not. The cave's and the sewer's lights, the
-  only ones today, reach no floor but E's room and corridor (t35). The
-  other slots' distance from their light (0.4 m out from the arch) to the
-  nearest floor of another rank, the hall or the library, in arch order:
-  E 14.6, 10.5, 10.0, 8.4; D 10.5, 15.6, 8.4, 11.0; C 8.4, 5.0, 6.4, 3.4;
-  B 5.0, 8.4, 3.4, 6.4; A as D; S as E. A gate made live in a slot under
-  10 would light a strip of its neighbour's floor through the wall (C's
-  and B's rooms are 2 m apart, and C's and B's corridors pass 2 m from D's
-  and A's rooms). Not fixed: no gate there is live. When one goes live,
-  shorten its light to under its slot's distance, or move the rooms apart.
+- **The short arch lights in C's and B's rooms.** An arch's light stops
+  short of every floor not its rank's (**An arch's light**, above), so in
+  the slots near another floor it is short: canopy and foundry (C's and
+  B's left and right walls, facing each other across the 2 m between the
+  rooms) reach 2.9 m, hive and marsh 4.5, warren and storm 5.9. A light at
+  y 2 that reaches 2.9 m lights the floor only within 2.1 m of the wall,
+  and dimly (the falloff is squared), so those arches read by their own
+  glow more than by their light. With all four of C's arches open the room
+  still reads well, lit by the other three (`hub_lit_C`, `hub_lit_B`); one
+  of the short ones open alone would leave its room dim. Not fixed: no
+  gate there is live. When one goes live and reads too dark, a light set
+  further into its room, or a second one, would reach further without
+  reaching the neighbour.
 - **The hall has no coloured light of a gate any more.** The gates' lights
   went into the rooms with the arches, so the hall's own lights are the
   four braziers and the wash, all drawn at the arrival point; the eight a

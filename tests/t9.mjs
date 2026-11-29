@@ -48,6 +48,15 @@ export default [
     wait: 700,
     shot: "hub_room_" + r,
   })),
+  // each rank's room from its door again, all four of its arches opened (a
+  // list of arches in place of the flag), to see every slot's light, the
+  // short ones too
+  ...["E", "D", "C", "B", "A", "S"].map((r, i) => ({
+    name: "hub_lit_" + r,
+    eval: `(() => { DF.setClass("fighter"); DF.enterHub(null, DF.hubArches().map((q) => ({ ...q, open: q.rank === "${r}" }))); ${room(i)} ${at("x", "z", "yaw", 0.22)} return { pass: G.zone === "hub" && G.world.portals.filter((q) => q.open).length === 4 }; })()`,
+    wait: 700,
+    shot: "hub_lit_" + r,
+  })),
   // the whole hall from above, north at the top: the ceilings and the walls'
   // upper courses left out of what is drawn, the light raised and the fog
   // off, so the plan reads

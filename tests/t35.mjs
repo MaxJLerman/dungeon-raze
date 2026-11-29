@@ -318,9 +318,10 @@ export default [
   c.sealed = letters.every((t) => seen[t] === (t !== "E"));
   // a cleared E opens D once D has a gate built, and D's letter with it
   const grove = DF.gateDef("grove"); grove.live = true;
-  DF.clearGate("cave", "fighter"); DF.enterHub(); G.manual = true; look(0, -31, -Math.PI / 2); const dl = label("D");
-  c.dOpen = !!dl && !dl.classList.contains("sealed");
-  grove.live = false; DF.resetCleared();
+  try {
+    DF.clearGate("cave", "fighter"); DF.enterHub(); G.manual = true; look(0, -31, -Math.PI / 2); const dl = label("D");
+    c.dOpen = !!dl && !dl.classList.contains("sealed");
+  } finally { grove.live = false; DF.resetCleared(); }
   // only the hall has losHigh: a world with labels and without it is read
   // with its own los, and nothing throws
   const lh = G.world.losHigh; let noHigh = null;
@@ -411,8 +412,12 @@ export default [
   const w = G.world, got = [], was = DF.R.setLights, open = w.portals.filter((q) => q.open), mine = open.map((q) => DF.portalFront(q, 0.4));
   // the open arches' lights: one each, in the rank's colour
   const lit = mine.map((f) => w.lights.filter((l) => Math.abs(l.x - f.x) < 1e-9 && Math.abs(l.z - f.z) < 1e-9));
-  // each reaches no floor but its own room's and corridor's
-  const reach = open.map((q, i) => { const l = lit[i][0]; return !!l && areas.every((a) => a.rank === q.rank || a.boxes.every((b) => Math.hypot(Math.max(b[0] - l.x, 0, l.x - b[2]), Math.max(b[1] - l.z, 0, l.z - b[3])) > l.r)); });
+  // every arch's light, the 24 as each would be when its gate is open,
+  // reaches no floor but its own room's and corridor's, and an open one's
+  // is that light
+  const A = DF.ARCH_LIGHT, would = w.portals.map((q) => ({ q, x: DF.portalFront(q, A.out).x, z: DF.portalFront(q, A.out).z, r: q.lr }));
+  const reach = would.filter((l) => !(l.r > 2 && l.r <= A.r && areas.every((a) => a.rank === l.q.rank || a.boxes.every((b) => Math.hypot(Math.max(b[0] - l.x, 0, l.x - b[2]), Math.max(b[1] - l.z, 0, l.z - b[3])) > l.r)))).map((l) => l.q.gate);
+  const same = open.every((q, i) => lit[i][0] && lit[i][0].r === q.lr && lit[i][0].y === A.y);
   DF.R.setLights = (L) => { got.push(L.slice()); return was(L); };
   // in the E room, from its door and from its middle, facing its far wall
   // and turned to either side
@@ -422,8 +427,8 @@ export default [
   } finally { DF.R.setLights = was; }
   const miss = got.map((L, i) => (lit.every((ls) => has(L, ls[0])) ? null : views[i])).filter(Boolean);
   function has(L, l) { return L.some((o) => o.x === l.x && o.z === l.z); }
-  const c = { two: open.length === 2 && open.every((q) => q.rank === "E"), one: lit.every((ls) => ls.length === 1 && ls[0].c === DF.GRADES.E.col), reach: reach.every(Boolean), picked: got.length === 10 && miss.length === 0 };
-  return { pass: Object.values(c).every(Boolean), c, miss };`),
+  const c = { two: open.length === 2 && open.every((q) => q.rank === "E"), one: lit.every((ls) => ls.length === 1 && ls[0].c === DF.GRADES.E.col), n: would.length === 24, reach: reach.length === 0, same, picked: got.length === 10 && miss.length === 0 };
+  return { pass: Object.values(c).every(Boolean), c, miss, reach, lr: would.map((l) => l.q.gate + " " + l.r).join(", ") };`),
   // ---- the books: one on its gate's shelves for every recorded run ----
   bstep("a record is a book on its gate's shelf", `
   DF.runsDrop();

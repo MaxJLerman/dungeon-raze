@@ -122,13 +122,66 @@ function hubMouths(coop = false) {
     open: rankOpen(r.rank, coop),
   }));
 }
+// Every floor of the hall's plan, as { rank, boxes } with boxes [x0, z0,
+// x1, z1]: each rank's corridor, from its mouth to its door (its legs
+// meeting at the bends), and its room, then the hall's ("hall") and the
+// library's corridor and room ("library").
+function hubFloors() {
+  const h = HUB_CW / 2,
+    legs = (P) =>
+      P.slice(1).map((q, i) => {
+        const a = P[i],
+          dx = Math.sign(q[0] - a[0]),
+          dz = Math.sign(q[1] - a[1]),
+          ea = i > 0 ? h : 0,
+          eq = i < P.length - 2 ? h : 0,
+          ax = a[0] - dx * ea,
+          az = a[1] - dz * ea,
+          bx = q[0] + dx * eq,
+          bz = q[1] + dz * eq;
+        return [
+          Math.min(ax, bx) - (dx ? 0 : h),
+          Math.min(az, bz) - (dz ? 0 : h),
+          Math.max(ax, bx) + (dx ? 0 : h),
+          Math.max(az, bz) + (dz ? 0 : h),
+        ];
+      });
+  return hubRooms()
+    .map((r) => ({ rank: r.rank, boxes: legs(r.path).concat([r.room]) }))
+    .concat([
+      { rank: "hall", boxes: [[-15, -17, 15, 17]] },
+      {
+        rank: "library",
+        boxes: [
+          [-LIB.door, LIB.room, LIB.door, LIB.hall],
+          [-LIB.side, LIB.back, LIB.side, LIB.room],
+        ],
+      },
+    ]);
+}
+// An open arch's light stands ARCH_LIGHT.out in front of it at y ARCH_LIGHT.y.
+// The renderer has no shadows, so a light lights every floor within its
+// reach, walls or not: an arch's reach is the most, ARCH_LIGHT.r, or less
+// where its room stands near another floor, ARCH_LIGHT.gap short of the
+// nearest floor not its own rank's, to a tenth of a metre down. So a room's
+// lights reach only that room and its corridor, whichever gates are live.
+const ARCH_LIGHT = { out: 0.4, y: 2, r: 10, gap: 0.5 };
+function archLightR(q) {
+  const f = portalFront(q, ARCH_LIGHT.out);
+  let d = Infinity;
+  for (const a of hubFloors())
+    if (a.rank !== q.rank)
+      for (const b of a.boxes) d = Math.min(d, Math.hypot(Math.max(b[0] - f.x, 0, f.x - b[2]), Math.max(b[1] - f.z, 0, f.z - b[3])));
+  return Math.min(ARCH_LIGHT.r, Math.floor((d - ARCH_LIGHT.gap) * 10) / 10);
+}
 // The 24 arches, in GATES order: each gate's against a wall of its rank's
 // room, an entry { x, z, yaw, rank, gate, open } as a portal's, the point
 // PORTAL_WALL out from the wall and yaw into the room. A room's four places,
 // in arch order: the far wall's two, 3 m either side of its middle, left
 // then right as the player coming in at the door sees them, then the left
 // wall's and the right wall's, each at its middle. Each keeps 4 m of clear
-// floor in front.
+// floor in front. lr is the reach its light has when it is open
+// (archLightR).
 function hubArches(coop = false) {
   const slots = {};
   for (const r of hubRooms()) {
@@ -156,12 +209,11 @@ function hubArches(coop = false) {
       at(0, side, -rx, -rz),
     ];
   }
-  return GATES.map((g) => ({
-    ...slots[g.rank][rankGates(g.rank).indexOf(g)],
-    rank: g.rank,
-    gate: g.id,
-    open: archOpen(g, coop),
-  }));
+  return GATES.map((g) => {
+    const q = { ...slots[g.rank][rankGates(g.rank).indexOf(g)], rank: g.rank, gate: g.id, open: archOpen(g, coop) };
+    q.lr = archLightR(q);
+    return q;
+  });
 }
 // Plaques on the hall's +X wall, the player's left at the start, one per
 // hidden class, between the pillars. A plaque is { id, cls, x, z, yaw }: x, z
@@ -1029,17 +1081,18 @@ function genHub(coop = false) {
     lights.push({ x: o.x, y: 1.8, z: o.z, c: CRY.amber, i: 2.2, r: o.lr, ph: i * 1.7 });
     halos.push({ x: o.x, y: 1.3, z: o.z, c: CRY.amber, s: 1.5 });
   });
-  // an open arch's light reaches 10 m, no floor but its own room's and its
-  // corridor's (t35), so in a room its own lights rank first (rendering.md)
+  // an open arch's light reaches no floor but its own room's and its
+  // corridor's (archLightR, t35), so in a room its own lights rank first
+  // (rendering.md)
   for (const q of portals)
     if (q.open)
       lights.push({
-        x: portalFront(q, 0.4).x,
-        y: 2,
-        z: portalFront(q, 0.4).z,
+        x: portalFront(q, ARCH_LIGHT.out).x,
+        y: ARCH_LIGHT.y,
+        z: portalFront(q, ARCH_LIGHT.out).z,
         c: GRADES[q.rank].col,
         i: 2.1,
-        r: 10,
+        r: archLightR(q),
         ph: 0,
       });
   // one cool wash so the row of sealed mouths can be read from the start

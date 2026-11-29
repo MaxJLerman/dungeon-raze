@@ -12,14 +12,14 @@
   lamps, the hall's braziers and arches). **In the hall** (`w.hub`) a light
   is ranked by how far its reach falls short of that point (distance less
   radius), not by distance: the hall's braziers reach 17 m and its wash 22,
-  the library's lights 8 to 10 and an open arch's 10, and by distance the
+  the library's lights 8 to 10 and an open arch's at most 10, and by distance the
   library's corridor brazier would crowd the hall's own out at the arrival
   point. Ranked by reach, every one of the hall's own lights (four
   braziers and the wash) is drawn at the arrival point facing the mouths,
   the library's own in the library, and in a rank's room its open arches'
   (t35 checks all three). An arch's light reaches no floor but its own
-  room's and corridor's, so in a room its own lights rank first
-  (`zones.md`: which arch slots would reach a neighbour if made live).
+  room's and corridor's (its reach is cut short of every other floor,
+  `archLightR`, `zones.md`), so in a room its own lights rank first.
   Every other world ranks by distance as before, so its pictures do not
   change. `DF.buildLights` runs it for a test, which can wrap
   `DF.R.setLights` to see the list.

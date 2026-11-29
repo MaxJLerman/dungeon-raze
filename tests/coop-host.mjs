@@ -1349,14 +1349,17 @@ check("the co-op hall is the same with any save", () => {
   // does not
   const g = h.gateDef("grove");
   g.live = true;
-  h.clearGate("cave", "fighter");
-  assert.equal(h.sum(h.genHub(true)), a.join.sum);
-  assert.notEqual(h.sum(h.genHub()), a.join.sum);
-  h.start({ hub: true });
-  assert.equal(h.sum(h.G.world), a.join.sum);
-  assert.equal(h.G.world.portals.find((q) => q.gate === "grove").open, false);
-  assert.equal(h.G.world.mouths.find((q) => q.rank === "D").open, false);
-  g.live = false;
+  try {
+    h.clearGate("cave", "fighter");
+    assert.equal(h.sum(h.genHub(true)), a.join.sum);
+    assert.notEqual(h.sum(h.genHub()), a.join.sum);
+    h.start({ hub: true });
+    assert.equal(h.sum(h.G.world), a.join.sum);
+    assert.equal(h.G.world.portals.find((q) => q.gate === "grove").open, false);
+    assert.equal(h.G.world.mouths.find((q) => q.rank === "D").open, false);
+  } finally {
+    g.live = false;
+  }
 });
 check("a page's save never opens a co-op arch", () => {
   const h = hall();
