@@ -344,8 +344,30 @@ function loadOpt() {
     if (d.p && typeof d.p === "object") {
       const has = (t, k) =>
         !!t && Object.hasOwn(t, k) && (t[k] === null || PAD_CODES.includes(t[k]));
-      if (d.pv !== 2) {
+      // A whole table from a saved one. An action the save does not hold
+      // (one added since it was written) takes the button `base` gives it
+      // if the save leaves that free, and none if not: a new action never
+      // lands on a button the player gave to something else. Interact may
+      // join Attack, as anywhere.
+      const fill = (t, base) => {
+        const out = {};
+        for (const k in DEFAULT_PAD) {
+          if (has(t, k)) {
+            out[k] = t[k];
+            continue;
+          }
+          const want = base[k],
+            pair = k === "light" ? "interact" : k === "interact" ? "light" : null;
+          let free = true;
+          for (const j in DEFAULT_PAD)
+            if (j !== pair && has(t, j) && t[j] === want) free = false;
+          out[k] = want && free ? want : null;
+        }
+        return out;
+      };
+      if (!(d.pv >= 2)) {
         // A save from before the layouts, when Interact was on Cross or A.
+        // (A later build's save, with a higher mark, is not one of these.)
         // One still on that default takes today's; any other is left as it
         // was, which makes it the custom set.
         const was = Object.assign({}, DEFAULT_PAD, { interact: "P:0" });
@@ -368,13 +390,24 @@ function loadOpt() {
             break;
           }
         }
-        for (const k in DEFAULT_PAD) PAD_BIND[k] = has(d.p, k) ? d.p[k] : base[k];
-        // the remembered custom set, only when every action in it is sound
-        let whole = !!d.pc && typeof d.pc === "object";
-        for (const k in DEFAULT_PAD) if (whole && !has(d.pc, k)) whole = false;
-        if (whole) {
-          PAD_SAVE.custom = {};
-          for (const k in DEFAULT_PAD) PAD_SAVE.custom[k] = d.pc[k];
+        Object.assign(PAD_BIND, fill(d.p, base));
+        // The remembered custom set, only when every action it holds is
+        // sound; one it does not hold is filled from the default, so a new
+        // action does not cost a player their set. A set that comes out as
+        // a layout is no custom set.
+        const pc = d.pc;
+        let sound = !!pc && typeof pc === "object" && !Array.isArray(pc);
+        for (const k in DEFAULT_PAD)
+          if (sound && Object.hasOwn(pc, k) && !has(pc, k)) sound = false;
+        if (sound) {
+          const made = fill(pc, DEFAULT_PAD);
+          let isLayout = false;
+          for (const id in PAD_LAYOUTS) {
+            let fits = true;
+            for (const k in DEFAULT_PAD) if (made[k] !== PAD_LAYOUTS[id][k]) fits = false;
+            if (fits) isLayout = true;
+          }
+          if (!isLayout) PAD_SAVE.custom = made;
         }
       }
       if (!PAD_SAVE.custom && padLayout() === "custom")

@@ -403,7 +403,9 @@
   `toggleSound()`. `boot()` hands the saved setting to `SFX.set` before
   audio can start, and `SFX.init` starts the volume from it, so a mute
   holds through the first click; it used to be undone there, and lost on
-  reload. Play solo opens the class screen with `openMenu("class",
+  reload. In a browser with no WebGL 2 `boot()` returns before any of this
+  is wired, so it sets the button `hidden` there and the CSS takes it off
+  the screen: a button that does nothing is not shown. Play solo opens the class screen with `openMenu("class",
   "solo")`; the pause screen's Change class calls `openMenu("class")` with
   no reason. `classFor` holds it (`"solo"`, or `null` from pause) and
   `classRender()` sets the screen from it: from Play solo the forward
@@ -609,7 +611,14 @@
   `shots/t30-class-all.png` (every class) and the three
   `shots/iphone-se-t30-*.png`.
   `node tests/t30-nogl.mjs` opens the page in a browser with no WebGL 2 and
-  checks the message and that both Play buttons are disabled.
+  checks the message, that both Play buttons are disabled and that the
+  sound button is not shown. **Known problem, older than the sound
+  button:** in that browser the page is blank. `boot()` sets the message
+  and returns before anything calls `show("title")`, so `#scr-title` is
+  never on screen and the message is never read. The test reads the text
+  from the DOM and puts the menu up itself to check the sound button.
+  Showing the menu there also needs How to play and Controls dealt with:
+  their click handlers are wired after the return.
 - `tests/t34.mjs` holds the leaving question (`score.md` says how to run
   it): asked by each of the four buttons in cave E 99 with the cave left as
   it was, Abandon and Keep fighting for each, nothing asked in the hall,

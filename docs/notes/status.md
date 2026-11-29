@@ -573,6 +573,9 @@
     lectern, because the press inspects there. On the
     narrowest phones the layout boxes wrap to two rows, so the drawing
     starts below the fold and the screen scrolls.
+  - Found and not fixed, older than this branch: a browser with no WebGL 2
+    gets a blank page. The message saying so is set but the main menu is
+    never shown (`zones.md`).
   - Test failures seen, not caused by this branch:
     - `t29` as `DEVICE=oneplus-13` fails "the room screen fits and its
       controls are finger-sized under touch": the Healer's class card is
@@ -607,7 +610,9 @@
    (`feat/controller-layouts`) keep Cross or A free for it, and Interact
    is on the attack button, so the jump shares its button with nothing. The
    Controller layout tab already shows Cross as "Jump (not built yet)";
-   take that note out of `padDrawSvg` when the jump is bound. What the
+   take that note out of `padDrawSvg` when the jump is bound. A player
+   with a custom set from before the layouts has Interact on Cross, so the
+   jump will load unbound for them (`controller.md`). What the
    jump is for in a fight (movement, clearing slam shockwaves, jump attacks,
    invulnerability) is undecided; ask the owner before building it. The floor is flat, so there is nothing to
    jump onto. A touch Jump button must fit the owner's honeycomb layout.

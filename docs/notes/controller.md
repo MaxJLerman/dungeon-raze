@@ -54,7 +54,11 @@
   the actions on it in `ACTIONS` order, joined with a middle dot (`heal`
   reads Flask and `mute` Sound). The sticks always read Move and Look, with
   what their press does after it. A button holding `light` or `heavy` has
-  the class `atk` and is drawn in ember. A button holding nothing has no
+  the class `atk` and is drawn in ember. The D-pad is one cross with four
+  arms over it (`.arm`, `data-btn` `P:12` to `P:15`) that draw nothing
+  unless they hold an attack. The button's name in a label is a
+  `tspan.pname`; it is not `.key`, which How to play styles. A button
+  holding nothing has no
   label, except that while `layout` is not `custom` Cross or A reads "Jump
   (not built yet)" and the D-pad reads "Empty, kept for later abilities",
   both dim. Bound D-pad directions get a line each round the D-pad's leader,
@@ -94,10 +98,18 @@
   was on `P:0`: one that is exactly that old default becomes `shoulder`, and
   any other is loaded as it was and becomes the custom set. `pv` is what
   stops a player who later puts Interact on Cross by hand from being moved
-  again. In a `pv: 2` save an action that is missing comes from the layout
-  the rest of the save matches, so a new action (the jump) cannot take a
-  player off their layout. A `pc` that is not a whole table of sound values
-  is dropped.
+  again; a `pv` above 2, from a later build, is read as a `pv: 2` save and
+  never as an old one. In a `pv: 2` save an action that is missing comes
+  from the layout the rest of the save matches, so a new action (the jump)
+  cannot take a player off their layout. `fill(t, base)` in `loadOpt` does
+  that for `p` and for `pc`, with one condition: if the save gave the
+  button to another action, the missing one gets none, so a new action
+  never lands on a button the player chose for something else (Interact may
+  still join Attack). An old custom set keeps Interact on Cross, so the
+  jump will load unbound for that player and not share Cross. A `pc` is
+  filled from the default layout, so adding an action does not drop a
+  player's custom set. A `pc` holding a value that is not sound, or one
+  that comes out the same as a layout, is dropped.
 - Axes. A pad whose `mapping` is not `"standard"` may rest an axis off-centre
   (older Firefox puts the triggers on axes at -1). `PAD.ax(p, i)` reads such an
   axis as 0 until it has once been inside the dead zone (`PAD.axOk`, by pad

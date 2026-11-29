@@ -51,7 +51,7 @@ function padDrawSvg(bind, fam, layout) {
     texts = "";
   // one label: the button's name beside what it does, the name nearest the pad
   const text = (code, side, x, y, key, act, soft) => {
-    const k = (gap) => '<tspan class="key"' + gap + ">" + esc(key) + "</tspan>",
+    const k = (gap) => '<tspan class="pname"' + gap + ">" + esc(key) + "</tspan>",
       a = (gap) =>
         "<tspan" + (soft ? ' class="soft"' : "") + gap + ">" + esc(act) + "</tspan>",
       gap = ' dx="5"';
@@ -98,6 +98,9 @@ function padDrawSvg(bind, fam, layout) {
     .forEach((c, i) => text(c, "m", 450, 345 + i * 22, padName(c, fam), names(c)));
   const part = (code, shape) =>
       "<" + shape + ' data-btn="' + code + '" class="part' + atk(code) + '"/>',
+    arm = (code, x, y, w, h) =>
+      '<rect data-btn="' + code + '" class="arm' + atk(code) + '" x="' + x + '" y="' + y +
+      '" width="' + w + '" height="' + h + '" rx="3"/>',
     face = (code, x, y) =>
       part(code, 'circle cx="' + x + '" cy="' + y + '" r="11"') +
       '<text class="glyph" x="' + x + '" y="' + (y + 4.5) + '">' +
@@ -115,6 +118,11 @@ function padDrawSvg(bind, fam, layout) {
     '<rect class="inner" x="491" y="164" width="7" height="14" rx="3"/>' +
     '<rect class="part" x="348" y="182" width="14" height="46" rx="3"/>' +
     '<rect class="part" x="332" y="198" width="46" height="14" rx="3"/>' +
+    // the D-pad's four arms, up, down, left, right: lit when one attacks
+    arm("P:12", 348, 182, 14, 16) +
+    arm("P:13", 348, 212, 14, 16) +
+    arm("P:14", 332, 198, 16, 14) +
+    arm("P:15", 362, 198, 16, 14) +
     part("P:10", 'circle cx="405" cy="258" r="20"') +
     '<circle class="inner" cx="405" cy="258" r="12"/>' +
     part("P:11", 'circle cx="495" cy="258" r="20"') +

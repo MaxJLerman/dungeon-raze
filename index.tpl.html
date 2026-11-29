@@ -1335,6 +1335,10 @@
         font-size: 18px;
         letter-spacing: 0.03em;
       }
+      /* gone where it could do nothing: a browser with no WebGL 2 (boot) */
+      .scr #btnSound[hidden] {
+        display: none;
+      }
       #btnSound svg {
         width: 1.25em;
         height: 1.25em;
@@ -1921,10 +1925,21 @@
         font-size: 17px;
         fill: var(--bone);
       }
-      .paddraw .key {
+      /* the name of the button in a label (not `.key`, which How to play styles) */
+      .paddraw .pname {
         font-size: 15px;
         font-weight: 600;
         fill: var(--dim);
+      }
+      /* an arm of the D-pad: drawn only when it holds an attack */
+      .paddraw .arm {
+        fill: none;
+        stroke: none;
+      }
+      .paddraw .arm.atk {
+        stroke: var(--ember);
+        stroke-width: 1.4;
+        fill: rgba(255, 179, 71, 0.16);
       }
       .paddraw .soft {
         fill: var(--dim);
@@ -1945,7 +1960,7 @@
         .paddraw text {
           font-size: 21px;
         }
-        .paddraw .key {
+        .paddraw .pname {
           font-size: 18px;
         }
         .paddraw .glyph {

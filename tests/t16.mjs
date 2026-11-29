@@ -705,6 +705,23 @@ export default [
   b = load({ pv: 2, p: face }); c.missingFromFace = b.tool === "P:7" && DF.padLayout() === "face";
   for (const pc of ["x", 4, [], { light: "bogus" }, { light: "P:9" }]) { b = load({ pv: 2, p: DF.DEFAULT_PAD, pc }); if (DF.PAD_SAVE.custom !== null || DF.padLayout() !== "shoulder") c.badCustom = false; }
   c.badCustom = c.badCustom !== false;
+  // a save from a later build is not taken for one from before the layouts
+  const mine = { ...DF.DEFAULT_PAD, heal: "P:12" };
+  b = load({ pv: 3, p: old, pc: mine }); c.later = b.interact === "P:0" && DF.padLayout() === "custom";
+  b = load({ pv: 3, p: DF.DEFAULT_PAD, pc: mine }); c.laterCustom = DF.padLayout() === "shoulder" && !!DF.PAD_SAVE.custom && DF.PAD_SAVE.custom.heal === "P:12";
+  // a custom set saved before an action existed keeps the rest: the action
+  // takes the default's button if the set leaves it free, and none if not
+  const cut = (t, k) => { const o = { ...t }; delete o[k]; return o; }, pcOf = (pc) => { load({ pv: 2, p: DF.DEFAULT_PAD, pc }); return DF.PAD_SAVE.custom; };
+  let s = pcOf(cut(mine, "tool")); c.pcFilled = !!s && s.tool === "P:3" && s.heal === "P:12" && Object.keys(s).join() === Object.keys(DF.DEFAULT_PAD).join();
+  s = pcOf(cut({ ...DF.DEFAULT_PAD, heal: "P:3" }, "tool")); c.pcClash = !!s && s.tool === null && s.heal === "P:3";
+  s = pcOf(cut(mine, "interact")); c.pcPair = !!s && s.interact === "P:5" && s.light === "P:5";
+  s = pcOf(cut({ ...mine, light: "P:0", dodge: "P:5", lock: "P:1" }, "interact")); c.pcPairClash = !!s && s.interact === null && s.dodge === "P:5";
+  // the bindings themselves follow the same rule: an action the save does not
+  // hold never lands on a button the player gave to something else
+  b = load({ pv: 2, p: cut({ ...DF.DEFAULT_PAD, heal: "P:3" }, "tool") }); c.pClash = b.tool === null && b.heal === "P:3";
+  b = load({ pv: 2, p: cut({ ...DF.DEFAULT_PAD, heal: "P:12" }, "tool") }); c.pFilled = b.tool === "P:3" && b.heal === "P:12";
+  // one that comes out as a layout is no custom set
+  c.pcIsLayout = pcOf({}) === null && pcOf(cut(DF.DEFAULT_PAD, "tool")) === null && pcOf({ ...DF.PAD_LAYOUTS.face }) === null;
   b = load({}); c.noPads = DF.PAD_SAVE.custom === null;
   reset(); DF.saveOpt(); return { pass: Object.values(c).every(Boolean), c };`),
   step("Defaults resets the pad", `
@@ -999,6 +1016,16 @@ export default [
   const d = document.createElement("div"); d.innerHTML = DF.padDrawSvg({ ...DF.DEFAULT_PAD, sprint: null, dodge: "P:10" }, "xbox", "custom");
   c.stickOther = d.querySelector('text[data-code="P:10"]').textContent.replace(/\\s+/g, " ").trim() === "Move · press LS for dodge Left stick";
   pads(mk()); tick(2); DF.show("title"); reset(); return { pass: Object.values(c).every(Boolean), c };`),
+  step("an attack on the D-pad is drawn in ember, and a label's button name has its own class", `
+  reset(); DF.show("title"); DF.openMenu("controls"); document.querySelector("#tabLayout").click();
+  DF.setPadBind("heavy", "P:12"); DF.renderControls();
+  const arm = (code) => document.querySelector('#padDraw [data-btn="' + code + '"]'), st = (el) => getComputedStyle(el).stroke, c = {};
+  c.arms = ["P:12", "P:13", "P:14", "P:15"].every((k) => !!arm(k));
+  c.ember = c.arms && arm("P:12").classList.contains("atk") && st(arm("P:12")) === st(arm("P:5")) && st(arm("P:12")) !== "none";
+  c.others = c.arms && ["P:13", "P:14", "P:15"].every((k) => !arm(k).classList.contains("atk") && st(arm(k)) === "none") && !arm("P:7").classList.contains("atk");
+  // the name of the button in a label: not the class How to play styles
+  c.names = document.querySelectorAll("#padDraw tspan.pname").length >= 8 && !document.querySelector("#padDraw .key");
+  DF.show("title"); reset(); return { pass: Object.values(c).every(Boolean), c };`),
   step("a pad reaches the tabs and picks a layout", `
   const q = (s) => document.querySelector(s), c = {};
   const press = (i) => { pads(mk({ b: { [i]: 1 } })); tick(2); pads(mk()); tick(3); };
@@ -1022,7 +1049,7 @@ export default [
   return { pass: DF.PAD.fam === "ps" && DF.padLayout() === "face" };`, "pad-layout-ps"),
   step("pad layout shot, custom", `
   const PS = "DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)";
-  DF.setPadBind("heal", "P:12"); DF.setPadBind("tool", "P:15"); DF.setPadBind("lock", "P:8"); DF.setPadBind("dodge", "P:17"); DF.setPadBind("interact", "P:0"); DF.renderControls();
+  DF.setPadBind("heal", "P:12"); DF.setPadBind("tool", "P:15"); DF.setPadBind("lock", "P:8"); DF.setPadBind("dodge", "P:17"); DF.setPadBind("interact", "P:0"); DF.setPadBind("heavy", "P:13"); DF.renderControls();
   pads(mk({ id: PS })); tick(2); await draw(); await draw();
   return { pass: DF.padLayout() === "custom" };`, "pad-layout-custom"),
   step("pad controls shot", `

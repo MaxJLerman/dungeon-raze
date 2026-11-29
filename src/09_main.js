@@ -623,6 +623,8 @@ function boot() {
     say.hidden = false;
     $("btnSolo").disabled = true;
     $("btnCoop").disabled = true;
+    // nothing below runs, so the sound button would do nothing: take it away
+    $("btnSound").hidden = true;
     return;
   }
   loadOpt();
