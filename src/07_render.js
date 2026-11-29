@@ -753,6 +753,102 @@ function drawMendFx(p) {
     R.sprite(p.x + Math.cos(an) * 0.55, 0.1 + w * 1.9, p.z + Math.sin(an) * 0.55, 0.14, 0.5, 1, 0.6, 0.85 * Math.sin(w * PI) * k);
   }
 }
+// The Healer's guardian (G.ward): a tall featureless figure of pale light at
+// the healer's right shoulder, made only of additive ribbons and sprites, so
+// it never reads as a body: a soft silhouette that tapers to a wisp below, a
+// brighter core, a glowing head, motes rising off it. G.ward.x, z already
+// carry a strike's dash; it leans into the dash and a streak of light runs
+// from it to what it struck. It fades in and out over HEALER.fadeT.
+function drawWard() {
+  const W = G.ward;
+  if (!W) return;
+  const p = G.player,
+    k = sat((HEALER.wardT - W.t) / HEALER.fadeT) * sat(W.t / HEALER.fadeT),
+    c = wardPale(p.cls.col),
+    cm = R.cam,
+    rl = Math.hypot(cm.rx, cm.rz) || 1,
+    rx = cm.rx / rl,
+    rz = cm.rz / rl,
+    H = 2.3,
+    y0 = W.y + Math.sin(G.t * 1.7) * 0.06;
+  if (k <= 0) return;
+  // the lean into a strike, strongest at the far end of the dash
+  let lx = 0,
+    lz = 0;
+  if (W.aim) {
+    const dx = W.aim.x - W.x,
+      dz = W.aim.z - W.z,
+      d = Math.hypot(dx, dz) || 1,
+      s = Math.sin(PI * sat(W.dash / 0.6)) * 0.45;
+    lx = (dx / d) * s;
+    lz = (dz / d) * s;
+  }
+  // u runs 0 at its foot to 1 at its crown; it sways most below
+  const at = (u) => {
+    const sw = Math.sin(G.t * 2.3 + u * 4) * 0.07 * (1 - u);
+    return [W.x + lx * u * u + rx * sw, y0 + u * H, W.z + lz * u * u + rz * sw];
+  };
+  // half its width: a wisp at the foot, a robe, shoulders, a neck
+  const half = (u) =>
+    u < 0.6
+      ? 0.04 + 0.26 * Math.pow(u / 0.6, 0.7)
+      : u < 0.79
+        ? 0.3 + 0.15 * smooth((u - 0.6) / 0.19)
+        : 0.45 - 0.32 * smooth((u - 0.79) / 0.06);
+  const strip = (w, a) =>
+    R.ribbon(
+      18,
+      (t, side) => {
+        const u = t * 0.85,
+          q = at(u),
+          h = half(u) * w * (side ? 1 : -1);
+        return [q[0] + rx * h, q[1], q[2] + rz * h];
+      },
+      c[0],
+      c[1],
+      c[2],
+      (t) => a * k * sat(t / 0.35),
+    );
+  strip(1.15, 0.55);
+  strip(0.6, 0.5);
+  strip(0.2, 0.6);
+  // a soft fill down the body, as wide as it is
+  for (let i = 0; i < 9; i++) {
+    const u = 0.12 + i * 0.085,
+      q = at(u);
+    R.sprite(q[0], q[1], q[2], half(u) * 1.5, c[0], c[1], c[2], 0.16 * k * sat(u / 0.4));
+  }
+  const head = at(0.93),
+    chest = at(0.7);
+  R.sprite(head[0], head[1], head[2], 0.17, c[0], c[1], c[2], 1.1 * k);
+  R.sprite(head[0], head[1], head[2], 0.4, c[0], c[1], c[2], 0.35 * k);
+  R.sprite(chest[0], chest[1], chest[2], 0.75, c[0], c[1], c[2], 0.22 * k);
+  for (let i = 0; i < 6; i++) {
+    const w = (G.t * 0.5 + i / 6) % 1,
+      an = i * 2.4 + G.t;
+    R.sprite(W.x + Math.cos(an) * 0.3, y0 + 0.3 + w * 2.2, W.z + Math.sin(an) * 0.3, 0.08, c[0], c[1], c[2], 0.8 * Math.sin(w * PI) * k);
+  }
+  R.flat(W.x, 0.05, W.z, 0.55, c[0], c[1], c[2], 0.12 * k);
+  // the strike: a streak from its chest to what it struck, bright as it lands
+  if (W.aim) {
+    const a = W.aim,
+      s = 1 - sat(W.dash / 0.55),
+      ty = (a.def.top || 1.5) * 0.55;
+    if (s > 0)
+      R.ribbon(
+        10,
+        (t, side) => [
+          lerp(chest[0], a.x, t) + rx * (side ? 0.05 : -0.05),
+          lerp(chest[1], ty, t),
+          lerp(chest[2], a.z, t) + rz * (side ? 0.05 : -0.05),
+        ],
+        c[0],
+        c[1],
+        c[2],
+        (t) => 0.7 * s * k * (0.3 + 0.7 * t),
+      );
+  }
+}
 function drawMines() {
   for (const m of G.mines) {
     MINE_FIG.p[0] = m.x;
@@ -1217,6 +1313,7 @@ function render() {
     }
   }
   if (p.state !== "dead") drawMendFx(p);
+  drawWard();
   for (const q of G.pending) {
     if (!q.beam) continue;
     const k = 1 - q.t / 0.9,

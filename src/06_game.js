@@ -61,6 +61,8 @@ const G = {
   chunks: [],
   // the Warden for two's seal while it stands, { t, ids, down, fade } (sealBegin)
   seal: null,
+  // the Healer's guardian spirit while one is out (useSpecial, wardUpdate), else null
+  ward: null,
   // how dark the cave is, { v, to }: both 0 to 1, v moving toward to (darkUpdate)
   dark: { v: 0, to: 0 },
   // this run's score and combo (runFresh, 06a_score.js), the run before
@@ -392,6 +394,9 @@ const HEALER = {
   wardSteal: 0.2, // share of its damage that heals the healer
   firstR: 4, // metres: wind-ups it strikes first at
   firstCD: 2.5, // seconds between first strikes
+  wardSide: 0.75, // metres right of the healer it floats (its hits come from there)
+  wardY: 0.3, // metres it floats above the floor (drawing only)
+  wardDash: 0.35, // seconds a strike's dash out to the target and back takes
   stillT: 1.5, // seconds still before fading
   fadeT: 0.25, // seconds to fade in or out (drawing only)
   touch: 0.15, // metres past the two bodies' radii that finds a hidden healer
@@ -2056,6 +2061,8 @@ function makePlayer(id) {
     countering: false,
     shieldFx: 0,
     mend: null,
+    // the enemy the player last hit (hitEnemy), for the guardian's aim
+    lastHit: null,
   };
 }
 function setClass(id) {
@@ -2088,7 +2095,9 @@ function setClass(id) {
     countering: false,
     shieldFx: 0,
     mend: null,
+    lastHit: null,
   });
+  G.ward = null;
 }
 function makeEnemy(s) {
   const d = (G.edef || EDEF)[s.type];
@@ -2225,7 +2234,9 @@ function resetRun() {
     G.player.countering = false;
     G.player.shieldFx = 0;
     G.player.mend = null;
+    G.player.lastHit = null;
   }
+  G.ward = null;
   G.bossDead = false;
   G.bossSeen = false;
   G.gate = null;
@@ -2436,7 +2447,9 @@ function respawn() {
     countering: false,
     shieldFx: 0,
     mend: null,
+    lastHit: null,
   });
+  G.ward = null;
   G.grabGrace = 0;
   // the same cave again: its rubble has to come out of the field
   G.world.clearRocks();
@@ -2749,6 +2762,7 @@ function kill(e, quiet = false) {
     SFX.kill();
     sparks(e.x, e.def.top * 0.5, e.z, 26, e.fig.eye, 7, 0.7, 0.14);
   }
+  if (p.lastHit === e) p.lastHit = null;
   if (p.lock === e) {
     p.lock = null;
     let b = null,
@@ -2798,13 +2812,16 @@ function openGate() {
 // What any hit does to the one it lands on, before damage and knock: it
 // flashes, hunts (past the leash), learns where the player is and fills
 // posture. Shared by hitEnemy and blockHit so the two cannot drift apart.
-function noticeHit(e, post) {
+// A guardian's hit (o.ward) while the healer is veiled tells the enemy nothing
+// of the healer: it wakes nothing and sets no last-seen spot.
+function noticeHit(e, post, o = {}) {
   const p = G.player;
   e.flash = 1;
+  const told = !(o.ward && p.veil);
   // a hit always starts a hunt, even past the leash
-  if (!e.def.boss && !e.def.dummy) e.prov = PURSUIT.provoke;
-  alertE(e, true);
-  if (!e.def.boss && !e.def.dummy) {
+  if (told && !e.def.boss && !e.def.dummy) e.prov = PURSUIT.provoke;
+  if (told) alertE(e, true);
+  if (told && !e.def.boss && !e.def.dummy) {
     // a hit tells the enemy where it came from
     e.lsx = p.x;
     e.lsz = p.z;
@@ -2822,8 +2839,8 @@ function noticeHit(e, post) {
 }
 // A hit a type's hook refused: no damage, no knock, no flinch, no hitstop and
 // no focus. It still counts as an attack on the enemy.
-function blockHit(e, post) {
-  noticeHit(e, post);
+function blockHit(e, post, o) {
+  noticeHit(e, post, o);
   sparks(e.x, 1.0 * e.fig.o.sc + 0.2, e.z, 7, WHITE, 5, 0.25);
   SFX.block();
   if (e.state !== "stagger" && e.state !== "roar" && e.posture >= e.def.posture)
@@ -2834,8 +2851,11 @@ function hitEnemy(e, dmg, post, o = {}) {
   if (e.dead || e.state === "fall" || e.hidden || e.safe) return;
   const p = G.player,
     c = p.cls;
+  // the guardian's aim: every hit of the player's own, not a foe's, a cloud's
+  // or the guardian's
+  if (!o.ward && !o.foe && !o.dot) p.lastHit = e;
   // the Riftwalker's trait: the first hit after coming out of a rift
-  if (p.riftBonus > 0 && !o.dot) {
+  if (p.riftBonus > 0 && !o.dot && !o.ward) {
     dmg *= 1 + RIFT.bonus;
     p.riftBonus = 0;
   }
@@ -2844,7 +2864,7 @@ function hitEnemy(e, dmg, post, o = {}) {
   if (bh && bh.hit) {
     const r = bh.hit(e, dmg, post, o);
     if (r) {
-      if (r.blocked) return blockHit(e, r.post);
+      if (r.blocked) return blockHit(e, r.post, o);
       dmg = r.dmg;
       post = r.post;
     }
@@ -2854,8 +2874,9 @@ function hitEnemy(e, dmg, post, o = {}) {
   // An enemy that the boss chamber rule keeps from waking is not caught off
   // guard: without this every hit on it would be an ambush.
   const held = G.inBoss && !e.def.boss && !e.inArena;
-  // o.pre: a co-op client's proposal, its multipliers already in the damage
-  if (o.pre) {
+  // o.pre: a co-op client's proposal, its multipliers already in the damage;
+  // o.ward: the Healer's guardian, which no multiplier touches
+  if (o.pre || o.ward) {
     // nothing more
   } else if (
     !e.aware &&
@@ -2877,7 +2898,7 @@ function hitEnemy(e, dmg, post, o = {}) {
     say("BACKSTAB", "crit", 0.8);
     SFX.crit();
   }
-  if (p.buff === "berserk" && !o.pre) {
+  if (p.buff === "berserk" && !o.pre && !o.ward) {
     mult *= 1.4;
     p.hp = Math.min(p.maxHp, p.hp + dmg * 0.15);
   }
@@ -2890,6 +2911,8 @@ function hitEnemy(e, dmg, post, o = {}) {
       p.hp +
         dmg * mult * (c.counter && p.countering ? HEALER.counterSteal : c.steal),
     );
+  // the guardian's strike heals the healer by a share of it
+  if (o.ward) p.hp = Math.min(p.maxHp, p.hp + dmg * HEALER.wardSteal);
   const hp0 = e.hp;
   // a co-op client proposes its hit to the host and shows its own guess
   if (NET && NET.onHit(e, dmg * mult, post, o, mult)) {
@@ -2901,7 +2924,7 @@ function hitEnemy(e, dmg, post, o = {}) {
   // a type's least health after a hit, past every multiplier (the crocodile's marks)
   if (bh && bh.hpFloor) e.hp = Math.max(e.hp, bh.hpFloor(e));
   scoreHit(e, hp0 - Math.max(0, e.hp), o);
-  noticeHit(e, post);
+  noticeHit(e, post, o);
   const [dx, dz] = hitShow(e, o, mult);
   // o.dot: damage over time (a poison cloud's tick). It deals its damage and
   // posture and can stagger or kill, but gives no knockback, flinch, hitstop,
@@ -2970,10 +2993,11 @@ function hitShow(e, o, mult) {
     1.0 * e.fig.o.sc + 0.2,
     e.z - dz * e.r * 0.6,
     o.dot ? 3 : o.heavy ? 16 : 9,
-    mult > 1 ? AMBER : close ? WHITE : c.col,
+    mult > 1 ? AMBER : o.ward ? wardPale(c.col) : close ? WHITE : c.col,
     o.heavy ? 8 : 6,
   );
-  if (o.dot) {
+  // the guardian's strike gives the player nothing either, and sounds softly
+  if (o.dot || o.ward) {
     // nothing for the player
   } else if (close) {
     G.hitstop = Math.max(G.hitstop, o.heavy ? 0.1 : 0.055);
@@ -2983,7 +3007,7 @@ function hitShow(e, o, mult) {
     G.shake = Math.max(G.shake, o.heavy ? 0.3 : 0.12);
     p.focus = Math.min(100, p.focus + (o.src === "aoe" ? 2 : 3));
   }
-  if (!o.dot) SFX.hit(o.heavy);
+  if (!o.dot) SFX.hit(o.heavy, o.ward ? 0.4 : 1);
   if (o.heavy && o.src === "melee") PAD.rumble("heavy");
   return [dx, dz];
 }
@@ -2998,15 +3022,17 @@ function hitFlinches(def, heavy, dot, state) {
 }
 // What a hit that did not kill does to e's state: nothing in a stagger or a
 // roar; a stagger once its posture is full; else a flinch, unless it is mid
-// swing. True when its state changed. Shared by hitEnemy and a co-op
-// client's guess.
+// swing. A guardian's first strike (o.cancel) flinches a non-boss in a wind-up
+// or a hold whatever its poise, so the attack never lands and a hold ends.
+// True when its state changed. Shared by hitEnemy and a co-op client's guess.
 function hitReact(e, o) {
   if (e.state === "stagger" || e.state === "roar") return false;
   if (e.posture >= e.def.posture) {
     stagger(e);
     return true;
   }
-  if (hitFlinches(e.def, o.heavy, o.dot, e.state) && e.state !== "act") {
+  const cut = o.cancel && !e.def.boss && (e.state === "wind" || e.state === "hold");
+  if ((cut || hitFlinches(e.def, o.heavy, o.dot, e.state)) && e.state !== "act") {
     e.state = "hit";
     e.t = 0;
     e.hitT = 0;
@@ -3240,6 +3266,7 @@ function playerDie() {
   p.t = 0;
   p.lock = null;
   p.buff = null;
+  G.ward = null;
   G.deaths++;
   // the run's deaths, and the boss fight's when it is on
   G.run.deaths++;
@@ -3744,6 +3771,10 @@ function useSpecial(ix, iz, il) {
     sp = p.cls.special,
     w = G.world;
   if (sp.id === "blink") return startBlink(ix, iz, il);
+  if (sp.id === "ward" && G.ward) {
+    say("The guardian is already here", "bad", 0.8);
+    return false;
+  }
   if (p.focus < sp.cost) {
     say("Not enough focus", "bad", 0.8);
     return false;
@@ -3853,6 +3884,13 @@ function useSpecial(ix, iz, il) {
     startDrop(p.x + Math.sin(a) * ok, p.z + Math.cos(a) * ok);
   } else if (sp.id === "grapple") {
     if (!startGrapple()) return false;
+  } else if (sp.id === "ward") {
+    // it leaves the healer as they were: no pose, no move, Stillness kept
+    G.ward = { t: HEALER.wardT, cd: 0, first: 0, x: p.x, z: p.z, y: HEALER.wardY, aim: null, dash: 0 };
+    wardPlace(G.ward, p);
+    SFX.shrine();
+    sparks(G.ward.x, 1.4, G.ward.z, 24, wardPale(p.cls.col), 4, 0.7);
+    say("GUARDIAN", "good", 1);
   } else if (sp.id === "volley") {
     const a = aimRanged();
     p.yaw = a;
@@ -3888,6 +3926,115 @@ function mendStep(t, dt) {
   t.hp = Math.min(t.maxHp, t.hp + m.rate * d);
   m.left -= d;
   if (m.left <= 0) t.mend = null;
+}
+// ---- the Healer's guardian spirit ----
+// G.ward while one is out: { t, cd, first, x, z, y, aim, dash }. t is the
+// seconds left, cd until its next plain strike, first until its next first
+// strike; x, z, y where it is drawn, at the healer's right shoulder or out on
+// a strike's dash; aim the enemy it last struck and dash how far into that
+// strike (0 to 1, back home at 1). Each strike lands at once, as it leaves the
+// shoulder, so a first strike stops a wind-up in the step it is seen; the
+// dash out and back is for the eye.
+function wardUpdate(dt) {
+  const W = G.ward,
+    p = G.player;
+  W.t -= dt;
+  if (W.t <= 0) {
+    G.ward = null;
+    return;
+  }
+  W.cd = Math.max(0, W.cd - dt);
+  W.first = Math.max(0, W.first - dt);
+  if (W.aim && (W.dash += dt / HEALER.wardDash) >= 1) {
+    W.aim = null;
+    W.dash = 0;
+  }
+  wardPlace(W, p);
+  const f = wardFirst();
+  if (f) {
+    W.first = HEALER.firstCD;
+    wardStrike(f, !f.def.boss);
+    return;
+  }
+  // veiled, it only strikes first: it does not go hunting
+  if (W.cd > 0 || p.veil) return;
+  const e = wardTarget();
+  if (e) wardStrike(e, false);
+}
+// Where the guardian is drawn: at the healer's right shoulder, or on the way
+// out to its target and back (out over the first 30% of the dash).
+function wardPlace(W, p) {
+  const hx = p.x - Math.cos(p.yaw) * HEALER.wardSide,
+    hz = p.z + Math.sin(p.yaw) * HEALER.wardSide;
+  W.x = hx;
+  W.z = hz;
+  if (!W.aim) return;
+  const a = W.aim,
+    dx = a.x - hx,
+    dz = a.z - hz,
+    d = Math.hypot(dx, dz) || 1,
+    reach = Math.max(0, d - a.r - 0.35),
+    k = W.dash < 0.3 ? smooth(W.dash / 0.3) : 1 - smooth((W.dash - 0.3) / 0.7);
+  W.x = hx + (dx / d) * reach * k;
+  W.z = hz + (dz / d) * reach * k;
+}
+function wardStrike(e, cancel) {
+  const W = G.ward;
+  W.cd = HEALER.wardEvery;
+  // its hit comes from where it is as it leaves the shoulder
+  const fx = W.x,
+    fz = W.z;
+  W.aim = e;
+  W.dash = 0;
+  hitEnemy(e, HEALER.wardDmg, HEALER.wardPost, { src: "ward", ward: true, fx, fz, cancel });
+}
+// What the guardian may strike: what any new way of hitting skips, it skips
+function wardCan(e) {
+  return !e.dead && e.state !== "fall" && !e.hidden && !e.aloft && !e.safe;
+}
+// Its plain target: the lock within wardLock of the healer, else the enemy
+// the player last hit within wardLock, else the nearest hunter within wardNear.
+function wardTarget() {
+  const p = G.player,
+    near = (e, r) => e && wardCan(e) && Math.hypot(e.x - p.x, e.z - p.z) <= r;
+  if (near(p.lock, HEALER.wardLock)) return p.lock;
+  if (near(p.lastHit, HEALER.wardLock)) return p.lastHit;
+  let b = null,
+    bd = HEALER.wardNear;
+  for (const e of G.enemies)
+    if (e.aware && wardCan(e)) {
+      const d = Math.hypot(e.x - p.x, e.z - p.z);
+      if (d <= bd) {
+        bd = d;
+        b = e;
+      }
+    }
+  return b;
+}
+// The one enemy it strikes first this step, once its cooldown is clear: the
+// nearest within firstR in the wind-up of anything but a shot or a volley,
+// or holding the healer.
+function wardFirst() {
+  const p = G.player;
+  if (G.ward.first > 0) return null;
+  let b = null,
+    bd = HEALER.firstR;
+  for (const e of G.enemies) {
+    if (!wardCan(e)) continue;
+    const wind = e.state === "wind" && e.atk && e.atk.kind !== "shot" && e.atk.kind !== "volley",
+      hold = e.state === "hold" && p.hold && p.hold.by === e;
+    if (!wind && !hold) continue;
+    const d = Math.hypot(e.x - p.x, e.z - p.z);
+    if (d <= bd) {
+      bd = d;
+      b = e;
+    }
+  }
+  return b;
+}
+// the guardian's light: the class colour washed pale
+function wardPale(c) {
+  return [0.55 + 0.45 * c[0], 0.55 + 0.45 * c[1], 0.55 + 0.45 * c[2]];
 }
 function useTool(ix, iz, il) {
   const p = G.player,
@@ -6216,6 +6363,8 @@ function update(dt) {
   if (!(NET && NET.host)) playerUpdate(dt);
   if (NET) NET.enemies(dt);
   else for (const e of G.enemies) enemyUpdate(e, dt);
+  // after the enemies, so it sees this step's wind-ups
+  if (G.ward) wardUpdate(dt);
   scoreUpdate(dt);
   if (prev) riftBodies(prev);
   projUpdate(dt);

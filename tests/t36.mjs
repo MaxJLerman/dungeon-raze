@@ -1,4 +1,5 @@
-// The Healer, stage 1 (task 1): the class, its mace with life steal, its card.
+// The Healer, stage 1: the class, its mace with life steal, its card (task 1), the force field and
+// counter (task 2), Mend (task 3) and the guardian spirit (task 4).
 // Run with: SCRIPT=$PWD/tests/t36.mjs node test.mjs smoke
 // `one(name, type, dist, body)`: the Healer on cave 99 with one enemy of `type` `dist` metres ahead.
 const one = (name, type, dist, body) => ({
@@ -13,6 +14,28 @@ const one = (name, type, dist, body) => ({
   p.yaw = Math.atan2(e.x - p.x, e.z - p.z); cam.yaw = p.yaw; cam.px = p.x; cam.pz = p.z; e.hx = e.x; e.hz = e.z;
   ${body} })()`,
 });
+// Task 4, the guardian: the healer calls it, its plain strikes are stopped (cd 99), and `wind(q, k)`
+// forces enemy `q` into the wind-up of its attack `k` facing the healer. `two()` adds a second
+// enemy of the same type 1.3 m to the first's side.
+const WARD = `p.focus = 100; K("special"); DF.sim(0.05); G.ward.cd = 99;
+  const wind = (q, k) => { q.state = "wind"; q.t = 0; q.atk = q.def.atks[k]; q.hitDone = false; q.yaw = Math.atan2(p.x - q.x, p.z - q.z); };
+  const two = () => { const f = DF.makeEnemy({ type: e.type, x: e.x - Math.cos(e.yaw) * 1.3, z: e.z + Math.sin(e.yaw) * 1.3, yaw: e.yaw, node: -1 });
+    w.resolve(f, f.r); f.state = "idle"; f.cd = 99; f.aware = true; f.hx = f.x; f.hz = f.z; G.enemies.push(f); return f; };`;
+// `first(name, type, dist, atks)`: each of `atks` wound up in turn is struck at once and put in "hit".
+const first = (name, type, dist, atks) =>
+  one(
+    name,
+    type,
+    dist,
+    `${WARD} const x0 = e.x, z0 = e.z, out = {};
+  for (const k of ${JSON.stringify(atks)}) {
+    e.x = x0; e.z = z0; e.kx = e.kz = 0; e.posture = 0; e.hp = e.def.hp; e.hidden = false; G.ward.first = 0; p.hp = p.maxHp;
+    wind(e, k); DF.sim(1 / 60); out[k] = e.state;
+    // let the flinch play out before the next
+    DF.sim(0.4); e.cd = 99;
+  }
+  return { pass: Object.values(out).every((s) => s === "hit") && Object.keys(out).length === ${atks.length}, out };`,
+  );
 export default [
   one(
     "healer mace steals life",
@@ -190,7 +213,7 @@ export default [
     eval: `(() => { DF.setClass("healer"); DF.enterHub(); const { G } = DF; G.state = "play"; G.manual = true; const p = G.player;
   const d = G.enemies.find((e) => e.def.dummy); if (d) { p.x = d.x + 1.5; p.z = d.z; }
   p.hp = 30; DF.taps[DF.BIND.tool] = true; DF.sim(DF.HEALER.mendRead + DF.HEALER.mendT + 0.1);
-  return { pass: Math.abs(p.hp - (30 + p.maxHp / 3)) < 0.5 && !p.mend && p.state === "free", hp: p.hp, dummy: !!d }; })()`,
+  return { pass: !!d && Math.abs(p.hp - (30 + p.maxHp / 3)) < 0.5 && !p.mend && p.state === "free", hp: p.hp, dummy: !!d }; })()`,
   },
   {
     name: "the buff line shows MEND while it runs",
@@ -201,6 +224,192 @@ export default [
   p.buff = null; DF.sim(DF.HEALER.mendT); DF.HUD.update(0.016); const t3 = document.getElementById("blinkR").textContent;
   return { pass: /^MEND [1-4]s$/.test(t) && /BERSERK/.test(t2) && /MEND/.test(t2) && t3 === "", t, t2, t3 }; })()`,
   },
+  // task 4: the guardian spirit
+  one(
+    "guardian costs focus and lasts",
+    "brute",
+    30,
+    `G.enemies = []; p.focus = 100; K("special"); DF.sim(0.1); const a = !!G.ward && p.focus === 50;
+  // one out refuses another, and spends nothing
+  K("special"); DF.sim(0.1); const once = p.focus === 50;
+  DF.sim(DF.HEALER.wardT); const b = !G.ward;
+  p.focus = 40; K("special"); DF.sim(0.1); const c = !G.ward && p.focus === 40;
+  return { pass: a && once && b && c, a, once, b, c, focus: p.focus };`,
+  ),
+  one(
+    "guardian strikes the lock and heals",
+    "brute",
+    3,
+    `p.lock = e; p.hp = 50; p.focus = 100; K("special"); DF.sim(3);
+  const dealt = e.def.hp - e.hp, gain = p.hp - 50;
+  return { pass: dealt > 0 && gain > 0 && Math.abs(gain - dealt * DF.HEALER.wardSteal) < 0.5 && !p.lastHit, dealt, gain };`,
+  ),
+  one(
+    "guardian picks the lock, then the last hit, then the nearest hunter",
+    "husk",
+    2,
+    `const f = DF.makeEnemy({ type: "husk", x: e.x, z: e.z, yaw: e.yaw, node: -1 }); G.enemies.push(f); f.aware = true;
+  // f 4 m from the healer, e 2 m
+  f.x = p.x + (e.x - p.x) * 2; f.z = p.z + (e.z - p.z) * 2;
+  p.focus = 100; K("special"); DF.sim(1 / 60);
+  p.lock = f; const a = DF.wardTarget() === f;
+  p.lock = null; DF.hitEnemy(f, 1, 0, { src: "melee" }); const lh = p.lastHit === f, b = DF.wardTarget() === f;
+  p.lastHit = null; const c = DF.wardTarget() === e;
+  // out of reach, hidden, safe or unaware: passed over
+  p.lock = f; f.x = p.x + (e.x - p.x) * 3.5; f.z = p.z + (e.z - p.z) * 3.5; const d = DF.wardTarget() === e;
+  e.hidden = true; const g = DF.wardTarget() === null; e.hidden = false; e.safe = true; const h = DF.wardTarget() === null;
+  e.safe = false; e.aware = false; const i = DF.wardTarget() === null;
+  // a guardian's own hit is not the last hit, and a kill forgets it
+  e.aware = true; DF.hitEnemy(e, 1, 0, { src: "ward", ward: true }); const j = p.lastHit === null;
+  DF.hitEnemy(e, 1, 0, { src: "melee" }); const m = p.lastHit === e; DF.kill(e); const n = p.lastHit === null;
+  return { pass: a && lh && b && c && d && g && h && i && j && m && n, a, lh, b, c, d, g, h, i, j, m, n };`,
+  ),
+  one(
+    "guardian hits keep the meter, add nothing",
+    "husk",
+    3,
+    `const f = DF.makeEnemy({ type: "husk", x: e.x, z: e.z, yaw: e.yaw, node: -1 }); f.slot = 0; e.slot = 1;
+  DF.scoreHit(f, 5, { atk: ++G.atkN }); const r = G.run, s0 = { score: r.score, hits: r.hits, dealt: r.dealt, landed: r.landed };
+  p.focus = 100; K("special"); DF.sim(0.05); const fo = p.focus, h1 = e.hp;
+  // just before its next strike the meter is nearly empty; the strike fills it
+  DF.sim(1.2, () => G.ward.cd > 0.1); r.meter = 0.2; let top = 0; DF.sim(0.8, () => { top = Math.max(top, r.meter); });
+  const same = r.score === s0.score && r.hits === s0.hits && r.dealt === s0.dealt && r.landed === s0.landed;
+  return { pass: s0.hits === 1 && h1 < e.def.hp && e.hp < h1 && top >= 0.9 && same && p.focus === fo && fo === 50, s0, now: { score: r.score, hits: r.hits, dealt: r.dealt, landed: r.landed }, top, fo, focus: p.focus };`,
+  ),
+  one(
+    "guardian kill pays no bonus",
+    "husk",
+    3,
+    `e.slot = 0; e.hp = 1; const s0 = G.run.score; p.focus = 100; K("special"); DF.sim(0.5);
+  const a = e.dead && G.run.score === s0;
+  // the same kill by a blast pays its bonus
+  const f = DF.makeEnemy({ type: "husk", x: e.x, z: e.z, yaw: e.yaw, node: -1 }); f.slot = 1; f.hp = 1; f.aware = true; G.enemies.push(f);
+  DF.hitEnemy(f, 5, 5, { src: "aoe" });
+  return { pass: a && f.dead && G.run.score > s0, a, dead: e.dead, score: G.run.score, s0 };`,
+  ),
+  one(
+    "first strike cancels a husk's swing",
+    "husk",
+    2,
+    `${WARD} const x0 = e.x, z0 = e.z, b0 = G.run.broke; e.kx = e.kz = 0;
+  wind(e, "swipe"); let st = null; DF.sim(1, (i) => { if (i === 1) st = e.state; });
+  const ok = p.hp === p.maxHp && st === "hit" && G.run.broke === b0 && G.ward.first > 0;
+  // without the guardian the same swing lands
+  G.ward = null; e.x = x0; e.z = z0; e.kx = e.kz = 0; wind(e, "swipe"); DF.sim(1);
+  return { pass: ok && p.hp < p.maxHp, ok, st, hp: p.hp };`,
+  ),
+  one(
+    "first strike cancels a brute's (poise 1)",
+    "brute",
+    2.4,
+    `${WARD} const b0 = G.run.broke;
+  wind(e, "sw1"); let st = null; DF.sim(1, (i) => { if (i === 1) st = e.state; });
+  const ok = p.hp === p.maxHp && st === "hit" && G.run.broke === b0;
+  // without the guardian the same swing lands (a plain strike does not flinch a brute)
+  G.ward = null; e.state = "idle"; DF.sim(0.5); e.cd = 99; wind(e, "sw1"); DF.sim(1);
+  return { pass: ok && p.hp < p.maxHp, ok, st, hp: p.hp };`,
+  ),
+  one(
+    "a second attacker inside the cooldown lands",
+    "husk",
+    2,
+    `${WARD} const f = two();
+  wind(e, "swipe"); DF.sim(0.5); const a = p.hp === p.maxHp;
+  wind(f, "swipe"); DF.sim(1);
+  return { pass: a && p.hp < p.maxHp, a, hp: p.hp };`,
+  ),
+  one(
+    "two wind-ups in one step: one is struck",
+    "husk",
+    2,
+    `${WARD} const f = two(); wind(e, "swipe"); wind(f, "swipe"); DF.sim(1 / 60);
+  const n = [e, f].filter((q) => q.state === "hit").length;
+  return { pass: n === 1, n, a: e.state, b: f.state };`,
+  ),
+  one(
+    "boss wind-up is hurt, not cancelled",
+    "warden",
+    3.5,
+    `${WARD} const hp0 = e.hp; wind(e, "c1"); let hurt = false; const seen = [];
+  DF.sim(1.5, () => { if (e.hp < hp0 && e.state === "wind") hurt = true; if (seen[seen.length - 1] !== e.state) seen.push(e.state); return e.state !== "rec"; });
+  return { pass: hurt && seen[0] === "wind" && seen[1] === "act", hurt, seen, hp: e.hp, hp0 };`,
+  ),
+  one(
+    "grabber's grab is cancelled",
+    "grabber",
+    2,
+    `${WARD} const go = () => { G.ward && (G.ward.first = 0); e.hidden = false; e.aware = true; e.showT = 2.5; e.dmgSince = 0; e.yaw = e.hyaw; e.atk = e.def.atks.grab; e.state = "wind"; e.t = 0; e.hitDone = false; };
+  go(); let st = null; DF.sim(1.2, (i) => { if (i === 1) st = e.state; }); const ok = st === "hit" && p.state !== "held";
+  // without the guardian it grabs
+  G.ward = null; go(); DF.sim(1, () => p.state !== "held"); const held = p.state === "held";
+  return { pass: ok && held, ok, st, held, ps: p.state };`,
+  ),
+  one(
+    "a holder is struck and lets go",
+    "grabber",
+    2,
+    `${WARD} G.ward.first = 99; e.hidden = false; e.aware = true; e.showT = 2.5; e.dmgSince = 0; e.yaw = e.hyaw; e.atk = e.def.atks.grab; e.state = "wind"; e.t = 0; e.hitDone = false;
+  DF.sim(1, () => p.state !== "held"); const held = p.state === "held" && e.state === "hold";
+  G.ward.first = 0; let st = null; DF.sim(0.2, (i) => { if (i === 1) st = e.state; });
+  return { pass: held && st === "hit" && p.state !== "held", held, st, ps: p.state };`,
+  ),
+  one(
+    "no first strike on shots",
+    "spit",
+    3,
+    `${WARD} const hp0 = e.hp; wind(e, "shot"); const seen = [];
+  DF.sim(1, () => { if (seen[seen.length - 1] !== e.state) seen.push(e.state); return e.state === "wind"; });
+  return { pass: e.hp === hp0 && e.state === "act" && G.ward.first === 0, seen, hp: e.hp, hp0, first: G.ward.first };`,
+  ),
+  one(
+    "veiled, it only strikes first, and its hits tell nothing",
+    "husk",
+    3,
+    `${WARD} G.ward.cd = 0; p.veil = true; const hp0 = e.hp; DF.sim(0.5); const none = e.hp === hp0;
+  wind(e, "swipe"); DF.sim(1 / 60); const struck = e.hp < hp0 && e.state === "hit";
+  // an unaware enemy struck by it while veiled does not wake toward the healer
+  const f = DF.makeEnemy({ type: "husk", x: e.x, z: e.z, yaw: e.yaw, node: -1 }); f.lsx = f.lsz = 0;
+  DF.hitEnemy(f, 1, 0, { src: "ward", ward: true, fx: p.x, fz: p.z }); const quiet = !f.aware && f.lsx === 0;
+  p.veil = false; DF.hitEnemy(f, 1, 0, { src: "ward", ward: true, fx: p.x, fz: p.z }); const told = f.aware && f.lsx === p.x;
+  delete p.veil;
+  return { pass: none && struck && quiet && told, none, struck, quiet, told };`,
+  ),
+  // step 4: the D types it strikes first
+  first("first strike: rat", "rat", 2, ["bite", "pounce"]),
+  first("first strike: brood mother", "brood", 2.4, ["bite"]),
+  first("first strike: bloater", "bloater", 1.6, ["bump"]),
+  first("first strike: eel (it surfaces to bite)", "eel", 2, ["bite"]),
+  first("first strike: siren's rake, lunge and song", "siren", 2.6, ["rake", "lunge", "song"]),
+  one(
+    "first strike: the drowned's cover stops it from the front, not from behind",
+    "drowned",
+    2,
+    `${WARD} const hp0 = e.hp; wind(e, "bash"); DF.sim(1 / 60);
+  const front = e.state === "wind" && e.hp === hp0 && G.ward.first > 0;
+  e.state = "idle"; DF.sim(0.8); e.cd = 99; G.ward.first = 0; wind(e, "bash"); e.yaw += Math.PI; DF.sim(1 / 60);
+  return { pass: front && e.state === "hit" && e.hp < hp0, front, st: e.state, hp: e.hp, hp0 };`,
+  ),
+  {
+    name: "the guardian strikes the dummy in the hall",
+    eval: `(() => { DF.setClass("healer"); DF.enterHub(); const { G } = DF; G.state = "play"; G.manual = true; const p = G.player;
+  const d = G.enemies.find((e) => e.def.dummy); if (!d) return { pass: false, dummy: false };
+  p.x = d.x + 2; p.z = d.z; G.world.resolve(p, 0.6); p.lock = d; p.focus = 100; DF.taps[DF.BIND.special] = true;
+  let n = 0; DF.sim(3, () => { if (d.flash === 1) n++; });
+  return { pass: n >= 2 && d.hp === d.def.hp && !d.dead && G.run.score === 0, n, score: G.run.score }; })()`,
+  },
+  one(
+    "the guardian is dismissed by a class change, a death, a respawn, a new run and the hall",
+    "brute",
+    30,
+    `G.enemies = []; const call = () => { G.player.focus = 100; DF.taps[DF.BIND.special] = true; DF.sim(1 / 60); return !!G.ward; };
+  const r = {};
+  r.a = call(); DF.setClass("tanker"); r.a = r.a && !G.ward; DF.setClass("healer");
+  r.b = call(); DF.playerDie(); r.b = r.b && !G.ward; DF.respawn(); G.state = "play";
+  r.c = call(); DF.respawn(); r.c = r.c && !G.ward; G.state = "play";
+  r.d = call(); DF.newRun(99); r.d = r.d && !G.ward; G.state = "play"; G.manual = true; G.enemies = [];
+  r.e = call(); DF.enterHub(); r.e = r.e && !G.ward;
+  return { pass: Object.values(r).every(Boolean), ...r };`,
+  ),
   {
     name: "healer cannot play online yet",
     eval: `(() => ({ pass: DF.coopBaseCls("healer") !== "healer" && !DF.classOnline("healer") && DF.classOnline("tanker")
@@ -282,6 +491,37 @@ export default [
     eval: `(() => { const { G, cam } = DF; const p = G.player; DF.sim(0.55); DF.sim(1.2); cam.px = p.x; cam.pz = p.z; return p.state + " " + (p.mend ? p.mend.left.toFixed(2) : "none") + " " + p.hp.toFixed(1); })()`,
     wait: 400,
     shot: "t36-mend-heal",
+  },
+  {
+    name: "look: the guardian at the shoulder",
+    eval: `(() => { DF.setClass("healer"); DF.newRun(99); const { G, cam } = DF; G.state = "play"; G.manual = true; DF.show("play");
+  const p = G.player; G.enemies = []; G.projs = []; p.focus = 100; DF.taps[DF.BIND.special] = true; DF.sim(0.8);
+  cam.yaw = p.yaw + Math.PI - 0.6; cam.pitch = 0.12; cam.cd = 3.6; cam.px = p.x; cam.pz = p.z; return !!G.ward; })()`,
+    wait: 500,
+    shot: "t36-ward",
+  },
+  {
+    ...one(
+    "look: the guardian mid-strike",
+    "husk",
+    3.2,
+    `p.focus = 100; K("special"); DF.sim(0.6); G.ward.cd = 0; DF.show("play");
+  DF.sim(1, () => !(G.ward.aim && G.ward.dash > 0.2)); cam.yaw = p.yaw + 1.3; cam.pitch = 0.15; cam.cd = 4.5; cam.px = p.x; cam.pz = p.z;
+  return G.ward.dash.toFixed(2); `,
+    ),
+    wait: 500,
+    shot: "t36-ward-strike",
+  },
+  {
+    ...one(
+    "look: a first strike on a husk's swing",
+    "husk",
+    2,
+    `${WARD} DF.sim(0.6); G.ward.first = 0; DF.show("play"); wind(e, "swipe"); DF.sim(0.15, () => !(G.ward.aim === e && G.ward.dash > 0.15));
+  cam.yaw = p.yaw + 1.1; cam.pitch = 0.15; cam.cd = 4; cam.px = p.x; cam.pz = p.z; return e.state + " " + G.ward.dash.toFixed(2);`,
+    ),
+    wait: 500,
+    shot: "t36-ward-first",
   },
   {
     name: "look: the healer class card",

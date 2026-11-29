@@ -75,9 +75,7 @@ inserted into `CLASSES` after `ranger` so `CLASS_IDS` lists the six base
 classes first. Every number it adds is a field of `HEALER`, every one a
 first guess; a task reads the fields it uses. The class entry itself holds
 `steal`, `offline: true` (co-op does not offer it yet, `coop.md`), the
-tool `mend` and the ability `ward` (named "Guardian"). Mend is built (below).
-Guardian is not yet: pressing it does nothing but spend the focus, until a
-later task adds its branch to `useSpecial`.
+tool `mend` and the ability `ward` (named "Guardian"). Both are built (below).
 
 - **Mace and life steal.** The chain is `h1` to `h3`, between the Tanker's
   `t1` to `t3` and the Fighter's in damage. In `hitEnemy`, a hit with
@@ -135,6 +133,46 @@ later task adds its branch to `useSpecial`.
   (`HEALER.mendR`) and passes `full` for one under a quarter of their health.
   The wire's list of states (`06c_coopwire.js`) has no `mend`; the Healer is
   `offline` until stage 2 settles that.
+- **The guardian** (`useSpecial` branch `ward`, `wardUpdate` and its helpers
+  after `mendStep`). `G.ward` is `null`, or while a guardian is out `{ t, cd,
+  first, x, z, y, aim, dash }`: `t` the seconds left (from `HEALER.wardT`),
+  `cd` until its next plain strike, `first` until its next first strike,
+  `x, z` where it is (at the healer's right shoulder, `HEALER.wardSide` along
+  `(-cos yaw, 0, sin yaw)`, or out on a strike's dash, `wardPlace`), `y` its
+  float height (`wardY`, drawing only), `aim` the enemy it last struck and
+  `dash` how far into that strike (0 to 1 over `HEALER.wardDash`). Pressing
+  Ability while `G.ward` is set says so and refuses, spending nothing; else it
+  needs and spends `cost` (50) as any ability. Calling it sets no pose, move
+  or timer on the player, so it breaks nothing the player is doing.
+  `wardUpdate(dt)` runs in `update` after the enemies step (so it sees this
+  step's wind-ups) and before `scoreUpdate`: it counts down (and clears
+  `G.ward` at 0), moves the dash on, looks for a first strike, and else, with
+  `cd` at 0 and the player not veiled (`p.veil`, Task 5's; falsy until then),
+  strikes `wardTarget()`. Every strike lands at once, as it leaves the
+  shoulder, through `hitEnemy(e, wardDmg, wardPost, { src: "ward", ward:
+  true, fx, fz, cancel })` with `fx, fz` the shoulder, and sets `cd =
+  wardEvery`; the dash out and back is for the eye.
+  - `wardCan(e)`: not dead, falling, hidden, aloft or safe.
+  - `wardTarget()`: `p.lock` within `wardLock` (6 m) of the healer, else
+    `p.lastHit` within `wardLock`, else the nearest `aware` enemy within
+    `wardNear` (5 m); each must pass `wardCan`. No line of sight is asked.
+  - `wardFirst()`: while `first` is 0, the one nearest enemy within `firstR`
+    (4 m, centre to centre) that passes `wardCan` and is in `"wind"` with an
+    attack whose `kind` is not `"shot"` or `"volley"`, or in `"hold"` holding
+    the healer (`p.hold.by`). It is struck with `cancel: !e.def.boss` and
+    `first = firstCD` (2.5 s); one per step, so two wind-ups in one step get
+    one strike and the other lands. Which D types it sees is in
+    `d-enemies.md`.
+  - The hit's rules (no multiplier, life steal `wardSteal` of it, no focus,
+    hit-stop or shake, the cancel, and what it tells the enemy) are in
+    `enemies.md`; its score in `score.md`; its drawing in `rendering.md`.
+  - `p.lastHit` is the enemy the player last hit: `hitEnemy` sets it for any
+    hit that is not `o.ward`, `o.foe` or `o.dot`, before a type's hook can
+    refuse it (a drowned's cover still makes it the last hit), and `kill`
+    clears it. `makePlayer`, `setClass`, `resetRun` and `respawn` clear it.
+  - `G.ward = null` in `setClass`, `resetRun` (and so `newRun` and
+    `enterHub`), `respawn` and `playerDie`. Tests: `tests/t36.mjs`, the
+    task 4 steps and the three `t36-ward*` screenshots.
 - **Figure** (`makePlayerFig("healer")`): a robe, a circlet, a mace in
   `handR` and a book in `f.book` on `handL` (its pages carry a faint
   glow). `posePlayer` holds the book up at the chest, closes it for the

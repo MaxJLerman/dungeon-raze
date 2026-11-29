@@ -937,6 +937,8 @@ window.DF = {
   coopBaseCls,
   HEALER,
   mendLand,
+  wardTarget,
+  wardFirst,
   CLASS_IDS,
   pickable,
   unlockClass,

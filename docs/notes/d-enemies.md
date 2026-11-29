@@ -134,6 +134,56 @@ table runs exactly as before.
   which also frees the player. It cannot strike again for `GRAB.rearm` (4 s)
   after hiding. A heavy flinch or a kill frees the player too.
 
+## The Healer's guardian and the D types
+
+The guardian's first strike (`wardFirst`, `player.md`) sees an enemy in the
+shared `"wind"` state with an attack that is not a `"shot"` or `"volley"`,
+or in `"hold"` holding the healer, within `HEALER.firstR` (4 m, centre to
+centre) and passing `wardCan`; a non-boss is cancelled into `"hit"`
+(`o.cancel`, `enemies.md`). Each D type, checked one by one (t36 has a step
+for each type marked so):
+
+- **Rat** (t36): bite and pounce wind up in the shared state: seen and
+  cancelled. A brood mother's rats are rats.
+- **Drowned** (t36): bash and edge wind up in the shared state and are seen,
+  but its cover takes the strike as it takes any hit: the guardian strikes
+  from the healer's right shoulder, which is inside `guard` of the facing of
+  a drowned winding up at the healer, so the hit is `blocked` (a quarter of
+  the posture, no damage, no cancel) and the 2.5 s cooldown is spent. A
+  drowned turned more than `guard` away from the shoulder is cancelled.
+- **Brood mother** (t36): her bite winds up in the shared state: seen and
+  cancelled (poise 1). Sending out a rat is not an attack and has no wind-up.
+- **Bloater** (t36): the bump winds up in the shared state: seen and
+  cancelled. Its death cloud is not an attack and is not stopped.
+- **Eel** (t36): the bite winds up in the shared state. The eel's `step`
+  works out `e.safe` from its state before the switch, so in the step its
+  wind-up starts it is still safe and passed over; it is seen and cancelled
+  from the next step (1/60 s later, of a 0.45 s wind-up). Under the water
+  (`safe`) it is never struck. **Not intercepted: the shock.** Its glow is
+  a timer in its own `step` (`glowT`), never `"wind"`; a glowing eel is not
+  safe, so a plain strike may hit it, but nothing cancels the glow.
+- **Siren** (t36): the rake and `rake2`, the lunge (`kind: "grab"`) and the
+  song (`kind: "song"`) all wind up in the shared state: seen and
+  cancelled. Holding (dragging) the healer, she is struck and the hold
+  ends, as for any non-boss holder. The lunge starts from up to her `trig`
+  (5 m) plus a share of her radius and the song from 3 to 12 m, so a lunge
+  or song begun beyond 4 m is not seen.
+- **Drain grabber** (t36): its strike starts in its own `step`, which shows
+  it (`hidden` off) and puts it in the shared `"wind"` in the same step, so
+  it is seen that step and cancelled; holding the healer, it is struck and
+  lets go. The guardian's hits count toward `GRAB.back` like any hit.
+- **Old Sluicejaw** (`croc`, a boss, poise 2): **never cancelled.** In its
+  land mode its attacks (b1 to b3, the tail, the death roll's lunge, the
+  rearing slam it surfaces in) wind up in the shared state and are seen:
+  struck for damage, and the wind-up goes on; holding the healer in the
+  death roll it is struck and the roll goes on. **Not seen at all:** the
+  burst as it comes up (it is hidden in `rise` and the burst has no
+  wind-up), the plates of its tunnel phase (aloft, thrown from its own
+  `step`'s `throwWind`, and shots besides), the falling ceiling (no enemy)
+  and anything while it is under (hidden). Its fall bloaters are bloaters.
+  Its own case is not in t36 (it needs its cavern); the boss rule is the
+  Warden's step there.
+
 ## Tests
 
 - Run `tests/t23.mjs` after any change to `06b_ebeh.js`, the D enemies, their

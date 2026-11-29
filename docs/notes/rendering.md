@@ -46,6 +46,22 @@
   a soft sprite pool at the feet, pulsing, and seven motes rising round the
   body, all fading over the Mend's last 0.5 s. Additive sprites and rings
   only. Looks: `shots/t36-mend-read.png`, `t36-mend-heal.png`.
+- **The Healer's guardian** (`drawWard` in `07_render.js`, called from
+  `render()` after `drawMendFx`). While `G.ward` is out: a tall featureless
+  figure of pale light (`wardPale(c.col)`, the class colour washed toward
+  white) standing at `G.ward.x, z`, floating `G.ward.y` with a slow bob, 2.3 m
+  tall. Its silhouette is three camera-facing `R.ribbon` strips of one width
+  profile (a wisp at the foot, a robe, shoulders, a neck), widest and
+  faintest outside, plus a soft fill of sprites down the body, a glowing head
+  sprite, a chest glow, six motes rising and a faint `R.flat` pool on the
+  floor. During a strike `G.ward.x, z` carry the dash (out over its first
+  30%, back over the rest, stopping `e.r + 0.35` short of the target); it
+  leans toward the target and a streak runs from its chest to the target's
+  middle over the first 55% of the dash. It fades in over `HEALER.fadeT`
+  after the call and out over the last `fadeT` of its time. Additive only,
+  no mesh, so it never reads as a body. Looks: `shots/t36-ward.png` (at the
+  shoulder), `t36-ward-strike.png`, `t36-ward-first.png` (a husk's swing
+  stopped).
 - **Aftershock rings** (`G.waves`, the Warden for two's slam, `coop.md`) are
   drawn straight from the list, not from `G.rings`: in the effects pass after
   the rings, `R.ring` from `rr - band / 2` to `rr + band / 2` at height 0.2 in

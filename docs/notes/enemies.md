@@ -144,6 +144,32 @@
   bursting shot (`aoe`, the Mage's orb) that strikes it still bursts, and
   since the burst passes over it, the shot loop hits it with the shot's
   damage as an `aoe` hit. Types that never set it are unchanged.
+- **The Healer's guardian** (`player.md`) strikes through `hitEnemy` with
+  `{ src: "ward", ward: true, fx, fz, cancel }`, `fx, fz` the spot at the
+  healer's right shoulder it struck from (so a type's hit hook and the knock
+  read it as the origin), and picks only what `wardCan` passes (not dead,
+  falling, hidden, aloft or safe). In `hitEnemy` an `o.ward` hit gets no
+  Riftwalker bonus, no ambush, backstab or Berserk multiplier (nor Berserk's
+  heal), heals the player `HEALER.wardSteal` of its damage (never past full),
+  and is not recorded in `p.lastHit`. `hitShow` gives it sparks in the class
+  colour washed pale (`wardPale`) and a soft hit sound (`SFX.hit` at 0.4),
+  and no hit-stop, shake, focus or rumble; a poise 0 enemy is still knocked
+  back from `fx, fz`. `noticeHit(e, post, o)` (and `blockHit`, which passes
+  `o` on) leaves out the provoke, `alertE` and the last-seen spot for an
+  `o.ward` hit while the player is veiled (`p.veil`), so it wakes nothing
+  toward a hidden healer; the flash and posture still land.
+  **`o.cancel`** (only a first strike passes it, and only on a non-boss):
+  `hitReact` puts an enemy in `"wind"` or `"hold"` into `"hit"` whatever
+  `hitFlinches` says, so a poise 1 wind-up is cancelled too; a hold ends
+  through `heldUpdate`'s check that the holder left `"hold"`. A boss
+  (`e.def.boss`) is never cancelled: its wind-up goes on. `hitFlinches`
+  itself is unchanged, so every other hit and a co-op guess are as before.
+  A hook that blocks the hit (`blocked`, the drowned's cover) stops the
+  cancel with the rest of it.
+- **`p.lastHit`** is the enemy the player last hit, which the guardian aims
+  at after the lock: `hitEnemy` sets it for every hit but `o.ward`, `o.foe`
+  and `o.dot`, before a type's hook may refuse the hit, and `kill` clears
+  it (`player.md`).
 - **Falling shots.** A shot with `vy` falls by it each step to no lower
   than its `yTo` (`projUpdate`), or, with `vy` above 0, climbs to no
   higher; the crocodile's plates use it. A parried one is set to climb

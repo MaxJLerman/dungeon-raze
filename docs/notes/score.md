@@ -93,8 +93,8 @@ ledger**); the phone layout of the HUD is in `touch.md`.
 - `e.payK` is the tier the player's last hit on `e` was paid at, for its
   kill bonus (below): every hit `scoreHit` takes from the player on an enemy
   that can pay sets it, one on a paid-out enemy or a boss included; a `foe`
-  or `dot` hit does not. `e.foeT` is the step (`G.t`) of the last `foe` or
-  `dot` hit on it, whose kill pays no bonus.
+  or `dot` hit does not, nor an `o.ward` one. `e.foeT` is the step (`G.t`) of
+  the last `foe`, `dot` or `o.ward` hit on it, whose kill pays no bonus.
 
 ## The rules
 
@@ -130,6 +130,15 @@ ledger**); the phone layout of the HUD is in `touch.md`.
   nothing and counts nothing but still fills the meter, so it keeps a
   combo alive and never grows it. A paid-out enemy (killed, and back after
   a death) counts nothing too, except a boss.
+- **The Healer's guardian** (`o.ward`, `player.md`): keeps a combo alive
+  and never grows it. `scoreHit` sets `e.foeT = G.t` (so a kill it makes in
+  that step pays no kill bonus, as a `foe` kill pays none), fills the meter
+  (`meter = 1`) only when the combo has something to keep (`hits > 0` or
+  `tier > 0`), and returns: no points, no combo hit, no `payK`, nothing in
+  `dealt` or `landed`. It gives no focus either (`hitShow`), so it cannot pay
+  for the next guardian; the kill itself still gives `kill`'s focus and
+  tool roll and counts in `kills`, as every kill does. The dummy returns
+  first, as for any hit.
 - **Tiers.** With `N = chainLen(cls)` (the number of moves in the class's
   light chain: the Assassin's 4, every other class 3), tier `k` needs
   `tierNeed(N, k) = N * (2 ** k - 1)` hits. Reaching one sets `fx = "up"`,
