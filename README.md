@@ -3,11 +3,12 @@
 A third-person melee and ranged combat prototype that runs in a desktop or
 mobile browser.
 You pick one of six classes and start in a base of operations: a hall with six
-portal frames graded E to S and a training dummy. The open portal leads to a
-procedurally generated cave of looping tunnels, where you kill the boss in the
-deepest chamber and return to the hall through the gate it opens. Killing that
-boss opens the next gate, D, which leads to a sewer with its own enemies and its
-own boss.
+corridors, one for each rank from E to S, and a training dummy. A corridor leads
+to a room with four arches, one for each gate of that rank. In E's room the
+cave and the sewer are open. In the cave you kill the boss in the deepest
+chamber and return to the hall through the gate it opens. The sewer has its own
+enemies and its own boss. Killing the boss of any gate opens the next rank's
+corridor, but no D gate is built yet, so D stays sealed.
 
 This is a spike: it exists to find out whether the combat feels good. It is not
 a finished game, and nothing in it is balanced by hand yet.
@@ -315,8 +316,8 @@ with what to check in a first session with a friend.
 | `src/01_math.js`     | Math helpers, seeded random numbers, value noise, 4x4 matrices                              |
 | `src/02_gl.js`       | Renderer `R`: lit pass, additive effects pass, scene nodes `Nd`, primitive meshes           |
 | `src/03_world.js`    | `genWorld(seed)`: cave graph, walkable field, collision, water layer, world mesh, lights, spawns; the room graph and wall builders it shares with the sewer |
-| `src/03b_hub.js`     | `genHub()`: the hall, its portal frames and the portal grades `GRADES`                      |
-| `src/03c_sewer.js`   | `genSewer(seed)`: the D gate's sewer: rooms, tunnels, water, floor, walls and vault       |
+| `src/03b_hub.js`     | `genHub()`: the hall, its corridors, the rank rooms, the table of gates `GATES` and the rank colours `GRADES`                      |
+| `src/03c_sewer.js`   | `genSewer(seed)`: the E gate's sewer: rooms, tunnels, water, floor, walls and vault       |
 | `src/03d_sewerdress.js` | `dressSewer()`: the sewer's ribs, lamps, grates, pipes, heaps, arrival, rest points and boss cavern set |
 | `src/03e_sewerview.js` | `sewerPieces()` and `visiblePieces()`: the sewer cut into pieces, and the pieces to draw each frame |
 | `src/04_audio.js`    | `SFX`: synthesized sound effects and ambient drone                                          |
@@ -361,13 +362,14 @@ with what to check in a first session with a friend.
   drowned, brood mother, eel, drain grabber). Red: much stronger than you
   (the Ossuary Warden, the siren, Old Sluicejaw). Levels are not implemented
   yet, so today the colour is fixed per enemy type.
-- **Base of operations:** a built hall where every session starts. Six portal
-  frames stand along the far wall in rank order, E to S. Each rank has four
-  gates (24 in all, named in `GATES`); a frame leads to its rank's first open
-  gate. E is open from the start, and walking into it starts a new cave. The
-  sewer is an E gate too, reached from the dev menu until the rank rooms give
-  it an arch. D to S are sealed until one of their gates is built; a rank
-  opens once any gate of the rank below is cleared. Ranks do not yet change
+- **Base of operations:** a built hall where every session starts. Six corridors
+  lead off it along the far wall in rank order, E to S, each to a room of four
+  arches, one for each gate of the rank (24 in all, named in `GATES`). E's room
+  is open from the start. Its cave arch starts a new cave and its sewer arch a
+  new sewer. A higher rank's corridor opens once any gate of the rank below is
+  cleared and only while the rank has a built gate, so D to S are sealed until
+  their gates are built. A sealed arch shows its gate's name and "Sealed". In co-op
+  only the cave's arch opens, as the sewer is not built for two. Ranks do not yet change
   difficulty or rewards. The
   pause, death and win screens return
   you to the hall. Three plaques hang on the left-hand wall; walk up to one and
@@ -377,7 +379,7 @@ with what to check in a first session with a friend.
   their own in the hall.
 - **Cave:** sixteen chambers on a jittered grid joined by winding tunnels, with
   extra tunnels so routes loop. A new layout every run. Shrines are checkpoints.
-- **Sewer (D gate):** about one and a half times the length of a cave. Brick
+- **Sewer (E gate):** about one and a half times the length of a cave. Brick
   rooms and winding tunnels with dead ends and loops, a rest point in the
   arrival hall and three more along the way, and a boss cavern with a moat and
   a centre pool. Water is shallow, slows the player, and can be walked around.
@@ -456,7 +458,7 @@ Screenshots go to `shots/`.
 | `tests/t28.mjs` | Co-op: the other player on screen and the party rules, a cleared run for two recorded on the page (solo for the host alone in its room, nothing for a page not in the dungeon as its boss died), and the leaving question for two (the host's line, the solo line alone, a death under it, a trip closing it). Run in `smoke` mode |
 | `tests/t29.mjs` | Co-op room screen up to the network: the button, codes, messages, the class fallback, a Worker host that starts in the hall, the friend's button naming the hall or the dungeon, a world refused before entering, the class cards in the room, the copy buttons, an invite link, the friend waiting for Start, a lost connection, the pause screen's code, Back by touch, Exit to main menu from a hosted run. Run in `title` mode, also with `DEVICE=oneplus-13` |
 | `tests/t30.mjs` | The main menu: its four buttons and no class picker, the solo path through the class screen and the online path straight to the room screen, the line of class cards that scrolls sideways on a phone, Back, exits to the main menu from the hall, a cave, death (answering the leaving question) and the win screen. Run in `title` mode, also with `DEVICE=iphone-se`. `node tests/t30-nogl.mjs` checks the menu in a browser with no WebGL 2 |
-| `tests/t31.mjs` | The big cave for two (`genWorld` with `big`): 36 rooms all reachable, a route of at least 10 rooms over 200 seeds, rest points along it, packs that deepen, tunnel guards, crystals, grade E only; its pieces: every camera's view drawn, no view or frame over cave 99's whole count, build time, hashes; with screenshots. Run in `smoke` mode |
+| `tests/t31.mjs` | The big cave for two (`genWorld` with `big`): 36 rooms all reachable, a route of at least 10 rooms over 200 seeds, rest points along it, packs that deepen, tunnel guards, crystals, a gate with `big` only; its pieces: every camera's view drawn, no view or frame over cave 99's whole count, build time, hashes; with screenshots. Run in `smoke` mode |
 | `tests/t32.mjs` | The Warden for two on the page: the boss bar's notches at its phase marks for two and none alone, the aftershock (hurts once, a dodge and a guard, none in phase 1), the grab (held, broken by the other player, the crush, a refused seize), the seal (the rock after its warning, a player brought to the door, a death getting up inside, a join, a wipe and the Warden's death opening it), no sealed frame over cave 99's triangles, and the dark (the sealed chamber dimmer, the Warden's wind-up still bright, the light back after), with screenshots. Run in `smoke` mode, also with `DEVICE=iphone-se` |
 | `tests/t33.mjs` | Score and combo, solo: what a hit and a kill pay and at which tier, one combo hit per attack (through several enemies, over several steps, with real swings, shots, a tool, a volley and an execution driven by keys), the tiers for four and three, the meter's drain and where it holds, what breaks a combo (a hit, a death, a class change) and what keeps it (a block, a parry, a perfect dodge), an enemy paying once per run, the dummy, rats, fall bloaters and damage over time, and a new world starting clean; the desktop HUD block (its place, text, tier colour, meter, count-up, animations, reduced motion, big numbers) and the score on the win screen, with shots `t33-tierup`, `t33-break` and `t33-combo`. Run in `smoke` mode |
 | `tests/t34.mjs` | What a run counts for its record, solo: attacks landed (one per attack, an enemy that pays no more included), damage dealt, kills by type (a foe's kill too, once), damage taken (a block's chip, an open hit, a hold's tick, no overkill), parries, perfect dodges and deaths kept across a death, the boss fight timed while the player is in the chamber with the boss alive (its type, damage taken, deaths and highest tier there), the gate and the mode, and the dummy changing nothing; the record a cleared run leaves and its store: written once by each way out and not with the boss alive or under the dev menu, the newest 50 and the bests, a store that will not parse, a later version's store left alone, old `E` and `D` records read as the cave's and the sewer's with no duplicates on the next add, two pages on one store, a write that fails, two runs in one millisecond and the settings untouched; the sewer cleared end to end; the ledger: the rows newest first with their rank letters and tags, one chip per gate by name, a run's breakdown, pinning and every difference, the empty line centred with Back beneath it, damaged records and stored HTML shown as text, every way to close it, its guard against a press on its way, a controller walking the list, a world swap under it, and on a narrow screen one column at a time; the leaving question: asked by Return to base and Exit to main menu with the boss alive and not otherwise, Abandon and Keep fighting, its guard, every input, its answers clear of the buttons that asked, and a world swap under it. Run in `smoke` mode, on the desktop page and as `DEVICE=iphone-se` |
@@ -465,7 +467,7 @@ Screenshots go to `shots/`.
 | `tests/coop-healer.mjs` | The Healer on the co-op host: the guardian's cancel of a wind-up and of the act of the swing its page saw (never a boss's), no life steal into a proxy, the book slam's knock held to 0 to 20, the kill event's ward field, and which players a Mend reaches (in range, alive, there, a Healer's own). Run on its own: `node tests/coop-healer.mjs` |
 | `tests/codes-print.mjs` | Not a test: writes every plaque code in `tests/codes.local.json` in all four notations to `tests/codes.local.md`, which git ignores and which must never be committed. Run in `title` mode |
 
-The co-op Node tests run without a page: `node tests/coop-host.mjs`,
+The co-op Node tests run without a page: `node tests/coop-host.mjs` (gates by id, `COOP_V` 7, a page's save never opening a co-op arch),
 `node tests/coop-wire.mjs`, `node tests/coop-warden.mjs` (the Warden for two
 on the host: its health, its four phases and their roars, its attention, the grab and the seal),
 `node tests/coop-healer.mjs` (the Healer on the host: the guardian's cancels, its hits and kills, the slam's knock),
