@@ -137,7 +137,9 @@ const ACTIONS = [
 ];
 const BIND = Object.assign({}, DEFAULT_BINDS);
 // controller buttons, as "P:" and the standard-mapping index. Movement has no
-// entry: it is the left stick. null is unbound.
+// entry: it is the left stick. null is unbound. The default is the Shoulder
+// attacks layout. Interact shares the attack button, and both layouts leave
+// Cross or A (P:0) for the jump and the D-pad for the abilities to come.
 const DEFAULT_PAD = {
   light: "P:5",
   heavy: "P:7",
@@ -149,9 +151,29 @@ const DEFAULT_PAD = {
   heal: "P:2",
   tool: "P:3",
   mute: null,
-  interact: "P:0",
+  interact: "P:5",
+};
+// the layouts a player can pick: a table each, with the keys of DEFAULT_PAD
+const PAD_LAYOUTS = {
+  shoulder: DEFAULT_PAD,
+  face: {
+    light: "P:2",
+    heavy: "P:3",
+    guard: "P:4",
+    special: "P:6",
+    dodge: "P:1",
+    sprint: "P:10",
+    lock: "P:11",
+    heal: "P:5",
+    tool: "P:7",
+    mute: null,
+    interact: "P:2",
+  },
 };
 const PAD_BIND = Object.assign({}, DEFAULT_PAD);
+// the player's own bindings, kept while a layout is in use so that picking
+// Custom brings them back. null until the bindings have matched no layout.
+const PAD_SAVE = { custom: null };
 // P:9 pauses and is not bindable. The D-pad is bindable in play, and moves
 // menu focus on a menu.
 const PAD_CODES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 17].map(
@@ -285,6 +307,9 @@ function saveOpt() {
       JSON.stringify({
         b: BIND,
         p: PAD_BIND,
+        // the custom set, and the mark of a save made since the layouts
+        pc: PAD_SAVE.custom,
+        pv: 2,
         o: OPT,
         u: [...UNLOCKED],
         c: CLEARED,
@@ -311,11 +336,48 @@ function loadOpt() {
       BIND.dodge = "Space";
       BIND.interact = "KeyG";
     }
-    // a pad code that is not bindable, or no longer exists, is the default
-    if (d.p && typeof d.p === "object")
-      for (const k in DEFAULT_PAD)
-        PAD_BIND[k] =
-          d.p[k] === null || PAD_CODES.includes(d.p[k]) ? d.p[k] : DEFAULT_PAD[k];
+    // Controller bindings. A value counts only when the save holds the key
+    // and it is unbound or a bindable code.
+    PAD_SAVE.custom = null;
+    if (d.p && typeof d.p === "object") {
+      const has = (t, k) =>
+        !!t && Object.hasOwn(t, k) && (t[k] === null || PAD_CODES.includes(t[k]));
+      if (d.pv !== 2) {
+        // A save from before the layouts, when Interact was on Cross or A.
+        // One still on that default takes today's; any other is left as it
+        // was, which makes it the custom set.
+        const was = Object.assign({}, DEFAULT_PAD, { interact: "P:0" });
+        let same = true;
+        for (const k in was) {
+          PAD_BIND[k] = has(d.p, k) ? d.p[k] : was[k];
+          if (PAD_BIND[k] !== was[k]) same = false;
+        }
+        if (same) Object.assign(PAD_BIND, DEFAULT_PAD);
+      } else {
+        // an action the save does not hold comes from the layout the rest of
+        // it matches, so a new action cannot take a player off their layout
+        let base = DEFAULT_PAD;
+        for (const id in PAD_LAYOUTS) {
+          let fits = true;
+          for (const k in DEFAULT_PAD)
+            if (has(d.p, k) && d.p[k] !== PAD_LAYOUTS[id][k]) fits = false;
+          if (fits) {
+            base = PAD_LAYOUTS[id];
+            break;
+          }
+        }
+        for (const k in DEFAULT_PAD) PAD_BIND[k] = has(d.p, k) ? d.p[k] : base[k];
+        // the remembered custom set, only when every action in it is sound
+        let whole = !!d.pc && typeof d.pc === "object";
+        for (const k in DEFAULT_PAD) if (whole && !has(d.pc, k)) whole = false;
+        if (whole) {
+          PAD_SAVE.custom = {};
+          for (const k in DEFAULT_PAD) PAD_SAVE.custom[k] = d.pc[k];
+        }
+      }
+      if (!PAD_SAVE.custom && padLayout() === "custom")
+        PAD_SAVE.custom = Object.assign({}, PAD_BIND);
+    }
     if (Array.isArray(d.u))
       for (const id of d.u) if (Object.hasOwn(CLASSES, id)) UNLOCKED.add(id);
     // only known classes and grades; anything else in "c" is dropped
@@ -351,11 +413,53 @@ function setBind(a, code) {
   BIND[a] = code;
   saveOpt();
 }
-// the same swap rule for a controller button
+// the layout PAD_BIND is, or "custom" when it is neither
+function padLayout() {
+  for (const id in PAD_LAYOUTS) {
+    const t = PAD_LAYOUTS[id];
+    let same = true;
+    for (const k in DEFAULT_PAD) if (PAD_BIND[k] !== t[k]) same = false;
+    if (same) return id;
+  }
+  return "custom";
+}
+// Take a layout, or the remembered custom set. False, with nothing changed,
+// for an unknown name or for "custom" with no set remembered. Keys and
+// settings are never touched.
+function applyPadLayout(id) {
+  const t =
+    id === "custom"
+      ? PAD_SAVE.custom
+      : Object.hasOwn(PAD_LAYOUTS, id)
+        ? PAD_LAYOUTS[id]
+        : null;
+  if (!t) return false;
+  for (const k in DEFAULT_PAD) PAD_BIND[k] = t[k];
+  saveOpt();
+  return true;
+}
+// The same swap rule for a controller button, with one pair let off it:
+// Attack and Interact may share a button. While they do they move as one in
+// a swap, so no other two actions can come to share:
+//  - one of the two bound to the other's button moves nobody
+//  - bound to a button nothing holds, an action moves alone (how the two split)
+//  - otherwise the holders take the action's old button, and its partner,
+//    if they shared, goes with it
 function setPadBind(a, code) {
-  const old = PAD_BIND[a];
-  for (const k in PAD_BIND) if (k !== a && PAD_BIND[k] === code) PAD_BIND[k] = old;
+  const old = PAD_BIND[a],
+    pair = a === "light" ? "interact" : a === "interact" ? "light" : null,
+    shared = !!pair && !!old && PAD_BIND[pair] === old;
+  if (code && !(pair && PAD_BIND[pair] === code)) {
+    let held = false;
+    for (const k in PAD_BIND)
+      if (k !== a && PAD_BIND[k] === code) {
+        PAD_BIND[k] = old;
+        held = true;
+      }
+    if (held && shared) PAD_BIND[pair] = code;
+  }
   PAD_BIND[a] = code;
+  if (padLayout() === "custom") PAD_SAVE.custom = Object.assign({}, PAD_BIND);
   saveOpt();
 }
 

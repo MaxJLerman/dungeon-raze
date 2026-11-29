@@ -32,6 +32,7 @@ const step = (name, body, shot) => ({
   const reset = () => {
     Object.assign(DF.PAD_BIND, DF.DEFAULT_PAD); Object.assign(DF.BIND, DF.DEFAULT_BINDS);
     Object.assign(DF.OPT, { psens: 1, padHideTouch: true, rumble: true });
+    if (DF.PAD_SAVE) DF.PAD_SAVE.custom = null;
     window.__rumble = []; DF.PAD.endRebind();
     pads(); tick(); DF.PAD.setActive(false);
   };
@@ -41,7 +42,7 @@ const step = (name, body, shot) => ({
 });
 const EXPECT = {
   light: "P:5", heavy: "P:7", guard: "P:4", special: "P:6", dodge: "P:1",
-  sprint: "P:10", lock: "P:11", heal: "P:2", tool: "P:3", mute: null, interact: "P:0",
+  sprint: "P:10", lock: "P:11", heal: "P:2", tool: "P:3", mute: null, interact: "P:5",
 };
 export default [
   step("default bindings", `
@@ -638,6 +639,65 @@ export default [
   DF.loadOpt(); c.flags = DF.OPT.padHideTouch === true && DF.OPT.rumble === true;
   reset(); DF.saveOpt();
   return { pass: Object.values(c).every(Boolean), c, bad };`),
+  step("the two layouts", `
+  const L = DF.PAD_LAYOUTS, face = { light: "P:2", interact: "P:2", heavy: "P:3", guard: "P:4", special: "P:6", dodge: "P:1", sprint: "P:10", lock: "P:11", heal: "P:5", tool: "P:7", mute: null };
+  const same = (a, b) => Object.keys(DF.DEFAULT_PAD).every((k) => a[k] === b[k]);
+  const keysWere = JSON.stringify(DF.BIND), optWas = JSON.stringify(DF.OPT);
+  const c = { order: Object.keys(L).join() === "shoulder,face", def: L.shoulder === DF.DEFAULT_PAD, face: same(L.face, face),
+    free: !Object.values(L.shoulder).includes("P:0") && !Object.values(L.face).includes("P:0"),
+    dpad: ![12, 13, 14, 15].some((i) => Object.values(L.shoulder).concat(Object.values(L.face)).includes("P:" + i)),
+    starts: DF.padLayout() === "shoulder" };
+  c.applied = DF.applyPadLayout("face") === true && same(DF.PAD_BIND, face) && DF.padLayout() === "face" && DF.PAD_BIND !== L.face;
+  c.saved = JSON.parse(localStorage.getItem("dungeon-raze.v2")).p.light === "P:2";
+  c.keyboard = JSON.stringify(DF.BIND) === keysWere && JSON.stringify(DF.OPT) === optWas;
+  c.back = DF.applyPadLayout("shoulder") && DF.padLayout() === "shoulder";
+  c.noCustom = DF.applyPadLayout("custom") === false && DF.padLayout() === "shoulder";
+  c.unknown = DF.applyPadLayout("nope") === false && DF.padLayout() === "shoulder";
+  reset(); return { pass: Object.values(c).every(Boolean), c };`),
+  step("attack and interact share a button and no other pair can", `
+  const B = DF.PAD_BIND, c = {};
+  DF.setPadBind("heal", "P:5"); c.third = B.heal === "P:5" && B.light === "P:2" && B.interact === "P:2";
+  reset(); DF.setPadBind("light", "P:3"); c.together = B.light === "P:3" && B.interact === "P:3" && B.tool === "P:5";
+  reset(); DF.setPadBind("interact", "P:1"); c.eitherWay = B.interact === "P:1" && B.light === "P:1" && B.dodge === "P:5";
+  reset(); DF.setPadBind("interact", "P:0"); c.splits = B.interact === "P:0" && B.light === "P:5";
+  DF.setPadBind("interact", "P:7"); c.plainSwap = B.interact === "P:7" && B.heavy === "P:0" && B.light === "P:5";
+  DF.setPadBind("interact", "P:5"); c.rejoin = B.interact === "P:5" && B.light === "P:5" && B.heavy === "P:0";
+  // any run of rebinds: the only two actions on one button are attack and interact
+  reset(); let seed = 7; const rnd = (n) => (seed = (seed * 1103515245 + 12345) >>> 0) % n, acts = Object.keys(B), bad = [];
+  for (let i = 0; i < 400; i++) {
+    DF.setPadBind(acts[rnd(acts.length)], DF.PAD_CODES[rnd(DF.PAD_CODES.length)]);
+    const by = {}; for (const a of acts) if (B[a]) (by[B[a]] = by[B[a]] || []).push(a);
+    for (const k in by) if (by[k].length > 1 && by[k].sort().join() !== "interact,light") bad.push([i, k, by[k]]);
+  }
+  c.onlyPair = bad.length === 0;
+  reset(); return { pass: Object.values(c).every(Boolean), c, bad: bad.slice(0, 3) };`),
+  step("a custom set is remembered", `
+  const c = {}, snap = () => JSON.stringify(DF.PAD_BIND);
+  c.none = DF.PAD_SAVE.custom === null;
+  DF.setPadBind("heal", "P:12"); const mine = snap();
+  c.custom = DF.padLayout() === "custom" && JSON.stringify(DF.PAD_SAVE.custom) === mine && DF.PAD_SAVE.custom !== DF.PAD_BIND;
+  DF.applyPadLayout("face"); c.kept = DF.padLayout() === "face" && JSON.stringify(DF.PAD_SAVE.custom) === mine;
+  c.restored = DF.applyPadLayout("custom") === true && snap() === mine && DF.PAD_BIND !== DF.PAD_SAVE.custom;
+  DF.saveOpt(); Object.assign(DF.PAD_BIND, DF.DEFAULT_PAD); DF.PAD_SAVE.custom = null; DF.loadOpt();
+  c.reloaded = snap() === mine && JSON.stringify(DF.PAD_SAVE.custom) === mine;
+  DF.applyPadLayout("face"); DF.saveOpt(); DF.PAD_SAVE.custom = null; DF.loadOpt();
+  c.reloadedUnderLayout = DF.padLayout() === "face" && JSON.stringify(DF.PAD_SAVE.custom) === mine;
+  DF.openMenu("controls"); document.getElementById("btnDefaults").click();
+  c.forgotten = DF.padLayout() === "shoulder" && DF.PAD_SAVE.custom === null && JSON.parse(localStorage.getItem("dungeon-raze.v2")).pc === null;
+  DF.show("title"); reset(); return { pass: Object.values(c).every(Boolean), c };`),
+  step("saves from before the layouts, and saves that are damaged", `
+  const old = { ...DF.DEFAULT_PAD, interact: "P:0" }, c = {};
+  const load = (save) => { localStorage.setItem("dungeon-raze.v2", JSON.stringify({ b: DF.BIND, o: DF.OPT, ...save })); Object.assign(DF.PAD_BIND, DF.PAD_LAYOUTS.face); DF.PAD_SAVE.custom = { light: "P:1" }; DF.loadOpt(); return { ...DF.PAD_BIND }; };
+  let b = load({ p: old }); c.oldDefault = DF.padLayout() === "shoulder" && b.interact === "P:5" && DF.PAD_SAVE.custom === null;
+  b = load({ p: { ...old, heal: "P:12" } }); c.oldCustom = b.interact === "P:0" && b.heal === "P:12" && b.light === "P:5" && DF.padLayout() === "custom" && DF.PAD_SAVE.custom.heal === "P:12";
+  b = load({ p: { light: "P:5" } }); c.oldSparse = DF.padLayout() === "shoulder";
+  b = load({ pv: 2, p: old }); c.chosenCross = b.interact === "P:0" && DF.padLayout() === "custom";
+  const face = { ...DF.PAD_LAYOUTS.face }; delete face.tool;
+  b = load({ pv: 2, p: face }); c.missingFromFace = b.tool === "P:7" && DF.padLayout() === "face";
+  for (const pc of ["x", 4, [], { light: "bogus" }, { light: "P:9" }]) { b = load({ pv: 2, p: DF.DEFAULT_PAD, pc }); if (DF.PAD_SAVE.custom !== null || DF.padLayout() !== "shoulder") c.badCustom = false; }
+  c.badCustom = c.badCustom !== false;
+  b = load({}); c.noPads = DF.PAD_SAVE.custom === null;
+  reset(); DF.saveOpt(); return { pass: Object.values(c).every(Boolean), c };`),
   step("Defaults resets the pad", `
   reset(); DF.setPadBind("light", "P:3"); DF.setPadBind("mute", "P:8");
   Object.assign(DF.OPT, { psens: 2.5, padHideTouch: false, rumble: false });

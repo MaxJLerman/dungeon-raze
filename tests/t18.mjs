@@ -22,7 +22,7 @@ const stand = `DF.show("play"); const p = G.player, q = G.world.plaques[0], f = 
 export default [
   step("default binds", `
   const c = { key: DF.DEFAULT_BINDS.interact === "KeyG", dodge: DF.DEFAULT_BINDS.dodge === "Space",
-    pad: DF.DEFAULT_PAD.interact === "P:0", padDodge: DF.DEFAULT_PAD.dodge === "P:1" };
+    pad: DF.DEFAULT_PAD.interact === "P:5" && DF.DEFAULT_PAD.light === "P:5", padDodge: DF.DEFAULT_PAD.dodge === "P:1" };
   return { pass: Object.values(c).every(Boolean), c };`),
   step("old saves take the new dodge and interact keys", `
   const save = (b) => localStorage.setItem("dungeon-raze.v2", JSON.stringify({ b, p: {}, o: {} }));
@@ -99,13 +99,16 @@ export default [
   DF.hurtPlayer(10, null, { px: p.x, pz: p.z - 1 }); DF.sim(0.5);
   const shut = G.insp === null && p.state !== "inspect";
   return { pass: open && shut, open, shut, insp: !!G.insp, state: p.state };`),
-  step("pad A opens, right stick does not turn the camera", `
+  step("pad RB opens, A does not, right stick does not turn the camera", `
   DF.enterHub(); ${stand} const pads = [{ index: 0, connected: true, mapping: "standard", id: "fake",
     buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), axes: [0, 0, 0, 0] }];
   navigator.getGamepads = () => pads; DF.PAD.poll(1 / 60);
   pads[0].buttons[0] = { pressed: true, value: 1 }; DF.sim(0.05, () => DF.PAD.poll(1 / 60));
   pads[0].buttons[0] = { pressed: false, value: 0 }; DF.sim(0.6, () => DF.PAD.poll(1 / 60));
-  const open = p.state === "inspect", cy = cam.yaw; pads[0].axes[2] = 1; DF.sim(0.3, () => DF.PAD.poll(1 / 60));
+  const notA = p.state === "free" && G.insp === null;
+  pads[0].buttons[5] = { pressed: true, value: 1 }; DF.sim(0.05, () => DF.PAD.poll(1 / 60));
+  pads[0].buttons[5] = { pressed: false, value: 0 }; DF.sim(0.6, () => DF.PAD.poll(1 / 60));
+  const open = notA && p.state === "inspect", cy = cam.yaw; pads[0].axes[2] = 1; DF.sim(0.3, () => DF.PAD.poll(1 / 60));
   pads[0].axes[2] = 0; const still = Math.abs(cam.yaw - cy) < 1e-6; DF.closePlaque(true); navigator.getGamepads = () => [];
   DF.PAD.poll(1 / 60); return { pass: open && still, open, still };`),
   step("keyboard code unlocks", `
@@ -122,7 +125,7 @@ export default [
   navigator.getGamepads = () => pads; const btn = { U: 12, D: 13, L: 14, R: 15, B: 1, X: 2, Y: 3 };
   const press = (i) => { pads[0].buttons[i] = { pressed: true, value: 1 }; DF.sim(0.05, () => DF.PAD.poll(1 / 60));
     pads[0].buttons[i] = { pressed: false, value: 0 }; DF.sim(0.05, () => DF.PAD.poll(1 / 60)); };
-  press(0); DF.sim(0.6, () => DF.PAD.poll(1 / 60)); for (const ch of "LRLRYYXB") press(btn[ch]);
+  press(5); DF.sim(0.6, () => DF.PAD.poll(1 / 60)); for (const ch of "LRLRYYXB") press(btn[ch]);
   const ok = DF.UNLOCKED.has("enforcer"); DF.closePlaque(true); navigator.getGamepads = () => []; DF.PAD.poll(1 / 60);
   DF.UNLOCKED.clear(); DF.saveOpt(); DF.resetPlaqueCodes(); return { pass: ok };`),
   step("a D-pad bound to an action still enters its direction", `
@@ -134,9 +137,28 @@ export default [
     pads[0].buttons[i] = { pressed: false, value: 0 }; DF.sim(0.05, () => DF.PAD.poll(1 / 60)); };
   const done = () => { DF.closePlaque(true); navigator.getGamepads = () => []; DF.PAD.poll(1 / 60);
     Object.assign(DF.PAD_BIND, DF.DEFAULT_PAD); Object.assign(DF.BIND, DF.DEFAULT_BINDS); DF.UNLOCKED.clear(); DF.saveOpt(); DF.resetPlaqueCodes(); };
-  press(0); DF.sim(0.6, () => DF.PAD.poll(1 / 60)); for (const i of [12, 12, 13, 13]) press(i);
+  press(5); DF.sim(0.6, () => DF.PAD.poll(1 / 60)); for (const i of [12, 12, 13, 13]) press(i);
   const ok = DF.UNLOCKED.has("enforcer"), syms = G.insp ? G.insp.syms.join("") : "-"; done();
   return { pass: ok, syms };`),
+  step("on a pad the attack button inspects at a plaque and does not swing", `
+  const pads = [{ index: 0, connected: true, mapping: "standard", id: "fake",
+    buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), axes: [0, 0, 0, 0] }];
+  navigator.getGamepads = () => pads;
+  const poll = (s) => DF.sim(s, () => DF.PAD.poll(1 / 60));
+  // the state three ticks into the press, then let go and wait
+  const press = (i) => { pads[0].buttons[i] = { pressed: true, value: 1 }; poll(0.05); const st = G.player.state;
+    pads[0].buttons[i] = { pressed: false, value: 0 }; poll(0.6); return st; };
+  const c = {};
+  for (const [id, btn] of [["shoulder", 5], ["face", 2]]) {
+    DF.applyPadLayout(id); DF.enterHub(); ${stand}
+    const first = press(btn); c[id + "Opens"] = first !== "attack" && p.state === "inspect";
+    const second = press(btn); c[id + "Closes"] = second !== "attack" && p.state === "free" && G.insp === null;
+    p.x = 0; p.z = -10; poll(0.05); c[id + "Swings"] = press(btn) === "attack";
+    poll(1.5);
+  }
+  DF.closePlaque(true); navigator.getGamepads = () => []; DF.PAD.poll(1 / 60);
+  DF.applyPadLayout("shoulder"); DF.saveOpt();
+  return { pass: Object.values(c).every(Boolean), c };`),
   step("Interact on a D-pad button still closes", `
   DF.enterHub(); ${stand} DF.setPadBind("interact", "P:13"); const pads = [{ index: 0, connected: true, mapping: "standard", id: "fake",
     buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), axes: [0, 0, 0, 0] }];

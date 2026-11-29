@@ -7,7 +7,15 @@
   `hit('action')`, which look the code up in `BIND`.
 - To add an action: add it to `DEFAULT_BINDS` and `ACTIONS`, then read it with
   `held` or `hit`. The controls menu picks it up automatically.
-- `interact` is G and pad A or Cross (`P:0`). Dodge is Space on the keyboard.
+- `interact` is G, and on a pad it shares the attack button (R1 or RB in the
+  default layout, Square or X in the other; `controller.md`). The shared
+  press needs no special case: Interact is read only where the next lines
+  say, before any other action, and `hit` consumes the tap, so at a plaque
+  or the lectern the press inspects and does not swing, and anywhere else
+  Interact is not read and the press attacks. A pad player cannot swing in
+  reach of a plaque or the lectern; the owner accepted that. Cross or A
+  (`P:0`) is bound to nothing, kept for the jump. Dodge is Space on the
+  keyboard.
   The plaques release had dodge on B and Interact on Space; `loadOpt` moves a
   save holding exactly that pair to Space and G, unless G is taken.
   In the hall, a free player at a plaque opens it with `interact` before

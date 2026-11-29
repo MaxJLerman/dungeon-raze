@@ -16,6 +16,39 @@
   moves menu focus on a menu. `mute` is bindable too: `poll` consumes its
   tap in play and calls `SFX.toggle`. `setPadBind` swaps with the action that
   held the code.
+- Layouts. `PAD_LAYOUTS` holds two tables with the keys of `DEFAULT_PAD`:
+  `shoulder` (which is `DEFAULT_PAD`: attacks on R1 and R2, flask on
+  Square, tool on Triangle) and `face` (attacks on Square and Triangle,
+  flask on R1, tool on R2). In both, Interact is on the attack button,
+  Cross or A (`P:0`) holds nothing, kept for the jump, and the D-pad holds
+  nothing, kept for the abilities to come. No layout's name is saved:
+  `padLayout()` compares `PAD_BIND` with each table and answers `shoulder`,
+  `face` or `custom`, so the bindings and what the screen calls them cannot
+  disagree. `applyPadLayout(id)` copies a table into `PAD_BIND` and saves;
+  it never touches a key or a setting.
+- Attack and Interact are the only two actions that may share a button, and
+  `setPadBind` keeps it so. One of the two bound to the other's button moves
+  nobody. Bound to a button nothing holds, an action moves alone, which is
+  how a player splits the two. Otherwise the holders of the button take the
+  action's old one, and if the action shared its old button with its
+  partner, the partner goes with it: Attack moved from R1 to Triangle takes
+  Interact along and puts the tool on R1. Binding an unbound action
+  (`mute`) onto a held button still leaves the holder unbound, as it always
+  did. t16 runs 400 random rebinds and checks no other pair ever shares.
+- The custom set. `PAD_SAVE.custom` is a copy of the bindings from the last
+  time they matched no layout (`setPadBind` keeps it), or `null`.
+  `applyPadLayout("custom")` puts it back, so looking at a layout does not
+  cost a player their own bindings. Reset to defaults forgets it.
+- The save holds `p` (the bindings), `pc` (the custom set) and `pv: 2`. A
+  value counts only when the save holds the key and it is `null` or in
+  `PAD_CODES`. A save with no `pv` is from before the layouts, when Interact
+  was on `P:0`: one that is exactly that old default becomes `shoulder`, and
+  any other is loaded as it was and becomes the custom set. `pv` is what
+  stops a player who later puts Interact on Cross by hand from being moved
+  again. In a `pv: 2` save an action that is missing comes from the layout
+  the rest of the save matches, so a new action (the jump) cannot take a
+  player off their layout. A `pc` that is not a whole table of sound values
+  is dropped.
 - Axes. A pad whose `mapping` is not `"standard"` may rest an axis off-centre
   (older Firefox puts the triggers on axes at -1). `PAD.ax(p, i)` reads such an
   axis as 0 until it has once been inside the dead zone (`PAD.axOk`, by pad

@@ -838,6 +838,7 @@ function boot() {
   $("btnDefaults").addEventListener("click", () => {
     Object.assign(BIND, DEFAULT_BINDS);
     Object.assign(PAD_BIND, DEFAULT_PAD);
+    PAD_SAVE.custom = null;
     PAD.endRebind();
     OPT.sens = 1;
     OPT.invY = false;
@@ -887,6 +888,11 @@ window.DF = {
   PAD,
   PAD_BIND,
   DEFAULT_PAD,
+  PAD_LAYOUTS,
+  PAD_SAVE,
+  PAD_CODES,
+  padLayout,
+  applyPadLayout,
   DEFAULT_BINDS,
   setPadBind,
   padName,
