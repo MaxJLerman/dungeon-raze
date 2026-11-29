@@ -121,7 +121,7 @@ check("joining sends the cave and every enemy", () => {
   const a = fakeClient(h, 1, "fighter");
   const j = a.join;
   assert.ok(j, "no join event");
-  assert.equal(j.v, 5);
+  assert.equal(j.v, 6);
   assert.equal(j.e, 1);
   assert.equal(j.kind, "cave");
   assert.equal(j.n, 1);
@@ -188,11 +188,11 @@ check("a hello joins a matching version and build, and refuses another or none",
   hello(2, h.v + 1, "mage", h.build);
   assert.ok(!h.S.px.has(2), "a wrong version does not join");
   assert.deepEqual(got.get(2), [["no", "version"]]);
-  // the wire is version 5 since the players' scores: a page of version 4
+  // the wire is version 6 since the Healer: a page of version 5
   // is refused
-  assert.equal(h.v, 5);
-  hello(8, 4, "mage", h.build);
-  assert.ok(!h.S.px.has(8), "a version 4 hello joined");
+  assert.equal(h.v, 6);
+  hello(8, 5, "mage", h.build);
+  assert.ok(!h.S.px.has(8), "a version 5 hello joined");
   assert.deepEqual(got.get(8), [["no", "version"]]);
   // the same version from another build, or with no stamp: told so too
   const other = (parseInt(h.build, 16) ^ 1).toString(16).padStart(8, "0");
@@ -271,9 +271,12 @@ check("a class change, in the room or mid-run, changes the proxy in place and te
   b.ev("cls", "enforcer");
   assert.equal(px.clsId, base);
   assert.deepEqual(a.events.at(-1), ["cls", 2, base]);
-  // the Healer is solo only for now: the same
+  // the Healer is a base class co-op plays
   b.ev("cls", "tanker");
   b.ev("cls", "healer");
+  assert.equal(px.clsId, "healer");
+  assert.deepEqual(a.events.at(-1), ["cls", 2, "healer"]);
+  b.ev("cls", "enforcer");
   assert.equal(px.clsId, base);
   // not a class id at all, or the class it already is: nothing changes or is said
   const n = named(a, "cls").length;
@@ -1314,7 +1317,7 @@ check("a room starts in the hall", () => {
   assert.equal(h.S.byId.get(0), h.G.enemies[0]);
   const a = fakeClient(h, 1, "fighter");
   const j = a.join;
-  assert.equal(j.v, 5);
+  assert.equal(j.v, 6);
   assert.equal(j.e, 1);
   assert.equal(j.kind, "hub");
   assert.equal(j.grade, null);

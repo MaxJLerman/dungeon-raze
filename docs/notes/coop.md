@@ -548,9 +548,9 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   refused); it then builds the world (`coopBuild`) and refuses it
   if `coopWorldSum` (FNV-1a over the mesh positions) differs; it never reads
   its own spawn list, only the host's. All numbers are in `COOP`. `COOP_V`
-  is 5 (1 before `world`, `travel` and `at`; 2 until a world for two
+  is 6 (1 before `world`, `travel` and `at`; 2 until a world for two
   meant the big cave; 3 until the Warden for two's four phases; 4 until
-  the players' scores). An
+  the players' scores; 5 until the Healer). An
   enemy's record carries its flags in byte 17: 1 aware, 4 dead, 8 and 16
   the pin, and the phase less one in 32 and 64 (bit 2 is no longer set), so
   `coopSnapDecode` gives `phase` 1 to 4. **The players' scores** (`COOP_V`
@@ -563,7 +563,16 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   the tier to 0 to 15, so a player without them (a test's literal, the dev
   mate bot) is 0 and 0, never `NaN`. Every frame carries the whole score,
   not a change, so a lost frame loses nothing. Both decoders give `score`
-  and `tier`. The page follows every
+  and `tier`. **The Healer's two bits** (`COOP_V` 6): a state's flags byte
+  also holds bit 5 (32) the veil and bit 6 (64) the guardian out; a
+  snapshot player's holds bit 6 (64) the veil and bit 7 (128) the guardian
+  out. Both encoders read `p.veil` and `p.wardOut`, 0 for a player without
+  them; both decoders give `veil` and `ward` (booleans). The page sets
+  `G.player.wardOut = !!G.ward` just before it encodes its state (`G.ward`
+  is not on the player); the host's `recv` copies `s.veil` and `s.ward` to
+  `px.veil` and `px.wardOut`, and `coopMate` copies the snapshot's to
+  `m.veil` and `m.wardOut`. `COOP_PS` ends in `"mend"` (appended, so no
+  index moved); a Mend travels as that state, not as `"free"`. The page follows every
   `world` (see the client between worlds). A join of cave 99 is about 1.5 kB; a join
   of big cave 99 built for two (188 enemies) is 5,914 bytes, and the largest
   of seeds 1 to 20 (seed 18, 199 enemies) 6,246 bytes, under the relay's
@@ -614,12 +623,11 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   death sends `bossDead` true again and the gate is left as it is. `coopPeer` takes pids 1 and 2
   only, never its own. A class that is not online plays as the first online
   one (`coopBaseCls`, and the host's `baseCls`, both asking `classOnline`
-  in `06_game.js`: the class exists, is not `hidden` and is not
-  `offline`), on both sides, and the save is not changed. The Healer
-  carries `offline: true` through stage 1 of its branch: it is a
-  pickable class in a solo game, the room screen says "The Healer cannot
-  play online yet, so you play the Assassin", and `tests/t36.mjs` checks
-  both. Stage 2 of the Healer must also change `unseen(e)` (Stillness,
+  in `06_game.js`: the class exists, is not `hidden`), on both
+  sides, and the save is not changed. The Healer is online since stage 2
+  (it no longer carries `offline`; `tests/t36.mjs` checks that it plays
+  online); the room screen's line for a class that does not play online
+  still serves the hidden ones. Stage 2 must also change `unseen(e)` (Stillness,
   `enemies.md`): it reads `G.player`, which is one player; it must take the
   enemy's target player (the host copy has proxies, not a `G.player` per
   enemy). Host proxies now also carry `p.lastHit` (`hitEnemy` writes it for a
@@ -971,10 +979,11 @@ relay: "open" | "error" | "closed" }`; a closed relay leaves the run going
     page whose `at` came after the fall told it stands
     (`host.seal`, for tests: `{ table, ring, door, now }`).
   - `node tests/coop-wire.mjs`: the wire formats and the fake link, the
-    phases 1 to 4 beside the other flags and `COOP_V` 5, the score and the
+    phases 1 to 4 beside the other flags and `COOP_V` 6, the score and the
     tier in a state and in a snapshot's player (4,000,000,000 and 15 beside
     sprint and away, 0 and 0 for a literal without them or with `NaN`, a
-    score past a u32 held to its largest; 23 and 19 bytes), a
+    score past a u32 held to its largest; 23 and 19 bytes), the veil and the
+    guardian bits in both and `"mend"` last in `COOP_PS`, a
     `world` event's round trip and the size of the joins of big cave 99 and
     of the seed of 1 to 20 with the most enemies, built for two, against
     the relay's cap (the larger printed).

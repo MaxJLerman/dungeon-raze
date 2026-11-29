@@ -470,8 +470,8 @@ export default [
   return { pass: t0 === "GUARDIAN READY" && /^GUARDIAN 1[23]s$/.test(t1) && /^GUARDIAN \\d+s$/.test(t2), t0, t1, t2 }; })()`,
   },
   {
-    name: "healer cannot play online yet",
-    eval: `(() => ({ pass: DF.coopBaseCls("healer") !== "healer" && !DF.classOnline("healer") && DF.classOnline("tanker")
+    name: "healer plays online",
+    eval: `(() => ({ pass: DF.coopBaseCls("healer") === "healer" && DF.classOnline("healer") && DF.classOnline("tanker")
       && !DF.classOnline("sapper") && DF.pickable().includes("healer") && DF.CLASS_IDS.slice(0, 6).join() === "assassin,fighter,tanker,mage,ranger,healer",
       base: DF.coopBaseCls("healer"), ids: DF.CLASS_IDS.join() }))()`,
   },
@@ -479,7 +479,7 @@ export default [
     name: "the healer's table and moves are there",
     eval: `(() => { const c = DF.CLASSES.healer, M = DF.MOVES;
   const chain = []; for (let id = c.chain; id && chain.length < 5; id = M[id].next) chain.push(id);
-  const ok = chain.join() === "h1,h2,h3" && M[c.heavy] && M[c.dash] && c.steal === DF.HEALER.steal && c.offline === true
+  const ok = chain.join() === "h1,h2,h3" && M[c.heavy] && M[c.dash] && c.steal === DF.HEALER.steal && c.offline === undefined
     && c.tool.id === "mend" && c.special.id === "ward" && c.guardArc > Math.PI && c.kit.length === 5
     && ["wardT", "stillT", "counterMul", "mendT", "firstR"].every((k) => typeof DF.HEALER[k] === "number");
   return { pass: ok, chain }; })()`,

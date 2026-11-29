@@ -659,6 +659,7 @@ function coopFrame(dt) {
     CC.sendAcc += dt;
     if (CC.sendAcc >= per - 1e-6) {
       CC.sendAcc = Math.max(0, CC.sendAcc - per) % per;
+      G.player.wardOut = !!G.ward;
       if (CC.link) CC.link.send(coopStateEncode(G.player));
     }
   }
@@ -1381,6 +1382,8 @@ function coopMate(m, dt, rt) {
   // what its page scored, for the HUD's ally line and the way out
   m.score = A.score;
   m.tier = A.tier;
+  m.veil = A.veil;
+  m.wardOut = A.ward;
   coopMateSwing(m, rt);
 }
 // One slash per swing, made here from its move and timing as playerUpdate

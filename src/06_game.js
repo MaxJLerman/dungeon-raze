@@ -245,10 +245,10 @@ function classOpen(id) {
 function pickable() {
   return CLASS_IDS.filter(classOpen);
 }
-// A class co-op plays: not hidden and not marked offline (the Healer, for now).
+// A class co-op plays: one that exists and is not hidden.
 // The room's picker, the client and the host all ask this one question.
 function classOnline(id) {
-  return Object.hasOwn(CLASSES, id) && !CLASSES[id].hidden && !CLASSES[id].offline;
+  return Object.hasOwn(CLASSES, id) && !CLASSES[id].hidden;
 }
 // true when the class was locked until now
 function unlockClass(id) {
@@ -561,12 +561,11 @@ const CLASSES = {
       ],
     ],
   },
-  // the sixth base class: a mace and a book. `offline` keeps it out of co-op for
-  // stage 1 (classOnline); `steal` is the share of a mace hit it keeps as life
+  // the sixth base class: a mace and a book. `steal` is the share of a mace
+  // hit it keeps as life
   healer: {
     name: "Healer",
     tag: "Mace and book",
-    offline: true,
     hp: 110,
     stam: 100,
     walk: 5.0,

@@ -74,7 +74,7 @@ The sixth base class (stage 1 of `docs/superpowers/specs/2026-11-29-healer-desig
 inserted into `CLASSES` after `ranger` so `CLASS_IDS` lists the six base
 classes first. Every number it adds is a field of `HEALER`, every one a
 first guess; a task reads the fields it uses. The class entry itself holds
-`steal`, `offline: true` (co-op does not offer it yet, `coop.md`), the
+`steal`, the
 tool `mend` and the ability `ward` (named "Guardian"). Both are built (below).
 
 - **Mace and life steal.** The chain is `h1` to `h3`, between the Tanker's
@@ -136,8 +136,8 @@ tool `mend` and the ability `ward` (named "Guardian"). Both are built (below).
   The drawing is in `07_render.js` (`drawMendFx`, `posePlayer`'s `mend`
   case), see `rendering.md`. Stage 2 adds the partner in reach
   (`HEALER.mendR`) and passes `full` for one under a quarter of their health.
-  The wire's list of states (`06c_coopwire.js`) has no `mend`; the Healer is
-  `offline` until stage 2 settles that.
+  The wire's list of states (`06c_coopwire.js`) ends in `mend`, and the
+  Healer is online (`coop.md`).
 - **The guardian** (`useSpecial` branch `ward`, `wardUpdate` and its helpers
   after `mendStep`). `G.ward` is `null`, or while a guardian is out `{ t, cd,
   first, x, z, y, aim, dash }`: `t` the seconds left (from `HEALER.wardT`),

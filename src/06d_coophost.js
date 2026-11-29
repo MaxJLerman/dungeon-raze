@@ -760,6 +760,8 @@ const COOP_HOST = COOP_HEADLESS_HERE
             // these on in the other player's record
             px.score = s.score;
             px.tier = s.tier;
+            px.veil = s.veil;
+            px.wardOut = s.ward;
             px.heard = now();
             // the host's page has started: a friend waiting to enter is told
             if (pid === 1 && !S.started) {
