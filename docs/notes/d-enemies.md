@@ -185,8 +185,10 @@ clear line from the healer (`wardSees`). Each D type, checked one by one
   wind-up), the plates of its tunnel phase (aloft, thrown from its own
   `step`'s `throwWind`, and shots besides), the falling ceiling (no enemy)
   and anything while it is under (hidden). Its fall bloaters are bloaters.
-  Its own case is not in t36 (it needs its cavern); the boss rule is the
-  Warden's step there.
+  Its own case is in `tests/t25.mjs` ("the healer's guardian strikes its
+  wind-up on land and does not cancel it": b1 wound up, struck for damage,
+  still in `wind`), as it needs its cavern; the boss rule is also the
+  Warden's step in t36.
 
 ## The Healer's Stillness and the D types
 

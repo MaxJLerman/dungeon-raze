@@ -455,6 +455,52 @@
     owner's eye. In the doors a player pressed to a jamb and turned away has
     the camera at its least distance, as at any wall.
 
+- Branch `feat/healer` (stacked on `feat/library`) added the sixth base class,
+  the Healer, at the owner's request on 2026-11-29: stage 1, solo only. It
+  fights with a mace that steals life, a force field in place of a guard
+  (a block from any side, a parry that heals and opens a counter), Mend (a
+  rooted read, then a heal over four seconds and a cut of damage taken), a
+  guardian spirit (`G.ward`, 15 s, strikes the lock or the nearest hunter,
+  and first strikes a wind-up near the healer) and Stillness (standing still
+  for 1.5 s hides the healer from everything but bosses and the boss's
+  fight). The design is `docs/superpowers/specs/2026-11-29-healer-design.md`
+  and the numbers are `HEALER` in `06_game.js`, all first guesses. The detail
+  is in `player.md` (the class), `enemies.md` and `d-enemies.md` (what
+  enemies and the D types do), `rendering.md` and `touch.md` (the looks).
+  It has `offline: true`: online it plays as another class, and the room
+  screen says so. Checked by tests and screenshots only.
+  - The last task checked the whole class together and fixed what the
+    earlier tasks left: the t33 "chain lengths" step (nine classes now),
+    t29's room cards (the room does not list an `offline` class), turning in
+    Mend's read keeping Stillness, t36 steps for a dot's and a foe's hit on
+    an unseen enemy and for a bot fight (the first pack of cave 99,
+    20 s: three kills, no health lost; a smoke check, not tuning), a t25
+    step that the guardian strikes the crocodile's wind-up and does not
+    cancel it, and t24's "a still healer in the sewer is not found by
+    sight" (its control waited 3 s for a siren's song or a blow, which is
+    not always enough; it waits 9 s now).
+  - Run over the finished branch, after one `node build.mjs`: t5, t6, t8,
+    t9, t10 to t13, t14, t15, t16, t17, t18, t19, t20 to t25, t26,
+    t26-build, t27, t28, t29, t30, t31 to t36, coop-host and coop-wire. All
+    passed on the first run except t14 (the known failure, below), t24
+    (the control above, twice in four runs before the fix, none in four after) and
+    t29 (the room cards, fixed). Not run: t1 to t4, t7, t30-nogl,
+    coop-relay, coop-warden, coop-caves, coop-e2e, and the phone variants
+    of t29 and t30.
+  - `tests/t14.mjs`'s two failures ("controls screen shows touch settings",
+    "the rotate screen takes a tap") also fail on `feat/library` itself
+    (`pixel-9`, in a clean worktree), so they predate this branch and are
+    not caused by it. They are left as they are.
+  - `tests/t25.mjs`'s "rubble never traps it" failed once in task 5 and
+    passed on six later runs here.
+  - Not seen by hand: any of the class's feel. The first things to judge
+    are Mend's read against a pack, the guardian's rate, how long a still
+    healer stays hidden near a pack, and the life steal.
+  - **Stage 2** (co-op for the Healer) is not built: `unseen(e)` reads
+    `G.player` and must take the enemy's target player, the guardian and
+    Mend's `mendR` (the partner) need the wire, and `offline` comes off
+    last.
+
 ## Backlog, roughly in the order discussed
 
 1. Tune feel from the owner's playtest: timing windows, sensitivity, difficulty.
@@ -493,14 +539,16 @@
     while the seal stands and the crush's throw through the Warden are known
     problems in `coop.md`.
 11. Two phone test failures older than the co-op lobby: `tests/t14.mjs` on
-    every device and `tests/t29.mjs` on four short phones. See the known
-    problems in `touch.md` and `coop.md`. Causes not investigated.
+    every device (confirmed again on `feat/library` and on `feat/healer`)
+    and `tests/t29.mjs` on four short phones. See the known problems in
+    `touch.md` and `coop.md`. Causes not investigated.
 12. A flaky host check older than the co-op lobby: "nothing on the host
     hurts or moves a proxy" in `tests/coop-host.mjs` fails now and then (2 runs in
     400 on an idle machine, 1 run of 13 during the final review of the big
     cave, so the rate is not known). See the known problems in `coop.md`. Cause not investigated.
     A second flaky check, "rubble never traps it" in `tests/t25.mjs`, fails
-    now and then and passes on a rerun. See the known problems in
+    now and then and passes on a rerun (not seen in six runs on
+    `feat/healer`). See the known problems in
     `crocodile.md`. Cause not investigated.
     `tests/coop-e2e.mjs` failed once in the run records sweep (its pages
     timed out waiting to hear each other) while another session was running
@@ -515,3 +563,7 @@
     owner's verdict on the library (the books' brightness, the table, the
     empty ledger). Then look at the room, the books and the lectern by hand,
     on a phone and with a pad. All three stages of the spec are built.
+15. The Healer's stage 2, co-op (`feat/healer`, recorded above): the wire for
+    Mend on the partner (`HEALER.mendR`) and the guardian, `unseen(e)` per
+    enemy target, the host copy's Stillness, then taking `offline` off.
+    Judge the class's feel first (see the record).

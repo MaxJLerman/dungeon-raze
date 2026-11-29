@@ -48,8 +48,11 @@
   `alertE(e)` (with the sound). A searching enemy heads for the last-seen
   spot, which is often where the healer stands, so this is how a hidden
   healer is found. A boss and an arena enemy are never fooled. The D types'
-  own senses are in `d-enemies.md`. Tests: `tests/t36.mjs`, the Stillness
-  steps, and two steps of `tests/t24.mjs`.
+  own senses are in `d-enemies.md`. **For stage 2 (co-op):** `unseen(e)`
+  reads `G.player`, the one local player; with two players it must take the
+  enemy's target player (whose `veil` counts), and so must the touch rule.
+  Tests: `tests/t36.mjs`, the Stillness steps, and two steps of
+  `tests/t24.mjs`.
 - **Search.** After `PURSUIT.lostT` of broken sight, `chase` hands on to
   `search` (`toSearch`), which has three steps in `e.sub`: `go` routes to the
   last-seen spot, `guess` walks on the way the player was heading, `look`

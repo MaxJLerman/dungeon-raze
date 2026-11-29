@@ -1016,6 +1016,16 @@ const bloatSteps = [
   p.yaw = cam.yaw = Math.atan2(q.x - p.x, q.z - p.z); cam.pitch = 0.8; cam.px = p.x; cam.pz = p.z; p.fig.root.s = [0.0001, 0.0001, 0.0001];
   await draw(); const sc = DF.R.toScreen(q.x, -0.25, q.z), off = Math.hypot(p.x - h.x, p.z - h.z), lit = h.r * 1.9;
   return { pass: off > lit, bd, wet: bk, off, lit, sc };`), wait: 500, shot: "t25-shadow" },
+  cstep("the healer's guardian strikes its wind-up on land and does not cancel it", `
+  // a boss: struck for damage, the attack goes on (the guardian's first strike, d-enemies.md)
+  begin(); until(() => e.mode === "land", 25); until(() => e.state === "chase", 3);
+  DF.setClass("healer"); p.focus = 100; DF.taps[DF.BIND.special] = true; DF.sim(0.05, keep); const G2 = G.ward; if (G2) G2.cd = 99;
+  put({ x: e.x + Math.sin(e.yaw) * 2.5, z: e.z + Math.cos(e.yaw) * 2.5 }); w.resolve(p, p.r);
+  e.state = "wind"; e.t = 0; e.atk = e.def.atks.b1; e.hitDone = false; e.cd = 99; e.yaw = Math.atan2(p.x - e.x, p.z - e.z);
+  if (G2) G2.first = 0; const hp0 = e.hp, boss = !!e.def.boss; DF.sim(1 / 60, keep);
+  const res = { ward: !!G2, boss, hit: e.hp < hp0, state: e.state, atk: e.atk === e.def.atks.b1, mode: e.mode };
+  DF.setClass("fighter");
+  return { pass: res.ward && boss && res.hit && res.state === "wind" && res.atk && res.mode === "land", ...res };`),
   step("the player is put back once more", `if (window.__blob) DF.R.blob = window.__blob; window.__blob = null;
   G.player.fig.root.s = [1, 1, 1]; DF.newRun(99); return { pass: true };`),
 ];

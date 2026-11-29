@@ -299,7 +299,7 @@ export default [
 
   step("a hidden class falls back for the run and the save keeps it", `
   const c = {};
-  const base = DF.CLASSES ? Object.keys(DF.CLASSES).find((k) => !DF.CLASSES[k].hidden) : null;
+  const base = DF.CLASSES ? Object.keys(DF.CLASSES).find((k) => !DF.CLASSES[k].hidden && !DF.CLASSES[k].offline) : null;
   c.unlocked = DF.unlockClass("enforcer") || DF.classOpen("enforcer");
   DF.setClass("enforcer");
   DF.renderPicker();
@@ -349,7 +349,7 @@ export default [
   c.start = c9.shown(enter) && !enter.disabled && enter.textContent.trim() === "Start";
   c.relayGone = c9.msg() === MSG.relay;
   // the player is the base class; the save still says enforcer
-  const base = Object.keys(DF.CLASSES).find((k) => !DF.CLASSES[k].hidden);
+  const base = Object.keys(DF.CLASSES).find((k) => !DF.CLASSES[k].hidden && !DF.CLASSES[k].offline);
   c.cls = DF.G.player.clsId === base && DF.OPT.cls === "enforcer";
   const me = document.querySelector("#coopSlots .slot.me");
   c.slot = !!me && me.dataset.cls === base && document.querySelectorAll("#coopSlots .slot").length === 2;
@@ -372,7 +372,7 @@ export default [
 
   step("the host chooses a class in the room, and the code and the invite link are copied", `
   const c = {}, pick = document.getElementById("coopCls"), cards = () => [...pick.querySelectorAll(".card")];
-  const base = Object.keys(DF.CLASSES).filter((k) => !DF.CLASSES[k].hidden);
+  const base = Object.keys(DF.CLASSES).filter((k) => !DF.CLASSES[k].hidden && !DF.CLASSES[k].offline);
   const me = () => document.querySelector("#coopSlots .slot.me");
   c.open = DF.G.state === "coop" && !!DF.net() && !DF.net().live;
   // the cards: the base classes, the one this page plays marked
@@ -462,7 +462,7 @@ export default [
   c9.back();
   for (let i = 0; i < 40 && !(w2 && w2.dead); i++) await new Promise((r) => setTimeout(r, 50));
   c.backEnds = had && DF.G.state === "title" && DF.net() === null && DF.CC.link === null && DF.G.zone === "hub" && !!w2 && w2.dead === true && DF.CC.why === "left";
-  DF.setClass(Object.keys(DF.CLASSES).find((k) => !DF.CLASSES[k].hidden));
+  DF.setClass(Object.keys(DF.CLASSES).find((k) => !DF.CLASSES[k].hidden && !DF.CLASSES[k].offline));
   DF.show("title");
   return { pass: Object.values(c).every(Boolean), c };`),
   step("Exit to main menu leaves a hosted run and its Worker, and says nothing", `
@@ -685,7 +685,7 @@ export default [
   step("a friend's class, picked in the room or changed mid-run, reaches the host, and the host's shows here", `
   const c = {}, pick = document.getElementById("coopCls"), cards = () => [...pick.querySelectorAll(".card")];
   const slots = () => [...document.querySelectorAll("#coopSlots .slot")].map((e) => e.dataset.cls || "");
-  const base = Object.keys(DF.CLASSES).filter((k) => !DF.CLASSES[k].hidden);
+  const base = Object.keys(DF.CLASSES).filter((k) => !DF.CLASSES[k].hidden && !DF.CLASSES[k].offline);
   DF.setClass(base[0]);
   // waiting for the join there are no cards
   c9.stubSockets();

@@ -22,7 +22,7 @@ subagent, name the notes files it must read.
 | Actions, bindings | `input.md` | t16, t18 |
 | Touch layout and controls (`08b`, `08c`) | `touch.md` | t13, t14, t15, t19 |
 | Controller (`08d`) | `controller.md` | t16, t17 |
-| Player states, damage, holds, wading; **recipes: add or tune a move, add a class** | `player.md` | t6 |
+| Player states, damage, holds, wading; **recipes: add or tune a move, add a class**; the Healer (Mend, guardian, Stillness) | `player.md` | t6, t36 |
 | Score, combo, the meter (`06a`); run records (`06e_records.js`) and the ledger (`08f_ledger.js`); the score block of the HUD (`08_hud.js`), its phone row (`08b`, `08c`) and the score on the wire (`06c`, `07c`) | `score.md`, and `touch.md` or `coop.md` for the last two | t33, t34, t6, t35 |
 | Plaques, codes, unlocks, Enforcer, Sapper, Riftwalker | `hidden-classes.md` | t6, t18, t19, t20, t21 |
 | Enemy AI, bound, hidden, safe and aloft enemies, name tags, the dummy; **recipe: add an enemy** | `enemies.md` | t10, t11, t12, t24 |
@@ -49,7 +49,7 @@ notes file and a row above.
   owner. Do not reintroduce it unless asked.
 - Built: the hall with portals E to S and a library off it, E (cave, the
   Warden) and D (sewer, seven enemy types, Old Sluicejaw; opens once E's boss
-  is dead), five base classes
+  is dead), six base classes (the Healer, solo only so far)
   and three hidden ones, touch, controller, dev menu, main menu and two-player
   co-op. A co-op room meets in the hall, the two travel through gate E
   together and back, and a cave entered by two is a much bigger cave (36
@@ -189,8 +189,10 @@ being `smoke` (enters a cave), `hub` (the hall) or `title` (the main menu).
   hosted anywhere.
 - **Primitive-built characters.** The hosting page cannot load outside models,
   and this keeps the repo free of binary assets.
-- **Healer class left out.** It has no role in a solo game. The owner was
-  offered a self-sustain version and had not answered.
+- **Healer class.** It was left out at first, as it had no role in a solo
+  game. The owner asked for it on 2026-11-29 and it was added with a mace,
+  a force field, Mend, a guardian spirit and Stillness. Its co-op is stage 2
+  and not built: it plays as another class online. (`player.md`)
 
 ## Commit conventions
 

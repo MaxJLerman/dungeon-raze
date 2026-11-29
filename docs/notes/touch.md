@@ -234,7 +234,9 @@
   `label` and `note` false: the notch label and note text it expects) and
   "the rotate screen takes a tap" (key `line` false: the line under the
   rotate message). Seen on 239d320, before the main menu and the co-op
-  lobby, and unchanged by `feat/coop-lobby`. The cause is not
+  lobby, and unchanged by `feat/coop-lobby`. It fails the same two steps on
+  `feat/library` (checked on `pixel-9` in a clean worktree before the Healer
+  branch's last task), so `feat/healer` did not cause it. The cause is not
   investigated; the page text may have changed and not the test.
 - The tier up's punch (the multiplier at 2.2 times) is larger than the
   22 px row for a moment and reaches past it, up into the gap under the

@@ -3961,11 +3961,13 @@ function mendStep(t, dt) {
 // figure has faded (0 to 1 over HEALER.fadeT, drawing only). Standing still
 // is no move input in one of these states: reading Mend, drinking a flask, or
 // free (which calling the guardian leaves the player in). Turning, the
-// camera, the lock and a shove are not move input.
+// camera, the lock and a shove are not move input. Neither is the move input
+// of a step that reads Mend (`read`): the read is rooted, so it only turns.
 const STILL_KEEP = { free: 1, mend: 1, heal: 1 };
-// One step of it for a class with `still`: il is the move input's length.
-function stillUpdate(p, dt, il) {
-  if (il > 0 || !STILL_KEEP[p.state]) {
+// One step of it for a class with `still`: il is the move input's length and
+// read whether this step began or ended in the Mend's read.
+function stillUpdate(p, dt, il, read) {
+  if ((il > 0 && !read) || !STILL_KEEP[p.state]) {
     unveil(p);
     return;
   }
@@ -4357,7 +4359,8 @@ function playerUpdate(dt) {
     fz = Math.cos(cam.yaw);
   let ix = fx * f - fz * s,
     iz = fz * f + fx * s;
-  const il = Math.hypot(ix, iz);
+  const il = Math.hypot(ix, iz),
+    wasMend = p.state === "mend";
   if (il > 0) {
     ix /= il;
     iz /= il;
@@ -4868,7 +4871,7 @@ function playerUpdate(dt) {
     }
   }
   // the Healer's Stillness, once this step's move input and state are known
-  if (c.still) stillUpdate(p, dt, il);
+  if (c.still) stillUpdate(p, dt, il, wasMend || p.state === "mend");
   // knockback + integrate
   p.kx = damp(p.kx, 0, 9, dt);
   p.kz = damp(p.kz, 0, 9, dt);

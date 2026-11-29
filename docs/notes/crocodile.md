@@ -372,4 +372,7 @@ w, i)` makes it under wall tunnel `i` (a random one when not given):
   the pool's kerb.
 - `tests/t25.mjs` has one flaky check, "rubble never traps it". Now and
   then it fails and passes on a rerun, and it failed the same way on the code
-  from before the big cave branch. The cause is not investigated.
+  from before the big cave branch. The cause is not investigated. It failed
+  once in the Healer branch's task 5 run and passed on six later runs
+  (three before and three after the guardian's crocodile step was added), so
+  it was not seen again on `feat/healer`.

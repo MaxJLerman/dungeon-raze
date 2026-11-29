@@ -619,7 +619,10 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   carries `offline: true` through stage 1 of its branch: it is a
   pickable class in a solo game, the room screen says "The Healer cannot
   play online yet, so you play the Assassin", and `tests/t36.mjs` checks
-  both.
+  both. Stage 2 of the Healer must also change `unseen(e)` (Stillness,
+  `enemies.md`): it reads `G.player`, which is one player; it must take the
+  enemy's target player (the host copy has proxies, not a `G.player` per
+  enemy).
 - **The client between worlds** (`07c`). `coopBuild(d)` builds the world a
   join or a `world` describes without leaving co-op (`enterHub(d.from,
   true)` or `enterCave(grade, seed, d.n === 2)`), returns false if its sum differs,

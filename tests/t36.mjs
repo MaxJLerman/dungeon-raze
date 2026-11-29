@@ -495,6 +495,37 @@ export default [
   return { pass: early && on && turned && off && again && back && shoved && other, early, on, turned, off, again, back, shoved, other };`,
   ),
   one(
+    "turning in Mend's read keeps it, a move anywhere else breaks it",
+    "husk",
+    30,
+    `G.enemies = []; DF.sim(5, () => !p.veil); const v = p.veil === true;
+  // the read is rooted: a move key only turns, and the step the read ends in keeps it too
+  K("tool"); DF.keys[DF.BIND.fwd] = true; const x0 = p.x, z0 = p.z; let mid = true, n = 0;
+  DF.sim(2, () => { n++; if (p.state === "mend" && !p.veil) mid = false; return !(p.state !== "mend" && n > 3); });
+  const read = n > 10 && p.state === "free" && !!p.mend && mid && p.veil === true && Math.hypot(p.x - x0, p.z - z0) < 0.05;
+  // the next step with the key still down is a move
+  DF.sim(1 / 60); const walked = !p.veil && p.stillT === 0; DF.keys[DF.BIND.fwd] = false;
+  // the control: the same key in "free" breaks it
+  DF.sim(5, () => !p.veil); const v2 = p.veil === true; p.state = "free"; DF.keys[DF.BIND.fwd] = true; DF.sim(1 / 60); DF.keys[DF.BIND.fwd] = false;
+  const ctl = v2 && !p.veil && p.stillT === 0;
+  // a Mend read begun on the move (not veiled) counts up from the read, and the key does not reset it
+  DF.keys[DF.BIND.fwd] = true; DF.sim(0.2); p.tool = 3; p.toolCD = 0; K("tool"); DF.sim(0.3); const t0 = p.stillT; DF.sim(0.2); const t1 = p.stillT; DF.keys[DF.BIND.fwd] = false;
+  return { pass: v && read && walked && ctl && p.state !== "x" && t0 > 0 && t1 > t0 && p.state === "mend", v, read, walked, ctl, t0, t1, st: p.state };`,
+  ),
+  one(
+    "a dot or a foe's hit on an unseen enemy tells it nothing of the healer",
+    "husk",
+    8,
+    `const x0 = e.x, z0 = e.z, hold = () => { e.x = x0; e.z = z0; e.kx = e.kz = 0; e.cd = 99; };
+  e.state = "chase"; DF.sim(5, () => { hold(); return !p.veil; }); const v = p.veil === true && DF.unseen(e);
+  e.lsx = 1234; e.lsz = 5678; e.lvx = e.lvz = 7;
+  DF.hitEnemy(e, 1, 0, { dot: true }); const dot = e.lsx === 1234 && e.lsz === 5678 && e.lvx === 7;
+  DF.hitEnemy(e, 1, 0, { foe: true }); const foe = e.lsx === 1234 && e.lsz === 5678 && e.lvx === 7;
+  // the healer's own hit does tell it, and shows them
+  DF.hitEnemy(e, 1, 0, { src: "melee" }); const own = Math.abs(e.lsx - p.x) < 0.01 && Math.abs(e.lsz - p.z) < 0.01;
+  return { pass: v && dot && foe && own, v, dot, foe, own, lsx: e.lsx, lsz: e.lsz };`,
+  ),
+  one(
     "an idle husk in front does not wake",
     "husk",
     6,
@@ -645,6 +676,42 @@ export default [
   DF.sim(5, () => !p.veil); DF.HUD.update(0.016); const b = m.classList.contains("on") && m.textContent === "HIDDEN";
   DF.unveil(p); DF.HUD.update(0.016); const c = !m.classList.contains("on");
   return { pass: a && b && c, a, b, c }; })()`,
+  },
+  // the bot fight: a smoke check of the whole class, not tuning. The healer fights the nearest pack of cave 99
+  // by a loop of keys: the guardian out, the lock on, a walk in and the mace chain, a Mend under half health.
+  {
+    name: "healer survives a husk pack better than doing nothing",
+    eval: `(() => { const { G, cam } = DF, K = (a) => { DF.taps[DF.BIND[a]] = true; };
+  // \`bot\` false is the control: the same place and pack, no keys. The control only shows the pack does not
+  // kill a standing healer in 20 s either (a still healer hides, so it is a weak control and no tuning)
+  const fight = (bot) => { DF.setClass("healer"); DF.newRun(99); G.state = "play"; G.manual = true; DF.keys[DF.BIND.fwd] = false;
+    const p = G.player, w = G.world, near = (q) => Math.hypot(q.x - p.x, q.z - p.z);
+    // the first pack: cave 99's first room's two husks and a spitter, the rest gone
+    const pack = G.enemies.filter((q) => q.node === 1), first = pack[0]; G.enemies = pack; G.projs = []; pack.forEach((q) => { q.aware = true; });
+    let spot = null; for (let a = 0; a < 6.3 && !spot; a += 0.2) { const x = first.x + Math.sin(a) * 7, z = first.z + Math.cos(a) * 7;
+      if (w.fieldAt(x, z) >= 1 && w.waterAt(x, z) === 0 && w.los(x, z, first.x, first.z)) spot = { x, z }; }
+    if (!spot) return { why: "no spot" };
+    p.x = spot.x; p.z = spot.z; w.resolve(p, 0.6); cam.px = p.x; cam.pz = p.z; p.yaw = cam.yaw = Math.atan2(first.x - p.x, first.z - p.z); p.focus = 100;
+    const log = [], b0 = G.run.broke, k0 = Object.values(G.run.kills).reduce((x, y) => x + y, 0), hp0 = p.hp;
+    let mends = 0, wards = 0, last = 0;
+    const tot = () => Object.values(G.run.kills).reduce((x, y) => x + y, 0) - k0;
+    DF.sim(20, (i) => {
+      last = i; if (i % 300 === 0) log.push("t=" + (i / 60).toFixed(0) + " hp=" + p.hp.toFixed(0) + " kills=" + tot() + " broke=" + (G.run.broke - b0) + " tier=" + G.run.tier + " ward=" + (G.ward ? G.ward.t.toFixed(0) : "-"));
+      if (p.state === "dead") return false;
+      if (!bot) return;
+      const live = G.enemies.filter((q) => !q.dead && !q.hidden && !q.aloft); if (!live.length) return false;
+      if (!G.ward && p.focus >= 50) { K("special"); wards++; }
+      if (p.hp < p.maxHp / 2 && p.tool > 0 && p.state === "free" && !p.mend) { K("tool"); mends++; }
+      if (!p.lock || p.lock.dead) K("lock");
+      const t = p.lock && !p.lock.dead ? p.lock : live.sort((x, y) => near(x) - near(y))[0], d = near(t);
+      cam.yaw = Math.atan2(t.x - p.x, t.z - p.z); DF.keys[DF.BIND.fwd] = d > 2.2;
+      if (d <= 2.6 && p.state === "free" && i % 12 === 0) K("light");
+    });
+    DF.keys[DF.BIND.fwd] = false;
+    return { hp0, hp: Math.round(p.hp), dead: p.state === "dead", kills: tot(), of: pack.length, types: pack.map((q) => q.type).join(), broke: G.run.broke - b0, mends, wards, secs: +(last / 60).toFixed(1), log };
+  };
+  const r = fight(true), c = fight(false); DF.setClass("healer");
+  return { pass: !r.why && !r.dead && r.hp > 0 && r.kills >= 1, bot: r, control: { hp: c.hp, dead: c.dead, kills: c.kills } }; })()`,
   },
   // looks: the idle figure, mid-chain, the guard pose and the card
   {

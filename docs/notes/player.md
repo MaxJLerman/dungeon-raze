@@ -201,12 +201,18 @@ tool `mend` and the ability `ward` (named "Guardian"). Both are built (below).
   (`free`, `mend`, `heal`) it counts `stillT` up and sets `p.veil` at
   `HEALER.stillT` (1.5 s); otherwise it calls `unveil(p)`, which clears
   `veil` and `stillT`, so the count starts again from the next still
-  moment.
+  moment. The read of Mend is the one place move input is not move input:
+  `playerUpdate` passes `stillUpdate` a `read` flag (the step began or ended
+  in state `mend`), and with it a move key neither breaks `veil` nor
+  resets `stillT`, as the read is rooted and the key only turns the healer.
+  The step the read ends in counts as the read; the next step with the key
+  still down is a move and breaks it.
   - **What keeps it:** no move input. Turning the camera, the lock, a shove
     (knockback) are not move input. Reading Mend (state
     `mend`), calling the guardian (it changes no state) and drinking a flask
-    (`heal`) keep it while there is no move input; turning in the read by
-    the stick is move input and breaks it.
+    (`heal`) keep it while there is no move input. Turning in Mend's read by
+    the stick or keys keeps it too (the read is rooted and only turns the
+    healer); a flask drunk on the move does not.
   - **What breaks it:** any move input; any state outside `STILL_KEEP`
     (`attack` for a swing, the heavy and the dash, `dodge`, `guard`,
     `execute`, `held`, `hit`, `dead`, a plaque's `inspect`; the check at the
@@ -239,11 +245,14 @@ tool `mend` and the ability `ward` (named "Guardian"). Both are built (below).
   refusing it, the block from behind, the parry heal, the counter's
   damage, steal and lapse, screenshots of the idle, the chain, the slam,
   the guard, a block, a parry, the field in the hall and the card;
-  Stillness: the 1.5 s and what keeps and breaks it, the idle husk, the
+  Stillness: the 1.5 s and what keeps and breaks it (Mend's read held on a
+  move key keeps it, the same key in `free` breaks it), the idle husk, the
   hunter that searches, touch, the boss, the guardian's first strikes only,
   a brood mother's rats, the grabber and the siren, the clears through a
   death, the hall, a class change and a new run, the HUD mark and three
-  looks), `tests/t24.mjs` (a still healer in a pool room, and in an eel's
+  looks; a dot's and a foe's hit on an unseen enemy leaving its last-seen
+  spot alone; a bot fight of the first pack of cave 99, a smoke check), `tests/t25.mjs` (the guardian striking
+  the crocodile's wind-up on land without cancelling it), `tests/t24.mjs` (a still healer in a pool room, and in an eel's
   water) and the `healer` case of `tests/t6.mjs`.
 
 ## Recipe: add or tune a move
