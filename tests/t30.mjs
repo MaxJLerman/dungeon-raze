@@ -36,8 +36,8 @@ export default [
   c.noGate = typeof DF.coopButton === "undefined";
   c.padFirst = !!id("btnSolo") && id("btnSolo").hasAttribute("data-padfirst");
   c.noBlurb = !shown($("#scr-title .sub"));
-  // nothing shows but the title and the buttons: no line about turning a phone
-  c.bare = JSON.stringify([...id("scr-title").children].filter(shown).map((el) => el.tagName + "." + el.className)) === JSON.stringify(["H1.", "DIV.row"]);
+  // nothing shows but the title, the buttons and the sound button in the corner: no line about turning a phone
+  c.bare = JSON.stringify([...id("scr-title").children].filter(shown).map((el) => el.tagName + "." + el.className)) === JSON.stringify(["H1.", "DIV.row", "BUTTON."]);
   // centred, two buttons to a row, and the dev build's fifth alone beneath
   const box = (el) => el.getBoundingClientRect(), mid = (el) => (box(el).left + box(el).right) / 2, near = (a, b) => Math.abs(a - b) <= 1;
   const [solo, online, howto, controls] = row.map(box), dev = id("btnDev");
@@ -48,6 +48,34 @@ export default [
   c.gridMid = near((solo.left + online.right) / 2, innerWidth / 2);
   c.dev = !dev || (box(dev).top >= howto.bottom && near(mid(dev), innerWidth / 2) && near(box(dev).width, solo.width));
   return all(c);`),
+
+  step("the sound button", `
+  home();
+  const b = id("btnSound"), c = {}, saved = () => JSON.parse(localStorage.getItem("dungeon-raze.v2")).o.sound;
+  const r = b.getBoundingClientRect(), h = $("#scr-title h1").getBoundingClientRect(), ins = (window.__fakeInsets || {});
+  c.there = shown(b) && b.textContent.trim() === "Sound on" && b.getAttribute("aria-pressed") === "true" && !b.classList.contains("off") && !!b.querySelector("svg");
+  // in the top right corner, inside the safe area, clear of the title and of the four buttons
+  c.corner = innerWidth - r.right <= 24 + (ins.r || 0) && innerWidth - r.right >= 19.5 && r.top >= 17.5 && r.top <= 22 + (ins.t || 0);
+  c.clearOfTitle = r.bottom <= h.top || r.left >= h.right;
+  const row = [...document.querySelectorAll("#scr-title .row button")].filter((x) => x.id !== "btnDev" && shown(x));
+  c.fourStill = row.length === 4 && row.every((x) => x.getBoundingClientRect().top >= r.bottom);
+  const cs = getComputedStyle(b);
+  c.size = cs.fontSize === "18px" && cs.paddingLeft === "14px" && cs.paddingRight === "14px" && cs.paddingTop === "7px";
+  c.target = !DF.TOUCH.on || r.height >= 44;
+  c.padFirstStill = id("btnSolo").hasAttribute("data-padfirst") && !b.hasAttribute("data-padfirst");
+  b.click();
+  c.off = DF.OPT.sound === false && saved() === false && b.textContent.trim() === "Sound off" && b.classList.contains("off") && b.getAttribute("aria-pressed") === "false" && G.state === "title";
+  // the stroke through the speaker shows only when sound is off
+  const slash = b.querySelector(".slash"); c.struck = !!slash && getComputedStyle(slash).display !== "none";
+  // a reload keeps it, and audio starting does not undo it
+  DF.OPT.sound = true; DF.loadOpt(); c.reloaded = DF.OPT.sound === false;
+  DF.setSound(false); DF.SFX.init(); const started = DF.SFX.gain() !== null; c.staysQuiet = !started || DF.SFX.gain() === 0;
+  b.click();
+  c.on = DF.OPT.sound === true && saved() === true && b.textContent.trim() === "Sound on" && !b.classList.contains("off") && (!started || DF.SFX.gain() === 0.5) && getComputedStyle(slash).display === "none";
+  // a save with something else for the setting is sound on
+  for (const v of ["no", 1, null]) { localStorage.setItem("dungeon-raze.v2", JSON.stringify({ o: { ...DF.OPT, sound: v } })); DF.OPT.sound = false; DF.loadOpt(); if (DF.OPT.sound !== true) c.badSave = false; }
+  c.badSave = c.badSave !== false; DF.setSound(true);
+  return { ...all(c), started };`),
 
   step("play solo", `
   const c = {};

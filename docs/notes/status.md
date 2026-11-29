@@ -541,6 +541,51 @@
     Mend's reach and heal to full, the guardian covering a mate, and whether a
     hidden healer draws the host's enemies onto the partner too hard.
 
+- Branch `feat/controller-layouts` (off `main`) adds two controller layouts
+  and a sound button. The design is
+  `docs/superpowers/specs/2026-11-29-controller-layouts-design.md` and the
+  plan `docs/superpowers/plans/2026-11-29-controller-layouts.md`; the detail
+  is in `controller.md`, `input.md`, `zones.md` and `touch.md`. What it
+  added, in three tasks:
+  - Two layouts as tables (`PAD_LAYOUTS`): Shoulder attacks, which is the
+    default and is the old layout, and Face attacks, with the attacks on
+    Square and Triangle, the flask on R1 and the tool on R2. In both,
+    Interact is on the attack button, and Cross or A and the D-pad hold
+    nothing: the owner is keeping them for a jump and for three or four
+    more abilities (1 to 4 on the keyboard). Attack and Interact are the
+    only two actions that may share a button. A player's own bindings are
+    remembered as a custom set. An old save still on the old default takes
+    the new one; any other is kept as it was.
+  - The Controls screen has two tabs. Controller layout offers the two
+    layouts and Custom, and draws a controller in SVG with what every
+    button does under the bindings in use.
+  - A sound button in the main menu's top right corner. Sound is now a
+    saved setting; it was lost on reload, and a mute made before the first
+    click was undone when audio started.
+  - Tests: steps added to `t16`, `t17`, `t18` and `t30`; `t35`'s pad step
+    opens the ledger with the interact button.
+  - Decided by the owner: the layouts are for the controller only; the boxes
+    do not name the games the layouts come from; no line of text under the
+    drawing; the sound button's place and size, on the main menu only.
+  - Left out by design: the jump and the abilities themselves, a third
+    layout, and an Xbox-shaped drawing (one shape serves both families).
+  - Known gaps: a pad player cannot swing in reach of a plaque or the
+    lectern, because the press inspects there. On the
+    narrowest phones the layout boxes wrap to two rows, so the drawing
+    starts below the fold and the screen scrolls.
+  - Found and not fixed, older than this branch: a browser with no WebGL 2
+    gets a blank page. The message saying so is set but the main menu is
+    never shown (`zones.md`).
+  - Test failures seen, not caused by this branch:
+    - `t29` as `DEVICE=oneplus-13` fails "the room screen fits and its
+      controls are finger-sized under touch": the Healer's class card is
+      wider than the screen allows. It fails the same way on `main` at
+      `841d919`, so it came with the Healer's co-op.
+    - `t33`'s combo-break step failed once in the sweep and passes alone,
+      as recorded above.
+    - `t14`'s two steps fail on every device, as `touch.md` records.
+  - Not seen by hand: all of it. No real controller has been tried.
+
 ## Backlog, roughly in the order discussed
 
 1. Tune feel from the owner's playtest: timing windows, sensitivity, difficulty.
@@ -561,7 +606,13 @@
 7. A jump. The owner first asked for it on Space and A or Cross, with dodge
    on B. Dodge has since gone back to Space and Interact to G, so the
    keyboard key for a jump needs asking again (not Ctrl: Ctrl+W closes the
-   tab). On a pad, near a plaque the same button inspects instead. What the
+   tab). On a pad the button is ready: both controller layouts
+   (`feat/controller-layouts`) keep Cross or A free for it, and Interact
+   is on the attack button, so the jump shares its button with nothing. The
+   Controller layout tab already shows Cross as "Jump (not built yet)";
+   take that note out of `padDrawSvg` when the jump is bound. A player
+   with a custom set from before the layouts has Interact on Cross, so the
+   jump will load unbound for them (`controller.md`). What the
    jump is for in a fight (movement, clearing slam shockwaves, jump attacks,
    invulnerability) is undecided; ask the owner before building it. The floor is flat, so there is nothing to
    jump onto. A touch Jump button must fit the owner's honeycomb layout.
