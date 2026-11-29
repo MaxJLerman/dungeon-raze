@@ -679,8 +679,14 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   pid as `from` is ignored (it landed already). Each other pid named that
   is a mate gets `m.mend = { left: HEALER.mendT, rate: 0 }`, which
   `coopMate` counts down and clears at 0 (the mate's heal and cut are its
-  own page's; Task 5 draws the mark). A page's health is its own and the
-  host's proxies hold no Mend.
+  own page's; `render()` draws the mark, `rendering.md`). A page's health is
+  its own and the host's proxies hold no Mend. `coopMate` works three
+  clocks for drawing before it looks for a snapshot, so a mate with none
+  (`coopAt` gives nothing) still moves them: the Mend count-down above, and
+  `m.veilK` and `m.wardK`, which move toward `m.veil` and `m.wardOut` (1 or
+  0) over `HEALER.fadeT` as the page's own `veilK` does. Neither is on the
+  wire; `m.wardAt` is the guardian's place for `drawWard`, made when first
+  drawn.
   `coopBegin(link, { cls, seed, drive, onRefuse })` sends the hello (`seed`
   is the first trip's, below); `coopEnter()` makes the run live;
   `coopEnd(why)` leaves co-op from anything (`"host"` goes to the title and

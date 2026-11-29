@@ -792,15 +792,13 @@ function drawVeil(p) {
 // The Healer's guardian (G.ward): a tall featureless figure of pale light at
 // the healer's right shoulder, made only of additive ribbons and sprites, so
 // it never reads as a body: a soft silhouette that tapers to a wisp below, a
-// brighter core, a glowing head, motes rising off it. G.ward.x, z already
+// brighter core, a glowing head, motes rising off it. W.x, z already
 // carry a strike's dash; it leans into the dash and a streak of light runs
-// from it to what it struck. It fades in and out over HEALER.fadeT.
-function drawWard() {
-  const W = G.ward;
-  if (!W) return;
-  const p = G.player,
-    k = sat((HEALER.wardT - W.t) / HEALER.fadeT) * sat(W.t / HEALER.fadeT),
-    c = wardPale(p.cls.col),
+// from it to what it struck. It fades in and out over HEALER.fadeT: k, 0 to 1,
+// is how far it has faded in. p is the healer it stands by and W its place
+// ({ x, z, y, aim, dash }); a partner's has no strike, so no aim.
+function drawWard(p, W, k) {
+  const c = wardPale(p.cls.col),
     cm = R.cam,
     rl = Math.hypot(cm.rx, cm.rz) || 1,
     rx = cm.rx / rl,
@@ -1151,6 +1149,52 @@ function drawSewerSet(w) {
     }
   }
 }
+// the Healer's force field: a sphere of light round the body, held while
+// the guard is up and flashed by a block (0.6) or a parry (1). Additive
+// rings and glints only, so the figure reads through it.
+function drawField(p) {
+  if (!(p.cls.counter && (p.state === "guard" || p.shieldFx > 0))) return;
+  const k = Math.max(
+      p.state === "guard" ? 0.45 * Math.min(1, p.guardT * 8) : 0,
+      p.shieldFx,
+    ),
+    cy = 1.0,
+    SR = 1.2,
+    cc = p.cls.col,
+    cm = R.cam;
+  // the rim, always round to the eye
+  R.ribbon(
+    28,
+    (u, side) => {
+      const an = u * TAU,
+        rr = SR + (side ? 0.025 : -0.025),
+        ca = Math.cos(an) * rr,
+        sa = Math.sin(an) * rr;
+      return [
+        p.x + cm.rx * ca + cm.ux * sa,
+        cy + cm.ry * ca + cm.uy * sa,
+        p.z + cm.rz * ca + cm.uz * sa,
+      ];
+    },
+    cc[0],
+    cc[1],
+    cc[2],
+    () => 0.5 * k,
+  );
+  // rings of latitude, and a slow soft shimmer on the skin
+  for (let i = -2; i <= 2; i++) {
+    const dy = i * 0.42,
+      rr = Math.sqrt(SR * SR - dy * dy);
+    R.ring(p.x, cy + dy, p.z, rr - 0.025, rr + 0.025, cc[0], cc[1], cc[2], (0.3 - Math.abs(i) * 0.05) * k);
+  }
+  for (let i = 0; i < 7; i++) {
+    const an = G.t * 0.9 + i * 0.9,
+      dy = Math.sin(G.t * 0.6 + i * 2.3) * 0.8,
+      rr = Math.sqrt(SR * SR - dy * dy);
+    R.sprite(p.x + Math.cos(an) * rr, cy + dy, p.z + Math.sin(an) * rr, 0.22, cc[0], cc[1], cc[2], 0.6 * k);
+  }
+  R.sprite(p.x, cy, p.z, SR * 1.15, cc[0], cc[1], cc[2], 0.12 * k);
+}
 function render() {
   const p = G.player,
     w = G.world;
@@ -1171,8 +1215,23 @@ function render() {
   if (NET && NET.mates)
     for (const m of NET.mates) {
       posePlayer(m);
-      R.drawNode(m.fig.root, m.away ? null : m.fig.rim);
-      if (m.state !== "dead") R.blob(m.x, m.z, 0.8, 0.55);
+      // a Healer mate in Stillness is drawn as the player's is: solid, then
+      // only its shimmer (never nothing)
+      if (m.veilK >= 0.5 && m.state !== "dead") R.placeNode(m.fig.root);
+      else R.drawNode(m.fig.root, m.away ? null : m.fig.rim);
+      if (m.state !== "dead") {
+        R.blob(m.x, m.z, 0.8, 0.55 * (1 - 0.7 * (m.veilK || 0)));
+        drawField(m);
+        drawMendFx(m);
+        drawVeil(m);
+        if (m.wardK > 0) {
+          const h = wardHome(m);
+          m.wardAt = m.wardAt || { y: HEALER.wardY, aim: null, dash: 0 };
+          m.wardAt.x = h.x;
+          m.wardAt.z = h.z;
+          drawWard(m, m.wardAt, m.wardK);
+        }
+      }
       const mc = m.away ? COOP_AWAY : m.cls.col;
       R.sprite(m.x, 2.45, m.z, 0.3, mc[0], mc[1], mc[2], m.away ? 0.6 : 1.4);
     }
@@ -1307,55 +1366,11 @@ function render() {
       R.ring(p.x, 0.15, p.z, 0.9, 1.3, 1, 0.85, 0.45, 0.9);
       R.ring(p.x, 1.2, p.z, 0.95, 1.1, 1, 0.85, 0.45, 0.5);
     }
-    // the Healer's force field: a sphere of light round the body, held while
-    // the guard is up and flashed by a block (0.6) or a parry (1). Additive
-    // rings and glints only, so the figure reads through it.
-    if (p.cls.counter && (p.state === "guard" || p.shieldFx > 0)) {
-      const k = Math.max(
-          p.state === "guard" ? 0.45 * Math.min(1, p.guardT * 8) : 0,
-          p.shieldFx,
-        ),
-        cy = 1.0,
-        SR = 1.2,
-        cc = p.cls.col,
-        cm = R.cam;
-      // the rim, always round to the eye
-      R.ribbon(
-        28,
-        (u, side) => {
-          const an = u * TAU,
-            rr = SR + (side ? 0.025 : -0.025),
-            ca = Math.cos(an) * rr,
-            sa = Math.sin(an) * rr;
-          return [
-            p.x + cm.rx * ca + cm.ux * sa,
-            cy + cm.ry * ca + cm.uy * sa,
-            p.z + cm.rz * ca + cm.uz * sa,
-          ];
-        },
-        cc[0],
-        cc[1],
-        cc[2],
-        () => 0.5 * k,
-      );
-      // rings of latitude, and a slow soft shimmer on the skin
-      for (let i = -2; i <= 2; i++) {
-        const dy = i * 0.42,
-          rr = Math.sqrt(SR * SR - dy * dy);
-        R.ring(p.x, cy + dy, p.z, rr - 0.025, rr + 0.025, cc[0], cc[1], cc[2], (0.3 - Math.abs(i) * 0.05) * k);
-      }
-      for (let i = 0; i < 7; i++) {
-        const an = G.t * 0.9 + i * 0.9,
-          dy = Math.sin(G.t * 0.6 + i * 2.3) * 0.8,
-          rr = Math.sqrt(SR * SR - dy * dy);
-        R.sprite(p.x + Math.cos(an) * rr, cy + dy, p.z + Math.sin(an) * rr, 0.22, cc[0], cc[1], cc[2], 0.6 * k);
-      }
-      R.sprite(p.x, cy, p.z, SR * 1.15, cc[0], cc[1], cc[2], 0.12 * k);
-    }
+    drawField(p);
   }
   if (p.state !== "dead") drawMendFx(p);
   drawVeil(p);
-  drawWard();
+  if (G.ward) drawWard(p, G.ward, sat((HEALER.wardT - G.ward.t) / HEALER.fadeT) * sat(G.ward.t / HEALER.fadeT));
   for (const q of G.pending) {
     if (!q.beam) continue;
     const k = 1 - q.t / 0.9,

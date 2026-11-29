@@ -1406,6 +1406,17 @@ function coopMateCls(pid, cls) {
 // health falls; and the slash of each swing as it lands.
 function coopMate(m, dt, rt) {
   m.flash = Math.max(0, m.flash - dt * 5);
+  // for drawing, on this page's clock whether or not a snapshot has come: a
+  // Mend it was reached by only counts down (its heal and its cut are its own
+  // page's), and its Stillness and guardian fade in and out as the page's own
+  // do, over HEALER.fadeT
+  if (m.mend && (m.mend.left -= dt) <= 0) m.mend = null;
+  m.veilK = m.veil
+    ? Math.min(1, (m.veilK || 0) + dt / HEALER.fadeT)
+    : Math.max(0, (m.veilK || 0) - dt / HEALER.fadeT);
+  m.wardK = m.wardOut
+    ? Math.min(1, (m.wardK || 0) + dt / HEALER.fadeT)
+    : Math.max(0, (m.wardK || 0) - dt / HEALER.fadeT);
   const at = coopAt(m.nb, rt);
   if (!at) return;
   const { A, B, k } = at,
@@ -1433,9 +1444,6 @@ function coopMate(m, dt, rt) {
   m.tier = A.tier;
   m.veil = A.veil;
   m.wardOut = A.ward;
-  // a Mend it was reached by: only counted down, for drawing (its heal and
-  // its cut are its own page's)
-  if (m.mend && (m.mend.left -= dt) <= 0) m.mend = null;
   coopMateSwing(m, rt);
 }
 // One slash per swing, made here from its move and timing as playerUpdate

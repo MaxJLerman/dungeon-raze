@@ -914,6 +914,103 @@ export default [
     eval: `(() => { DF.setClass("healer"); const p = DF.G.player; p.hp = p.maxHp + 10; p.mend = { left: 4, rate: 5 };
     DF.mendStep(p, 1 / 60); return { pass: p.hp === p.maxHp + 10 && p.mend.left < 4, hp: p.hp }; })()`,
   },
+  // Stage 2, task 5: the partner sees the Healer. The page a Fighter beside a scripted mate made a Healer,
+  // 3 m ahead of it and facing it. Its drawn state is set on the bot (`bot.p`: state, guardT, veil,
+  // wardOut), which the host's proxy follows and the page's coopMate reads from the snapshot, so the
+  // whole wire is exercised. `R.sprite`, `R.ring`, `R.drawNode` and `R.placeNode` are wrapped to log what
+  // the real frames draw; each pose clears the logs, waits some real frames, shoots, and the step after
+  // it reads the logs.
+  {
+    name: "partner: setup, a healer mate ahead",
+    eval: `(() => { DF.setClass("fighter"); const { G, cam, R } = DF; G.manual = true;
+  const r = DF.coopSolo({ mate: "idle" }); DF.show("play"); window.__r = r;
+  r.mateAsk("cls", "healer"); r.step(0.5);
+  const p = G.player, w = G.world, q = r.mate.p;
+  p.x = w.spawn.x; p.z = w.spawn.z; p.yaw = w.spawnYaw; cam.yaw = p.yaw; cam.pitch = 0.12; cam.cd = 4.8; cam.px = p.x; cam.pz = p.z;
+  // the mate 3 m ahead and 1.5 m to one side (or as near as the rock lets it be), so that the page's player does
+  // not hide it, turned to face the camera
+  let ok = false; for (const sd of [1.5, -1.5, 1, -1, 0.5]) for (let d = 3; d > 1.5 && !ok; d -= 0.3) {
+    q.x = p.x + Math.sin(p.yaw) * d - Math.cos(p.yaw) * sd; q.z = p.z + Math.cos(p.yaw) * d + Math.sin(p.yaw) * sd;
+    ok = w.fieldAt(q.x, q.z) > 0.8 && w.los(p.x, p.z, q.x, q.z); }
+  q.yaw = p.yaw + Math.PI - 0.4; r.step(0.5);
+  const m = DF.net().mates[0];
+  window.__orig = {}; window.__fx = []; window.__nodes = [];
+  for (const k of ["sprite", "ring"]) { const f = R[k]; window.__orig[k] = f; R[k] = (...a) => { window.__fx.push([k, ...a.slice(0, 8)]); return f.apply(R, a); }; }
+  for (const k of ["drawNode", "placeNode"]) { const f = R[k]; window.__orig[k] = f; R[k] = (n, ...a) => { window.__nodes.push([k, n === m.fig.root]); return f.call(R, n, ...a); }; }
+  return { pass: ok && !!m && m.clsId === "healer" && m.fig.root !== p.fig.root, ok, cls: m && m.clsId, d: m && Math.hypot(m.x - p.x, m.z - p.z).toFixed(2) }; })()`,
+  },
+  {
+    name: "partner: a guarding healer mate",
+    eval: `(() => { const r = window.__r, q = r.mate.p; Object.assign(q, { state: "guard", t: 0.5, guardT: 1 }); r.step(0.5); window.__fx = []; window.__nodes = []; return DF.net().mates[0].state; })()`,
+    wait: 400,
+    shot: "healer-mate-field",
+  },
+  {
+    name: "partner: the field's rings are drawn round the mate, not this player",
+    eval: `(() => { const { G } = DF, m = DF.net().mates[0], p = G.player;
+  const rings = window.__fx.filter(([k, x, y, z, r0]) => k === "ring" && Math.abs(x - m.x) < 0.01 && Math.abs(z - m.z) < 0.01 && y > 0.3 && r0 > 0.9);
+  const own = window.__fx.filter(([k, x, y, z, r0]) => k === "ring" && Math.abs(x - p.x) < 0.01 && Math.abs(z - p.z) < 0.01 && y > 0.3);
+  return { pass: m.state === "guard" && rings.length >= 5 && own.length === 0 && window.__nodes.some(([k, mine]) => k === "drawNode" && mine), rings: rings.length, own: own.length, state: m.state }; })()`,
+  },
+  {
+    name: "partner: a veiled healer mate",
+    eval: `(() => { const r = window.__r, q = r.mate.p; Object.assign(q, { state: "free", t: 0, guardT: 0, veil: true }); r.step(0.5); const m = DF.net().mates[0];
+  window.__fx = []; window.__nodes = []; return { veil: m.veil, k: +m.veilK.toFixed(2) }; })()`,
+    wait: 400,
+    shot: "healer-mate-veil",
+  },
+  {
+    name: "partner: the veiled mate's body is placed, not drawn, and its motes are drawn",
+    eval: `(() => { const m = DF.net().mates[0];
+  const motes = window.__fx.filter(([k, x, y, z, s]) => k === "sprite" && s === 0.11 && Math.hypot(x - m.x, z - m.z) < 1.5);
+  const placed = window.__nodes.some(([k, mine]) => k === "placeNode" && mine), solid = window.__nodes.some(([k, mine]) => k === "drawNode" && mine);
+  return { pass: m.veil === true && m.veilK > 0.9 && placed && !solid && motes.length >= 15, veilK: m.veilK, placed, solid, motes: motes.length }; })()`,
+  },
+  {
+    name: "partner: a healer mate's guardian",
+    eval: `(() => { const r = window.__r, q = r.mate.p; Object.assign(q, { veil: false, wardOut: true }); r.step(0.5); window.__fx = []; window.__nodes = [];
+  const m = DF.net().mates[0]; return { out: m.wardOut, veilK: m.veilK }; })()`,
+    wait: 400,
+    shot: "healer-mate-ward",
+  },
+  {
+    name: "partner: the guardian is drawn at the mate's right shoulder, the body solid again",
+    eval: `(() => { const m = DF.net().mates[0], hx = m.x - Math.cos(m.yaw) * DF.HEALER.wardSide, hz = m.z + Math.sin(m.yaw) * DF.HEALER.wardSide;
+  const head = window.__fx.filter(([k, x, y, z, s]) => k === "sprite" && s === 0.17 && Math.hypot(x - hx, z - hz) < 0.4);
+  const solid = window.__nodes.some(([k, mine]) => k === "drawNode" && mine);
+  return { pass: m.wardOut === true && head.length >= 1 && solid && m.veilK === 0, heads: head.length, solid, veilK: m.veilK }; })()`,
+  },
+  {
+    name: "partner: the guardian gone",
+    eval: `(() => { const r = window.__r, q = r.mate.p; q.wardOut = false; r.step(0.6); window.__fx = []; return { out: DF.net().mates[0].wardOut }; })()`,
+    wait: 300,
+  },
+  {
+    name: "partner: nothing of the guardian once it is gone",
+    eval: `(() => { const m = DF.net().mates[0], hx = m.x - Math.cos(m.yaw) * DF.HEALER.wardSide, hz = m.z + Math.sin(m.yaw) * DF.HEALER.wardSide;
+  const head = window.__fx.filter(([k, x, y, z, s]) => k === "sprite" && s === 0.17 && Math.hypot(x - hx, z - hz) < 0.4);
+  return { pass: m.wardOut === false && head.length === 0, heads: head.length }; })()`,
+  },
+  {
+    name: "partner: a Mend that reached the mate",
+    eval: `(() => { const m = DF.net().mates[0];
+  m.mend = { left: DF.HEALER.mendT, rate: 0 }; window.__fx = []; window.__nodes = []; return { left: m.mend.left }; })()`,
+    wait: 400,
+    shot: "healer-mate-mend",
+  },
+  {
+    name: "partner: the Mend's pool is at the mate's feet, and it runs out with no snapshot too",
+    eval: `(() => { const { G } = DF, m = DF.net().mates[0], p = G.player;
+  const pool = window.__fx.filter(([k, x, y, z, r0]) => k === "ring" && Math.abs(x - m.x) < 0.01 && Math.abs(z - m.z) < 0.01 && y < 0.2 && r0 === 0.5);
+  const own = window.__fx.filter(([k, x, y, z, r0]) => k === "ring" && Math.abs(x - p.x) < 0.01 && Math.abs(z - p.z) < 0.01 && y < 0.2);
+  // a mate with no snapshot to draw from still loses its mark: the page's clock goes on
+  const nb = m.nb; m.nb = []; const before = m.mend && m.mend.left; DF.net().enemies(0.25); const after = m.mend && m.mend.left; m.nb = nb;
+  return { pass: pool.length >= 1 && own.length === 0 && typeof before === "number" && after < before, pool: pool.length, own: own.length, before, after }; })()`,
+  },
+  {
+    name: "partner: end",
+    eval: `(() => { const R = DF.R; for (const k in window.__orig) R[k] = window.__orig[k]; DF.coopEnd("test"); return { pass: !DF.net() }; })()`,
+  },
   // looks: the idle figure, mid-chain, the guard pose and the card
   {
     name: "look: the healer idle",
