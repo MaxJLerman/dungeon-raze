@@ -96,7 +96,7 @@ export default [
   step("chain lengths", `
   const n = {}; for (const id in DF.CLASSES) n[id] = DF.chainLen(DF.CLASSES[id]);
   const ids = Object.keys(n);
-  return { pass: ids.length === 8 && n.assassin === 4 && ids.every((id) => id === "assassin" || n[id] === 3), n };`),
+  return { pass: ids.length === 9 && n.assassin === 4 && ids.every((id) => id === "assassin" || n[id] === 3), n };`),
   step("tiers for the Assassin", `
   const ups = climb("assassin", 28), w = [[4, "good"], [12, "crit"], [28, "hot"]];
   const ok = ups.length === 3 && ups.every((u, i) => u.at === w[i][0] && u.tier === i + 1 && u.fx === "up" && u.fxN === 1 &&

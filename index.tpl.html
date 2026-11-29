@@ -150,6 +150,24 @@
         font-weight: 600;
         font-size: 13px;
       }
+      /* the Healer's Stillness: a small mark at the right of the focus bar's
+         row while hidden, inside the vitals box on desktop and touch alike */
+      #veilM {
+        position: absolute;
+        right: 0;
+        top: 27px;
+        font-size: 10px;
+        font-weight: 600;
+        letter-spacing: 0.14em;
+        line-height: 14px;
+        color: #a6c4ff;
+        text-shadow: 0 0 6px rgba(115, 166, 255, 0.8);
+        opacity: 0;
+        transition: opacity 0.25s;
+      }
+      #veilM.on {
+        opacity: 0.9;
+      }
       /* score and combo: left under the bars, in a dungeon only. The combo
          shows while it has a hit (show), its multiplier and meter in the
          tier's colour (t0 to t3); up, down and brk each play once (HUD) */
@@ -2204,6 +2222,7 @@
           ><span id="blinkR"></span>
         </div>
         <div class="bar" id="mateBar" hidden><i id="mateF"></i></div>
+        <span id="veilM">HIDDEN</span>
       </div>
       <div id="score">
         <span class="l">SCORE</span><span id="scoreV">0</span>

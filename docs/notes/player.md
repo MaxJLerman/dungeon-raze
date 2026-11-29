@@ -3,7 +3,7 @@
 ## Player (`playerUpdate` in `06_game.js`)
 
 - State machine in `playerUpdate`: `free`, `guard`, `attack`, `dodge`, `hit`,
-  `gbreak`, `heal`, `execute`, `blink`, `grapple`, `inspect`, `held`, `dead`.
+  `gbreak`, `heal`, `mend`, `execute`, `blink`, `grapple`, `inspect`, `held`, `dead`.
 - **`held`.** A grabbing enemy calls `grabPlayer(e, { dps, tx, tz, speed })`
   and sets its own state to `hold`. It refuses (false) in the dodge's
   invulnerability, during `G.grabGrace`, and when the player is `dead`,
@@ -68,11 +68,204 @@
   through `hurtPlayer`, which handles invulnerability, perfect dodge, parry,
   block, guard break and class armour.
 
+## The Healer (`CLASSES.healer`, `HEALER` in `06_game.js`)
+
+The sixth base class (stage 1 of `docs/superpowers/specs/2026-11-29-healer-design.md`),
+inserted into `CLASSES` after `ranger` so `CLASS_IDS` lists the six base
+classes first. Every number it adds is a field of `HEALER`, every one a
+first guess; a task reads the fields it uses. The class entry itself holds
+`steal`, `offline: true` (co-op does not offer it yet, `coop.md`), the
+tool `mend` and the ability `ward` (named "Guardian"). Both are built (below).
+
+- **Mace and life steal.** The chain is `h1` to `h3`, between the Tanker's
+  `t1` to `t3` and the Fighter's in damage. In `hitEnemy`, a hit with
+  `o.src === "melee"` while the class has `steal` heals the player by
+  `dmg * mult * steal`, after the ambush and back multipliers and
+  Berserk's, never past full health and never for a co-op `o.pre`
+  proposal. Only a melee hit of a class that has the field steals. The
+  mace's steal and the guardian's (`wardSteal`, below) are taken on the
+  hit's damage, not on the health it actually removed: a blow that kills
+  an enemy with 2 health left steals on its whole damage.
+- **Book slam** (`hslam`): a wide cone (`range` 2.4, `arc` 2) of little
+  damage and a strong shove. A move's optional `knock` is passed to
+  `hitEnemy` as `o.knock` and replaces the default knock speed (5, or 9
+  for a heavy hit); `hslam` has 16. `hdash` is a short charge.
+- **Guard.** `guardArc` 3.3 is more than pi, so `hurtPlayer`'s `facing` test
+  passes for a hit from any side: the guard holds from every side.
+- **Force field and counter.** `p.shieldFx` (0 to 1, decays over 0.3 s in
+  `playerUpdate`) is the drawing's brightness: 0.6 on a block, 1 on a
+  parry, set in `hurtPlayer` for a class with `counter`. A parry by such a
+  class (`CLASSES.healer.counter`) also heals `HEALER.parryHeal` (not past
+  full) and sets `p.counterT = HEALER.counterT`, which runs down in
+  `playerUpdate`. The next `doAct("light")` that starts a chain or dash move
+  (an execution does not) while `counterT > 0` sets `p.countering = true`
+  and `counterT = 0`. `startMove` clears `countering` first, so only that
+  first blow is the counter (a chain continuation is plain), and
+  `playerUpdate` clears it whenever the state is not `attack`. In
+  `hitEnemy` a melee, non-`pre` hit while `countering` multiplies by
+  `HEALER.counterMul`, and steals `HEALER.counterSteal` in place of
+  `c.steal`, past the ambush and back multipliers. `counterT`, `countering`
+  and `shieldFx` are cleared in `makePlayer`, `setClass`, `resetRun` and
+  `respawn`. The field is drawn in `07_render.js`, see `rendering.md`.
+- **Mend** (`useTool` branch `mend`, state `mend`). Pressing Tool puts the
+  player in state `mend` and spends nothing yet: a read of `HEALER.mendRead`
+  (0.6 s), rooted (`vx`, `vz` zero) but free to turn (to the lock, else the
+  input). At its end the state goes `free`, one charge is spent, `mendLand(p,
+  false)` runs, `SFX.heal()` and green sparks play. A hit in the read does
+  what a hit does in any state: `hurtPlayer` puts the player in `hit`, the
+  read is gone and **no charge is spent**. `mendLand(t, full)` lays a Mend on
+  any player record `t` (never reads `G.player`, so stage 2 can call it on a
+  partner's record): `t.mend = { left, rate }`, `left = HEALER.mendT`, `rate`
+  the heal divided by `mendT`; the heal is `maxHp * HEALER.mendShare`, or
+  with `full` all that is missing (`maxHp - hp`, stage 2's near-dead
+  partner). On a `t` already mending it keeps the larger of the two heals
+  still to come (`left * rate`) and restarts `left`, so two Mends never add.
+  `mendStep(t, dt)` heals `rate * dt` (never past full) and counts `left`
+  down, clearing `t.mend` at 0; `playerUpdate` calls it once per step for
+  `G.player` in every state but `dead` (so it runs through a hold, a
+  close-up, a dodge) and a Mend that has landed finishes wherever the
+  player goes. While `p.mend`, `hurtPlayer` multiplies `dmg` by `1 -
+  HEALER.mendCut` once, after the invulnerability early return and before
+  the guard, so a block's chip and an unblocked hit both shrink; a block's
+  stamina cost is taken from the hit as it came (`raw`), so Mend saves
+  health only, never stamina. It is its
+  own field, not `p.buff`, which holds one of Berserk or Fortress. `p.mend`
+  is cleared in `makePlayer`, `setClass`, `resetRun` and `respawn`. The HUD's
+  buff line (`08_hud.js`) shows `MEND 3s` while it runs, after any `p.buff`
+  text and joined to it with a dot, on touch too (it is the same element).
+  The drawing is in `07_render.js` (`drawMendFx`, `posePlayer`'s `mend`
+  case), see `rendering.md`. Stage 2 adds the partner in reach
+  (`HEALER.mendR`) and passes `full` for one under a quarter of their health.
+  The wire's list of states (`06c_coopwire.js`) has no `mend`; the Healer is
+  `offline` until stage 2 settles that.
+- **The guardian** (`useSpecial` branch `ward`, `wardUpdate` and its helpers
+  after `mendStep`). `G.ward` is `null`, or while a guardian is out `{ t, cd,
+  first, x, z, y, aim, dash }`: `t` the seconds left (from `HEALER.wardT`),
+  `cd` until its next plain strike, `first` until its next first strike,
+  `x, z` where it is (at the healer's right shoulder, `HEALER.wardSide` along
+  `(-cos yaw, 0, sin yaw)`, or out on a strike's dash, `wardPlace`), `y` its
+  float height (`wardY`, drawing only), `aim` the enemy it last struck and
+  `dash` how far into that strike (0 to 1 over `HEALER.wardDash`). Pressing
+  Ability while `G.ward` is set says so and refuses, spending nothing; else it
+  needs and spends `cost` (50) as any ability. Calling it sets no pose, move
+  or timer on the player, so it breaks nothing the player is doing.
+  `wardUpdate(dt)` runs in `update` after the enemies step (so it sees this
+  step's wind-ups) and before `scoreUpdate`: it counts down (and clears
+  `G.ward` at 0), moves the dash on, looks for a first strike, and else, with
+  `cd` at 0 and the player not veiled (`p.veil`, Stillness below: hidden, it
+  only strikes first), strikes `wardTarget()`. Every strike lands at once, as
+  it leaves the shoulder, through `hitEnemy(e, wardDmg, wardPost, { src:
+  "ward", ward: true, fx, fz, cancel })` with `fx, fz` the shoulder
+  (`wardHome(p)`, never `G.ward.x, z`, which may still be out on the last
+  strike's dash), and sets `cd = wardEvery`; the dash out and back is for the
+  eye.
+  - `wardCan(e)`: not dead, falling, hidden, aloft or safe.
+  - `wardTarget()`: `p.lock` within `wardLock` (6 m) of the healer, else
+    `p.lastHit` within `wardLock`, else the nearest `aware` enemy within
+    `wardNear` (5 m); each must pass `wardCan` and `wardSees`.
+  - `wardSees(e)`: `G.world.los` from the healer to the enemy is clear. It
+    is asked after the reach (the dearer test last), in `wardTarget` and
+    `wardFirst` alike, so the guardian never strikes, or wakes, anything
+    behind rock.
+  - `wardFirst()`: while `first` is 0, the one nearest enemy within `firstR`
+    (4 m, centre to centre) that passes `wardCan` and `wardSees` and is in `"wind"` with an
+    attack whose `kind` is not `"shot"` or `"volley"`, or in `"hold"` holding
+    the healer (`p.hold.by`). It is struck with `cancel: !e.def.boss` and
+    `first = firstCD` (2.5 s); a cancel also charges the attacker's attack
+    (`hitReact`: `e.plan = null`, `e.cd` at least `HEALER.cancelCD`, 2.5 s),
+    or it would wind up again about 0.6 s later inside `firstCD`; one per step, so two wind-ups in one step get
+    one strike and the other lands. Which D types it sees is in
+    `d-enemies.md`.
+  - The hit's rules (no multiplier, life steal `wardSteal` of it, no focus,
+    hit-stop or shake, the cancel, and what it tells the enemy) are in
+    `enemies.md`; its score in `score.md`; its drawing in `rendering.md`.
+  - `p.lastHit` is the enemy the player last hit: `hitEnemy` sets it for any
+    hit that is not `o.ward`, `o.foe` or `o.dot`, before a type's hook can
+    refuse it (a drowned's cover still makes it the last hit), and `kill`
+    clears it. `makePlayer`, `setClass`, `resetRun` and `respawn` clear it.
+  - **A kill it makes feeds nothing.** `hitEnemy` sets `e.wardKill` on the
+    enemy an `o.ward` hit kills, just before `kill`, and `kill` then gives
+    no focus and no tool charge (the 40% roll is still drawn, so other
+    draws are unchanged). The rest of the kill is as any kill.
+  - **The HUD.** While `G.ward` is out the ability line (`08_hud.js`, the
+    buff line) shows `GUARDIAN 12s` (its time left, after any buff and
+    Mend) in place of `GUARDIAN READY`, the focus bar does not glow ready,
+    and the touch ABILITY button is drawn empty (`touch.md`). Look:
+    `shots/t36-ward.png`.
+  - `G.ward = null` in `setClass`, `resetRun` (and so `newRun` and
+    `enterHub`), `respawn` and `playerDie`. Tests: `tests/t36.mjs`, the
+    task 4 steps and the three `t36-ward*` screenshots.
+- **Stillness** (`stillUpdate`, `unveil`, `unseen` after `mendStep`; the
+  class's `still: true`). `p.veil` is true while hidden, `p.stillT` the
+  seconds still so far (up to `HEALER.stillT`), `p.veilK` how far the
+  figure has faded (0 to 1 over `HEALER.fadeT`, drawing only, moved each
+  step at the top of `playerUpdate` in every state). `playerUpdate` calls
+  `stillUpdate(p, dt, il)` after the state switch, once the step's move
+  input `il` and state are known: with `il` 0 in a state of `STILL_KEEP`
+  (`free`, `mend`, `heal`) it counts `stillT` up and sets `p.veil` at
+  `HEALER.stillT` (1.5 s); otherwise it calls `unveil(p)`, which clears
+  `veil` and `stillT`, so the count starts again from the next still
+  moment. The read of Mend is the one place move input is not move input:
+  `playerUpdate` passes `stillUpdate` a `read` flag (the step began or ended
+  in state `mend`), and with it a move key neither breaks `veil` nor
+  resets `stillT`, as the read is rooted and the key only turns the healer.
+  The step the read ends in counts as the read; the next step with the key
+  still down is a move and breaks it.
+  - **What keeps it:** no move input. Turning the camera, the lock, a shove
+    (knockback) are not move input. Reading Mend (state
+    `mend`), calling the guardian (it changes no state) and drinking a flask
+    (`heal`) keep it while there is no move input. Turning in Mend's read by
+    the stick or keys keeps it too (the read is rooted and only turns the
+    healer); a flask drunk on the move does not.
+  - **What breaks it:** any move input; any state outside `STILL_KEEP`
+    (`attack` for a swing, the heavy and the dash, `dodge`, `guard`,
+    `execute`, `held`, `hit`, `dead`, a plaque's `inspect`; the check at the
+    top of `playerUpdate` catches a state entered outside the switch);
+    `hurtPlayer` on any outcome that takes health (an unblocked hit, a dot
+    tick, a chip; not a hit the invulnerability or a parry took whole);
+    `grabPlayer`, `startExecute`, `playerDie`; and `setClass`, `resetRun`,
+    `respawn`, which also put `veilK` to 0 (`enterHub` and `newRun` make a
+    new player through `makePlayer` after `resetRun`).
+  - **Being found** is the touch rule in `enemyUpdate` and what enemies do
+    is `unseen(e)`, both in `enemies.md`; the D types in `d-enemies.md`.
+    The combo is left alone: the meter drains as ever while aware enemies
+    are near.
+  - The HUD shows `HIDDEN` (`#veilM`, `08_hud.js`, class `on` while
+    `p.veil`) at the right of the focus bar's row inside the vitals box, on
+    desktop and touch. It is not shown while `G.inBoss` (the boss is never
+    fooled, so the mark would lie); `p.veil` itself is unchanged. The look is in `rendering.md`. Looks:
+    `shots/t36-fading.png`, `t36-hidden.png`, `t36-hidden-sewer.png` (and
+    the `iphone-se-` copies).
+- **Figure** (`makePlayerFig("healer")`): a robe, a circlet, a mace in
+  `handR` and a book in `f.book` on `handL` (its pages carry a faint
+  glow). `posePlayer` holds the book up at the chest, closes it for the
+  guard and raises it for the slam; `poseBase` does not reset `f.book.r`,
+  so each pose sets it.
+- The class colour is `AZURE` (0.45, 0.65, 1), told from `CYAN` and
+  `VIOLET` by the class card and by the library's books
+  (`shots/t36-card.png`, `shots/t35-books-classes.png`).
+- Tests: `tests/t36.mjs` (Mend: the heal, the root, the cut, the chip, a
+  hit in the read, two Mends, `full`, a hold and death, the clears, the hall's
+  dummy, the HUD line, two screenshots; the mace's steal, the class's table, co-op
+  refusing it, the block from behind, the parry heal, the counter's
+  damage, steal and lapse, screenshots of the idle, the chain, the slam,
+  the guard, a block, a parry, the field in the hall and the card;
+  Stillness: the 1.5 s and what keeps and breaks it (Mend's read held on a
+  move key keeps it, the same key in `free` breaks it), the idle husk, the
+  hunter that searches, touch, the boss, the guardian's first strikes only,
+  a brood mother's rats, the grabber and the siren, the clears through a
+  death, the hall, a class change and a new run, the HUD mark and three
+  looks; a dot's and a foe's hit on an unseen enemy leaving its last-seen
+  spot alone; a bot fight of the first pack of cave 99, a smoke check), `tests/t25.mjs` (the guardian striking
+  the crocodile's wind-up on land without cancelling it), `tests/t24.mjs` (a still healer in a pool room, and in an eel's
+  water) and the `healer` case of `tests/t6.mjs`.
+
 ## Recipe: add or tune a move
 
 Edit `MOVES` in `06_game.js`. Fields: `wind`, `act`, `rec` (seconds), `dmg`,
 `post` (posture damage), `range`, `arc` (radians, `TAU` for all round), `lunge`
-(distance moved), `stam`, `next` (the chained move), `anim`, `tilt` and `dir`
+(distance moved), `knock` (the enemy's knock speed on a hit, in place of
+5, or 9 for a `heavy` move), `stam`, `next` (the chained move), `anim`, `tilt` and `dir`
 (slash arc shape), `heavy`, `lance` (straight thrust effect), and `blast`
 (`{ d, r, dmg, post }`: an `explode` `d` metres ahead when the act starts,
 in place of the melee hit), and `reach` (aims as far as `range`, drawn as a

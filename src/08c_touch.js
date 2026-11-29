@@ -192,7 +192,7 @@ const TOUCH = {
           e.cnt.textContent = n;
         }
         empty = !(n > 0);
-      } else if (act === "special") empty = p.focus < p.cls.special.cost;
+      } else if (act === "special") empty = p.focus < p.cls.special.cost || !!G.ward;
       if (e.empty !== empty) {
         e.empty = empty;
         e.g.classList.toggle("empty", empty);

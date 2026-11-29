@@ -29,6 +29,53 @@
   else is additive. `R.blob(x, z, s, a, yaw, len, y)` takes an optional
   heading, a stretch along it (an ellipse `len` times as long as wide) and
   a height (0.12 by default).
+- **The Healer's force field** (`07_render.js`, with the player's buff
+  auras). While `p.cls.counter` and the player is in `guard`, or
+  `p.shieldFx > 0`, a sphere of radius 1.2 m centred 1 m up in `c.col`:
+  a ribbon rim in the camera's plane (`R.cam.rx..uz`, so it is always
+  round), five latitude `R.ring`s, seven drifting sprites on the skin and
+  one faint sprite across it. Additive only, no new blend path, alphas low
+  so the figure reads through it. Brightness is `p.shieldFx` or, while
+  guarding, 0.45 faded in over 0.12 s, whichever is more. Looks: `shots/t36-guard.png`,
+  `t36-block.png`, `t36-parry.png`, `t36-hall-field.png`.
+- **The Healer's Mend** (`drawMendFx` in `07_render.js`, called from
+  `render()` for the player unless dead; `posePlayer`'s `mend` case). While
+  reading (state `mend`) the book is held up open before the face and green
+  motes rise off its page, a sprite glowing at the page and a ring at the
+  feet closing in as the read goes on. While `p.mend` runs: a green ring and
+  a soft sprite pool at the feet, pulsing, and seven motes rising round the
+  body, all fading over the Mend's last 0.5 s. Additive sprites and rings
+  only. Looks: `shots/t36-mend-read.png`, `t36-mend-heal.png`.
+- **The Healer's guardian** (`drawWard` in `07_render.js`, called from
+  `render()` after `drawMendFx`). While `G.ward` is out: a tall featureless
+  figure of pale light (`wardPale(c.col)`, the class colour washed toward
+  white) standing at `G.ward.x, z`, floating `G.ward.y` with a slow bob, 2.3 m
+  tall. Its silhouette is three camera-facing `R.ribbon` strips of one width
+  profile (a wisp at the foot, a robe, shoulders, a neck), widest and
+  faintest outside, plus a soft fill of sprites down the body, a glowing head
+  sprite, a chest glow, six motes rising and a faint `R.flat` pool on the
+  floor. During a strike `G.ward.x, z` carry the dash (out over its first
+  30%, back over the rest, stopping `e.r + 0.35` short of the target); it
+  leans toward the target and a streak runs from its chest to the target's
+  middle over the first 55% of the dash. It fades in over `HEALER.fadeT`
+  after the call and out over the last `fadeT` of its time. Additive only,
+  no mesh, so it never reads as a body. Looks: `shots/t36-ward.png` (at the
+  shoulder), `t36-ward-strike.png`, `t36-ward-first.png` (a husk's swing
+  stopped).
+- **The Healer's Stillness** (`drawVeil` in `07_render.js`, called from
+  `render()` after `drawMendFx`). The renderer has no alpha-blended mesh, so
+  the fade is a cut with a shimmer over it: `render()` draws the solid
+  figure while `p.veilK` is under 0.5 and, past it, only works out the
+  figure's matrices with `R.placeNode(root)` (in `02_gl.js`: `drawNode`'s
+  walk with nothing drawn, so `R.nodePos` can still be read). `drawVeil`
+  draws, at `veilK` strength, three motes drifting along each of the
+  outline's lines (`VEIL_LINES`, cached on the figure as `f.veilL`: across
+  the head and its crown, the shoulders, both arms, the mace, the robe's
+  sides and hem) in the class colour, twinkling, and one faint sprite over
+  the body; the weapon tips' glow is not drawn while hidden, and the blob
+  shadow falls to 30%. The fade takes `HEALER.fadeT` each way. Additive
+  only. Looks: `shots/t36-fading.png` (veilK 0.33: solid, the HUD mark up),
+  `t36-hidden.png`, `t36-hidden-sewer.png` and their `iphone-se-` copies.
 - **Aftershock rings** (`G.waves`, the Warden for two's slam, `coop.md`) are
   drawn straight from the list, not from `G.rings`: in the effects pass after
   the rings, `R.ring` from `rr - band / 2` to `rr + band / 2` at height 0.2 in

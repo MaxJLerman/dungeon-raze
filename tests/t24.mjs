@@ -747,6 +747,35 @@ export default [
     DF.sim(10, (i) => { keep(); if (t === null && D(e, p) <= range) { t = i / 60; const h = e.hp; DF.hitEnemy(e, 5, 5, { src: "melee" }); landed = e.hp < h; return false; } });
     const c = { near: t !== null, landed, foot: foot() };
     return { pass: Object.values(c).every(Boolean), c, t, range, d: D(e, p) };`, "fighter", "siren"),
+  // the Healer's Stillness (tests/t36.mjs has the rest)
+  pool("a still healer in the sewer is not found by sight", SIRENSET + `
+    // the healer on the bank 5 m from her, a drowned idle 3 m further along it, facing them
+    const run = (veil) => {
+      const P5 = setUp(5), Q = bank(8); if (!dry(P5) || !dry(Q)) return { why: "the bank is not dry" };
+      const dr = DF.makeEnemy({ type: "drowned", x: Q.x, z: Q.z, yaw: 0, node: -1 }); dr.hx = dr.x; dr.hz = dr.z; dr.cd = 99;
+      dr.yaw = dr.hyaw = Math.atan2(p.x - dr.x, p.z - dr.z);
+      if (veil) { G.enemies = []; DF.sim(5, () => !p.veil); }
+      G.enemies = [e, dr]; const hp0 = p.hp, touch = DF.HEALER.touch + p.r; let sang = false, held = false, near = 99;
+      // both halves run 9 s: when the siren sings or the drowned lands a blow is not fixed, and a short hidden half could pass for want of time
+      DF.sim(9, () => { dr.cd = 99; if (e.sing) sang = true; if (p.state === "held") held = true;
+        near = Math.min(near, D(e, p) - e.r - touch, D(dr, p) - dr.r - touch); });
+      return { veiled: p.veil === true, woke: dr.aware, sang, held, hurt: p.hp < hp0, st: e.state, near };
+    };
+    const h = run(true); DF.setClass("fighter"); const f = run(false);
+    // hidden: nothing found them, and nothing came within touching distance; shown, they are found
+    const c = { hidden: h.veiled && !h.woke && !h.sang && !h.held && !h.hurt && h.st !== "chase" && h.near > 0,
+      control: f.woke && (f.sang || f.held || f.hurt) };
+    return { pass: c.hidden && c.control, c, h, f };`, "healer", "siren"),
+  pool("a still healer in an eel's water is not shocked", EELSET + `
+    const s = spotA(3.5); p.x = s.x; p.z = s.z; cam.px = p.x; cam.pz = p.z; p.state = "free"; p.hp = p.maxHp; p.iframe = 0;
+    const ex = e.x, ez = e.z, hold = () => { e.x = ex; e.z = ez; e.kx = e.kz = 0; e.cd = 99; };
+    const shock = () => { G.shocks = []; aggro(e); e.glowT = 0; e.shockT = DF.EEL.every - 0.01; let fired = false;
+      DF.sim(DF.EEL.glow + 0.6, () => { hold(); if (G.shocks.length) fired = true; }); return fired; };
+    G.enemies = []; DF.sim(5, () => !p.veil); G.enemies = [e];
+    const a = shock(), spared = a && p.hp === p.maxHp && p.veil === true;
+    // shown, the same shock hurts
+    DF.setClass("fighter"); p.hp = p.maxHp; const b = shock(), hurt = b && p.hp < p.maxHp;
+    return { pass: spared && hurt, spared, hurt, a, b, hp: p.hp };`, "healer", "eel"),
   { ...pool("the siren, idle and low in the water", SIRENSET + `
     // a short boom (put back by the last step), the camera about 4 m from her and in front of her to one side, the
     // player out of the way 2.4 m short of her on the line of sight; no update runs, so she does not notice them

@@ -30,6 +30,29 @@
   player is and how they are moving (`lsx`, `lsz`, `lvx`, `lvz`). `lost` is
   the time since. A hit, or a neighbour's wake-up, also sets the last-seen
   spot.
+- **Stillness** (the Healer's trait, `player.md`). `unseen(e)` is true while
+  `p.veil` and `e` is neither a boss (`e.def.boss`) nor in the boss's fight
+  (`e.inArena`). For such an enemy: `canSee(e)` is false, so a hunter loses
+  the healer as round a corner (`search`, then in time `giveUp`); the idle
+  wake-up in `enemyUpdate` (front cone and close range) does not run;
+  `alertE(e)` with no waker (`by`) returns without waking it (a brood
+  mother's new rat, a cloud tick, anything that would take the hidden
+  healer's spot), while a wake-up by a waker takes the waker's own
+  last-seen spot as ever; and `noticeHit` tells it nothing for a hit that is
+  not the player's own (`o.ward`, `o.foe`, `o.dot`): no provoke, wake or
+  last-seen spot. An attack already wound up still comes down where it was
+  aimed (the shared `act` reads where the player is). **Found by touch:** in
+  `enemyUpdate`, after the far-away early return, any living enemy that is
+  not hidden or aloft, hunting or not, whose centre comes within `e.r + p.r
+  + HEALER.touch` (0.15 m) of a veiled healer calls `unveil(p)` and
+  `alertE(e)` (with the sound). A searching enemy heads for the last-seen
+  spot, which is often where the healer stands, so this is how a hidden
+  healer is found. A boss and an arena enemy are never fooled. The D types'
+  own senses are in `d-enemies.md`. **For stage 2 (co-op):** `unseen(e)`
+  reads `G.player`, the one local player; with two players it must take the
+  enemy's target player (whose `veil` counts), and so must the touch rule.
+  Tests: `tests/t36.mjs`, the Stillness steps, and two steps of
+  `tests/t24.mjs`.
 - **Search.** After `PURSUIT.lostT` of broken sight, `chase` hands on to
   `search` (`toSearch`), which has three steps in `e.sub`: `go` routes to the
   last-seen spot, `guess` walks on the way the player was heading, `look`
@@ -144,6 +167,41 @@
   bursting shot (`aoe`, the Mage's orb) that strikes it still bursts, and
   since the burst passes over it, the shot loop hits it with the shot's
   damage as an `aoe` hit. Types that never set it are unchanged.
+- **The Healer's guardian** (`player.md`) strikes through `hitEnemy` with
+  `{ src: "ward", ward: true, fx, fz, cancel }`, `fx, fz` the spot at the
+  healer's right shoulder it struck from (so a type's hit hook and the knock
+  read it as the origin), and picks only what `wardCan` passes (not dead,
+  falling, hidden, aloft or safe). In `hitEnemy` an `o.ward` hit gets no
+  Riftwalker bonus, no ambush, backstab or Berserk multiplier (nor Berserk's
+  heal), heals the player `HEALER.wardSteal` of its damage (never past full),
+  and is not recorded in `p.lastHit` (its life steal is on the hit's damage,
+  not the health removed); an enemy it kills is marked
+  `e.wardKill` for `kill`, which then gives no focus or tool charge. It
+  only picks an enemy the healer has a clear line to (`wardSees`), so it
+  never strikes or wakes anything behind rock. `hitShow` gives it sparks in the class
+  colour washed pale (`wardPale`) and a soft hit sound (`SFX.hit` at 0.4),
+  and no hit-stop, shake, focus or rumble; a poise 0 enemy is still knocked
+  back from `fx, fz`. `noticeHit(e, post, o)` (and `blockHit`, which passes
+  `o` on) leaves out the provoke, `alertE` and the last-seen spot for an
+  `o.ward` hit (and an `o.foe` or `o.dot` one) on an enemy the healer is
+  hidden from (`unseen(e)`, Stillness above), so it wakes nothing toward a
+  hidden healer; the flash and posture still land. A boss is told, since
+  it always knows where the player is.
+  **`o.cancel`** (only a first strike passes it, and only on a non-boss):
+  `hitReact` puts an enemy in `"wind"` or `"hold"` into `"hit"` whatever
+  `hitFlinches` says, so a poise 1 wind-up is cancelled too; a hold ends
+  through `heldUpdate`'s check that the holder left `"hold"`. The cancel
+  also drops `e.plan` and sets `e.cd` to at least `HEALER.cancelCD` (2.5 s),
+  so the attacker does not plan and wind up again inside the guardian's
+  first-strike cooldown. A boss
+  (`e.def.boss`) is never cancelled: its wind-up goes on. `hitFlinches`
+  itself is unchanged, so every other hit and a co-op guess are as before.
+  A hook that blocks the hit (`blocked`, the drowned's cover) stops the
+  cancel with the rest of it.
+- **`p.lastHit`** is the enemy the player last hit, which the guardian aims
+  at after the lock: `hitEnemy` sets it for every hit but `o.ward`, `o.foe`
+  and `o.dot`, before a type's hook may refuse the hit, and `kill` clears
+  it (`player.md`).
 - **Falling shots.** A shot with `vy` falls by it each step to no lower
   than its `yTo` (`projUpdate`), or, with `vy` above 0, climbs to no
   higher; the crocodile's plates use it. A parried one is set to climb

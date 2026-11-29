@@ -63,7 +63,13 @@ function posePlayer(p) {
   } else if (id === "mage") A[0] = -0.75 - mv * 0.1;
   else if (id === "ranger") B[0] = -0.5;
   else if (id === "fighter") A[0] = -0.4;
-  else if (id === "sapper") {
+  else if (id === "healer") {
+    // the mace low in the right hand, the book held up open at the chest
+    A[0] = -0.4;
+    B[0] = -1.15;
+    B[2] = -0.25;
+    f.book.r[0] = 0.55;
+  } else if (id === "sapper") {
     // the hammer carried low across the body in both hands
     A[0] = -0.5;
     B[0] = -0.75;
@@ -109,7 +115,7 @@ function posePlayer(p) {
         A[0] = -1.45;
         A[1] = q * 0.9;
         A[2] = 0.1;
-        if (id !== "tanker") B[0] = 0.55;
+        if (id !== "tanker" && id !== "healer") B[0] = 0.55;
       } else if (an === "l") {
         ch[1] = -s * 0.8;
         ch[0] = 0.28;
@@ -159,8 +165,16 @@ function posePlayer(p) {
         ch[0] = 0.2;
       } else if (an === "hslam") {
         // both hands raise the hammer high, then drive it into the floor
-        A[0] = B[0] = lerp(-3.0, -0.55, u);
-        B[2] = -0.35;
+        if (id === "healer") {
+          // the book raised high in the left hand and driven down on the floor
+          B[0] = lerp(-3.0, -0.9, u);
+          B[2] = -0.2;
+          A[0] = -0.5;
+          f.book.r[0] = lerp(0.3, 1.5, u);
+        } else {
+          A[0] = B[0] = lerp(-3.0, -0.55, u);
+          B[2] = -0.35;
+        }
         ch[0] = lerp(-0.35, 0.75, u);
         f.hips.p[1] = o.leg - 0.22 * u;
         f.legR.r[0] = -0.7 * u;
@@ -233,6 +247,13 @@ function posePlayer(p) {
         A[1] = 0.9;
         B[0] = -1.4;
         B[2] = -0.5;
+      } else if (id === "healer") {
+        // arms drawn in, the book closed against the chest
+        A[0] = -0.9;
+        A[2] = 0.5;
+        B[0] = -1.5;
+        B[2] = -0.6;
+        f.book.r[0] = 1.4;
       } else if (id === "sapper") {
         // the hammer haft held across, as a bar
         A[0] = B[0] = -1.55;
@@ -316,6 +337,18 @@ function posePlayer(p) {
       B[0] = -2.3 * Math.sin(sat(p.t / 0.9) * PI);
       f.headN.r[0] = -0.3;
       break;
+    case "mend": {
+      // the read: the book held up open before the face, the mace hanging,
+      // the head bowed over the page
+      const k = sat(p.t / 0.18);
+      B[0] = lerp(-1.15, -1.7, k);
+      B[2] = -0.15;
+      A[0] = -0.3;
+      f.book.r[0] = lerp(0.55, 0.3, k);
+      f.headN.r[0] = 0.2 * k;
+      ch[0] = -0.05 * k;
+      break;
+    }
     case "execute": {
       const u = sat((p.t - 0.14) / 0.12);
       A[0] = lerp(0.8, -1.6, u);
@@ -693,6 +726,165 @@ const MINE_FIG = (() => {
   n.add(part("cyl", hexc(0x55575c), 0.16, 0.06, 0.16, 0, 0.1, 0));
   return n;
 })();
+// The Healer's Mend: green motes drawn up off the page while it is read, then
+// a soft pool of light at the feet and slow motes rising round the body while
+// the heal runs, fading over its last half second. Additive sprites and rings.
+function drawMendFx(p) {
+  const reading = p.state === "mend",
+    k = p.mend ? sat(p.mend.left / 0.5) : 0;
+  if (!reading && !p.mend) return;
+  if (reading) {
+    const u = sat(p.t / HEALER.mendRead),
+      q = R.nodePos(p.fig.book, 0, 0, 0);
+    R.sprite(q[0], q[1], q[2], 0.5 + 0.5 * u, 0.4, 1, 0.55, 0.35 + 0.5 * u);
+    for (let i = 0; i < 6; i++) {
+      const w = (G.t * 0.9 + i / 6) % 1;
+      R.sprite(q[0] + Math.sin(i * 2.4) * 0.25, q[1] + w * 0.8, q[2] + Math.cos(i * 2.4) * 0.25, 0.12, 0.5, 1, 0.6, 0.8 * (1 - w) * u);
+    }
+    R.ring(p.x, 0.12, p.z, 0.9 - 0.3 * u, 1.0 - 0.3 * u, 0.4, 1, 0.55, 0.5 * u);
+    return;
+  }
+  const pul = 0.75 + 0.25 * Math.sin(G.t * 5);
+  R.ring(p.x, 0.12, p.z, 0.5, 1.0, 0.4, 1, 0.55, 0.7 * k * pul);
+  R.sprite(p.x, 0.25, p.z, 1.9, 0.3, 1, 0.45, 0.28 * k * pul);
+  for (let i = 0; i < 7; i++) {
+    const w = (G.t * 0.45 + i / 7) % 1,
+      an = i * 2.4 + G.t * 0.8;
+    R.sprite(p.x + Math.cos(an) * 0.55, 0.1 + w * 1.9, p.z + Math.sin(an) * 0.55, 0.14, 0.5, 1, 0.6, 0.85 * Math.sin(w * PI) * k);
+  }
+}
+// The Healer's Stillness (p.veilK, 0 to 1 over HEALER.fadeT): a faint shimmer
+// in the class colour along the figure's outline (the head, the shoulders and
+// arms, the robe's sides and hem, the mace), motes drifting along each line and
+// twinkling. It comes up as the figure fades, and render() stops drawing the
+// solid figure past half. Additive sprites only; its matrices come from
+// drawNode or, hidden, R.placeNode.
+const VEIL_LINES = (f) => [
+  [f.headN, [-0.15, 0.04, 0], f.headN, [0.15, 0.04, 0]],
+  [f.headN, [-0.1, 0.17, 0], f.headN, [0.1, 0.17, 0]],
+  [f.armR, [0, 0.04, 0], f.armL, [0, 0.04, 0]],
+  [f.armR, [0, 0, 0], f.handR, [0, 0, 0]],
+  [f.armL, [0, 0, 0], f.handL, [0, 0, 0]],
+  [f.handR, [0, 0, 0], f.handR, [0, -0.03, 0.66]],
+  [f.chest, [-0.26, 0.5, 0], f.hips, [-0.29, -0.76, 0]],
+  [f.chest, [0.26, 0.5, 0], f.hips, [0.29, -0.76, 0]],
+  [f.hips, [-0.29, -0.76, 0], f.hips, [0.29, -0.76, 0]],
+];
+function drawVeil(p) {
+  const k = p.veilK || 0;
+  if (k <= 0 || p.state === "dead" || !p.fig.root.vis || !p.fig.headN) return;
+  const c = p.cls.col,
+    L = p.fig.veilL || (p.fig.veilL = VEIL_LINES(p.fig));
+  for (let j = 0; j < L.length; j++) {
+    const [na, la, nb, lb] = L[j],
+      a = R.nodePos(na, la[0], la[1], la[2]),
+      b = R.nodePos(nb, lb[0], lb[1], lb[2]);
+    for (let i = 0; i < 3; i++) {
+      const u = (G.t * 0.3 + i / 3 + j * 0.37) % 1,
+        tw = 0.55 + 0.45 * Math.sin(G.t * 5.3 + j * 1.7 + i * 2.1);
+      R.sprite(lerp(a[0], b[0], u), lerp(a[1], b[1], u), lerp(a[2], b[2], u), 0.11, c[0], c[1], c[2], 0.55 * k * tw);
+    }
+  }
+  // a breath of the body's light, so the shape reads between the motes
+  const ch = R.nodePos(p.fig.chest, 0, 0.2, 0);
+  R.sprite(ch[0], ch[1] - 0.2, ch[2], 1.0, c[0], c[1], c[2], 0.07 * k);
+}
+// The Healer's guardian (G.ward): a tall featureless figure of pale light at
+// the healer's right shoulder, made only of additive ribbons and sprites, so
+// it never reads as a body: a soft silhouette that tapers to a wisp below, a
+// brighter core, a glowing head, motes rising off it. G.ward.x, z already
+// carry a strike's dash; it leans into the dash and a streak of light runs
+// from it to what it struck. It fades in and out over HEALER.fadeT.
+function drawWard() {
+  const W = G.ward;
+  if (!W) return;
+  const p = G.player,
+    k = sat((HEALER.wardT - W.t) / HEALER.fadeT) * sat(W.t / HEALER.fadeT),
+    c = wardPale(p.cls.col),
+    cm = R.cam,
+    rl = Math.hypot(cm.rx, cm.rz) || 1,
+    rx = cm.rx / rl,
+    rz = cm.rz / rl,
+    H = 2.3,
+    y0 = W.y + Math.sin(G.t * 1.7) * 0.06;
+  if (k <= 0) return;
+  // the lean into a strike, strongest at the far end of the dash
+  let lx = 0,
+    lz = 0;
+  if (W.aim) {
+    const dx = W.aim.x - W.x,
+      dz = W.aim.z - W.z,
+      d = Math.hypot(dx, dz) || 1,
+      s = Math.sin(PI * sat(W.dash / 0.6)) * 0.45;
+    lx = (dx / d) * s;
+    lz = (dz / d) * s;
+  }
+  // u runs 0 at its foot to 1 at its crown; it sways most below
+  const at = (u) => {
+    const sw = Math.sin(G.t * 2.3 + u * 4) * 0.07 * (1 - u);
+    return [W.x + lx * u * u + rx * sw, y0 + u * H, W.z + lz * u * u + rz * sw];
+  };
+  // half its width: a wisp at the foot, a robe, shoulders, a neck
+  const half = (u) =>
+    u < 0.6
+      ? 0.04 + 0.26 * Math.pow(u / 0.6, 0.7)
+      : u < 0.79
+        ? 0.3 + 0.15 * smooth((u - 0.6) / 0.19)
+        : 0.45 - 0.32 * smooth((u - 0.79) / 0.06);
+  const strip = (w, a) =>
+    R.ribbon(
+      18,
+      (t, side) => {
+        const u = t * 0.85,
+          q = at(u),
+          h = half(u) * w * (side ? 1 : -1);
+        return [q[0] + rx * h, q[1], q[2] + rz * h];
+      },
+      c[0],
+      c[1],
+      c[2],
+      (t) => a * k * sat(t / 0.35),
+    );
+  strip(1.15, 0.55);
+  strip(0.6, 0.5);
+  strip(0.2, 0.6);
+  // a soft fill down the body, as wide as it is
+  for (let i = 0; i < 9; i++) {
+    const u = 0.12 + i * 0.085,
+      q = at(u);
+    R.sprite(q[0], q[1], q[2], half(u) * 1.5, c[0], c[1], c[2], 0.16 * k * sat(u / 0.4));
+  }
+  const head = at(0.93),
+    chest = at(0.7);
+  R.sprite(head[0], head[1], head[2], 0.17, c[0], c[1], c[2], 1.1 * k);
+  R.sprite(head[0], head[1], head[2], 0.4, c[0], c[1], c[2], 0.35 * k);
+  R.sprite(chest[0], chest[1], chest[2], 0.75, c[0], c[1], c[2], 0.22 * k);
+  for (let i = 0; i < 6; i++) {
+    const w = (G.t * 0.5 + i / 6) % 1,
+      an = i * 2.4 + G.t;
+    R.sprite(W.x + Math.cos(an) * 0.3, y0 + 0.3 + w * 2.2, W.z + Math.sin(an) * 0.3, 0.08, c[0], c[1], c[2], 0.8 * Math.sin(w * PI) * k);
+  }
+  R.flat(W.x, 0.05, W.z, 0.55, c[0], c[1], c[2], 0.12 * k);
+  // the strike: a streak from its chest to what it struck, bright as it lands
+  if (W.aim) {
+    const a = W.aim,
+      s = 1 - sat(W.dash / 0.55),
+      ty = (a.def.top || 1.5) * 0.55;
+    if (s > 0)
+      R.ribbon(
+        10,
+        (t, side) => [
+          lerp(chest[0], a.x, t) + rx * (side ? 0.05 : -0.05),
+          lerp(chest[1], ty, t),
+          lerp(chest[2], a.z, t) + rz * (side ? 0.05 : -0.05),
+        ],
+        c[0],
+        c[1],
+        c[2],
+        (t) => 0.7 * s * k * (0.3 + 0.7 * t),
+      );
+  }
+}
 function drawMines() {
   for (const m of G.mines) {
     MINE_FIG.p[0] = m.x;
@@ -969,7 +1161,11 @@ function render() {
   R.begin();
   R.drawWorld(visiblePieces(w, R.cam.x, R.cam.z, p.x, p.z));
   posePlayer(p);
-  R.drawNode(p.fig.root, p.fig.rim);
+  // the Healer's Stillness: the solid figure until it is half faded, then only
+  // its shimmer (drawVeil), for which its matrices are still worked out
+  const solid = !(p.veilK >= 0.5);
+  if (solid) R.drawNode(p.fig.root, p.fig.rim);
+  else R.placeNode(p.fig.root);
   // a co-op run's other player, with a marker over its head in its class's
   // colour; while it is away the marker is grey and it has no rim light
   if (NET && NET.mates)
@@ -1001,7 +1197,7 @@ function render() {
   drawDust();
   // ---- fx ----
   if (p.state !== "dead") {
-    R.blob(p.x, p.z, 0.8, 0.55);
+    R.blob(p.x, p.z, 0.8, 0.55 * (1 - 0.7 * (p.veilK || 0)));
     drawWading(p.x, p.z, p.yaw, p.walk, p.speed, 0);
   }
   for (const e of G.enemies) {
@@ -1079,7 +1275,8 @@ function render() {
   }
   if (p.fig.root.vis && p.state !== "dead") {
     const cc = p.cls.col;
-    for (const [h, z] of p.fig.tips) {
+    // a hidden figure's weapon tips do not glow
+    if (solid) for (const [h, z] of p.fig.tips) {
       const q = R.nodePos(h, 0, -0.03, z);
       R.sprite(
         q[0],
@@ -1110,7 +1307,55 @@ function render() {
       R.ring(p.x, 0.15, p.z, 0.9, 1.3, 1, 0.85, 0.45, 0.9);
       R.ring(p.x, 1.2, p.z, 0.95, 1.1, 1, 0.85, 0.45, 0.5);
     }
+    // the Healer's force field: a sphere of light round the body, held while
+    // the guard is up and flashed by a block (0.6) or a parry (1). Additive
+    // rings and glints only, so the figure reads through it.
+    if (p.cls.counter && (p.state === "guard" || p.shieldFx > 0)) {
+      const k = Math.max(
+          p.state === "guard" ? 0.45 * Math.min(1, p.guardT * 8) : 0,
+          p.shieldFx,
+        ),
+        cy = 1.0,
+        SR = 1.2,
+        cc = p.cls.col,
+        cm = R.cam;
+      // the rim, always round to the eye
+      R.ribbon(
+        28,
+        (u, side) => {
+          const an = u * TAU,
+            rr = SR + (side ? 0.025 : -0.025),
+            ca = Math.cos(an) * rr,
+            sa = Math.sin(an) * rr;
+          return [
+            p.x + cm.rx * ca + cm.ux * sa,
+            cy + cm.ry * ca + cm.uy * sa,
+            p.z + cm.rz * ca + cm.uz * sa,
+          ];
+        },
+        cc[0],
+        cc[1],
+        cc[2],
+        () => 0.5 * k,
+      );
+      // rings of latitude, and a slow soft shimmer on the skin
+      for (let i = -2; i <= 2; i++) {
+        const dy = i * 0.42,
+          rr = Math.sqrt(SR * SR - dy * dy);
+        R.ring(p.x, cy + dy, p.z, rr - 0.025, rr + 0.025, cc[0], cc[1], cc[2], (0.3 - Math.abs(i) * 0.05) * k);
+      }
+      for (let i = 0; i < 7; i++) {
+        const an = G.t * 0.9 + i * 0.9,
+          dy = Math.sin(G.t * 0.6 + i * 2.3) * 0.8,
+          rr = Math.sqrt(SR * SR - dy * dy);
+        R.sprite(p.x + Math.cos(an) * rr, cy + dy, p.z + Math.sin(an) * rr, 0.22, cc[0], cc[1], cc[2], 0.6 * k);
+      }
+      R.sprite(p.x, cy, p.z, SR * 1.15, cc[0], cc[1], cc[2], 0.12 * k);
+    }
   }
+  if (p.state !== "dead") drawMendFx(p);
+  drawVeil(p);
+  drawWard();
   for (const q of G.pending) {
     if (!q.beam) continue;
     const k = 1 - q.t / 0.9,

@@ -271,6 +271,10 @@ check("a class change, in the room or mid-run, changes the proxy in place and te
   b.ev("cls", "enforcer");
   assert.equal(px.clsId, base);
   assert.deepEqual(a.events.at(-1), ["cls", 2, base]);
+  // the Healer is solo only for now: the same
+  b.ev("cls", "tanker");
+  b.ev("cls", "healer");
+  assert.equal(px.clsId, base);
   // not a class id at all, or the class it already is: nothing changes or is said
   const n = named(a, "cls").length;
   b.ev("cls", 7);

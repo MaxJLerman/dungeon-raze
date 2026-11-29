@@ -102,6 +102,13 @@ function scoreHit(e, taken, o) {
     e.foeT = G.t;
     return;
   }
+  // the Healer's guardian keeps a combo alive and never grows it: no points,
+  // no combo hit, nothing landed or dealt, and its kill pays no bonus
+  if (o.ward) {
+    e.foeT = G.t;
+    if (G.run.hits > 0 || G.run.tier > 0) G.run.meter = 1;
+    return;
+  }
   const r = G.run,
     key = o.atk !== undefined ? "a" + o.atk : "t" + G.t;
   r.dealt += taken;

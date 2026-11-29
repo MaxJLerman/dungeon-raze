@@ -112,12 +112,18 @@
   play. The Execute prompt and the class kit
   show the button names (ATTACK, HEAVY, TOOL, ABILITY) under touch, and How to
   play names the pause button. Button hover styles apply only where
-  `(hover: hover)`, so a tap leaves nothing highlighted.
+  `(hover: hover)`, so a tap leaves nothing highlighted. The ABILITY
+  button is drawn empty while focus is short of its cost, and for the
+  Healer also while a guardian is out (`G.ward`), since it cannot be
+  called again then (`player.md`).
 - The stick lands where the thumb does, but its origin is clamped so the stick
   body stays inside the stick area, clear of the health bars. Landing at an
   edge therefore starts with the stick already pushed.
 - Under touch the HUD hides the flask and tool counts, because the Flask and
   Tool buttons show them, and the boss name plate is held inside the boss box.
+  The Healer's `HIDDEN` mark (`#veilM`, `player.md`) sits inside the vitals
+  box at the right of the focus bar's row, so it needs no box of its own
+  (`shots/iphone-se-t36-hidden.png`).
 - **The score box** (`L.score`, `SCORE_H` = 22 px high) holds `#score`
   (`score.md`), placed by `place()` like the other HUD boxes. It has two
   places. Where the boss box sits beside the vitals it is a row under them,
@@ -228,7 +234,9 @@
   `label` and `note` false: the notch label and note text it expects) and
   "the rotate screen takes a tap" (key `line` false: the line under the
   rotate message). Seen on 239d320, before the main menu and the co-op
-  lobby, and unchanged by `feat/coop-lobby`. The cause is not
+  lobby, and unchanged by `feat/coop-lobby`. It fails the same two steps on
+  `feat/library` (checked on `pixel-9` in a clean worktree before the Healer
+  branch's last task), so `feat/healer` did not cause it. The cause is not
   investigated; the page text may have changed and not the test.
 - The tier up's punch (the multiplier at 2.2 times) is larger than the
   22 px row for a moment and reaches past it, up into the gap under the

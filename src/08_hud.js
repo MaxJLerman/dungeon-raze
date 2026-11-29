@@ -24,6 +24,7 @@ const HUD = (() => {
       flasks: $("flasks"),
       knives: $("knives"),
       blink: $("blinkR"),
+      veil: $("veilM"),
       boss: $("boss"),
       bn: $("bossNm"),
       bh: $("bhF"),
@@ -107,7 +108,8 @@ const HUD = (() => {
     el.st.style.width = sat(p.stam / p.maxStam) * 100 + "%";
     el.stBar.classList.toggle("out", p.stam <= 0);
     el.fo.style.width = sat(p.focus / 100) * 100 + "%";
-    el.fo.classList.toggle("ready", p.focus >= p.cls.special.cost);
+    // the Healer's guardian cannot be called again while one is out
+    el.fo.classList.toggle("ready", p.focus >= p.cls.special.cost && !G.ward);
     if (el.hintCls !== p.clsId) {
       el.hintCls = p.clsId;
       hint();
@@ -119,14 +121,27 @@ const HUD = (() => {
       el.flasks.innerHTML = pips(p.flasks, 3, "◆");
       el.knives.innerHTML = pips(p.tool, cl.tool.max, cl.tool.ch);
     }
-    const bt = p.buff
-      ? p.buff.toUpperCase() + " " + Math.ceil(p.buffT) + "s"
+    // the buff line: Berserk or Fortress, a Mend and the Healer's guardian
+    // running beside it (the guardian's time in place of READY)
+    const bl = [];
+    if (p.buff) bl.push(p.buff.toUpperCase() + " " + Math.ceil(p.buffT) + "s");
+    if (p.mend) bl.push("MEND " + Math.ceil(p.mend.left) + "s");
+    if (G.ward) bl.push(cl.special.name.toUpperCase() + " " + Math.ceil(G.ward.t) + "s");
+    const bt = bl.length
+      ? bl.join(" · ")
       : p.focus >= cl.special.cost
         ? cl.special.name.toUpperCase() + " READY"
         : "";
     if (bt !== el.bt) {
       el.bt = bt;
       el.blink.textContent = bt;
+    }
+    // the Healer's Stillness: HIDDEN beside the focus bar while it holds, but
+    // not in the boss's cave, where the boss is never fooled
+    const veilShown = !!p.veil && !G.inBoss;
+    if (veilShown !== el.veilOn) {
+      el.veilOn = veilShown;
+      el.veil.classList.toggle("on", el.veilOn);
     }
     el.cross.style.display =
       cl.ranged && !p.lock && G.state === "play" ? "block" : "none";

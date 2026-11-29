@@ -112,12 +112,10 @@ const COOP_GLIDE = 1.4,
 function coopMakeHost() {
   return new Function("localStorage", "document", "window", "navigator", COOP_HOST_SRC)();
 }
-// The class co-op plays for a class id: itself when it is a base class, else
-// the first base class. The host maps a hello's class the same way.
+// The class co-op plays for a class id: itself when it is online, else the
+// first class that is. The host maps a hello's class the same way.
 function coopBaseCls(id) {
-  return Object.hasOwn(CLASSES, id) && !CLASSES[id].hidden
-    ? id
-    : CLASS_IDS.find((k) => !CLASSES[k].hidden);
+  return classOnline(id) ? id : CLASS_IDS.find(classOnline);
 }
 
 // The host in a Worker on this page, from the same source, with its link.

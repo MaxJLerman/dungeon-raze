@@ -61,6 +61,8 @@ const G = {
   chunks: [],
   // the Warden for two's seal while it stands, { t, ids, down, fade } (sealBegin)
   seal: null,
+  // the Healer's guardian spirit while one is out (useSpecial, wardUpdate), else null
+  ward: null,
   // how dark the cave is, { v, to }: both 0 to 1, v moving toward to (darkUpdate)
   dark: { v: 0, to: 0 },
   // this run's score and combo (runFresh, 06a_score.js), the run before
@@ -243,6 +245,11 @@ function classOpen(id) {
 function pickable() {
   return CLASS_IDS.filter(classOpen);
 }
+// A class co-op plays: not hidden and not marked offline (the Healer, for now).
+// The room's picker, the client and the host all ask this one question.
+function classOnline(id) {
+  return Object.hasOwn(CLASSES, id) && !CLASSES[id].hidden && !CLASSES[id].offline;
+}
 // true when the class was locked until now
 function unlockClass(id) {
   if (!Object.hasOwn(CLASSES, id) || UNLOCKED.has(id)) return false;
@@ -362,7 +369,39 @@ const WHITE = [1, 0.95, 0.8],
   GOLD = [1, 0.85, 0.45],
   CRIMSON = [1, 0.28, 0.32],
   HAZARD = [1, 0.92, 0.15],
-  MAGENTA = [0.95, 0.3, 0.75];
+  MAGENTA = [0.95, 0.3, 0.75],
+  AZURE = [0.45, 0.65, 1];
+
+// The Healer's numbers, every one a first guess (docs/notes/player.md). A
+// field is read where its behaviour lives; stage 1's first task uses `steal`.
+const HEALER = {
+  steal: 0.06, // mace hit life steal, share of damage dealt
+  parryHeal: 8, // health a parry gives
+  counterT: 1, // seconds after a parry the next swing is a counter
+  counterMul: 1.6, // a counter's damage
+  counterSteal: 0.25, // a counter's life steal
+  mendRead: 0.6, // seconds rooted reading Mend
+  mendT: 4, // seconds a Mend heals and buffs
+  mendShare: 1 / 3, // share of full health a Mend heals
+  mendCut: 0.3, // share of damage a Mend's buff takes off
+  mendR: 6, // metres a Mend reaches (stage 2: the partner)
+  wardT: 15, // seconds the guardian lasts
+  wardEvery: 1.1, // seconds between its strikes
+  wardDmg: 8,
+  wardPost: 8,
+  wardLock: 6, // metres: lock or last-hit target in reach
+  wardNear: 5, // metres: nearest hunter in reach
+  wardSteal: 0.2, // share of its damage that heals the healer
+  firstR: 4, // metres: wind-ups it strikes first at
+  firstCD: 2.5, // seconds between first strikes
+  cancelCD: 2.5, // seconds a cancelled attacker waits before it plans another attack
+  wardSide: 0.75, // metres right of the healer it floats (its hits come from there)
+  wardY: 0.3, // metres it floats above the floor (drawing only)
+  wardDash: 0.35, // seconds a strike's dash out to the target and back takes
+  stillT: 1.5, // seconds still before fading
+  fadeT: 0.25, // seconds to fade in or out (drawing only)
+  touch: 0.15, // metres past the two bodies' radii that finds a hidden healer
+};
 
 // ---- classes ----
 const CLASSES = {
@@ -519,6 +558,52 @@ const CLASSES = {
       [
         "Trait",
         "Fastest on foot. Double damage on enemies that have not noticed you",
+      ],
+    ],
+  },
+  // the sixth base class: a mace and a book. `offline` keeps it out of co-op for
+  // stage 1 (classOnline); `steal` is the share of a mace hit it keeps as life
+  healer: {
+    name: "Healer",
+    tag: "Mace and book",
+    offline: true,
+    hp: 110,
+    stam: 100,
+    walk: 5.0,
+    run: 7.5,
+    chain: "h1",
+    heavy: "hslam",
+    dash: "hdash",
+    ambush: 1.5,
+    back: 1.25,
+    parry: 0.2,
+    blockMul: 1.4,
+    chip: 0.2,
+    // more than pi: the guard holds from every side (hurtPlayer's facing test)
+    guardArc: 3.3,
+    col: AZURE,
+    steal: HEALER.steal,
+    // a parry heals and readies a counter (hurtPlayer, doAct)
+    counter: true,
+    // standing still fades it from sight (stillUpdate)
+    still: true,
+    dodge: { dist: 4.6, dur: 0.44, ifr: 0.28, cost: 22 },
+    tool: { id: "mend", name: "Mend", max: 3, ch: "✚" },
+    special: { id: "ward", name: "Guardian", cost: 50 },
+    kit: [
+      ["Attack", "Three mace blows. Each one steals a little life"],
+      ["Heavy", "Book slam: shove back what is in front of you"],
+      [
+        "Tool",
+        "Mend: heal yourself and anyone near over 4 seconds, and take less damage meanwhile",
+      ],
+      [
+        "Ability",
+        "Guardian: a spirit fights at your side and strikes first at anything about to hit you",
+      ],
+      [
+        "Trait",
+        "Stand still to fade from sight. Your force field guards every side",
       ],
     ],
   },
@@ -893,6 +978,88 @@ const MOVES = {
     heavy: true,
     lance: true,
     ifr: 0.42,
+  },
+  // healer: a mace between the Tanker's and the Fighter's in damage; the book
+  // slam is a wide cone that shoves, for little damage
+  h1: {
+    anim: "r",
+    wind: 0.17,
+    act: 0.1,
+    rec: 0.33,
+    dmg: 17,
+    post: 16,
+    range: 2.8,
+    arc: 2.0,
+    lunge: 1.3,
+    stam: 10,
+    next: "h2",
+    tilt: 0.25,
+    dir: 1,
+  },
+  h2: {
+    anim: "rb",
+    wind: 0.17,
+    act: 0.1,
+    rec: 0.33,
+    dmg: 18,
+    post: 16,
+    range: 2.8,
+    arc: 2.0,
+    lunge: 1.3,
+    stam: 10,
+    next: "h3",
+    tilt: -0.2,
+    dir: -1,
+  },
+  h3: {
+    anim: "over",
+    wind: 0.28,
+    act: 0.12,
+    rec: 0.48,
+    dmg: 28,
+    post: 30,
+    range: 2.9,
+    arc: 1.4,
+    lunge: 1.5,
+    stam: 14,
+    next: null,
+    tilt: 1.45,
+    dir: 1,
+    heavy: true,
+  },
+  hslam: {
+    anim: "hslam",
+    wind: 0.3,
+    act: 0.1,
+    rec: 0.4,
+    dmg: 8,
+    post: 40,
+    range: 2.4,
+    arc: 2.0,
+    lunge: 0.6,
+    stam: 20,
+    next: null,
+    tilt: 1.45,
+    dir: 1,
+    heavy: true,
+    knock: 16,
+  },
+  hdash: {
+    anim: "over",
+    wind: 0.14,
+    act: 0.12,
+    rec: 0.4,
+    dmg: 20,
+    post: 22,
+    range: 3.0,
+    arc: 1.4,
+    lunge: 3.8,
+    stam: 14,
+    next: "h2",
+    tilt: 1.45,
+    dir: 1,
+    heavy: true,
+    lance: true,
   },
   // mage
   m1: {
@@ -1893,6 +2060,16 @@ function makePlayer(id) {
     gLine: 0,
     ddur: 0.42,
     hold: null,
+    counterT: 0,
+    countering: false,
+    shieldFx: 0,
+    mend: null,
+    // the enemy the player last hit (hitEnemy), for the guardian's aim
+    lastHit: null,
+    // the Healer's Stillness: hidden, seconds still, and how far faded (drawing)
+    veil: false,
+    stillT: 0,
+    veilK: 0,
   };
 }
 function setClass(id) {
@@ -1921,7 +2098,15 @@ function setClass(id) {
     buffT: 0,
     buf: null,
     parryWin: c.parry,
+    counterT: 0,
+    countering: false,
+    shieldFx: 0,
+    mend: null,
+    lastHit: null,
+    veilK: 0,
   });
+  unveil(p);
+  G.ward = null;
 }
 function makeEnemy(s) {
   const d = (G.edef || EDEF)[s.type];
@@ -2052,6 +2237,17 @@ function resetRun() {
   G.dark = { v: 0, to: 0 };
   G.insp = null;
   G.grabGrace = 0;
+  // the Healer's counter, force field and Mend do not outlive the run they were won in
+  if (G.player) {
+    G.player.counterT = 0;
+    G.player.countering = false;
+    G.player.shieldFx = 0;
+    G.player.mend = null;
+    G.player.lastHit = null;
+    unveil(G.player);
+    G.player.veilK = 0;
+  }
+  G.ward = null;
   G.bossDead = false;
   G.bossSeen = false;
   G.gate = null;
@@ -2258,7 +2454,15 @@ function respawn() {
     buff: null,
     buffT: 0,
     hold: null,
+    counterT: 0,
+    countering: false,
+    shieldFx: 0,
+    mend: null,
+    lastHit: null,
+    veilK: 0,
   });
+  unveil(p);
+  G.ward = null;
   G.grabGrace = 0;
   // the same cave again: its rubble has to come out of the field
   G.world.clearRocks();
@@ -2417,12 +2621,14 @@ function takeToken(e) {
   return true;
 }
 
-// True when e can see the player: alive, within hunting sight range and with
-// a clear line. Facing does not matter to an enemy that is already hunting.
+// True when e can see the player: alive, not hidden from it by the Healer's
+// Stillness (unseen), within hunting sight range and with a clear line.
+// Facing does not matter to an enemy that is already hunting.
 function canSee(e) {
   const p = G.player;
   return (
     p.state !== "dead" &&
+    !unseen(e) &&
     Math.hypot(p.x - e.x, p.z - e.z) <= e.def.sight * PURSUIT.seeMul &&
     G.world.los(e.x, e.z, p.x, p.z)
   );
@@ -2511,6 +2717,10 @@ function alertE(e, quiet, by) {
   // nothing but the boss and its fight takes notice of a player in the boss
   // chamber
   if (G.inBoss && !e.def.boss && !e.inArena) return;
+  // nor does anything with no waker wake toward a hidden Healer: there is no
+  // spot to take (a brood mother's new rat, a cloud's tick). A waker passes
+  // on its own last-seen spot, as ever
+  if (!by && unseen(e)) return;
   e.aware = true;
   const src = by || G.player;
   e.lsx = by ? by.lsx : src.x;
@@ -2563,14 +2773,17 @@ function kill(e, quiet = false) {
   e.token = false;
   e.y = 0;
   G.kills++;
-  const p = G.player;
-  p.focus = Math.min(100, p.focus + (e.born ? BROOD.focus : 6));
+  const p = G.player,
+    // a kill by the Healer's guardian feeds nothing: it cannot pay for itself
+    fed = !e.wardKill;
+  if (fed) p.focus = Math.min(100, p.focus + (e.born ? BROOD.focus : 6));
   // the roll is taken for every enemy, so E's draws are as they were
-  if (Math.random() < 0.4 && !e.born) p.tool = Math.min(p.cls.tool.max, p.tool + 1);
+  if (Math.random() < 0.4 && !e.born && fed) p.tool = Math.min(p.cls.tool.max, p.tool + 1);
   if (!quiet) {
     SFX.kill();
     sparks(e.x, e.def.top * 0.5, e.z, 26, e.fig.eye, 7, 0.7, 0.14);
   }
+  if (p.lastHit === e) p.lastHit = null;
   if (p.lock === e) {
     p.lock = null;
     let b = null,
@@ -2620,13 +2833,17 @@ function openGate() {
 // What any hit does to the one it lands on, before damage and knock: it
 // flashes, hunts (past the leash), learns where the player is and fills
 // posture. Shared by hitEnemy and blockHit so the two cannot drift apart.
-function noticeHit(e, post) {
+// A hit that is not the player's own (the guardian's o.ward, a foe's o.foe, a
+// cloud's o.dot) on an enemy the Healer is hidden from (unseen) tells it
+// nothing of the healer: it wakes nothing and sets no last-seen spot.
+function noticeHit(e, post, o = {}) {
   const p = G.player;
   e.flash = 1;
+  const told = !((o.ward || o.foe || o.dot) && unseen(e));
   // a hit always starts a hunt, even past the leash
-  if (!e.def.boss && !e.def.dummy) e.prov = PURSUIT.provoke;
-  alertE(e, true);
-  if (!e.def.boss && !e.def.dummy) {
+  if (told && !e.def.boss && !e.def.dummy) e.prov = PURSUIT.provoke;
+  if (told) alertE(e, true);
+  if (told && !e.def.boss && !e.def.dummy) {
     // a hit tells the enemy where it came from
     e.lsx = p.x;
     e.lsz = p.z;
@@ -2644,8 +2861,8 @@ function noticeHit(e, post) {
 }
 // A hit a type's hook refused: no damage, no knock, no flinch, no hitstop and
 // no focus. It still counts as an attack on the enemy.
-function blockHit(e, post) {
-  noticeHit(e, post);
+function blockHit(e, post, o) {
+  noticeHit(e, post, o);
   sparks(e.x, 1.0 * e.fig.o.sc + 0.2, e.z, 7, WHITE, 5, 0.25);
   SFX.block();
   if (e.state !== "stagger" && e.state !== "roar" && e.posture >= e.def.posture)
@@ -2656,8 +2873,11 @@ function hitEnemy(e, dmg, post, o = {}) {
   if (e.dead || e.state === "fall" || e.hidden || e.safe) return;
   const p = G.player,
     c = p.cls;
+  // the guardian's aim: every hit of the player's own, not a foe's, a cloud's
+  // or the guardian's
+  if (!o.ward && !o.foe && !o.dot) p.lastHit = e;
   // the Riftwalker's trait: the first hit after coming out of a rift
-  if (p.riftBonus > 0 && !o.dot) {
+  if (p.riftBonus > 0 && !o.dot && !o.ward) {
     dmg *= 1 + RIFT.bonus;
     p.riftBonus = 0;
   }
@@ -2666,7 +2886,7 @@ function hitEnemy(e, dmg, post, o = {}) {
   if (bh && bh.hit) {
     const r = bh.hit(e, dmg, post, o);
     if (r) {
-      if (r.blocked) return blockHit(e, r.post);
+      if (r.blocked) return blockHit(e, r.post, o);
       dmg = r.dmg;
       post = r.post;
     }
@@ -2676,8 +2896,9 @@ function hitEnemy(e, dmg, post, o = {}) {
   // An enemy that the boss chamber rule keeps from waking is not caught off
   // guard: without this every hit on it would be an ambush.
   const held = G.inBoss && !e.def.boss && !e.inArena;
-  // o.pre: a co-op client's proposal, its multipliers already in the damage
-  if (o.pre) {
+  // o.pre: a co-op client's proposal, its multipliers already in the damage;
+  // o.ward: the Healer's guardian, which no multiplier touches
+  if (o.pre || o.ward) {
     // nothing more
   } else if (
     !e.aware &&
@@ -2699,10 +2920,21 @@ function hitEnemy(e, dmg, post, o = {}) {
     say("BACKSTAB", "crit", 0.8);
     SFX.crit();
   }
-  if (p.buff === "berserk" && !o.pre) {
+  if (p.buff === "berserk" && !o.pre && !o.ward) {
     mult *= 1.4;
     p.hp = Math.min(p.maxHp, p.hp + dmg * 0.15);
   }
+  // the Healer's mace keeps a share of what it deals, past every multiplier
+  // (a counter hits harder and keeps more)
+  if (c.counter && p.countering && o.src === "melee" && !o.pre) mult *= HEALER.counterMul;
+  if (c.steal && o.src === "melee" && !o.pre)
+    p.hp = Math.min(
+      p.maxHp,
+      p.hp +
+        dmg * mult * (c.counter && p.countering ? HEALER.counterSteal : c.steal),
+    );
+  // the guardian's strike heals the healer by a share of it
+  if (o.ward) p.hp = Math.min(p.maxHp, p.hp + dmg * HEALER.wardSteal);
   const hp0 = e.hp;
   // a co-op client proposes its hit to the host and shows its own guess
   if (NET && NET.onHit(e, dmg * mult, post, o, mult)) {
@@ -2714,17 +2946,19 @@ function hitEnemy(e, dmg, post, o = {}) {
   // a type's least health after a hit, past every multiplier (the crocodile's marks)
   if (bh && bh.hpFloor) e.hp = Math.max(e.hp, bh.hpFloor(e));
   scoreHit(e, hp0 - Math.max(0, e.hp), o);
-  noticeHit(e, post);
+  noticeHit(e, post, o);
   const [dx, dz] = hitShow(e, o, mult);
   // o.dot: damage over time (a poison cloud's tick). It deals its damage and
   // posture and can stagger or kill, but gives no knockback, flinch, hitstop,
   // shake, focus or hit sound, like atk.dot in hurtPlayer.
   if (e.def.poise === 0 && !o.dot) {
-    const k = o.heavy ? 9 : 5;
+    const k = o.knock || (o.heavy ? 9 : 5);
     e.kx = dx * k;
     e.kz = dz * k;
   }
   if (e.hp <= 0) {
+    // a guardian's kill gives no focus and no tool charge (kill reads it)
+    if (o.ward) e.wardKill = true;
     kill(e);
     return;
   }
@@ -2783,10 +3017,11 @@ function hitShow(e, o, mult) {
     1.0 * e.fig.o.sc + 0.2,
     e.z - dz * e.r * 0.6,
     o.dot ? 3 : o.heavy ? 16 : 9,
-    mult > 1 ? AMBER : close ? WHITE : c.col,
+    mult > 1 ? AMBER : o.ward ? wardPale(c.col) : close ? WHITE : c.col,
     o.heavy ? 8 : 6,
   );
-  if (o.dot) {
+  // the guardian's strike gives the player nothing either, and sounds softly
+  if (o.dot || o.ward) {
     // nothing for the player
   } else if (close) {
     G.hitstop = Math.max(G.hitstop, o.heavy ? 0.1 : 0.055);
@@ -2796,7 +3031,7 @@ function hitShow(e, o, mult) {
     G.shake = Math.max(G.shake, o.heavy ? 0.3 : 0.12);
     p.focus = Math.min(100, p.focus + (o.src === "aoe" ? 2 : 3));
   }
-  if (!o.dot) SFX.hit(o.heavy);
+  if (!o.dot) SFX.hit(o.heavy, o.ward ? 0.4 : 1);
   if (o.heavy && o.src === "melee") PAD.rumble("heavy");
   return [dx, dz];
 }
@@ -2811,19 +3046,27 @@ function hitFlinches(def, heavy, dot, state) {
 }
 // What a hit that did not kill does to e's state: nothing in a stagger or a
 // roar; a stagger once its posture is full; else a flinch, unless it is mid
-// swing. True when its state changed. Shared by hitEnemy and a co-op
-// client's guess.
+// swing. A guardian's first strike (o.cancel) flinches a non-boss in a wind-up
+// or a hold whatever its poise, so the attack never lands and a hold ends; the
+// cancel also charges the attack (its plan is dropped and its cooldown set to
+// HEALER.cancelCD), so the same attacker does not wind up again at once.
+// True when its state changed. Shared by hitEnemy and a co-op client's guess.
 function hitReact(e, o) {
   if (e.state === "stagger" || e.state === "roar") return false;
   if (e.posture >= e.def.posture) {
     stagger(e);
     return true;
   }
-  if (hitFlinches(e.def, o.heavy, o.dot, e.state) && e.state !== "act") {
+  const cut = o.cancel && !e.def.boss && (e.state === "wind" || e.state === "hold");
+  if ((cut || hitFlinches(e.def, o.heavy, o.dot, e.state)) && e.state !== "act") {
     e.state = "hit";
     e.t = 0;
     e.hitT = 0;
     e.token = false;
+    if (cut) {
+      e.plan = null;
+      e.cd = Math.max(e.cd, HEALER.cancelCD);
+    }
     return true;
   }
   return false;
@@ -2848,6 +3091,11 @@ function hurtPlayer(dmg, e, atk) {
     }
     return "none";
   }
+  // a Mend's buff takes its share off the health a hit takes that gets this
+  // far, the chip of a block and a plain hit alike; a block's stamina cost
+  // stays that of the hit as it came (`raw`)
+  const raw = dmg;
+  if (p.mend) dmg *= 1 - HEALER.mendCut;
   const sx = e ? e.x : atk.px,
     sz = e ? e.z : atk.pz,
     fort = p.buff === "fortress";
@@ -2866,6 +3114,12 @@ function hurtPlayer(dmg, e, atk) {
       p.stam = Math.min(p.maxStam, p.stam + 10);
       say("PARRY", "good", 0.7);
       G.run.parry++;
+      // the Healer's parry heals and readies a counter: the next swing
+      if (c.counter) {
+        p.hp = Math.min(p.maxHp, p.hp + HEALER.parryHeal);
+        p.counterT = HEALER.counterT;
+        p.shieldFx = 1;
+      }
       PAD.rumble("parry");
       if (e && !e.dead) {
         e.posture += atk.pp || (e.def.boss ? 30 : 42);
@@ -2884,16 +3138,18 @@ function hurtPlayer(dmg, e, atk) {
     // god mode (a local build's test switch) blocks for nothing
     const take = DEV && DEV.god ? 0 : 1,
       chip = dmg * c.chip * take;
-    p.stam -= dmg * c.blockMul * take;
+    p.stam -= raw * c.blockMul * take;
     p.stamDelay = 0.9;
     // the run counts the health lost, not the chip past it
     scoreHurt(Math.max(0, Math.min(chip, p.hp)), true);
     p.hp -= chip;
+    if (chip > 0) unveil(p);
     p.kx = -kdx * 4;
     p.kz = -kdz * 4;
     SFX.block();
     sparks(p.x + kdx * 0.6, 1.2, p.z + kdz * 0.6, 6, WHITE, 5, 0.25);
     G.shake = Math.max(G.shake, 0.3);
+    if (c.counter) p.shieldFx = Math.max(p.shieldFx, 0.6);
     if (p.stam <= 0) {
       p.state = "gbreak";
       p.t = 0;
@@ -2911,6 +3167,8 @@ function hurtPlayer(dmg, e, atk) {
   // health breaks the combo, as before
   scoreHurt(Math.max(0, Math.min(dmg, p.hp)), false);
   p.hp -= dmg;
+  // any hit that takes health finds a hidden Healer
+  if (dmg > 0) unveil(p);
   p.flash = 1;
   G.flashRed = 0.6;
   // a hold's tick, or any hit while held, neither throws the player nor
@@ -2957,6 +3215,7 @@ function grabPlayer(e, { dps, tx, tz, speed, max = HOLD.max, mash = true }) {
   )
     return false;
   p.state = "held";
+  unveil(p);
   p.hold = { by: e, t: 0, tick: 0, jolt: 0, dps, tx, tz, speed, max, mash };
   p.buf = null;
   p.lock = null;
@@ -3043,6 +3302,8 @@ function playerDie() {
   p.t = 0;
   p.lock = null;
   p.buff = null;
+  unveil(p);
+  G.ward = null;
   G.deaths++;
   // the run's deaths, and the boss fight's when it is on
   G.run.deaths++;
@@ -3173,6 +3434,7 @@ function startMove(id, base, free) {
     p.stamDelay = 0.75;
   }
   p.state = "attack";
+  p.countering = false;
   p.move = id;
   p.atk = ++G.atkN;
   p.t = 0;
@@ -3227,6 +3489,7 @@ function startExecute(e) {
   const p = G.player,
     a = Math.atan2(p.x - e.x, p.z - e.z);
   p.state = "execute";
+  unveil(p);
   PAD.rumble("execute");
   p.t = 0;
   p.exT = e;
@@ -3546,6 +3809,10 @@ function useSpecial(ix, iz, il) {
     sp = p.cls.special,
     w = G.world;
   if (sp.id === "blink") return startBlink(ix, iz, il);
+  if (sp.id === "ward" && G.ward) {
+    say("The guardian is already here", "bad", 0.8);
+    return false;
+  }
   if (p.focus < sp.cost) {
     say("Not enough focus", "bad", 0.8);
     return false;
@@ -3655,6 +3922,13 @@ function useSpecial(ix, iz, il) {
     startDrop(p.x + Math.sin(a) * ok, p.z + Math.cos(a) * ok);
   } else if (sp.id === "grapple") {
     if (!startGrapple()) return false;
+  } else if (sp.id === "ward") {
+    // it leaves the healer as they were: no pose, no move, Stillness kept
+    G.ward = { t: HEALER.wardT, cd: 0, first: 0, x: p.x, z: p.z, y: HEALER.wardY, aim: null, dash: 0 };
+    wardPlace(G.ward, p);
+    SFX.shrine();
+    sparks(G.ward.x, 1.4, G.ward.z, 24, wardPale(p.cls.col), 4, 0.7);
+    say("GUARDIAN", "good", 1);
   } else if (sp.id === "volley") {
     const a = aimRanged();
     p.yaw = a;
@@ -3670,6 +3944,177 @@ function useSpecial(ix, iz, il) {
   }
   p.focus -= sp.cost;
   return true;
+}
+// Lays a Mend on the player record `t` (G.player now, a partner's record in
+// stage 2): a heal of `HEALER.mendShare` of full health, or with `full` all
+// that is missing, spread over `mendT` seconds, and the same seconds of
+// `mendCut` off every hit. A Mend on a target already mending keeps the larger
+// of the two heals still to come and restarts the clock, so two never add.
+function mendLand(t, full) {
+  const heal = full ? t.maxHp - t.hp : t.maxHp * HEALER.mendShare,
+    old = t.mend ? t.mend.left * t.mend.rate : 0,
+    best = Math.max(heal, old);
+  t.mend = { left: HEALER.mendT, rate: best / HEALER.mendT };
+}
+// One step of a Mend on `t`: heals `rate * dt` (never past full) and ends it.
+function mendStep(t, dt) {
+  const m = t.mend;
+  if (!m) return;
+  const d = Math.min(dt, m.left);
+  t.hp = Math.min(t.maxHp, t.hp + m.rate * d);
+  m.left -= d;
+  if (m.left <= 0) t.mend = null;
+}
+// ---- the Healer's Stillness ----
+// p.veil while hidden, p.stillT the seconds still so far, p.veilK how far the
+// figure has faded (0 to 1 over HEALER.fadeT, drawing only). Standing still
+// is no move input in one of these states: reading Mend, drinking a flask, or
+// free (which calling the guardian leaves the player in). Turning, the
+// camera, the lock and a shove are not move input. Neither is the move input
+// of a step that reads Mend (`read`): the read is rooted, so it only turns.
+const STILL_KEEP = { free: 1, mend: 1, heal: 1 };
+// One step of it for a class with `still`: il is the move input's length and
+// read whether this step began or ended in the Mend's read.
+function stillUpdate(p, dt, il, read) {
+  if ((il > 0 && !read) || !STILL_KEEP[p.state]) {
+    unveil(p);
+    return;
+  }
+  p.stillT = Math.min(HEALER.stillT, p.stillT + dt);
+  if (p.stillT >= HEALER.stillT) p.veil = true;
+}
+// Shows the healer and starts the count again from the next still moment.
+function unveil(p) {
+  p.veil = false;
+  p.stillT = 0;
+}
+// True when e cannot find the player: the Healer is hidden and e is neither
+// a boss nor in the boss's fight (e.inArena), which always know.
+function unseen(e) {
+  return !!G.player.veil && !e.def.boss && !e.inArena;
+}
+// ---- the Healer's guardian spirit ----
+// G.ward while one is out: { t, cd, first, x, z, y, aim, dash }. t is the
+// seconds left, cd until its next plain strike, first until its next first
+// strike; x, z, y where it is drawn, at the healer's right shoulder or out on
+// a strike's dash; aim the enemy it last struck and dash how far into that
+// strike (0 to 1, back home at 1). Each strike lands at once, as it leaves the
+// shoulder, so a first strike stops a wind-up in the step it is seen; the
+// dash out and back is for the eye.
+function wardUpdate(dt) {
+  const W = G.ward,
+    p = G.player;
+  W.t -= dt;
+  if (W.t <= 0) {
+    G.ward = null;
+    return;
+  }
+  W.cd = Math.max(0, W.cd - dt);
+  W.first = Math.max(0, W.first - dt);
+  if (W.aim && (W.dash += dt / HEALER.wardDash) >= 1) {
+    W.aim = null;
+    W.dash = 0;
+  }
+  wardPlace(W, p);
+  const f = wardFirst();
+  if (f) {
+    W.first = HEALER.firstCD;
+    wardStrike(f, !f.def.boss);
+    return;
+  }
+  // veiled, it only strikes first: it does not go hunting
+  if (W.cd > 0 || p.veil) return;
+  const e = wardTarget();
+  if (e) wardStrike(e, false);
+}
+// Where the guardian is drawn: at the healer's right shoulder, or on the way
+// out to its target and back (out over the first 30% of the dash).
+function wardPlace(W, p) {
+  const h = wardHome(p),
+    hx = h.x,
+    hz = h.z;
+  W.x = hx;
+  W.z = hz;
+  if (!W.aim) return;
+  const a = W.aim,
+    dx = a.x - hx,
+    dz = a.z - hz,
+    d = Math.hypot(dx, dz) || 1,
+    reach = Math.max(0, d - a.r - 0.35),
+    k = W.dash < 0.3 ? smooth(W.dash / 0.3) : 1 - smooth((W.dash - 0.3) / 0.7);
+  W.x = hx + (dx / d) * reach * k;
+  W.z = hz + (dz / d) * reach * k;
+}
+// its spot at the healer's right shoulder
+function wardHome(p) {
+  return { x: p.x - Math.cos(p.yaw) * HEALER.wardSide, z: p.z + Math.sin(p.yaw) * HEALER.wardSide };
+}
+function wardStrike(e, cancel) {
+  const W = G.ward;
+  W.cd = HEALER.wardEvery;
+  // its hit comes from the shoulder it leaves, not from where it is drawn
+  // (which may still be out on the last strike's dash)
+  const h = wardHome(G.player),
+    fx = h.x,
+    fz = h.z;
+  W.aim = e;
+  W.dash = 0;
+  hitEnemy(e, HEALER.wardDmg, HEALER.wardPost, { src: "ward", ward: true, fx, fz, cancel });
+}
+// What the guardian may strike: what any new way of hitting skips, it skips
+function wardCan(e) {
+  return !e.dead && e.state !== "fall" && !e.hidden && !e.aloft && !e.safe;
+}
+// and only what the healer has a clear line to: it never strikes, or wakes,
+// what is behind rock. Asked last, after the cheaper tests and the reach.
+function wardSees(e) {
+  const p = G.player;
+  return G.world.los(p.x, p.z, e.x, e.z);
+}
+// Its plain target: the lock within wardLock of the healer, else the enemy
+// the player last hit within wardLock, else the nearest hunter within
+// wardNear; each in the healer's sight (wardSees).
+function wardTarget() {
+  const p = G.player,
+    near = (e, r) => e && wardCan(e) && Math.hypot(e.x - p.x, e.z - p.z) <= r && wardSees(e);
+  if (near(p.lock, HEALER.wardLock)) return p.lock;
+  if (near(p.lastHit, HEALER.wardLock)) return p.lastHit;
+  let b = null,
+    bd = HEALER.wardNear;
+  for (const e of G.enemies)
+    if (e.aware && wardCan(e)) {
+      const d = Math.hypot(e.x - p.x, e.z - p.z);
+      if (d <= bd && wardSees(e)) {
+        bd = d;
+        b = e;
+      }
+    }
+  return b;
+}
+// The one enemy it strikes first this step, once its cooldown is clear: the
+// nearest within firstR and in sight in the wind-up of anything but a shot or
+// a volley, or holding the healer.
+function wardFirst() {
+  const p = G.player;
+  if (G.ward.first > 0) return null;
+  let b = null,
+    bd = HEALER.firstR;
+  for (const e of G.enemies) {
+    if (!wardCan(e)) continue;
+    const wind = e.state === "wind" && e.atk && e.atk.kind !== "shot" && e.atk.kind !== "volley",
+      hold = e.state === "hold" && p.hold && p.hold.by === e;
+    if (!wind && !hold) continue;
+    const d = Math.hypot(e.x - p.x, e.z - p.z);
+    if (d <= bd && wardSees(e)) {
+      bd = d;
+      b = e;
+    }
+  }
+  return b;
+}
+// the guardian's light: the class colour washed pale
+function wardPale(c) {
+  return [0.55 + 0.45 * c[0], 0.55 + 0.45 * c[1], 0.55 + 0.45 * c[2]];
 }
 function useTool(ix, iz, il) {
   const p = G.player,
@@ -3751,6 +4196,13 @@ function useTool(ix, iz, il) {
     SFX.knife();
     startDodge(-Math.sin(a), -Math.cos(a), 1, true);
     p.iframe = 0.36;
+  } else if (id === "mend") {
+    // a read from the book, rooted; the charge goes when it lands (playerUpdate)
+    p.state = "mend";
+    p.t = 0;
+    p.vx = p.vz = 0;
+    p.toolCD = 0.35;
+    return true;
   }
   p.tool--;
   p.toolCD = 0.35;
@@ -3845,6 +4297,15 @@ function playerUpdate(dt) {
   p.toolCD -= dt;
   p.parryCD -= dt;
   p.restCD -= dt;
+  // the Healer's counter: a window after a parry, spent by the next swing, and
+  // over when that attack is
+  if (p.counterT > 0) p.counterT = Math.max(0, p.counterT - dt);
+  if (p.state !== "attack") p.countering = false;
+  if (p.shieldFx > 0) p.shieldFx = Math.max(0, p.shieldFx - dt / 0.3);
+  // Stillness ends in any state it does not keep (a hold, death, a close-up),
+  // and the figure fades in and out over fadeT
+  if (p.veil && !STILL_KEEP[p.state]) unveil(p);
+  p.veilK = p.veil ? Math.min(1, p.veilK + dt / HEALER.fadeT) : Math.max(0, p.veilK - dt / HEALER.fadeT);
   if (G.zone === "hub") {
     // the hall is for practice: focus and tool charges come back on their own
     p.focus = Math.min(100, p.focus + 25 * dt);
@@ -3860,6 +4321,8 @@ function playerUpdate(dt) {
     p.t += dt;
     return;
   }
+  // a landed Mend runs on whatever the player is doing, a hold or a close-up too
+  mendStep(p, dt);
   if (p.state === "inspect") {
     inspectUpdate(dt);
     return;
@@ -3905,7 +4368,8 @@ function playerUpdate(dt) {
     fz = Math.cos(cam.yaw);
   let ix = fx * f - fz * s,
     iz = fz * f + fx * s;
-  const il = Math.hypot(ix, iz);
+  const il = Math.hypot(ix, iz),
+    wasMend = p.state === "mend";
   if (il > 0) {
     ix /= il;
     iz /= il;
@@ -3970,10 +4434,15 @@ function playerUpdate(dt) {
         startExecute(e);
         return true;
       }
-      return startMove(
+      const ok = startMove(
         wasSprint && p.dspeed > c.run * 0.8 ? c.dash : c.chain,
         inYaw(),
       );
+      if (ok && c.counter && p.counterT > 0) {
+        p.countering = true;
+        p.counterT = 0;
+      }
+      return ok;
     }
     if (a === "heavy") return startMove(c.heavy, inYaw());
     if (a === "dodge") return startDodge(ix, iz, il);
@@ -4147,7 +4616,12 @@ function playerUpdate(dt) {
             continue;
           if (!w.los(p.x, p.z, e.x, e.z)) continue;
           p.hitSet.add(e);
-          hitEnemy(e, m.dmg, m.post, { heavy: m.heavy, src: "melee", atk: p.atk });
+          hitEnemy(e, m.dmg, m.post, {
+            heavy: m.heavy,
+            src: "melee",
+            atk: p.atk,
+            knock: m.knock,
+          });
         }
       }
       const tr = t - m.wind - m.act;
@@ -4228,6 +4702,20 @@ function playerUpdate(dt) {
       }
       if (p.t > 0.9) p.state = "free";
       if (p.buf === "dodge" && p.t < 0.4) doAct("dodge");
+      break;
+    }
+    case "mend": {
+      // the read: rooted, the turn allowed; the Mend lands at its end
+      p.t += dt;
+      p.vx = p.vz = 0;
+      p.yaw = dampAng(p.yaw, p.lock ? lockYaw : il > 0 ? Math.atan2(ix, iz) : p.yaw, 10, dt);
+      if (p.t >= HEALER.mendRead) {
+        p.state = "free";
+        p.tool--;
+        mendLand(p, false);
+        SFX.heal();
+        sparks(p.x, 1.2, p.z, 14, [0.4, 1, 0.5], 3, 0.7);
+      }
       break;
     }
     case "execute": {
@@ -4391,6 +4879,8 @@ function playerUpdate(dt) {
       break;
     }
   }
+  // the Healer's Stillness, once this step's move input and state are known
+  if (c.still) stillUpdate(p, dt, il, wasMend || p.state === "mend");
   // knockback + integrate
   p.kx = damp(p.kx, 0, 9, dt);
   p.kz = damp(p.kz, 0, 9, dt);
@@ -4655,6 +5145,12 @@ function enemyUpdate(e, dt) {
     toP = Math.atan2(dx, dz),
     alive = p.state !== "dead";
   if (dist > 75 && !e.aware && e.state !== "return") return;
+  // a hidden Healer is found by touch: a body that comes within HEALER.touch
+  // of theirs, hunting or not, shows them and wakes
+  if (p.veil && !e.hidden && !e.aloft && dist < e.r + p.r + HEALER.touch) {
+    unveil(p);
+    alertE(e);
+  }
   e.postT += dt;
   if (e.postT > 2.5 && e.state !== "stagger")
     e.posture = Math.max(0, e.posture - 14 * dt);
@@ -4681,13 +5177,15 @@ function enemyUpdate(e, dt) {
     }
   }
   // an ambush type notices nothing: its own rule decides when it strikes. A
-  // hidden enemy is never seen, so sight cannot wake one either
+  // hidden enemy is never seen, so sight cannot wake one either; nor does
+  // sight wake anything toward a hidden Healer (unseen)
   if (
     !e.aware &&
     alive &&
     !d.ambush &&
     !e.hidden &&
     !e.aloft &&
+    !unseen(e) &&
     (d.boss || e.state !== "return" || inTerritory(e))
   ) {
     const front = Math.abs(angDiff(e.yaw, toP)) < 1.75,
@@ -5960,6 +6458,8 @@ function update(dt) {
   if (!(NET && NET.host)) playerUpdate(dt);
   if (NET) NET.enemies(dt);
   else for (const e of G.enemies) enemyUpdate(e, dt);
+  // after the enemies, so it sees this step's wind-ups
+  if (G.ward) wardUpdate(dt);
   scoreUpdate(dt);
   if (prev) riftBodies(prev);
   projUpdate(dt);

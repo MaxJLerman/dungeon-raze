@@ -167,6 +167,43 @@ function makePlayerFig(id) {
       );
     f.rim = [0.18, 0.36, 0.16];
     f.tips = [[f.handL, 0.66]];
+  } else if (id === "healer") {
+    // a robed scholar-priest: a long pale robe trimmed in the class blue, a
+    // plain circlet, a mace in the right hand and an open book in the left
+    // whose pages glow faintly
+    f = makeFigure({
+      body: C_(0xc9d3e6),
+      trim: C_(0x5f8cf0),
+      skin: SKIN,
+      limb: C_(0xb4c0d8),
+      legc: C_(0x3a4560),
+      w: 0.5,
+      d: 0.3,
+      aw: 0.13,
+    });
+    f.hips.add(part("box", C_(0xb9c5dd), 0.56, 0.78, 0.36, 0, -0.38, 0));
+    f.hips.add(part("box", C_(0x5f8cf0), 0.58, 0.06, 0.38, 0, -0.74, 0));
+    f.chest.add(part("box", C_(0x5f8cf0), 0.1, 0.62, 0.32, 0, 0.31, 0));
+    const ring = f.headN.add(part("cyl", C_(0xe8d9a0), 0.36, 0.04, 0.36, 0, 0.14, 0));
+    ring.em = [0.2, 0.17, 0.05];
+    cape(C_(0x7d9bd8), 0.4, 0.75);
+    // the mace: a slim haft and a round head
+    f.handR.add(part("box", C_(0x6b4a2f), 0.05, 0.05, 0.62, 0, -0.03, 0.26));
+    const mh = f.handR.add(
+      part("sph", C_(0xe8d9a0), 0.2, 0.2, 0.2, 0, -0.03, 0.66),
+    );
+    mh.em = [0.16, 0.13, 0.04];
+    // the book: a cover and two glowing pages, laid across the left hand
+    f.book = f.handL.add(new Nd());
+    f.book.add(part("box", C_(0x2f3f73), 0.42, 0.32, 0.03, 0, -0.1, 0.04));
+    for (const s of [-1, 1]) {
+      const pg = f.book.add(
+        part("box", C_(0xf4efe0), 0.19, 0.28, 0.02, s * 0.105, -0.1, 0.07),
+      );
+      pg.em = [0.3, 0.38, 0.6];
+    }
+    f.rim = [0.2, 0.28, 0.45];
+    f.tips = [[f.handR, 0.66]];
   } else if (id === "enforcer") {
     // a gunman in a long dark coat and a flat-brimmed hat; no emblem
     f = makeFigure({
