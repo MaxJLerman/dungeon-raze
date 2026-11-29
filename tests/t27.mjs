@@ -1260,13 +1260,17 @@ export default [
         p.focus = 0;
         p.tool = 0;
         const hp0 = (p.hp = p.maxHp - 30),
-          k0 = G.kills;
+          k0 = G.kills,
+          s0 = G.run.score,
+          // what the enemy was marked as having paid before the finish
+          paid0 = G.run.paid[pe.slot] || 0;
         let started = false,
           taken = false,
           skipped = false,
           ended = false,
           paid = null,
-          most = 0;
+          most = 0,
+          mostScore = 0;
         co.go(2.5, (i) => {
           co.face(pe);
           // until it starts: a swing or a flinch can eat one press
@@ -1274,6 +1278,7 @@ export default [
           if (p.state === "execute") started = true;
           // the most focus seen: above 0 when a finish paid before the answer
           most = Math.max(most, p.focus);
+          mostScore = Math.max(mostScore, G.run.score - s0);
           if (DF.net().taken(pe)) {
             taken = true;
             if (DF.nearestStaggered() !== pe) skipped = true;
@@ -1281,18 +1286,24 @@ export default [
           if (started && !ended && p.state !== "execute") {
             ended = true;
             // what the finish gave, before anything was taken back
-            paid = { focus: p.focus, healed: +(p.hp - hp0).toFixed(1), kills: G.kills - k0, tool: p.tool };
+            paid = { focus: p.focus, healed: +(p.hp - hp0).toFixed(1), kills: G.kills - k0, tool: p.tool, score: G.run.score - s0 };
           }
         });
         h.recv = recv;
-        return {
+        const paidNow = G.run.paid[pe.slot] || 0;
+        const res = {
           ping,
+          paidBack: paidNow === paid0,
+          paid0,
+          paidNow,
           started,
           ended,
           taken,
           skipped,
           paid,
           most,
+          mostScore,
+          score: G.run.score - s0,
           focus: p.focus,
           healed: +(p.hp - hp0).toFixed(1),
           kills: G.kills - k0,
@@ -1302,14 +1313,20 @@ export default [
           hostDead: he.dead,
           hostPin: he.pin,
         };
+        // a later hit on it pays again (after the rest is read: it gives focus)
+        const sb = G.run.score;
+        DF.hitEnemy(pe, 5, 0, { src: "melee" });
+        res.later = G.run.score - sb;
+        return res;
       };
       const runs = [one(200), one(300)];
       return {
         pass: runs.every(
           (o) =>
-            o.started && o.ended && o.taken && o.skipped && o.focus === 0 && o.healed === 0 && o.kills === 0 && o.tool === 0 && !o.puppetDead && !o.hostDead && o.hostPin === 2 &&
-            // at 300 ms the answer comes after the finish: it paid, then was taken back
-            (o.ping < 300 || o.most === 18),
+            o.started && o.ended && o.taken && o.skipped && o.focus === 0 && o.healed === 0 && o.kills === 0 && o.tool === 0 && o.score === 0 && o.paidBack && o.later > 0 && !o.puppetDead && !o.hostDead && o.hostPin === 2 &&
+            // at 300 ms the answer comes after the finish: it paid (focus and
+            // score), then was taken back
+            (o.ping < 300 || (o.most === 18 && o.mostScore > 0)),
         ),
         runs,
       };

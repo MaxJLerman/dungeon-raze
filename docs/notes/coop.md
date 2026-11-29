@@ -55,11 +55,15 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
     drawn only).
   - `hitEnemy`: `o.pre` marks a client's proposal applied on the host, its
     multipliers already in the damage; `NET.onHit(...)` true means the
-    client has proposed the hit and shown it, and the rest is skipped.
+    client has proposed the hit and shown it, and the rest is skipped but
+    for its `scoreHit`, with the health it guesses the hit took
+    (`score.md`).
   - `hurtPlayer` returns `"remote"` for a remote player (a proxy or a mate)
     and changes nothing, and judges hits off the play screen while
     `NET.live` (the dungeon does not pause).
-  - `kill` calls `NET.onKill(e)`. `bossFell` records no cleared grade on
+  - `kill` pays the kill bonus (`scoreKill`) only with `NET` null (on a
+    page the host's `kill` event pays it, below), and
+    calls `NET.onKill(e)`. `bossFell` records no cleared grade on
     the host (`NET.host`), and on a client (`NET.client`) records it under
     `G.player.clsId`, the class that played, in place of `OPT.cls`; with
     `NET` set it skips the line "A new gate has opened in the base.", since
@@ -83,6 +87,11 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
     card in a co-op hall but nothing can be entered (`hidden-classes.md`).
     `transUpdate` reads no `NET`: a co-op fade carries its own `swap`
     (`zones.md`).
+  - `06a_score.js`: every function that changes `G.run` (`scoreHit`,
+    `scoreKill`, `scoreHurt`, `scoreBreak`, `scoreUpdate`) returns at once
+    on the host (`NET && NET.host`), and `scoreFighting` is false there:
+    the host scores nothing (`score.md`). `scoreUpdate` on a page keeps
+    `G.run.mate` from `NET.mates[0]` (below, **Both scores**).
   - `09_main.js`: `frame` calls `NET.frame(dt)` every frame in real time
     and runs the simulation under every screen while `NET.live`
     (`coopStill` keeps a paused player still, and the title's own clock
@@ -500,14 +509,25 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   refused); it then builds the world (`coopBuild`) and refuses it
   if `coopWorldSum` (FNV-1a over the mesh positions) differs; it never reads
   its own spawn list, only the host's. All numbers are in `COOP`. `COOP_V`
-  is 4 (1 before `world`, `travel` and `at`; 2 until a world for two
-  meant the big cave; 3 until the Warden for two's four phases). An
+  is 5 (1 before `world`, `travel` and `at`; 2 until a world for two
+  meant the big cave; 3 until the Warden for two's four phases; 4 until
+  the players' scores). An
   enemy's record carries its flags in byte 17: 1 aware, 4 dead, 8 and 16
   the pin, and the phase less one in 32 and 64 (bit 2 is no longer set), so
-  `coopSnapDecode` gives `phase` 1 to 4. The page follows every
+  `coopSnapDecode` gives `phase` 1 to 4. **The players' scores** (`COOP_V`
+  5): a state is 23 bytes, the combo tier (0 to 15) in bits 1 to 4 of its
+  flags byte (offset 18, sprint is bit 0) and the whole score as a u32 at
+  offset 19; a snapshot's player record (`COOP_SNAP_PL`) is 19 bytes, the
+  tier in bits 2 to 5 of its flags byte (offset 14, beside sprint and away)
+  and the score as a u32 at offset 15. Both encoders read `p.score || 0`
+  and `p.tier || 0`, the score rounded and held to 0 to 4,294,967,295 and
+  the tier to 0 to 15, so a player without them (a test's literal, the dev
+  mate bot) is 0 and 0, never `NaN`. Every frame carries the whole score,
+  not a change, so a lost frame loses nothing. Both decoders give `score`
+  and `tier`. The page follows every
   `world` (see the client between worlds). A join of cave 99 is about 1.5 kB; a join
-  of big cave 99 built for two (188 enemies) is 5,901 bytes, and the largest
-  of seeds 1 to 20 (seed 18, 199 enemies) 6,233 bytes, under the relay's
+  of big cave 99 built for two (188 enemies) is 5,914 bytes, and the largest
+  of seeds 1 to 20 (seed 18, 199 enemies) 6,246 bytes, under the relay's
   16,384-byte frame. Snapshots carry only the enemies within
   `COOP.RANGE`, so their size follows the fight, not the cave.
 - **The clock.** The client draws the host's world `COOP.DELAY` (100 ms)
@@ -637,6 +657,45 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   has had no snapshot for `COOP.WAIT` (1 s) shows "Waiting for the host",
   and after `COOP.GONE` (10 s) ends co-op: `"lost"` on the friend's link,
   `"host"` on any other. The friend leaving lets the host play on.
+- **Both scores** (`06a`, `06c`, `06d`, `07c`, `08e`; the rules are in
+  `score.md`). Each page scores its own player; the host computes no score
+  and holds no combo (every function of `06a` that changes `G.run` does
+  nothing there), and a friend who joins a run under way starts at zero.
+  **A hit** is paid when the page shows it: `hitEnemy` calls `scoreHit`
+  with the health its guess took, before the host has answered. A puppet's
+  `slot` is the host's id (`coopAdopt` sets `e.slot = e.id`; `number()`
+  makes that the spawn index), so an enemy pays a page once a run, as
+  solo, wipes included. **A kill** is paid to the player the host's `kill`
+  event names: `coopApply`'s kill branch calls `scoreKill(e)` whenever its
+  pid is `CC.pid`, a death guessed here included (`kill` on a page pays no
+  bonus, `NET` being set), and never for the other player's pid. The event
+  arrives some steps after the hit, and the bonus is paid at `e.payK`, the
+  tier this page's last hit on the enemy was paid at, so the killing
+  blow's, not the tier in force when it arrives (`score.md`); once per
+  slot, so the same kill told twice pays once. **A finish taken back:** `CC.exPre` and
+  `CC.fin.gain` carry `score` (from `G.run.score`), and `coopTakeBack`
+  takes it back with the same `back()` as health, focus, the tool charge
+  and the kill. `CC.exPre` also keeps `paidHp`, what `G.run.paid` had for
+  the enemy's slot before the finish (not `e.paid`, the flag that its
+  rewards were given), and `coopTakeBack` puts it back (none
+  before is no entry), so the enemy, alive on the host, pays a later hit
+  again. The combo hit the finish counted stays: a hit shown is counted. **Carried:** `scoreUpdate` copies the score and tier onto
+  `G.player`, whose state carries them (the wire, above); the host's
+  `recv` copies them from a state onto the proxy, which passes them on in
+  the other player's snapshot record and nothing else; `coopMate` copies
+  them onto the mate; `scoreUpdate` keeps `G.run.mate = { cls, score, tier
+  }` from `NET.mates[0]` while there is one, and leaves it as it was when
+  the other player leaves. **Shown:** `coopHud` shows `#ally` while there
+  is a mate and `G.zone` is `"cave"`: `#allyV` the mate's score with
+  separators (`numText`), `#allyM` `×` and its multiplier. It writes the
+  line's visibility only when that changes (`ally.coopOn`) and the values
+  only when they differ, as the rest of the HUD does (t33 fills the line by
+  hand outside co-op and relies on it). **On the way out:** after a swap
+  with `won` set and `G.lastRun` not null (this player scored in the run
+  just left, or it had a mate; `resetRun` in the build left it), the page says, after "OUT
+  ALIVE" and the time, `You 48,260 · Ally 18,240` (class `""`, 6 s), the
+  second half only when `G.lastRun.mate` is set; a player who scored
+  nothing beside a mate hears `You 0 · Ally 18,240`.
 - **The Worker driver** (`COOP_HOST.worker(scope)`). It reads `WebSocket`,
   `setInterval` and `performance` from `scope` or the global, inside that
   function only. The page posts `{ start: { hub: true, relay, code } }` (the
@@ -802,7 +861,10 @@ relay: "open" | "error" | "closed" }`; a closed relay leaves the run going
     joins a cave for one gets the small cave, it stays big through a wipe
     and a leave, a friend who joins it again under way, its extras, the
     enemy count over seeds 1 to 20 and 99, the build time and a minute's
-    step cost, each printed), and the Worker driver with a stand-in for the Worker's
+    step cost, each printed; a player's score and tier reaching the other's
+    snapshot, and after a hit and a kill a page proposed the host's own run
+    still as it started and each proxy's score only what its page sent),
+    and the Worker driver with a stand-in for the Worker's
     global (the 0.25 s cap, the pid byte, relay notices, a closed relay,
     stop, and a gate that does not stop it; a start in the hall, as the page
     posts it, and one with a seed and a grade in a cave).
@@ -848,7 +910,10 @@ relay: "open" | "error" | "closed" }`; a closed relay leaves the run going
     page whose `at` came after the fall told it stands
     (`host.seal`, for tests: `{ table, ring, door, now }`).
   - `node tests/coop-wire.mjs`: the wire formats and the fake link, the
-    phases 1 to 4 beside the other flags and `COOP_V` 4, a
+    phases 1 to 4 beside the other flags and `COOP_V` 5, the score and the
+    tier in a state and in a snapshot's player (4,000,000,000 and 15 beside
+    sprint and away, 0 and 0 for a literal without them or with `NaN`, a
+    score past a u32 held to its largest; 23 and 19 bytes), a
     `world` event's round trip and the size of the joins of big cave 99 and
     of the seed of 1 to 20 with the most enemies, built for two, against
     the relay's cap (the larger printed).
@@ -860,7 +925,9 @@ relay: "open" | "error" | "closed" }`; a closed relay leaves the run going
     (started and always stopped by `tests/lib/relay.mjs`, metrics off, no
     login, no deploy).
   - Page tests: `tests/t27.mjs` (the client against a hand-stepped host over
-    the fake link: puppets, hits, parries, executions, the checksum, a
+    the fake link: puppets, hits, parries, executions (a lost pin's points
+    and the enemy's paid health taken back with the rest, and a later hit
+    on it paying again), the checksum, a
     world that differs mid-run, a join's epoch, the other player after a
     swap, puppets and the boss bar scaled for two in the big cave with the
     host's sum and a plain solo run after it, a world for two that says
@@ -874,7 +941,13 @@ relay: "open" | "error" | "closed" }`; a closed relay leaves the run going
     an execution on the dummy that leaves it standing on both sides and
     keeps its rewards, a `reset` with the boss dead that opens its gate, a
     class picked while a world is on its way reaching the host after it,
-    the friend arriving beside the host's arrival point),
+    the friend arriving beside the host's arrival point, both scores on both
+    pages (the ally line in a cave, hidden in the hall, this page's score in
+    the other's snapshot), a kill paid to the player the host names (no
+    bonus for the other's pid on a death guessed here, one for this page's
+    at its killing blow's tier though the combo broke before the event
+    came, once), the scores said on the way out, with and without a mate,
+    and with a mate at a score of 0),
     both with `smoke`; `tests/t32.mjs` (the Warden for two on the page,
     `smoke`: the boss bar's three notches for two and none alone; look at
     `shots/t32-bar.png`, three notches at a quarter, half and three
@@ -1006,6 +1079,15 @@ relay: "open" | "error" | "closed" }`; a closed relay leaves the run going
 - The attention rule's fallback to the nearest player (fewer than two
   candidates, or no score) counts any live player, so with one player in
   the chamber and one outside, it can turn on the one outside.
+- What a page cannot know of the score's rules: puppets carry no `born`,
+  `fromFall`, `safe` or `aloft`, so on a page brood rats and fall bloaters
+  would pay, and the meter would drain while nothing can be hit. Co-op has
+  only cave E, which has no `born` or `fromFall` enemies. When gate D opens
+  for two, the wire must carry those flags.
+- A hit the host refuses (its guess runs out) keeps its points, since a hit
+  is paid when it is shown.
+- `G.run.mate` keeps a departed partner's last score, so the line on the
+  way out still names them.
 - The crocodile's chunk cap (`CROC.rockCap`) and its landing loop act on
   every entry of `G.chunks`, the seal's capsules included. No world has both
   today.

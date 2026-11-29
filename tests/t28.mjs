@@ -1718,6 +1718,165 @@ export default [
     },
   },
   {
+    name: "both scores show on both pages",
+    eval: () => {
+      const { G } = DF,
+        c8 = window.__c8;
+      G.manual = true;
+      const text = (id) => document.getElementById(id).textContent.replace(/\s+/g, " ").trim();
+      const c = {},
+        got = {};
+      // in a cave: the bot's score and tier on this page, this page's on the bot's
+      const r = c8.solo({ ping: 100, mate: "idle" });
+      DF.devGod(true);
+      r.mate.p.score = 777;
+      r.mate.p.tier = 2;
+      G.run.score = 4321;
+      G.run.tier = 1;
+      c8.step(0.6);
+      DF.HUD.update(1 / 60);
+      got.cave = { ally: text("ally"), v: text("allyV"), m: text("allyM"), hidden: document.getElementById("ally").hidden };
+      c.cave = G.zone === "cave" && !got.cave.hidden && got.cave.ally === "ALLY 777 ×4" && got.cave.v === "777" && got.cave.m === "×4";
+      const me = r.mate.snap && r.mate.snap.players.find((q) => q.pid === 1);
+      got.bot = me && { score: me.score, tier: me.tier };
+      c.bot = !!me && me.score === 4321 && me.tier === 1;
+      c.run = !!G.run.mate && G.run.mate.score === 777 && G.run.mate.tier === 2 && G.run.mate.cls === r.mate.cls;
+      // a larger score has its separators
+      r.mate.p.score = 1234567;
+      c8.step(0.4);
+      DF.HUD.update(1 / 60);
+      got.big = text("allyV");
+      c.big = got.big === "1,234,567";
+      // in the hall the line is hidden, with the mate there
+      c8.solo({ hub: true, mate: "idle" });
+      c8.r.mate.p.score = 777;
+      c8.step(0.6);
+      DF.HUD.update(1 / 60);
+      got.hall = { zone: G.zone, mates: DF.net().mates.length, hidden: document.getElementById("ally").hidden };
+      c.hall = G.zone === "hub" && got.hall.mates === 1 && got.hall.hidden === true;
+      // and with no co-op at all
+      DF.coopEnd("test");
+      DF.HUD.update(1 / 60);
+      c.solo = document.getElementById("ally").hidden === true;
+      DF.devGod(false);
+      return { pass: Object.values(c).every((v) => v === true), c, got };
+    },
+  },
+  {
+    name: "a kill is paid to the player the host names",
+    eval: () => {
+      const { G } = DF,
+        c8 = window.__c8;
+      G.manual = true;
+      // the host's kill events, their pid rewritten to who while it is set
+      let who = 0;
+      const one = (pid, again) => {
+        who = pid;
+        const r = c8.solo({
+          ping: 100,
+          mate: "idle",
+          tamper: (ev) => (ev[0] === "kill" && who ? [ev[0], ev[1], who, ...ev.slice(3)] : ev),
+        });
+        DF.devGod(true);
+        const he = c8.husk(37),
+          pe = c8.pup(37);
+        c8.near(he, 1.5);
+        c8.step(0.5);
+        // the killing blow lands at x4, and the combo is broken before the
+        // host's kill event arrives: the bonus is still paid at x4
+        const k = 2;
+        Object.assign(G.run, { tier: k, hits: DF.tierNeed(DF.chainLen(G.player.cls), k), meter: 1 });
+        DF.hitEnemy(pe, 60, 0, { src: "melee" });
+        const guessed = pe.dead,
+          s0 = G.run.score;
+        DF.scoreBreak();
+        const broken = G.run.tier === 0 && G.run.hits === 0;
+        let ev = null;
+        const h = r.host,
+          send = h.send;
+        h.send = (to, buf) => {
+          if (h.wire.type(buf) === 3 && h.wire.eventDecode(buf)[0] === "kill") ev = h.wire.eventDecode(buf);
+          return send(to, buf);
+        };
+        c8.step(1);
+        h.send = send;
+        const s1 = G.run.score;
+        // the same kill told again pays nothing more
+        if (again && ev) {
+          c8.tell(["kill", ev[1], pid, ev[3]]);
+          c8.step(0.3);
+        }
+        DF.devGod(false);
+        return {
+          guessed,
+          broken,
+          told: !!ev,
+          hostDead: he.dead,
+          kBy: he.kBy,
+          hit: s0,
+          paidHit: s0 === Math.round(pe.def.hp * DF.SCORE.pts * 2 ** k),
+          bonus: s1 - s0,
+          want: Math.round(pe.def.hp * DF.SCORE.kill * DF.SCORE.pts * 2 ** k),
+          after: G.run.score - s1,
+        };
+      };
+      const mate = one(2, false),
+        mine = one(1, true);
+      who = 0;
+      return {
+        pass:
+          mate.guessed && mate.broken && mate.told && mate.hostDead && mate.paidHit && mate.bonus === 0 &&
+          mine.guessed && mine.broken && mine.told && mine.hostDead && mine.paidHit && mine.bonus === mine.want && mine.want > 0 && mine.after === 0,
+        mate,
+        mine,
+      };
+    },
+  },
+  {
+    name: "the scores are said on the way out",
+    eval: () => {
+      const { G } = DF,
+        c8 = window.__c8;
+      G.manual = true;
+      // out through the gate with the Warden dead, this page's score as set
+      const out = (mate, score = 48260) => {
+        const r = c8.solo(mate ? { ping: 100, mate: "idle" } : { ping: 100 });
+        DF.devGod(true);
+        const h = r.host,
+          wd = [...h.S.byId.values()].find((e) => e.def.boss);
+        if (r.mate) r.mate.p.score = 18240;
+        c8.step(0.5);
+        // pid 9 kills it, so this page scores nothing for it
+        h.recv(9, h.wire.eventEncode(["hello", 0, h.v, "fighter", h.build]));
+        h.recv(9, h.wire.eventEncode(["at", ++c8.seq, h.S.epoch]));
+        for (let i = 0; i < 20 && !wd.dead; i++) c8.ask(9, ["hit", wd.id, 500, 0, 1, "melee", wd.x, wd.z, wd.state, wd.an]);
+        h.leave(9);
+        G.run.score = score;
+        c8.step(2);
+        const log = c8.msgLog();
+        log();
+        const p = G.player;
+        p.x = G.gate.x;
+        p.z = G.gate.z;
+        c8.arrive("hub");
+        DF.devGod(false);
+        return { hall: G.zone === "hub", said: log() };
+      };
+      const two = out(true),
+        alone = out(false),
+        // a player who scored nothing still hears the ally's score
+        nil = out(true, 0),
+        at = (o, t) => o.said.indexOf(t);
+      const c = {
+        two: two.hall && at(two, "You 48,260 · Ally 18,240") > at(two, "OUT ALIVE") && two.said.some((t) => /^Time /.test(t)) &&
+          at(two, "You 48,260 · Ally 18,240") > two.said.findIndex((t) => /^Time /.test(t)),
+        alone: alone.hall && at(alone, "You 48,260") >= 0 && !alone.said.some((t) => /Ally/.test(t)),
+        nil: nil.hall && at(nil, "You 0 · Ally 18,240") > at(nil, "OUT ALIVE"),
+      };
+      return { pass: c.two && c.alone && c.nil, c, two: two.said, alone: alone.said, nil: nil.said };
+    },
+  },
+  {
     name: "a fight with the other player in view, for the screenshot",
     eval: () => {
       const { G } = DF,

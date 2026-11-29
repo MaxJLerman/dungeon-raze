@@ -280,7 +280,8 @@ function eelShock(e, w, p) {
       w.waterAt(o.x, o.z) > 0.5 &&
       w.bodyAt(o.x, o.z) === id
     )
-      hitEnemy(o, EEL.dmg, EEL.post, { src: "aoe", fx: e.x, fz: e.z });
+      // foe: not the player's hit, so it scores nothing
+      hitEnemy(o, EEL.dmg, EEL.post, { src: "aoe", fx: e.x, fz: e.z, foe: true });
   const b = w.bodies[id];
   G.shocks.push({
     body: id,

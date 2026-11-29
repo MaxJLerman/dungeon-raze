@@ -3,7 +3,7 @@
 - `touchLayout(W, H, insets, { size, notch })` is a pure function. It returns
   every position: `btns` (`{ act, x, y, d }`, `d` is corner-to-corner width),
   `pause`, the stick area `move`, its resting place `rest`, radius `R` and
-  sprint `ring`, and the `vitals`, `map` and `boss` boxes for the HUD. It
+  sprint `ring`, and the `vitals`, `map`, `boss` and `score` boxes for the HUD. It
   tries the requested size and steps down by 0.05, to 0.8 at the least, until
   `layoutProblems(L)` finds nothing. `L.scale` is the size it used.
 - **Every control comes from the layout.** Nothing else in `src/` holds a
@@ -95,6 +95,58 @@
   edge therefore starts with the stick already pushed.
 - Under touch the HUD hides the flask and tool counts, because the Flask and
   Tool buttons show them, and the boss name plate is held inside the boss box.
+- **The score box** (`L.score`, `SCORE_H` = 22 px high) holds `#score`
+  (`score.md`), placed by `place()` like the other HUD boxes. It has two
+  places. Where the boss box sits beside the vitals it is a row under them,
+  `{ x: vitals.x, y: vitals.y + VITALS_H + g, w: vitals.w }`, and the stick
+  area's `move.y0` starts `g` below it. Where the boss box is under the
+  vitals (the nine smallest cases of t13's sweep: 498 by 280 and 516 by 290
+  with 24 px side insets, 569 by 320 with the notch) there is no room for a
+  row under it, so the score takes the row beside the vitals that the boss
+  bar was too wide for, `{ x: vitals.x + vitals.w + g, y: vitals.y, w:
+  pause.x - g - x }` (136 to 152 px wide), and `move.y0` is unchanged.
+  `place()` gives `#score` the class `side` there. `layoutProblems` checks
+  the box against the buttons, the prompt, the vitals, the map, pause, the
+  boss box and the stick area, and the prompt's spots must clear it.
+- The co-op partner's bar (`#mateBar`, 4 px, 1 px under the vitals) ends
+  before the gap `g` (6 px or more) under the vitals, so the score row
+  clears it with no change of place; t33 checks it on every device.
+- **The compact row.** Under touch `#score` is one row: the player's score
+  (18 px), multiplier (18 px) and hit count, then in co-op the ally's score
+  (`#ally`: `ALLY`, the number, dim, and its multiplier, 12 px), over the
+  meter, a 3 px bar along the bottom of the box. `#ally` is `display:
+  contents` and its parts take `order: 1`, so they are items of the row
+  after the combo; the combo takes the room they leave, so they sit at the
+  box's right. While `#ally` shows (`:has`) the score drops to 14 px and the
+  ally to 11 px. The `SCORE` label and the next-tier line are hidden.
+- `#combo` is `position: static` under touch, so the meter and the streak
+  are placed in `#score`'s box and span all of it. A break therefore
+  animates `.cr` and the meter, not `#combo`: a transform on `#combo` would
+  make it their box for the 0.7 s. They come back to opaque as it ends, so
+  `scoreHud` takes `show` off `#combo` then with its fade off, hiding it at
+  once (`score.md`); with the fade they showed `×1 0 HITS` for 0.2 s.
+- **What gives way.** When the row is short of room it gives way in this
+  order until it fits: the hit count, then the ally's multiplier
+  (`#allyM`), then the word `ALLY`. The player's score and multiplier and
+  the ally's number always stay, except in the row beside the vitals
+  (`.side`), where the hit count is always hidden and the ally's number
+  gives way last, after the word: on those smallest sizes the partner's
+  score may not show at big numbers. Each part that can give way sits in a
+  `.gw` wrapper (`.gwh`, `.gwm`, `.gwa`, and `.gwv` round `#allyV`, a
+  wrapper only in `.side`) that has no width of its own and at most its
+  content's (`max-width: max-content`), takes only room left over, and
+  hides its overflow behind a first item of nothing as tall as the row, so
+  content wider than the wrapper wraps to a second line out of sight,
+  whole, never cut. The leftover goes by grow: `.gwv` 10^9 (in `.side`),
+  `.gwa` 10^6, `.gwm` 1,000 and the combo, which holds `.gwh`, 1, so each
+  fills before the next has any. The order of giving way does not depend
+  on where a part sits in the row. Spacing sits inside what gives way
+  (margins, not `gap`), so a part that goes takes its space with it. At
+  12,345,678 and ×128 for both players the row fits on the narrowest box
+  (Moto G4, 166 px) with about 5 px spare in the fallback fonts, giving way
+  as far as the word `ALLY`; beside the vitals (136 px) the ally's number
+  goes too. On a box 210 px wide or more the row shows everything at
+  12,345 beside 8,420 at ×8 and ×2 (t33's ally step).
 
 ## Tests
 
@@ -106,6 +158,17 @@
   they wait two animation frames before reading the result, compare positions
   with a tolerance, and read `TOUCH.owners` by iteration because the browser
   numbers pointers itself.
+- Run `tests/t33.mjs` on every device after any change to the score box or
+  the touch row: `node tests/touch-all.mjs tests/t33.mjs smoke`. Under touch
+  its HUD steps check the block against `L.score`: 12,345,678 at ×128 inside
+  the box with only the hit count given way, the hit count shown at 12,345
+  and ×8, the meter along the box's bottom, the ally in the row (sample text
+  in `#ally`, up to 12,345,678 at ×128 for both players: the order of what
+  gives way, the row reading own first, nothing past the box's right edge),
+  and, at 498 by 280 with 24 px insets, the row beside the vitals, solo and
+  with the ally at the worst case. That step restores the size and insets
+  in a `finally`. Another draws real frames through the end of a break and
+  checks that nothing of the combo shows just after it. Look at `shots/<device>-t33-combo.png`.
 - Run `tests/t15.mjs` on every device to look at the controls over the hall
   and over a fight. Open `shots/<device>-touch-hall.png` and
   `shots/<device>-touch-fight.png` and check them by eye.
@@ -126,6 +189,10 @@
   rotate message). Seen on 239d320, before the main menu and the co-op
   lobby, and unchanged by `feat/coop-lobby`. The cause is not
   investigated; the page text may have changed and not the test.
+- The tier up's punch (the multiplier at 2.2 times) is larger than the
+  22 px row for a moment and reaches past it, up into the gap under the
+  vitals and down toward the stick area.
 - `tests/t14.mjs` on ipad-pro-13 fails the step "leaving fullscreen during
   play pauses" now and then. It fails on `main` before the Warden for two
-  too (3 runs of 4 on ddc360e). The cause is not investigated.
+  too (3 runs of 4 on ddc360e). The cause is not investigated. It failed
+  once on ipad-pro-11 too, on `feat/score-combo`.

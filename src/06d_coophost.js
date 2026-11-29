@@ -759,6 +759,10 @@ const COOP_HOST = COOP_HEADLESS_HERE
             px.speed = s.speed;
             px.guardT = s.guardT;
             px.sprint = s.sprint;
+            // what its page scored: the host scores nothing and only passes
+            // these on in the other player's record
+            px.score = s.score;
+            px.tier = s.tier;
             px.heard = now();
             // the host's page has started: a friend waiting to enter is told
             if (pid === 1 && !S.started) {

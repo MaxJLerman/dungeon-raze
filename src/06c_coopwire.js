@@ -5,7 +5,7 @@
 // changes. Pages on different builds are told apart by COOP_BUILD, which
 // build.mjs declares before the sources (a hash of them), so neither needs
 // remembering when MOVES or EDEF are tuned.
-const COOP_V = 4;
+const COOP_V = 5;
 const COOP = {
   SNAP: 1, // message kinds
   STATE: 2,
@@ -162,6 +162,10 @@ const coopAng = (a) => Math.round(((((a % TAU) + TAU) % TAU) / TAU) * 65536) % 6
 const coopU8 = (v) => clamp(Math.round(v), 0, 255);
 const coopMs = (t) => clamp(Math.round(t * 1000), 0, 65535);
 const coopIdx = (list, k) => Math.max(0, list.indexOf(k));
+// A player's score as a u32 and combo tier as 0 to 15, 0 for a player
+// without them (a test's literal, the dev mate bot): never NaN on the wire
+const coopScore = (p) => clamp(Math.round(p.score || 0), 0, 4294967295);
+const coopTier = (p) => clamp(Math.round(p.tier || 0), 0, 15);
 
 function coopType(buf) {
   return new DataView(buf).getUint8(0);
@@ -169,17 +173,18 @@ function coopType(buf) {
 
 // Snapshot, host to client, 20 a second.
 //   header 10 bytes: 0 type (1), 1 t u32 ms, 5 ack u16, 7 players u8, 8 enemies u16
-//   player 15 bytes: 0 pid u8, 1 x i16, 3 z i16, 5 yaw u16, 7 state u8,
+//   player 19 bytes: 0 pid u8, 1 x i16, 3 z i16, 5 yaw u16, 7 state u8,
 //     8 time in state u16 ms, 10 move u8 (0 none, else MOVES index + 1),
 //     11 hp u8 (of 255), 12 speed u8 (1/8 m/s), 13 guardT u8 (1/100 s),
-//     14 flags u8 (1 sprint, 2 away)
+//     14 flags u8 (1 sprint, 2 away, bits 2 to 5 the combo tier),
+//     15 score u32 (the whole score, as that player's page sent it)
 //   enemy 19 bytes: 0 id u16, 2 x i16, 4 z i16, 6 y u8 (1/8 m), 7 yaw u16,
 //     9 state u8, 10 time in state u16 ms, 12 atk u8 (0 none, else index in
 //     Object.keys(def.atks) + 1), 13 an u8, 14 hp u16 (1/8), 16 posture u8
 //     (of 255 of def.posture), 17 flags u8 (1 aware, 4 dead, 8 and 16 pin,
 //     the pid executing it, 32 and 64 the phase less one), 18 dur u8 (1/32 s)
 const COOP_SNAP_HEAD = 10,
-  COOP_SNAP_PL = 15,
+  COOP_SNAP_PL = 19,
   COOP_SNAP_EN = 19;
 function coopSnapEncode(t, ack, players, enemies) {
   const b = new ArrayBuffer(
@@ -203,7 +208,8 @@ function coopSnapEncode(t, ack, players, enemies) {
     v.setUint8(o + 11, coopU8((p.hp / p.maxHp) * 255));
     v.setUint8(o + 12, coopU8(p.speed * 8));
     v.setUint8(o + 13, coopU8(p.guardT * 100));
-    v.setUint8(o + 14, (p.sprint ? 1 : 0) | (p.away ? 2 : 0));
+    v.setUint8(o + 14, (p.sprint ? 1 : 0) | (p.away ? 2 : 0) | (coopTier(p) << 2));
+    v.setUint32(o + 15, coopScore(p));
     o += COOP_SNAP_PL;
   }
   for (const e of enemies) {
@@ -259,6 +265,8 @@ function coopSnapDecode(buf) {
       guardT: v.getUint8(o + 13) / 100,
       sprint: !!(f & 1),
       away: !!(f & 2),
+      tier: (f >> 2) & 15,
+      score: v.getUint32(o + 15),
     });
     o += COOP_SNAP_PL;
   }
@@ -287,13 +295,15 @@ function coopSnapDecode(buf) {
   return out;
 }
 
-// Client state, client to host, 30 a second. 19 bytes:
+// Client state, client to host, 30 a second. 23 bytes:
 //   0 type (2), 1 x i16, 3 z i16, 5 yaw u16, 7 vx i16 (1/64 m/s),
 //   9 vz i16 (1/64 m/s), 11 state u8, 12 time in state u16 ms,
 //   14 move u8 (0 none, else MOVES index + 1), 15 hp u8 (of 255),
-//   16 speed u8 (1/8 m/s), 17 guardT u8 (1/100 s), 18 flags u8 (1 sprint)
+//   16 speed u8 (1/8 m/s), 17 guardT u8 (1/100 s), 18 flags u8 (1 sprint,
+//   bits 1 to 4 the combo tier), 19 score u32 (the whole score, so a frame
+//   lost loses nothing)
 function coopStateEncode(p) {
-  const b = new ArrayBuffer(19),
+  const b = new ArrayBuffer(23),
     v = new DataView(b);
   v.setUint8(0, COOP.STATE);
   v.setInt16(1, coopQ(p.x));
@@ -307,7 +317,8 @@ function coopStateEncode(p) {
   v.setUint8(15, coopU8((p.hp / p.maxHp) * 255));
   v.setUint8(16, coopU8(p.speed * 8));
   v.setUint8(17, coopU8(p.guardT * 100));
-  v.setUint8(18, p.sprint ? 1 : 0);
+  v.setUint8(18, (p.sprint ? 1 : 0) | (coopTier(p) << 1));
+  v.setUint32(19, coopScore(p));
   return b;
 }
 function coopStateDecode(buf) {
@@ -326,6 +337,8 @@ function coopStateDecode(buf) {
     speed: v.getUint8(16) / 8,
     guardT: v.getUint8(17) / 100,
     sprint: !!(v.getUint8(18) & 1),
+    tier: (v.getUint8(18) >> 1) & 15,
+    score: v.getUint32(19),
   };
 }
 

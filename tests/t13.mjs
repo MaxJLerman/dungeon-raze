@@ -103,6 +103,30 @@ export default [
       out[W + "x" + H + (ins.l ? "n" : "")] = has && inside && arm && layoutProblems(L).length === 0;
     }
     return { pass: all(out), ...out };`),
+  step("the score box", `
+    // a row 22 px high under the vitals, the stick area starting below it;
+    // where the boss box is under the vitals, the row beside them instead
+    const over = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+    const mv = (L) => ({ x: L.move.x0, y: L.move.y0, w: L.move.x1 - L.move.x0, h: L.move.y1 - L.move.y0 });
+    const clearOf = (L) => ["vitals", "map", "pause", "boss", "prompt"].every((k) => !over(L.score, L[k])) && !over(L.score, mv(L));
+    const L = touchLayout(905, 412, Z, { size: 1, notch: true }), s = L.score || {}, v = L.vitals;
+    const under = { has: !!L.score, x: near(s.x, v.x, 0.01), y: near(s.y, v.y + v.h + L.g, 0.01), w: near(s.w, v.w, 0.01), h: s.h === 22,
+      moveBelow: near(L.move.y0, s.y + s.h + L.g, 0.01), clear: !!L.score && clearOf(L), boss: L.boss.y === v.y };
+    const S = touchLayout(498, 280, { l: 24, r: 24, t: 0, b: 0 }, { size: 1, notch: true }), t = S.score || {}, u = S.vitals;
+    const side = { has: !!S.score, bossUnder: S.boss.y > u.y, x: near(t.x, u.x + u.w + S.g, 0.01), y: near(t.y, u.y, 0.01),
+      w: near(t.w, S.pause.x - S.g - t.x, 0.01), h: t.h === 22, move: near(S.move.y0, S.boss.y + S.boss.h + S.g, 0.01),
+      clear: !!S.score && clearOf(S), clean: layoutProblems(S).length === 0 && S.scale === 1 };
+    const c = { ...Object.fromEntries(Object.entries(under).map(([k, x]) => ["u_" + k, x])), ...Object.fromEntries(Object.entries(side).map(([k, x]) => ["s_" + k, x])) };
+    return { pass: all(c), ...c, score: L.score, side: S.score };`),
+  step("problems catches the score box", `
+    const base = touchLayout(852, 393, Z, { size: 1, notch: true });
+    const copy = () => JSON.parse(JSON.stringify(base));
+    const a = copy(); a.score.y = a.move.y0 + 10;
+    const b = copy(); { const k = by(b, "light"); b.score = { x: k.x - 20, y: k.y - 20, w: 80, h: 22 }; }
+    const c = copy(); c.score = { ...c.pause };
+    const r = { move: layoutProblems(a).some((x) => /score over move/.test(x)), btn: layoutProblems(b).some((x) => /over score/.test(x)),
+      pause: layoutProblems(c).some((x) => /score/.test(x)) };
+    return { pass: all(r), ...r };`),
   step("sweep", `
     const cases = [];
     const phoneIns = (s) => [Z, { l: 24, r: 24, t: 0, b: 0 }, ...(s >= 320 ? [{ l: 47, r: 47, t: 0, b: 21 }] : [])];
@@ -112,14 +136,20 @@ export default [
     for (let s = 500; s <= 1100; s += 10)
       for (const q of [1.2, 4 / 3, 1.43, 1.5, 1.6])
         for (const ins of [Z, { l: 0, r: 0, t: 0, b: 20 }]) cases.push([Math.round(s * q), s, ins]);
-    let n = 0, fails = [], minFlat = 1e9, minGap = 1e9, minMap = 1e9, minScale12 = 9;
+    let n = 0, fails = [], minFlat = 1e9, minGap = 1e9, minMap = 1e9, minScale12 = 9, side = 0, minSide = 1e9;
+    // the score box under the vitals, or beside them where the boss box is under them
+    const scoreAt = (L) => { const s = L.score, v = L.vitals;
+      if (!s || s.h !== 22) return false;
+      if (L.boss.y > v.y) { side++; minSide = Math.min(minSide, s.w); return near(s.x, v.x + v.w + L.g, 0.01) && near(s.y, v.y, 0.01); }
+      return near(s.x, v.x, 0.01) && near(s.y, v.y + v.h + L.g, 0.01) && near(s.w, v.w, 0.01) && L.move.y0 >= s.y + s.h + L.g - 0.01; };
     const reach = (b, th) => { let m = 0; for (let k = 0; k < 6; k++) m = Math.max(m, Math.cos(th - k * Math.PI / 3)); return b.d / 2 * m; };
     for (const [W, H, ins] of cases) for (const size of [0.8, 1, 1.2]) for (const notch of [true, false]) {
       n++;
       const L = touchLayout(W, H, ins, { size, notch });
       const p = layoutProblems(L);
-      const bad = p.length > 0 || (size === 1 && L.scale !== 1);
-      if (bad && fails.length < 10) fails.push({ W, H, ins, size, notch, scale: L.scale, p: p.slice(0, 3) });
+      const placed = scoreAt(L);
+      const bad = p.length > 0 || (size === 1 && L.scale !== 1) || !placed;
+      if (bad && fails.length < 10) fails.push({ W, H, ins, size, notch, scale: L.scale, placed, p: p.slice(0, 3) });
       for (const b of L.btns) minFlat = Math.min(minFlat, b.d * 0.866);
       for (let i = 0; i < L.btns.length; i++) for (let j = i + 1; j < L.btns.length; j++) {
         const a = L.btns[i], b = L.btns[j], th = Math.atan2(b.y - a.y, b.x - a.x);
@@ -128,5 +158,5 @@ export default [
       minMap = Math.min(minMap, L.map.w);
       if (size === 1.2) minScale12 = Math.min(minScale12, L.scale);
     }
-    return { pass: fails.length === 0, cases: n, fails, minFlat, minGap, minMap, minScale12 };`),
+    return { pass: fails.length === 0, cases: n, fails, minFlat, minGap, minMap, minScale12, side, minSide };`),
 ];

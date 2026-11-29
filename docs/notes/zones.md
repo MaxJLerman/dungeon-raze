@@ -72,7 +72,9 @@
   (`coop.md`), `G.dark`, the dark of its last phase (back to `{ v: 0, to:
   0 }`, the lights full), and `G.edef`, the scaled enemy definitions of
   a co-op dungeon for two (`coop.md`), so every world starts with `EDEF`'s
-  own; a co-op build sets it again after.
+  own; a co-op build sets it again after. It begins by keeping the run
+  being left in `G.lastRun` and starting a fresh score and combo,
+  `G.run` and `G.atkN` (`score.md`).
 - `respawn()` puts the player at the checkpoint, clears the rock,
   `G.waves` and `G.chunks` (the same cave again), and with `G.seal` standing then lays
   the seal's ring again (`sealNow()`) and puts the player at its door spot

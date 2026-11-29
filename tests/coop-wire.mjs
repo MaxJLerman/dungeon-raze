@@ -32,7 +32,9 @@ check("the real enemy has attacks to index", () => {
 check("a snapshot survives the round trip", () => {
   const keys = Object.keys(base.def.atks);
   const k = keys.length - 1;
-  const p1 = player();
+  // the score and the tier at their largest beside sprint and away; a player
+  // without them (p2) carries 0 and 0
+  const p1 = player({ score: 4000000000, tier: 15 });
   const p2 = player({ pid: 1, x: 100.01, z: 0, yaw: 0, state: "free", t: 0, move: null,
     hp: 120, speed: 0, guardT: 0, sprint: false, away: false });
   const e1 = enemy();
@@ -59,6 +61,8 @@ check("a snapshot survives the round trip", () => {
     near(a.guardT, b.guardT, 0.005, "pguardT");
     assert.equal(a.sprint, b.sprint);
     assert.equal(a.away, b.away);
+    assert.equal(a.score, b.score || 0, "pscore");
+    assert.equal(a.tier, b.tier || 0, "ptier");
   }
   for (const [a, b] of [[d.en[0], e1], [d.en[1], e2]]) {
     assert.equal(a.id, b.id);
@@ -87,7 +91,7 @@ check("a snapshot survives the round trip", () => {
 });
 
 check("phases 1 to 4 survive the round trip beside aware, dead and pin", () => {
-  assert.equal(host.v, 4);
+  assert.equal(host.v, 5);
   for (const phase of [1, 2, 3, 4])
     for (const aware of [false, true])
       for (const dead of [false, true])
@@ -128,7 +132,7 @@ check("a snapshot of 31 enemies is at most 700 bytes", () => {
   assert.equal(W.snapDecode(buf).en.length, 31);
   const one = (np, ne) =>
     W.snapEncode(1, 1, Array(np).fill(player()), Array(ne).fill(enemy())).byteLength;
-  assert.ok(one(1, 0) - one(0, 0) <= 16, "player bytes " + (one(1, 0) - one(0, 0)));
+  assert.ok(one(1, 0) - one(0, 0) <= 20, "player bytes " + (one(1, 0) - one(0, 0)));
   assert.ok(one(0, 1) - one(0, 0) <= 20, "enemy bytes " + (one(0, 1) - one(0, 0)));
 });
 
@@ -154,7 +158,42 @@ check("state and event round trips", () => {
   near(d.speed, p.speed, 1 / 16, "speed");
   assert.equal(d.guardT, 0);
   assert.equal(d.sprint, true);
+  assert.equal(d.score, 0, "a state without a score carries 0");
+  assert.equal(d.tier, 0, "a state without a tier carries 0");
   assert.equal(W.stateDecode(W.stateEncode({ ...p, move: null, sprint: false })).move, null);
+});
+
+check("a state and a snapshot carry the whole score and the tier", () => {
+  const p = { x: 1, z: 2, yaw: 0, vx: 0, vz: 0, state: "free", t: 0, move: null, hp: 1, maxHp: 1,
+    speed: 0, guardT: 0, sprint: true };
+  const st = (o) => W.stateDecode(W.stateEncode({ ...p, ...o }));
+  const buf = W.stateEncode({ ...p, score: 4000000000, tier: 15 });
+  assert.equal(buf.byteLength, 23);
+  const d = W.stateDecode(buf);
+  assert.equal(d.score, 4000000000);
+  assert.equal(d.tier, 15);
+  assert.equal(d.sprint, true, "the tier leaves sprint alone");
+  assert.equal(st({ score: 777, tier: 2, sprint: false }).sprint, false);
+  assert.deepEqual([st({ score: 777, tier: 2 }).score, st({ score: 777, tier: 2 }).tier], [777, 2]);
+  // never NaN, and held inside a u32
+  for (const o of [{}, { score: undefined, tier: undefined }, { score: NaN, tier: NaN }, { score: -5, tier: -1 }]) {
+    const q = st(o);
+    assert.deepEqual([q.score, q.tier], [0, 0], JSON.stringify(o));
+  }
+  assert.equal(st({ score: 2 ** 40 }).score, 4294967295);
+  // a snapshot's player: 19 bytes, the same rules
+  const sp = (o) => W.snapDecode(W.snapEncode(0, 0, [player(o)], [])).players[0];
+  assert.equal(W.snapEncode(0, 0, [player()], []).byteLength - W.snapEncode(0, 0, [], []).byteLength, 19);
+  assert.deepEqual([sp({ score: 4000000000, tier: 15 }).score, sp({ score: 4000000000, tier: 15 }).tier], [4000000000, 15]);
+  const both = sp({ score: 1, tier: 15, sprint: true, away: true });
+  assert.ok(both.sprint && both.away, "the tier leaves sprint and away alone");
+  const none = sp({ tier: 15, sprint: false, away: false });
+  assert.ok(!none.sprint && !none.away);
+  for (const o of [{}, { score: NaN, tier: NaN }, { score: -5, tier: -1 }]) {
+    const q = sp(o);
+    assert.deepEqual([q.score, q.tier], [0, 0], JSON.stringify(o));
+  }
+  assert.equal(sp({ score: 2 ** 40 }).score, 4294967295);
 });
 
 check("a world event with a full description survives the round trip", () => {

@@ -44,6 +44,7 @@ const TOUCH = {
     ["vitals", "vitals"],
     ["map", "map"],
     ["boss", "boss"],
+    ["score", "score"],
   ];
   let host = null,
     svg = null,
@@ -199,7 +200,7 @@ const TOUCH = {
       }
     }
   }
-  // inline left/top/width/height for the three HUD parts, or none
+  // inline left/top/width/height for the HUD parts, or none
   function place(on) {
     const L = TOUCH.layout;
     // the prompt sits in its box; the plaque card takes its size, and the HUD
@@ -224,6 +225,9 @@ const TOUCH = {
         e.style.left = e.style.top = e.style.width = e.style.height = "";
       }
     }
+    // the score row beside the vitals, where the boss bar is under them, has
+    // no room for the hit count
+    $("score").classList.toggle("side", !!(on && L && L.score.y < L.vitals.y + L.vitals.h));
   }
   // a touch device held upright shows only a request to turn it; playing stops
   function checkPortrait() {

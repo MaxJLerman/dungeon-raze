@@ -1,0 +1,293 @@
+# Score and combo (`06a_score.js`)
+
+The design is stage 1 of
+`docs/superpowers/specs/2026-11-28-score-combo-library-design.md`. This file
+holds the rules as built, the desktop HUD and co-op; the phone layout is in
+`touch.md`.
+
+## The state
+
+- `G.run` is always a `runFresh()`: `{ score, hits, tier, meter, best, long,
+  broke, paid, bonus, atk, fx, fxN, mate }`. `hits` is the combo's hit
+  count, `tier` its multiplier as a power of two (×1 at 0), `meter` 0 to 1.
+  `best` is the highest tier and `long` the longest combo, both raised by
+  `scoreHit` as the tier and the count rise, so a break before the next step
+  cannot lose them, and never lowered. `broke` counts the combos lost. `paid`
+  maps a spawn slot to the health paid for it, `bonus` the slots whose kill
+  bonus is paid. `atk` holds the keys of the last `SCORE_KEYS` (8) attacks
+  counted, oldest first. `fx` is the last thing the HUD
+  should play (`"up"`, `"down"`, `"break"`) and `fxN` is bumped with each,
+  so the HUD can tell a new one from the last. `mate` is the other
+  player's `{ cls, score, tier }`, in co-op (below), else `null`.
+- `resetRun` first sets `G.lastRun` to `{ score, best, mate }` of the run
+  being left when it scored anything or had a mate (`G.run.mate`, co-op),
+  else `null`, and then starts `G.run = runFresh()` and `G.atkN = 0`. So
+  `G.lastRun` holds the world just left: a cave left for the hall leaves its
+  score there, and the hall left for a cave leaves `null`, since the hall
+  scores nothing; in co-op it leaves a score of 0 with the mate, which
+  nothing reads (the line on the way out is said only from the exit gate).
+  A co-op player who scored nothing still gets the way-out line with the
+  ally's score. Nothing else clears it.
+- `scoreUpdate` copies `G.run.score` and `G.run.tier` to `G.player.score`
+  and `G.player.tier`, for co-op's player record.
+- `e.slot` is an enemy's index in `G.world.spawns`, set by `spawnEnemies`.
+  The same cave after a death rebuilds the same enemies with the same
+  slots, which is how an enemy pays once per run. An enemy made any other
+  way (the brood mother's rats, `born`; Old Sluicejaw's fall bloaters,
+  `fromFall`) has no slot.
+- `e.payK` is the tier the player's last hit on `e` was paid at, for its
+  kill bonus (below): every hit `scoreHit` takes from the player on an enemy
+  that can pay sets it, one on a paid-out enemy or a boss included; a `foe`
+  or `dot` hit does not. `e.foeT` is the step (`G.t`) of the last `foe` or
+  `dot` hit on it, whose kill pays no bonus.
+
+## The rules
+
+- **Points.** `scoreHit(e, taken, o)` pays `taken`, the health the hit
+  removed, up to what the enemy has left to pay (`e.def.hp` less
+  `paid[slot]`), at `round(amount * SCORE.pts * 2 ** tier)`, the tier in
+  force before the hit counts. The health removed already carries every
+  multiplier `hitEnemy` applies (ambush, backstab, berserk, the
+  Riftwalker's bonus), and an overkill pays only what was left.
+- **Kill bonus.** `scoreKill(e)` pays `round(e.def.hp * (boss ? SCORE.boss :
+  SCORE.kill) * SCORE.pts * 2 ** k)` once per slot. `k` is `e.payK` whenever
+  the enemy has one, else the tier now (an enemy the player never hit). So
+  a killing blow that reaches a tier pays its bonus at the tier before, as
+  its damage is, and a kill that comes later (a co-op kill event, a fall)
+  pays at the tier its last hit was paid at, whatever has become of the
+  combo since.
+- **Combo hits.** A hit counts one combo hit when the enemy can still pay
+  (its `paid` below its full health before this hit) or is a boss, and its
+  attack's key is not in `G.run.atk`; the key is then added, and the oldest
+  dropped past 8. So hits in the order A, B, A (a volley, a swing, then a
+  late pellet of the volley) count two. The key is `"a" + o.atk` when the
+  hit carries `o.atk`, else `"t" + G.t`: hits with no attack number count
+  once per step. Then the meter fills (`meter = 1`), counted or not.
+- **No pay, no count:** the dummy, damage over time (`o.dot`) and a hit
+  by anything but the player (`o.foe`) change nothing at all, and nor does
+  a kill either makes. Every `hitEnemy` call made by something other than
+  the player passes `foe: true`; today that is only the eel's shock on the
+  other enemies in its pool (`06b`). A kill by a `foe` or `dot` hit pays no
+  kill bonus, whoever did the earlier damage: `scoreHit` notes the step in
+  `e.foeT` and `scoreKill` pays nothing in that step. The bonus is not
+  marked paid, but the enemy is dead, so it cannot be paid later in the
+  run. An enemy with no slot, or `born` or `fromFall`, pays
+  nothing and counts nothing but still fills the meter, so it keeps a
+  combo alive and never grows it. A paid-out enemy (killed, and back after
+  a death) counts nothing too, except a boss.
+- **Tiers.** With `N = chainLen(cls)` (the number of moves in the class's
+  light chain: the Assassin's 4, every other class 3), tier `k` needs
+  `tierNeed(N, k) = N * (2 ** k - 1)` hits. Reaching one sets `fx = "up"`,
+  says `COMBO ×2` (class `good`), `COMBO ×4` (`crit`) or `COMBO ×8` and up
+  (`hot`, `#ff7a3c` in the template) and plays `SFX.tierUp(tier)`.
+- **The meter.** `scoreUpdate(dt)` drains it by `dt / SCORE.drain` while
+  the combo has a hit and `scoreFighting()` holds: a living enemy that is
+  aware, not the dummy, within `SCORE.near` of the player and not hidden,
+  safe, aloft or falling. Empty at tier `k > 0`, it drops to tier `k - 1`
+  with `hits = tierNeed(N, k - 1)` and a full meter (`fx = "down"`); at
+  tier 0 the combo's hits go to 0.
+- **Breaking.** `scoreBreak()` puts hits, tier and meter to 0 and empties
+  `atk`; with a hit or a tier in the combo it also counts `broke`, sets
+  `fx = "break"`, says `COMBO BROKEN` (`bad`) and plays `SFX.comboBreak()`.
+  The score stays.
+
+## The hooks, and why each is where it is
+
+- `hitEnemy`: `hp0 = e.hp` before the co-op line. A client's proposed hit
+  (`NET.onHit` true) calls `scoreHit` with what it guesses it took, since
+  the page shows the hit at once. Otherwise `scoreHit` comes after the
+  health floor (so a floored boss pays nothing but still counts) and
+  before `kill` (so the kill bonus can read the hit's tier). Every hit
+  `hitEnemy` refuses (hidden, safe, falling, a hook's block) returns
+  before it and so counts nothing.
+- `kill`: `scoreKill` after the dummy's return, solo only (`!NET`); in
+  co-op the host's kill event says whose the bonus is (below).
+- The regular execution in `playerUpdate` sets `e.hp = 0` and calls `kill`
+  without `hitEnemy`, so it calls `scoreHit` itself first with the health
+  it removes. The boss's execution goes through `hitEnemy`.
+- `hurtPlayer` calls `scoreHurt(amount, blocked)` wherever it takes health:
+  the block's chip (blocked, keeps the combo) and the hit past every guard
+  (breaks it). Parry, perfect dodge, invulnerability and god mode take no
+  health and return before. A chip that kills breaks the combo through
+  `playerDie`, which calls `scoreBreak`. A hold's ticks are unblocked
+  `dot` hits, so they break it.
+- `setClass` breaks the combo when there is a player and the class
+  changes, because the tier lengths change with the class. Picking the
+  class already in play changes nothing.
+- `update` calls `scoreUpdate(dt)` after the player and the enemies have
+  stepped and before the shots and blasts, so the meter sees this step's
+  awareness. It does not raise `best` or `long` (`scoreHit` does), since a
+  hit there can reach a tier and the player's hurt break it before it runs.
+- **Attack numbers.** `G.atkN` counts the player's attacks. `startMove`
+  sets `p.atk = ++G.atkN`, and the melee hit passes `atk: p.atk`, so one
+  swing through three enemies is one hit. `useTool` and `useSpecial` take a
+  number once past their early returns, and `fire` stamps every shot with
+  `atk: G.atkN`, so a volley, a shotgun's pellets or a piercing arrow over
+  several steps is one hit; `projUpdate`'s plain hit passes `atk: pr.atk`.
+  No other caller passes `atk`: a blast, a mine, a cave-in or a Drop counts
+  once per step.
+
+## The HUD (`08_hud.js`, `index.tpl.html`)
+
+- **Where.** `#score` is a child of `#hud`, a sibling of `#vitals` and not
+  inside it, at `left: 22px; top: 108px`: its left edge is the vitals', and
+  it starts 22 px under their bottom and 11 px under the co-op partner's bar
+  (`#mateBar`, which hangs 6 px under the vitals). It is hidden in the hall
+  (`G.zone === "hub"`). Under touch it fills the layout's score box and is
+  one compact row (`touch.md`).
+- **What it holds.** `.l` "SCORE" (13 px, weight 600, `--dim`), `#scoreV`
+  (30 px, tabular numerals), `#ally` (hidden; `ALLY <b id="allyV">`
+  `<i id="allyM">`, filled by `coopHud` in co-op, below; the word, `#allyV` and
+  `#allyM` each sit in a wrapper that lets them give way under touch,
+  `touch.md`) and
+  `#combo`: a `.streak`, a row `.cr` of `#comboX` (the multiplier, `--display` at 44 px) beside
+  `.ht` (`#comboN` at 20 px, then the word `HITS`) over `#comboNext` (`NEXT
+  ×8 AT 28`, 12 px, `--dim`), and a `.bar` 150 px by 6 px with `#comboF`.
+  The block shrinks to its content, so a long number widens it; at 1280 px
+  a score of 12,345,678 at ×128 ends at about 250 px with the fallback font.
+- **Classes on `#combo`.** `show` while `G.run.hits > 0` (opacity, a 0.2 s
+  fade); one of `t0` to `t3` for the tier's colour (bone, `--vein`,
+  `--ember`, `#ff7a3c` from ×8 up), which the multiplier, the streak and the
+  meter's fill take through `currentColor`; and for one animation each
+  `up`, `down` or `brk`.
+- **`HUD.update` calls `scoreHud(dt)`**, which writes the DOM only when a
+  cached key changes, as the rest of the HUD does. The score counts up:
+  a gain eases from what is shown to the new value over `SCORE_UP` (0.4 s);
+  a drop (a new run) shows at once. `numText(n)`, declared at the top of
+  `08_hud.js`, puts in the thousands separators; the win screen uses it
+  too.
+- **Animations.** `scoreHud` keeps the last `G.run.fxN` it saw; when it
+  moves it plays `G.run.fx` once (`"break"` is the class `brk`): it takes
+  off any of the three still on, forces a reflow so the same one restarts,
+  adds the class and takes it off after `FX_T` (`up` 0.55 s, `down` 0.4 s,
+  `brk` 0.7 s) of `dt`, not on `animationend`, so a test can step it. Several
+  fx between two frames play the last one. A new fx cuts the one playing.
+  - `up`: the multiplier scales from 2.2 to 1 with a glow over 0.55 s and a
+    2 px streak crosses the block over 0.5 s.
+  - `down`: the multiplier slides in from 10 px above over 0.4 s.
+  - `brk`: the block turns `--blood`, shakes, drops 40 px and fades over
+    0.7 s (`forwards`). Until it ends `scoreHud` writes nothing to the
+    combo, so it falls showing the combo that was lost; then the new state
+    (no hits) takes `show` off with `#combo`'s transition off for that
+    change, so the block is hidden at once, not faded. Under touch the break
+    moves `.cr` and the meter, not `#combo` (`touch.md`); they are back to
+    opaque as it ends, and a 0.2 s fade of `#combo` would show them as
+    `×1 0 HITS`.
+- **Reduced motion** (`RM`): no `up`, `down` or `brk` is ever added, one
+  playing is taken off, and the score jumps to its value. Numbers and
+  colours still change; the `show` fade stays.
+- **The win screen.** `show("win")` ends `#winStats` with `Score
+  12,345,678   Best ×128`: `G.run.score` and `2 ** G.run.best` of the run
+  just won.
+
+## `SCORE`
+
+| Field | Value | Means |
+| --- | --- | --- |
+| `pts` | 10 | points per point of health a hit takes |
+| `kill` | 0.5 | a kill's bonus, as a share of the enemy's full health |
+| `boss` | 1 | a boss's kill bonus, the same share |
+| `drain` | 5 | seconds a full meter lasts in a fight |
+| `near` | 30 | metres within which an aware enemy keeps the meter draining |
+
+## Co-op
+
+The wire and the page's side are in `coop.md` ("Both scores").
+
+- Every function in `06a` that changes `G.run` returns at once on the host
+  (`NET && NET.host`), and `scoreFighting` is false there: the host scores
+  nothing. Each page scores its own player; a friend who joins a run under
+  way starts at zero.
+- A hit is paid when the page shows it (the guess). A puppet's `slot` is
+  the host's id, the spawn index.
+- A kill's bonus is paid to the player the host's `kill` event names:
+  `coopApply` calls `scoreKill` when the pid is this page's, a death
+  guessed here included. The event comes some steps after the hit, and the
+  bonus is paid at `e.payK`, the tier this page's last hit on the enemy was
+  paid at, so the killing blow's tier, however the combo has gone since
+  (t28 breaks it before the event arrives).
+- An execution's finish that `coopTakeBack` takes back gives its points
+  back too, and the enemy's `G.run.paid` entry is put back to what it was
+  before the finish (`CC.exPre.paidHp`), so a later hit on it pays again.
+  The combo hit it counted stays.
+- `scoreUpdate` copies `G.run.score` and `G.run.tier` onto `G.player`
+  (the state frame carries them, the whole score every frame), and keeps
+  `G.run.mate = { cls, score, tier }` from `NET.mates[0]` while there is
+  one; when the other player leaves it stays as it was. `G.lastRun.mate`
+  is that, for the line said on the way out (`You 48,260 · Ally 18,240`),
+  which a player who scored nothing gets too (`You 0 · Ally 18,240`).
+- The ally line (`#ally`) shows in a cave while there is a mate:
+  `#allyV` its score with separators, `#allyM` its multiplier.
+
+## Tests
+
+- `node build.mjs && SCRIPT=$PWD/tests/t33.mjs node test.mjs smoke`, and t6
+  after any change here. t33 drives `DF.hitEnemy`, `DF.hurtPlayer` and
+  `DF.sim` on cave 99: the chain lengths, the tiers for four and three, what
+  a hit and a kill pay and at which tier, one attack through several
+  enemies and one shot over several steps, the meter's drain and where it
+  holds (unaware, far, hidden, safe, aloft, falling), what breaks a combo
+  and what keeps it, `best` and `long` kept through a break in the same
+  step, a death, the dummy, `born`, `fromFall` and `dot` (its kill too), an
+  eel's shock on another enemy and its kill, a floored boss, A, B, A, a
+  late kill paid at its last hit's tier, a class change (the same class
+  kept) and a new world (with a mate at a score of 0).
+- Its real-attack steps press keys (`DF.taps`) and run `DF.sim`, with the
+  enemies placed by hand along the most open way from the player (`lane`,
+  `put`, `hold`): a light swing that reaches a second enemy a step later
+  is one hit and pays both, the next swing a second; the Ranger's drawn
+  shot through two enemies over several steps is one hit and its volley
+  another; the Fighter's Rend through two after a swing is one more; a
+  solo execution pays the health left and the kill bonus and counts one.
+  Each fails with any one of `startMove`'s number, `fire`'s stamp,
+  `useSpecial`'s and `useTool`'s numbers, the melee and shot hits' `atk`
+  or the execution's `scoreHit` taken out.
+- Co-op's scores are checked by `tests/coop-wire.mjs`, `tests/coop-host.mjs`
+  (the host's own run untouched by a hit and a kill a page proposed, and
+  each proxy's score only what its page sent), t27 (a lost pin's points and
+  paid health taken back) and t28 (both scores on both pages, who a kill
+  pays and at its blow's tier after a break, the line on the way out, with
+  a score of 0 too); `coop.md` says how to run them.
+- Its HUD steps call `DF.HUD.update(1 / 60)` themselves (`frames(n)`) and
+  read the DOM; no real frame runs inside a step but in the break's end. They check the block's
+  place under the bars and the partner's bar and its absence in the hall,
+  the combo's text and tier class, the meter's width, the count-up, each
+  animation playing once and coming off within a second, reduced motion,
+  a score of 12,345,678 at ×128 fitting left of 360 px, nothing of the
+  combo showing in the frames just after a break ends (that step draws real
+  frames between the HUD's steps, so styles and the fade run as in play),
+  and the win line.
+  Under touch (`node tests/touch-all.mjs tests/t33.mjs smoke`) the place,
+  meter and fit steps check the layout's score box instead, and two more
+  steps run: the ally in the row and the row beside the vitals (`touch.md`).
+- **Shots to look at:** `shots/t33-tierup.png` (0.1 s into a tier up to ×4:
+  the multiplier large and glowing, the streak across it),
+  `shots/t33-break.png` (0.25 s into a break: the block red and shaken),
+  `shots/t33-combo.png` (×8 at rest, orange, the meter at 60 %, `COMBO ×8`
+  in the message area). A shot step pauses the block's animations at that
+  time and holds `HUD.update` (`DF.HUD.held`) until the next step puts it
+  back. The tests block Google Fonts, so the shots show the fallback fonts,
+  not Marcellus SC and Barlow Condensed.
+
+## Known problems
+
+- In co-op puppets carry no `born`, `fromFall`, `safe` or `aloft`, so on a
+  page the rules that read them cannot apply fully (no pay for brood rats
+  and fall bloaters; the meter not draining while nothing can be hit).
+  Cave E, the only co-op cave, has no `born` or `fromFall` enemies. When
+  gate D opens for two, the wire must carry those flags (`coop.md`).
+- At 0.1 s into a tier up the enlarged multiplier reaches the hit count
+  beside it for a moment.
+- Every number in `SCORE` is a guess, and so are the tier lengths.
+- Shooting from where enemies cannot reach still feeds a combo: the meter
+  drains only while an aware enemy is near, but nothing asks whether it can
+  reach the player.
+- Two attacks with no number (a blast and a mine, say) that land in the
+  same step count as one hit.
+- An attack with no number whose hits land over several steps (a Drop on
+  several enemies) counts once per step, so one such attack can count more
+  than once.
+- In co-op the meter drains while an enemy is aware of either player: a
+  puppet's `aware` is the host's flag, set for whichever player it hunts.
+- `G.run.mate` keeps a departed partner's last score, so the line on the
+  way out still names them.
