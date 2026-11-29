@@ -199,15 +199,17 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   === 2)`, the placeholder re-pointed, `number()`, and
   `S.epoch` raised by one (the first world is epoch 1). Every proxy is
   taken along: moved to where the world put its player (the cave's start,
-  or 3.5 m in front of the portal to `from`, a gate id, in the hall), pid 2's `COOP.BESIDE`
+  or 3.5 m in front of the arch of `from`, a gate id, in its rank's room), pid 2's `COOP.BESIDE`
   (1.2 m) to the right of that point (`coopSpot`, below), full health, state
   `"free"`, its `seen` cleared, `heard` `-Infinity`, `ack` 0 and `here`
   false; then each is sent `world`. `S.n` is the players the world was
   built for: 2 for a dungeon for two (below), else 1. The co-op hall's open
   gates are those built for two (`two`) in an open rank, and the save is
-  not read there (`hubPortals(true)`, `rankOpen` and `archOpen` with
-  `coop`, `zones.md`): E's frame to the cave open, every other sealed,
-  the sewer included, whatever a page's save has cleared. So the host,
+  not read there (`hubArches(true)` and `hubMouths(true)`, `rankOpen` and
+  `archOpen` with `coop`, `zones.md`): E's mouth and the cave's arch open,
+  every other arch and mouth sealed, the sewer's arch included, whatever a
+  page's save has cleared. The two halls differ only there: the solo hall
+  with nothing cleared has the sewer's arch open too. So the host,
   which has no save, and both pages build one mesh. **Each page shows its own
   books** on the library's shelves (`zones.md`, **The books**): they come
   from that page's store and are only in what `enterHub` uploads, never

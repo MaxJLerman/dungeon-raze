@@ -26,9 +26,11 @@
   `fieldFns`, so the hall has it too. `world.path` is something else: the
   list of chamber ids from the start to the boss.
 - The ceiling height at a point is `world.ceilAt(x, z)`. It is not one
-  number per world: the hall's is 7 over the hall, 4 over the library's
-  corridor and 4.6 over its room (`zones.md`), a step at each door, and the
-  drawn ceilings match it. The camera (`camUpdate`) stops short of it, and
+  number per world, nor a function of z alone: the hall's is 7 over the
+  hall, 4 over the library's corridor and 4.6 over its room, 4 over the
+  rank rooms' corridors and 5 over the rooms themselves, two of which
+  stand beside the hall (`zones.md`), a step at each door and mouth, and
+  the drawn ceilings match it. The camera (`camUpdate`) stops short of it, and
   the HUD hides a label whose line from the eye passes above it. Readers
   take it at the point they ask about and assume nothing about its shape.
 - **Rock.** `world.addRock(ax, az, bx, bz, r)` writes a capsule of rock into

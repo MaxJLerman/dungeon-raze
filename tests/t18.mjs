@@ -58,7 +58,7 @@ export default [
   const c = { three: P.length === 3, ids: P.map((q) => q.id).join() === "enforcer,sapper,riftwalker",
     wall: P.every((q) => q.x > 14 && Math.abs(q.yaw + Math.PI / 2) < 1e-6),
     reach: P.every((q) => w.fieldAt(DF.plaqueFront(q, 1.6).x, DF.plaqueFront(q, 1.6).z) >= 0.8),
-    clear: P.every((q) => w.portals.every((g) => Math.hypot(g.x - q.x, g.z - q.z) > 4)),
+    clear: P.every((q) => w.portals.concat(w.mouths).every((g) => Math.hypot(g.x - q.x, g.z - q.z) > 4)) && w.portals.length === 24 && w.mouths.length === 6,
     cave: (DF.newRun(7), Array.isArray(G.world.plaques) && G.world.plaques.length === 0) };
   DF.enterHub(); return { pass: Object.values(c).every(Boolean), c };`),
   step("inspect prompt", `

@@ -96,8 +96,8 @@ export default [
   step("a random big cave without a seed, and the small cave after a return to base", `
   DF.devBigCave(); const a = G.seed, bigA = G.world.big; DF.devBigCave(); const b = G.seed;
   DF.enterHub(G.gid); G.state = "play";
-  const p = G.player, q = G.world.portals[0];
-  p.x = q.x; p.z = q.z - 3; p.yaw = 0; DF.cam.yaw = 0; DF.keys[DF.BIND.fwd] = true;
+  const p = G.player, q = G.world.portals[0], f = DF.portalFront(q, 3);
+  p.x = f.x; p.z = f.z; p.yaw = DF.cam.yaw = q.yaw + Math.PI; DF.keys[DF.BIND.fwd] = true;
   DF.sim(4, () => (G.ask && DF.gateAnswer(true), G.zone === "hub" || !!G.trans)); DF.keys[DF.BIND.fwd] = false;
   const small = G.zone === "cave" && G.gid === "cave" && !G.trans && !G.world.big && G.world.nodes.length < 36;
   return { pass: bigA === true && a !== b && small, a, b, bigA, zone: G.zone, big: G.world.big, n: G.world.nodes.length };`),

@@ -1343,13 +1343,13 @@ export default [
       g.live = true;
       DF.clearGate("cave", DF.OPT.cls);
       c8.solo({ hub: true });
-      const rankD = () => G.world.portals.find((q) => q.rank === "D");
-      const coop = c8.portal("cave").open === true && rankD().open === false;
+      const rankD = () => G.world.portals.find((q) => q.gate === "grove");
+      const coop = c8.portal("cave").open === true && rankD().open === false && G.world.mouths[1].open === false;
       DF.show("pause");
       document.getElementById("btnExit").click();
       document.getElementById("btnSolo").click();
       document.getElementById("btnPlay").click();
-      const solo = G.state === "play" && DF.net() === null && G.zone === "hub" && rankD().gate === "grove" && rankD().open === true;
+      const solo = G.state === "play" && DF.net() === null && G.zone === "hub" && rankD().rank === "D" && rankD().open === true && G.world.mouths[1].open === true;
       g.live = false;
       DF.resetCleared();
       return { pass: coop && solo, coop, solo };

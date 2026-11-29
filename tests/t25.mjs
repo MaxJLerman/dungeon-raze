@@ -433,17 +433,15 @@ const markSteps = [
     done, hpIn, hp, early, n: n / 60, marks: e.marks, mode: e.mode };`),
 ];
 // ---- the whole of D ----
-// from the hall, through E's frame (standing in for the sewer's own arch, which it does not have yet: the
-// frame's entry is pointed at the sewer) into the sewer and onto the cavern's ring, where the
-// crocodile is hit to each mark as soon as it is up on land and then killed
+// from the hall, through the sewer's own arch in E's room into the sewer and onto the cavern's
+// ring, where the crocodile is hit to each mark as soon as it is up on land and then killed
 const runSteps = [
   step("a full sewer run ends at the crocodile", `
   DF.setClass("fighter"); DF.resetCleared(); DF.enterHub(); DF.show("play"); G.state = "play";
-  let p = G.player; const q = G.world.portals.find((r) => r.rank === "E"), keep = () => { p.hp = p.maxHp; p.stam = p.maxStam; };
+  let p = G.player; const q = G.world.portals.find((r) => r.gate === "sewer"), keep = () => { p.hp = p.maxHp; p.stam = p.maxStam; };
   const until = (f, sec) => DF.sim(sec, () => { if (f()) return false; keep(); });
-  q.gate = "sewer";
   try {
-    p.x = q.x; p.z = q.z - 3; p.yaw = cam.yaw = 0; DF.keys[DF.BIND.fwd] = true;
+    const f = DF.portalFront(q, 3); p.x = f.x; p.z = f.z; p.yaw = cam.yaw = q.yaw + Math.PI; DF.keys[DF.BIND.fwd] = true;
     DF.sim(4, () => (G.ask && DF.gateAnswer(true), G.zone === "hub" || !!G.trans)); DF.keys[DF.BIND.fwd] = false;
     p = G.player; const w = G.world, B = w.boss, e = G.enemies.find((o) => o.type === "croc");
     const into = { open: q.open, gate: G.gid === "sewer" && G.grade === "E", sewer: !!w.sewer, croc: !!e, done: !G.trans };

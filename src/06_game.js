@@ -2367,9 +2367,8 @@ function enterHub(fromGate = null, coop = false) {
     const f = portalFront(q, 3.5);
     p.x = f.x;
     p.z = f.z;
-    // look toward the middle of the hall, not straight ahead: the end frames
-    // line up with the pillar rows
-    p.yaw = Math.atan2(-f.x, -f.z);
+    // looking away from the arch, into its room
+    p.yaw = q.yaw;
   }
   G.checkpoint = null;
   spawnEnemies();

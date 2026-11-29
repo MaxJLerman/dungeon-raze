@@ -16,6 +16,20 @@ const look = `const look = (x, z, yaw, pitch = 0.15) => { const p = G.player; p.
   const shown = () => [...document.querySelectorAll("#plabels .pl")].filter((d) => d.style.display === "block").map((d) => d.textContent);
   const label = (t) => [...document.querySelectorAll("#plabels .pl")].find((d) => d.textContent === t && d.style.display === "block");`;
 const LETTERS = ["E", "D", "C", "B", "A", "S"];
+// The hall's floor plan, from DF.hubRooms(): legs(P, cut) is a corridor's
+// floor as boxes [x0, z0, x1, z1], one a leg, each running on past its bends
+// by half the width (h); with cut, the first leg starts that far from the
+// hall's wall, for the gap to the hall, which every corridor meets at its
+// mouth. gap(a, b) is how far apart two boxes are (negative when they
+// overlap). areas lists each rank's boxes (cut too), then the hall's and the
+// library's.
+const AREAS = `const h = 1.5;
+  const legs = (P, cut = 0) => P.slice(1).map((q, i) => { const a = P[i], dx = Math.sign(q[0] - a[0]), dz = Math.sign(q[1] - a[1]);
+    const ea = i > 0 ? h : -cut, eq = i < P.length - 2 ? h : 0, ax = a[0] - dx * ea, az = a[1] - dz * ea, qx = q[0] + dx * eq, qz = q[1] + dz * eq;
+    return [Math.min(ax, qx) - (dx ? 0 : h), Math.min(az, qz) - (dz ? 0 : h), Math.max(ax, qx) + (dx ? 0 : h), Math.max(az, qz) + (dz ? 0 : h)]; });
+  const gap = (a, b) => Math.max(a[0] - b[2], b[0] - a[2], a[1] - b[3], b[1] - a[3]);
+  const areas = DF.hubRooms().map((r) => ({ rank: r.rank, boxes: legs(r.path).concat([r.room]), cut: legs(r.path, 2).concat([r.room]) }));
+  areas.push({ rank: "hall", boxes: [[-15, -17, 15, 17]] }, { rank: "library", boxes: [[-2, -27, 2, -19], [-8, -39, 8, -27]] });`;
 // The books' helpers. rec(gate, cls, at) is a record as the store keeps one
 // (its rank is its gate's, none for a gate the game does not know),
 // T0 a believable time and CL the base classes. books(b) splits hubBooks'
@@ -105,7 +119,7 @@ export default [
   const len = (s) => Math.max(s.x1 - s.x0, s.z1 - s.z0), deep = (s) => Math.min(s.x1 - s.x0, s.z1 - s.z0);
   // a set faces the room's middle
   const faces = (s) => { const [x, z] = mid(s); return s.fx * (0 - x) + s.fz * (-33 - z) > 0 && Math.hypot(s.fx, s.fz) === 1; };
-  const lab = w.labels || [], P = w.portals;
+  const lab = w.labels || [];
   // a letter's point is out from the set's middle by half its depth and
   // LIB.letterOut, which puts it on the face of the dark board it is drawn
   // over (0.02 behind the set's face), never in the air in front of it
@@ -114,7 +128,8 @@ export default [
     return !!l && l.text === s.rank && l.rank === s.rank && l.range === 14 && l.y === L.letterY &&
       Math.abs(l.x - (x + s.fx * out)) < 1e-9 && Math.abs(l.z - (z + s.fz * out)) < 1e-9; };
   const c = {
-    grid: w.minZ === -42 && w.H === 62 && w.minX === -18 && w.W === 36,
+    // the hall, the library south of it and the six corridors and rooms north
+    grid: w.minZ === -42 && w.H === 92 && w.minX === -34 && w.W === 68,
     lib: L.door === 2 && L.hall === -17 && L.room === -27 && L.back === -39 && L.side === 8 && L.doorTop === 4 && L.ceil === 4.6,
     // (0, -22) is beside the corridor's brazier, 1.4 m off the middle with a
     // body of radius 0.8: the field there is 0.6
@@ -128,7 +143,8 @@ export default [
     table: f(4, -30) < 0 && L.table.join() === "3,-31,5,-29",
     ceil: w.ceilAt(0, 0) === 7 && w.ceilAt(0, -16.9) === 7 && w.ceilAt(0, -17) === 4 && w.ceilAt(0, -22) === 4 &&
       w.ceilAt(0, -26.9) === 4 && w.ceilAt(0, -27) === 4.6 && w.ceilAt(0, -33) === 4.6,
-    lights: w.lights.length === 10 && w.lights.every((l) => [l.x, l.y, l.z, l.i, l.r, l.ph].every(Number.isFinite)),
+    // the seven braziers', the wash, the lectern's and one for each of E's two open arches
+    lights: w.lights.length === 11 && w.lights.every((l) => [l.x, l.y, l.z, l.i, l.r, l.ph].every(Number.isFinite)),
     libLights: [[1.4, -22, 8], [3, -35, 10], [-3, -35, 10]].every(([x, z, r]) => w.lights.some((l) => l.x === x && l.z === z && l.r === r)) &&
       w.lights.some((l) => l.x === 0 && l.y === 2.2 && l.z === -33 && l.i === 1.8 && l.r === 9),
     // a halo for each brazier and nothing else: the hall's four and three more
@@ -136,7 +152,7 @@ export default [
     // sight at a label's height: over the table and a brazier, not through a wall
     high: w.losHigh(0, -31, 6.7, -30.5) && !w.los(0, -31, 6.7, -30.5) && w.losHigh(0, -31, -3.5, -37.7) && !w.losHigh(0, -20, -6.7, -30.5) && !w.losHigh(0, -10, 6, -22),
     lecternAt: !!w.lectern && w.lectern.x === 0 && w.lectern.z === -33 && w.lectern.yaw === 0,
-    door: lab.length === 7 && lab[0].text === "Library" && lab[0].x === 0 && lab[0].y === 4.5 && lab[0].z === -16.8 && lab[0].range === 16 && lab[0].rank === null,
+    door: lab.length === 13 && lab[0].text === "Library" && lab[0].x === 0 && lab[0].y === 4.5 && lab[0].z === -16.8 && lab[0].range === 16 && lab[0].rank === null,
     letters: S.length === 6 && S.every(letter),
     face: L.shelf.deep / 2 + out >= L.shelf.deep - 0.02 && L.shelf.deep / 2 + out <= L.shelf.deep - 0.005,
     order: S.map((s) => s.rank).join("") === "EDCBAS",
@@ -145,9 +161,46 @@ export default [
     spawn: w.spawn.x === 0 && w.spawn.z === -10 && w.spawnYaw === 0,
     dummy: w.dummySpot.x === -5 && w.dummySpot.z === -1 && w.dummySpot.yaw === Math.PI,
     plaques: JSON.stringify(w.plaques) === JSON.stringify([["enforcer", -11], ["sapper", -7], ["riftwalker", -3]].map(([id, z]) => ({ id, cls: id, x: 14.85, z, yaw: -Math.PI / 2 }))),
-    portals: P.length === 6 && P.every((q, i) => q.x === 11.5 - i * 4.6 && q.z === 16 && q.yaw === Math.PI && q.rank === "EDCBAS"[i] && q.open === (i === 0)),
   };
+  {
+    const w = DF.genHub(), m = w.mouths, a = w.portals;
+    const ok = m.length === 6 && m.map(q => q.rank).join("") === "EDCBAS" && m.every(q => q.z >= 16 && q.z <= 18)
+      && m[0].x > m[5].x && a.length === 24 && a.map(q => q.gate).join() === DF.GATES.map(g => g.id).join()
+      && a.filter(q => q.open).map(q => q.gate).join() === "cave,sewer";
+    c.portals = ok;
+  }
+  // the six mouths' letters follow the shelves' in the labels, over each mouth
+  c.mouthLetters = w.mouths.every((q, i) => { const l = lab[7 + i]; return !!l && l.text === q.rank && l.rank === q.rank && l.x === q.x && l.y > 4.6 && l.y < 7; });
   return { pass: Object.values(c).every(Boolean), c };`),
+  step("the corridors and rooms keep their rules", `
+  // DF.hubRooms(): per rank a corridor's centreline from its mouth to its
+  // room's door, and the room. Each corridor 10 to 25 m, 3 m wide, its walls
+  // and the room's on whole metres; no floor within 2 m of another rank's,
+  // the hall's or the library's; the middle of every corridor open to its
+  // room, and the hall's spawn, plaques and library where they were.
+  ${AREAS} DF.resetCleared(); const w = DF.genHub(), R = DF.hubRooms(), f = (x, z) => w.fieldAt(x, z), bad = [];
+  const len = (P) => P.slice(1).reduce((s, q, i) => s + Math.hypot(q[0] - P[i][0], q[1] - P[i][1]), 0);
+  const whole = (b) => b.every((v) => v === Math.round(v));
+  const L = {};
+  for (const r of R) {
+    L[r.rank] = len(r.path);
+    const m = w.mouths.find((q) => q.rank === r.rank), d = r.path[r.path.length - 1], b = r.room;
+    if (L[r.rank] < 10 || L[r.rank] > 25) bad.push([r.rank, "length", L[r.rank]]);
+    if (!legs(r.path).every(whole) || !whole(b) || r.path[0][1] !== 17 || r.path[0][0] !== m.x) bad.push([r.rank, "metres"]);
+    // the door is on the room's wall
+    if (!((d[0] === b[0] || d[0] === b[2]) && d[1] - h >= b[1] && d[1] + h <= b[3]) && !((d[1] === b[1] || d[1] === b[3]) && d[0] - h >= b[0] && d[0] + h <= b[2])) bad.push([r.rank, "door"]);
+    // open along the middle from the mouth to the room (past the 2 m a sealed mouth fills), which an open mouth lets in and a sealed one closes
+    for (let i = 1; i < r.path.length; i++) { const a = r.path[i - 1], q = r.path[i], n = Math.ceil(Math.hypot(q[0] - a[0], q[1] - a[1]) * 2);
+      for (let k = 0; k <= n; k++) { const x = a[0] + (q[0] - a[0]) * k / n, z = a[1] + (q[1] - a[1]) * k / n; if ((i > 1 || z >= 20) && f(x, z) < 0.99) bad.push([r.rank, "narrow", x, z]); } }
+    if (m.open ? f(m.x, 17) < 0.99 : f(m.x, 16.5) > 0.1) bad.push([r.rank, "mouth"]);
+    if (f((b[0] + b[2]) / 2, (b[1] + b[3]) / 2) < 3 || f(b[0] - 1, (b[1] + b[3]) / 2) > -0.9) bad.push([r.rank, "room"]);
+  }
+  for (let i = 0; i < areas.length; i++) for (let j = i + 1; j < areas.length; j++) {
+    const hall = areas[j].rank === "hall";
+    for (const a of hall ? areas[i].cut : areas[i].boxes) for (const b of areas[j].boxes) if (gap(a, b) < 2) bad.push([areas[i].rank, areas[j].rank, "touch", a, b]); }
+  const c = { six: R.map((r) => r.rank).join("") === "EDCBAS", rules: bad.length === 0,
+    spawn: w.spawn.x === 0 && w.spawn.z === -10, plaques: w.plaques.every((q) => q.x === 14.85) };
+  return { pass: Object.values(c).every(Boolean), c, bad: bad.slice(0, 8), L };`),
   step("the corridor is two seconds' walk", `
   const L = DF.LIB, slow = Math.min(...Object.values(DF.CLASSES).map((c) => c.walk));
   DF.setClass("tanker"); DF.enterHub(); const p = G.player;
@@ -203,21 +256,32 @@ export default [
   walk("right", 6.3, -37, 6.3, -28);
   DF.enterHub();
   return { pass: Object.values(out).every((o) => o.done), out };`),
-  step("both halls are the same shape", `
+  step("both halls are the same shape but for open and sealed", `
   DF.resetCleared();
   const tris = (w) => { const m = new Map(), v = w.pos; for (let i = 0; i < v.length; i += 9) { const k = Array.from(v.subarray(i, i + 9), (n) => n.toFixed(3)).join(","); m.set(k, (m.get(k) || 0) + 1); } return m; };
   const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+  // the triangles one hall has and the other has not, and the mouths and
+  // arches open in one and sealed in the other
+  const odd = (a, b) => { const A = tris(a), B = tris(b), out = [];
+    for (const [k, n] of A) if ((B.get(k) || 0) !== n) out.push(k);
+    for (const [k, n] of B) if ((A.get(k) || 0) !== n) out.push(k); return out; };
+  const flips = (a, b) => a.portals.filter((q, i) => q.open !== b.portals[i].open).map((q) => ({ ...q, r: 2.3 }))
+    .concat(a.mouths.filter((q, i) => q.open !== b.mouths[i].open).map((q) => ({ ...q, r: 2.6 })));
+  // a triangle lies at an entry when every corner is within r of it along its
+  // wall, and from r in front of it to its wall (the floor ring to the bricks)
+  const at = (k, qs) => { const v = k.split(",").map(Number);
+    return qs.some((q) => { for (let i = 0; i < 9; i += 3) { const dx = v[i] - q.x, dz = v[i + 2] - q.z, u = dx * Math.cos(q.yaw) - dz * Math.sin(q.yaw), w = -(dx * Math.sin(q.yaw) + dz * Math.cos(q.yaw));
+      if (Math.abs(u) > q.r || w < -q.r || w > 1.05) return false; } return true; }); };
   const solo = DF.genHub(), co = DF.genHub(true), co2 = DF.genHub(true);
-  // with a D gate built and E cleared the solo hall's D is open: only D's
-  // frame may differ
+  // with a D gate built and the cave cleared, the solo hall opens D's mouth and that gate's arch
   const grove = DF.gateDef("grove"); grove.live = true;
-  DF.clearGate("cave", "fighter"); const open = DF.genHub(); DF.resetCleared(); grove.live = false;
-  const A = tris(open), B = tris(co), odd = [];
-  for (const [k, n] of A) if ((B.get(k) || 0) !== n) odd.push(k);
-  for (const [k, n] of B) if ((A.get(k) || 0) !== n) odd.push(k);
-  const D = co.portals[1], inD = (k) => { const v = k.split(",").map(Number); for (let i = 0; i < 9; i += 3) if (Math.abs(v[i] - D.x) > 2.3 || v[i + 2] < 14.5) return false; return true; };
-  const c = { fresh: same(solo.pos, co.pos), twice: same(co.pos, co2.pos), dOnly: odd.length > 0 && odd.every(inD), lib: co.labels.length === 7 && !!co.lectern };
-  return { pass: Object.values(c).every(Boolean), c, odd: odd.length };`),
+  let open;
+  try { DF.clearGate("cave", "fighter"); open = DF.genHub(); } finally { DF.resetCleared(); grove.live = false; }
+  const a = odd(solo, co), fa = flips(solo, co), b = odd(open, co), fb = flips(open, co);
+  const c = { twice: same(co.pos, co2.pos), sewer: fa.map((q) => q.gate).join() === "sewer" && a.length > 0 && a.every((k) => at(k, fa)),
+    grove: fb.map((q) => q.gate || q.rank).join() === "sewer,grove,D" && b.length > 0 && b.every((k) => at(k, fb)),
+    lib: co.labels.length === 13 && !!co.lectern };
+  return { pass: Object.values(c).every(Boolean), c, odd: [a.length, b.length], far: a.filter((k) => !at(k, fa)).slice(0, 2).concat(b.filter((k) => !at(k, fb)).slice(0, 2)) };`),
   step("the labels show where they should", `
   ${look} DF.resetCleared(); DF.setClass("fighter"); DF.enterHub(); DF.show("play"); G.manual = true;
   const letters = ${JSON.stringify(LETTERS)}, c = {};
@@ -227,6 +291,11 @@ export default [
   let hall = [];
   for (const [x, z] of [[0, -16], [-1.5, -16.4], [1.5, -16.4], [0, -12], [0, 0]]) for (const yaw of [Math.PI, Math.PI * 0.85, -Math.PI * 0.85]) { look(x, z, yaw, 0.1); hall = hall.concat(shown()); }
   c.hall = !letters.some((t) => hall.includes(t));
+  // facing the mouths from the middle of the hall: each mouth's letter, E's
+  // lit and the rest sealed, and no shelf's
+  look(0, 4, 0, 0.1); const mo = {};
+  for (const d of [...document.querySelectorAll("#plabels .pl")]) if (d.style.display === "block" && letters.includes(d.textContent)) mo[d.textContent] = (mo[d.textContent] || []).concat(d.classList.contains("sealed"));
+  c.mouths = letters.every((t) => mo[t] && mo[t].length === 1 && mo[t][0] === (t !== "E"));
   // in the room, turning round shows every letter and never the door's label
   const room = new Set();
   let door = false;
@@ -288,9 +357,37 @@ export default [
     else if (!side()) jamb++; }
   DF.enterHub();
   return { pass: bad.length === 0 && jamb <= JAMB_MAX, bad: bad.slice(0, 12), n: bad.length, jamb };`),
-  step("the library's lights leave the gates theirs", `
+  step("the camera stays under every ceiling", `
+  // walking down each corridor into its room and on to each of its arches,
+  // at a low and a high pitch: from the start through an open mouth, from
+  // just behind a sealed one. At every step the camera is under the
+  // ceiling where it is, and the line to it from the player's head under
+  // every ceiling on the way.
+  DF.resetCleared(); DF.setClass("fighter"); DF.enterHub(); DF.show("play"); G.manual = true;
+  const w = G.world, p = G.player, bad = [], done = {};
+  const under = () => { const n = 100; for (let i = 0; i <= n; i++) { const t = i / n, x = p.x + (cam.x - p.x) * t, y = 1.62 + (cam.y - 1.62) * t, z = p.z + (cam.z - p.z) * t; if (y >= w.ceilAt(x, z)) return false; } return true; };
+  for (const m of w.mouths) for (const pitch of [0.15, 1.1]) for (const q of w.portals.filter((o) => o.rank === m.rank)) {
+    const s = m.open ? w.spawn : DF.portalFront(m, -3.5), f = DF.portalFront(q, 2.5), R = w.route(s.x, s.z, f.x, f.z, p.r), key = m.rank + pitch;
+    if (!R) { bad.push([q.gate, "no route"]); continue; }
+    p.x = s.x; p.z = s.z; p.state = "free"; p.vx = p.vz = 0; cam.px = p.x; cam.pz = p.z; cam.pitch = pitch; cam.yaw = Math.atan2(R[0].x - p.x, R[0].z - p.z); cam.cd = cam.dist; DF.camUpdate(1 / 60);
+    let k = 0; DF.keys[DF.BIND.fwd] = true;
+    DF.sim(25, () => { while (k < R.length && Math.hypot(R[k].x - p.x, R[k].z - p.z) < 0.5) k++; if (k >= R.length) return false;
+      cam.yaw = Math.atan2(R[k].x - p.x, R[k].z - p.z); cam.pitch = pitch;
+      if (!(cam.y < w.ceilAt(cam.x, cam.z)) || !under()) { bad.push([q.gate, pitch, +p.x.toFixed(2), +p.z.toFixed(2), +cam.x.toFixed(2), +cam.y.toFixed(2), +cam.z.toFixed(2)]); return false; } });
+    DF.keys[DF.BIND.fwd] = false; G.ask = null; G.askOff = false; G.state = "play";
+    done[key] = (done[key] || 0) + (k >= R.length ? 1 : 0);
+  }
+  DF.enterHub();
+  return { pass: bad.length === 0 && Object.keys(done).length === 12 && Object.values(done).every((n) => n === 4), bad: bad.slice(0, 6), done };`),
+  step("the co-op hall's arches ignore the save, in the rooms too", `
+  DF.resetCleared(); DF.clearGate("cave", "fighter"); DF.clearGate("sewer", "fighter");
+  const g = DF.gateDef("grove"); g.live = true; let w;
+  try { w = DF.genHub(true); } finally { g.live = false; DF.resetCleared(); }
+  const c = { arches: w.portals.filter((q) => q.open).map((q) => q.gate).join() === "cave", mouths: w.mouths.filter((q) => q.open).map((q) => q.rank).join() === "E" };
+  return { pass: Object.values(c).every(Boolean), c };`),
+  step("the library's lights leave the hall its own", `
   ${look} DF.resetCleared(); const grove = DF.gateDef("grove"); grove.live = true;
-  DF.clearGate("cave", "fighter"); DF.setClass("fighter"); DF.enterHub(); G.manual = true; grove.live = false;
+  try { DF.clearGate("cave", "fighter"); DF.setClass("fighter"); DF.enterHub(); G.manual = true; } finally { grove.live = false; }
   const w = G.world, got = [], was = DF.R.setLights;
   DF.R.setLights = (L) => { got.push(L.slice()); return was(L); };
   try {
@@ -298,16 +395,35 @@ export default [
     look(0, -31, Math.PI); DF.buildLights();
     look(0, -21, Math.PI); DF.buildLights();
   } finally { DF.R.setLights = was; }
-  const has = (L, l) => L.some((o) => o.x === l.x && o.z === l.z), hall = w.lights.filter((l) => l.z > -17), room = w.lights.filter((l) => l.z < -27);
+  const has = (L, l) => L.some((o) => o.x === l.x && o.z === l.z), hall = w.lights.filter((l) => Math.abs(l.x) < 15 && l.z > -17 && l.z < 17), room = w.lights.filter((l) => l.z < -27);
   const c = {
-    open: w.portals.filter((q) => q.open).length === 2 && hall.length === 7,
-    // at the arrival point, facing the gates: every light of the hall's, as before the library
+    // the four braziers and the wash; the arches' lights are in their rooms
+    open: w.portals.filter((q) => q.open).map((q) => q.gate).join() === "cave,sewer,grove" && hall.length === 5,
+    // at the arrival point, facing the mouths: every light of the hall's
     start: got[0].length === 8 && hall.every((l) => has(got[0], l)),
     room: room.every((l) => has(got[1], l)),
     corridor: has(got[2], w.lights.find((l) => l.x === 1.4 && l.z === -22)),
   };
   DF.resetCleared(); DF.enterHub();
   return { pass: Object.values(c).every(Boolean), c };`),
+  step("a room's own lights are picked in it", `
+  ${look} ${AREAS} DF.resetCleared(); DF.setClass("fighter"); DF.enterHub(); G.manual = true;
+  const w = G.world, got = [], was = DF.R.setLights, open = w.portals.filter((q) => q.open), mine = open.map((q) => DF.portalFront(q, 0.4));
+  // the open arches' lights: one each, in the rank's colour
+  const lit = mine.map((f) => w.lights.filter((l) => Math.abs(l.x - f.x) < 1e-9 && Math.abs(l.z - f.z) < 1e-9));
+  // each reaches no floor but its own room's and corridor's
+  const reach = open.map((q, i) => { const l = lit[i][0]; return !!l && areas.every((a) => a.rank === q.rank || a.boxes.every((b) => Math.hypot(Math.max(b[0] - l.x, 0, l.x - b[2]), Math.max(b[1] - l.z, 0, l.z - b[3])) > l.r)); });
+  DF.R.setLights = (L) => { got.push(L.slice()); return was(L); };
+  // in the E room, from its door and from its middle, facing its far wall
+  // and turned to either side
+  const r = DF.hubRooms()[0], b = r.room, d = r.path[r.path.length - 1], views = [];
+  try {
+    for (const [x, z] of [[d[0] + 1, d[1]], [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]]) for (const yaw of [Math.PI / 2, 0, Math.PI, Math.PI / 4, Math.PI * 0.75]) { look(x, z, yaw); DF.buildLights(); views.push([x, z, +yaw.toFixed(2)]); }
+  } finally { DF.R.setLights = was; }
+  const miss = got.map((L, i) => (lit.every((ls) => has(L, ls[0])) ? null : views[i])).filter(Boolean);
+  function has(L, l) { return L.some((o) => o.x === l.x && o.z === l.z); }
+  const c = { two: open.length === 2 && open.every((q) => q.rank === "E"), one: lit.every((ls) => ls.length === 1 && ls[0].c === DF.GRADES.E.col), reach: reach.every(Boolean), picked: got.length === 10 && miss.length === 0 };
+  return { pass: Object.values(c).every(Boolean), c, miss };`),
   // ---- the books: one on its gate's shelves for every recorded run ----
   bstep("a record is a book on its gate's shelf", `
   DF.runsDrop();

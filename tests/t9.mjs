@@ -9,11 +9,17 @@ const view = (shot, x, z, yaw, pitch) => ({
   wait: 700,
   shot,
 });
+// a room's shot: from 2.5 m in from the wall with its door, on the room's
+// middle line, facing its far wall
+const room = (i) => `const r = DF.hubRooms()[${i}], b = r.room, P = r.path, a = P[P.length - 2], d = P[P.length - 1];
+  const fx = Math.sign(d[0] - a[0]), fz = Math.sign(d[1] - a[1]), cx = (b[0] + b[2]) / 2, cz = (b[1] + b[3]) / 2, hf = fx ? (b[2] - b[0]) / 2 : (b[3] - b[1]) / 2;
+  const x = cx - fx * (hf - 2.5), z = cz - fz * (hf - 2.5), yaw = Math.atan2(fx, fz);`;
 const dummy = `const d = G.enemies.find((e) => e.def.dummy); p.x = d.x; p.z = d.z - 2.4; p.yaw = 0; cam.yaw = 0.6; cam.pitch = 0.28; cam.px = p.x; cam.pz = p.z;`;
 export default [
   view("hub_start", 0, -10, 0, 0.15),
-  view("hub_portal", 9.6, 10.5, 0.3, 0.1),
-  view("hub_sealed", 0.4, 10.5, 0.3, 0.1),
+  // the six mouths from the middle of the hall, and D's sealed one near
+  view("hub_mouths", 0, 6, 0, 0.12),
+  view("hub_sealed", 5.5, 11, 0.25, 0.1),
   view("hub_side", 0, 5, Math.PI / 2, 0.2),
   // the library: its door from the hall, the corridor, the room from its
   // door and the lectern
@@ -33,9 +39,37 @@ export default [
     wait: 700,
     shot: "hub_stagger",
   },
+  // the cave's and the sewer's open arches, on E's far wall
+  view("hub_portal", 23, 15.5, Math.PI / 2, 0.12),
+  // each rank's room from its door
+  ...["E", "D", "C", "B", "A", "S"].map((r, i) => ({
+    name: "hub_room_" + r,
+    eval: `(() => { DF.setClass("fighter"); DF.enterHub(); ${room(i)} ${at("x", "z", "yaw", 0.22)} return { pass: G.zone === "hub" }; })()`,
+    wait: 700,
+    shot: "hub_room_" + r,
+  })),
+  // the whole hall from above, north at the top: the ceilings and the walls'
+  // upper courses left out of what is drawn, the light raised and the fog
+  // off, so the plan reads
+  {
+    name: "hub_top",
+    eval: `(() => { const { G, R } = DF; DF.enterHub(); G.manual = true; DF.show("play");
+      const w = G.world, v = w.pos, keep = [];
+      for (let i = 0; i < v.length; i += 9) { const ys = [v[i + 1], v[i + 4], v[i + 7]]; if (Math.max(...ys) <= 4.35 && Math.min(...ys) < 3.95) keep.push(i / 9); }
+      const pos = new Float32Array(keep.length * 9), col = new Uint8Array(keep.length * 12);
+      keep.forEach((t, k) => { pos.set(v.subarray(t * 9, t * 9 + 9), k * 9); col.set(w.col.subarray(t * 12, t * 12 + 12), k * 12); });
+      R.setWorld(pos, col, null, null);
+      R.env.amb = [0.55, 0.57, 0.62]; R.env.fogD = 0;
+      const cx = (w.minX + w.minX + w.W) / 2, cz = (w.minZ + w.minZ + w.H) / 2;
+      window.__setCam = R.setCam; R.setCam = (a, b, c, d, e, f, fov) => window.__setCam(cx, 90, cz - 0.01, cx, 0, cz, fov);
+      return { pass: G.zone === "hub", tris: keep.length }; })()`,
+    wait: 900,
+    shot: "hub_top",
+  },
+  { eval: `(() => { if (window.__setCam) DF.R.setCam = window.__setCam; DF.enterHub(); return { pass: true }; })()` },
   {
     name: "hub_fade",
-    eval: `(() => { DF.enterHub(); ${at(11.5, 14, 0)} G.trans = { t: 0.4, gate: "cave", swapped: true }; G.fade = 1; return { pass: true }; })()`,
+    eval: `(() => { DF.enterHub(); const q = DF.G.world.portals[0], f = DF.portalFront(q, 3); ${at("f.x", "f.z", "q.yaw + Math.PI")} G.trans = { t: 0.4, gate: "cave", swapped: true }; G.fade = 1; return { pass: true }; })()`,
     wait: 500,
     shot: "hub_fade",
   },

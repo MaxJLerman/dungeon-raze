@@ -80,17 +80,88 @@ function rankOpen(rank, coop = false) {
 function archOpen(def, coop = false) {
   return rankOpen(def.rank, coop) && def.live && (!coop || def.two);
 }
-// Where the six frames stand: a row along the north wall in rank order, with
-// E at +X. An entry is all the hall needs to build, collide, light and label
-// a portal, so moving one is a change to this list. Each frame stands for its
-// rank and leads to the rank's first gate whose arch is open (the rank's
-// first gate when none is, which is then sealed).
-function hubPortals(coop = false) {
-  return GRADE_IDS.map((rank, i) => {
-    const gs = rankGates(rank),
-      g = gs.find((d) => archOpen(d, coop)) || gs[0];
-    return { x: 11.5 - i * 4.6, z: 16, yaw: PI, rank, gate: g.id, open: archOpen(g, coop) };
+// The rank rooms, in GRADE_IDS order: for each rank its corridor's
+// centreline, path, from its mouth on the hall's north wall (z = 17) to its
+// room's door, and its room [x0, z0, x1, z1]. A corridor is HUB_CW wide and
+// runs straight with right-angled bends; every wall stands on a whole metre
+// (the field is sampled once a metre). The mouths are 5 m apart, E at +X,
+// so each corridor's walls sit 2 m from the next one's. E's and S's rooms
+// stand off the hall's sides, D's and A's beyond them to the north, C's and
+// B's north of the hall; no floor comes within 2 m of another rank's, the
+// hall's or the library's. The corridors run 10 m (E, S), 24 m (D, A) and
+// 17 m (C, B) from the mouth to the door (zones.md).
+const HUB_CW = 3,
+  HUB_CTOP = 4, // the corridors' ceiling, the tops of the mouths and the doors
+  HUB_RTOP = 5; // the rooms' ceiling
+function hubRooms() {
+  const east = [
+    { path: [[12.5, 17], [12.5, 20.5], [19, 20.5]], room: [19, 9, 31, 22] },
+    { path: [[7.5, 17], [7.5, 30.5], [18, 30.5]], room: [18, 29, 30, 42] },
+    { path: [[2.5, 17], [2.5, 34]], room: [1, 34, 13, 46] },
+  ];
+  // the west three are the east three mirrored across x = 0, C's twin first
+  const mirror = (o) => ({
+    path: o.path.map(([x, z]) => [-x, z]),
+    room: [-o.room[2], o.room[1], -o.room[0], o.room[3]],
   });
+  return east
+    .concat(east.slice().reverse().map(mirror))
+    .map((o, i) => ({ rank: GRADE_IDS[i], ...o }));
+}
+// The six mouths, in rank order: a frame on the hall's north wall where each
+// corridor starts, built as a portal frame is from its entry { x, z, yaw,
+// rank, open } (x, z the point on the floor in front of it, yaw into the
+// hall). An open rank's mouth lets the player through; a sealed one is
+// bricked up and solid.
+function hubMouths(coop = false) {
+  return hubRooms().map((r) => ({
+    x: r.path[0][0],
+    z: r.path[0][1] - PORTAL_WALL,
+    yaw: PI,
+    rank: r.rank,
+    open: rankOpen(r.rank, coop),
+  }));
+}
+// The 24 arches, in GATES order: each gate's against a wall of its rank's
+// room, an entry { x, z, yaw, rank, gate, open } as a portal's, the point
+// PORTAL_WALL out from the wall and yaw into the room. A room's four places,
+// in arch order: the far wall's two, 3 m either side of its middle, left
+// then right as the player coming in at the door sees them, then the left
+// wall's and the right wall's, each at its middle. Each keeps 4 m of clear
+// floor in front.
+function hubArches(coop = false) {
+  const slots = {};
+  for (const r of hubRooms()) {
+    const [x0, z0, x1, z1] = r.room,
+      a = r.path[r.path.length - 2],
+      d = r.path[r.path.length - 1],
+      // the way in and its right, (-cos yaw, sin yaw) for (sin yaw, cos yaw)
+      fx = Math.sign(d[0] - a[0]),
+      fz = Math.sign(d[1] - a[1]),
+      rx = -fz,
+      rz = fx,
+      cx = (x0 + x1) / 2,
+      cz = (z0 + z1) / 2,
+      // half the room along the way in, and across it
+      hf = fx ? (x1 - x0) / 2 : (z1 - z0) / 2,
+      hr = fx ? (z1 - z0) / 2 : (x1 - x0) / 2,
+      // + 0 turns a -0 into 0, so a yaw is PI and never -PI
+      at = (f, s, x, z) => ({ x: cx + fx * f + rx * s, z: cz + fz * f + rz * s, yaw: Math.atan2(x + 0, z + 0) });
+    const far = hf - PORTAL_WALL,
+      side = hr - PORTAL_WALL;
+    slots[r.rank] = [
+      at(far, -3, -fx, -fz),
+      at(far, 3, -fx, -fz),
+      at(0, -side, rx, rz),
+      at(0, side, -rx, -rz),
+    ];
+  }
+  return GATES.map((g) => ({
+    ...slots[g.rank][rankGates(g.rank).indexOf(g)],
+    rank: g.rank,
+    gate: g.id,
+    open: archOpen(g, coop),
+  }));
 }
 // Plaques on the hall's +X wall, the player's left at the start, one per
 // hidden class, between the pillars. A plaque is { id, cls, x, z, yaw }: x, z
@@ -305,18 +376,21 @@ function portalFront(q, d) {
 
 // Builds the hall. Returns the same shape genWorld does, so everything that
 // reads G.world works here unchanged; cave-only fields are empty. coop true
-// builds the co-op hall (see hubPortals); a test may pass a list of portals
-// in its place.
+// builds the co-op hall (rankOpen and archOpen with coop); a test may pass a
+// list of arches in its place, the mouths then the solo hall's.
 function genHub(coop = false) {
-  const layout = Array.isArray(coop) ? coop : hubPortals(coop);
+  const layout = Array.isArray(coop) ? coop : hubArches(coop),
+    mouths = hubMouths(Array.isArray(coop) ? false : coop),
+    rooms = hubRooms();
   const HX = 15,
     HZ = 17,
     TOP = 7;
-  // the grid holds the hall and, south of it, the library
-  const minX = -18,
+  // the grid holds the hall, the library south of it and the corridors and
+  // rooms north and to either side, 3 m spare all round
+  const minX = -34,
     minZ = -42,
-    W = 36,
-    H = 62,
+    W = 68,
+    H = 92,
     W1 = W + 1;
   const { door: DW, hall: ZH, room: ZR, back: ZB, side: XR } = LIB;
   // a brazier's lr is the reach of its light: the hall's fill it, the
@@ -353,6 +427,44 @@ function genHub(coop = false) {
   };
   const spawn = { x: 0, z: -10 },
     dummySpot = { x: -5, z: -1, yaw: PI };
+  // A frame's make: the opening's half-width hw and height ht, its posts
+  // post thick either side of it, and its lintel lintel deep over it, out to
+  // wide either side of the middle. An arch's opening is a portal's; a
+  // mouth's is its corridor, as wide and as high.
+  const ARCH = { hw: 1.2, ht: 3.4, post: 0.5, lintel: 0.6, wide: 1.95 },
+    MOUTH = { hw: HUB_CW / 2, ht: HUB_CTOP, post: 0.5, lintel: 0.6, wide: HUB_CW / 2 + 0.75 };
+
+  // ---- the rank rooms' floor plan ----
+  // A corridor's legs as boxes [x0, z0, x1, z1]. For the field each runs on
+  // half the width past a bend and a metre into the hall and the room, so
+  // the boxes overlap and join (a box's inside distance is 0 on its edge);
+  // for what is drawn each runs on past a bend only on the way in, so the
+  // legs meet and nothing is drawn twice.
+  const cw = HUB_CW / 2;
+  const legs = (path, field) =>
+    path.slice(1).map((q, i) => {
+      const a = path[i],
+        dx = Math.sign(q[0] - a[0]),
+        dz = Math.sign(q[1] - a[1]),
+        last = i === path.length - 2,
+        ea = i === 0 ? +field : field ? cw : -cw,
+        eq = last ? +field : cw,
+        ax = a[0] - dx * ea,
+        az = a[1] - dz * ea,
+        bx = q[0] + dx * eq,
+        bz = q[1] + dz * eq;
+      return [
+        Math.min(ax, bx) - (dx ? 0 : cw),
+        Math.min(az, bz) - (dz ? 0 : cw),
+        Math.max(ax, bx) + (dx ? 0 : cw),
+        Math.max(az, bz) + (dz ? 0 : cw),
+      ];
+    });
+  const plan = rooms.map((r) => ({ ...r, field: legs(r.path, true).concat([r.room]), draw: legs(r.path, false) }));
+  // how far inside a box [x0, z0, x1, z1] a point is, by the nearer axis, as
+  // the hall's own box is read: negative outside
+  const inBox = (b, x, z) =>
+    Math.min((b[2] - b[0]) / 2 - Math.abs(x - (b[0] + b[2]) / 2), (b[3] - b[1]) / 2 - Math.abs(z - (b[1] + b[3]) / 2));
 
   // ---- walkable field: distance to the nearest wall, pillar or brazier ----
   // a box's signed distance from how far a point is outside it on each axis
@@ -387,29 +499,42 @@ function genHub(coop = false) {
   // pillars, for sight at a label's height (3.85 m and up): nothing else
   // stands that high away from a wall (braziers, the lectern, the table),
   // and the shelves and the door's posts stand against one.
+  // a block in an entry q's axes, u0 to u1 along its wall and w0 to w1
+  // behind its point, as its signed distance at (x, z)
+  const blockAt = (q, u0, u1, w0, w1) => {
+    const o = frameOf(q);
+    return (x, z) => {
+      const u = (x - q.x) * o.ax + (z - q.z) * o.az,
+        w = -((x - q.x) * o.fx + (z - q.z) * o.fz);
+      return sdBox(Math.abs(u - (u0 + u1) / 2) - (u1 - u0) / 2, Math.abs(w - (w0 + w1) / 2) - (w1 - w0) / 2);
+    };
+  };
+  const wf0 = PORTAL_WALL - FRAME_DEPTH,
+    solids = portals.map((q) => blockAt(q, -ARCH.wide, ARCH.wide, wf0, wf0 + 2));
+  for (const q of mouths) {
+    const { hw, post, wide } = MOUTH;
+    if (!q.open) solids.push(blockAt(q, -wide, wide, wf0, wf0 + 2));
+    else solids.push(blockAt(q, -hw - post, -hw, wf0, PORTAL_WALL), blockAt(q, hw, hw + post, wf0, PORTAL_WALL));
+  }
   const F = new Float32Array(W1 * (H + 1)),
     Fs = new Float32Array(W1 * (H + 1));
   for (let j = 0; j <= H; j++)
     for (let i = 0; i <= W; i++) {
       const x = i + minX,
         z = j + minZ;
-      // inside the hall, the corridor or the room. The corridor's box runs a
-      // metre into each, so it joins them through both doors.
+      // inside the hall, the library's corridor or room, or a rank's
+      // corridor or room. The library's corridor's box runs a metre into
+      // each, so it joins them through both doors; so do the ranks'.
       let f = Math.max(
         Math.min(HX - Math.abs(x), HZ - Math.abs(z)),
         Math.min(DW - Math.abs(x), (ZH - ZR) / 2 + 1 - Math.abs(z - (ZH + ZR) / 2)),
         Math.min(XR - Math.abs(x), (ZR - ZB) / 2 - Math.abs(z - (ZR + ZB) / 2)),
       );
-      // each frame is a solid block from its front face back into the wall,
-      // so nothing can walk into the posts or the sealed brickwork
-      for (const q of portals) {
-        const o = frameOf(q),
-          u = (x - q.x) * o.ax + (z - q.z) * o.az,
-          w = -((x - q.x) * o.fx + (z - q.z) * o.fz),
-          du = Math.abs(u) - 1.95,
-          dw = Math.abs(w - (PORTAL_WALL - FRAME_DEPTH + 1)) - 1;
-        f = Math.min(f, sdBox(du, dw));
-      }
+      for (const r of plan) for (const b of r.field) f = Math.max(f, inBox(b, x, z));
+      // each arch's frame is a solid block from its front face back into
+      // the wall, so nothing can walk into the posts or the sealed
+      // brickwork; so is a sealed mouth's, and an open one's posts alone
+      for (const b of solids) f = Math.min(f, b(x, z));
       for (const o of pillars)
         f = Math.min(f, Math.hypot(x - o.x, z - o.z) - o.r);
       Fs[j * W1 + i] = Math.max(-3, f);
@@ -432,8 +557,13 @@ function genHub(coop = false) {
     waterAt,
     bodyAt,
   } = fieldFns(F, minX, minZ, W, H);
-  // the hall's, the corridor's from the hall's wall, the room's from its own
-  const ceilAt = (x, z) => (z > ZH ? TOP : z > ZR ? LIB.doorTop : LIB.ceil);
+  // a rank's room's, a corridor's north of the hall's wall (the mouths'
+  // and the rooms' doors' tops), the hall's, and the library's corridor's
+  // from the hall's wall and its room's from its own
+  const ceilAt = (x, z) => {
+    for (const { room: b } of rooms) if (x >= b[0] && x <= b[2] && z >= b[1] && z <= b[3]) return HUB_RTOP;
+    return z > HZ ? HUB_CTOP : z > ZH ? TOP : z > ZR ? LIB.doorTop : LIB.ceil;
+  };
 
   // ---- mesh ----
   const { P, C, tri } = meshSink();
@@ -563,7 +693,16 @@ function genHub(coop = false) {
       });
     }
   }
-  wallRun(-HX, HZ, HX, HZ);
+  // the north wall, either side of each mouth and over it
+  {
+    let x0 = -HX;
+    for (const mx of mouths.map((q) => q.x).sort((a, b) => a - b)) {
+      wallRun(x0, HZ, mx - cw, HZ);
+      wallRun(mx - cw, HZ, mx + cw, HZ, TOP, HUB_CTOP);
+      x0 = mx + cw;
+    }
+    wallRun(x0, HZ, HX, HZ);
+  }
   // the south wall, either side of the library's door and over it
   wallRun(-HX, -HZ, -DW, -HZ);
   wallRun(DW, -HZ, HX, -HZ);
@@ -580,6 +719,70 @@ function genHub(coop = false) {
   wallRun(-XR, ZR, -XR, ZB, LIB.ceil);
   wallRun(XR, ZR, XR, ZB, LIB.ceil);
   wallRun(-XR, ZB, XR, ZB, LIB.ceil);
+  // ---- the rank rooms ----
+  // A corridor's floor starts where the hall's slabs end (z = HZ + 1) and
+  // its ceiling at the hall's wall, as the library's corridor's do.
+  for (const r of plan) {
+    for (const b of r.draw) {
+      slabs(b[0], Math.max(b[1], HZ + 1), b[2], b[3], 0);
+      slabs(b[0], b[1], b[2], b[3], HUB_CTOP);
+    }
+    slabs(r.room[0], r.room[1], r.room[2], r.room[3], 0);
+    slabs(r.room[0], r.room[1], r.room[2], r.room[3], HUB_RTOP);
+  }
+  // Their walls: wherever a corridor's or a room's floor meets nothing, a
+  // wall up to its own ceiling, and where a corridor meets its room, the
+  // wall over the door from the corridor's ceiling up to the room's. Worked
+  // out on the grid's one-metre cells, each the hall's (1), a rank's
+  // corridor's (2 + 2k) or room's (3 + 2k), or nothing's (0), and laid as
+  // runs along each line, in the same order every time.
+  {
+    const cell = new Int8Array(W * H),
+      cid = (x, z) => (x < minX || z < minZ || x >= minX + W || z >= minZ + H ? 0 : cell[(z - minZ) * W + x - minX]),
+      fill = (b, v) => {
+        for (let z = b[1]; z < b[3]; z++) for (let x = b[0]; x < b[2]; x++) cell[(z - minZ) * W + x - minX] = v;
+      },
+      topOf = (v) => (v & 1 ? HUB_RTOP : HUB_CTOP);
+    fill([-HX, -HZ, HX, HZ], 1);
+    plan.forEach((r, k) => {
+      for (const b of r.draw) fill(b, 2 + 2 * k);
+      fill(r.room, 3 + 2 * k);
+    });
+    // the one-metre pieces of wall on each line: the key is the line's
+    // axis ("x" for a line of constant x), its place, top and bottom; the
+    // list is where each piece starts along it
+    const runs = new Map(),
+      piece = (key, t) => {
+        if (!runs.has(key)) runs.set(key, []);
+        runs.get(key).push(t);
+      };
+    for (let z = minZ; z < minZ + H; z++)
+      for (let x = minX; x < minX + W; x++) {
+        const v = cid(x, z);
+        if (v < 2) continue;
+        const t = topOf(v);
+        for (const [nx, nz, key, along] of [
+          [x - 1, z, "x," + x, z],
+          [x + 1, z, "x," + (x + 1), z],
+          [x, z - 1, "z," + z, x],
+          [x, z + 1, "z," + (z + 1), x],
+        ]) {
+          const n = cid(nx, nz);
+          if (n === 0) piece(key + "," + t + ",0", along);
+          else if (n >= 2 && topOf(n) > t) piece(key + "," + topOf(n) + "," + t, along);
+        }
+      }
+    for (const [key, ts] of runs) {
+      const [axis, at, top, bot] = key.split(","),
+        a = +at;
+      ts.sort((p, q) => p - q);
+      for (let i = 0, j = 0; i < ts.length; i = ++j) {
+        while (j + 1 < ts.length && ts[j + 1] === ts[j] + 1) j++;
+        if (axis === "x") wallRun(a, ts[i], a, ts[j] + 1, +top, +bot);
+        else wallRun(ts[i], a, ts[j] + 1, a, +top, +bot);
+      }
+    }
+  }
   // the door's surround on the hall's side: two posts and a lintel, standing
   // a little out from the wall, with the lintel's underside drawn
   {
@@ -598,75 +801,92 @@ function genHub(coop = false) {
     prism(o.x, o.z, 0.3, 0.68, 0.75, 1.1, 8, sh(STONE_TRIM, 0.8), CRY.amber, 1);
   }
 
-  // portal frames: two posts and a lintel against the wall behind each
-  // portal. The open one is left empty for the glowing surface; the rest are
-  // bricked up. Everything is placed in the portal's own axes.
-  portals.forEach((q, qi) => {
+  // Frames: two posts and a lintel against the wall behind an arch or a
+  // mouth, made to K (ARCH or MOUTH). An open arch is left empty for the
+  // glowing surface and an open mouth for its corridor; a sealed one is
+  // bricked up. Everything is placed in the entry's own axes. qi tells one
+  // frame's bricks from another's.
+  function frame(q, qi, K) {
     const g = GRADES[q.rank].col,
       L = frameOf(q).local,
-      wf = PORTAL_WALL - FRAME_DEPTH;
-    // a block in the portal's axes; the face against the wall is left out
-    const block = (u0, y0, w0, u1, y1, col) => {
+      wf = PORTAL_WALL - FRAME_DEPTH,
+      { hw, ht, post, lintel, wide } = K,
+      mouth = K === MOUTH;
+    // a block in the entry's axes; the face against the wall is left out,
+    // and the underside unless under is set
+    const block = (u0, y0, w0, u1, y1, col, under = false) => {
       const w1 = PORTAL_WALL;
       quad(L(u0, y1, w0), L(u1, y1, w0), L(u1, y1, w1), L(u0, y1, w1), col);
+      if (under) quad(L(u0, y0, w0), L(u1, y0, w0), L(u1, y0, w1), L(u0, y0, w1), sh(col, 0.55));
       quad(L(u0, y0, w0), L(u1, y0, w0), L(u1, y1, w0), L(u0, y1, w0), sh(col, 0.82));
       quad(L(u0, y0, w0), L(u0, y0, w1), L(u0, y1, w1), L(u0, y1, w0), sh(col, 0.7));
       quad(L(u1, y0, w0), L(u1, y0, w1), L(u1, y1, w1), L(u1, y1, w0), sh(col, 0.7));
     };
     const panel = (u0, y0, u1, y1, w, col, glow = 0) =>
       quad(L(u0, y0, w), L(u1, y0, w), L(u1, y1, w), L(u0, y1, w), col, glow);
-    block(-1.7, 0, wf, -1.2, 3.4, STONE_TRIM);
-    block(1.2, 0, wf, 1.7, 3.4, STONE_TRIM);
-    block(-1.95, 3.4, wf - 0.1, 1.95, 4.0, sh(STONE_TRIM, 1.15));
+    block(-hw - post, 0, wf, -hw, ht, STONE_TRIM);
+    block(hw, 0, wf, hw + post, ht, STONE_TRIM);
+    // a mouth's lintel is seen from under it, in the way through
+    block(-wide, ht, wf - 0.1, wide, ht + lintel, sh(STONE_TRIM, 1.15), mouth);
     // keystone gem in the rank's colour: lit when open, dull when sealed
-    const gw = wf - 0.12;
+    const gw = wf - 0.12,
+      gy = ht + lintel / 2;
     quad(
-      L(0, 3.95, gw),
-      L(0.22, 3.7, gw),
-      L(0, 3.45, gw),
-      L(-0.22, 3.7, gw),
+      L(0, gy + 0.25, gw),
+      L(0.22, gy, gw),
+      L(0, gy - 0.25, gw),
+      L(-0.22, gy, gw),
       q.open ? g : sh(g, 0.12),
       q.open ? 1 : 0,
     );
-    // dark recess behind the opening
-    panel(-1.2, 0, 1.2, 3.4, PORTAL_WALL - 0.02, STONE_DARK);
+    // dark recess behind the opening: always behind an arch, and behind a
+    // mouth only while it is sealed, where it hides the corridor
+    if (!mouth || !q.open) panel(-hw, 0, hw, ht, PORTAL_WALL - 0.02, STONE_DARK);
     if (!q.open) {
-      // sealed: offset courses of dark blocks filling the opening
-      const ws = PORTAL_WALL - 0.3;
-      for (let r = 0; r < 5; r++)
-        for (let c = 0; c < 4; c++) {
+      // sealed: offset courses of dark blocks filling the opening, about
+      // 0.68 high and 0.8 wide
+      const ws = PORTAL_WALL - 0.3,
+        rows = Math.round(ht / 0.68),
+        rh = ht / rows,
+        cols = Math.ceil((2 * hw) / 0.8) + 1;
+      for (let r = 0; r < rows; r++)
+        for (let c = 0; c < cols; c++) {
           const off = r % 2 ? 0.4 : 0,
-            u0 = clamp(-1.2 + c * 0.8 - off, -1.2, 1.2),
-            u1 = clamp(-0.4 + c * 0.8 - off, -1.2, 1.2),
+            u0 = clamp(-hw + c * 0.8 - off, -hw, hw),
+            u1 = clamp(-hw + 0.8 + c * 0.8 - off, -hw, hw),
             m = 0.7 + 0.6 * hash2(c * 7 + r * 13 + qi * 29, r * 5 + c);
           if (u1 - u0 < 0.05) continue;
           panel(
             u0 + 0.02,
-            r * 0.68 + 0.02,
+            r * rh + 0.02,
             u1 - 0.02,
-            r * 0.68 + 0.66,
+            r * rh + rh - 0.02,
             ws,
             sh(STONE_TRIM, 0.34 * m),
           );
         }
     }
-    // half ring on the floor in front of the frame, opening into the hall
+    // half ring on the floor in front of the frame, opening away from it
     const n = 10,
+      r0 = hw + post + 0.2,
+      r1 = r0 + 0.35,
       rc = q.open ? sh(g, 0.8) : STONE_TRIM;
     for (let i = 0; i < n; i++) {
       const t0 = (i / n) * PI,
         t1 = ((i + 1) / n) * PI,
         pt = (t, r) => L(Math.cos(t) * r, 0.03, PORTAL_WALL - Math.sin(t) * r);
       quad(
-        pt(t0, 1.9),
-        pt(t1, 1.9),
-        pt(t1, 2.25),
-        pt(t0, 2.25),
+        pt(t0, r0),
+        pt(t1, r0),
+        pt(t1, r1),
+        pt(t0, r1),
         sh(rc, 0.85 + 0.15 * (i % 2)),
         q.open ? 0.5 : 0,
       );
     }
-  });
+  }
+  portals.forEach((q, qi) => frame(q, qi, ARCH));
+  mouths.forEach((q, qi) => frame(q, portals.length + qi, MOUTH));
   // plaques: a stone slab with a trim and a dark face for the emblem. The
   // glow of an unlocked class is drawn each frame, not baked in here.
   const plaques = hubPlaques();
@@ -809,6 +1029,8 @@ function genHub(coop = false) {
     lights.push({ x: o.x, y: 1.8, z: o.z, c: CRY.amber, i: 2.2, r: o.lr, ph: i * 1.7 });
     halos.push({ x: o.x, y: 1.3, z: o.z, c: CRY.amber, s: 1.5 });
   });
+  // an open arch's light reaches 10 m, no floor but its own room's and its
+  // corridor's (t35), so in a room its own lights rank first (rendering.md)
   for (const q of portals)
     if (q.open)
       lights.push({
@@ -817,17 +1039,20 @@ function genHub(coop = false) {
         z: portalFront(q, 0.4).z,
         c: GRADES[q.rank].col,
         i: 2.1,
-        r: 15,
+        r: 10,
         ph: 0,
       });
-  // one cool wash so the row of sealed frames can be read from the start
+  // one cool wash so the row of sealed mouths can be read from the start
   lights.push({ x: -2, y: 4.6, z: 12.5, c: [0.62, 0.72, 0.95], i: 1.7, r: 22, ph: 2 });
   // a warm light over the lectern, so the open ledger draws the eye; it has
   // no halo, which in the hall is a brazier's flame
   lights.push({ x: lectern.x, y: 2.2, z: lectern.z, c: CRY.amber, i: 1.8, r: 9, ph: 0 });
 
-  // ---- labels: the door's name over it on the hall's side, and each set's
-  // letter over it, out from its face. The HUD draws them as the gates'.
+  // ---- labels: the door's name over it on the hall's side, each set's
+  // letter over it, out from its face, and each mouth's letter over its
+  // lintel, over the point in front of it (a sealed mouth's floor behind
+  // that is solid, and a label is seen over the floor beneath it). The HUD
+  // draws them after the arches' names.
   const labels = [{ x: 0, y: 4.5, z: -HZ + 0.2, text: "Library", range: 16, rank: null }];
   for (const s of shelves) {
     const out = LIB.shelf.deep / 2 + LIB.letterOut;
@@ -840,6 +1065,7 @@ function genHub(coop = false) {
       rank: s.rank,
     });
   }
+  for (const q of mouths) labels.push({ x: q.x, y: 5.1, z: q.z, text: q.rank, range: 24, rank: q.rank });
 
   return {
     seed: 0,
@@ -890,6 +1116,7 @@ function genHub(coop = false) {
     spawn,
     spawnYaw: 0,
     portals,
+    mouths,
     plaques,
     dummySpot,
     lectern,

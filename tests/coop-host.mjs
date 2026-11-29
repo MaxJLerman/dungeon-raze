@@ -1326,8 +1326,13 @@ check("a room starts in the hall", () => {
   assert.equal(j.sum, h.sum(h.G.world));
   assert.deepEqual(j.enemies.map((q) => q[1]), ["dummy"]);
   assert.deepEqual(
-    h.G.world.portals.map((q) => [q.gate, q.open]),
-    [["cave", true], ["flats", false], ["rime", false], ["marsh", false], ["fortress", false], ["spire", false]],
+    h.G.world.portals.filter((q) => q.open).map((q) => q.gate),
+    ["cave"],
+  );
+  assert.equal(h.G.world.portals.length, 24);
+  assert.deepEqual(
+    h.G.world.mouths.map((q) => [q.rank, q.open]),
+    [["E", true], ["D", false], ["C", false], ["B", false], ["A", false], ["S", false]],
   );
   // the proxy stands at the hall's start and is there once it answered
   const px = h.S.px.get(1);
@@ -1349,7 +1354,8 @@ check("the co-op hall is the same with any save", () => {
   assert.notEqual(h.sum(h.genHub()), a.join.sum);
   h.start({ hub: true });
   assert.equal(h.sum(h.G.world), a.join.sum);
-  assert.equal(h.G.world.portals.find((q) => q.rank === "D").open, false);
+  assert.equal(h.G.world.portals.find((q) => q.gate === "grove").open, false);
+  assert.equal(h.G.world.mouths.find((q) => q.rank === "D").open, false);
   g.live = false;
 });
 check("a page's save never opens a co-op arch", () => {
