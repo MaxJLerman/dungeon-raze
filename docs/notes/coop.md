@@ -664,7 +664,9 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   `HEALER.cancelCD`), since the act is still undecided on the host. That
   protects the healer only: the partner's page has judged the act on its
   own player already. A cancel of another swing's act does nothing, and
-  never a boss's. The page guesses the cut with `hitReact` (held by
+  never a boss's; nor does a cancel cut a wind-up of a later swing than the
+  page saw (`e.state === "wind"` and `e.an !== seenAn`): the host passes
+  `cancel` on to `hitEnemy` only for the swing the page saw. The page guesses the cut with `hitReact` (held by
   `e.ov`). **A guardian kill:** `coopHit` sets `e.wardKill` from `o.ward`
   before its guessed `kill`, and `coopApply`'s kill branch sets it from
   the event's ward field before `kill` or `scoreKill`, so the page pays no
@@ -1213,6 +1215,11 @@ relay: "open" | "error" | "closed" }`; a closed relay leaves the run going
 
 ## Known problems
 
+- On the host, `ASK.hit`'s act cancel puts the enemy back in `"wind"` before
+  `hitEnemy`. If `hitEnemy` refuses the hit (a hidden, safe or falling enemy,
+  or a type hook that blocks it) the forced `"wind"` stands. E has no such
+  hook, so it cannot happen there today; restore the state when the hit did
+  not land before D opens to co-op.
 - The numbers of a dungeon for two (`COOP_TWO`) are the owner's starting
   guesses and have not been played by hand. A friend who joins a cave built
   for one makes it easier: the count is taken only when the cave is built.

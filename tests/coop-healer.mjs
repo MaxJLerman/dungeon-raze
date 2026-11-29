@@ -219,6 +219,14 @@ check("a mend from a healer that is dead or away is ignored", () => {
   t.a.ev("mend");
   assert.equal(mended(t.a).length + mended(t.b).length, 0);
 });
+check("a mend from a healer that is away is ignored", () => {
+  const t = pair(3);
+  // unheard for COOP.AWAY: only the partner sends states
+  run(t.h, 3, () => t.b.at(t.w.x + 3, t.w.z));
+  assert.ok(t.h.S.px.get(1).away, "the healer is not away");
+  t.a.ev("mend");
+  assert.equal(mended(t.a).length + mended(t.b).length, 0);
+});
 check("two healers mend each other", () => {
   const { a, b } = pair(4, "healer");
   a.ev("mend");
@@ -344,5 +352,43 @@ check("a touch finds the healer, tells it once and holds until the veil is off",
   assert.equal(px.found, false);
   a.at(q.x, q.z, { veil: true });
   assert.equal(px.veil, true);
+});
+check("a touch by an enemy hunting the other player still finds the hidden healer", () => {
+  const { h, a, b, e } = hide(),
+    qa = spot(h, e, 4),
+    qb = spot(h, e, 7);
+  e.tg = 1;
+  const apart = () => {
+    a.at(qa.x, qa.z, { veil: true });
+    b.at(qb.x, qb.z);
+  };
+  run(h, 1 / 60, apart);
+  assert.equal(e.tg, 2, "it does not hunt the fighter");
+  assert.equal(found(a).length, 0);
+  // the hidden healer is walked onto it
+  run(h, 1 / 60, () => {
+    a.at(e.x + 0.3, e.z, { veil: true });
+    b.at(qb.x, qb.z);
+  });
+  const f = found(a);
+  assert.equal(f.length, 1, JSON.stringify(f));
+  assert.equal(f[0][1], 1);
+  assert.equal(h.S.px.get(1).veil, false);
+});
+check("a cancel does not cut a later swing's wind-up", () => {
+  // a brute (poise 1): only a cancel cuts its wind-up, a husk flinches anyway
+  const { h, a } = cave(),
+    e = h.G.enemies.find((q) => q.type === "brute");
+  windUp(h, a, e, "sw1");
+  e.an = 8;
+  const hp0 = e.hp;
+  ward(a, e, "wind", 7);
+  assert.equal(e.state, "wind", "the later swing's wind-up was cut");
+  assert.ok(e.plan, "the plan was dropped");
+  assert.ok(e.hp < hp0, "the hit did not land");
+  // the swing the page saw is cut, as before
+  e.an = 7;
+  ward(a, e, "wind", 7);
+  assert.equal(e.state, "hit");
 });
 done();

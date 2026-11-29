@@ -732,6 +732,7 @@ function coopEnemies(dt) {
       if (
         !e.dead &&
         !e.def.dummy &&
+        e.state !== "fall" &&
         !e.hidden &&
         !e.aloft &&
         Math.hypot(p.x - e.x, p.z - e.z) < e.r + p.r + HEALER.touch

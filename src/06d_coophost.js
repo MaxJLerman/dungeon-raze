@@ -616,7 +616,8 @@ const COOP_HOST = COOP_HEADLESS_HERE
               fx: num(fx) ? fx : undefined,
               fz: num(fz) ? fz : undefined,
               ward,
-              cancel,
+              // only the swing the page saw: a wind-up of a later one is not cut
+              cancel: cancel && !(e.state === "wind" && e.an !== seenAn),
               // a move's own knock (the book slam's), held to 0 to 20
               knock: num(knock) && knock > 0 ? clamp(knock, 0, 20) : undefined,
               pre: true,
