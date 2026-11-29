@@ -38,6 +38,14 @@
   so the figure reads through it. Brightness is `p.shieldFx` or, while
   guarding, 0.45 faded in over 0.12 s, whichever is more. Looks: `shots/t36-guard.png`,
   `t36-block.png`, `t36-parry.png`, `t36-hall-field.png`.
+- **The Healer's Mend** (`drawMendFx` in `07_render.js`, called from
+  `render()` for the player unless dead; `posePlayer`'s `mend` case). While
+  reading (state `mend`) the book is held up open before the face and green
+  motes rise off its page, a sprite glowing at the page and a ring at the
+  feet closing in as the read goes on. While `p.mend` runs: a green ring and
+  a soft sprite pool at the feet, pulsing, and seven motes rising round the
+  body, all fading over the Mend's last 0.5 s. Additive sprites and rings
+  only. Looks: `shots/t36-mend-read.png`, `t36-mend-heal.png`.
 - **Aftershock rings** (`G.waves`, the Warden for two's slam, `coop.md`) are
   drawn straight from the list, not from `G.rings`: in the effects pass after
   the rings, `R.ring` from `rr - band / 2` to `rr + band / 2` at height 0.2 in

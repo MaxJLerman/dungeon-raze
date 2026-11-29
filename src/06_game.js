@@ -2055,6 +2055,7 @@ function makePlayer(id) {
     counterT: 0,
     countering: false,
     shieldFx: 0,
+    mend: null,
   };
 }
 function setClass(id) {
@@ -2086,6 +2087,7 @@ function setClass(id) {
     counterT: 0,
     countering: false,
     shieldFx: 0,
+    mend: null,
   });
 }
 function makeEnemy(s) {
@@ -2217,11 +2219,12 @@ function resetRun() {
   G.dark = { v: 0, to: 0 };
   G.insp = null;
   G.grabGrace = 0;
-  // the Healer's counter and force field do not outlive the run they were won in
+  // the Healer's counter, force field and Mend do not outlive the run they were won in
   if (G.player) {
     G.player.counterT = 0;
     G.player.countering = false;
     G.player.shieldFx = 0;
+    G.player.mend = null;
   }
   G.bossDead = false;
   G.bossSeen = false;
@@ -2432,6 +2435,7 @@ function respawn() {
     counterT: 0,
     countering: false,
     shieldFx: 0,
+    mend: null,
   });
   G.grabGrace = 0;
   // the same cave again: its rubble has to come out of the field
@@ -3031,6 +3035,9 @@ function hurtPlayer(dmg, e, atk) {
     }
     return "none";
   }
+  // a Mend's buff takes its share off every hit that gets this far, the chip
+  // of a block and a plain hit alike
+  if (p.mend) dmg *= 1 - HEALER.mendCut;
   const sx = e ? e.x : atk.px,
     sz = e ? e.z : atk.pz,
     fort = p.buff === "fortress";
@@ -3862,6 +3869,26 @@ function useSpecial(ix, iz, il) {
   p.focus -= sp.cost;
   return true;
 }
+// Lays a Mend on the player record `t` (G.player now, a partner's record in
+// stage 2): a heal of `HEALER.mendShare` of full health, or with `full` all
+// that is missing, spread over `mendT` seconds, and the same seconds of
+// `mendCut` off every hit. A Mend on a target already mending keeps the larger
+// of the two heals still to come and restarts the clock, so two never add.
+function mendLand(t, full) {
+  const heal = full ? t.maxHp - t.hp : t.maxHp * HEALER.mendShare,
+    old = t.mend ? t.mend.left * t.mend.rate : 0,
+    best = Math.max(heal, old);
+  t.mend = { left: HEALER.mendT, rate: best / HEALER.mendT };
+}
+// One step of a Mend on `t`: heals `rate * dt` (never past full) and ends it.
+function mendStep(t, dt) {
+  const m = t.mend;
+  if (!m) return;
+  const d = Math.min(dt, m.left);
+  t.hp = Math.min(t.maxHp, t.hp + m.rate * d);
+  m.left -= d;
+  if (m.left <= 0) t.mend = null;
+}
 function useTool(ix, iz, il) {
   const p = G.player,
     id = p.cls.tool.id;
@@ -3942,6 +3969,13 @@ function useTool(ix, iz, il) {
     SFX.knife();
     startDodge(-Math.sin(a), -Math.cos(a), 1, true);
     p.iframe = 0.36;
+  } else if (id === "mend") {
+    // a read from the book, rooted; the charge goes when it lands (playerUpdate)
+    p.state = "mend";
+    p.t = 0;
+    p.vx = p.vz = 0;
+    p.toolCD = 0.35;
+    return true;
   }
   p.tool--;
   p.toolCD = 0.35;
@@ -4056,6 +4090,8 @@ function playerUpdate(dt) {
     p.t += dt;
     return;
   }
+  // a landed Mend runs on whatever the player is doing, a hold or a close-up too
+  mendStep(p, dt);
   if (p.state === "inspect") {
     inspectUpdate(dt);
     return;
@@ -4434,6 +4470,20 @@ function playerUpdate(dt) {
       }
       if (p.t > 0.9) p.state = "free";
       if (p.buf === "dodge" && p.t < 0.4) doAct("dodge");
+      break;
+    }
+    case "mend": {
+      // the read: rooted, the turn allowed; the Mend lands at its end
+      p.t += dt;
+      p.vx = p.vz = 0;
+      p.yaw = dampAng(p.yaw, p.lock ? lockYaw : il > 0 ? Math.atan2(ix, iz) : p.yaw, 10, dt);
+      if (p.t >= HEALER.mendRead) {
+        p.state = "free";
+        p.tool--;
+        mendLand(p, false);
+        SFX.heal();
+        sparks(p.x, 1.2, p.z, 14, [0.4, 1, 0.5], 3, 0.7);
+      }
       break;
     }
     case "execute": {

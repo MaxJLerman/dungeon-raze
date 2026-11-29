@@ -337,6 +337,18 @@ function posePlayer(p) {
       B[0] = -2.3 * Math.sin(sat(p.t / 0.9) * PI);
       f.headN.r[0] = -0.3;
       break;
+    case "mend": {
+      // the read: the book held up open before the face, the mace hanging,
+      // the head bowed over the page
+      const k = sat(p.t / 0.18);
+      B[0] = lerp(-1.15, -1.7, k);
+      B[2] = -0.15;
+      A[0] = -0.3;
+      f.book.r[0] = lerp(0.55, 0.3, k);
+      f.headN.r[0] = 0.2 * k;
+      ch[0] = -0.05 * k;
+      break;
+    }
     case "execute": {
       const u = sat((p.t - 0.14) / 0.12);
       A[0] = lerp(0.8, -1.6, u);
@@ -714,6 +726,33 @@ const MINE_FIG = (() => {
   n.add(part("cyl", hexc(0x55575c), 0.16, 0.06, 0.16, 0, 0.1, 0));
   return n;
 })();
+// The Healer's Mend: green motes drawn up off the page while it is read, then
+// a soft pool of light at the feet and slow motes rising round the body while
+// the heal runs, fading over its last half second. Additive sprites and rings.
+function drawMendFx(p) {
+  const reading = p.state === "mend",
+    k = p.mend ? sat(p.mend.left / 0.5) : 0;
+  if (!reading && !p.mend) return;
+  if (reading) {
+    const u = sat(p.t / HEALER.mendRead),
+      q = R.nodePos(p.fig.book, 0, 0, 0);
+    R.sprite(q[0], q[1], q[2], 0.5 + 0.5 * u, 0.4, 1, 0.55, 0.35 + 0.5 * u);
+    for (let i = 0; i < 6; i++) {
+      const w = (G.t * 0.9 + i / 6) % 1;
+      R.sprite(q[0] + Math.sin(i * 2.4) * 0.25, q[1] + w * 0.8, q[2] + Math.cos(i * 2.4) * 0.25, 0.12, 0.5, 1, 0.6, 0.8 * (1 - w) * u);
+    }
+    R.ring(p.x, 0.12, p.z, 0.9 - 0.3 * u, 1.0 - 0.3 * u, 0.4, 1, 0.55, 0.5 * u);
+    return;
+  }
+  const pul = 0.75 + 0.25 * Math.sin(G.t * 5);
+  R.ring(p.x, 0.12, p.z, 0.5, 1.0, 0.4, 1, 0.55, 0.7 * k * pul);
+  R.sprite(p.x, 0.25, p.z, 1.9, 0.3, 1, 0.45, 0.28 * k * pul);
+  for (let i = 0; i < 7; i++) {
+    const w = (G.t * 0.45 + i / 7) % 1,
+      an = i * 2.4 + G.t * 0.8;
+    R.sprite(p.x + Math.cos(an) * 0.55, 0.1 + w * 1.9, p.z + Math.sin(an) * 0.55, 0.14, 0.5, 1, 0.6, 0.85 * Math.sin(w * PI) * k);
+  }
+}
 function drawMines() {
   for (const m of G.mines) {
     MINE_FIG.p[0] = m.x;
@@ -1177,6 +1216,7 @@ function render() {
       R.sprite(p.x, cy, p.z, SR * 1.15, cc[0], cc[1], cc[2], 0.12 * k);
     }
   }
+  if (p.state !== "dead") drawMendFx(p);
   for (const q of G.pending) {
     if (!q.beam) continue;
     const k = 1 - q.t / 0.9,

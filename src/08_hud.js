@@ -119,8 +119,12 @@ const HUD = (() => {
       el.flasks.innerHTML = pips(p.flasks, 3, "◆");
       el.knives.innerHTML = pips(p.tool, cl.tool.max, cl.tool.ch);
     }
-    const bt = p.buff
-      ? p.buff.toUpperCase() + " " + Math.ceil(p.buffT) + "s"
+    // the buff line: Berserk or Fortress, and a Mend running beside it
+    const bl = [];
+    if (p.buff) bl.push(p.buff.toUpperCase() + " " + Math.ceil(p.buffT) + "s");
+    if (p.mend) bl.push("MEND " + Math.ceil(p.mend.left) + "s");
+    const bt = bl.length
+      ? bl.join(" · ")
       : p.focus >= cl.special.cost
         ? cl.special.name.toUpperCase() + " READY"
         : "";

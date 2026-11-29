@@ -3,7 +3,7 @@
 ## Player (`playerUpdate` in `06_game.js`)
 
 - State machine in `playerUpdate`: `free`, `guard`, `attack`, `dodge`, `hit`,
-  `gbreak`, `heal`, `execute`, `blink`, `grapple`, `inspect`, `held`, `dead`.
+  `gbreak`, `heal`, `mend`, `execute`, `blink`, `grapple`, `inspect`, `held`, `dead`.
 - **`held`.** A grabbing enemy calls `grabPlayer(e, { dps, tx, tz, speed })`
   and sets its own state to `hold`. It refuses (false) in the dodge's
   invulnerability, during `G.grabGrace`, and when the player is `dead`,
@@ -75,10 +75,9 @@ inserted into `CLASSES` after `ranger` so `CLASS_IDS` lists the six base
 classes first. Every number it adds is a field of `HEALER`, every one a
 first guess; a task reads the fields it uses. The class entry itself holds
 `steal`, `offline: true` (co-op does not offer it yet, `coop.md`), the
-tool `mend` and the ability `ward` (named "Guardian"). Mend and Guardian
-are not built in this task: pressing them does nothing but spend the
-charge and the focus, until the later tasks add their branches to
-`useTool` and `useSpecial`.
+tool `mend` and the ability `ward` (named "Guardian"). Mend is built (below).
+Guardian is not yet: pressing it does nothing but spend the focus, until a
+later task adds its branch to `useSpecial`.
 
 - **Mace and life steal.** The chain is `h1` to `h3`, between the Tanker's
   `t1` to `t3` and the Fighter's in damage. In `hitEnemy`, a hit with
@@ -107,6 +106,35 @@ charge and the focus, until the later tasks add their branches to
   `c.steal`, past the ambush and back multipliers. `counterT`, `countering`
   and `shieldFx` are cleared in `makePlayer`, `setClass`, `resetRun` and
   `respawn`. The field is drawn in `07_render.js`, see `rendering.md`.
+- **Mend** (`useTool` branch `mend`, state `mend`). Pressing Tool puts the
+  player in state `mend` and spends nothing yet: a read of `HEALER.mendRead`
+  (0.6 s), rooted (`vx`, `vz` zero) but free to turn (to the lock, else the
+  input). At its end the state goes `free`, one charge is spent, `mendLand(p,
+  false)` runs, `SFX.heal()` and green sparks play. A hit in the read does
+  what a hit does in any state: `hurtPlayer` puts the player in `hit`, the
+  read is gone and **no charge is spent**. `mendLand(t, full)` lays a Mend on
+  any player record `t` (never reads `G.player`, so stage 2 can call it on a
+  partner's record): `t.mend = { left, rate }`, `left = HEALER.mendT`, `rate`
+  the heal divided by `mendT`; the heal is `maxHp * HEALER.mendShare`, or
+  with `full` all that is missing (`maxHp - hp`, stage 2's near-dead
+  partner). On a `t` already mending it keeps the larger of the two heals
+  still to come (`left * rate`) and restarts `left`, so two Mends never add.
+  `mendStep(t, dt)` heals `rate * dt` (never past full) and counts `left`
+  down, clearing `t.mend` at 0; `playerUpdate` calls it once per step for
+  `G.player` in every state but `dead` (so it runs through a hold, a
+  close-up, a dodge) and a Mend that has landed finishes wherever the
+  player goes. While `p.mend`, `hurtPlayer` multiplies `dmg` by `1 -
+  HEALER.mendCut` once, after the invulnerability early return and before
+  the guard, so a block's chip and an unblocked hit both shrink. It is its
+  own field, not `p.buff`, which holds one of Berserk or Fortress. `p.mend`
+  is cleared in `makePlayer`, `setClass`, `resetRun` and `respawn`. The HUD's
+  buff line (`08_hud.js`) shows `MEND 3s` while it runs, after any `p.buff`
+  text and joined to it with a dot, on touch too (it is the same element).
+  The drawing is in `07_render.js` (`drawMendFx`, `posePlayer`'s `mend`
+  case), see `rendering.md`. Stage 2 adds the partner in reach
+  (`HEALER.mendR`) and passes `full` for one under a quarter of their health.
+  The wire's list of states (`06c_coopwire.js`) has no `mend`; the Healer is
+  `offline` until stage 2 settles that.
 - **Figure** (`makePlayerFig("healer")`): a robe, a circlet, a mace in
   `handR` and a book in `f.book` on `handL` (its pages carry a faint
   glow). `posePlayer` holds the book up at the chest, closes it for the
@@ -115,7 +143,9 @@ charge and the focus, until the later tasks add their branches to
 - The class colour is `AZURE` (0.45, 0.65, 1), told from `CYAN` and
   `VIOLET` by the class card and by the library's books
   (`shots/t36-card.png`, `shots/t35-books-classes.png`).
-- Tests: `tests/t36.mjs` (the mace's steal, the class's table, co-op
+- Tests: `tests/t36.mjs` (Mend: the heal, the root, the cut, the chip, a
+  hit in the read, two Mends, `full`, a hold and death, the clears, the hall's
+  dummy, the HUD line, two screenshots; the mace's steal, the class's table, co-op
   refusing it, the block from behind, the parry heal, the counter's
   damage, steal and lapse, screenshots of the idle, the chain, the slam,
   the guard, a block, a parry, the field in the hall and the card) and the `healer` case of `tests/t6.mjs`.
