@@ -222,8 +222,19 @@
   tests. The camera itself inside a prop (Review Focus 4 of the Grove's
   plan) is covered too: the prop's faces in front of it are on the line.
   Only world vertices carry a material, so figures and effects never thin
-  out. **Cost:** a `discard` in the one lit shader can turn off early depth
-  testing for every draw on some GPUs; nothing measured it on a phone yet.
+  out. **Two lit programs (the Grove's Ruling R1).** A `discard` in a
+  program can cost every draw of it its early depth test or hidden-surface
+  removal on tile-based phone GPUs, so the lit shader is compiled twice from
+  one source: `litPlain` without the block, and `litSee` with
+  `#define SEE`, which the block sits under (`#ifdef SEE`). `R.setWorld`
+  picks once per world: `litSee` only when the world's `mat` holds a
+  `MAT.PROP` byte (the Grove), `litPlain` otherwise (the cave, the big cave,
+  the sewer, the hall), and every draw of the frame (world and figures) uses
+  the one picked. The uniforms are the same in both; `begin` uploads the
+  segment only when the program has `uSeeR`. `R.seeing` says which is in use,
+  for tests. The Grove's own draws still pay the cost; nothing measured it
+  on a phone yet. `tests/t38.mjs` checks the pick ("only a world with props
+  draws with the see-through program").
   `tests/t38.mjs` ("a curtain between the camera and the player lets the
   player show", "the camera inside a prop is still see-through") pins the
   camera (by wrapping `R.setCam`), the lights (`R.setLights`) and the
@@ -234,7 +245,10 @@
   (from inside a tall cap's head), with it off 0 and 0.007. About 0.43 is
   the most it could be, the share of that box the figure covers, so the
   rule shows about three quarters of the figure. Look at
-  `shots/grove_curtain.png`.
+  `shots/grove_curtain.png` and `shots/grove_inside.png` (with the camera
+  inside a prop, all of it near the eye is in the tube, so the whole view
+  wears a fine haze of the prop's colour; the scene and the player read
+  through it).
 - `R.setWorld(pos, col, mat, pieces)` uploads the world and frees the one it
   replaces. A cave or the sewer uploads `G.world`'s own arrays (`newRun`).
   **The hall uploads more than its world:** `enterHub` calls it after

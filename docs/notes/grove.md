@@ -198,16 +198,20 @@ a glade so a player sees glimpses, not the whole room.
   glade and the heart, curtains' bottoms 0.6 to 1 m, tall caps 2.5 to 4 m,
   `MAT.PROP` in the mesh); caps round a lurkcap (`DF.dressGrove` on Grove 5
   with one added to its spawns); the see-through rule behind a curtain and
-  from inside a tall cap's head (`rendering.md`); `sounds` on every world;
+  from inside a tall cap's head, and only the Grove using the lit program
+  with the see-through discard (`rendering.md`); `sounds` on every world;
   and, with `GROVE.sound` raised to 5 a second for 4 s, each sound played in
   the Grove and none in the cave. Look at `shots/grove_top.png` (the field from above:
   floor green by depth, stalks white, alcove centres cyan, spawns red,
   shrines amber, the heart blue; north is up), `shots/grove_glade.png` (the
   glade with the most stalks), `shots/grove_tunnel.png` (along the
   longest tunnel), `shots/grove_heart.png` (into the heart glade from its
-  south edge) and `shots/grove_curtain.png` (a curtain between the camera
-  and the player, thinned out round the line between them), and
-  `iphone-se-grove_glade` (`DEVICE=iphone-se`).
+  south edge), `shots/grove_curtain.png` (a curtain between the camera
+  and the player, thinned out round the line between them) and
+  `shots/grove_inside.png` (the camera inside a tall cap's head: the head
+  round the eye is thinned out over the whole view, a fine haze of its
+  colour over a scene that reads through it), and their `iphone-se-`
+  copies (`DEVICE=iphone-se`, the whole of t38, which passes there too).
 - `tests/t22.mjs` holds `GOLD` hashes of Groves 1, 7 and 99 (mesh, colours,
   materials, spawns, pieces, lights and halos): "Grove layouts keep their
   hashes". Change them only for a change meant to alter the Grove, and say

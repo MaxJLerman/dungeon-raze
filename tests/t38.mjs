@@ -52,7 +52,7 @@ const seeKit = `const R = DF.R, R0 = (window.__R0 ||= { setCam: R.setCam, setLig
     const pair = async (off) => { R.seeOff = off; mode = "with"; p.x = P.x; p.z = P.z; p.yaw = Math.atan2(dx, dz); await grab(); const a = await grab();
       mode = "without"; p.x = P.x + dx * 40; p.z = P.z + dz * 40; await grab(); const b = await grab(); p.x = P.x; p.z = P.z; return diff(a, b); };
     try { const diffOn = +(await pair(false)).toFixed(3), diffOff = +(await pair(true)).toFixed(3); return { diffOn, diffOff, seg, box }; }
-    finally { mode = "with"; window.__pinned = { P, E }; unpin(); } };`;
+    finally { mode = "with"; unpin(); } };`;
 export default [
   grove("25 glades, every one reachable, path ends at the heart", `const n = w.nodes;
   const reach = n.every((o) => w.route(w.spawn.x, w.spawn.z, o.x, o.z, 0.5) !== null);
@@ -183,7 +183,7 @@ export default [
   DF.newRun(5, "grove"); DF.show("play"); G.state = "play"; const w = G.world; for (const e of G.enemies) e.x += 500;
   const pick = findView(w, "curtain", (c, dx, dz) => ({ P: { x: c.x + dx * 2.5, z: c.z + dz * 2.5 }, E: { x: c.x - dx * 3, y: 3.2, z: c.z - dz * 3 } }));
   if (!pick) return { pass: false, why: "no curtain with a clear view" };
-  const r = await see(pick);
+  const r = await see(pick); window.__pinned = { P: pick.P, E: pick.E };
   return { pass: r.diffOn > 0.3 && r.diffOff < 0.1 && r.seg, ...r, at: [Math.round(pick.c.x), Math.round(pick.c.z)] };`),
   // Review Focus 4: the camera inside a tall cap's head, 0.4 of its radius
   // from the middle and 0.25 m under its top, looking at the player 5.4 m off
@@ -191,8 +191,13 @@ export default [
   DF.newRun(5, "grove"); DF.show("play"); G.state = "play"; const w = G.world; for (const e of G.enemies) e.x += 500;
   const pick = findView(w, "tall", (c, dx, dz) => { const E = { x: c.x - dx * 0.4 * c.r, y: c.h - 0.25, z: c.z - dz * 0.4 * c.r }; return { P: { x: E.x + dx * 5.4, z: E.z + dz * 5.4 }, E }; });
   if (!pick) return { pass: false, why: "no tall cap with a clear view" };
-  const r = await see(pick), inside = Math.hypot(pick.E.x - pick.c.x, pick.E.z - pick.c.z) < pick.c.r;
+  const r = await see(pick), inside = Math.hypot(pick.E.x - pick.c.x, pick.E.z - pick.c.z) < pick.c.r; window.__pinnedIn = { P: pick.P, E: pick.E };
   return { pass: r.diffOn > 0.3 && inside && r.seg, inside, ...r, at: [Math.round(pick.c.x), Math.round(pick.c.z)] };`),
+  // Ruling R1: the program with the discard is used only by a world with props
+  step("only a world with props draws with the see-through program", `const R = DF.R, got = {};
+  DF.newRun(99); got.cave = R.seeing; DF.newRun(99, "cave", true); got.big = R.seeing; DF.newRun(5, "sewer"); got.sewer = R.seeing;
+  DF.enterHub(); got.hall = R.seeing; DF.newRun(5, "grove"); got.grove = R.seeing; DF.newRun(99); got.back = R.seeing;
+  return { pass: got.grove === true && !got.cave && !got.big && !got.sewer && !got.hall && got.back === false, ...got };`),
   step("every world says its sounds", `DF.newRun(99); const cave = G.world.sounds; DF.newRun(99, "cave", true); const big = G.world.sounds;
   const sewer = DF.genSewer(5).sounds, hall = DF.genHub().sounds, grove = DF.genGrove(5).sounds;
   const fns = typeof DF.SFX.creak === "function" && typeof DF.SFX.puff === "function";
@@ -225,10 +230,12 @@ export default [
   { ...grove("a twisting tunnel, for looking at", `const e = w.edges.slice().sort((a, b) => b.pts.length - a.pts.length)[0], A = w.nodes[e.a];
     const out = e.pts.filter((q) => D(q, A) > A.r + 4), q0 = out[1], q1 = out[3];
     return { ...look(q0.x, q0.z, Math.atan2(q1.x - q0.x, q1.z - q0.z), 0.2), e: [e.a, e.b] };`), wait: 400, shot: "grove_tunnel" },
-  // the view of the curtain step, its camera pinned again, the rule on
-  { ...grove("a curtain between the camera and the player, for looking at", `const q = window.__pinned; if (!q) return { pass: false, why: "the curtain step found no view" };
-    const R = DF.R, R0 = window.__R0; look(q.P.x, q.P.z, Math.atan2(q.P.x - q.E.x, q.P.z - q.E.z), 0.3);
-    R.setCam = () => R0.setCam(q.E.x, q.E.y, q.E.z, q.P.x, 1.0, q.P.z, 1.08); return { pass: true };`), wait: 400, shot: "grove_curtain" },
+  // the views of the two see-through steps, their cameras pinned again, the
+  // rule on: behind a curtain, and from inside a tall cap's head
+  ...[["curtain", "__pinned", "grove_curtain"], ["tall cap", "__pinnedIn", "grove_inside"]].map(([what, key, shot]) => ({
+    ...grove(`the ${what} view, for looking at`, `const q = window.${key}; if (!q) return { pass: false, why: "the ${what} step found no view" };
+    const R = DF.R, R0 = window.__R0; Object.assign(R, R0); look(q.P.x, q.P.z, Math.atan2(q.P.x - q.E.x, q.P.z - q.E.z), 0.3);
+    R.setCam = () => R0.setCam(q.E.x, q.E.y, q.E.z, q.P.x, 1.0, q.P.z, 1.08); return { pass: true };`), wait: 400, shot })),
   { ...grove("the heart glade, for looking at", `if (window.__R0) Object.assign(DF.R, window.__R0);
     const h = w.heart; return look(h.x, h.z - h.r * 0.75, 0, 0.3);`), wait: 400, shot: "grove_heart" },
 ];
