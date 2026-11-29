@@ -513,7 +513,7 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   the Warden for two's seize landed on this player, above), `cls` (`["cls", seq, class]`, a class
   picked on the room screen or changed from the pause menu mid-run: the
   proxy becomes that class where it stands, with the same share of health,
-  a hidden one as the first base class, and the other player is told with
+  one that is not online as the first online class, and the other player is told with
   the host's own `cls`). The host's events carry a world description `D =
   { e, kind, grade, seed, sum, n, enemies, dead, bossDead, seal, t }`: the epoch,
   `"hub"` or `"cave"`, the grade (`null` in the hall), the seed (0 in the
@@ -612,8 +612,14 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   page whose `at` the host answered after the fight (it was told nothing of
   the kill) has the boss dead and its gate open. A wipe after the boss's
   death sends `bossDead` true again and the gate is left as it is. `coopPeer` takes pids 1 and 2
-  only, never its own. A hidden class plays as the first base class
-  (`coopBaseCls`), on both sides, and the save is not changed.
+  only, never its own. A class that is not online plays as the first online
+  one (`coopBaseCls`, and the host's `baseCls`, both asking `classOnline`
+  in `06_game.js`: the class exists, is not `hidden` and is not
+  `offline`), on both sides, and the save is not changed. The Healer
+  carries `offline: true` through stage 1 of its branch: it is a
+  pickable class in a solo game, the room screen says "The Healer cannot
+  play online yet, so you play the Assassin", and `tests/t36.mjs` checks
+  both.
 - **The client between worlds** (`07c`). `coopBuild(d)` builds the world a
   join or a `world` describes without leaving co-op (`enterHub(d.from,
   true)` or `enterCave(grade, seed, d.n === 2)`), returns false if its sum differs,
@@ -807,7 +813,7 @@ relay: "open" | "error" | "closed" }`; a closed relay leaves the run going
   `.picker`, with its line `#coopClsLbl`) is shown only while this page is
   joined, so to the host once its Worker has answered and to the friend
   once the join has arrived, a friend who joins mid-run included.
-  `renderPicker` fills it with the base classes only and marks
+  `renderPicker` fills it with the online classes only (`classOnline`) and marks
   `coopMyCls()`. A card's click is the one click handler for every `.card`
   (`setClass`, so the save and this page's player change), which then
   calls `coopClsPicked()`: in a co-op run `CC.cls` is set and the host is
@@ -815,8 +821,9 @@ relay: "open" | "error" | "closed" }`; a closed relay leaves the run going
   sends. The cards sit below Start and Back so those stay in reach on a
   short screen. **The class can also change mid-run**, from the pause
   screen's Change class, by the same click handler: during a co-op run
-  (`NET.client`) `renderPicker` gives every picker the base classes only
-  and marks `G.player.clsId`, so a hidden class cannot be picked there.
+  (`NET.client`) `renderPicker` gives every picker the online classes only
+  and marks `G.player.clsId`, so a hidden class or the Healer cannot be
+  picked there.
   **The invite link** is this page's own address with `?room=CODE`
   (`coopInviteUrl`; the address without its query or hash, so the Pages
   site on the Pages site and localhost on localhost). `boot` calls
@@ -1100,7 +1107,8 @@ relay: "open" | "error" | "closed" }`; a closed relay leaves the run going
   16 rooms and about 47 alone. How long such a run takes, and whether that
   is too long, has not been tried by hand.
 
-- Co-op is grade E, two players and the five base classes, and assumes
+- Co-op is grade E, two players and the five online base classes (the
+  Healer is solo only for now), and assumes
   desktop Chrome or Safari. It has not been played by hand or between two
   machines. The relay is deployed on the owner's Cloudflare account, free
   plan; a change to `relay/` reaches players only when the owner runs

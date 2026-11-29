@@ -390,7 +390,7 @@ export default [
   for (const g of ["E", "C"]) {
     const list = many(g, 200), a = DF.hubBooks(list), sp = books(a).map(spot);
     out[g] = a.n;
-    c["fewer" + g] = a.n < 200 && a.n >= 63;
+    c["fewer" + g] = a.n < 200 && a.n >= 64;
     c["twice" + g] = same(a.pos, DF.hubBooks(list).pos) && same(a.col, DF.hubBooks(list).col);
     c["in" + g] = sp.every((o) => o && o.grade === g && o.clear);
     c["order" + g] = inOrder(sp);
@@ -399,7 +399,7 @@ export default [
     c["prefix" + g] = same(DF.hubBooks(list.slice(0, 40)).pos, a.pos.subarray(0, DF.hubBooks(list.slice(0, 40)).pos.length));
   }
   // as many as the store can keep of one gate all have a book
-  c.kept = DF.hubBooks(many("E", 63)).n === 63 && DF.hubBooks(many("D", 63)).n === 63;
+  c.kept = DF.hubBooks(many("E", 64)).n === 64 && DF.hubBooks(many("D", 64)).n === 64;
   // a full E puts nothing on D's shelves
   const mix = DF.hubBooks([...many("E", 200), rec("D", "mage", T0 - 1)]);
   c.mix = mix.n === out.E + 1 && books(mix).map(spot).filter((o) => o.grade === "D").length === 1;
@@ -501,14 +501,16 @@ export default [
   shelfShot("t35-books-s", [["S", 12]], 2, -30.5, Math.PI / 2, 0.15),
   {
     ...bstep("t35-books-classes", `
-  // two books of each of the eight classes, side by side on E's eye-level
-  // board, in CLASSES' order; seen over the player's head
+  // two books of each of the nine classes, side by side on E's eye-level
+  // board (the last book spills onto the board above), in CLASSES' order; seen over the player's head
   const ids = Object.keys(DF.CLASSES); DF.runsDrop();
   ids.forEach((id, i) => [0, 1].forEach((j) => DF.runsAdd(rec("E", id, T0 + (i * 2 + j) * 5400000))));
   DF.resetCleared(); DF.setClass("fighter"); DF.enterHub(); DF.show("play"); G.manual = true;
   const p = G.player, yaw = -Math.PI / 2; p.x = -4; p.z = -30.5; p.yaw = yaw; cam.yaw = yaw; cam.pitch = 0.35; cam.px = p.x; cam.pz = p.z; cam.cd = 5.6;
   const sp = books(DF.hubBooks(DF.runsAll())).map(spot);
-  return { pass: sp.length === 16 && sp.every((o) => o.grade === "E" && o.y === 1.75), books: sp.length };`),
+  // the eye-level board holds seventeen of the eighteen; the last goes to the board above
+  const eye = sp.filter((o) => o.y === 1.75).length;
+  return { pass: sp.length === 2 * ids.length && ids.length === 9 && sp.every((o) => o.grade === "E" && (o.y === 1.75 || o.y === 2.55)) && eye >= 16, books: sp.length, eye };`),
     wait: 700,
     shot: "t35-books-classes",
   },

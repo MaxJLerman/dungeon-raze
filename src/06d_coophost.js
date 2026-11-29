@@ -49,11 +49,8 @@ const COOP_HOST = COOP_HEADLESS_HERE
         for (const [id, px] of S.px) if (hears(px, ev)) tell(id, ev);
       };
       const r2 = (v) => Math.round(v * 100) / 100;
-      // co-op offers the base classes; anything else plays as the first
-      const baseCls = (id) =>
-        Object.hasOwn(CLASSES, id) && !CLASSES[id].hidden
-          ? id
-          : Object.keys(CLASSES).find((k) => !CLASSES[k].hidden);
+      // co-op offers the classes that are online; anything else plays as the first
+      const baseCls = (id) => (classOnline(id) ? id : CLASS_IDS.find(classOnline));
 
       // Who an enemy hunts: the nearest proxy that is there, alive and not
       // away, kept unless another is COOP.STICK nearer. 0 is nobody.

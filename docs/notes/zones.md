@@ -213,10 +213,10 @@
   board; once the last is passed the set is full, and that gate's later
   records have no book. A side set holds about 71 books, a back set about
   104 (t35's 200 records hold 71 on E and 104 on C); the store keeps at
-  most 63 of one gate (`RUNS_KEEP` 50 and a best for each of 13 keys: the
-  eight classes alone and the five base classes for two, since a hidden
-  class plays as a base one in co-op; `score.md`), and t35 checks 63 all
-  have a book on a side set. Each
+  most 64 of one gate (`RUNS_KEEP` 50 and a best for each of 14 keys: the
+  nine classes alone and the five online classes for two, since a hidden
+  class and the Healer play as another in co-op; `score.md`), and t35
+  checks 64 all have a book on a side set. Each
   book depends only on its own record and those before it on its set, so
   a newer record moves none.
   **Why the books are apart from the hall's mesh.** They depend on the
@@ -406,16 +406,20 @@
   screen once a room is up (`coop.md`), and `openMenu("coop")` calls
   `renderPicker()` for the cards there. `renderPicker` fills every
   `.picker`; the room screen's (`#coopCls`), and every one during a co-op
-  run, gets the base classes only. An
+  run, gets the classes co-op plays only (`classOnline`: not hidden and
+  not `offline`, so not the Healer yet). An
   address with `?room=CODE` opens the room screen at boot
   (`coopInvite`, `coop.md`). Open the class screen through `openMenu`,
   never `show("class")`, or `classFor` is stale.
-- **The line of class cards.** `.cards` is a grid of five to a row. On a
+- **The line of class cards.** `.cards` is a grid of five to a row, so the
+  six base classes are five and the Healer alone on a second row (it reads
+  well and `.cards` was left as it was; the hidden classes then make rows
+  of five and four). On a
   screen 420 px high or less (a phone on its side) the template makes it
   one line that scrolls sideways and reaches both edges of the screen,
   through `.scr`'s side padding, which `.scr` holds as `--side-l` and
-  `--side-r`: five cards fit between the padding, so with the hidden
-  classes open the sixth shows at the edge. `renderPicker` rebuilds the
+  `--side-r`: five cards fit between the padding, so the sixth (the Healer, then the
+  hidden ones) shows at the edge. `renderPicker` rebuilds the
   cards on every pick, so it keeps each line's `scrollLeft`, and
   `cardsReveal()` brings the chosen card into the line clear of the
   padding. `openMenu` calls it again after `show`, because a line on a
@@ -656,8 +660,10 @@
   Once the store holds more than it keeps (`RUNS_KEEP`, `score.md`) the
   oldest record that is not a best is dropped, and every later book on
   that set moves up into its room.
-- In `t35-books-classes` the eight bindings read as eight colours: teal,
-  burnt orange, khaki, violet, green, crimson, mustard and magenta. The
+- In `t35-books-classes` the nine bindings read as nine colours: teal,
+  burnt orange, khaki, violet, green, the Healer's blue, crimson, mustard
+  and magenta (18 books: 17 fill the eye-level board, the last goes to the
+  board above). The
   nearest pair is Tanker's khaki and Sapper's mustard, whose own colours
   are both yellows (1, 0.85, 0.45 and 1, 0.92, 0.15); by the numbers the
   nearest two bindings are Enforcer's and Fighter's (0.19 apart in the

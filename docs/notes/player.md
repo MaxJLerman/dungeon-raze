@@ -68,11 +68,48 @@
   through `hurtPlayer`, which handles invulnerability, perfect dodge, parry,
   block, guard break and class armour.
 
+## The Healer (`CLASSES.healer`, `HEALER` in `06_game.js`)
+
+The sixth base class (stage 1 of `docs/superpowers/specs/2026-11-29-healer-design.md`),
+inserted into `CLASSES` after `ranger` so `CLASS_IDS` lists the six base
+classes first. Every number it adds is a field of `HEALER`, every one a
+first guess; a task reads the fields it uses. The class entry itself holds
+`steal`, `offline: true` (co-op does not offer it yet, `coop.md`), the
+tool `mend` and the ability `ward` (named "Guardian"). Mend and Guardian
+are not built in this task: pressing them does nothing but spend the
+charge and the focus, until the later tasks add their branches to
+`useTool` and `useSpecial`.
+
+- **Mace and life steal.** The chain is `h1` to `h3`, between the Tanker's
+  `t1` to `t3` and the Fighter's in damage. In `hitEnemy`, a hit with
+  `o.src === "melee"` while the class has `steal` heals the player by
+  `dmg * mult * steal`, after the ambush and back multipliers and
+  Berserk's, never past full health and never for a co-op `o.pre`
+  proposal. Only a melee hit of a class that has the field steals.
+- **Book slam** (`hslam`): a wide cone (`range` 2.4, `arc` 2) of little
+  damage and a strong shove. A move's optional `knock` is passed to
+  `hitEnemy` as `o.knock` and replaces the default knock speed (5, or 9
+  for a heavy hit); `hslam` has 16. `hdash` is a short charge.
+- **Guard.** `guardArc` 3.3 is more than pi, so `hurtPlayer`'s `facing` test
+  passes for a hit from any side: the guard holds from every side.
+- **Figure** (`makePlayerFig("healer")`): a robe, a circlet, a mace in
+  `handR` and a book in `f.book` on `handL` (its pages carry a faint
+  glow). `posePlayer` holds the book up at the chest, closes it for the
+  guard and raises it for the slam; `poseBase` does not reset `f.book.r`,
+  so each pose sets it.
+- The class colour is `AZURE` (0.45, 0.65, 1), told from `CYAN` and
+  `VIOLET` by the class card and by the library's books
+  (`shots/t36-card.png`, `shots/t35-books-classes.png`).
+- Tests: `tests/t36.mjs` (the mace's steal, the class's table, co-op
+  refusing it, screenshots of the idle, the chain, the slam, the guard
+  and the card) and the `healer` case of `tests/t6.mjs`.
+
 ## Recipe: add or tune a move
 
 Edit `MOVES` in `06_game.js`. Fields: `wind`, `act`, `rec` (seconds), `dmg`,
 `post` (posture damage), `range`, `arc` (radians, `TAU` for all round), `lunge`
-(distance moved), `stam`, `next` (the chained move), `anim`, `tilt` and `dir`
+(distance moved), `knock` (the enemy's knock speed on a hit, in place of
+5, or 9 for a `heavy` move), `stam`, `next` (the chained move), `anim`, `tilt` and `dir`
 (slash arc shape), `heavy`, `lance` (straight thrust effect), and `blast`
 (`{ d, r, dmg, post }`: an `explode` `d` metres ahead when the act starts,
 in place of the melee hit), and `reach` (aims as far as `range`, drawn as a

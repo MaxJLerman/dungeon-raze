@@ -17,6 +17,7 @@ export default [
   { name: "tanker", eval: fight("tanker", 2.4) },
   { name: "mage", eval: fight("mage", 9) },
   { name: "ranger", eval: fight("ranger", 10) },
+  { name: "healer", eval: fight("healer", 2.4) },
   { name: "enforcer", eval: fight("enforcer", 8) },
   { name: "sapper", eval: fight("sapper", 2.6) },
   {

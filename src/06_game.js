@@ -243,6 +243,11 @@ function classOpen(id) {
 function pickable() {
   return CLASS_IDS.filter(classOpen);
 }
+// A class co-op plays: not hidden and not marked offline (the Healer, for now).
+// The room's picker, the client and the host all ask this one question.
+function classOnline(id) {
+  return Object.hasOwn(CLASSES, id) && !CLASSES[id].hidden && !CLASSES[id].offline;
+}
 // true when the class was locked until now
 function unlockClass(id) {
   if (!Object.hasOwn(CLASSES, id) || UNLOCKED.has(id)) return false;
@@ -362,7 +367,35 @@ const WHITE = [1, 0.95, 0.8],
   GOLD = [1, 0.85, 0.45],
   CRIMSON = [1, 0.28, 0.32],
   HAZARD = [1, 0.92, 0.15],
-  MAGENTA = [0.95, 0.3, 0.75];
+  MAGENTA = [0.95, 0.3, 0.75],
+  AZURE = [0.45, 0.65, 1];
+
+// The Healer's numbers, every one a first guess (docs/notes/player.md). A
+// field is read where its behaviour lives; stage 1's first task uses `steal`.
+const HEALER = {
+  steal: 0.06, // mace hit life steal, share of damage dealt
+  parryHeal: 8, // health a parry gives
+  counterT: 1, // seconds after a parry the next swing is a counter
+  counterMul: 1.6, // a counter's damage
+  counterSteal: 0.25, // a counter's life steal
+  mendRead: 0.6, // seconds rooted reading Mend
+  mendT: 4, // seconds a Mend heals and buffs
+  mendShare: 1 / 3, // share of full health a Mend heals
+  mendCut: 0.3, // share of damage a Mend's buff takes off
+  mendR: 6, // metres a Mend reaches (stage 2: the partner)
+  wardT: 15, // seconds the guardian lasts
+  wardEvery: 1.1, // seconds between its strikes
+  wardDmg: 8,
+  wardPost: 8,
+  wardLock: 6, // metres: lock or last-hit target in reach
+  wardNear: 5, // metres: nearest hunter in reach
+  wardSteal: 0.2, // share of its damage that heals the healer
+  firstR: 4, // metres: wind-ups it strikes first at
+  firstCD: 2.5, // seconds between first strikes
+  stillT: 1.5, // seconds still before fading
+  fadeT: 0.25, // seconds to fade in or out (drawing only)
+  touch: 0.15, // metres past the two bodies' radii that finds a hidden healer
+};
 
 // ---- classes ----
 const CLASSES = {
@@ -519,6 +552,48 @@ const CLASSES = {
       [
         "Trait",
         "Fastest on foot. Double damage on enemies that have not noticed you",
+      ],
+    ],
+  },
+  // the sixth base class: a mace and a book. `offline` keeps it out of co-op for
+  // stage 1 (classOnline); `steal` is the share of a mace hit it keeps as life
+  healer: {
+    name: "Healer",
+    tag: "Mace and book",
+    offline: true,
+    hp: 110,
+    stam: 100,
+    walk: 5.0,
+    run: 7.5,
+    chain: "h1",
+    heavy: "hslam",
+    dash: "hdash",
+    ambush: 1.5,
+    back: 1.25,
+    parry: 0.2,
+    blockMul: 1.4,
+    chip: 0.2,
+    // more than pi: the guard holds from every side (hurtPlayer's facing test)
+    guardArc: 3.3,
+    col: AZURE,
+    steal: HEALER.steal,
+    dodge: { dist: 4.6, dur: 0.44, ifr: 0.28, cost: 22 },
+    tool: { id: "mend", name: "Mend", max: 3, ch: "✚" },
+    special: { id: "ward", name: "Guardian", cost: 50 },
+    kit: [
+      ["Attack", "Three mace blows. Each one steals a little life"],
+      ["Heavy", "Book slam: shove back what is in front of you"],
+      [
+        "Tool",
+        "Mend: heal yourself and anyone near over 4 seconds, and take less damage meanwhile",
+      ],
+      [
+        "Ability",
+        "Guardian: a spirit fights at your side and strikes first at anything about to hit you",
+      ],
+      [
+        "Trait",
+        "Stand still to fade from sight. Your force field guards every side",
       ],
     ],
   },
@@ -893,6 +968,88 @@ const MOVES = {
     heavy: true,
     lance: true,
     ifr: 0.42,
+  },
+  // healer: a mace between the Tanker's and the Fighter's in damage; the book
+  // slam is a wide cone that shoves, for little damage
+  h1: {
+    anim: "r",
+    wind: 0.17,
+    act: 0.1,
+    rec: 0.33,
+    dmg: 17,
+    post: 16,
+    range: 2.8,
+    arc: 2.0,
+    lunge: 1.3,
+    stam: 10,
+    next: "h2",
+    tilt: 0.25,
+    dir: 1,
+  },
+  h2: {
+    anim: "rb",
+    wind: 0.17,
+    act: 0.1,
+    rec: 0.33,
+    dmg: 18,
+    post: 16,
+    range: 2.8,
+    arc: 2.0,
+    lunge: 1.3,
+    stam: 10,
+    next: "h3",
+    tilt: -0.2,
+    dir: -1,
+  },
+  h3: {
+    anim: "over",
+    wind: 0.28,
+    act: 0.12,
+    rec: 0.48,
+    dmg: 28,
+    post: 30,
+    range: 2.9,
+    arc: 1.4,
+    lunge: 1.5,
+    stam: 14,
+    next: null,
+    tilt: 1.45,
+    dir: 1,
+    heavy: true,
+  },
+  hslam: {
+    anim: "hslam",
+    wind: 0.3,
+    act: 0.1,
+    rec: 0.4,
+    dmg: 8,
+    post: 40,
+    range: 2.4,
+    arc: 2.0,
+    lunge: 0.6,
+    stam: 20,
+    next: null,
+    tilt: 1.45,
+    dir: 1,
+    heavy: true,
+    knock: 16,
+  },
+  hdash: {
+    anim: "over",
+    wind: 0.14,
+    act: 0.12,
+    rec: 0.4,
+    dmg: 20,
+    post: 22,
+    range: 3.0,
+    arc: 1.4,
+    lunge: 3.8,
+    stam: 14,
+    next: "h2",
+    tilt: 1.45,
+    dir: 1,
+    heavy: true,
+    lance: true,
   },
   // mage
   m1: {
@@ -2703,6 +2860,9 @@ function hitEnemy(e, dmg, post, o = {}) {
     mult *= 1.4;
     p.hp = Math.min(p.maxHp, p.hp + dmg * 0.15);
   }
+  // the Healer's mace keeps a share of what it deals, past every multiplier
+  if (c.steal && o.src === "melee" && !o.pre)
+    p.hp = Math.min(p.maxHp, p.hp + dmg * mult * c.steal);
   const hp0 = e.hp;
   // a co-op client proposes its hit to the host and shows its own guess
   if (NET && NET.onHit(e, dmg * mult, post, o, mult)) {
@@ -2720,7 +2880,7 @@ function hitEnemy(e, dmg, post, o = {}) {
   // posture and can stagger or kill, but gives no knockback, flinch, hitstop,
   // shake, focus or hit sound, like atk.dot in hurtPlayer.
   if (e.def.poise === 0 && !o.dot) {
-    const k = o.heavy ? 9 : 5;
+    const k = o.knock || (o.heavy ? 9 : 5);
     e.kx = dx * k;
     e.kz = dz * k;
   }
@@ -4147,7 +4307,12 @@ function playerUpdate(dt) {
             continue;
           if (!w.los(p.x, p.z, e.x, e.z)) continue;
           p.hitSet.add(e);
-          hitEnemy(e, m.dmg, m.post, { heavy: m.heavy, src: "melee", atk: p.atk });
+          hitEnemy(e, m.dmg, m.post, {
+            heavy: m.heavy,
+            src: "melee",
+            atk: p.atk,
+            knock: m.knock,
+          });
         }
       }
       const tr = t - m.wind - m.act;

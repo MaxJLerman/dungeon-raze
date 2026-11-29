@@ -63,7 +63,13 @@ function posePlayer(p) {
   } else if (id === "mage") A[0] = -0.75 - mv * 0.1;
   else if (id === "ranger") B[0] = -0.5;
   else if (id === "fighter") A[0] = -0.4;
-  else if (id === "sapper") {
+  else if (id === "healer") {
+    // the mace low in the right hand, the book held up open at the chest
+    A[0] = -0.4;
+    B[0] = -1.15;
+    B[2] = -0.25;
+    f.book.r[0] = 0.55;
+  } else if (id === "sapper") {
     // the hammer carried low across the body in both hands
     A[0] = -0.5;
     B[0] = -0.75;
@@ -109,7 +115,7 @@ function posePlayer(p) {
         A[0] = -1.45;
         A[1] = q * 0.9;
         A[2] = 0.1;
-        if (id !== "tanker") B[0] = 0.55;
+        if (id !== "tanker" && id !== "healer") B[0] = 0.55;
       } else if (an === "l") {
         ch[1] = -s * 0.8;
         ch[0] = 0.28;
@@ -159,8 +165,16 @@ function posePlayer(p) {
         ch[0] = 0.2;
       } else if (an === "hslam") {
         // both hands raise the hammer high, then drive it into the floor
-        A[0] = B[0] = lerp(-3.0, -0.55, u);
-        B[2] = -0.35;
+        if (id === "healer") {
+          // the book raised high in the left hand and driven down on the floor
+          B[0] = lerp(-3.0, -0.9, u);
+          B[2] = -0.2;
+          A[0] = -0.5;
+          f.book.r[0] = lerp(0.3, 1.5, u);
+        } else {
+          A[0] = B[0] = lerp(-3.0, -0.55, u);
+          B[2] = -0.35;
+        }
         ch[0] = lerp(-0.35, 0.75, u);
         f.hips.p[1] = o.leg - 0.22 * u;
         f.legR.r[0] = -0.7 * u;
@@ -233,6 +247,13 @@ function posePlayer(p) {
         A[1] = 0.9;
         B[0] = -1.4;
         B[2] = -0.5;
+      } else if (id === "healer") {
+        // arms drawn in, the book closed against the chest
+        A[0] = -0.9;
+        A[2] = 0.5;
+        B[0] = -1.5;
+        B[2] = -0.6;
+        f.book.r[0] = 1.4;
       } else if (id === "sapper") {
         // the hammer haft held across, as a bar
         A[0] = B[0] = -1.55;

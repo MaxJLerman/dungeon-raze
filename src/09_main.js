@@ -294,7 +294,7 @@ function renderPicker() {
     const run = !!(NET && NET.client),
       room = run || host.id === "coopCls",
       on = run ? G.player.clsId : room ? coopMyCls() : OPT.cls,
-      ids = room ? pickable().filter((id) => !CLASSES[id].hidden) : pickable(),
+      ids = room ? pickable().filter(classOnline) : pickable(),
       cur = CLASSES[on];
     host.innerHTML =
       '<div class="cards">' +
@@ -933,6 +933,10 @@ window.DF = {
   CLASSES,
   UNLOCKED,
   classOpen,
+  classOnline,
+  coopBaseCls,
+  HEALER,
+  CLASS_IDS,
   pickable,
   unlockClass,
   renderPicker,
