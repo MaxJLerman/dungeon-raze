@@ -1,0 +1,126 @@
+
+ ⛅️ wrangler 4.169.1
+────────────────────
+Using secrets defined in .dev.vars
+Your Worker has access to the following bindings:
+Binding                                                        Resource                  Mode
+env.HYPERDRIVE (00000000000000000000000000000000)              Hyperdrive Config         local
+env.HYPERDRIVE_NOCACHE (11111111111111111111111111111111)      Hyperdrive Config         local
+env.BETTER_AUTH_URL ("http://localhost:8787")                  Environment Variable      local
+env.BETTER_AUTH_SECRET ("(hidden)")                            Environment Variable      local
+env.COOKIE_CACHE ("(hidden)")                                  Environment Variable      local
+
+Wrangler detected this dev session is running in an AI agent.
+The Local Explorer API is available at http://127.0.0.1:8787/cdn-cgi/local/explorer/api
+Useful routes:
+  GET http://127.0.0.1:8787/cdn-cgi/local/explorer/api/local/workers - local Workers and bindings
+  POST http://127.0.0.1:8787/cdn-cgi/local/explorer/api/local/scheduled?worker=<name> - invoke a Worker's scheduled handler; cron is required (see the OpenAPI schema for the full request)
+  GET http://127.0.0.1:8787/cdn-cgi/local/explorer/api/storage/kv/namespaces - KV namespaces
+  GET http://127.0.0.1:8787/cdn-cgi/local/explorer/api/d1/database - D1 databases
+  GET http://127.0.0.1:8787/cdn-cgi/local/explorer/api/r2/buckets - R2 buckets
+  GET http://127.0.0.1:8787/cdn-cgi/local/explorer/api/workers/durable_objects/namespaces - Durable Object namespaces
+  GET http://127.0.0.1:8787/cdn-cgi/local/explorer/api/workflows - Workflows
+  POST http://127.0.0.1:8787/cdn-cgi/local/explorer/api/local/observability/query - run a read-only SQL query (SELECT/WITH only) over captured request traces and console logs. Tables: spans, logs (read attributes via json(attributes)). Example:
+    curl -X POST http://127.0.0.1:8787/cdn-cgi/local/explorer/api/local/observability/query -H 'Content-Type: application/json' -d '{"sql":"SELECT service, name, outcome, duration_ms FROM spans WHERE parent_id IS NULL LIMIT 20"}'
+  POST http://127.0.0.1:8787/cdn-cgi/local/explorer/api/local/observability/clear - clear all captured traces and logs
+If the routes above don't cover what you need, fetch the full OpenAPI schema (large - use only as a last resort):
+  GET http://127.0.0.1:8787/cdn-cgi/local/explorer/api - OpenAPI schema
+⎔ Starting local server...
+[wrangler:info] Ready on http://127.0.0.1:8787
+[wrangler:info] GET / 404 Not Found (9ms)
+[db] POST /api/auth/sign-in/anonymous queries=4 :: select "id", "key", "count", "last_request" from "rate_limit | update "rate_limit" set "count" = "rate_limit"."count" + $1, | insert into "user" ("id", "name", "email", "email_verified", | insert into "session" ("id", "expires_at", "token", "created
+[wrangler:info] POST /api/auth/sign-in/anonymous 200 OK (24ms)
+[db] GET /api/me queries=2 :: select "id", "expires_at", "token", "created_at", "updated_a | select "id", "name", "email", "email_verified", "image", "cr
+[wrangler:info] GET /api/me 200 OK (7ms)
+[db] GET /api/me queries=2 :: select "id", "expires_at", "token", "created_at", "updated_a | select "id", "name", "email", "email_verified", "image", "cr
+[wrangler:info] GET /api/me 200 OK (8ms)
+[db] GET /api/me queries=2 :: select "id", "expires_at", "token", "created_at", "updated_a | select "id", "name", "email", "email_verified", "image", "cr
+[wrangler:info] GET /api/me 200 OK (6ms)
+[db] GET /api/me queries=0 :: 
+[wrangler:info] GET /api/me 200 OK (6ms)
+[db] GET /api/me queries=0 :: 
+[wrangler:info] GET /api/me 200 OK (5ms)
+[db] GET /api/me queries=0 :: 
+[wrangler:info] GET /api/me 200 OK (5ms)
+[db] GET /api/auth/get-session queries=2 :: select "id", "key", "count", "last_request" from "rate_limit | update "rate_limit" set "count" = "rate_limit"."count" + $1,
+[wrangler:info] GET /api/auth/get-session 200 OK (7ms)
+[db] POST /api/runs queries=4 :: begin | insert into "runs" ("id", "user_id", "ruleset_id", "score",  | insert into "best_scores" ("ruleset_id", "board_key", "user_ | commit
+[wrangler:info] POST /api/runs 200 OK (7ms)
+[db] GET /api/boards/all/top queries=1 :: select "user_id", "score", "reached_at" from "best_scores" w
+[wrangler:info] GET /api/boards/all/top 200 OK (6ms)
+[db] GET /api/me queries=0 :: 
+[wrangler:info] GET /api/me 200 OK (5ms)
+[db] POST /api/auth/sign-in/anonymous queries=4 :: select "id", "key", "count", "last_request" from "rate_limit | insert into "rate_limit" ("id", "key", "count", "last_reques | insert into "user" ("id", "name", "email", "email_verified", | insert into "session" ("id", "expires_at", "token", "created
+[wrangler:info] POST /api/auth/sign-in/anonymous 200 OK (9ms)
+[db] POST /api/runs queries=4 :: begin | insert into "runs" ("id", "user_id", "ruleset_id", "score",  | insert into "best_scores" ("ruleset_id", "board_key", "user_ | commit
+[wrangler:info] POST /api/runs 200 OK (7ms)
+[db] POST /api/runs queries=4 :: begin | insert into "runs" ("id", "user_id", "ruleset_id", "score",  | insert into "best_scores" ("ruleset_id", "board_key", "user_ | commit
+[wrangler:info] POST /api/runs 200 OK (7ms)
+[email-otp] to=otp1@example.test type=sign-in otp=019985
+[db] POST /api/auth/email-otp/send-verification-otp queries=5 :: select "id", "key", "count", "last_request" from "rate_limit | insert into "rate_limit" ("id", "key", "count", "last_reques | select "id", "identifier", "value", "expires_at", "created_a | insert into "verification" ("id", "identifier", "value", "ex | select "id", "name", "email", "email_verified", "image", "cr
+[wrangler:info] POST /api/auth/email-otp/send-verification-otp 200 OK (7ms)
+[onLinkAccount] {"from":"Pl83PI9t4k5KNrpFbXhZHZIpCskSZ9dB","to":"X4gzMyPQ4YRpwTyinfdwUnT0KTUvTrRx","at":"2026-11-29T18:46:40.771Z"}
+[db] POST /api/auth/sign-in/email-otp queries=23 :: select "id", "key", "count", "last_request" from "rate_limit | insert into "rate_limit" ("id", "key", "count", "last_reques | select "id", "identifier", "value", "expires_at", "created_a | select "id", "identifier", "value", "expires_at", "created_a | delete from "verification" where "verification"."expires_at" | select "id", "identifier", "value", "expires_at", "created_a | delete from "verification" where ("verification"."identifier | delete from "verification" where "verification"."id" in (sel | select "id", "name", "email", "email_verified", "image", "cr | insert into "user" ("id", "name", "email", "email_verified", | insert into "session" ("id", "expires_at", "token", "created | begin | update "runs" set "user_id" = $1 where "runs"."user_id" = $2 | 
+      insert into best_scores (ruleset_id, board_key, user_ | delete from "best_scores" where "best_scores"."user_id" = $1 | commit | select "id", "name", "email", "email_verified", "image", "cr | select "id", "expires_at", "token", "created_at", "updated_a | delete from "session" where "session"."user_id" = $1 | select "id", "account_id", "provider_id", "user_id", "access | delete from "account" where "account"."user_id" = $1 | delete from "user" where "user"."id" = $1 | select "id", "name", "email", "email_verified", "image", "cr
+[wrangler:info] POST /api/auth/sign-in/email-otp 200 OK (17ms)
+[db] GET /api/me queries=0 :: 
+[wrangler:info] GET /api/me 200 OK (5ms)
+[db] POST /api/auth/sign-in/anonymous queries=5 :: select "id", "key", "count", "last_request" from "rate_limit | update "rate_limit" set "count" = $1, "last_request" = $2 wh | delete from "rate_limit" where "rate_limit"."last_request" < | insert into "user" ("id", "name", "email", "email_verified", | insert into "session" ("id", "expires_at", "token", "created
+[wrangler:info] POST /api/auth/sign-in/anonymous 200 OK (8ms)
+[db] POST /api/runs queries=4 :: begin | insert into "runs" ("id", "user_id", "ruleset_id", "score",  | insert into "best_scores" ("ruleset_id", "board_key", "user_ | commit
+[wrangler:info] POST /api/runs 200 OK (7ms)
+[db] POST /api/auth/sign-in/social queries=2 :: select "id", "key", "count", "last_request" from "rate_limit | insert into "rate_limit" ("id", "key", "count", "last_reques
+[wrangler:info] POST /api/auth/sign-in/social 401 UNAUTHORIZED (7ms)
+[db] GET /api/me queries=0 :: 
+[wrangler:info] GET /api/me 200 OK (5ms)
+[db] POST /api/auth/sign-in/anonymous queries=4 :: select "id", "key", "count", "last_request" from "rate_limit | update "rate_limit" set "count" = "rate_limit"."count" + $1, | insert into "user" ("id", "name", "email", "email_verified", | insert into "session" ("id", "expires_at", "token", "created
+[wrangler:info] POST /api/auth/sign-in/anonymous 200 OK (7ms)
+[db] POST /api/runs queries=4 :: begin | insert into "runs" ("id", "user_id", "ruleset_id", "score",  | insert into "best_scores" ("ruleset_id", "board_key", "user_ | commit
+[wrangler:info] POST /api/runs 200 OK (6ms)
+[db] POST /api/auth/link-social queries=4 :: select "id", "key", "count", "last_request" from "rate_limit | insert into "rate_limit" ("id", "key", "count", "last_reques | select "id", "expires_at", "token", "created_at", "updated_a | select "id", "name", "email", "email_verified", "image", "cr
+[wrangler:info] POST /api/auth/link-social 401 UNAUTHORIZED (7ms)
+[db] GET /api/me queries=0 :: 
+[wrangler:info] GET /api/me 200 OK (5ms)
+⎔ Reloading local server...
+⎔ Local server updated and ready
+[db] POST /api/auth/sign-in/anonymous queries=5 :: select "id", "key", "count", "last_request" from "rate_limit | update "rate_limit" set "count" = $1, "last_request" = $2 wh | delete from "rate_limit" where "rate_limit"."last_request" < | insert into "user" ("id", "name", "email", "email_verified", | insert into "session" ("id", "expires_at", "token", "created
+[wrangler:info] POST /api/auth/sign-in/anonymous 200 OK (38ms)
+[fake-google getUserInfo] {"idToken":"g-sub-1|guser1@example.test"}
+[db] POST /api/auth/sign-in/social queries=3 :: select "id", "key", "count", "last_request" from "rate_limit | update "rate_limit" set "count" = $1, "last_request" = $2 wh | delete from "rate_limit" where "rate_limit"."last_request" <
+[wrangler:info] POST /api/auth/sign-in/social 401 UNAUTHORIZED (9ms)
+⎔ Reloading local server...
+⎔ Local server updated and ready
+[db] POST /api/auth/sign-in/anonymous queries=5 :: select "id", "key", "count", "last_request" from "rate_limit | update "rate_limit" set "count" = $1, "last_request" = $2 wh | delete from "rate_limit" where "rate_limit"."last_request" < | insert into "user" ("id", "name", "email", "email_verified", | insert into "session" ("id", "expires_at", "token", "created
+[wrangler:info] POST /api/auth/sign-in/anonymous 200 OK (38ms)
+[db] POST /api/runs queries=4 :: begin | insert into "runs" ("id", "user_id", "ruleset_id", "score",  | insert into "best_scores" ("ruleset_id", "board_key", "user_ | commit
+[wrangler:info] POST /api/runs 200 OK (8ms)
+[onLinkAccount] {"from":"XMDhHtOzxxnOpGKeXqtZCI1jPGQpDRQx","to":"15XmVbzH3O7wQ1FLTLrsCnSvxX4r8u4U","at":"2026-11-29T18:48:16.851Z"}
+[db] POST /api/auth/sign-in/social queries=20 :: select "id", "key", "count", "last_request" from "rate_limit | update "rate_limit" set "count" = $1, "last_request" = $2 wh | delete from "rate_limit" where "rate_limit"."last_request" < | select "id", "account_id", "provider_id", "user_id", "access | select "id", "name", "email", "email_verified", "image", "cr | insert into "user" ("id", "name", "email", "email_verified", | insert into "account" ("id", "account_id", "provider_id", "u | insert into "session" ("id", "expires_at", "token", "created | begin | update "runs" set "user_id" = $1 where "runs"."user_id" = $2 | 
+      insert into best_scores (ruleset_id, board_key, user_ | delete from "best_scores" where "best_scores"."user_id" = $1 | commit | select "id", "name", "email", "email_verified", "image", "cr | select "id", "expires_at", "token", "created_at", "updated_a | delete from "session" where "session"."user_id" = $1 | select "id", "account_id", "provider_id", "user_id", "access | delete from "account" where "account"."user_id" = $1 | delete from "user" where "user"."id" = $1 | select "id", "name", "email", "email_verified", "image", "cr
+[wrangler:info] POST /api/auth/sign-in/social 200 OK (14ms)
+[db] GET /api/me queries=0 :: 
+[wrangler:info] GET /api/me 200 OK (6ms)
+[db] POST /api/auth/sign-in/anonymous queries=4 :: select "id", "key", "count", "last_request" from "rate_limit | update "rate_limit" set "count" = "rate_limit"."count" + $1, | insert into "user" ("id", "name", "email", "email_verified", | insert into "session" ("id", "expires_at", "token", "created
+[wrangler:info] POST /api/auth/sign-in/anonymous 200 OK (8ms)
+[db] POST /api/runs queries=4 :: begin | insert into "runs" ("id", "user_id", "ruleset_id", "score",  | insert into "best_scores" ("ruleset_id", "board_key", "user_ | commit
+[wrangler:info] POST /api/runs 200 OK (6ms)
+[db] POST /api/auth/link-social queries=5 :: select "id", "key", "count", "last_request" from "rate_limit | insert into "rate_limit" ("id", "key", "count", "last_reques | select "id", "expires_at", "token", "created_at", "updated_a | select "id", "name", "email", "email_verified", "image", "cr | select "id", "account_id", "provider_id", "user_id", "access
+[wrangler:info] POST /api/auth/link-social 401 UNAUTHORIZED (8ms)
+[db] GET /api/me queries=0 :: 
+[wrangler:info] GET /api/me 200 OK (5ms)
+⎔ Reloading local server...
+⎔ Local server updated and ready
+[db] POST /api/auth/sign-in/anonymous queries=5 :: select "id", "key", "count", "last_request" from "rate_limit | update "rate_limit" set "count" = $1, "last_request" = $2 wh | delete from "rate_limit" where "rate_limit"."last_request" < | insert into "user" ("id", "name", "email", "email_verified", | insert into "session" ("id", "expires_at", "token", "created
+[wrangler:info] POST /api/auth/sign-in/anonymous 200 OK (36ms)
+[db] POST /api/runs queries=4 :: begin | insert into "runs" ("id", "user_id", "ruleset_id", "score",  | insert into "best_scores" ("ruleset_id", "board_key", "user_ | commit
+[wrangler:info] POST /api/runs 200 OK (9ms)
+[db] POST /api/auth/link-social queries=6 :: select "id", "key", "count", "last_request" from "rate_limit | update "rate_limit" set "count" = "rate_limit"."count" + $1, | select "id", "expires_at", "token", "created_at", "updated_a | select "id", "name", "email", "email_verified", "image", "cr | select "id", "account_id", "provider_id", "user_id", "access | insert into "account" ("id", "account_id", "provider_id", "u
+[wrangler:info] POST /api/auth/link-social 200 OK (10ms)
+[db] GET /api/me queries=0 :: 
+[wrangler:info] GET /api/me 200 OK (5ms)
+[db] POST /api/auth/sign-in/social queries=7 :: select "id", "key", "count", "last_request" from "rate_limit | update "rate_limit" set "count" = $1, "last_request" = $2 wh | delete from "rate_limit" where "rate_limit"."last_request" < | select "id", "account_id", "provider_id", "user_id", "access | select "id", "name", "email", "email_verified", "image", "cr | update "account" set "provider_id" = $1, "id_token" = $2, "u | insert into "session" ("id", "expires_at", "token", "created
+[wrangler:info] POST /api/auth/sign-in/social 200 OK (11ms)
+[db] POST /api/auth/delete-anonymous-user queries=13 :: select "id", "key", "count", "last_request" from "rate_limit | insert into "rate_limit" ("id", "key", "count", "last_reques | select "id", "expires_at", "token", "created_at", "updated_a | select "id", "name", "email", "email_verified", "image", "cr | select "id", "expires_at", "token", "created_at", "updated_a | delete from "session" where "session"."user_id" = $1 | select "id", "name", "email", "email_verified", "image", "cr | select "id", "expires_at", "token", "created_at", "updated_a | delete from "session" where "session"."user_id" = $1 | select "id", "account_id", "provider_id", "user_id", "access | delete from "account" where "account"."user_id" = $1 | delete from "user" where "user"."id" = $1 | select "id", "name", "email", "email_verified", "image", "cr
+[wrangler:info] POST /api/auth/delete-anonymous-user 200 OK (12ms)
+⎔ Reloading local server...
+⎔ Local server updated and ready

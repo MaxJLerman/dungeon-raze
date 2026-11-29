@@ -1,5 +1,6 @@
 // The main menu in a browser that cannot start WebGL 2: the page says so
-// and both Play buttons are disabled; How to play and Controls are left.
+// and both Play buttons are disabled; How to play and Controls are left,
+// and the sound button, which could do nothing, is not shown.
 // Run with: node build.mjs && node tests/t30-nogl.mjs
 import { fileURLToPath } from "node:url";
 
@@ -36,6 +37,17 @@ try {
       howto: !document.querySelector('#scr-title [data-open="howto"]').disabled,
     };
   });
+  // The sound button would do nothing here, so it is not there. The menu is
+  // not on screen in this browser as things stand (status.md), so the check
+  // puts it there first: the button must not show even then.
+  const sound = await p.evaluate(() => {
+    const t = document.getElementById("scr-title"), s = document.getElementById("btnSound");
+    t.classList.add("show");
+    const out = { menu: t.getClientRects().length > 0, hidden: s.hidden, drawn: s.getClientRects().length > 0 };
+    t.classList.remove("show");
+    return out;
+  });
+  check("the sound button is not shown", sound.menu && sound.hidden === true && sound.drawn === false, sound);
   check("the main menu says the game cannot draw", /^This browser cannot start WebGL 2/.test(r.sub), r.sub);
   check("Play solo is disabled", r.solo === true, r);
   check("Play online is disabled", r.online === true, r);

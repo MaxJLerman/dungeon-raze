@@ -116,6 +116,9 @@
   button is drawn empty while focus is short of its cost, and for the
   Healer also while a guardian is out (`G.ward`), since it cannot be
   called again then (`player.md`).
+- The Controls screen's Controller layout tab (`controller.md`) is for a
+  pad. Under touch with no pad listed, the tabs and the layout pane are not
+  shown and the screen is its Bindings pane, with the touch settings.
 - The stick lands where the thumb does, but its origin is clamped so the stick
   body stays inside the stick area, clear of the health bars. Landing at an
   edge therefore starts with the stick already pushed.

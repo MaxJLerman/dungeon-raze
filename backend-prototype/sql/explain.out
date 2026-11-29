@@ -1,0 +1,188 @@
+=== top 10, all-time board (120k rows)
+                                            QUERY PLAN                                            
+--------------------------------------------------------------------------------------------------
+ Limit (actual time=8.664..9.224 rows=10 loops=1)
+   Buffers: shared hit=2027
+   ->  Gather Merge (actual time=8.663..9.222 rows=10 loops=1)
+         Workers Planned: 1
+         Workers Launched: 1
+         Buffers: shared hit=2027
+         ->  Sort (actual time=7.940..7.940 rows=8 loops=2)
+               Sort Key: score DESC, reached_at
+               Sort Method: top-N heapsort  Memory: 26kB
+               Buffers: shared hit=2027
+               Worker 0:  Sort Method: top-N heapsort  Memory: 26kB
+               ->  Parallel Seq Scan on best_scores (actual time=0.005..5.238 rows=60008 loops=2)
+                     Filter: ((ruleset_id = 1) AND (board_key = 'all'::text))
+                     Rows Removed by Filter: 40015
+                     Buffers: shared hit=1963
+ Planning:
+   Buffers: shared hit=137
+ Planning Time: 0.237 ms
+ Execution Time: 9.241 ms
+(19 rows)
+
+=== top 100, week board
+                                                QUERY PLAN                                                 
+-----------------------------------------------------------------------------------------------------------
+ Limit (actual time=2.503..2.508 rows=100 loops=1)
+   Buffers: shared hit=428
+   ->  Sort (actual time=2.503..2.505 rows=100 loops=1)
+         Sort Key: score DESC, reached_at
+         Sort Method: top-N heapsort  Memory: 37kB
+         Buffers: shared hit=428
+         ->  Bitmap Heap Scan on best_scores (actual time=0.704..1.619 rows=20014 loops=1)
+               Recheck Cond: ((ruleset_id = 1) AND (board_key = 'w:2026-W48'::text))
+               Heap Blocks: exact=173
+               Buffers: shared hit=428
+               ->  Bitmap Index Scan on best_scores_rank_idx (actual time=0.694..0.694 rows=20014 loops=1)
+                     Index Cond: ((ruleset_id = 1) AND (board_key = 'w:2026-W48'::text))
+                     Buffers: shared hit=255
+ Planning Time: 0.033 ms
+ Execution Time: 2.515 ms
+(15 rows)
+
+=== my rank, a median player on all-time (seed-60001)
+                                                       QUERY PLAN                                                        
+-------------------------------------------------------------------------------------------------------------------------
+ Index Scan using best_scores_ruleset_id_board_key_user_id_pk on best_scores b (actual time=7.013..7.013 rows=1 loops=1)
+   Index Cond: ((ruleset_id = 1) AND (board_key = 'all'::text) AND (user_id = 'seed-60001'::text))
+   Buffers: shared hit=948
+   SubPlan 1
+     ->  Aggregate (actual time=7.003..7.003 rows=1 loops=1)
+           Buffers: shared hit=944
+           ->  Index Only Scan using best_scores_rank_idx on best_scores o (actual time=0.044..5.370 rows=81775 loops=1)
+                 Index Cond: ((ruleset_id = b.ruleset_id) AND (board_key = b.board_key))
+                 Filter: ((score > b.score) OR ((score = b.score) AND (reached_at < b.reached_at)))
+                 Rows Removed by Filter: 38240
+                 Heap Fetches: 0
+                 Buffers: shared hit=944
+ Planning:
+   Buffers: shared hit=3
+ Planning Time: 0.043 ms
+ Execution Time: 7.023 ms
+(16 rows)
+
+=== my rank, worst case: the lowest score on all-time
+                                                        QUERY PLAN                                                         
+---------------------------------------------------------------------------------------------------------------------------
+ Index Scan using best_scores_ruleset_id_board_key_user_id_pk on best_scores b (actual time=14.260..14.270 rows=1 loops=1)
+   Index Cond: ((ruleset_id = 1) AND (board_key = 'all'::text) AND (user_id = (InitPlan 2).col1))
+   Buffers: shared hit=2967
+   InitPlan 2
+     ->  Limit (actual time=7.535..7.544 rows=1 loops=1)
+           Buffers: shared hit=2019
+           ->  Gather Merge (actual time=7.534..7.544 rows=1 loops=1)
+                 Workers Planned: 1
+                 Workers Launched: 1
+                 Buffers: shared hit=2019
+                 ->  Sort (actual time=6.780..6.781 rows=1 loops=2)
+                       Sort Key: best_scores.score
+                       Sort Method: top-N heapsort  Memory: 25kB
+                       Buffers: shared hit=2019
+                       Worker 0:  Sort Method: top-N heapsort  Memory: 25kB
+                       ->  Parallel Seq Scan on best_scores (actual time=0.004..4.467 rows=60008 loops=2)
+                             Filter: (board_key = 'all'::text)
+                             Rows Removed by Filter: 40015
+                             Buffers: shared hit=1963
+   SubPlan 1
+     ->  Aggregate (actual time=6.718..6.719 rows=1 loops=1)
+           Buffers: shared hit=944
+           ->  Index Only Scan using best_scores_rank_idx on best_scores o (actual time=0.011..4.455 rows=119981 loops=1)
+                 Index Cond: ((ruleset_id = b.ruleset_id) AND (board_key = b.board_key))
+                 Filter: ((score > b.score) OR ((score = b.score) AND (reached_at < b.reached_at)))
+                 Rows Removed by Filter: 34
+                 Heap Fetches: 0
+                 Buffers: shared hit=944
+ Planning:
+   Buffers: shared hit=4
+ Planning Time: 0.044 ms
+ Execution Time: 14.283 ms
+(32 rows)
+
+=== my rank via window function (for comparison)
+                                        QUERY PLAN                                        
+------------------------------------------------------------------------------------------
+ Subquery Scan on t (actual time=36.556..45.291 rows=1 loops=1)
+   Filter: (t.user_id = 'seed-60001'::text)
+   Rows Removed by Filter: 120014
+   Buffers: shared hit=1963, temp read=546 written=548
+   ->  WindowAgg (actual time=22.113..42.554 rows=120015 loops=1)
+         Buffers: shared hit=1963, temp read=546 written=548
+         ->  Sort (actual time=22.108..26.162 rows=120015 loops=1)
+               Sort Key: best_scores.score DESC, best_scores.reached_at
+               Sort Method: external merge  Disk: 4368kB
+               Buffers: shared hit=1963, temp read=546 written=548
+               ->  Seq Scan on best_scores (actual time=0.002..8.066 rows=120015 loops=1)
+                     Filter: ((ruleset_id = 1) AND (board_key = 'all'::text))
+                     Rows Removed by Filter: 80030
+                     Buffers: shared hit=1963
+ Planning Time: 0.041 ms
+ Execution Time: 45.870 ms
+(16 rows)
+
+=== neighbours around me: 5 above
+                                                                                                      QUERY PLAN                                                                                                      
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit (actual time=13.112..13.114 rows=5 loops=1)
+   Buffers: shared hit=1531
+   ->  Sort (actual time=13.112..13.113 rows=5 loops=1)
+         Sort Key: o.score, o.reached_at DESC
+         Sort Method: top-N heapsort  Memory: 25kB
+         Buffers: shared hit=1531
+         ->  Nested Loop (actual time=3.023..9.787 rows=81775 loops=1)
+               Buffers: shared hit=1531
+               ->  Index Scan using best_scores_ruleset_id_board_key_user_id_pk on best_scores b (actual time=0.012..0.014 rows=1 loops=1)
+                     Index Cond: ((ruleset_id = 1) AND (board_key = 'all'::text) AND (user_id = 'seed-60001'::text))
+                     Buffers: shared hit=4
+               ->  Bitmap Heap Scan on best_scores o (actual time=3.009..6.208 rows=81775 loops=1)
+                     Recheck Cond: (((ruleset_id = 1) AND (board_key = 'all'::text) AND (score > b.score)) OR ((ruleset_id = 1) AND (board_key = 'all'::text) AND (score = b.score) AND (reached_at < b.reached_at)))
+                     Heap Blocks: exact=888
+                     Buffers: shared hit=1527
+                     ->  BitmapOr (actual time=2.950..2.951 rows=0 loops=1)
+                           Buffers: shared hit=639
+                           ->  Bitmap Index Scan on best_scores_rank_idx (actual time=2.942..2.942 rows=81775 loops=1)
+                                 Index Cond: ((ruleset_id = 1) AND (board_key = 'all'::text) AND (score > b.score))
+                                 Buffers: shared hit=636
+                           ->  Bitmap Index Scan on best_scores_rank_idx (actual time=0.005..0.005 rows=0 loops=1)
+                                 Index Cond: ((ruleset_id = 1) AND (board_key = 'all'::text) AND (score = b.score) AND (reached_at < b.reached_at))
+                                 Buffers: shared hit=3
+ Planning:
+   Buffers: shared hit=39
+ Planning Time: 0.183 ms
+ Execution Time: 13.136 ms
+(27 rows)
+
+=== conditional upsert, 3 boards, new score lower (no write expected)
+BEGIN
+                                QUERY PLAN                                 
+---------------------------------------------------------------------------
+ Insert on best_scores (actual time=0.041..0.041 rows=0 loops=1)
+   Conflict Resolution: UPDATE
+   Conflict Arbiter Indexes: best_scores_ruleset_id_board_key_user_id_pk
+   Conflict Filter: (excluded.score > best_scores.score)
+   Rows Removed by Conflict Filter: 3
+   Tuples Inserted: 0
+   Conflicting Tuples: 3
+   Buffers: shared hit=18
+   ->  Values Scan on "*VALUES*" (actual time=0.003..0.003 rows=3 loops=1)
+ Planning Time: 0.020 ms
+ Execution Time: 0.050 ms
+(11 rows)
+
+=== conditional upsert, 3 boards, new score higher (3 writes expected)
+                                QUERY PLAN                                 
+---------------------------------------------------------------------------
+ Insert on best_scores (actual time=0.070..0.070 rows=0 loops=1)
+   Conflict Resolution: UPDATE
+   Conflict Arbiter Indexes: best_scores_ruleset_id_board_key_user_id_pk
+   Conflict Filter: (excluded.score > best_scores.score)
+   Tuples Inserted: 0
+   Conflicting Tuples: 3
+   Buffers: shared hit=51
+   ->  Values Scan on "*VALUES*" (actual time=0.001..0.002 rows=3 loops=1)
+ Planning Time: 0.015 ms
+ Execution Time: 0.077 ms
+(10 rows)
+
+ROLLBACK

@@ -14,8 +14,102 @@
   bindable code: 0 to 8, 10 to 15 and 17. `P:9` (Menu or Options) pauses in
   play and resumes from pause, and is fixed. The D-pad is bindable in play and
   moves menu focus on a menu. `mute` is bindable too: `poll` consumes its
-  tap in play and calls `SFX.toggle`. `setPadBind` swaps with the action that
+  tap in play and calls `toggleSound` (`zones.md`). `setPadBind` swaps with the action that
   held the code.
+- Layouts. `PAD_LAYOUTS` holds two tables with the keys of `DEFAULT_PAD`:
+  `shoulder` (which is `DEFAULT_PAD`: attacks on R1 and R2, flask on
+  Square, tool on Triangle) and `face` (attacks on Square and Triangle,
+  flask on R1, tool on R2). In both, Interact is on the attack button,
+  Cross or A (`P:0`) holds nothing, kept for the jump, and the D-pad holds
+  nothing, kept for the abilities to come. No layout's name is saved:
+  `padLayout()` compares `PAD_BIND` with each table and answers `shoulder`,
+  `face` or `custom`, so the bindings and what the screen calls them cannot
+  disagree. `applyPadLayout(id)` copies a table into `PAD_BIND` and saves;
+  it never touches a key or a setting.
+- The Controls screen has two tabs in the one `controls` state: Bindings,
+  which is the screen as it was, and Controller layout. `ctlTab` in
+  `09_main.js` is `"binds"` or `"layout"`; `openMenu("controls")` sets it
+  to `"binds"`, so the screen opens on Bindings, and `renderControls` puts
+  the class `lay` on `#scr-controls` for the layout tab. The panes
+  (`#paneBinds`, `#paneLayout`) are `display: contents`, so each one's
+  children lay out as the screen's own, and the CSS shows one pane by that
+  class. Reset to defaults shows on Bindings only; Back shows on both. The
+  tabs and the layout boxes are buttons, so the menu focus reaches them, and
+  the screen now opens with the focus on the Bindings tab. A click on a tab
+  ends a wait for a pad button. While a key is waited for, the click is
+  taken as the key (the left mouse button), as any click on the screen is.
+- The layout tab holds a box for each layout and one for Custom
+  (`#layouts button[data-layout]`). The box of `padLayout()` is filled. A
+  click calls `applyPadLayout`, so a layout applies at once; the screen
+  carries no warning, which is why the custom set is remembered. Custom is
+  disabled, with a dashed border, while `PAD_SAVE.custom` is `null`. The
+  boxes do not name the games the layouts come from: the owner removed
+  that. Each has one line, "Strike with R1 and R2." or "Strike with Square
+  and Triangle.", named for `PAD.fam` (RB and RT, X and Y).
+- The drawn controller. `padDrawSvg(bind, fam, layout)` in `08d_pad.js`
+  returns the whole SVG as a string and is pure: it draws any table. It is
+  given the live `PAD_BIND`, so the drawing is always what the pad does
+  now, a custom set included. Every label is a `<text data-code="P:n">` and
+  every button shape has `data-btn="P:n"`. A button's label is the names of
+  the actions on it in `ACTIONS` order, joined with a middle dot (`heal`
+  reads Flask and `mute` Sound). The sticks always read Move and Look, with
+  what their press does after it. A button holding `light` or `heavy` has
+  the class `atk` and is drawn in ember. The D-pad is one cross with four
+  arms over it (`.arm`, `data-btn` `P:12` to `P:15`) that draw nothing
+  unless they hold an attack. The button's name in a label is a
+  `tspan.pname`; it is not `.key`, which How to play styles. A button
+  holding nothing has no
+  label, except that while `layout` is not `custom` Cross or A reads "Jump
+  (not built yet)" and the D-pad reads "Empty, kept for later abilities",
+  both dim. Bound D-pad directions get a line each round the D-pad's leader,
+  and View or Create and the touchpad or Share get a line each under the
+  pad with no leader. One shape serves both families and only the names
+  change; a real Xbox pad has its left stick and D-pad the other way round,
+  which the owner let stand. `PAD_SPOTS` holds where each label goes. Text
+  sizes are in the drawing's own units, so they scale with it; under 760 px
+  of screen width they are set larger, to stay 11 px or more on the
+  smallest phone, and the drawing's overflow is visible so a long label may
+  reach into the screen's side padding. `renderControls` redraws it, which
+  the family change in `poll` already calls.
+- Under touch with no pad listed (`body.touch:not(.padc)`) there are no tabs
+  and no layout pane, and the Bindings pane shows whichever tab was left
+  open, so a phone whose pad is unplugged on the layout tab is back on its
+  touch settings.
+- Attack and Interact are the only two actions that may share a button, and
+  `setPadBind` keeps it so. One of the two bound to the other's button moves
+  nobody. Bound to a button nothing holds, an action moves alone, which is
+  how a player splits the two. Otherwise the holders of the button take the
+  action's old one, and if the action shared its old button with its
+  partner, the partner goes with it: Attack moved from R1 to Triangle takes
+  Interact along and puts the tool on R1. An action that had no button
+  (`mute`, by default) has none to give, so the holders take the first
+  button in `PAD_CODES` that nothing holds: Sound bound to R1 puts Attack
+  and Interact on A. No rebind leaves an action without a button; it used
+  to leave the holder unbound.
+  t16 runs 400 random rebinds and checks no other pair ever shares and no
+  action loses its button.
+- The custom set. `PAD_SAVE.custom` is a copy of the bindings from the last
+  time they matched no layout (`setPadBind` keeps it), or `null`.
+  `applyPadLayout("custom")` puts it back, so looking at a layout does not
+  cost a player their own bindings. Reset to defaults forgets it.
+- The save holds `p` (the bindings), `pc` (the custom set) and `pv: 2`. A
+  value counts only when the save holds the key and it is `null` or in
+  `PAD_CODES`. A save with no `pv` is from before the layouts, when Interact
+  was on `P:0`: one that is exactly that old default becomes `shoulder`, and
+  any other is loaded as it was and becomes the custom set. `pv` is what
+  stops a player who later puts Interact on Cross by hand from being moved
+  again; a `pv` above 2, from a later build, is read as a `pv: 2` save and
+  never as an old one. In a `pv: 2` save an action that is missing comes
+  from the layout the rest of the save matches, so a new action (the jump)
+  cannot take a player off their layout. `fill(t, base)` in `loadOpt` does
+  that for `p` and for `pc`, with one condition: if the save gave the
+  button to another action, the missing one gets none, so a new action
+  never lands on a button the player chose for something else (Interact may
+  still join Attack). An old custom set keeps Interact on Cross, so the
+  jump will load unbound for that player and not share Cross. A `pc` is
+  filled from the default layout, so adding an action does not drop a
+  player's custom set. A `pc` holding a value that is not sound, or one
+  that comes out the same as a layout, is dropped.
 - Axes. A pad whose `mapping` is not `"standard"` may rest an axis off-centre
   (older Firefox puts the triggers on axes at -1). `PAD.ax(p, i)` reads such an
   axis as 0 until it has once been inside the dead zone (`PAD.axOk`, by pad
@@ -61,8 +155,10 @@
   (`enter`, `zones.md`) its Stay out button, `#btnStay`; that screen opens
   on `#btnEnter`. On the ledger (`ledger`, `score.md`) B clicks its
   `[data-back]` button, `#btnLedgerBack`, which is play (A and B do
-  nothing inside its guard; the A that opened it at the lectern is held
-  through the screen change and muted), and the screen
+  nothing inside its guard; the press that opened it at the lectern is
+  Interact, on the attack button since the layouts, which a menu does not
+  read, and any button held through the screen change is muted), and the
+  screen
   opens on the selected row (`data-padfirst`). On the leaving question
   (`abandon`, `zones.md`) B clicks `#btnKeep`, Keep fighting, and the
   screen opens on it too (`data-padfirst`), so A on the first focus keeps
@@ -122,6 +218,19 @@
   menus. It runs on the desktop page and fakes the Gamepad API with
   `navigator.getGamepads`: `SCRIPT=$PWD/tests/t16.mjs node test.mjs smoke`.
   Set `DF.G.manual` and call `DF.PAD.poll` yourself, as the steps do.
+- t16 also holds the layouts: the tables, the shared pair and 400 random
+  rebinds, the custom set, old and damaged saves, the layout tab, the
+  drawing's labels for both families and for a custom set, and the pad
+  reaching the tabs. Look at `shots/pad-layout-xbox.png`,
+  `pad-layout-ps.png` and `pad-layout-custom.png`: no label may overlap
+  another or the drawing. A step that presses a button just after
+  `openMenu` must tick with the pad at rest first, because a screen change
+  mutes what is held.
+- t17 checks the layout tab on a phone with a pad: it fits across, every
+  label is on the screen and clear of the next, the text is 11 px or more,
+  and the tab goes when the pad is unplugged and comes back with it. Run it
+  on `moto-g4` and `iphone-se` too, the narrowest; look at
+  `shots/<device>-pad-layout.png`.
 - Run `tests/t17.mjs` after any change to how a pad and touch share the screen.
   It uses a phone with a fake pad, and checks that How to play opens at its
   top by a tap and by a pad and that the D-pad scrolls it. Shots of the fight and the Controls menu go

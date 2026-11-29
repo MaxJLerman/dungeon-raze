@@ -810,12 +810,13 @@ export default [
   DF.enterHub(); const c = {}, out = {};
   ${PADS}
   try {
-    // with a pad in use the prompt names its button, and A opens the ledger
+    // with a pad in use the prompt names its button, and that button (RB: Interact shares the attack button) opens the ledger
     // (a pad turns active on a press; this one is connected and set in use)
     stand(0, -31, Math.PI); pad(-1); DF.PAD.setActive(true); DF.HUD.update(1 / 60);
     const A = DF.actKey("interact");
     c.pad = DF.PAD.active === true && A !== DF.keyName(DF.BIND.interact) && kbd() === A && pr() === A + " Read the ledger";
-    pad(0); DF.sim(1 / 60); c.a = G.state === "ledger"; await frame(); pad(0); pad(-1); await frame();
+    pad(0); DF.sim(1 / 60); c.notA = G.state === "play"; pad(-1); DF.sim(2 / 60);
+    pad(5); DF.sim(1 / 60); c.a = G.state === "ledger"; await frame(); pad(5); pad(-1); await frame();
     c.a = c.a && up() && quiet();
     await ready(); pad(1); pad(-1); await frame(); c.b = G.state === "play" && !up();
   } finally { unpad(); }

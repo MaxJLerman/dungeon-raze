@@ -1320,6 +1320,38 @@
       #scr-title h1 {
         margin-bottom: clamp(8px, 4vh, 36px);
       }
+      /* The sound button (docs/notes/zones.md): small, in the main menu's top
+         right corner inside the safe area, out of the flow so the title and
+         the four buttons stay where they are. The owner chose this size. */
+      .scr #btnSound {
+        position: absolute;
+        top: max(18px, env(safe-area-inset-top));
+        right: max(20px, env(safe-area-inset-right));
+        display: flex;
+        align-items: center;
+        gap: 0.45em;
+        padding: 7px 14px;
+        font-family: var(--body);
+        font-size: 18px;
+        letter-spacing: 0.03em;
+      }
+      /* gone where it could do nothing: a browser with no WebGL 2 (boot) */
+      .scr #btnSound[hidden] {
+        display: none;
+      }
+      #btnSound svg {
+        width: 1.25em;
+        height: 1.25em;
+        flex: none;
+      }
+      /* the speaker is struck through when sound is off */
+      #btnSound .slash,
+      #btnSound.off .waves {
+        display: none;
+      }
+      #btnSound.off .slash {
+        display: inline;
+      }
       /* the gate's question sits in the middle: the mouse comes back where
          play took it, over Resume, Rise again or Enter the hall at the left,
          and no answer may lie under it there */
@@ -1774,6 +1806,167 @@
         font-variant-numeric: tabular-nums;
         white-space: pre;
       }
+      /* The Controls screen's two panes (docs/notes/controller.md). A pane
+         is not a box: its children lay out as the screen's own, so the
+         Bindings pane is the screen as it was. The class `lay` on the
+         screen says the Controller layout tab is open. */
+      .pane {
+        display: contents;
+      }
+      #scr-controls.lay #paneBinds,
+      #scr-controls:not(.lay) #paneLayout,
+      #scr-controls.lay #btnDefaults {
+        display: none;
+      }
+      .tabs {
+        display: flex;
+        gap: 26px;
+        width: min(1000px, 100%);
+        border-bottom: 1px solid rgba(232, 226, 212, 0.18);
+      }
+      .scr .tabs button {
+        border: 0;
+        border-bottom: 2px solid transparent;
+        margin-bottom: -1px;
+        padding: 6px 0 10px;
+        background: none;
+        color: var(--dim);
+      }
+      .scr .tabs button.on {
+        color: var(--bone);
+        border-bottom-color: var(--ember);
+      }
+      @media (hover: hover) {
+        .scr .tabs button:hover {
+          background: none;
+          color: var(--bone);
+        }
+      }
+      #layouts {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px;
+        width: min(1000px, 100%);
+      }
+      .scr #layouts button {
+        text-align: left;
+        padding: 10px 20px 11px;
+        min-width: min(230px, 100%);
+      }
+      #layouts button b {
+        display: block;
+        font-weight: 400;
+      }
+      #layouts button span {
+        display: block;
+        margin-top: 2px;
+        font-family: var(--body);
+        font-size: 16px;
+        letter-spacing: 0;
+        color: var(--dim);
+      }
+      .scr #layouts button.on {
+        background: var(--bone);
+        color: var(--abyss);
+      }
+      #layouts button.on span {
+        color: #3b4350;
+      }
+      @media (hover: hover) {
+        #layouts button:hover:not(:disabled) span {
+          color: #3b4350;
+        }
+        .scr #layouts button:disabled:hover {
+          background: rgba(232, 226, 212, 0.06);
+          color: var(--bone);
+        }
+      }
+      /* Custom has nothing to bring back yet */
+      .scr #layouts button:disabled {
+        border-style: dashed;
+      }
+      /* the drawn controller: text sizes are in the drawing's own units, so
+         they scale with it */
+      #padDraw {
+        width: min(1000px, 100%);
+      }
+      .paddraw {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+      .paddraw .body {
+        fill: rgba(232, 226, 212, 0.04);
+        stroke: var(--bone);
+        stroke-width: 1.6;
+      }
+      .paddraw .part {
+        fill: rgba(5, 7, 12, 0.9);
+        stroke: var(--bone);
+        stroke-width: 1.4;
+      }
+      .paddraw .inner {
+        fill: none;
+        stroke: var(--dim);
+        stroke-width: 1;
+      }
+      /* a button that attacks */
+      .paddraw .atk {
+        stroke: var(--ember);
+        fill: rgba(255, 179, 71, 0.16);
+      }
+      .paddraw .lead {
+        fill: none;
+        stroke: #5d6876;
+        stroke-width: 1;
+      }
+      .paddraw text {
+        font-family: var(--body);
+        font-size: 17px;
+        fill: var(--bone);
+      }
+      /* the name of the button in a label (not `.key`, which How to play styles) */
+      .paddraw .pname {
+        font-size: 15px;
+        font-weight: 600;
+        fill: var(--dim);
+      }
+      /* an arm of the D-pad: drawn only when it holds an attack */
+      .paddraw .arm {
+        fill: none;
+        stroke: none;
+      }
+      .paddraw .arm.atk {
+        stroke: var(--ember);
+        stroke-width: 1.4;
+        fill: rgba(255, 179, 71, 0.16);
+      }
+      .paddraw .soft {
+        fill: var(--dim);
+      }
+      .paddraw .glyph {
+        font-size: 12px;
+        font-weight: 600;
+        text-anchor: middle;
+      }
+      /* On a small phone the drawing is about half size, so its text is
+         set larger to stay readable (11px or more on the smallest in
+         tests/devices.mjs). A long label may then reach a little past the
+         drawing's edge, into the screen's side padding. */
+      .paddraw {
+        overflow: visible;
+      }
+      @media (max-width: 760px) {
+        .paddraw text {
+          font-size: 21px;
+        }
+        .paddraw .pname {
+          font-size: 18px;
+        }
+        .paddraw .glyph {
+          font-size: 13px;
+        }
+      }
       #binds {
         display: grid;
         grid-template-columns: repeat(2, minmax(240px, 1fr));
@@ -1930,6 +2123,18 @@
       body.touch.padhide #flasks,
       body.touch.padhide #knives {
         display: inline;
+      }
+      /* a phone with no pad has nothing to lay out: no tabs, and the
+         Bindings pane shows whichever tab was left open */
+      body.touch:not(.padc) #ctlTabs,
+      body.touch:not(.padc) #scr-controls #paneLayout {
+        display: none;
+      }
+      body.touch:not(.padc) #scr-controls.lay #paneBinds {
+        display: contents;
+      }
+      body.touch:not(.padc) #scr-controls.lay #btnDefaults {
+        display: revert;
       }
       .padonly {
         display: none;
@@ -2286,6 +2491,21 @@
         ><button type="button" data-open="howto">How to play</button
         ><button type="button" data-open="controls">Controls</button>
       </div>
+      <button id="btnSound" type="button" aria-pressed="true">
+        <svg
+          viewBox="0 0 20 20"
+          aria-hidden="true"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M3 8v4h3l4 3.5v-11L6 8H3z" />
+          <path class="waves" d="M13 7.5a3.5 3.5 0 010 5M15 5a7 7 0 010 10" />
+          <path class="slash" d="M3 3l14 14" /></svg
+        ><span id="soundTxt">Sound on</span>
+      </button>
     </div>
     <div id="scr-pause" class="scr">
       <h1>Paused</h1>
@@ -2321,6 +2541,15 @@
     </div>
     <div id="scr-controls" class="scr wide">
       <h1 class="sm">Controls</h1>
+      <div id="ctlTabs" class="tabs">
+        <button id="tabBinds" type="button" class="on">Bindings</button
+        ><button id="tabLayout" type="button">Controller layout</button>
+      </div>
+      <div id="paneLayout" class="pane">
+        <div id="layouts"></div>
+        <div id="padDraw"></div>
+      </div>
+      <div id="paneBinds" class="pane">
       <p class="sub kbonly">
         Click a binding, then press the key or mouse button you want. Esc
         cancels. A key already in use swaps places.
@@ -2411,6 +2640,7 @@
         <label for="rumble"
           ><input id="rumble" type="checkbox" checked /> Vibration</label
         >
+      </div>
       </div>
       <div class="row">
         <button type="button" data-back="1">Back</button

@@ -40,7 +40,8 @@ const SFX = (() => {
       if (!AC) return;
       ac = new AC();
       master = ac.createGain();
-      master.gain.value = 0.5;
+      // sound may have been turned off before audio could start
+      master.gain.value = on ? 0.5 : 0;
       master.connect(ac.destination);
       buildEcho();
       nbuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
@@ -129,10 +130,16 @@ const SFX = (() => {
     get echo() {
       return echo;
     },
-    toggle() {
-      on = !on;
+    // Sound on or off. It holds before audio has started too: init reads it.
+    // The page's setSound (09_main.js) is what calls this, so that the saved
+    // setting and the sound button stay with it.
+    set(v) {
+      on = !!v;
       if (master) master.gain.value = on ? 0.5 : 0;
-      return on;
+    },
+    // the master volume, or null before audio has started (for tests)
+    gain() {
+      return master ? master.gain.value : null;
     },
     whoosh(heavy) {
       noise(
