@@ -448,15 +448,20 @@ function applyPadLayout(id) {
 //  - bound to a button nothing holds, an action moves alone (how the two split)
 //  - otherwise the holders take the action's old button, and its partner,
 //    if they shared, goes with it
+//  - an action that had no button (Sound, by default) has none to give, so
+//    the holders take the first button nothing holds: no rebind leaves an
+//    action without a button. There is always one: 16 codes, 11 actions.
 function setPadBind(a, code) {
   const old = PAD_BIND[a],
     pair = a === "light" ? "interact" : a === "interact" ? "light" : null,
     shared = !!pair && !!old && PAD_BIND[pair] === old;
   if (code && !(pair && PAD_BIND[pair] === code)) {
     let held = false;
+    const used = Object.values(PAD_BIND),
+      to = old || PAD_CODES.find((c) => c !== code && !used.includes(c)) || null;
     for (const k in PAD_BIND)
       if (k !== a && PAD_BIND[k] === code) {
-        PAD_BIND[k] = old;
+        PAD_BIND[k] = to;
         held = true;
       }
     if (held && shared) PAD_BIND[pair] = code;

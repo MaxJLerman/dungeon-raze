@@ -28,6 +28,7 @@ The page opens on the main menu:
 | Play online | Host or join a room with a friend, then choose a class (see Co-op)   |
 | How to play | The rules of a fight                                                 |
 | Controls    | Keys, controller buttons and touch settings, all of which can be changed |
+| Sound on    | In the top right corner: turns sound off and on. It is remembered    |
 
 The class chosen last time is already selected. It can be changed later from
 the pause screen. The pause, death and win screens each have **Exit to main
@@ -99,7 +100,7 @@ is turned off.
 | Y / Triangle                           | Use the class tool                                              |
 | Left stick click (LS / L3)             | Sprint on or off. Push the stick well over to run               |
 | Right stick click (RS / R3)            | Lock on to the nearest enemy, or let go                         |
-| A / Cross                              | Inspect a plaque in the hall, and close it again                |
+| RB / R1, at a plaque                   | Inspect a plaque in the hall, and close it again                |
 | Menu / Options                         | Pause and resume                                                 |
 | D-pad or left stick, A / Cross, B / Circle | In menus: move, press, go back                              |
 
@@ -372,7 +373,7 @@ with what to check in a first session with a friend.
   their zones are built. Grades do not yet change difficulty or rewards. The
   pause, death and win screens return
   you to the hall. Three plaques hang on the left-hand wall; walk up to one and
-  press Interact (G, or A / Cross) to look at it.
+  press Interact (G, or the attack button on a controller) to look at it.
 - **Training dummy:** stands in the hall, takes every attack and ability, can
   be staggered and executed, and never dies. Focus and tool charges refill on
   their own in the hall.

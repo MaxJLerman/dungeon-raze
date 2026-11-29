@@ -663,15 +663,23 @@ export default [
   reset(); DF.setPadBind("interact", "P:0"); c.splits = B.interact === "P:0" && B.light === "P:5";
   DF.setPadBind("interact", "P:7"); c.plainSwap = B.interact === "P:7" && B.heavy === "P:0" && B.light === "P:5";
   DF.setPadBind("interact", "P:5"); c.rejoin = B.interact === "P:5" && B.light === "P:5" && B.heavy === "P:0";
-  // any run of rebinds: the only two actions on one button are attack and interact
-  reset(); let seed = 7; const rnd = (n) => (seed = (seed * 1103515245 + 12345) >>> 0) % n, acts = Object.keys(B), bad = [];
+  // an action with no button (Sound) bound onto a held one: the holders are
+  // not left unbound, they go to the first button nothing holds
+  reset(); DF.setPadBind("mute", "P:5"); c.muteOnPair = B.mute === "P:5" && B.light === "P:0" && B.interact === "P:0";
+  reset(); DF.setPadBind("mute", "P:1"); c.muteOnOne = B.mute === "P:1" && B.dodge === "P:0" && B.light === "P:5" && B.interact === "P:5";
+  reset(); B.guard = null; DF.setPadBind("guard", "P:0"); c.freeAlone = B.guard === "P:0" && Object.keys(B).filter((a) => !B[a]).join() === "mute";
+  // any run of rebinds: the only two actions on one button are attack and
+  // interact, and no rebind takes a button from an action that had one
+  reset(); let seed = 7; const rnd = (n) => (seed = (seed * 1103515245 + 12345) >>> 0) % n, acts = Object.keys(B), bad = [], lost = [];
   for (let i = 0; i < 400; i++) {
+    const had = acts.filter((a) => B[a]);
     DF.setPadBind(acts[rnd(acts.length)], DF.PAD_CODES[rnd(DF.PAD_CODES.length)]);
     const by = {}; for (const a of acts) if (B[a]) (by[B[a]] = by[B[a]] || []).push(a);
     for (const k in by) if (by[k].length > 1 && by[k].sort().join() !== "interact,light") bad.push([i, k, by[k]]);
+    for (const a of had) if (!B[a]) lost.push([i, a]);
   }
-  c.onlyPair = bad.length === 0;
-  reset(); return { pass: Object.values(c).every(Boolean), c, bad: bad.slice(0, 3) };`),
+  c.onlyPair = bad.length === 0; c.noneLost = lost.length === 0;
+  reset(); return { pass: Object.values(c).every(Boolean), c, bad: bad.slice(0, 3), lost: lost.slice(0, 3) };`),
   step("a custom set is remembered", `
   const c = {}, snap = () => JSON.stringify(DF.PAD_BIND);
   c.none = DF.PAD_SAVE.custom === null;

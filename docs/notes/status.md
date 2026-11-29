@@ -570,8 +570,7 @@
   - Left out by design: the jump and the abilities themselves, a third
     layout, and an Xbox-shaped drawing (one shape serves both families).
   - Known gaps: a pad player cannot swing in reach of a plaque or the
-    lectern, because the press inspects there. Binding an unbound action
-    onto a held button still leaves the holder unbound, as before. On the
+    lectern, because the press inspects there. On the
     narrowest phones the layout boxes wrap to two rows, so the drawing
     starts below the fold and the screen scrolls.
   - Test failures seen, not caused by this branch:

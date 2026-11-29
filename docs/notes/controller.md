@@ -36,7 +36,8 @@
   class. Reset to defaults shows on Bindings only; Back shows on both. The
   tabs and the layout boxes are buttons, so the menu focus reaches them, and
   the screen now opens with the focus on the Bindings tab. A click on a tab
-  ends a wait for a key or a button.
+  ends a wait for a pad button. While a key is waited for, the click is
+  taken as the key (the left mouse button), as any click on the screen is.
 - The layout tab holds a box for each layout and one for Custom
   (`#layouts button[data-layout]`). The box of `padLayout()` is filled. A
   click calls `applyPadLayout`, so a layout applies at once; the screen
@@ -76,9 +77,13 @@
   how a player splits the two. Otherwise the holders of the button take the
   action's old one, and if the action shared its old button with its
   partner, the partner goes with it: Attack moved from R1 to Triangle takes
-  Interact along and puts the tool on R1. Binding an unbound action
-  (`mute`) onto a held button still leaves the holder unbound, as it always
-  did. t16 runs 400 random rebinds and checks no other pair ever shares.
+  Interact along and puts the tool on R1. An action that had no button
+  (`mute`, by default) has none to give, so the holders take the first
+  button in `PAD_CODES` that nothing holds: Sound bound to R1 puts Attack
+  and Interact on A. No rebind leaves an action without a button; it used
+  to leave the holder unbound.
+  t16 runs 400 random rebinds and checks no other pair ever shares and no
+  action loses its button.
 - The custom set. `PAD_SAVE.custom` is a copy of the bindings from the last
   time they matched no layout (`setPadBind` keeps it), or `null`.
   `applyPadLayout("custom")` puts it back, so looking at a layout does not

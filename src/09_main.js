@@ -837,7 +837,8 @@ function boot() {
       if (again) again.focus();
       return;
     }
-    // the Controls screen's tabs; a wait for a key or a button ends with the tab
+    // the Controls screen's tabs; a wait for a pad button ends with the tab (a
+    // click while a key is waited for never gets here: it is taken as the key)
     const tab = e.target.closest && e.target.closest("#ctlTabs button");
     if (tab) {
       ctlTab = tab.id === "tabLayout" ? "layout" : "binds";
