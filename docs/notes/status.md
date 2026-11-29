@@ -595,19 +595,9 @@
     t8, t18, t26, t35 (`hub`), t12, t22, t23, t24, t25, t27, t28, t31, t33,
     t34, t36 (`smoke`), t9, t29, t30 (`title`), `t26-build`, `coop-host`,
     `coop-wire`, `coop-warden`, `coop-healer`, `coop-caves` and `coop-relay`
-    all passed on the first run. Not run: t14, t15, t19, t13 and the phone
-    variants of any script.
-  - **`tests/coop-e2e.mjs` fails, twice in two runs, and is not a flake.** Four
-    steps fail: "the host walks into E's gate" and the three after it that
-    need the cave (the invite link, a host page that stops drawing, a second
-    room). The cause, found by a short check and not fixed: its `walkE`
-    steers the host in a straight line from the hall's start (0, -10) to a
-    point in front of the cave's arch (27.5, 12.5), and since the rank rooms
-    that line crosses walls (39 of 100 samples are off the field). The arch
-    is now in E's room, down E's corridor. The test must walk the way in as
-    t8 does, or place the player in front of the arch. Nothing in the game
-    is known to be wrong: co-op through the arch is checked by t28 and
-    `coop-host`.
+    all passed on the first run. `coop-e2e` needed its `walkE` changed to
+    walk the hall's `route` to the arch in E's room, and passes since. Not
+    run: t14, t15, t19, t13 and the phone variants of any script.
   - Not seen by hand: the rooms walked in a real browser by the owner, on a
     phone or with a pad.
 
@@ -680,6 +670,3 @@
     `HEALER`. Open items are the partner's guardian dash and block flash
     (not drawn), and the two known gaps and the `coop-warden` flake in
     `feat/healer-coop`'s record.
-16. `tests/coop-e2e.mjs` fails since the rank rooms: `walkE` walks a straight
-    line to the cave's arch and the line crosses walls. See the record of
-    `feat/gate-rooms`. Fix the test before the next project that touches co-op.

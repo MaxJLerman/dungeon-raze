@@ -220,12 +220,17 @@ const info = (p) =>
   }));
 // Walks this page's player through points d metres in front of E's gate in
 // the hall, steering by the camera, answers Enter if the gate asks, and lets
-// go once there, once the world changes or once a fade begins.
+// go once there, once the world changes or once a fade begins. The arch is in
+// E's room, so the walk follows the hall's route from where the player stands
+// (through E's mouth and corridor) to the first point, then the rest in a line.
 const walkE = (p, ds) =>
   p.evaluate((ds) => {
     const { G } = DF,
       q = G.world.portals.find((o) => o.gate === "cave"),
-      way = ds.map((d) => DF.portalFront(q, d)),
+      pts = ds.map((d) => DF.portalFront(q, d)),
+      pl0 = G.player,
+      R = G.world.route(pl0.x, pl0.z, pts[0].x, pts[0].z, pl0.r),
+      way = (R || []).concat(pts),
       w0 = G.world;
     clearInterval(window.__steer);
     window.__steer = setInterval(() => {
