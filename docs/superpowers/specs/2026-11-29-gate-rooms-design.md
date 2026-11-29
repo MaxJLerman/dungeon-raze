@@ -221,9 +221,20 @@ Screenshots of every room and the hall from above.
 
 A twist is a rule laid over one run of a gate. Most runs have none.
 
-- **Rolled on entry.** At most one twist per run (my call), rolled when the
-  player steps through, from the twists the gate allows. The chance is a
-  first guess, tuned after play.
+- **Rolled on entry, rarely.** At most one twist per run, rolled when the
+  player steps through, from the twists the gate allows. The chance is low
+  (owner's choice): a first guess of 1 run in 10, tuned after play, so a
+  twist stays a surprise.
+- **Switched by hand in the dev menu.** With the dev menu available, a
+  twist can be turned on or off during a run already going, not only
+  rolled at entry (owner's ask). So every twist's hooks must start and
+  stop cleanly at any moment of a run: turning one off puts back what it
+  changed (a sealed pause button opens again, waves stop, a red gate's
+  light goes back), and turning one on mid-run starts it from where the
+  run is. The menu lists the twists that have this; the rule of one twist
+  per run binds the roll, not the dev menu. As for the rest of the dev
+  menu, the list and its switches live in `src/dev/` only, and core
+  offers the on and off calls they use.
 - **Seen or not.** A few twists show on the arch before entry (in the
   lore a red gate is red from outside): the arch's glow changes while
   that twist is rolled for it. The rest are found inside. A twist that
