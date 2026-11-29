@@ -845,7 +845,7 @@ function genHub(coop = false) {
   // sampled once a metre, and a brazier 2 m from them would close the way
   // along them though the drawn gap is open
   for (const x of [3, -3]) braziers.push({ x, z: -35, r: 0.8, lr: 10 });
-  // then each rank room's two (hubDressing), drawn and lit as these are
+  // then each rank room's one (hubDressing), drawn and lit as these are
   const dress = hubDressing();
   for (const d of dress) braziers.push(...d.braziers);
   const shelves = hubShelves(),
@@ -1309,10 +1309,10 @@ function genHub(coop = false) {
   for (const l of lights) l.area = areaAt(l.x, l.z);
 
   // ---- labels: the door's name over it on the hall's side, each set's
-  // letter over it, out from its face, and each mouth's letter over its
+  // letter over it, out from its face, each mouth's letter over its
   // lintel, over the point in front of it (a sealed mouth's floor behind
-  // that is solid, and a label is seen over the floor beneath it). The HUD
-  // draws them after the arches' names.
+  // that is solid, and a label is seen over the floor beneath it), then each
+  // room's door's. The HUD draws them after the arches' names.
   const labels = [{ x: 0, y: 4.5, z: -HZ + 0.2, text: "Library", range: 16, rank: null }];
   for (const s of shelves) {
     const out = LIB.shelf.deep / 2 + LIB.letterOut;
@@ -1326,6 +1326,15 @@ function genHub(coop = false) {
     });
   }
   for (const q of mouths) labels.push({ x: q.x, y: 5.1, z: q.z, text: q.rank, range: 24, rank: q.rank });
+  // and each rank's letter on its room's door, inside the room: 0.3 m in from
+  // the wall over the door, at y 4.5 on the strip between the corridor's
+  // ceiling (4) and the room's (5). The ceiling check in labelSeen keeps it
+  // from showing down the corridor, and the walls from showing elsewhere.
+  for (const r of hubRooms()) {
+    const d = r.path[r.path.length - 1],
+      { fx, fz } = roomFrame(r);
+    labels.push({ x: d[0] + fx * 0.3, y: 4.5, z: d[1] + fz * 0.3, text: r.rank, range: 16, rank: r.rank });
+  }
 
   return {
     seed: 0,

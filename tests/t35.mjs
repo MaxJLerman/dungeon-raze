@@ -156,7 +156,7 @@ export default [
     // sight at a label's height: over the table and a brazier, not through a wall
     high: w.losHigh(0, -31, 6.7, -30.5) && !w.los(0, -31, 6.7, -30.5) && w.losHigh(0, -31, -3.5, -37.7) && !w.losHigh(0, -20, -6.7, -30.5) && !w.losHigh(0, -10, 6, -22),
     lecternAt: !!w.lectern && w.lectern.x === 0 && w.lectern.z === -33 && w.lectern.yaw === 0,
-    door: lab.length === 13 && lab[0].text === "Library" && lab[0].x === 0 && lab[0].y === 4.5 && lab[0].z === -16.8 && lab[0].range === 16 && lab[0].rank === null,
+    door: lab.length === 19 && lab[0].text === "Library" && lab[0].x === 0 && lab[0].y === 4.5 && lab[0].z === -16.8 && lab[0].range === 16 && lab[0].rank === null,
     letters: S.length === 6 && S.every(letter),
     face: L.shelf.deep / 2 + out >= L.shelf.deep - 0.02 && L.shelf.deep / 2 + out <= L.shelf.deep - 0.005,
     order: S.map((s) => s.rank).join("") === "EDCBAS",
@@ -175,6 +175,9 @@ export default [
   }
   // the six mouths' letters follow the shelves' in the labels, over each mouth
   c.mouthLetters = w.mouths.every((q, i) => { const l = lab[7 + i]; return !!l && l.text === q.rank && l.rank === q.rank && l.x === q.x && l.y > 4.6 && l.y < 7; });
+  // then each room's door has its rank's letter, inside the room under its ceiling
+  c.doorLetters = lab.length === 19 && DF.hubRooms().every((r, i) => { const l = lab[13 + i], d = r.path[r.path.length - 1], [x0, z0, x1, z1] = r.room;
+    return !!l && l.text === r.rank && l.rank === r.rank && l.y > 4 && l.y < 5 && Math.hypot(l.x - d[0], l.z - d[1]) < 0.5 && l.x > x0 && l.x < x1 && l.z > z0 && l.z < z1 && w.fieldAt(l.x, l.z) > 0.5; });
   return { pass: Object.values(c).every(Boolean), c };`),
   step("the corridors and rooms keep their rules", `
   // DF.hubRooms(): per rank a corridor's centreline from its mouth to its
@@ -284,7 +287,7 @@ export default [
   const a = odd(solo, co), fa = flips(solo, co), b = odd(open, co), fb = flips(open, co);
   const c = { twice: same(co.pos, co2.pos), sewer: fa.map((q) => q.gate).join() === "sewer" && a.length > 0 && a.every((k) => at(k, fa)),
     grove: fb.map((q) => q.gate || q.rank).join() === "sewer,grove,D" && b.length > 0 && b.every((k) => at(k, fb)),
-    lib: co.labels.length === 13 && !!co.lectern };
+    lib: co.labels.length === 19 && !!co.lectern };
   return { pass: Object.values(c).every(Boolean), c, odd: [a.length, b.length], far: a.filter((k) => !at(k, fa)).slice(0, 2).concat(b.filter((k) => !at(k, fb)).slice(0, 2)) };`),
   step("the labels show where they should", `
   ${look} DF.resetCleared(); DF.setClass("fighter"); DF.enterHub(); DF.show("play"); G.manual = true;
@@ -316,6 +319,13 @@ export default [
   let corr = false;
   for (const z of [-18, -19, -20, -22, -24]) for (const pitch of [-0.2, 0.15, 0.6]) { look(0, z, 0, pitch); if (shown().includes("Library")) corr = true; }
   c.corridor = !corr;
+  // each room has its letter on its door: facing the door from the room's
+  // middle shows it once, in the sealed style but for E's
+  const dl = {};
+  DF.hubRooms().forEach((r) => { const d = r.path[r.path.length - 1], cx = (r.room[0] + r.room[2]) / 2, cz = (r.room[1] + r.room[3]) / 2;
+    look(cx, cz, Math.atan2(d[0] - cx, d[1] - cz), 0.15); const l = label(r.rank); dl[r.rank] = !!l && l.classList.contains("sealed") === (r.rank !== "E") && shown().filter((t) => t === r.rank).length === 1;
+  });
+  c.doorLetters = Object.values(dl).every(Boolean);
   // only E open: E lit, the rest sealed
   const seen = {};
   for (const yaw of [Math.PI / 2, -Math.PI / 2, Math.PI]) { look(0, -31, yaw); for (const t of letters) { const d = label(t); if (d) seen[t] = d.classList.contains("sealed"); } }
@@ -658,7 +668,7 @@ export default [
   bstep("the hall's own mesh does not know the books", `
   DF.runsDrop(); DF.resetCleared(); DF.setClass("fighter"); DF.enterHub(); DF.show("play"); G.manual = true;
   const n0 = G.world.pos.length, s0 = DF.coopWorldSum(G.world);
-  // 34 of the 50 are the cave's and 16 the sewer's: the cave's board shows 18 of its 34 and the sewer's 16
+  // 33 of the 50 are the cave's and 17 the sewer's: the cave's board shows its newest 18 of 33 and the sewer's 16 of 17
   for (let i = 0; i < 50; i++) DF.runsAdd(rec(i % 3 ? "cave" : "sewer", CL[i % CL.length], T0 + i * 60000));
   DF.enterHub(); G.manual = true;
   const w = G.world, b = DF.hubBooks(DF.runsAll()), h = DF.genHub();
@@ -743,7 +753,7 @@ export default [
   {
     ...bstep("t35-books-classes", `
   // two books of each of the nine classes, side by side on the cave's board
-  // (eye level; the last one or two do not fit and have no book), in
+  // (eye level; a full board shows its newest, so the oldest has no book), in
   // CLASSES' order; seen over the player's head
   const ids = Object.keys(DF.CLASSES); DF.runsDrop();
   ids.forEach((id, i) => [0, 1].forEach((j) => DF.runsAdd(rec("cave", id, T0 + (i * 2 + j) * 5400000))));

@@ -48,6 +48,14 @@ export default [
     wait: 700,
     shot: "hub_room_" + r,
   })),
+  // each rank's room from 6 m in on the door's line, looking at the door and
+  // the rank's letter over it
+  ...["E", "D", "C", "B", "A", "S"].map((r, i) => ({
+    name: "hub_door_" + r,
+    eval: `(() => { DF.setClass("fighter"); DF.enterHub(); ${room(i)} ${at("d[0] + fx * 6", "d[1] + fz * 6", "yaw + Math.PI", 0.2)} return { pass: G.zone === "hub" }; })()`,
+    wait: 700,
+    shot: "hub_door_" + r,
+  })),
   // each rank's room from its door again, all four of its arches opened (a
   // list of arches in place of the flag), to see every slot's light, the
   // short ones too

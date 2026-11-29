@@ -39,7 +39,8 @@ const G = {
   noLock: false,
   seed: 1,
   // "hub" is the hall, "cave" is a dungeon. gid is the gate last entered (an
-  // id of GATES) and grade its rank; neither is cleared in the hall.
+  // id of GATES) and grade its rank; neither is cleared in the hall. grade is
+  // the rank of the gate last entered, and nothing reads it yet.
   zone: "cave",
   grade: null,
   gid: null,
@@ -2362,8 +2363,11 @@ function enterHub(fromGate = null, coop = false) {
       );
   }
   const p = (G.player = makePlayer(OPT.cls));
+  // the arch's own front only when its rank's mouth is open in this hall: a
+  // gate not built yet (the dev menu can enter one) has its arch behind a
+  // sealed mouth, and its front would trap the player in a sealed room
   const q = fromGate && G.world.portals.find((o) => o.gate === fromGate);
-  if (q) {
+  if (q && G.world.mouths.some((m) => m.rank === q.rank && m.open)) {
     const f = portalFront(q, 3.5);
     p.x = f.x;
     p.z = f.z;
@@ -2382,7 +2386,7 @@ function enterCave(
   big = false,
 ) {
   newRun(seed, gid, big);
-  const def = gateDef(gid);
+  const def = gateDef(G.gid);
   say(def.name.toUpperCase() + " · " + def.rank + "-RANK", "big", 3);
 }
 // Begins the fade into the gate gid's dungeon. A cut swaps at once, for

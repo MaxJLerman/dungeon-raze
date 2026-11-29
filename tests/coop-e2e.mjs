@@ -230,8 +230,9 @@ const walkE = (p, ds) =>
       pts = ds.map((d) => DF.portalFront(q, d)),
       pl0 = G.player,
       R = G.world.route(pl0.x, pl0.z, pts[0].x, pts[0].z, pl0.r),
-      way = (R || []).concat(pts),
+      way = R ? R.concat(pts) : null,
       w0 = G.world;
+    if (!way) throw new Error("no route from the hall's start to E's arch");
     clearInterval(window.__steer);
     window.__steer = setInterval(() => {
       const pl = G.player;

@@ -597,7 +597,9 @@
     `coop-wire`, `coop-warden`, `coop-healer`, `coop-caves` and `coop-relay`
     all passed on the first run. `coop-e2e` needed its `walkE` changed to
     walk the hall's `route` to the arch in E's room, and passes since. Not
-    run: t14, t15, t19, t13 and the phone variants of any script.
+    run: t14, t15, t19, t13 and the phone variants of any script (the
+    iphone-se "hall HUD" step of t8 was seen failing in Tasks 3 and 4's
+    runs, and fails on `main` too).
   - Not seen by hand: the rooms walked in a real browser by the owner, on a
     phone or with a pad.
 

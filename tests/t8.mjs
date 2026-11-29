@@ -99,6 +99,14 @@ export default [
   // in front of its arch, looking into its room
   const at = Math.hypot(p.x - f.x, p.z - f.z) < 0.01 && p.yaw === q.yaw;
   DF.sim(2); return { pass: at && G.zone === "hub" && !G.trans && G.checkpoint === null };`),
+  step("return from an unbuilt gate lands at the spawn", `
+  // a gate not built yet (the dev menu's Enter a gate) has its arch behind a
+  // sealed mouth: its arch's front would trap the player there
+  DF.resetCleared(); DF.enterHub(); const sp = [G.player.x, G.player.z, G.player.yaw];
+  DF.newRun(5, "grove"); const g = G.gid; DF.enterHub(G.gid); const p = G.player, q = G.world.portals.find((o) => o.gate === "grove");
+  const m = G.world.mouths.find((o) => o.rank === q.rank), f = DF.portalFront(q, 3.5);
+  const c = { grove: g === "grove" && !m.open, spawn: p.x === sp[0] && p.z === sp[1] && p.yaw === sp[2], notArch: Math.hypot(p.x - f.x, p.z - f.z) > 5, floor: G.world.fieldAt(p.x, p.z) > 0.5 };
+  return { pass: Object.values(c).every(Boolean), c };`),
   step("round trips stay fresh", `
   let ok = true; const seeds = new Set();
   for (let i = 0; i < 5; i++) { DF.enterCave("cave"); seeds.add(G.seed);
@@ -390,10 +398,16 @@ export default [
   DF.enterHub(); let threw = false; try { DF.respawn(); } catch (e) { threw = true; }
   const p = G.player; return { pass: !threw && G.zone === "hub" && p.state === "free" && p.hp === p.maxHp && G.enemies.length === 1 };`),
   step("return view is clear", `
-  const blocked = [];
-  for (const g of DF.hubArches().map((q) => q.gate)) { DF.enterHub(g); const p = G.player, q = G.world.portals.find((o) => o.gate === g);
-    // nothing solid within 6 m straight ahead, and the view is into the room, away from the arch
-    if (!G.world.los(p.x, p.z, p.x + Math.sin(p.yaw) * 6, p.z + Math.cos(p.yaw) * 6) || p.yaw !== q.yaw || Math.abs(cam.yaw - p.yaw) > 1e-9) blocked.push(g); }
+  // every rank open (every gate built, a gate of each rank below S cleared):
+  // a sealed rank's arch is not returned to (the step after the round trips)
+  const blocked = [], was = DF.GATES.map((g) => g.live);
+  try {
+    DF.GATES.forEach((g) => { g.live = true; }); DF.resetCleared();
+    for (const r of ["E", "D", "C", "B", "A"]) DF.clearGate(DF.rankGates(r)[0].id, "fighter");
+    for (const g of DF.hubArches().map((q) => q.gate)) { DF.enterHub(g); const p = G.player, q = G.world.portals.find((o) => o.gate === g);
+      // nothing solid within 6 m straight ahead, and the view is into the room, away from the arch
+      if (!G.world.los(p.x, p.z, p.x + Math.sin(p.yaw) * 6, p.z + Math.cos(p.yaw) * 6) || p.yaw !== q.yaw || Math.abs(cam.yaw - p.yaw) > 1e-9) blocked.push(g); }
+  } finally { DF.GATES.forEach((g, i) => { g.live = was[i]; }); DF.resetCleared(); DF.enterHub(); }
   return { pass: blocked.length === 0, blocked };`),
   step("every arch's No lands on floor outside it", `const w = DF.genHub(), out = [];
   for (const q of w.portals) { const f = DF.portalFront(q, 4);

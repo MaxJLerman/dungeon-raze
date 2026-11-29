@@ -23,7 +23,10 @@
   else is kept loaded.
 - `enterHub(fromGate, coop = false)` builds the hall and puts the player at
   the start, or 3.5 m in front of the arch whose `gate` is `fromGate`
-  (`portalFront(q, 3.5)`), facing the way the arch does: into its room. It uploads the hall's mesh after `resetRun`, with a book for
+  (`portalFront(q, 3.5)`), facing the way the arch does: into its room, but
+  only when that arch's rank mouth is open in this hall: a gate not built yet
+  (the dev menu's Enter a gate) has its arch behind a sealed mouth, and the
+  player is put at the start instead (t8). It uploads the hall's mesh after `resetRun`, with a book for
   every record appended (**The books**, below). With `coop` true it builds
   the co-op hall (`genHub(true)`) and
   does not end co-op: that is a co-op world swap (`coop.md`). `enterCave(gid, seed, big = false)` calls
@@ -451,7 +454,14 @@
   then each mouth's letter at (its x, 5.1, 16), over its lintel and above
   the point in front of it (a sealed mouth's floor behind that point is
   solid, and a label is seen over the floor beneath it), range 24, `rank`
-  the mouth's rank. The HUD (`08_hud.js`) has a pool of `HUD_LABELS` 16
+  the mouth's rank, then each rank room's door's letter (the spec's "the
+  rank's letter is on the room's door"): in the room, 0.3 m in from the wall
+  over the door, at the door's middle and y 4.5 (on the strip between the
+  corridor's ceiling, 4, and the room's, 5), range 16, `rank` the room's.
+  `labelSeen`'s ceiling check keeps it from showing down the corridor, so
+  it shows from inside its room only (t35 stands in each room facing the
+  door; `hub_door_E` to `hub_door_S` in t9 are the views). 19 labels in all.
+  The HUD (`08_hud.js`) has a pool of `HUD_LABELS` 16
   slots, filled each frame with the nearest labels on show, by distance
   from the player, the arches' names and these together; any more than 16
   are not shown (t35 stands everywhere in the hall, facing four ways, and
@@ -962,7 +972,7 @@
   that board moves up into its room.
 - In `t35-books-classes` the nine bindings read as nine colours: teal,
   burnt orange, khaki, violet, green, the Healer's blue, crimson, mustard
-  and magenta (18 books: 17 fill the cave's board, and the last has no book). The
+  and magenta (18 books: 17 fill the cave's board, and the oldest has no book, as a full board shows its newest). The
   nearest pair is Tanker's khaki and Sapper's mustard, whose own colours
   are both yellows (1, 0.85, 0.45 and 1, 0.92, 0.15); by the numbers the
   nearest two bindings are Enforcer's and Fighter's (0.19 apart in the
