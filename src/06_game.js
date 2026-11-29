@@ -2031,6 +2031,8 @@ function setEnv(e) {
 }
 // Clears everything that must not carry from one world into the next.
 function resetRun() {
+  // a cleared run being left is recorded, before anything of it is reset
+  runEnd();
   // the run being left, for whatever reads it after the swap: one that
   // scored, or had a mate (co-op), whose score is said on the way out
   const r = G.run;
@@ -2053,8 +2055,9 @@ function resetRun() {
   G.bossDead = false;
   G.bossSeen = false;
   G.gate = null;
-  // a world that goes under a gate's question takes the question with it
-  if (G.state === "enter") G.state = "play";
+  // a world that goes under a gate's question, the leaving question or the
+  // ledger takes it with it
+  if (G.state === "enter" || G.state === "abandon" || G.state === "ledger") G.state = "play";
   G.ask = null;
   G.askOff = false;
   G.kills = 0;
@@ -2098,6 +2101,9 @@ function newRun(seed, grade = "E", big = false) {
   SFX.setEcho(!!G.world.sewer);
   R.setWorld(G.world.pos, G.world.col, G.world.mat, G.world.pieces);
   resetRun();
+  // for the run's record: its gate, and whether it is played in co-op
+  G.run.gate = grade;
+  G.run.coop = !!NET;
   G.player = makePlayer(OPT.cls);
   G.checkpoint = G.world.shrines[0];
   spawnEnemies();
@@ -2524,7 +2530,8 @@ function stagger(e, k = 1) {
 // passes it.
 function kill(e, quiet = false) {
   if (e.def.dummy) return;
-  // in co-op the host's kill event says whose the bonus is
+  // the kill bonus and the run's count of kills; in co-op the host's kill
+  // event says whose they are
   if (!NET) scoreKill(e);
   e.dead = true;
   e.state = "dead";
@@ -2812,6 +2819,7 @@ function hurtPlayer(dmg, e, atk) {
       G.slowT = Math.max(G.slowT, 0.4);
       p.focus = Math.min(100, p.focus + 15);
       say("PERFECT DODGE", "good", 0.9);
+      G.run.dodge++;
       SFX.stagger();
     }
     return "none";
@@ -2833,6 +2841,7 @@ function hurtPlayer(dmg, e, atk) {
       p.focus = Math.min(100, p.focus + (fort ? 3 : 10));
       p.stam = Math.min(p.maxStam, p.stam + 10);
       say("PARRY", "good", 0.7);
+      G.run.parry++;
       PAD.rumble("parry");
       if (e && !e.dead) {
         e.posture += atk.pp || (e.def.boss ? 30 : 42);
@@ -2849,11 +2858,13 @@ function hurtPlayer(dmg, e, atk) {
       return "parry";
     }
     // god mode (a local build's test switch) blocks for nothing
-    const take = DEV && DEV.god ? 0 : 1;
+    const take = DEV && DEV.god ? 0 : 1,
+      chip = dmg * c.chip * take;
     p.stam -= dmg * c.blockMul * take;
     p.stamDelay = 0.9;
-    p.hp -= dmg * c.chip * take;
-    scoreHurt(dmg * c.chip * take, true);
+    // the run counts the health lost, not the chip past it
+    scoreHurt(Math.max(0, Math.min(chip, p.hp)), true);
+    p.hp -= chip;
     p.kx = -kdx * 4;
     p.kz = -kdz * 4;
     SFX.block();
@@ -2872,8 +2883,10 @@ function hurtPlayer(dmg, e, atk) {
   if (DEV && DEV.god) return "none";
   const armored = (c.armor && p.state === "attack") || p.buff === "berserk";
   if (armored) dmg *= 0.85;
+  // the health lost, not a killing blow's overkill; any hit that takes
+  // health breaks the combo, as before
+  scoreHurt(Math.max(0, Math.min(dmg, p.hp)), false);
   p.hp -= dmg;
-  scoreHurt(dmg, false);
   p.flash = 1;
   G.flashRed = 0.6;
   // a hold's tick, or any hit while held, neither throws the player nor
@@ -3007,6 +3020,10 @@ function playerDie() {
   p.lock = null;
   p.buff = null;
   G.deaths++;
+  // the run's deaths, and the boss fight's when it is on
+  G.run.deaths++;
+  const b = scoreBoss();
+  if (b) b.deaths++;
   scoreBreak();
   G.slowT = 0.8;
   SFX.die();
@@ -4396,6 +4413,8 @@ function playerUpdate(dt) {
     // in a co-op run the host takes both players back to the hall
     if (NET) NET.onGate();
     else {
+      // the cleared run is recorded as the win screen comes up
+      runEnd();
       G.state = "win";
       SFX.win();
     }
@@ -5969,8 +5988,9 @@ function update(dt) {
       }
     }
   // in a co-op run a death under the pause screen or a menu shows the dead
-  // screen too, since the dungeon ran on under it
-  if (p.state === "dead" && p.t > 1.6 && (G.state === "play" || (NET && NET.live)))
+  // screen too, since the dungeon ran on under it; the leaving question stays,
+  // and Keep fighting goes back to the screen it was asked from
+  if (p.state === "dead" && p.t > 1.6 && G.state !== "abandon" && (G.state === "play" || (NET && NET.live)))
     G.state = "dead";
   // a local build's test switches top the player up (null in a release build)
   if (DEV) DEV.tick();

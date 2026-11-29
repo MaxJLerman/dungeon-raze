@@ -17,6 +17,15 @@ const SCORE_KEYS = 8;
 // counted (SCORE_KEYS of them);
 // fx and fxN: the last thing the HUD should show ("up", "down", "break") and
 // a counter bumped with each; mate: the other player's, in co-op.
+// What the run's record needs: gate, the grade (newRun sets it, null in the
+// hall), and coop, whether it was played in co-op; kills, by enemy type;
+// landed, the distinct attacks that hit an enemy (landK holds the keys of the
+// last SCORE_KEYS of them, as atk does the combo's); dealt and taken, the
+// health taken off enemies and lost by the player, unrounded; parry, dodge
+// (perfect dodges) and deaths; boss, { type, secs, taken, deaths, tier } of
+// the fight, null until it starts (scoreBoss); saved, whether the record is
+// written; late, a co-op page that joined with the boss already dead, which
+// did not clear the run and so is not recorded.
 function runFresh() {
   return {
     score: 0,
@@ -32,6 +41,19 @@ function runFresh() {
     fx: null,
     fxN: 0,
     mate: null,
+    gate: null,
+    coop: false,
+    kills: {},
+    landed: 0,
+    landK: [],
+    dealt: 0,
+    taken: 0,
+    parry: 0,
+    dodge: 0,
+    deaths: 0,
+    boss: null,
+    saved: false,
+    late: false,
   };
 }
 // The number of moves in a class's light chain
@@ -44,22 +66,45 @@ function chainLen(cls) {
 function tierNeed(n, k) {
   return n * (2 ** k - 1);
 }
+// Remembers key among the last SCORE_KEYS in list; false when it is there
+function scoreKey(list, key) {
+  if (list.includes(key)) return false;
+  list.push(key);
+  if (list.length > SCORE_KEYS) list.shift();
+  return true;
+}
+// The boss fight's record while it is on (the player in the boss's chamber
+// with the boss alive), made the first time it is; else null. Its type is
+// that of the world's boss spawn.
+function scoreBoss() {
+  if ((NET && NET.host) || !G.inBoss || G.bossDead) return null;
+  const r = G.run;
+  if (!r.boss) {
+    const s = G.world.spawns.find((o) => EDEF[o.type] && EDEF[o.type].boss);
+    r.boss = { type: s ? s.type : null, secs: 0, taken: 0, deaths: 0, tier: r.tier };
+  }
+  return r.boss;
+}
 // An enemy the world's spawn list placed, and so one that can pay
 function scorePays(e) {
   return e.slot !== undefined && !e.born && !e.fromFall;
 }
 // Every hit hitEnemy accepts. taken: the health it removed. It pays that
 // health, up to what the enemy has left to pay, at the tier in force, then
-// counts as a combo hit once per attack, then fills the meter. A hit by
-// anything but the player (o.foe) or damage over time (o.dot) scores
-// nothing, and nor does a kill it makes (scoreKill).
+// counts as a combo hit once per attack, then fills the meter. Every one,
+// paying or not, adds to dealt, and to landed once per attack. A hit by
+// anything but the player (o.foe) or damage over time (o.dot) scores and
+// counts nothing, and nor does a kill it makes (scoreKill) but in kills.
 function scoreHit(e, taken, o) {
   if ((NET && NET.host) || e.def.dummy) return;
   if (o.foe || o.dot) {
     e.foeT = G.t;
     return;
   }
-  const r = G.run;
+  const r = G.run,
+    key = o.atk !== undefined ? "a" + o.atk : "t" + G.t;
+  r.dealt += taken;
+  if (scoreKey(r.landK, key)) r.landed++;
   if (scorePays(e)) {
     const was = r.paid[e.slot] || 0,
       amt = Math.max(0, Math.min(taken, e.def.hp - was));
@@ -67,15 +112,14 @@ function scoreHit(e, taken, o) {
     r.paid[e.slot] = was + amt;
     // the tier this hit paid at, for its kill bonus, however late the kill
     e.payK = r.tier;
-    const key = o.atk !== undefined ? "a" + o.atk : "t" + G.t;
-    if ((was < e.def.hp || e.def.boss) && !r.atk.includes(key)) {
-      r.atk.push(key);
-      if (r.atk.length > SCORE_KEYS) r.atk.shift();
+    if ((was < e.def.hp || e.def.boss) && scoreKey(r.atk, key)) {
       r.hits++;
       r.long = Math.max(r.long, r.hits);
       if (r.hits >= tierNeed(chainLen(G.player.cls), r.tier + 1)) {
         r.tier++;
         r.best = Math.max(r.best, r.tier);
+        const b = scoreBoss();
+        if (b) b.tier = Math.max(b.tier, r.tier);
         r.fx = "up";
         r.fxN++;
         say(
@@ -91,12 +135,18 @@ function scoreHit(e, taken, o) {
 // A kill's bonus, once per spawn slot, at the tier the player's last hit on
 // it was paid at (e.payK), else at the tier in force: a co-op kill event
 // that comes later pays at its blow's tier. None for a kill by a foe's hit
-// or damage over time, which came in this step.
+// or damage over time, which came in this step. Every kill but the dummy's
+// is counted in kills once (e.tallied), whoever made it: kill calls this
+// solo, and a co-op page's coopApply where the host's event names this
+// player, the same kill told twice included.
 function scoreKill(e) {
-  if ((NET && NET.host) || e.def.dummy || !scorePays(e) || e.foeT === G.t)
-    return;
+  if ((NET && NET.host) || e.def.dummy) return;
   const r = G.run;
-  if (r.bonus[e.slot]) return;
+  if (!e.tallied) {
+    e.tallied = true;
+    r.kills[e.type] = (r.kills[e.type] || 0) + 1;
+  }
+  if (!scorePays(e) || e.foeT === G.t || r.bonus[e.slot]) return;
   r.bonus[e.slot] = true;
   const k = e.payK !== undefined ? e.payK : r.tier;
   r.score += Math.round(
@@ -106,6 +156,9 @@ function scoreKill(e) {
 // hurtPlayer took amount of health; a blocked hit's chip keeps the combo
 function scoreHurt(amount, blocked) {
   if (NET && NET.host) return;
+  G.run.taken += amount;
+  const b = scoreBoss();
+  if (b) b.taken += amount;
   if (!blocked && amount > 0) scoreBreak();
 }
 // The whole combo is lost; the score stays
@@ -123,6 +176,7 @@ function scoreBreak() {
   r.tier = 0;
   r.meter = 0;
   r.atk = [];
+  r.landK = [];
 }
 // True while an enemy that could be hit is hunting the player close by
 function scoreFighting() {
@@ -160,6 +214,12 @@ function scoreUpdate(dt) {
         r.meter = 0;
       }
     }
+  }
+  // the boss fight's clock, and the highest tier held in it
+  const b = scoreBoss();
+  if (b) {
+    b.secs += dt;
+    b.tier = Math.max(b.tier, r.tier);
   }
   p.score = r.score;
   p.tier = r.tier;

@@ -35,8 +35,18 @@
   rest point before the boss; a cave with only one would start at arrival.
 - **Nothing is saved.** `devGate` and `devBoss` set `DEV.run` to the world
   they built (kept through `respawn`, which keeps the world), and
-  `DEV.noSave()` is true for that world or while god mode is on; `kill`
-  then skips `clearGrade`, so a dev kill opens no gate for good.
+  `DEV.noSave()` is true for that world or while god mode is on. **A run in
+  which god mode was ever on saves nothing**, though it is switched off
+  before leaving: `devGod(true)` and every `DEV.tick()` with it on set
+  `DEV.runR = G.run`, so that run stays the dev run (below) to its end. `DEV.run`
+  is an accessor: setting it also keeps that world's `G.run` in `DEV.runR`
+  (the world itself in `DEV.runW`), and `noSave()` is true while `G.run` is
+  that run too. That is for the run's record: `newRun` and `enterHub`
+  build the next world before `resetRun` calls `runEnd`, so by then only
+  `G.run` still names the dev run. Core reads `DEV.noSave()` in three
+  places: `bossFell` skips `clearGrade`, so a dev kill opens no gate for
+  good; `runEnd` writes no run record (`score.md`); and `runAtStake` is
+  false, so the leaving question is not asked of a dev run.
 - **Co-op alone, with lag** (`#devCoop`, `src/dev/20_lagdial.js`, the lag
   dial in `coop.md`). `coopSolo(o)` (`DF.coopSolo`) runs a co-op run alone
   against a host stepped on the page. Besides the link's `ping`, `jit`,
@@ -45,7 +55,8 @@
   trip's) and `pid` (2: this page is the friend and the scripted player is
   the host's page, pid 1, which the returned `mateAsk(name, ...args)` can
   have travel) and `two` (the host's cave is a dungeon for two, whoever is
-  in it). Without `save` the dev run follows it from world to world.
+  in it) and `enter` (false: the page is not let in, `coopEnter`, as one
+  still on the room screen). Without `save` the dev run follows it from world to world.
 - **Warden for two, alone** (`[data-dev-w2]` "Fight", `[data-dev-w2p="2"]` to
   `"4"` "Phase 2" to "Phase 4"; `devWardenTwo(seed?)`, `devWardenPhase(n)`,
   `devWardenRun()`, all on `DF`). Fight runs `coopSolo({ two: true, mate:

@@ -108,14 +108,18 @@ function devWardenPhase(n) {
 }
 // God mode: hurtPlayer takes nothing and grabPlayer refuses while it is on,
 // and tick keeps everything full. It stays on through world swaps and is
-// off on every page load. Returns the new setting.
+// off on every page load. A run in which it was ever on saves nothing: the
+// run is kept in DEV.runR (noSave) as it is switched on and on every tick.
+// Returns the new setting.
 function devGod(on = !DEV.god) {
   DEV.god = !!on;
+  if (DEV.god) DEV.runR = G.run;
   devRender();
   return DEV.god;
 }
 function devTick() {
   const p = G.player;
+  if (DEV.god) DEV.runR = G.run;
   if (!DEV.god || !p || p.state === "dead") return;
   p.hp = p.maxHp;
   p.stam = p.maxStam;
@@ -221,14 +225,26 @@ function devBuild() {
   devRender();
 }
 if (devHost(location)) {
-  // run: the world a dev action started, kept through respawn (same world)
+  // run: the world a dev action started, kept through respawn (same world).
+  // Setting it also keeps that world's G.run (runR): the next world is built
+  // before resetRun records the run being left, and only G.run still names
+  // that run then.
   DEV = {
     god: false,
     unlocked: new Set(),
-    run: null,
+    runW: null,
+    runR: null,
+    get run() {
+      return DEV.runW;
+    },
+    set run(w) {
+      DEV.runW = w;
+      DEV.runR = w ? G.run : null;
+    },
     tick: devTick,
-    // a boss kill now is not saved as a cleared grade
-    noSave: () => DEV.god || (!!G.world && DEV.run === G.world),
+    // a boss kill now is not saved as a cleared grade, and a run left now
+    // is not recorded
+    noSave: () => DEV.god || (!!G.world && DEV.run === G.world) || (!!DEV.runR && DEV.runR === G.run),
   };
   Object.assign(DF, { DEV, devUnlockAll, devGate, devBigCave, devBoss, devGod, devWardenTwo, devWardenPhase, devWardenRun: devWardenLive });
   devBuild();

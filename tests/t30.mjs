@@ -15,6 +15,8 @@ const HELP = `
   // back to the main menu whatever the last step left
   const home = () => { if (G.state === "coop") $("#scr-coop [data-back]").click(); DF.show("title"); };
   const all = (c) => ({ pass: Object.values(c).every((v) => v === true), c });
+  // a cave left with its boss alive asks first (t34): Abandon, once the question's guard is past
+  const abandon = async () => { const asked = G.state === "abandon"; await new Promise((r) => setTimeout(r, 420)); id("btnAbandon").click(); return asked; };
   // the test page is a file:, which cannot play co-op: stand in for localhost
   DF.coopLoc({ protocol: "http:", hostname: "localhost" });
 `;
@@ -361,6 +363,7 @@ export default [
   c.both = shown(id("btnBase")) && shown(id("btnExit"));
   c.order = id("btnBase").nextElementSibling === id("btnExit");
   id("btnExit").click();
+  c.asked = await abandon();
   await frames();
   c.title = G.state === "title";
   c.fresh = G.zone === "hub" && G.enemies.length === hall && G.kills === 0;
@@ -374,6 +377,7 @@ export default [
   c.btn = shown(id("btnDeadExit")) && txt("btnDeadExit") === "Exit to main menu";
   c.last = $("#scr-dead .row").lastElementChild === id("btnDeadExit");
   id("btnDeadExit").click();
+  c.asked = await abandon();
   await frames();
   await frames();
   c.title = G.state === "title" && !id("scr-dead").classList.contains("show");
@@ -398,6 +402,7 @@ export default [
   const c = {};
   DF.enterCave("E", 99); DF.show("play"); DF.show("pause");
   id("btnExit").click();
+  c.asked = await abandon();
   const to = other();
   id("btnSolo").click();
   card(to).click();

@@ -17,13 +17,13 @@ subagent, name the notes files it must read.
 | Cave generation, the field, collision, sight, routes, rock, water (`03`) | `world.md` | t5, t12, t20, t22 |
 | The big cave (`genWorld` with `big`) | `world.md` | t31, t22 |
 | The sewer: layout, water, pillars, pieces, dressing, spawns (`03c` to `03e`) | `sewer.md`, `world.md` | t22, t23, t24 |
-| Hall, portals, grades, run and reset, game state, main menu, screens (`03b`, `06`, `09`); **recipe: open a portal** | `zones.md` | t8, t9, t22, t30 |
+| Hall, portals, grades, run and reset, game state, main menu, screens, the leaving question (`03b`, `06`, `09`); **recipe: open a portal** | `zones.md` | t8, t9, t22, t30, t34 |
 | Dev menu, god mode (`src/dev/10_dev.js`) | `dev-menu.md` | t26, t26-build |
 | Actions, bindings | `input.md` | t16, t18 |
 | Touch layout and controls (`08b`, `08c`) | `touch.md` | t13, t14, t15, t19 |
 | Controller (`08d`) | `controller.md` | t16, t17 |
 | Player states, damage, holds, wading; **recipes: add or tune a move, add a class** | `player.md` | t6 |
-| Score, combo, the meter (`06a`); the score block of the HUD (`08_hud.js`), its phone row (`08b`, `08c`) and the score on the wire (`06c`, `07c`) | `score.md`, and `touch.md` or `coop.md` for the last two | t33, t6 |
+| Score, combo, the meter (`06a`); run records (`06e_records.js`) and the ledger (`08f_ledger.js`); the score block of the HUD (`08_hud.js`), its phone row (`08b`, `08c`) and the score on the wire (`06c`, `07c`) | `score.md`, and `touch.md` or `coop.md` for the last two | t33, t34, t6 |
 | Plaques, codes, unlocks, Enforcer, Sapper, Riftwalker | `hidden-classes.md` | t6, t18, t19, t20, t21 |
 | Enemy AI, bound, hidden, safe and aloft enemies, name tags, the dummy; **recipe: add an enemy** | `enemies.md` | t10, t11, t12, t24 |
 | Behaviour hooks, rat, drowned, brood mother, bloater, eel, siren, grabber (`05b`, `06b`, `07b`) | `d-enemies.md`, `enemies.md` | t23, t24 |
@@ -62,8 +62,10 @@ notes file and a row above.
   at each tier, and a meter that drains in a fight takes it down a tier when
   empty. A hit on the player breaks it. It shows on the HUD, as one row on a
   phone, and in co-op each page scores its own player and shows the other's.
-  Every number is a guess. Run records, the ledger and the library are
-  planned next (`docs/superpowers/plans/`).
+  Every number is a guess. Run records and the ledger are built: a cleared run
+  is saved when it is left, and leaving a run with the boss alive asks first.
+  Only tests open the ledger; the library is planned next
+  (`docs/superpowers/plans/`).
 - Next: the owner's verdict on the combat and a playtest of co-op with two
   people (every number of the Warden for two, `WARDEN2`, is a first guess),
   then widening the game with several agents in parallel. The detail and the

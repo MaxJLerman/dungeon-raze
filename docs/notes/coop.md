@@ -43,7 +43,10 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   - `update`: the host skips `playerUpdate`; with `NET` set
     `NET.enemies(dt)` replaces the enemy loop (the host steps its enemies
     with the swap below, the client moves its puppets). A death under the
-    pause screen or a menu shows the dead screen while `NET.live`. The
+    pause screen or a menu shows the dead screen while `NET.live`, but not
+    under the leaving question (`"abandon"`, `zones.md`): that stays up, and
+    Keep fighting goes back to the screen it was asked from (from pause, the
+    death screen follows a step later). The
     portal check at its end asks before a trip only where `NET.asks()`
     is true (never on the host, which has no player; on a page, when it
     leads and has no trip asked for: `coopLeads() && !CC.trip`) and the
@@ -92,11 +95,38 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
     on the host (`NET && NET.host`), and `scoreFighting` is false there:
     the host scores nothing (`score.md`). `scoreUpdate` on a page keeps
     `G.run.mate` from `NET.mates[0]` (below, **Both scores**).
+  - `06e_records.js`: `runEnd` writes no record on the host (`NET &&
+    NET.host`), `runsAll`, `runsAdd` and `runsDrop` do nothing there, and
+    `runAtStake` is false there (`score.md`, **Run records**). A page
+    records its own cleared run for two as it is left: the swap back to the
+    hall (`coopBuild`'s `enterHub(from, true)`, whose `resetRun` calls
+    `runEnd`) and the room ending (`coopEnd`'s `enterHub()`, by which time
+    `NET` is `null`) both write it, with `G.run.mate` as the record's `mate`
+    and `coop` true only when there is one: the host's page alone in its
+    room gets the small cave and a solo record (`coop: G.run.coop &&
+    !!G.run.mate`; `G.run.coop` itself stays "in a room"). `coopJoin` sets
+    `G.run.coop` true once `NET` is assigned (the join's world was built
+    before it). **A page records only a dungeon it was in when the boss
+    died:** `coopBuild` marks a dungeon's run `G.run.late` when it builds it
+    while the page is not live (the join, or a trip while the page is still
+    on the room screen), and `coopEnter` sets `late = G.bossDead` as the
+    page goes live, once. So a page that joins over a dead boss, or that sat
+    on the room screen while the boss died (the kill event is applied there)
+    and enters after, or never enters, writes nothing (`score.md`).
   - `09_main.js`: `frame` calls `NET.frame(dt)` every frame in real time
     and runs the simulation under every screen while `NET.live`
     (`coopStill` keeps a paused player still, and the title's own clock
     does not also advance then). `show` hides `#btnBase` and `#btnDeadBase`
-    when `!coopLeads()` (a friend's page in a co-op run). `toBase` during a
+    when `!coopLeads()` (a friend's page in a co-op run). `leaveAsk`
+    (the leaving question, `zones.md`) reads `NET.client`, `coopLeads()`
+    and `NET.mates` for its line: the host's page's Return to base with
+    another player in the room says `Both of you go back and the score is
+    not recorded.`; every other leaving, the host alone in its room, its
+    Exit (which closes the room and so ends the friend's run too; that
+    copy waits for the owner) and a friend's Exit included, says `Its
+    score will not be recorded.`. `runAtStake` is
+    false in the dev menu's own co-op run (`coopSolo` without `save`), so
+    that run asks nothing. `toBase` during a
     co-op run (`NET.client`) calls `coopBase()` and `play()` in place of
     `enterHub(G.grade)`. `menuGoBack()` is the one way back from a
     menu (its Back button, Esc, the pad's back button, which clicks the
@@ -611,8 +641,10 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   the room screen) a `world` that fails `coopWorldOk` or whose sum differs
   goes through `coopRefuse` with the same reason (`"bad"`, `"cave"`), as a
   bad join does: the room screen stays up, shows that line and is ready to
-  try again. After a build a player on the death screen is shown the
-  play screen; a dead, paused or menu player is taken along all the same,
+  try again. After a build a player on the death screen, the leaving
+  question or the ledger is shown the play screen (the build's `resetRun`
+  has put an `"abandon"` or `"ledger"` state back to `"play"`), so a trip
+  the host starts while a friend's question is up closes it; a dead, paused or menu player is taken along all the same,
   alive (the world made a new player). A `world` with `won` a number says
   "OUT ALIVE" (big, 4 s) and "Time m:ss" (the host's clock, as the win
   screen writes it) on arrival. `coopLeads()` is true with no co-op run or
@@ -645,7 +677,9 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   running on under the question as under pause; Enter asks the host to
   travel, Stay out throws that player out of the arch and asks the host
   nothing; `zones.md`; the next trip is a fresh cave from a new seed) and
-  its pause and death screens' Return to base takes both to the hall; the
+  its pause and death screens' Return to base takes both to the hall,
+  asking first while the boss is alive (`Both of you go back and the score
+  is not recorded.`, or the solo line with nobody else in the room); the
   friend's screens do not show Return to base, and the friend stepping into
   a gate is told "Only the host can open a gate.", and is neither asked nor
   thrown out. The friend's ways out are
@@ -679,7 +713,10 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   the enemy's slot before the finish (not `e.paid`, the flag that its
   rewards were given), and `coopTakeBack` puts it back (none
   before is no entry), so the enemy, alive on the host, pays a later hit
-  again. The combo hit the finish counted stays: a hit shown is counted. **Carried:** `scoreUpdate` copies the score and tier onto
+  again. They carry `dealt` too, given back the same way. The combo hit
+  and the attack landed that the finish counted stay: a hit shown is
+  counted. The run's `kills` counts a kill only where `scoreKill` is
+  called for this pid, so a finish taken back never counted one. **Carried:** `scoreUpdate` copies the score and tier onto
   `G.player`, whose state carries them (the wire, above); the host's
   `recv` copies them from a state onto the proxy, which passes them on in
   the other player's snapshot record and nothing else; `coopMate` copies
@@ -830,7 +867,9 @@ relay: "open" | "error" | "closed" }`; a closed relay leaves the run going
   idle unless `mate` says otherwise), and `out.mateAsk(name, ...args)` has
   it ask the host anything (`travel` included). `coopSolo({ two: true })`
   starts the host's cave as a dungeon for two, so the big cave (passed to
-  `host.start`; nothing for the hall). Without `save` the dev run
+  `host.start`; nothing for the hall). `enter: false` leaves the page out
+  of the run (no `coopEnter()`), as a page still on the room screen; a
+  test lets it in with `DF.coopEnter()`. Without `save` the dev run
   (`DEV.run`) follows the run from world to world, so nothing it does is
   saved. The page's end of the fake link has `solo = true`, which the dev menu's Warden for two button reads (`dev-menu.md`). The fake link draws its jitter
   and loss from `cfg.rnd` (`Math.random` when unset); `coopSolo` takes
@@ -936,7 +975,13 @@ relay: "open" | "error" | "closed" }`; a closed relay leaves the run going
     page that leads (the hall running on under the question, Stay out
     asking the host nothing, a pause over it), from the hall to the cave
     (the big cave, in pieces, with the host's sum) and back, a second trip, the friend taken along and turned away at a
-    gate without being asked or thrown out, a paused player taken along, the feed's line, Return to base, an
+    gate without being asked or thrown out, a paused player taken along, the feed's line, Return to base
+    (answering the leaving question with Abandon), the leaving question
+    (the host's line for both, the first line for its Exit, for the host
+    alone in its room and for a friend's, none in the dev menu's run, a death under it keeping it, Keep fighting
+    back to pause and then the death screen, or back to the death screen,
+    and a trip of the party's closing a friend's, from pause and from the
+    death screen), an
     exit mid-fade, the player's own hall after co-op, a plaque that takes no code, no new-gate line, reduced motion,
     an execution on the dummy that leaves it standing on both sides and
     keeps its rewards, a `reset` with the boss dead that opens its gate, a
@@ -947,7 +992,11 @@ relay: "open" | "error" | "closed" }`; a closed relay leaves the run going
     bonus for the other's pid on a death guessed here, one for this page's
     at its killing blow's tier though the combo broke before the event
     came, once), the scores said on the way out, with and without a mate,
-    and with a mate at a score of 0),
+    and with a mate at a score of 0, a cleared run recorded with `coop`
+    true for two and false for the host alone in its room, and a page that
+    sat on the room screen while the Warden died recorded neither when it
+    enters after nor when it never enters, but recorded when it entered
+    before),
     both with `smoke`; `tests/t32.mjs` (the Warden for two on the page,
     `smoke`: the boss bar's three notches for two and none alone; look at
     `shots/t32-bar.png`, three notches at a quarter, half and three
@@ -1023,7 +1072,8 @@ relay: "open" | "error" | "closed" }`; a closed relay leaves the run going
     (marked away after 2 s while the dungeon runs on), a full room, the host
     leaving, a second room through E together, the gate bringing both
     pages to the hall with the host's pause screen still showing the code,
-    a second trip into a cave of another seed, and then on two fresh
+    a second trip into a cave of another seed (both leaving it by Exit to
+    main menu, each answering the leaving question), and then on two fresh
     pages the friend exiting to the main menu (the host plays on), the host
     exiting (the friend is told) and a second room with no reload. The host
     page's address has no `?coop=1` and the friend's has it. Every HTTP request but

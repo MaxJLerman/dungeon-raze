@@ -292,9 +292,14 @@ function coopBegin(link, { cls, seed = null, drive = null, onRefuse = null } = {
   };
   link.send(coopEventEncode(["hello", 0, COOP_V, cls, COOP_BUILD]));
 }
-// Lets this player into the run the join built.
+// Lets this player into the run the join built. A dungeon's run built while
+// this page was not live (coopBuild marked it late) is this player's to
+// record only if its boss is still alive now: a page left on the room screen
+// while the boss died, its kill applied there, entered too late.
 function coopEnter() {
-  if (NET && NET.client) NET.live = true;
+  if (!NET || !NET.client || NET.live) return;
+  NET.live = true;
+  if (G.run.gate) G.run.late = G.bossDead;
 }
 // Leaves co-op, whatever state it was in, and leaves single player working:
 // the link is closed and NET (with its mates) and CC are cleared. The run's
@@ -461,6 +466,11 @@ function coopJoin(j) {
     onBlast: coopBlast,
     taken: coopTaken,
   };
+  // a dungeon's run the join built is one for two (newRun ran before NET
+  // was set); the hall's run is left as it is. Whether it is this player's
+  // to record is settled as the page goes live (coopEnter): coopBuild marked
+  // it late
+  if (G.run.gate) G.run.coop = true;
   for (const q of Array.isArray(j.peers) ? j.peers : [])
     if (Array.isArray(q) && coopNum(q[0]) && typeof q[1] === "string") coopPeer(q[0], q[1]);
 }
@@ -508,6 +518,12 @@ function coopBuild(d) {
   if (d.n === 2) G.edef = coopTwoDefs();
   coopPuppets(d);
   G.bossDead = !!d.bossDead;
+  // a dungeon built while this page is not in the run (the join, or a trip
+  // while it is still on the room screen) is late until the page goes live
+  // with the boss alive (coopEnter): a page that was not in the dungeon when
+  // its boss died did not clear it, and leaving from the room screen records
+  // nothing
+  if (G.run.gate && !(NET && NET.live)) G.run.late = true;
   // built after the boss died: its gate is open, as bossFell leaves it
   if (G.bossDead && G.world.boss) openGate();
   // built while the Warden for two's seal stands: its rock before the first
@@ -1041,7 +1057,8 @@ function coopApply(ev, rt) {
     // event caused it (and not already paid for). The kill bonus is this
     // page's whenever the host names this player, a death guessed here
     // included, at the tier this player's last hit on it was paid at, however
-    // late the event; once per enemy (scoreKill).
+    // late the event; once per enemy (scoreKill). So is the kill in the
+    // run's count by type, and only then.
     const [, eid, pid] = ev,
       e = CC.byId.get(eid);
     if (!e) return;
@@ -1103,6 +1120,7 @@ function coopExec() {
         tool: p.tool,
         kills: G.kills,
         score: G.run.score,
+        dealt: G.run.dealt,
         paidHp: G.run.paid[e.slot],
       };
   } else if (!CC.exSkip && !CC.exRec && CC.exPin && CC.exPre) {
@@ -1125,6 +1143,7 @@ function coopExec() {
         tool: Math.max(0, p.tool - a.tool),
         kills: Math.max(0, G.kills - a.kills),
         score: Math.max(0, G.run.score - a.score),
+        dealt: Math.max(0, G.run.dealt - a.dealt),
       },
     };
   }
@@ -1155,11 +1174,12 @@ function coopFinCheck() {
   else coopTakeBack();
 }
 // Takes back what the recorded finish gave: health, focus, the tool charge,
-// the kill and the points, none below what it was before the finish (or
-// below what it is now, if it has fallen since). The enemy's rewards are no
-// longer paid, and the health it was marked as having paid is what it was
-// before the finish, so a later hit on it pays again. The combo hit the
-// finish counted stays: a hit shown is counted.
+// the kill, the points and the damage dealt, none below what it was before
+// the finish (or below what it is now, if it has fallen since). The enemy's
+// rewards are no longer paid, and the health it was marked as having paid is
+// what it was before the finish, so a later hit on it pays again. The combo
+// hit and the attack landed that the finish counted stay: a hit shown is
+// counted.
 function coopTakeBack() {
   const f = CC.fin,
     p = G.player,
@@ -1170,6 +1190,7 @@ function coopTakeBack() {
   p.tool = back(p.tool, f.gain.tool, f.pre.tool);
   G.kills = back(G.kills, f.gain.kills, f.pre.kills);
   G.run.score = back(G.run.score, f.gain.score, f.pre.score);
+  G.run.dealt = back(G.run.dealt, f.gain.dealt, f.pre.dealt);
   if (f.e.slot !== undefined) {
     if (f.pre.paidHp === undefined) delete G.run.paid[f.e.slot];
     else G.run.paid[f.e.slot] = f.pre.paidHp;
@@ -1453,15 +1474,16 @@ function coopBase() {
 // or under reduced motion, builds it at once; otherwise it fades out as a
 // solo gate does and builds it at full black (the transition's swap). A
 // player dead, paused or in a menu is taken along all the same and arrives
-// alive; one on the death screen lands on the play screen. A world this page
+// alive; one on the death screen, the leaving question or the ledger lands
+// on the play screen. A world this page
 // cannot read ends co-op ("bad"), and so does one it builds differently
 // ("cave"); before this page has entered (a friend still on the room screen)
 // either is refused as a bad join is, so the room screen stays, says why and
 // is ready to try again. From the exit gate (won, the host's run time) it
 // says "OUT ALIVE" and the time on arrival, in place of the win screen, and
-// then the run's scores when this player scored: its own, and the other
-// player's last when there was one (G.lastRun, left by the build's
-// resetRun).
+// then the run's scores when there are any (G.lastRun, which the build's
+// resetRun leaves when this player scored or the run had a mate): its own,
+// 0 included, and the other player's last when there was one.
 function coopTravel(d) {
   const fail = (why) => (NET && NET.live ? coopEnd(why) : coopRefuse(why));
   if (!coopWorldOk(d)) return fail("bad");
@@ -1473,7 +1495,10 @@ function coopTravel(d) {
       fail("cave");
       return false;
     }
-    if (G.state === "dead") show("play");
+    // the death screen, the leaving question or the ledger (whose states the
+    // build's resetRun put back to play) goes with the world
+    if (G.state === "dead" || $("scr-abandon").classList.contains("show") || $("scr-ledger").classList.contains("show"))
+      show("play");
     if (coopNum(d.won)) {
       const t = Math.floor(d.won);
       say("OUT ALIVE", "big", 4);

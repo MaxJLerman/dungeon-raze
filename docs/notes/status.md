@@ -297,10 +297,75 @@
     - On the nine smallest phone sizes the ally's score may not show at big
       numbers.
   - Stages 2 and 3 follow in the same spec: run records, the ledger and the
-    leaving question (`docs/superpowers/plans/2026-11-28-run-records-ledger.md`),
-    then the library
+    leaving question (`feat/run-records`, recorded next), then the library
     (`docs/superpowers/plans/2026-11-28-library.md`). The plan for this stage
     is `docs/superpowers/plans/2026-11-28-score-combo.md`.
+- Branch `feat/run-records` is stage 2 of the same spec: run records, the
+  ledger and the leaving question. The plan is
+  `docs/superpowers/plans/2026-11-28-run-records-ledger.md`; the detail is in
+  `score.md` (the state, Run records, the ledger), `zones.md` (the leaving
+  question) and `coop.md`. Built in four tasks:
+  - A run counts what its record needs (`G.run`, `06a`): kills by type,
+    attacks landed, damage dealt and taken, parries, perfect dodges, deaths,
+    and the boss fight's time, damage taken, deaths and best multiplier,
+    timed while the player is in the chamber with the boss alive. The
+    training dummy changes none of it.
+  - A cleared run is saved when the player leaves the dungeon by any way out
+    (`src/06e_records.js`, storage key `dungeon-raze.runs.v1`): Return to
+    base, Exit to main menu, entering another cave, the exit gate and, in
+    co-op, the trip back and the room ending. The store keeps the newest 50
+    runs and the best of each gate, class and mode. A run left before its
+    boss is dead records nothing, nor does one under the dev menu's
+    switches or on the host. A page that was not in the dungeon when its
+    boss died gets no record, and the host alone in its room records a solo
+    run.
+  - The ledger screen (`src/08f_ledger.js`, state `"ledger"`): the list of
+    runs, newest first, one run's breakdown and a comparison with a pinned
+    run, with a controller and touch handled and one column at a time on a
+    narrow screen. Every stored string reaches the page as text. **Nothing in
+    the game opens it yet**: only tests do, until the library (stage 3)
+    gives it a door.
+  - Leaving a run whose boss is alive asks "Abandon the run?" first (state
+    `"abandon"`, `#scr-abandon`), with Abandon and Keep fighting. It is asked
+    by Return to base and Exit to main menu on the pause and death screens,
+    and not otherwise. Abandon records nothing, as before.
+  - Covered by `t34` (desktop and `DEVICE=iphone-se`), which holds the
+    counters, the record and its store, the ledger and the question, and by
+    `t28` for co-op (a cleared run for two recorded, and the question for
+    two). `t8` and `t30` answer the question with Abandon where they leave a
+    run.
+  - Not seen by hand: the ledger with a real controller and on a real phone,
+    the question's place under a real mouse (where the pointer comes back to
+    after the lock is released was reasoned from the browser's rules, as for
+    the gate's question), and any of it in Firefox or Safari. Every number of
+    the score, which the record keeps, is still a guess. Since nothing opens
+    the ledger in play, nobody can look at a real record in it until
+    the library is built.
+  - **For the owner's verdict:** in the ledger a multiplier's difference
+    from the pinned run is written `▲ vs ×4` (the arrow and the pinned run's
+    multiplier, since the difference of two multipliers is no multiplier),
+    which departs from the approved mockup in two cells (Highest multiplier
+    and Best multiplier held). And a run's length in the run's header is
+    written `Time 11:42`, as the win screen writes it, so it is not read as
+    a time of day beside the date.
+  - The sweep before the whole-branch review, one script after another:
+    t6, t8 (desktop), t9, t10 to t13, t14, t15 and t19 (`touch-all`, 12
+    devices), t16, t17 (`oneplus-13`), t20 to t25, t26, t26-build, t27,
+    t28, t29 (desktop and `oneplus-13`), t30 (desktop), t32, t33, t34
+    (desktop and `iphone-se`), and coop-wire, coop-host, coop-warden,
+    coop-caves and coop-e2e. Not run then: t1 to t5, t7, t18, t31,
+    t30-nogl, coop-relay, and t8 and t30 as a phone. Only t14's "controls
+    screen shows touch settings" and "the rotate screen takes a tap" failed
+    for good, on all 12 devices, which is the known failure. t25 ("rubble
+    never traps it") and coop-e2e failed once each and passed on a rerun
+    alone (backlog 12).
+  - Over the finished branch, after the review's fix wave, one after
+    another: t34 (desktop and `iphone-se`), t33, t6, t28, t27, t26,
+    t26-build, t8 (desktop), t30 (desktop and `iphone-se`), coop-host,
+    coop-wire, coop-e2e (ports 8787 and 8123 free after it), t5, t18 and
+    t31, all passing on the first run. Not run over the finished branch: t1
+    to t4, t7, t9 to t17, t19 to t25, t29, t32, t30-nogl, coop-warden,
+    coop-caves, coop-relay, t8 as a phone and the `touch-all` runs.
 
 ## Backlog, roughly in the order discussed
 
@@ -349,9 +414,14 @@
     A second flaky check, "rubble never traps it" in `tests/t25.mjs`, fails
     now and then and passes on a rerun. See the known problems in
     `crocodile.md`. Cause not investigated.
+    `tests/coop-e2e.mjs` failed once in the run records sweep (its pages
+    timed out waiting to hear each other) while another session was running
+    browsers on the machine, and passed when run alone. Taken for load; not
+    investigated further.
 13. `ASK.exec` on the host kills any pinned enemy outright, the Warden for
     two included. It is older than `feat/coop-warden-two`, but breaking the
     Warden's hold now gives a stagger, and so an execution, on demand.
 14. What remains of the score and combo (`feat/score-combo`, recorded above):
-    tune `SCORE` and the tier lengths after a playtest, then stage 2 (run
-    records, the ledger, the leaving question) and stage 3 (the library).
+    tune `SCORE` and the tier lengths after a playtest, then stage 3 (the
+    library, which gives the ledger a way in). Stage 2 is built
+    (`feat/run-records`, recorded above).

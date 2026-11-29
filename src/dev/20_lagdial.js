@@ -2,7 +2,7 @@
 // A co-op run alone: a host copy stepped by hand on this page, joined over
 // the fake link, whose ping, jitter and loss can be changed while it runs.
 //
-// coopSolo({ hub, pid, seed, two, ping, jit, loss, rnd, mate, before, tamper, save })
+// coopSolo({ hub, pid, seed, two, ping, jit, loss, rnd, mate, before, tamper, save, enter })
 // returns { host, cfg, step(sec, each), mate, mateAsk, refused, halt } once
 // the join has been applied or refused. hub true starts the host in the hall,
 // where seed is the first trip's (as coopBegin's seed); otherwise it starts in
@@ -21,7 +21,8 @@
 // page) and up over it, for the lag dial's readout. rnd draws the link's
 // jitter and loss; without one a generator from LAG_SEED is made for each
 // run, so every test run sees the same jitter and loss. The lag dial passes
-// Math.random.
+// Math.random. With enter false the page is not let into the run (coopEnter),
+// as a page still on the room screen; a test enters it with DF.coopEnter().
 const LAG_SEED = 20261124;
 function coopSolo({
   hub = false,
@@ -36,6 +37,7 @@ function coopSolo({
   before = null,
   tamper = null,
   save = false,
+  enter = true,
 } = {}) {
   if (NET || CC.link) coopEnd("restart");
   const me = pid === 2 ? 2 : 1,
@@ -103,7 +105,7 @@ function coopSolo({
   for (let i = 0; i < 600 && !NET && out.refused === null; i++) drive(1 / 60);
   if (NET) {
     if (!save && DEV) DEV.run = G.world;
-    coopEnter();
+    if (enter) coopEnter();
     if (mate && me === 1) {
       out.mate = coopMateBot(host, mate);
       // until this page has heard of it
