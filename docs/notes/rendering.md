@@ -76,6 +76,31 @@
   shadow falls to 30%. The fade takes `HEALER.fadeT` each way. Additive
   only. Looks: `shots/t36-fading.png` (veilK 0.33: solid, the HUD mark up),
   `t36-hidden.png`, `t36-hidden-sewer.png` and their `iphone-se-` copies.
+- **The partner as a Healer** (co-op, `coopMate` in `07c_coopclient.js`,
+  the mates' loop in `render()`). A mate whose class is the Healer is drawn
+  as the player is, from what the wire carries: its body solid, or only
+  placed (`R.placeNode`) once `m.veilK` reaches 0.5, so the partner always
+  sees a hidden healer as the shimmer and never nothing; `drawField(m)`
+  while its state is `"guard"` (`p.shieldFx` is never set for a mate, so no
+  block or parry flash), `drawMendFx(m)` from `m.mend` or its `"mend"` state
+  (the book is at its hand, as `posePlayer` poses it), `drawVeil(m)`, and
+  `drawWard(m, m.wardAt, m.wardK)` while `m.wardK > 0`, the guardian at
+  `wardHome(m)`, its right shoulder, with a bob and no dash (a mate's
+  strike is its host's, not drawn). `drawField(p)` is the player's force
+  field taking the player, as `drawWard(p, W, k)` takes the healer, its
+  place and how far it has faded in (the page's own passes `G.ward` and the
+  fade from `W.t`); the page's own look is unchanged. The mate's blob shadow
+  falls with `veilK` as the player's does. `coopMate` moves `veilK`,
+  `wardK` and the Mend count-down every frame whether or not a snapshot has
+  come (`coop.md`). `tests/t36.mjs` ("partner: ...") wraps `R.sprite`,
+  `R.ring`, `R.drawNode` and `R.placeNode` to log what the real frames draw,
+  sets the scripted mate's state through `r.mate.p` (the bot's own player:
+  `state`, `guardT`, `veil`, `wardOut`) so the host's proxy and the
+  snapshot carry it, and takes `shots/healer-mate-field.png` (the sphere
+  round the mate, the Fighter beside it), `healer-mate-veil.png` (motes
+  along an outline and the marker, no body), `healer-mate-ward.png` (a pale
+  figure at the mate's right) and `healer-mate-mend.png` (the green pool
+  and motes).
 - **Aftershock rings** (`G.waves`, the Warden for two's slam, `coop.md`) are
   drawn straight from the list, not from `G.rings`: in the effects pass after
   the rings, `R.ring` from `rr - band / 2` to `rr + band / 2` at height 0.2 in

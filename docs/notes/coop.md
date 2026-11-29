@@ -36,7 +36,7 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   `mates`, the other player). With it `null` the game is the single-player
   game. Both sides define every hook, as a no-op or `false` where that side
   has nothing to do: `enemies`, `frame`, `onHit`, `onShoot`, `onKill`,
-  `onRespawn`, `onGate`, `onPortal`, `asks`, `onPShot`, `onBlast`, `taken`. The
+  `onRespawn`, `onGate`, `onPortal`, `asks`, `onPShot`, `onBlast`, `onMend`, `taken`. The
   host's also has `two`, a getter (`S.n === 2`), since `NET` is set once
   and worlds change. Core
   reads it in these places and no others:
@@ -57,7 +57,8 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   - `projUpdate` passes over a shot with `own === "m"` (the other player's,
     drawn only).
   - `hitEnemy`: `o.pre` marks a client's proposal applied on the host, its
-    multipliers already in the damage; `NET.onHit(...)` true means the
+    multipliers already in the damage, and takes no life steal (the mace's
+    or the guardian's: on the host `G.player` is the proxy); `NET.onHit(...)` true means the
     client has proposed the hit and shown it, and the rest is skipped but
     for its `scoreHit`, with the health it guesses the hit took
     (`score.md`).
@@ -77,7 +78,9 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
     `reset` that says the boss is dead. `respawn` calls `NET.onRespawn()` in place of
     `spawnEnemies` (one death rebuilds no enemies). `explode` calls
     `NET.onBlast`, the player's `fire` `NET.onPShot`, an enemy's `shoot`
-    `NET.onShoot`, and `playerUpdate` at the exit gate `NET.onGate()`.
+    `NET.onShoot`, and `playerUpdate` at the exit gate `NET.onGate()` and at
+    the end of the Healer's Mend read, after `mendLand`, `NET.onMend()` (no
+    arguments: a no-op on the host, `coopAsk("mend")` on a page).
     `nearestStaggered` skips an enemy `NET.taken(e)` (the other player has
     begun to execute it). `takeToken` reads `NET.two` (the host's, true in a
     dungeon for two; a client's `NET` has no `two`): only holders with the
@@ -148,6 +151,44 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   two's: its attention, below). This leaves the
   single-player code and its tests alone, at the cost of the leaks listed in
   Known problems.
+- **The Healer's Stillness on the host** (`06d`, `07c`; `unseen` in
+  `enemies.md`). `unseen(e, p = G.player)` takes the player it asks about;
+  inside an enemy's step `as` has pointed `G.player` at its target, so
+  every existing caller (`canSee`, the idle wake-up, `alertE`, `noticeHit`'s
+  `told`, the `EBEH` hooks) asks about the right proxy, whose `px.veil`
+  comes from its page's state. Outside a step the host passes the proxy.
+  **`nearest`** (and so `pick`, which falls back to it) passes over a proxy
+  `unseen` by the enemy (a boss and an arena enemy never are) while any
+  other is `live`; with nobody else it keeps its target, or takes the
+  nearest hidden one when its target is not live, so it cannot see them
+  and searches as in single player (it never falls to the placeholder and
+  gives up, nor keeps attacking past `PURSUIT.lostT`). **The hit's turn**
+  in `ASK.hit` skips a hidden proposer (`unseen(e, px)`) for a `ward` or
+  `dot` hit, as `noticeHit`'s `told` does; pages never propose a `foe` hit,
+  and a healer's own mace hit turns it as ever. **Found by touch:**
+  `touchFind()` runs at the start of the host's `enemies(dt)`, after
+  `present()` and before any enemy steps. For each `live` proxy with
+  `px.veil`, the first enemy that is not dead, the dummy, falling
+  (`"fall"`), `hidden` or `aloft` within `e.r + px.r + HEALER.touch` finds
+  it: `px.veil = false`, `px.found = true`, `tell(px.pid, ["found", pid,
+  t])` and `as(px, () => alertE(e))`. It is needed beside `enemyUpdate`'s
+  own touch rule (unchanged), which sees only the enemy's target, and a
+  hidden healer is rarely that once `nearest` passes over it. **The latch:**
+  `recv` sets `px.veil = s.veil && !px.found` and clears `px.found` on a
+  state with the veil off, so a state the page sent before it heard of the
+  finding does not hide the healer again; after that the usual 1.5 s of
+  stillness hides them. Each finding sends one `found`, since the veil
+  stays off until the page's state clears the latch. `found` is sent only
+  to that player and only for a `live` proxy, which is there, so it is not
+  in `BOUND`. **On the page** `COOP_TAKE.found` checks the shape
+  (`COOP_EV_T` index 2) and `coopApply` calls `unveil(G.player)` when the
+  pid is its own (the page still owns its veil). `coopEnemies` also judges
+  touch on its own player after the puppets move: any enemy not dead, the
+  dummy, `hidden` or `aloft` within `e.r + p.r + HEALER.touch` of a veiled
+  player calls `unveil(p)`, so the healer is shown at once on its own
+  screen; it wakes nothing (the host's touch does). Tests:
+  `tests/coop-healer.mjs` (the Stillness checks) and `tests/t36.mjs` (the
+  three task 4 `online` steps).
 - **Worlds and travel** (the host, `06d`). A room's world is the hall
   (`S.kind` `"hub"`) or a grade's cave from a seed (`"cave"`).
   `host.start({ hub: true })` starts in the hall, as every room the page
@@ -184,7 +225,8 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   and a `gate` or `travel` crossing a swap does nothing), it is not `live()`
   (not hunted) and not counted by `wipe()`, it is sent no snapshots, and
   `all` and `others` skip it for the world-bound events `shot`, `ring`,
-  `roar`, `kill`, `reset`, `fed`, `held`, `freed`, `crush` and `seal`. A counter (`ver`) is raised by every kill and
+  `roar`, `kill`, `reset`, `fed`, `held`, `freed`, `crush`, `seal` and `mended`
+  (`found` is sent only for a proxy that is there: Stillness above). A counter (`ver`) is raised by every kill and
   wipe and by the seal's beginning, and remembered on each proxy when its join or world is sent; an `at`
   that finds it changed is answered with `reset` (the enemies again). An
   event that swaps the world is not acknowledged, since the new world's
@@ -509,7 +551,8 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   send it for every `world`), `travel` (`["travel", seq, to, seed]`, `to`
   `"hub"` or a grade in `COOP.GRADES`, `seed` ignored for `"hub"`; pid 1
   only), `hit`, `parry`, `pin`,
-  `exec`, `gate`, `pshot`, `pblast`, `seized` (`["seized", seq, eid, an]`,
+  `exec`, `gate`, `pshot`, `pblast`, `mend` (`["mend", seq]`: this page's Healer has landed
+  a Mend; taken only from a proxy that is `live` and of class `healer`), `seized` (`["seized", seq, eid, an]`,
   the Warden for two's seize landed on this player, above), `cls` (`["cls", seq, class]`, a class
   picked on the room screen or changed from the pause menu mid-run: the
   proxy becomes that class where it stands, with the same share of health,
@@ -532,13 +575,20 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   hello with no build included), `started` (the host's page has sent its
   first state, so its player has pressed Start; sent once to a friend
   already in), `shot`, `ring`, `roar` (`["roar", eid, t, phase]`, the
-  phase a boss has entered), `kill` (with whose event caused it),
+  phase a boss has entered), `kill` (`["kill", eid, pid, t, ward]`: whose
+  event caused it, and 1 when the killing hit was the Healer's guardian's,
+  from the host's `e.wardKill`, else 0),
   `reset`, `seal` (`["seal", eid, t]`, the Warden for two's seal has
   begun, above), `held`, `freed` and `crush` (`[name, eid, pid, t]`, the Warden
   for two's hold, above), `fed` (`["fed", eid, t]`, a dungeon for two's boss fed on a
   death in its chamber, above), `peer`, `cls` (`["cls", pid, class]`, the other player has
   changed class: `coopMateCls` changes the mate in place, keeping where it
-  is and its share of health), `pshot`, `pblast`. A client checks a join's
+  is and its share of health), `pshot`, `pblast`, `mended` (`["mended", t, from, pids]`,
+  world-bound: the healer's pid and the sorted pids its Mend reached, itself among them, which
+  are every other proxy `live` (there, not away, alive) within `HEALER.mendR` of the healer's
+  proxy as each last said where it was; a page takes it at the drawn time, `COOP_EV_T` index 1,
+  and `COOP_TAKE.mended` checks its shape), `found` (`["found", pid, t]`, to that player
+  only: the host's touch has found it hidden; `COOP_EV_T` index 2; Stillness above). A client checks a join's
   or a world's shape before building anything (`coopWorldOk`: an epoch `e`
   that is a whole number from 1; kind `"hub"`,
   or `"cave"` with a grade in `COOP.GRADES` and a finite seed; a string sum;
@@ -548,9 +598,9 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   refused); it then builds the world (`coopBuild`) and refuses it
   if `coopWorldSum` (FNV-1a over the mesh positions) differs; it never reads
   its own spawn list, only the host's. All numbers are in `COOP`. `COOP_V`
-  is 5 (1 before `world`, `travel` and `at`; 2 until a world for two
+  is 6 (1 before `world`, `travel` and `at`; 2 until a world for two
   meant the big cave; 3 until the Warden for two's four phases; 4 until
-  the players' scores). An
+  the players' scores; 5 until the Healer). An
   enemy's record carries its flags in byte 17: 1 aware, 4 dead, 8 and 16
   the pin, and the phase less one in 32 and 64 (bit 2 is no longer set), so
   `coopSnapDecode` gives `phase` 1 to 4. **The players' scores** (`COOP_V`
@@ -563,7 +613,16 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   the tier to 0 to 15, so a player without them (a test's literal, the dev
   mate bot) is 0 and 0, never `NaN`. Every frame carries the whole score,
   not a change, so a lost frame loses nothing. Both decoders give `score`
-  and `tier`. The page follows every
+  and `tier`. **The Healer's two bits** (`COOP_V` 6): a state's flags byte
+  also holds bit 5 (32) the veil and bit 6 (64) the guardian out; a
+  snapshot player's holds bit 6 (64) the veil and bit 7 (128) the guardian
+  out. Both encoders read `p.veil` and `p.wardOut`, 0 for a player without
+  them; both decoders give `veil` and `ward` (booleans). The page sets
+  `G.player.wardOut = !!G.ward` just before it encodes its state (`G.ward`
+  is not on the player); the host's `recv` copies `s.veil` and `s.ward` to
+  `px.veil` and `px.wardOut`, and `coopMate` copies the snapshot's to
+  `m.veil` and `m.wardOut`. `COOP_PS` ends in `"mend"` (appended, so no
+  index moved); a Mend travels as that state, not as `"free"`. The page follows every
   `world` (see the client between worlds). A join of cave 99 is about 1.5 kB; a join
   of big cave 99 built for two (188 enemies) is 5,914 bytes, and the largest
   of seeds 1 to 20 (seed 18, 199 enemies) 6,246 bytes, under the relay's
@@ -591,6 +650,45 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   acked them or 2 s pass. Executions are asked for with `pin` and finished
   with `exec`; the first pin to reach the host wins, and rewards a finish
   gave are taken back if the other player's pin or kill came first.
+  **A hit's request** is `["hit", seq, eid, dmg, post, flags, src, fx, fz,
+  seenState, seenAn, knock]`: `flags` 1 heavy, 2 damage over time, 4 the
+  Healer's guardian (`o.ward`), 8 its first strike's cut (`o.cancel`);
+  `seenState` and `seenAn` the puppet's state and swing as this page saw it
+  before its guess; `knock` the move's own knock (`o.knock`, 0 for none:
+  the book slam's 16). `ASK.hit` passes `ward`, `cancel` and a finite
+  `knock` above 0, held to 20, into `hitEnemy` (none keeps the default 5,
+  or 9 heavy). Before it, beside its favour to the attacker: a `cancel`
+  on a non-boss that the page saw outside its act, and that is in the act
+  of that same swing (`e.an === seenAn`), is put back in `"wind"` for
+  `hitReact`'s cut to take (`e.plan` dropped, `e.cd` at least
+  `HEALER.cancelCD`), since the act is still undecided on the host. That
+  protects the healer only: the partner's page has judged the act on its
+  own player already. A cancel of another swing's act does nothing, and
+  never a boss's; nor does a cancel cut a wind-up of a later swing than the
+  page saw (`e.state === "wind"` and `e.an !== seenAn`): the host passes
+  `cancel` on to `hitEnemy` only for the swing the page saw. The page guesses the cut with `hitReact` (held by
+  `e.ov`). **A guardian kill:** `coopHit` sets `e.wardKill` from `o.ward`
+  before its guessed `kill`, and `coopApply`'s kill branch sets it from
+  the event's ward field before `kill` or `scoreKill`, so the page pays no
+  bonus, focus or tool for it, whichever of the two saw the kill first.
+  **A Mend between the players:** the healer's page lands its own Mend at
+  once and `NET.onMend()` asks `["mend", seq]`; the host (`ASK.mend`)
+  names who it reaches in `mended` (above) and the host's own `onMend` is a
+  no-op. A page that gets `mended` from the other player naming its own pid,
+  while live and not dead, calls `mendLand(G.player, G.player.hp <
+  HEALER.mendLow * G.player.maxHp)`, with `SFX.heal` and sparks unless the
+  event is quiet or late; nothing for a dead player (no revive), and its own
+  pid as `from` is ignored (it landed already). Each other pid named that
+  is a mate gets `m.mend = { left: HEALER.mendT, rate: 0 }`, which
+  `coopMate` counts down and clears at 0 (the mate's heal and cut are its
+  own page's; `render()` draws the mark, `rendering.md`). A page's health is
+  its own and the host's proxies hold no Mend. `coopMate` works three
+  clocks for drawing before it looks for a snapshot, so a mate with none
+  (`coopAt` gives nothing) still moves them: the Mend count-down above, and
+  `m.veilK` and `m.wardK`, which move toward `m.veil` and `m.wardOut` (1 or
+  0) over `HEALER.fadeT` as the page's own `veilK` does. Neither is on the
+  wire; `m.wardAt` is the guardian's place for `drawWard`, made when first
+  drawn.
   `coopBegin(link, { cls, seed, drive, onRefuse })` sends the hello (`seed`
   is the first trip's, below); `coopEnter()` makes the run live;
   `coopEnd(why)` leaves co-op from anything (`"host"` goes to the title and
@@ -614,15 +712,12 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   death sends `bossDead` true again and the gate is left as it is. `coopPeer` takes pids 1 and 2
   only, never its own. A class that is not online plays as the first online
   one (`coopBaseCls`, and the host's `baseCls`, both asking `classOnline`
-  in `06_game.js`: the class exists, is not `hidden` and is not
-  `offline`), on both sides, and the save is not changed. The Healer
-  carries `offline: true` through stage 1 of its branch: it is a
-  pickable class in a solo game, the room screen says "The Healer cannot
-  play online yet, so you play the Assassin", and `tests/t36.mjs` checks
-  both. Stage 2 of the Healer must also change `unseen(e)` (Stillness,
-  `enemies.md`): it reads `G.player`, which is one player; it must take the
-  enemy's target player (the host copy has proxies, not a `G.player` per
-  enemy). Host proxies now also carry `p.lastHit` (`hitEnemy` writes it for a
+  in `06_game.js`: the class exists, is not `hidden`), on both
+  sides, and the save is not changed. The Healer is online since stage 2
+  (it no longer carries `offline`; `tests/t36.mjs` checks that it plays
+  online); the room screen's line for a class that does not play online
+  still serves the hidden ones. `unseen(e, p)` takes the player since
+  stage 2 (the Healer's Stillness on the host, above). Host proxies now also carry `p.lastHit` (`hitEnemy` writes it for a
   co-op hit as for any, `player.md`); nothing reads it there, so it is
   harmless today, but stage 2's guardian would aim by it.
 - **The client between worlds** (`07c`). `coopBuild(d)` builds the world a
@@ -935,6 +1030,20 @@ relay: "open" | "error" | "closed" }`; a closed relay leaves the run going
     again after each world, and `c.world` is the latest description. A test
     that joins a player some other way (`host.join`, a hello) must send that
     player's `at` itself, or the host ignores it.
+  - `node tests/coop-healer.mjs`: the Healer on the host copy in Node: a
+    guardian's cancel of a wind-up (state, plan, cooldown), of the act of
+    the swing the page saw and not of another's, never of a boss; a ward
+    hit leaving the proxy's health alone; the slam's knock (16, 1e9 as 20,
+    `NaN`, below 0 and 0 as none); the kill event's ward field, 1 and 0; the
+    Mend: `mended` naming both players at 5 m, only the healer at 7 m, beside
+    a dead, an away or a not-yet-there partner, nothing from a proxy that is
+    not a Healer or a healer that is dead, and two healers each reaching both;
+    Stillness: a husk passing over a hidden healer for the fighter (and back
+    once shown, past `COOP.STICK`), keeping a hidden healer it cannot see
+    with the partner dead (searching, no swing, `canSee` false through the
+    host's test exports `as` and `canSee`), a boss keeping a hidden one, a
+    ward and a dot hit from a hidden healer not turning it and a mace hit
+    turning it, and a touch sending one `found`, the latch and its end.
   - `node tests/coop-warden.mjs`: the Warden for two on the host copy in
     Node with two scripted players: its health, posture and marks, the
     solo definition untouched and a cave for one's Warden as today, a roar
@@ -971,10 +1080,11 @@ relay: "open" | "error" | "closed" }`; a closed relay leaves the run going
     page whose `at` came after the fall told it stands
     (`host.seal`, for tests: `{ table, ring, door, now }`).
   - `node tests/coop-wire.mjs`: the wire formats and the fake link, the
-    phases 1 to 4 beside the other flags and `COOP_V` 5, the score and the
+    phases 1 to 4 beside the other flags and `COOP_V` 6, the score and the
     tier in a state and in a snapshot's player (4,000,000,000 and 15 beside
     sprint and away, 0 and 0 for a literal without them or with `NaN`, a
-    score past a u32 held to its largest; 23 and 19 bytes), a
+    score past a u32 held to its largest; 23 and 19 bytes), the veil and the
+    guardian bits in both and `"mend"` last in `COOP_PS`, a
     `world` event's round trip and the size of the joins of big cave 99 and
     of the seed of 1 to 20 with the most enemies, built for two, against
     the relay's cap (the larger printed).
@@ -1105,6 +1215,11 @@ relay: "open" | "error" | "closed" }`; a closed relay leaves the run going
 
 ## Known problems
 
+- On the host, `ASK.hit`'s act cancel puts the enemy back in `"wind"` before
+  `hitEnemy`. If `hitEnemy` refuses the hit (a hidden, safe or falling enemy,
+  or a type hook that blocks it) the forced `"wind"` stands. E has no such
+  hook, so it cannot happen there today; restore the state when the hit did
+  not land before D opens to co-op.
 - The numbers of a dungeon for two (`COOP_TWO`) are the owner's starting
   guesses and have not been played by hand. A friend who joins a cave built
   for one makes it easier: the count is taken only when the cave is built.

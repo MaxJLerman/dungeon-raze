@@ -49,7 +49,7 @@ notes file and a row above.
   owner. Do not reintroduce it unless asked.
 - Built: the hall with portals E to S and a library off it, E (cave, the
   Warden) and D (sewer, seven enemy types, Old Sluicejaw; opens once E's boss
-  is dead), six base classes (the Healer, solo only so far)
+  is dead), six base classes (the Healer too, solo and in co-op)
   and three hidden ones, touch, controller, dev menu, main menu and two-player
   co-op. A co-op room meets in the hall, the two travel through gate E
   together and back, and a cave entered by two is a much bigger cave (36
@@ -191,8 +191,10 @@ being `smoke` (enters a cave), `hub` (the hall) or `title` (the main menu).
   and this keeps the repo free of binary assets.
 - **Healer class.** It was left out at first, as it had no role in a solo
   game. The owner asked for it on 2026-11-29 and it was added with a mace,
-  a force field, Mend, a guardian spirit and Stillness. Its co-op is stage 2
-  and not built: it plays as another class online. (`player.md`)
+  a force field, Mend, a guardian spirit and Stillness. Its co-op (stage 2,
+  `feat/healer-coop`) is built: it is pickable online, Mend reaches the
+  partner, and the guardian and Stillness work against the host's enemies.
+  (`player.md`, `coop.md`)
 
 ## Commit conventions
 

@@ -40,7 +40,7 @@ const COOP_HOST = COOP_HEADLESS_HERE
       const tell = (pid, ev) => send(pid, coopEventEncode(ev));
       // A proxy that has not answered the world with its at is not there:
       // events about this world's enemies are not sent to it.
-      const BOUND = ["shot", "ring", "roar", "kill", "reset", "fed", "held", "freed", "crush", "seal"];
+      const BOUND = ["shot", "ring", "roar", "kill", "reset", "fed", "held", "freed", "crush", "seal", "mended"];
       const hears = (px, ev) => px.here || !BOUND.includes(ev[0]);
       const others = (pid, ev) => {
         for (const [id, px] of S.px) if (id !== pid && hears(px, ev)) tell(id, ev);
@@ -53,26 +53,59 @@ const COOP_HOST = COOP_HEADLESS_HERE
       const baseCls = (id) => (classOnline(id) ? id : CLASS_IDS.find(classOnline));
 
       // Who an enemy hunts: the nearest proxy that is there, alive and not
-      // away, kept unless another is COOP.STICK nearer. 0 is nobody.
+      // away, kept unless another is COOP.STICK nearer. 0 is nobody. A
+      // healer hidden from e (unseen) is passed over while anyone else is
+      // live; with nobody else, e keeps its target (or takes the nearest
+      // hidden one), which it cannot see, so it searches as in single player.
       const live = (px) => px && px.here && !px.away && px.state !== "dead";
       function nearest(e) {
-        const cur = S.px.get(e.tg);
+        const cur = S.px.get(e.tg),
+          ok = (px) => live(px) && !unseen(e, px);
+        let may = live;
+        for (const px of S.px.values()) if (ok(px)) may = ok;
         let best = null,
           bd = Infinity;
         for (const px of S.px.values()) {
-          if (!live(px)) continue;
+          if (!may(px)) continue;
           const d = Math.hypot(px.x - e.x, px.z - e.z);
           if (d < bd) {
             bd = d;
             best = px;
           }
         }
-        if (best && live(cur) && cur !== best) {
+        if (best && may(cur) && cur !== best) {
           const dc = Math.hypot(cur.x - e.x, cur.z - e.z);
           if (!(bd < dc - COOP.STICK)) best = cur;
         }
         e.tg = best ? best.pid : 0;
         return best || ph;
+      }
+      // Each tick, before any enemy steps: a hidden healer is found by
+      // touch, as enemyUpdate's own rule finds one (which sees only the
+      // enemy's target, and a hidden healer is rarely that once nearest
+      // passes over it). The first enemy that is not dead, the dummy,
+      // falling, hidden or aloft within e.r + px.r + HEALER.touch of a
+      // veiled proxy shows it, wakes toward it, and its page is told
+      // ["found", pid, t]. The proxy stays found, its veil bit ignored,
+      // until a state comes with the veil off (recv), so once a finding.
+      function touchFind() {
+        for (const px of S.px.values()) {
+          if (!live(px) || !px.veil) continue;
+          const e = G.enemies.find(
+            (o) =>
+              !o.dead &&
+              !o.def.dummy &&
+              o.state !== "fall" &&
+              !o.hidden &&
+              !o.aloft &&
+              Math.hypot(o.x - px.x, o.z - px.z) < o.r + px.r + HEALER.touch,
+          );
+          if (!e) continue;
+          px.veil = false;
+          px.found = true;
+          tell(px.pid, ["found", px.pid, now()]);
+          as(px, () => alertE(e));
+        }
       }
       // The Warden for two hunts whoever has hurt it most lately (e.heed,
       // below). Both players live in its chamber and one with a score: it
@@ -235,6 +268,7 @@ const COOP_HOST = COOP_HEADLESS_HERE
       }
       function enemies(dt) {
         present();
+        touchFind();
         for (const e of G.enemies) {
           if (e.def.duo) fade(e, dt);
           const s0 = e.state,
@@ -445,6 +479,8 @@ const COOP_HOST = COOP_HEADLESS_HERE
           asks: () => false,
           onPShot() {},
           onBlast() {},
+          // the host has no healer of its own to land a Mend
+          onMend() {},
           taken: () => false,
           // a dungeon for two: takeToken counts each player's attackers
           get two() {
@@ -499,7 +535,8 @@ const COOP_HOST = COOP_HEADLESS_HERE
         ver++;
         // the Warden for two's death lifts the seal
         if (e.def.duo) sealEnd(true);
-        all(["kill", e.id, by, now()]);
+        // and whether the Healer's guardian made it: its page pays nothing for it
+        all(["kill", e.id, by, now(), e.wardKill ? 1 : 0]);
       }
       // After a hit (or host.phase) took boss e from phase ph0 to a later
       // one: both pages are told of the roar, and a Warden for two entering
@@ -523,14 +560,22 @@ const COOP_HOST = COOP_HEADLESS_HERE
         return e && !e.dead ? e : null;
       };
       const ASK = {
-        hit(px, [eid, dmg, post, flags, src, fx, fz, seenState, seenAn]) {
+        hit(px, [eid, dmg, post, flags, src, fx, fz, seenState, seenAn, knock]) {
           const e = live1(eid);
           if (!e || !num(dmg) || dmg < 0 || dmg > COOP.MAX_DMG) return;
           if (!num(post) || post < 0) return;
           const fl = num(flags) ? flags : 0,
             heavy = !!(fl & 1),
             dot = !!(fl & 2),
+            // the Healer's guardian, and its first strike that cuts a wind-up
+            ward = !!(fl & 4),
+            cancel = !!(fl & 8),
             d = e.def;
+          // A guardian's cut of the swing its page saw wound up, the host's
+          // enemy already in that swing's act: back in its wind-up, for
+          // hitReact's cut to take as on the page. Never a boss's.
+          if (cancel && !d.boss && seenState !== "act" && e.state === "act" && e.an === seenAn)
+            e.state = "wind";
           // Favour the attacker: the client saw the enemy before this swing
           // and its hit would flinch it, so the flinch stands here too.
           const flinch = hitFlinches(d, heavy, dot, seenState);
@@ -538,8 +583,15 @@ const COOP_HOST = COOP_HEADLESS_HERE
             e.state = "chase";
           // a hit from a player it can see turns it on them, and a turn
           // held against the other may go with that; the Warden for two
-          // goes by its scores instead (pick)
-          if (!d.duo && e.tg !== px.pid && G.world.los(e.x, e.z, px.x, px.z)) {
+          // goes by its scores instead (pick). A guardian's or a dot's hit
+          // from a healer hidden from it does not, as noticeHit tells it
+          // nothing (told).
+          if (
+            !d.duo &&
+            e.tg !== px.pid &&
+            !((ward || dot) && unseen(e, px)) &&
+            G.world.los(e.x, e.z, px.x, px.z)
+          ) {
             const t0 = e.tg;
             e.tg = px.pid;
             retarget(e, t0);
@@ -563,6 +615,11 @@ const COOP_HOST = COOP_HEADLESS_HERE
               dot,
               fx: num(fx) ? fx : undefined,
               fz: num(fz) ? fz : undefined,
+              ward,
+              // only the swing the page saw: a wind-up of a later one is not cut
+              cancel: cancel && !(e.state === "wind" && e.an !== seenAn),
+              // a move's own knock (the book slam's), held to 0 to 20
+              knock: num(knock) && knock > 0 ? clamp(knock, 0, 20) : undefined,
               pre: true,
             }),
           );
@@ -666,6 +723,18 @@ const COOP_HOST = COOP_HEADLESS_HERE
           px.here = true;
           if (px.ver !== ver) tell(px.pid, ["reset", roster(), now()]);
         },
+        // ["mend", seq]: this player's page, the Healer, has landed a Mend on
+        // itself. It reaches each other proxy that is there, alive, not away
+        // and within HEALER.mendR of it as each last said; all are told, and
+        // those named take it (a page never takes one from itself).
+        mend(px) {
+          if (!live(px) || px.clsId !== "healer") return;
+          const pids = [px.pid];
+          for (const o of S.px.values())
+            if (o !== px && live(o) && Math.hypot(o.x - px.x, o.z - px.z) <= HEALER.mendR) pids.push(o.pid);
+          pids.sort((u, v) => u - v);
+          all(["mended", now(), px.pid, pids]);
+        },
         pshot(px, a) {
           if (a.length < 8 || !a.slice(0, 8).every(num)) return;
           others(px.pid, ["pshot", px.pid, ...a.slice(0, 8)]);
@@ -760,6 +829,11 @@ const COOP_HOST = COOP_HEADLESS_HERE
             // these on in the other player's record
             px.score = s.score;
             px.tier = s.tier;
+            // a proxy found by touch stays shown until its page has
+            // heard (a state with the veil off; touchFind)
+            if (!s.veil) px.found = false;
+            px.veil = s.veil && !px.found;
+            px.wardOut = s.ward;
             px.heard = now();
             // the host's page has started: a friend waiting to enter is told
             if (pid === 1 && !S.started) {
@@ -931,6 +1005,10 @@ const COOP_HOST = COOP_HEADLESS_HERE
         phase,
         // for tests: an enemy's draw of its next attack at dist metres
         chooseAtk,
+        // for tests: as(px, fn) runs fn as an enemy's step aimed at proxy
+        // px runs, and canSee(e) asks whether e can see that player
+        as,
+        canSee,
         // for tests: the seal's table, its ring and door spot on a world,
         // and the whole ring down at once in the host's world
         seal: { table: WARDEN2.seal, ring: sealRing, door: sealDoor, now: sealNow },

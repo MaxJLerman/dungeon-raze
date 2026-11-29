@@ -74,7 +74,7 @@ The sixth base class (stage 1 of `docs/superpowers/specs/2026-11-29-healer-desig
 inserted into `CLASSES` after `ranger` so `CLASS_IDS` lists the six base
 classes first. Every number it adds is a field of `HEALER`, every one a
 first guess; a task reads the fields it uses. The class entry itself holds
-`steal`, `offline: true` (co-op does not offer it yet, `coop.md`), the
+`steal`, the
 tool `mend` and the ability `ward` (named "Guardian"). Both are built (below).
 
 - **Mace and life steal.** The chain is `h1` to `h3`, between the Tanker's
@@ -89,7 +89,9 @@ tool `mend` and the ability `ward` (named "Guardian"). Both are built (below).
 - **Book slam** (`hslam`): a wide cone (`range` 2.4, `arc` 2) of little
   damage and a strong shove. A move's optional `knock` is passed to
   `hitEnemy` as `o.knock` and replaces the default knock speed (5, or 9
-  for a heavy hit); `hslam` has 16. `hdash` is a short charge.
+  for a heavy hit); `hslam` has 16. Online it is the `hit` request's last
+  field, which the host takes when above 0, held to 20 (`coop.md`), since
+  the host moves the enemies. `hdash` is a short charge.
 - **Guard.** `guardArc` 3.3 is more than pi, so `hurtPlayer`'s `facing` test
   passes for a hit from any side: the guard holds from every side.
 - **Force field and counter.** `p.shieldFx` (0 to 1, decays over 0.3 s in
@@ -134,10 +136,18 @@ tool `mend` and the ability `ward` (named "Guardian"). Both are built (below).
   buff line (`08_hud.js`) shows `MEND 3s` while it runs, after any `p.buff`
   text and joined to it with a dot, on touch too (it is the same element).
   The drawing is in `07_render.js` (`drawMendFx`, `posePlayer`'s `mend`
-  case), see `rendering.md`. Stage 2 adds the partner in reach
-  (`HEALER.mendR`) and passes `full` for one under a quarter of their health.
-  The wire's list of states (`06c_coopwire.js`) has no `mend`; the Healer is
-  `offline` until stage 2 settles that.
+  case), see `rendering.md`. **On a partner (stage 2, co-op):** after
+  `mendLand(p, false)` the read calls `NET.onMend()` (`coop.md`); the host
+  names the other player within `HEALER.mendR` (alive, there, not away), and
+  their page calls `mendLand(G.player, hp < HEALER.mendLow * maxHp)` on
+  itself: `HEALER.mendLow` is 0.25, so a partner under a quarter of full
+  health is healed to full over the same `mendT`, any other a third as the
+  healer is. Never a revive (a dead player is skipped), and the healer's own
+  Mend is never a full one. `mendStep` never lowers health: it takes the
+  larger of the health now and `min(maxHp, hp + rate * dt)`, so a health
+  above `maxHp` is left as it is.
+  The wire's list of states (`06c_coopwire.js`) ends in `mend`, and the
+  Healer is online (`coop.md`).
 - **The guardian** (`useSpecial` branch `ward`, `wardUpdate` and its helpers
   after `mendStep`). `G.ward` is `null`, or while a guardian is out `{ t, cd,
   first, x, z, y, aim, dash }`: `t` the seconds left (from `HEALER.wardT`),
@@ -186,7 +196,15 @@ tool `mend` and the ability `ward` (named "Guardian"). Both are built (below).
   - **A kill it makes feeds nothing.** `hitEnemy` sets `e.wardKill` on the
     enemy an `o.ward` hit kills, just before `kill`, and `kill` then gives
     no focus and no tool charge (the 40% roll is still drawn, so other
-    draws are unchanged). The rest of the kill is as any kill.
+    draws are unchanged). The rest of the kill is as any kill. Online the
+    page's guess sets it in `coopHit` (`hitEnemy` returns before its own
+    line there), and the host's `kill` event's ward field sets it again
+    before the page's `kill` or `scoreKill` (`coop.md`).
+  - **Online** it runs on the healer's page unchanged, against the
+    puppets, and its hits go to the host as any of the page's (`coop.md`:
+    the hit's flags 4 and 8, the cancel of an act). Its life steal is the
+    page's alone: `hitEnemy` skips it for an `o.pre` proposal, as it skips
+    the mace's, since on the host `G.player` is the proxy (`as(px)`).
   - **The HUD.** While `G.ward` is out the ability line (`08_hud.js`, the
     buff line) shows `GUARDIAN 12s` (its time left, after any buff and
     Mend) in place of `GUARDIAN READY`, the focus bar does not glow ready,
@@ -228,6 +246,9 @@ tool `mend` and the ability `ward` (named "Guardian"). Both are built (below).
     new player through `makePlayer` after `resetRun`).
   - **Being found** is the touch rule in `enemyUpdate` and what enemies do
     is `unseen(e)`, both in `enemies.md`; the D types in `d-enemies.md`.
+    Online the page still owns `p.veil`: it is shown by a puppet's touch
+    as drawn there and by the host's `found`, both in `coop.md` (the
+    Healer's Stillness on the host).
     The combo is left alone: the meter drains as ever while aware enemies
     are near.
   - The HUD shows `HIDDEN` (`#veilM`, `08_hud.js`, class `on` while
@@ -256,7 +277,11 @@ tool `mend` and the ability `ward` (named "Guardian"). Both are built (below).
   a brood mother's rats, the grabber and the siren, the clears through a
   death, the hall, a class change and a new run, the HUD mark and three
   looks; a dot's and a foe's hit on an unseen enemy leaving its last-seen
-  spot alone; a bot fight of the first pack of cave 99, a smoke check), `tests/t25.mjs` (the guardian striking
+  spot alone; a bot fight of the first pack of cave 99, a smoke check;
+  online over the fake link, a guardian's first strike cancelling on the
+  host, a guardian kill paying no bonus, focus or tool, and the slam's
+  shove on the host), `tests/coop-healer.mjs` (the host's side of those),
+  `tests/t25.mjs` (the guardian striking
   the crocodile's wind-up on land without cancelling it), `tests/t24.mjs` (a still healer in a pool room, and in an eel's
   water) and the `healer` case of `tests/t6.mjs`.
 

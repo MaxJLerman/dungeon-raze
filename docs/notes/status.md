@@ -496,10 +496,50 @@
   - Not seen by hand: any of the class's feel. The first things to judge
     are Mend's read against a pack, the guardian's rate, how long a still
     healer stays hidden near a pack, and the life steal.
-  - **Stage 2** (co-op for the Healer) is not built: `unseen(e)` reads
-    `G.player` and must take the enemy's target player, the guardian and
-    Mend's `mendR` (the partner) need the wire, and `offline` comes off
-    last.
+  - **Stage 2** (co-op for the Healer) is built on `feat/healer-coop`, below.
+
+- Branch `feat/healer-coop` (stacked on `feat/healer`) is stage 2 of the
+  Healer: co-op. The design is
+  `docs/superpowers/specs/2026-11-29-healer-coop-design.md`; the detail is in
+  `coop.md`, `player.md`, `enemies.md`, `score.md`, `rendering.md`,
+  `d-enemies.md` and `zones.md`. `offline` is gone, so the room screen lists
+  the Healer. What it added, in five tasks:
+  - The wire (`COOP_V` 6): a veil bit and a guardian bit on a state and a
+    record, and a "mend" state.
+  - The guardian's hits and cancels count on the host: its first strike
+    cancels a wind-up or the act of a swing, never a boss's; no life steal
+    into a proxy; the book slam's knock is held to 0 to 20; the kill event
+    carries the ward field.
+  - Mend reaches the partner in `HEALER.mendR` (6 m), alive and never the
+    healer itself. A partner under a quarter of full health is healed to
+    full over the same 4 s.
+  - Stillness against the host's enemies: `unseen(e, p)` takes the enemy's
+    target, `nearest` passes over a hidden healer, `touchFind` and `found`
+    catch an enemy that walks into one.
+  - The partner's page draws the Healer: field, veil shimmer, guardian at the
+    right shoulder, Mend.
+  - Tests: `tests/coop-healer.mjs` (new), steps added to `t36`, `coop-wire`,
+    `coop-host`, and a change in `t29`.
+  - Left out by design: the partner's page shows no guardian dash and no
+    block or parry flash of a Healer mate (it sees the guardian at the
+    shoulder only). The guardian does not guard a partner out of its 4 m
+    reach (`HEALER.firstR`): the owner chose reach over target. Every number
+    is a first guess, and the owner has played neither stage 1 nor stage 2.
+  - Known gaps found in review:
+    - A touch that `enemyUpdate`'s own rule makes inside an enemy's step can
+      be lost if the enemy moves off before the page's next state
+      (`touchFind` catches the rest).
+    - Focus and tool from a kill reconcile only one way when the page's guess
+      of who killed (guardian or mace) differs from the host's.
+  - Test flakes seen, not caused by this branch:
+    - `coop-warden`'s "sealed with nobody to fight it stays" fails about 1
+      run in 2 to 8, also on `c8b2a59`.
+    - `t33`'s combo-break step failed once with four browser tests running in
+      parallel and passes alone.
+    - `t14`'s two Pixel 9 steps fail as on `feat/library` (see above).
+  - Not seen by hand: the whole class online. First to judge with two people:
+    Mend's reach and heal to full, the guardian covering a mate, and whether a
+    hidden healer draws the host's enemies onto the partner too hard.
 
 ## Backlog, roughly in the order discussed
 
@@ -563,7 +603,8 @@
     owner's verdict on the library (the books' brightness, the table, the
     empty ledger). Then look at the room, the books and the lectern by hand,
     on a phone and with a pad. All three stages of the spec are built.
-15. The Healer's stage 2, co-op (`feat/healer`, recorded above): the wire for
-    Mend on the partner (`HEALER.mendR`) and the guardian, `unseen(e)` per
-    enemy target, the host copy's Stillness, then taking `offline` off.
-    Judge the class's feel first (see the record).
+15. What remains of the Healer (`feat/healer` and `feat/healer-coop`, recorded
+    above): judge the class's feel alone and with two people, then tune
+    `HEALER`. Open items are the partner's guardian dash and block flash
+    (not drawn), and the two known gaps and the `coop-warden` flake in
+    `feat/healer-coop`'s record.

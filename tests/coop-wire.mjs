@@ -91,7 +91,7 @@ check("a snapshot survives the round trip", () => {
 });
 
 check("phases 1 to 4 survive the round trip beside aware, dead and pin", () => {
-  assert.equal(host.v, 5);
+  assert.equal(host.v, 6);
   for (const phase of [1, 2, 3, 4])
     for (const aware of [false, true])
       for (const dead of [false, true])
@@ -107,7 +107,7 @@ check("phases 1 to 4 survive the round trip beside aware, dead and pin", () => {
 
 check("every player and enemy state, and every move, has a name on the wire", () => {
   const ps = ["free", "guard", "attack", "dodge", "hit", "gbreak", "heal", "execute",
-    "blink", "grapple", "inspect", "held", "dead"];
+    "blink", "grapple", "inspect", "held", "dead", "mend"];
   const es = ["idle", "alert", "chase", "search", "wind", "act", "rec", "hit", "recoil",
     "stagger", "roar", "return", "dead", "fall", "hold"];
   assert.deepEqual(W.ps, ps);
@@ -394,6 +394,31 @@ check("close() on either end calls the other's onclose on the next step", () => 
     assert.equal(closed, 1);
     assert.equal(mine, 0);
   }
+});
+
+check("COOP_PS ends in mend, every earlier index unchanged", () => {
+  assert.equal(W.ps[W.ps.length - 1], "mend");
+  assert.deepEqual(W.ps.slice(0, 13), ["free", "guard", "attack", "dodge", "hit",
+    "gbreak", "heal", "execute", "blink", "grapple", "inspect", "held", "dead"]);
+});
+check("a state carries the veil and the guardian, apart from sprint and tier", () => {
+  for (const [veil, wardOut] of [[false, false], [true, false], [false, true], [true, true]]) {
+    const s = W.stateDecode(W.stateEncode({ ...player(), state: "mend", tier: 15, veil, wardOut }));
+    assert.equal(s.veil, veil); assert.equal(s.ward, wardOut);
+    assert.equal(s.tier, 15); assert.equal(s.sprint, true); assert.equal(s.state, "mend");
+  }
+});
+check("a snapshot's player record carries them beside away and tier", () => {
+  const p = player({ tier: 15, veil: true, wardOut: true }),
+    r = W.snapDecode(W.snapEncode(1, 0, [p], [])).players[0];
+  assert.equal(r.veil, true); assert.equal(r.ward, true);
+  assert.equal(r.away, true); assert.equal(r.tier, 15); assert.equal(r.sprint, true);
+});
+check("a player without them reads false", () => {
+  const s = W.stateDecode(W.stateEncode(player()));
+  assert.equal(s.veil, false); assert.equal(s.ward, false);
+  const r = W.snapDecode(W.snapEncode(1, 0, [player()], [])).players[0];
+  assert.equal(r.veil, false); assert.equal(r.ward, false);
 });
 
 done();

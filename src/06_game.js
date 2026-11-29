@@ -245,10 +245,10 @@ function classOpen(id) {
 function pickable() {
   return CLASS_IDS.filter(classOpen);
 }
-// A class co-op plays: not hidden and not marked offline (the Healer, for now).
+// A class co-op plays: one that exists and is not hidden.
 // The room's picker, the client and the host all ask this one question.
 function classOnline(id) {
-  return Object.hasOwn(CLASSES, id) && !CLASSES[id].hidden && !CLASSES[id].offline;
+  return Object.hasOwn(CLASSES, id) && !CLASSES[id].hidden;
 }
 // true when the class was locked until now
 function unlockClass(id) {
@@ -385,6 +385,7 @@ const HEALER = {
   mendShare: 1 / 3, // share of full health a Mend heals
   mendCut: 0.3, // share of damage a Mend's buff takes off
   mendR: 6, // metres a Mend reaches (stage 2: the partner)
+  mendLow: 0.25, // a partner under this share of full health when a Mend reaches them is healed to full
   wardT: 15, // seconds the guardian lasts
   wardEvery: 1.1, // seconds between its strikes
   wardDmg: 8,
@@ -561,12 +562,11 @@ const CLASSES = {
       ],
     ],
   },
-  // the sixth base class: a mace and a book. `offline` keeps it out of co-op for
-  // stage 1 (classOnline); `steal` is the share of a mace hit it keeps as life
+  // the sixth base class: a mace and a book. `steal` is the share of a mace
+  // hit it keeps as life
   healer: {
     name: "Healer",
     tag: "Mace and book",
-    offline: true,
     hp: 110,
     stam: 100,
     walk: 5.0,
@@ -2933,8 +2933,9 @@ function hitEnemy(e, dmg, post, o = {}) {
       p.hp +
         dmg * mult * (c.counter && p.countering ? HEALER.counterSteal : c.steal),
     );
-  // the guardian's strike heals the healer by a share of it
-  if (o.ward) p.hp = Math.min(p.maxHp, p.hp + dmg * HEALER.wardSteal);
+  // the guardian's strike heals the healer by a share of it (on its own
+  // page, never into a co-op host's proxy)
+  if (o.ward && !o.pre) p.hp = Math.min(p.maxHp, p.hp + dmg * HEALER.wardSteal);
   const hp0 = e.hp;
   // a co-op client proposes its hit to the host and shows its own guess
   if (NET && NET.onHit(e, dmg * mult, post, o, mult)) {
@@ -3956,12 +3957,13 @@ function mendLand(t, full) {
     best = Math.max(heal, old);
   t.mend = { left: HEALER.mendT, rate: best / HEALER.mendT };
 }
-// One step of a Mend on `t`: heals `rate * dt` (never past full) and ends it.
+// One step of a Mend on `t`: heals `rate * dt` (never past full, and never
+// lowering a health already above it) and ends it.
 function mendStep(t, dt) {
   const m = t.mend;
   if (!m) return;
   const d = Math.min(dt, m.left);
-  t.hp = Math.min(t.maxHp, t.hp + m.rate * d);
+  t.hp = Math.max(t.hp, Math.min(t.maxHp, t.hp + m.rate * d));
   m.left -= d;
   if (m.left <= 0) t.mend = null;
 }
@@ -3988,10 +3990,12 @@ function unveil(p) {
   p.veil = false;
   p.stillT = 0;
 }
-// True when e cannot find the player: the Healer is hidden and e is neither
-// a boss nor in the boss's fight (e.inArena), which always know.
-function unseen(e) {
-  return !!G.player.veil && !e.def.boss && !e.inArena;
+// True when e cannot find player p: the Healer is hidden and e is neither
+// a boss nor in the boss's fight (e.inArena), which always know. p is the
+// one player, or on the co-op host the enemy's target (as points G.player
+// at it for the enemy's step); the host passes a proxy outside a step.
+function unseen(e, p = G.player) {
+  return !!p.veil && !e.def.boss && !e.inArena;
 }
 // ---- the Healer's guardian spirit ----
 // G.ward while one is out: { t, cd, first, x, z, y, aim, dash }. t is the
@@ -4713,6 +4717,8 @@ function playerUpdate(dt) {
         p.state = "free";
         p.tool--;
         mendLand(p, false);
+        // online, the host judges who else it reaches (never this player again)
+        if (NET) NET.onMend();
         SFX.heal();
         sparks(p.x, 1.2, p.z, 14, [0.4, 1, 0.5], 3, 0.7);
       }

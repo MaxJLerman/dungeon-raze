@@ -406,8 +406,7 @@
   screen once a room is up (`coop.md`), and `openMenu("coop")` calls
   `renderPicker()` for the cards there. `renderPicker` fills every
   `.picker`; the room screen's (`#coopCls`), and every one during a co-op
-  run, gets the classes co-op plays only (`classOnline`: not hidden and
-  not `offline`, so not the Healer yet). An
+  run, gets the classes co-op plays only (`classOnline`: not hidden). An
   address with `?room=CODE` opens the room screen at boot
   (`coopInvite`, `coop.md`). Open the class screen through `openMenu`,
   never `show("class")`, or `classFor` is stale.

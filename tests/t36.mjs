@@ -36,6 +36,39 @@ const first = (name, type, dist, atks) =>
   }
   return { pass: Object.values(out).every((s) => s === "hit") && Object.keys(out).length === ${atks.length}, out };`,
   );
+// Stage 2, task 2: `online(name, body)` is a co-op run alone (DF.coopSolo, cave 99) with this page's
+// player the Healer, 2 m in front of the host's lone husk 37 (`he`, its puppet here `pe`), facing it,
+// the husk's attacks held off (cd 99) and its health full. `kills` logs every kill event the page is
+// sent. `ward()` calls the guardian with its plain strikes and first strikes stopped (cd and first
+// 99), and `wind()` puts the host's husk in the wind-up of a new swing of its swipe, aimed at the
+// healer, its attack free to plan. The run is ended after the body. `cls` (default "healer") is the
+// class this page plays; `mends` logs every mended event the page is sent (task 3), `founds` every
+// found (task 4). `hide(d)` (task 4) puts this player d m from the host's husk, which stands idle,
+// unaware and turned away from them, and holds them still 1.6 s: true when they are then hidden.
+// `away()` puts the husk so where it stands.
+const online = (name, body, cls = "healer", mate = null) => ({
+  name,
+  eval: `(() => { DF.setClass("${cls}"); const { G, cam } = DF; G.manual = true; const kills = [], mends = [], founds = [];
+  const r = DF.coopSolo({ ${mate ? `mate: "${mate}", ` : ""}tamper: (ev) => { if (ev[0] === "kill") kills.push(ev); if (ev[0] === "mended") mends.push(ev); if (ev[0] === "found") founds.push(ev); return ev; } }); DF.show("play");
+  try {
+  const p = G.player, w = G.world, h = r.host, K = (a) => { DF.taps[DF.BIND[a]] = true; }, CD = DF.HEALER.cancelCD;
+  const he = h.S.byId.get(37), pe = DF.CC.byId.get(37);
+  if (!he || !pe || p.clsId !== "${cls}") return { why: "no run", cls: p.clsId };
+  he.cd = 99; he.aware = true;
+  const x0 = he.x, z0 = he.z, y0 = he.yaw;
+  // this player d m from the host's husk where it stands, as near in front of where it first stood as there is room
+  const near = (d) => { for (let i = 0; i < 72; i++) { const a = y0 + ((i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI) / 36, x = he.x + Math.sin(a) * d, z = he.z + Math.cos(a) * d;
+    if (w.fieldAt(x, z) > 0.8 && w.los(he.x, he.z, x, z)) { p.x = x; p.z = z; p.yaw = cam.yaw = Math.atan2(he.x - x, he.z - z); cam.px = x; cam.pz = z; p.state = "free"; return true; } } return false; };
+  if (!near(2)) return { why: "no spot" };
+  r.step(0.3);
+  const ward = () => { p.focus = 100; K("special"); r.step(0.05); if (!G.ward) return false; G.ward.cd = 99; G.ward.first = 99; G.ward.aim = null; return true; };
+  const away = () => Object.assign(he, { aware: false, state: "idle", tg: 0, hx: he.x, hz: he.z, yaw: Math.atan2(he.x - p.x, he.z - p.z) });
+  // (the 0.2 s first lets the host's proxy follow this player there, or it wakes the husk from where it was)
+  const hide = (d) => { if (!near(d)) return false; r.step(0.2); away(); r.step(1.6); return p.veil === true; };
+  const wind = () => { const a = he.def.atks.swipe; Object.assign(he, { state: "wind", t: 0, atk: a, plan: a, an: (he.an || 0) + 1, hitDone: false, cd: 0, tg: 1, yaw: Math.atan2(p.x - he.x, p.z - he.z) }); };
+  ${body}
+  } finally { DF.coopEnd("test"); } })()`,
+});
 export default [
   one(
     "healer mace steals life",
@@ -470,8 +503,8 @@ export default [
   return { pass: t0 === "GUARDIAN READY" && /^GUARDIAN 1[23]s$/.test(t1) && /^GUARDIAN \\d+s$/.test(t2), t0, t1, t2 }; })()`,
   },
   {
-    name: "healer cannot play online yet",
-    eval: `(() => ({ pass: DF.coopBaseCls("healer") !== "healer" && !DF.classOnline("healer") && DF.classOnline("tanker")
+    name: "healer plays online",
+    eval: `(() => ({ pass: DF.coopBaseCls("healer") === "healer" && DF.classOnline("healer") && DF.classOnline("tanker")
       && !DF.classOnline("sapper") && DF.pickable().includes("healer") && DF.CLASS_IDS.slice(0, 6).join() === "assassin,fighter,tanker,mage,ranger,healer",
       base: DF.coopBaseCls("healer"), ids: DF.CLASS_IDS.join() }))()`,
   },
@@ -479,7 +512,7 @@ export default [
     name: "the healer's table and moves are there",
     eval: `(() => { const c = DF.CLASSES.healer, M = DF.MOVES;
   const chain = []; for (let id = c.chain; id && chain.length < 5; id = M[id].next) chain.push(id);
-  const ok = chain.join() === "h1,h2,h3" && M[c.heavy] && M[c.dash] && c.steal === DF.HEALER.steal && c.offline === true
+  const ok = chain.join() === "h1,h2,h3" && M[c.heavy] && M[c.dash] && c.steal === DF.HEALER.steal && c.offline === undefined
     && c.tool.id === "mend" && c.special.id === "ward" && c.guardArc > Math.PI && c.kit.length === 5
     && ["wardT", "stillT", "counterMul", "mendT", "firstR"].every((k) => typeof DF.HEALER[k] === "number");
   return { pass: ok, chain }; })()`,
@@ -723,6 +756,260 @@ export default [
   };
   const r = fight(true), c = fight(false); DF.setClass("healer");
   return { pass: !r.why && !r.dead && r.hp > 0 && r.kills >= 1, bot: r, control: { hp: c.hp, dead: c.dead, kills: c.kills } }; })()`,
+  },
+  online(
+    "online, a guardian's first strike proposes ward and cancel",
+    `if (!ward()) return { why: "no guardian" };
+  wind(); G.ward.first = 0;
+  const log = []; let struck = -1, landed = -1, maxCd = -99;
+  r.step(1, (i) => {
+    if (struck < 0 && G.ward.aim === pe) struck = i;
+    if (landed < 0 && he.cd >= CD) landed = i;
+    maxCd = Math.max(maxCd, he.cd);
+    log.push([pe.state, he.state]);
+  });
+  // each run of one state, in order
+  const runs = (k) => log.map((x) => x[k]).filter((x, i, l) => x !== l[i - 1]).join(" "), seen = runs(0), host = runs(1);
+  return { pass: struck >= 0 && landed >= 0 && landed - struck <= 2 && maxCd >= CD && he.plan === null && !log.some((x) => x[0] === "act") && p.hp === p.maxHp,
+    struck, landed, maxCd: +maxCd.toFixed(2), plan: he.plan && Object.keys(he.plan).length, seen, host, hp: p.hp };`,
+  ),
+  online(
+    "online, a guardian kill gives no bonus, focus or tool",
+    `if (!ward()) return { why: "no guardian" };
+  he.hp = 5; r.step(0.3);
+  const hp5 = pe.hp;
+  // the kill's tool roll always comes up while this runs
+  const rnd = Math.random; Math.random = () => 0;
+  let o;
+  try {
+    p.focus = 20; p.tool = 0;
+    const s0 = G.run.score, k0 = G.run.kills.husk || 0;
+    wind(); G.ward.first = 0;
+    r.step(1.5, () => (kills.length && pe.dead ? false : undefined));
+    r.step(0.2);
+    o = { hp5, killed: he.dead && pe.dead, ward: kills.length ? kills[0][4] : null, by: kills.length ? kills[0][2] : null, score: G.run.score - s0, focus: p.focus, tool: p.tool, kills: (G.run.kills.husk || 0) - k0 };
+  } finally { Math.random = rnd; }
+  return { pass: o.hp5 === 5 && o.killed && o.ward === 1 && o.by === 1 && o.score === 0 && o.focus === 20 && o.tool === 0 && o.kills === 1, ...o };`,
+  ),
+  online(
+    "online, the book slam shoves",
+    `// how far the host's husk moves from where move k's hit found it, over the flinch that hit
+  // gives it (in which it does not walk: only its knock moves it)
+  const shove = (k) => {
+    Object.assign(he, { x: x0, z: z0, yaw: y0, kx: 0, kz: 0, hp: he.def.hp, posture: 0, state: "chase", cd: 99 });
+    r.step(0.5); if (!near(2)) return null; r.step(0.05);
+    const hp0 = he.hp; let at = null, most = 0, move = "";
+    K(k);
+    r.step(1.2, () => {
+      if (p.state === "attack") move = p.move;
+      if (!at && he.hp < hp0) at = { x: he.x, z: he.z };
+      if (!at) return;
+      most = Math.max(most, Math.hypot(he.x - at.x, he.z - at.z));
+      if (he.state !== "hit") return false;
+    });
+    return { move, hit: !!at, most: +most.toFixed(2) };
+  };
+  // over the 0.32 s flinch a knock of k moves it about 0.09 k: the slam's 16 about 1.4 m, h1's
+  // plain 5 about 0.45, and a heavy hit's own 9 (the slam without its knock) about 0.8
+  const a = shove("light"), b = shove("heavy");
+  return { pass: !!a && !!b && a.move === "h1" && b.move === "hslam" && a.hit && b.hit && b.most - a.most >= 0.75, h1: a, hslam: b };`,
+  ),
+  // Stage 2, task 3: a Mend between the players. `partner(name, body)` is the page a Fighter with the
+  // scripted mate (pid 2) made a Healer, standing 1.4 m from this player at the world's start; `mate()`
+  // sends the mate's Mend and runs 0.3 s so that it reaches this page.
+  online(
+    "online, a partner's Mend heals this player a third over 4 s",
+    `r.mateAsk("cls", "healer"); p.x = w.spawn.x; p.z = w.spawn.z; r.step(0.4);
+  const mt = h.S.px.get(2), mx = p.maxHp, hp0 = p.hp = 60;
+  if (!mt || mt.clsId !== "healer") return { why: "the mate is no healer" };
+  r.mateAsk("mend"); let at = -1, mid = null;
+  r.step(4.6, (i) => { if (at < 0 && p.mend) at = i; if (at >= 0 && i === at + 120) mid = p.hp; });
+  return { pass: mends.length === 1 && mends[0][2] === 2 && mends[0][3].join() === "1,2" && at >= 0 && Math.abs(p.hp - (hp0 + mx / 3)) < 1 && mid > hp0 + 0.2 * (mx / 3) && mid < p.hp - 1 && p.mend === null,
+    hp: p.hp, want: hp0 + mx / 3, mid, at, mend: p.mend, mends: mends.length };`,
+    "fighter",
+    "idle",
+  ),
+  online(
+    "online, a partner under a quarter is healed to full",
+    `r.mateAsk("cls", "healer"); p.x = w.spawn.x; p.z = w.spawn.z; r.step(0.4);
+  const mx = p.maxHp; p.hp = 0.2 * mx; r.mateAsk("mend"); let at = -1, mid = null;
+  r.step(4.6, (i) => { if (at < 0 && p.mend) at = i; if (at >= 0 && i === at + 120) mid = p.hp; });
+  return { pass: at >= 0 && Math.abs(p.hp - mx) < 0.5 && mid > 0.2 * mx + 5 && mid < mx - 5 && p.mend === null, hp: p.hp, mx, mid, at };`,
+    "fighter",
+    "idle",
+  ),
+  online(
+    "online, a Mend on a player at a quarter or more is a third, not full",
+    `r.mateAsk("cls", "healer"); p.x = w.spawn.x; p.z = w.spawn.z; r.step(0.4);
+  const mx = p.maxHp; p.hp = 0.3 * mx; r.mateAsk("mend"); r.step(4.6);
+  return { pass: Math.abs(p.hp - (0.3 * mx + mx / 3)) < 1 && p.mend === null, hp: p.hp, want: 0.3 * mx + mx / 3 };`,
+    "fighter",
+    "idle",
+  ),
+  online(
+    "online, a Mend on a dead player does nothing",
+    `r.mateAsk("cls", "healer"); p.x = w.spawn.x; p.z = w.spawn.z; r.step(0.4);
+  p.hp = 0; p.state = "dead"; p.t = 0; r.mateAsk("mend"); r.step(1);
+  return { pass: mends.length === 1 && mends[0][3].join() === "1,2" && p.mend === null && p.hp === 0 && p.state === "dead", mends: mends.map((m) => m[3].join()), mend: p.mend, hp: p.hp, state: p.state };`,
+    "fighter",
+    "idle",
+  ),
+  online(
+    "online, the healer's own Mend is never a full heal, and marks its partner",
+    `p.x = w.spawn.x; p.z = w.spawn.z; r.step(0.4);
+  const mx = p.maxHp; p.hp = 0.2 * mx; p.tool = 3; K("tool"); r.step(5.6);
+  const m = DF.net().mates[0];
+  return { pass: Math.abs(p.hp - (0.2 * mx + mx / 3)) < 1 && p.mend === null && mends.length === 1 && mends[0][2] === 1 && mends[0][3].join() === "1,2" && !!m && m.mend === null,
+    hp: p.hp, want: 0.2 * mx + mx / 3, mends: mends.map((q) => q[3].join()), mate: m && m.mend };`,
+    "healer",
+    "idle",
+  ),
+  online(
+    "online, a partner reached by this player's Mend gets a mark that runs out",
+    `p.x = w.spawn.x; p.z = w.spawn.z; r.step(0.4); p.tool = 3; K("tool");
+  let seen = null; r.step(1.5, () => { const m = DF.net().mates[0]; if (m && m.mend && !seen) seen = { ...m.mend }; });
+  const during = !!DF.net().mates[0].mend; r.step(4);
+  return { pass: !!seen && Math.abs(seen.left - DF.HEALER.mendT) < 0.2 && seen.rate === 0 && during && DF.net().mates[0].mend === null, seen, during, after: DF.net().mates[0].mend };`,
+    "healer",
+    "idle",
+  ),
+  // Stage 2, task 4: Stillness against the host's enemies.
+  online(
+    "online, a still healer is hidden from the host",
+    `if (!hide(8)) return { why: "not hidden", veil: p.veil };
+  const px = h.S.px.get(1), hid = px.veil;
+  // the husk turns to face the hidden healer, 8 m off in its sight (15 m)
+  he.yaw = Math.atan2(p.x - he.x, p.z - he.z); r.step(1);
+  const o = { hid, veil: px.veil, page: p.veil, aware: he.aware, d: +Math.hypot(he.x - p.x, he.z - p.z).toFixed(2) };
+  // shown, the same husk wakes
+  DF.unveil(p); he.yaw = Math.atan2(p.x - he.x, p.z - he.z); r.step(0.5);
+  return { pass: o.hid && o.veil && o.page && !o.aware && w.los(he.x, he.z, p.x, p.z) && he.aware, ...o, after: he.aware };`,
+  ),
+  online(
+    "online, found by the host's touch",
+    `if (!hide(8)) return { why: "not hidden", veil: p.veil };
+  const px = h.S.px.get(1), hx = he.x, hz = he.z;
+  // the host's husk onto the hidden healer's proxy
+  he.x = px.x + 0.3; he.z = px.z;
+  let off = -1; r.step(0.5, (i) => { if (off < 0 && !p.veil) off = i; });
+  const n = founds.length;
+  // the husk back where it stood, and 1.6 s still hides the healer again
+  Object.assign(he, { x: hx, z: hz }); away(); r.step(1.6);
+  const again = p.veil === true && px.veil === true && !px.found;
+  // a found alone, with no puppet near: for the other player it does nothing, for this one it shows them
+  DF.CC.evq.push(["found", 2, DF.CC.rt]); r.step(1 / 60); const other = p.veil;
+  DF.CC.evq.push(["found", 1, DF.CC.rt]); r.step(1 / 60);
+  return { pass: off >= 0 && n === 1 && founds[0][1] === 1 && again && other === true && p.veil === false, off, founds: n, again, other, veil: p.veil };`,
+  ),
+  online(
+    "online, found by the page's own touch",
+    `if (!hide(3.5)) return { why: "not hidden", veil: p.veil };
+  // the puppet drawn 0.3 m from the healer, the host's husk 3.5 m off (out of its touch): one step
+  const lim = pe.r + p.r + DF.HEALER.touch; pe.gx = p.x + 0.3; pe.gz = p.z; r.step(1 / 60);
+  const d = Math.hypot(pe.x - p.x, pe.z - p.z);
+  return { pass: d < lim && !p.veil && founds.length === 0 && Math.hypot(he.x - p.x, he.z - p.z) > 3, d: +d.toFixed(2), lim, veil: p.veil, founds: founds.length };`,
+  ),
+  {
+    name: "mendStep never lowers health",
+    eval: `(() => { DF.setClass("healer"); const p = DF.G.player; p.hp = p.maxHp + 10; p.mend = { left: 4, rate: 5 };
+    DF.mendStep(p, 1 / 60); return { pass: p.hp === p.maxHp + 10 && p.mend.left < 4, hp: p.hp }; })()`,
+  },
+  // Stage 2, task 5: the partner sees the Healer. The page a Fighter beside a scripted mate made a Healer,
+  // 3 m ahead of it and facing it. Its drawn state is set on the bot (`bot.p`: state, guardT, veil,
+  // wardOut), which the host's proxy follows and the page's coopMate reads from the snapshot, so the
+  // whole wire is exercised. `R.sprite`, `R.ring`, `R.drawNode` and `R.placeNode` are wrapped to log what
+  // the real frames draw; each pose clears the logs, waits some real frames, shoots, and the step after
+  // it reads the logs.
+  {
+    name: "partner: setup, a healer mate ahead",
+    eval: `(() => { DF.setClass("fighter"); const { G, cam, R } = DF; G.manual = true;
+  const r = DF.coopSolo({ mate: "idle" }); DF.show("play"); window.__r = r;
+  r.mateAsk("cls", "healer"); r.step(0.5);
+  const p = G.player, w = G.world, q = r.mate.p;
+  p.x = w.spawn.x; p.z = w.spawn.z; p.yaw = w.spawnYaw; cam.yaw = p.yaw; cam.pitch = 0.12; cam.cd = 4.8; cam.px = p.x; cam.pz = p.z;
+  // the mate 3 m ahead and 1.5 m to one side (or as near as the rock lets it be), so that the page's player does
+  // not hide it, turned to face the camera
+  let ok = false; for (const sd of [1.5, -1.5, 1, -1, 0.5]) for (let d = 3; d > 1.5 && !ok; d -= 0.3) {
+    q.x = p.x + Math.sin(p.yaw) * d - Math.cos(p.yaw) * sd; q.z = p.z + Math.cos(p.yaw) * d + Math.sin(p.yaw) * sd;
+    ok = w.fieldAt(q.x, q.z) > 0.8 && w.los(p.x, p.z, q.x, q.z); }
+  q.yaw = p.yaw + Math.PI - 0.4; r.step(0.5);
+  const m = DF.net().mates[0];
+  window.__orig = {}; window.__fx = []; window.__nodes = [];
+  for (const k of ["sprite", "ring"]) { const f = R[k]; window.__orig[k] = f; R[k] = (...a) => { window.__fx.push([k, ...a.slice(0, 8)]); return f.apply(R, a); }; }
+  for (const k of ["drawNode", "placeNode"]) { const f = R[k]; window.__orig[k] = f; R[k] = (n, ...a) => { window.__nodes.push([k, n === m.fig.root]); return f.call(R, n, ...a); }; }
+  return { pass: ok && !!m && m.clsId === "healer" && m.fig.root !== p.fig.root, ok, cls: m && m.clsId, d: m && Math.hypot(m.x - p.x, m.z - p.z).toFixed(2) }; })()`,
+  },
+  {
+    name: "partner: a guarding healer mate",
+    eval: `(() => { const r = window.__r, q = r.mate.p; Object.assign(q, { state: "guard", t: 0.5, guardT: 1 }); r.step(0.5); window.__fx = []; window.__nodes = []; return DF.net().mates[0].state; })()`,
+    wait: 400,
+    shot: "healer-mate-field",
+  },
+  {
+    name: "partner: the field's rings are drawn round the mate, not this player",
+    eval: `(() => { const { G } = DF, m = DF.net().mates[0], p = G.player;
+  const rings = window.__fx.filter(([k, x, y, z, r0]) => k === "ring" && Math.abs(x - m.x) < 0.01 && Math.abs(z - m.z) < 0.01 && y > 0.3 && r0 > 0.9);
+  const own = window.__fx.filter(([k, x, y, z, r0]) => k === "ring" && Math.abs(x - p.x) < 0.01 && Math.abs(z - p.z) < 0.01 && y > 0.3);
+  return { pass: m.state === "guard" && rings.length >= 5 && own.length === 0 && window.__nodes.some(([k, mine]) => k === "drawNode" && mine), rings: rings.length, own: own.length, state: m.state }; })()`,
+  },
+  {
+    name: "partner: a veiled healer mate",
+    eval: `(() => { const r = window.__r, q = r.mate.p; Object.assign(q, { state: "free", t: 0, guardT: 0, veil: true }); r.step(0.5); const m = DF.net().mates[0];
+  window.__fx = []; window.__nodes = []; return { veil: m.veil, k: +m.veilK.toFixed(2) }; })()`,
+    wait: 400,
+    shot: "healer-mate-veil",
+  },
+  {
+    name: "partner: the veiled mate's body is placed, not drawn, and its motes are drawn",
+    eval: `(() => { const m = DF.net().mates[0];
+  const motes = window.__fx.filter(([k, x, y, z, s]) => k === "sprite" && s === 0.11 && Math.hypot(x - m.x, z - m.z) < 1.5);
+  const placed = window.__nodes.some(([k, mine]) => k === "placeNode" && mine), solid = window.__nodes.some(([k, mine]) => k === "drawNode" && mine);
+  return { pass: m.veil === true && m.veilK > 0.9 && placed && !solid && motes.length >= 15, veilK: m.veilK, placed, solid, motes: motes.length }; })()`,
+  },
+  {
+    name: "partner: a healer mate's guardian",
+    eval: `(() => { const r = window.__r, q = r.mate.p; Object.assign(q, { veil: false, wardOut: true }); r.step(0.5); window.__fx = []; window.__nodes = [];
+  const m = DF.net().mates[0]; return { out: m.wardOut, veilK: m.veilK }; })()`,
+    wait: 400,
+    shot: "healer-mate-ward",
+  },
+  {
+    name: "partner: the guardian is drawn at the mate's right shoulder, the body solid again",
+    eval: `(() => { const m = DF.net().mates[0], hx = m.x - Math.cos(m.yaw) * DF.HEALER.wardSide, hz = m.z + Math.sin(m.yaw) * DF.HEALER.wardSide;
+  const head = window.__fx.filter(([k, x, y, z, s]) => k === "sprite" && s === 0.17 && Math.hypot(x - hx, z - hz) < 0.4);
+  const solid = window.__nodes.some(([k, mine]) => k === "drawNode" && mine);
+  return { pass: m.wardOut === true && head.length >= 1 && solid && m.veilK === 0, heads: head.length, solid, veilK: m.veilK }; })()`,
+  },
+  {
+    name: "partner: the guardian gone",
+    eval: `(() => { const r = window.__r, q = r.mate.p; q.wardOut = false; r.step(0.6); window.__fx = []; return { out: DF.net().mates[0].wardOut }; })()`,
+    wait: 300,
+  },
+  {
+    name: "partner: nothing of the guardian once it is gone",
+    eval: `(() => { const m = DF.net().mates[0], hx = m.x - Math.cos(m.yaw) * DF.HEALER.wardSide, hz = m.z + Math.sin(m.yaw) * DF.HEALER.wardSide;
+  const head = window.__fx.filter(([k, x, y, z, s]) => k === "sprite" && s === 0.17 && Math.hypot(x - hx, z - hz) < 0.4);
+  return { pass: m.wardOut === false && head.length === 0, heads: head.length }; })()`,
+  },
+  {
+    name: "partner: a Mend that reached the mate",
+    eval: `(() => { const m = DF.net().mates[0];
+  m.mend = { left: DF.HEALER.mendT, rate: 0 }; window.__fx = []; window.__nodes = []; return { left: m.mend.left }; })()`,
+    wait: 400,
+    shot: "healer-mate-mend",
+  },
+  {
+    name: "partner: the Mend's pool is at the mate's feet, and it runs out with no snapshot too",
+    eval: `(() => { const { G } = DF, m = DF.net().mates[0], p = G.player;
+  const pool = window.__fx.filter(([k, x, y, z, r0]) => k === "ring" && Math.abs(x - m.x) < 0.01 && Math.abs(z - m.z) < 0.01 && y < 0.2 && r0 === 0.5);
+  const own = window.__fx.filter(([k, x, y, z, r0]) => k === "ring" && Math.abs(x - p.x) < 0.01 && Math.abs(z - p.z) < 0.01 && y < 0.2);
+  // a mate with no snapshot to draw from still loses its mark: the page's clock goes on
+  const nb = m.nb; m.nb = []; const before = m.mend && m.mend.left; DF.net().enemies(0.25); const after = m.mend && m.mend.left; m.nb = nb;
+  return { pass: pool.length >= 1 && own.length === 0 && typeof before === "number" && after < before, pool: pool.length, own: own.length, before, after }; })()`,
+  },
+  {
+    name: "partner: end",
+    eval: `(() => { const R = DF.R; for (const k in window.__orig) R[k] = window.__orig[k]; DF.coopEnd("test"); return { pass: !DF.net() }; })()`,
   },
   // looks: the idle figure, mid-chain, the guard pose and the card
   {

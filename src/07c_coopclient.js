@@ -372,7 +372,7 @@ function coopRecv(buf) {
 // One that fails is ignored.
 const coopNum = (v) => typeof v === "number" && Number.isFinite(v);
 const coopNums = (m, n) => m.length >= n && m.slice(1, n).every(coopNum);
-const COOP_EV_T = { shot: 8, ring: 5, roar: 2, kill: 3, fed: 2, held: 3, freed: 3, crush: 3, seal: 2 };
+const COOP_EV_T = { shot: 8, ring: 5, roar: 2, kill: 3, fed: 2, held: 3, freed: 3, crush: 3, seal: 2, mended: 1, found: 2 };
 const COOP_TAKE = {
   // ["shot", eid, x, y, z, vx, vz, dmg, t]
   shot: (m) => coopNums(m, 9) && CC.byId.has(m[1]),
@@ -380,7 +380,7 @@ const COOP_TAKE = {
   ring: (m) => coopNums(m, 6) && m[3] > 0 && m[4] > 0,
   // ["roar", eid, t, phase]: a boss has entered phase 2, 3 or 4
   roar: (m) => coopNums(m, 4) && CC.byId.has(m[1]) && [2, 3, 4].includes(m[3]),
-  // ["kill", eid, pid, t]
+  // ["kill", eid, pid, t, ward]: ward 1 when the guardian's hit killed it
   kill: (m) => coopNums(m, 4) && CC.byId.has(m[1]),
   // ["fed", eid, t]: the boss has fed on a player who died in its chamber
   fed: (m) => coopNums(m, 3) && CC.byId.has(m[1]),
@@ -392,6 +392,11 @@ const COOP_TAKE = {
   crush: (m) => coopNums(m, 4) && CC.byId.has(m[1]),
   // ["seal", eid, t]: the Warden for two's seal has begun
   seal: (m) => coopNums(m, 3) && CC.byId.has(m[1]),
+  // ["mended", t, from, pids]: the Healer pid from has landed a Mend, which
+  // reached the players in pids (a list of pids, itself among them)
+  mended: (m) => coopNums(m, 3) && Array.isArray(m[3]) && m[3].every(coopNum),
+  // ["found", pid, t]: an enemy on the host has touched this hidden healer
+  found: (m) => coopNums(m, 3),
 };
 // The host events applied as they arrive, with their checks.
 const COOP_NOW = {
@@ -462,6 +467,8 @@ function coopJoin(j) {
     asks: () => coopLeads() && !CC.trip,
     onPShot: coopPShot,
     onBlast: coopBlast,
+    // this page's healer has landed a Mend: the host says who else it reaches
+    onMend: () => coopAsk("mend"),
     taken: coopTaken,
   };
   // a dungeon's run the join built is one for two (newRun ran before NET
@@ -659,6 +666,7 @@ function coopFrame(dt) {
     CC.sendAcc += dt;
     if (CC.sendAcc >= per - 1e-6) {
       CC.sendAcc = Math.max(0, CC.sendAcc - per) % per;
+      G.player.wardOut = !!G.ward;
       if (CC.link) CC.link.send(coopStateEncode(G.player));
     }
   }
@@ -715,6 +723,23 @@ function coopEnemies(dt) {
   for (const q of CC.pend) q.life -= dt;
   CC.pend = CC.pend.filter((q) => q.seq > CC.ackR && q.life > 0);
   for (const m of NET.mates) coopMate(m, dt, rt);
+  // a hidden healer is found by the touch of a puppet as drawn here, as
+  // enemyUpdate's rule finds one, so it is shown at once on its own screen;
+  // the host's touch (touchFind) is the one that wakes the enemy
+  const p = G.player;
+  if (p.veil)
+    for (const e of G.enemies)
+      if (
+        !e.dead &&
+        !e.def.dummy &&
+        e.state !== "fall" &&
+        !e.hidden &&
+        !e.aloft &&
+        Math.hypot(p.x - e.x, p.z - e.z) < e.r + p.r + HEALER.touch
+      ) {
+        unveil(p);
+        break;
+      }
   // an enemy's shot stops at the other player's body, as it would at this one's
   for (const pr of G.projs) {
     if (pr.own !== "e" || pr.life <= 0) continue;
@@ -1042,6 +1067,25 @@ function coopApply(ev, rt) {
     say(e.def.name + " feeds on the fallen.", "", 3);
   } else if (ev[0] === "held" || ev[0] === "freed" || ev[0] === "crush") {
     coopHold(ev, quiet);
+  } else if (ev[0] === "mended") {
+    // the other player's Mend, as the host judged its reach: this player
+    // takes it when named and alive (all that is missing when under
+    // HEALER.mendLow of full health), and each other player named is marked
+    // for drawing. This player's own Mend landed here when it was read.
+    const [, , from, pids] = ev;
+    if (!Array.isArray(pids) || !NET.live) return;
+    if (from !== CC.pid && pids.includes(CC.pid) && p.state !== "dead") {
+      mendLand(p, p.hp < HEALER.mendLow * p.maxHp);
+      if (!quiet) {
+        SFX.heal();
+        sparks(p.x, 1.2, p.z, 14, [0.4, 1, 0.5], 3, 0.7);
+      }
+    }
+    for (const m of NET.mates) if (m.pid !== CC.pid && pids.includes(m.pid)) m.mend = { left: HEALER.mendT, rate: 0 };
+  } else if (ev[0] === "found") {
+    // the host's touch found this player hidden: shown, as its own touch
+    // shows it (the host's proxy stays found till this page says so)
+    if (ev[1] === CC.pid) unveil(p);
   } else if (ev[0] === "seal") {
     // the chamber closes as on the host: its rock falls from when the host
     // began it, or is down at once when this comes late or quietly; a seal
@@ -1056,10 +1100,12 @@ function coopApply(ev, rt) {
     // page's whenever the host names this player, a death guessed here
     // included, at the tier this player's last hit on it was paid at, however
     // late the event; once per enemy (scoreKill). So is the kill in the
-    // run's count by type, and only then.
-    const [, eid, pid] = ev,
+    // run's count by type, and only then. A kill the host says was the
+    // guardian's (ward) pays no bonus, focus or tool, whoever guessed what.
+    const [, eid, pid, , ward] = ev,
       e = CC.byId.get(eid);
     if (!e) return;
+    e.wardKill = !!ward;
     // an execution's finish that paid here: kept only if this player killed it
     if (CC.fin && CC.fin.e === e) {
       if (pid === CC.pid) CC.fin = null;
@@ -1213,9 +1259,12 @@ function coopHit(e, dmg, post, o, mult = 1) {
     po = coopR2(post),
     ox = o.fx !== undefined ? o.fx : p.x,
     oz = o.fz !== undefined ? o.fz : p.z;
+  // flags: 1 heavy, 2 damage over time, 4 the guardian's, 8 its cut of a
+  // wind-up; last, the move's own knock (0 for none)
   const seq = coopAsk(
-    "hit", e.id, dm, po, (o.heavy ? 1 : 0) | (o.dot ? 2 : 0), o.src || "",
-    coopR2(ox), coopR2(oz), e.state, e.an || 0,
+    "hit", e.id, dm, po,
+    (o.heavy ? 1 : 0) | (o.dot ? 2 : 0) | (o.ward ? 4 : 0) | (o.cancel ? 8 : 0), o.src || "",
+    coopR2(ox), coopR2(oz), e.state, e.an || 0, o.knock || 0,
   );
   const pe = e.state === "stagger" ? 0 : po * (e.state === "wind" ? 1.25 : 1);
   CC.pend.push({ seq, e, dmg: dm, post: pe, life: COOP_GUESS });
@@ -1229,7 +1278,9 @@ function coopHit(e, dmg, post, o, mult = 1) {
   e.posture += pe;
   if (d.boss) return true;
   if (e.hp <= 0) {
-    // dies here at once; the host reaches the same end through the hit
+    // dies here at once; the host reaches the same end through the hit. A
+    // guardian's kill feeds nothing (kill reads it), as in single player.
+    e.wardKill = !!o.ward;
     if (e.paid) coopDie(e);
     else {
       CC.inHit = seq;
@@ -1356,6 +1407,17 @@ function coopMateCls(pid, cls) {
 // health falls; and the slash of each swing as it lands.
 function coopMate(m, dt, rt) {
   m.flash = Math.max(0, m.flash - dt * 5);
+  // for drawing, on this page's clock whether or not a snapshot has come: a
+  // Mend it was reached by only counts down (its heal and its cut are its own
+  // page's), and its Stillness and guardian fade in and out as the page's own
+  // do, over HEALER.fadeT
+  if (m.mend && (m.mend.left -= dt) <= 0) m.mend = null;
+  m.veilK = m.veil
+    ? Math.min(1, (m.veilK || 0) + dt / HEALER.fadeT)
+    : Math.max(0, (m.veilK || 0) - dt / HEALER.fadeT);
+  m.wardK = m.wardOut
+    ? Math.min(1, (m.wardK || 0) + dt / HEALER.fadeT)
+    : Math.max(0, (m.wardK || 0) - dt / HEALER.fadeT);
   const at = coopAt(m.nb, rt);
   if (!at) return;
   const { A, B, k } = at,
@@ -1381,6 +1443,8 @@ function coopMate(m, dt, rt) {
   // what its page scored, for the HUD's ally line and the way out
   m.score = A.score;
   m.tier = A.tier;
+  m.veil = A.veil;
+  m.wardOut = A.ward;
   coopMateSwing(m, rt);
 }
 // One slash per swing, made here from its move and timing as playerUpdate
