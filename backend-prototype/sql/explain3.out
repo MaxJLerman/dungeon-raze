@@ -1,0 +1,53 @@
+=== neighbours: 5 just above me, two index ranges, params passed in (no OR)
+                                                                                    QUERY PLAN                                                                                     
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit (actual time=0.018..0.027 rows=5 loops=1)
+   Buffers: shared hit=11
+   ->  Append (actual time=0.018..0.026 rows=5 loops=1)
+         Buffers: shared hit=11
+         ->  Limit (actual time=0.011..0.011 rows=0 loops=1)
+               Buffers: shared hit=3
+               ->  Index Scan Backward using best_scores_rank_idx on best_scores (actual time=0.011..0.011 rows=0 loops=1)
+                     Index Cond: ((ruleset_id = 1) AND (board_key = 'all'::text) AND (score = 320052) AND (reached_at < '2025-09-04 15:12:48.97234+01'::timestamp with time zone))
+                     Buffers: shared hit=3
+         ->  Limit (actual time=0.006..0.014 rows=5 loops=1)
+               Buffers: shared hit=8
+               ->  Index Scan Backward using best_scores_rank_idx on best_scores best_scores_1 (actual time=0.006..0.014 rows=5 loops=1)
+                     Index Cond: ((ruleset_id = 1) AND (board_key = 'all'::text) AND (score > 320052))
+                     Buffers: shared hit=8
+ Planning:
+   Buffers: shared hit=140
+ Planning Time: 0.261 ms
+ Execution Time: 0.041 ms
+(18 rows)
+
+=== my rank with params passed in (two counts, no OR)
+                                                                                  QUERY PLAN                                                                                   
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Result (actual time=5.278..5.278 rows=1 loops=1)
+   Buffers: shared hit=641
+   InitPlan 1
+     ->  Aggregate (actual time=5.274..5.274 rows=1 loops=1)
+           Buffers: shared hit=638
+           ->  Index Only Scan using best_scores_rank_idx on best_scores (actual time=0.036..3.629 rows=81775 loops=1)
+                 Index Cond: ((ruleset_id = 1) AND (board_key = 'all'::text) AND (score > 320052))
+                 Heap Fetches: 34
+                 Buffers: shared hit=638
+   InitPlan 2
+     ->  Aggregate (actual time=0.003..0.003 rows=1 loops=1)
+           Buffers: shared hit=3
+           ->  Index Only Scan using best_scores_rank_idx on best_scores best_scores_1 (actual time=0.002..0.002 rows=0 loops=1)
+                 Index Cond: ((ruleset_id = 1) AND (board_key = 'all'::text) AND (score = 320052) AND (reached_at < '2025-09-04 15:12:48.97234+01'::timestamp with time zone))
+                 Heap Fetches: 0
+                 Buffers: shared hit=3
+ Planning:
+   Buffers: shared hit=3
+ Planning Time: 0.039 ms
+ Execution Time: 5.291 ms
+(20 rows)
+
+ rank_two_counts | rank_or | rank_window 
+-----------------+---------+-------------
+           81776 |   81776 |       81776
+(1 row)
+

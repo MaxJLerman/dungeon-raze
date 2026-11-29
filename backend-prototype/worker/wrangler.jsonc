@@ -1,0 +1,15 @@
+{
+  "name": "dr-proto",
+  "main": "src/index-pg.ts",
+  "compatibility_date": "2026-11-27",
+  "compatibility_flags": ["nodejs_compat"],
+  "hyperdrive": [
+    // cached config: leaderboard reads only
+    { "binding": "HYPERDRIVE", "id": "00000000000000000000000000000000",
+      "localConnectionString": "postgres://postgres:protopw@127.0.0.1:54329/proto" },
+    // caching disabled config: auth, writes, read-after-write
+    { "binding": "HYPERDRIVE_NOCACHE", "id": "11111111111111111111111111111111",
+      "localConnectionString": "postgres://postgres:protopw@127.0.0.1:54329/proto" }
+  ],
+  "vars": { "BETTER_AUTH_URL": "http://localhost:8787" }
+}

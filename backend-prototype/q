@@ -1,0 +1,2 @@
+#!/bin/sh
+PGPASSWORD=protopw exec /Applications/Postgres.app/Contents/Versions/latest/bin/psql -h 127.0.0.1 -p 54329 -U postgres proto "$@"

@@ -1,0 +1,64 @@
+=== FIX A: same index, query says NULLS LAST
+                                              QUERY PLAN                                               
+-------------------------------------------------------------------------------------------------------
+ Limit (actual time=0.016..0.031 rows=10 loops=1)
+   Buffers: shared hit=14
+   ->  Index Scan using best_scores_rank_idx on best_scores (actual time=0.016..0.030 rows=10 loops=1)
+         Index Cond: ((ruleset_id = 1) AND (board_key = 'all'::text))
+         Buffers: shared hit=14
+ Planning:
+   Buffers: shared hit=135
+ Planning Time: 0.214 ms
+ Execution Time: 0.040 ms
+(9 rows)
+
+=== FIX A: neighbours, 5 above me, NULLS LAST
+                                                                QUERY PLAN                                                                 
+-------------------------------------------------------------------------------------------------------------------------------------------
+ Limit (actual time=10.251..10.252 rows=5 loops=1)
+   Buffers: shared hit=38788
+   ->  Nested Loop (actual time=10.251..10.252 rows=5 loops=1)
+         Join Filter: ((o.score > b.score) OR ((o.score = b.score) AND (o.reached_at < b.reached_at)))
+         Rows Removed by Join Filter: 38240
+         Buffers: shared hit=38788
+         ->  Index Scan Backward using best_scores_rank_idx on best_scores o (actual time=0.010..5.972 rows=38245 loops=1)
+               Index Cond: ((ruleset_id = 1) AND (board_key = 'all'::text))
+               Buffers: shared hit=38784
+         ->  Materialize (actual time=0.000..0.000 rows=1 loops=38245)
+               Buffers: shared hit=4
+               ->  Index Scan using best_scores_ruleset_id_board_key_user_id_pk on best_scores b (actual time=0.009..0.009 rows=1 loops=1)
+                     Index Cond: ((ruleset_id = 1) AND (board_key = 'all'::text) AND (user_id = 'seed-60001'::text))
+                     Buffers: shared hit=4
+ Planning:
+   Buffers: shared hit=40
+ Planning Time: 0.084 ms
+ Execution Time: 10.262 ms
+(18 rows)
+
+=== FIX B: index built as score DESC (nulls first), plain ORDER BY score DESC
+CREATE INDEX
+                                               QUERY PLAN                                               
+--------------------------------------------------------------------------------------------------------
+ Limit (actual time=0.013..0.021 rows=10 loops=1)
+   Buffers: shared hit=10 read=3
+   ->  Index Scan using best_scores_rank2_idx on best_scores (actual time=0.013..0.020 rows=10 loops=1)
+         Index Cond: ((ruleset_id = 1) AND (board_key = 'all'::text))
+         Buffers: shared hit=10 read=3
+ Planning:
+   Buffers: shared hit=25 read=1
+ Planning Time: 0.128 ms
+ Execution Time: 0.026 ms
+(9 rows)
+
+                                                QUERY PLAN                                                
+----------------------------------------------------------------------------------------------------------
+ Limit (actual time=1.351..1.353 rows=10 loops=1)
+   Buffers: shared hit=5004 read=24
+   ->  Index Scan using best_scores_rank2_idx on best_scores (actual time=0.006..1.269 rows=5010 loops=1)
+         Index Cond: ((ruleset_id = 1) AND (board_key = 'all'::text))
+         Buffers: shared hit=5004 read=24
+ Planning Time: 0.016 ms
+ Execution Time: 1.356 ms
+(7 rows)
+
+DROP INDEX

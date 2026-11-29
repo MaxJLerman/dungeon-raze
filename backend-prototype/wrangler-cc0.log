@@ -1,0 +1,51 @@
+
+ ⛅️ wrangler 4.169.1
+────────────────────
+Using secrets defined in .dev.vars
+Your Worker has access to the following bindings:
+Binding                                                        Resource                  Mode
+env.HYPERDRIVE (00000000000000000000000000000000)              Hyperdrive Config         local
+env.HYPERDRIVE_NOCACHE (11111111111111111111111111111111)      Hyperdrive Config         local
+env.BETTER_AUTH_URL ("http://localhost:8787")                  Environment Variable      local
+env.BETTER_AUTH_SECRET ("(hidden)")                            Environment Variable      local
+
+Wrangler detected this dev session is running in an AI agent.
+The Local Explorer API is available at http://127.0.0.1:8787/cdn-cgi/local/explorer/api
+Useful routes:
+  GET http://127.0.0.1:8787/cdn-cgi/local/explorer/api/local/workers - local Workers and bindings
+  POST http://127.0.0.1:8787/cdn-cgi/local/explorer/api/local/scheduled?worker=<name> - invoke a Worker's scheduled handler; cron is required (see the OpenAPI schema for the full request)
+  GET http://127.0.0.1:8787/cdn-cgi/local/explorer/api/storage/kv/namespaces - KV namespaces
+  GET http://127.0.0.1:8787/cdn-cgi/local/explorer/api/d1/database - D1 databases
+  GET http://127.0.0.1:8787/cdn-cgi/local/explorer/api/r2/buckets - R2 buckets
+  GET http://127.0.0.1:8787/cdn-cgi/local/explorer/api/workers/durable_objects/namespaces - Durable Object namespaces
+  GET http://127.0.0.1:8787/cdn-cgi/local/explorer/api/workflows - Workflows
+  POST http://127.0.0.1:8787/cdn-cgi/local/explorer/api/local/observability/query - run a read-only SQL query (SELECT/WITH only) over captured request traces and console logs. Tables: spans, logs (read attributes via json(attributes)). Example:
+    curl -X POST http://127.0.0.1:8787/cdn-cgi/local/explorer/api/local/observability/query -H 'Content-Type: application/json' -d '{"sql":"SELECT service, name, outcome, duration_ms FROM spans WHERE parent_id IS NULL LIMIT 20"}'
+  POST http://127.0.0.1:8787/cdn-cgi/local/explorer/api/local/observability/clear - clear all captured traces and logs
+If the routes above don't cover what you need, fetch the full OpenAPI schema (large - use only as a last resort):
+  GET http://127.0.0.1:8787/cdn-cgi/local/explorer/api - OpenAPI schema
+⎔ Starting local server...
+[wrangler:info] Ready on http://127.0.0.1:8787
+[wrangler:info] GET / 404 Not Found (11ms)
+[db] POST /api/auth/sign-in/anonymous queries=4 :: select "id", "key", "count", "last_request" from "rate_limit | insert into "rate_limit" ("id", "key", "count", "last_reques | insert into "user" ("id", "name", "email", "email_verified", | insert into "session" ("id", "expires_at", "token", "created
+[wrangler:info] POST /api/auth/sign-in/anonymous 200 OK (30ms)
+[db] GET /api/me queries=2 :: select "id", "expires_at", "token", "created_at", "updated_a | select "id", "name", "email", "email_verified", "image", "cr
+[wrangler:info] GET /api/me 200 OK (7ms)
+[db] GET /api/me queries=2 :: select "id", "expires_at", "token", "created_at", "updated_a | select "id", "name", "email", "email_verified", "image", "cr
+[wrangler:info] GET /api/me 200 OK (6ms)
+[db] GET /api/me queries=2 :: select "id", "expires_at", "token", "created_at", "updated_a | select "id", "name", "email", "email_verified", "image", "cr
+[wrangler:info] GET /api/me 200 OK (7ms)
+[db] GET /api/me queries=2 :: select "id", "expires_at", "token", "created_at", "updated_a | select "id", "name", "email", "email_verified", "image", "cr
+[wrangler:info] GET /api/me 200 OK (6ms)
+[db] GET /api/me queries=2 :: select "id", "expires_at", "token", "created_at", "updated_a | select "id", "name", "email", "email_verified", "image", "cr
+[wrangler:info] GET /api/me 200 OK (6ms)
+[db] GET /api/me queries=2 :: select "id", "expires_at", "token", "created_at", "updated_a | select "id", "name", "email", "email_verified", "image", "cr
+[wrangler:info] GET /api/me 200 OK (6ms)
+[db] GET /api/auth/get-session queries=4 :: select "id", "key", "count", "last_request" from "rate_limit | insert into "rate_limit" ("id", "key", "count", "last_reques | select "id", "expires_at", "token", "created_at", "updated_a | select "id", "name", "email", "email_verified", "image", "cr
+[wrangler:info] GET /api/auth/get-session 200 OK (7ms)
+[db] POST /api/runs queries=6 :: select "id", "expires_at", "token", "created_at", "updated_a | select "id", "name", "email", "email_verified", "image", "cr | begin | insert into "runs" ("id", "user_id", "ruleset_id", "score",  | insert into "best_scores" ("ruleset_id", "board_key", "user_ | commit
+[wrangler:info] POST /api/runs 200 OK (8ms)
+[db] GET /api/boards/all/top queries=1 :: select "user_id", "score", "reached_at" from "best_scores" w
+[wrangler:info] GET /api/boards/all/top 200 OK (6ms)
+[db] GET /api/me queries=2 :: select "id", "expires_at", "token", "created_at", "updated_a | select "id", "name", "email", "email_verified", "image", "cr
+[wrangler:info] GET /api/me 200 OK (6ms)

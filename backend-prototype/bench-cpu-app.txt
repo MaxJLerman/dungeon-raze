@@ -1,0 +1,8 @@
+--- cookie cache OFF
+POST /api/runs (session + tx: insert run, upsert 3)  CPU ms median 2.77  p90 5.53  max 7.91
+GET /api/me                                          CPU ms median 2.18  p90 4.87  max 7.05
+--- cookie cache ON
+POST /api/runs (session + tx: insert run, upsert 3)  CPU ms median 2.12  p90 4.32  max 5.91
+GET /api/me                                          CPU ms median 1.56  p90 3.94  max 6.07
+GET /api/boards/all/top?n=10 (no auth)               CPU ms median 1.73  p90 3.43  max 8.77
+GET /api/boards/all/top?n=100 (no auth)              CPU ms median 1.83  p90 3.86  max 9.93
