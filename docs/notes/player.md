@@ -126,7 +126,9 @@ tool `mend` and the ability `ward` (named "Guardian"). Both are built (below).
   close-up, a dodge) and a Mend that has landed finishes wherever the
   player goes. While `p.mend`, `hurtPlayer` multiplies `dmg` by `1 -
   HEALER.mendCut` once, after the invulnerability early return and before
-  the guard, so a block's chip and an unblocked hit both shrink. It is its
+  the guard, so a block's chip and an unblocked hit both shrink; a block's
+  stamina cost is taken from the hit as it came (`raw`), so Mend saves
+  health only, never stamina. It is its
   own field, not `p.buff`, which holds one of Berserk or Fortress. `p.mend`
   is cleared in `makePlayer`, `setClass`, `resetRun` and `respawn`. The HUD's
   buff line (`08_hud.js`) shows `MEND 3s` while it runs, after any `p.buff`
@@ -169,7 +171,9 @@ tool `mend` and the ability `ward` (named "Guardian"). Both are built (below).
     (4 m, centre to centre) that passes `wardCan` and `wardSees` and is in `"wind"` with an
     attack whose `kind` is not `"shot"` or `"volley"`, or in `"hold"` holding
     the healer (`p.hold.by`). It is struck with `cancel: !e.def.boss` and
-    `first = firstCD` (2.5 s); one per step, so two wind-ups in one step get
+    `first = firstCD` (2.5 s); a cancel also charges the attacker's attack
+    (`hitReact`: `e.plan = null`, `e.cd` at least `HEALER.cancelCD`, 2.5 s),
+    or it would wind up again about 0.6 s later inside `firstCD`; one per step, so two wind-ups in one step get
     one strike and the other lands. Which D types it sees is in
     `d-enemies.md`.
   - The hit's rules (no multiplier, life steal `wardSteal` of it, no focus,
@@ -228,7 +232,8 @@ tool `mend` and the ability `ward` (named "Guardian"). Both are built (below).
     are near.
   - The HUD shows `HIDDEN` (`#veilM`, `08_hud.js`, class `on` while
     `p.veil`) at the right of the focus bar's row inside the vitals box, on
-    desktop and touch. The look is in `rendering.md`. Looks:
+    desktop and touch. It is not shown while `G.inBoss` (the boss is never
+    fooled, so the mark would lie); `p.veil` itself is unchanged. The look is in `rendering.md`. Looks:
     `shots/t36-fading.png`, `t36-hidden.png`, `t36-hidden-sewer.png` (and
     the `iphone-se-` copies).
 - **Figure** (`makePlayerFig("healer")`): a robe, a circlet, a mace in

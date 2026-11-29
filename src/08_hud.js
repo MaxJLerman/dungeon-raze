@@ -136,9 +136,11 @@ const HUD = (() => {
       el.bt = bt;
       el.blink.textContent = bt;
     }
-    // the Healer's Stillness: HIDDEN beside the focus bar while it holds
-    if (!!p.veil !== el.veilOn) {
-      el.veilOn = !!p.veil;
+    // the Healer's Stillness: HIDDEN beside the focus bar while it holds, but
+    // not in the boss's cave, where the boss is never fooled
+    const veilShown = !!p.veil && !G.inBoss;
+    if (veilShown !== el.veilOn) {
+      el.veilOn = veilShown;
       el.veil.classList.toggle("on", el.veilOn);
     }
     el.cross.style.display =

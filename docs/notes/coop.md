@@ -622,7 +622,9 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   both. Stage 2 of the Healer must also change `unseen(e)` (Stillness,
   `enemies.md`): it reads `G.player`, which is one player; it must take the
   enemy's target player (the host copy has proxies, not a `G.player` per
-  enemy).
+  enemy). Host proxies now also carry `p.lastHit` (`hitEnemy` writes it for a
+  co-op hit as for any, `player.md`); nothing reads it there, so it is
+  harmless today, but stage 2's guardian would aim by it.
 - **The client between worlds** (`07c`). `coopBuild(d)` builds the world a
   join or a `world` describes without leaving co-op (`enterHub(d.from,
   true)` or `enterCave(grade, seed, d.n === 2)`), returns false if its sum differs,

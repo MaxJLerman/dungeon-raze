@@ -756,8 +756,8 @@ export default [
       dr.yaw = dr.hyaw = Math.atan2(p.x - dr.x, p.z - dr.z);
       if (veil) { G.enemies = []; DF.sim(5, () => !p.veil); }
       G.enemies = [e, dr]; const hp0 = p.hp, touch = DF.HEALER.touch + p.r; let sang = false, held = false, near = 99;
-      // the control runs longer: when the siren sings or the drowned lands a blow is not fixed, 3 s was not always enough
-      DF.sim(veil ? 3 : 9, () => { dr.cd = 99; if (e.sing) sang = true; if (p.state === "held") held = true;
+      // both halves run 9 s: when the siren sings or the drowned lands a blow is not fixed, and a short hidden half could pass for want of time
+      DF.sim(9, () => { dr.cd = 99; if (e.sing) sang = true; if (p.state === "held") held = true;
         near = Math.min(near, D(e, p) - e.r - touch, D(dr, p) - dr.r - touch); });
       return { veiled: p.veil === true, woke: dr.aware, sang, held, hurt: p.hp < hp0, st: e.state, near };
     };

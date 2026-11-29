@@ -394,6 +394,7 @@ const HEALER = {
   wardSteal: 0.2, // share of its damage that heals the healer
   firstR: 4, // metres: wind-ups it strikes first at
   firstCD: 2.5, // seconds between first strikes
+  cancelCD: 2.5, // seconds a cancelled attacker waits before it plans another attack
   wardSide: 0.75, // metres right of the healer it floats (its hits come from there)
   wardY: 0.3, // metres it floats above the floor (drawing only)
   wardDash: 0.35, // seconds a strike's dash out to the target and back takes
@@ -3046,7 +3047,9 @@ function hitFlinches(def, heavy, dot, state) {
 // What a hit that did not kill does to e's state: nothing in a stagger or a
 // roar; a stagger once its posture is full; else a flinch, unless it is mid
 // swing. A guardian's first strike (o.cancel) flinches a non-boss in a wind-up
-// or a hold whatever its poise, so the attack never lands and a hold ends.
+// or a hold whatever its poise, so the attack never lands and a hold ends; the
+// cancel also charges the attack (its plan is dropped and its cooldown set to
+// HEALER.cancelCD), so the same attacker does not wind up again at once.
 // True when its state changed. Shared by hitEnemy and a co-op client's guess.
 function hitReact(e, o) {
   if (e.state === "stagger" || e.state === "roar") return false;
@@ -3060,6 +3063,10 @@ function hitReact(e, o) {
     e.t = 0;
     e.hitT = 0;
     e.token = false;
+    if (cut) {
+      e.plan = null;
+      e.cd = Math.max(e.cd, HEALER.cancelCD);
+    }
     return true;
   }
   return false;
@@ -3084,8 +3091,10 @@ function hurtPlayer(dmg, e, atk) {
     }
     return "none";
   }
-  // a Mend's buff takes its share off every hit that gets this far, the chip
-  // of a block and a plain hit alike
+  // a Mend's buff takes its share off the health a hit takes that gets this
+  // far, the chip of a block and a plain hit alike; a block's stamina cost
+  // stays that of the hit as it came (`raw`)
+  const raw = dmg;
   if (p.mend) dmg *= 1 - HEALER.mendCut;
   const sx = e ? e.x : atk.px,
     sz = e ? e.z : atk.pz,
@@ -3129,7 +3138,7 @@ function hurtPlayer(dmg, e, atk) {
     // god mode (a local build's test switch) blocks for nothing
     const take = DEV && DEV.god ? 0 : 1,
       chip = dmg * c.chip * take;
-    p.stam -= dmg * c.blockMul * take;
+    p.stam -= raw * c.blockMul * take;
     p.stamDelay = 0.9;
     // the run counts the health lost, not the chip past it
     scoreHurt(Math.max(0, Math.min(chip, p.hp)), true);

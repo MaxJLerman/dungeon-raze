@@ -160,9 +160,13 @@ export default [
     "brute",
     30,
     `G.enemies = []; p.hp = 50; DF.mendLand(p, false); DF.keys[DF.BIND.guard] = true; DF.taps[DF.BIND.guard] = true; DF.sim(0.4);
-  const hb = p.hp, r = DF.hurtPlayer(40, null, { dmg: 40, px: p.x + Math.sin(p.yaw) * 2, pz: p.z + Math.cos(p.yaw) * 2 }); DF.keys[DF.BIND.guard] = false;
+  const hb = p.hp, atk = { dmg: 40, px: p.x + Math.sin(p.yaw) * 2, pz: p.z + Math.cos(p.yaw) * 2 };
+  p.stam = p.maxStam; const sb = p.stam, r = DF.hurtPlayer(40, null, atk); const spent = sb - p.stam; DF.keys[DF.BIND.guard] = false;
   const lost = hb - p.hp, chip = 40 * (1 - DF.HEALER.mendCut) * p.cls.chip;
-  return { pass: r === "block" && Math.abs(lost - chip) < 1, r, lost, chip };`,
+  // the cut is on health only: the block costs the stamina it costs without Mend
+  p.mend = null; p.iframe = 0; p.state = "guard"; p.guardT = 1; p.hp = 50; p.stam = p.maxStam; p.stamDelay = 0;
+  const s1 = p.stam; DF.hurtPlayer(40, null, atk); const plain = s1 - p.stam, want = 40 * p.cls.blockMul;
+  return { pass: r === "block" && Math.abs(lost - chip) < 1 && spent > 0 && Math.abs(spent - plain) < 0.01 && Math.abs(plain - want) < 0.01, r, lost, chip, spent, plain, want };`,
   ),
   one(
     "a hit in the read breaks it and spends no charge",
@@ -292,22 +296,27 @@ export default [
     "husk",
     2,
     `${WARD} const x0 = e.x, z0 = e.z, b0 = G.run.broke; e.kx = e.kz = 0;
-  wind(e, "swipe"); let st = null; DF.sim(1, (i) => { if (i === 1) st = e.state; });
+  e.cd = 0; wind(e, "swipe"); let st = null; DF.sim(1, (i) => { if (i === 1) st = e.state; });
   const ok = p.hp === p.maxHp && st === "hit" && G.run.broke === b0 && G.ward.first > 0;
+  // and the cancel charges the attack: no swing of its lands inside the first-strike cooldown
+  // (a plain strike would flinch a husk, so the guardian's are held off: only the cancel protects)
+  DF.sim(DF.HEALER.firstCD - 1, () => { G.ward.first = 99; G.ward.cd = 99; }); const held = p.hp === p.maxHp;
   // without the guardian the same swing lands
   G.ward = null; e.x = x0; e.z = z0; e.kx = e.kz = 0; wind(e, "swipe"); DF.sim(1);
-  return { pass: ok && p.hp < p.maxHp, ok, st, hp: p.hp };`,
+  return { pass: ok && held && p.hp < p.maxHp, ok, held, st, hp: p.hp };`,
   ),
   one(
     "first strike cancels a brute's (poise 1)",
     "brute",
     2.4,
     `${WARD} const b0 = G.run.broke;
-  wind(e, "sw1"); let st = null; DF.sim(1, (i) => { if (i === 1) st = e.state; });
+  e.cd = 0; wind(e, "sw1"); let st = null; DF.sim(1, (i) => { if (i === 1) st = e.state; });
   const ok = p.hp === p.maxHp && st === "hit" && G.run.broke === b0;
+  // and the brute does not swing again inside the first-strike cooldown
+  DF.sim(DF.HEALER.firstCD - 1, () => { G.ward.first = 99; G.ward.cd = 99; }); const held = p.hp === p.maxHp;
   // without the guardian the same swing lands (a plain strike does not flinch a brute)
   G.ward = null; e.state = "idle"; DF.sim(0.5); e.cd = 99; wind(e, "sw1"); DF.sim(1);
-  return { pass: ok && p.hp < p.maxHp, ok, st, hp: p.hp };`,
+  return { pass: ok && held && p.hp < p.maxHp, ok, held, st, hp: p.hp };`,
   ),
   one(
     "a second attacker inside the cooldown lands",
@@ -674,8 +683,10 @@ export default [
     eval: `(() => { DF.setClass("healer"); DF.newRun(99); const { G } = DF; G.state = "play"; G.manual = true; DF.show("play"); const p = G.player; G.enemies = [];
   const m = document.getElementById("veilM"); DF.HUD.update(0.016); const a = !!m && !m.classList.contains("on");
   DF.sim(5, () => !p.veil); DF.HUD.update(0.016); const b = m.classList.contains("on") && m.textContent === "HIDDEN";
+  // in the boss's cave the mark stays off even while the healer is veiled
+  G.inBoss = true; DF.HUD.update(0.016); const d = p.veil && !m.classList.contains("on"); G.inBoss = false;
   DF.unveil(p); DF.HUD.update(0.016); const c = !m.classList.contains("on");
-  return { pass: a && b && c, a, b, c }; })()`,
+  return { pass: a && b && c && d, a, b, c, d }; })()`,
   },
   // the bot fight: a smoke check of the whole class, not tuning. The healer fights the nearest pack of cave 99
   // by a loop of keys: the guardian out, the lock on, a walk in and the mace chain, a Mend under half health.

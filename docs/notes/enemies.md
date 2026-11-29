@@ -190,7 +190,10 @@
   **`o.cancel`** (only a first strike passes it, and only on a non-boss):
   `hitReact` puts an enemy in `"wind"` or `"hold"` into `"hit"` whatever
   `hitFlinches` says, so a poise 1 wind-up is cancelled too; a hold ends
-  through `heldUpdate`'s check that the holder left `"hold"`. A boss
+  through `heldUpdate`'s check that the holder left `"hold"`. The cancel
+  also drops `e.plan` and sets `e.cd` to at least `HEALER.cancelCD` (2.5 s),
+  so the attacker does not plan and wind up again inside the guardian's
+  first-strike cooldown. A boss
   (`e.def.boss`) is never cancelled: its wind-up goes on. `hitFlinches`
   itself is unchanged, so every other hit and a co-op guess are as before.
   A hook that blocks the hit (`blocked`, the drowned's cover) stops the
