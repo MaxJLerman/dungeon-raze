@@ -45,6 +45,19 @@ if (process.env.DEVICE) {
 } else {
   p = await b.newPage({ viewport: { width: 1280, height: 720 } });
   await p.exposeFunction("__mouse", (x, y) => p.mouse.move(x, y));
+  // a real click there, and a real press of a key (Playwright's name for it)
+  await p.exposeFunction("__click", (x, y) => p.mouse.click(x, y));
+  await p.exposeFunction("__key", (k) => p.keyboard.press(k));
+  // the left button pressed there and held, and let go there: a click whose
+  // press and release are apart in time
+  await p.exposeFunction("__mouseDown", async (x, y) => {
+    await p.mouse.move(x, y);
+    await p.mouse.down();
+  });
+  await p.exposeFunction("__mouseUp", async (x, y) => {
+    await p.mouse.move(x, y);
+    await p.mouse.up();
+  });
 }
 const errs = [];
 p.on("console", (m) => {

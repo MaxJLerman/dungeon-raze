@@ -460,6 +460,18 @@
         font-weight: 400;
         color: rgba(232, 226, 212, 0.5);
       }
+      /* a shelf's letter in the library, on the dark board over its set */
+      #plabels .pl.letter {
+        font-family: var(--display);
+        font-size: 26px;
+        letter-spacing: 0;
+        text-shadow:
+          0 0 12px rgba(88, 224, 255, 0.55),
+          0 1px 2px rgba(0, 0, 0, 0.9);
+      }
+      #plabels .pl.letter.sealed {
+        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+      }
       #ebars .eb {
         position: absolute;
         left: 0;
@@ -678,6 +690,8 @@
       body.touch #prompt {
         transform: none;
         box-sizing: border-box;
+        padding: 0 8px;
+        white-space: nowrap;
         text-align: center;
         line-height: 44px;
         border-radius: 6px;
@@ -1454,6 +1468,33 @@
       #scr-ledger.none .lg-body,
       #scr-ledger.none #lgChips {
         display: none;
+      }
+      /* an empty ledger: the line with Back beneath it, in the middle of the
+         screen, and no columns (it outranks the narrow screen's grid too) */
+      #scr-ledger.none.show {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+      }
+      #scr-ledger.none .lg-left,
+      #scr-ledger.none #lgRun,
+      #scr-ledger.none #lgList {
+        flex: none;
+        align-items: center;
+      }
+      #scr-ledger.none #lgList {
+        margin: 0;
+        padding: 0;
+        overflow: visible;
+      }
+      #scr-ledger.none .lg-none {
+        margin: 0;
+        text-align: center;
+      }
+      #scr-ledger.none .lg-foot {
+        margin-top: 0;
+        padding-top: 16px;
       }
       .lg-head {
         display: flex;

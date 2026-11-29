@@ -164,7 +164,16 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   false; then each is sent `world`. `S.n` is the players the world was
   built for: 2 for a dungeon for two (below), else 1. The co-op hall has E open and every other
   gate sealed whatever the save says (`genHub(true)`), so the host, which
-  has no save, and both pages build one mesh. `NET` is set once in `start`,
+  has no save, and both pages build one mesh. **Each page shows its own
+  books** on the library's shelves (`zones.md`, **The books**): they come
+  from that page's store and are only in what `enterHub` uploads, never
+  in `G.world.pos`, which is what `coopWorldSum` reads, so two pages with
+  different records (and the host, with none) agree on the hall's sum. A
+  page's trip back from a cleared dungeon (`coopBuild`'s `enterHub(from,
+  true)`) and the room ending (`coopEnd`'s `enterHub()`) record the run in
+  `resetRun` before the upload, so its book is there on arrival (t35).
+  On the host `runsAll()` is `[]`, so it uploads the hall alone, to its
+  stand-in `R.setWorld`. `NET` is set once in `start`,
   before the first build. **Only pid 1 travels** (`travel`): to a grade in
   `COOP.GRADES` (`["E"]`) with a finite seed from the hall, or to `"hub"`
   from a cave (back in front of that grade's gate). Anything else is
@@ -643,7 +652,8 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   bad join does: the room screen stays up, shows that line and is ready to
   try again. After a build a player on the death screen, the leaving
   question or the ledger is shown the play screen (the build's `resetRun`
-  has put an `"abandon"` or `"ledger"` state back to `"play"`), so a trip
+  has put an `"abandon"` or `"ledger"` state back to `"play"`; t35 checks
+  the ledger's at the swap, before any frame), so a trip
   the host starts while a friend's question is up closes it; a dead, paused or menu player is taken along all the same,
   alive (the world made a new player). A `world` with `won` a number says
   "OUT ALIVE" (big, 4 s) and "Time m:ss" (the host's clock, as the win

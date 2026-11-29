@@ -55,6 +55,154 @@ function hubPlaques() {
     ["riftwalker", "riftwalker", -3],
   ].map(([id, cls, z]) => ({ id, cls, x: 14.85, z, yaw: -PI / 2 }));
 }
+// The library behind the arrival point: a door in the middle of the hall's
+// south wall, a corridor as wide as the door and a room at its end. Walls
+// stand on whole metres, since the field is sampled once a metre.
+const LIB = {
+  door: 2, // half the width of both doors and the corridor
+  hall: -17, // the hall's south wall, where the corridor starts
+  room: -27, // where the corridor meets the room
+  back: -39, // the room's back wall
+  side: 8, // half the room's width
+  doorTop: 4, // the top of both doors, and the corridor's ceiling
+  ceil: 4.6, // the room's ceiling
+  // A set of shelves: deep from the wall to its face and high to the top of
+  // its uprights. An upright `post` thick stands at each end and one in the
+  // middle, so a set has two bays. `boards` are the heights of the boards'
+  // top faces, lowest first, each `board` thick; the back is `back` thick.
+  // Books stand between the uprights on these boards.
+  shelf: { deep: 1, high: 3.4, post: 0.1, back: 0.05, board: 0.05, boards: [0.12, 0.95, 1.75, 2.55, 3.32] },
+  // A book (hubBooks): w wide and h tall, each the least plus up to wVar and
+  // hVar more, deep and set back from the set's face, its binding colour
+  // (bookBinding: the class's colour with each channel's share of the
+  // strongest raised to sat, and the strongest at bind) darkened by up to
+  // dark. order lists the boards books fill, as indices
+  // into shelf.boards: eye level (1.75) first, then 2.55, 0.95 and 0.12.
+  // end is the room left at each end of a bay, gap the least between two
+  // books, gapVar up to that more, and one in wideP gets wide more.
+  book: { w: 0.17, wVar: 0.1, h: 0.44, hVar: 0.2, deep: 0.48, back: 0.22, bind: 0.55, sat: 2, dark: 0.2, order: [2, 3, 1, 0], end: 0.03, gap: 0.012, gapVar: 0.02, wideP: 0.1, wide: 0.08 },
+  // each set's letter: its height, and how far out from the set's face. The
+  // dark board it is drawn over stands 0.02 behind the face, so -0.01 puts
+  // the letter's point on that board, where it reads centred on it from
+  // anywhere in the room
+  letterY: 3.85,
+  letterOut: -0.01,
+  lectern: { x: 0, z: -33, r: 0.5 },
+  // the table and its bench together, [x0, z0, x1, z1] on whole metres: the
+  // table on the side toward the wall, the bench toward the room. It stands
+  // 2 m clear of S's shelves: a gap of 1 m would show open and, the field
+  // being sampled once a metre, stop the player in it
+  table: [3, -31, 5, -29],
+};
+// The six sets of shelves, one per gate, in GRADE_IDS order: { grade, x0, x1,
+// z0, z1, fx, fz }, the footprint (x0 < x1, z0 < z1) and the unit direction
+// the face looks. Walking in (facing -Z, left at -X): E then D on the left
+// wall from the door, C and B on the back wall, A then S on the right wall
+// toward the door.
+function hubShelves() {
+  const { side: X, room: Z, back: B } = LIB,
+    d = LIB.shelf.deep,
+    a = Z - 1,
+    m = a - 5,
+    b = m - 5;
+  return [
+    ["E", -X, -X + d, m, a, 1, 0],
+    ["D", -X, -X + d, b, m, 1, 0],
+    ["C", -X + d, 0, B, B + d, 0, 1],
+    ["B", 0, X - d, B, B + d, 0, 1],
+    ["A", X - d, X, b, m, -1, 0],
+    ["S", X - d, X, m, a, -1, 0],
+  ].map(([grade, x0, x1, z0, z1, fx, fz]) => ({ grade, x0, x1, z0, z1, fx, fz }));
+}
+// A book's binding: its class's colour col deepened, its hue kept. The
+// class colours are bright and pale (CYAN is 0.3, 0.9, 1), which on a book
+// read as pastels; the owner's mockup has deep, saturated bindings. Each
+// channel's share of the strongest is raised to LIB.book.sat, which pulls
+// the weaker channels down and so saturates, and the strongest is set to
+// LIB.book.bind. Pure; hubBooks darkens the result by the record's hash.
+function bookBinding(col) {
+  const K = LIB.book,
+    mx = Math.max(col[0], col[1], col[2], 1e-6);
+  return [0, 1, 2].map((i) => K.bind * Math.pow(Math.max(col[i], 0) / mx, K.sat));
+}
+// The books: one for every record in runs, oldest first as runsAll gives
+// them, whose gate has a set of shelves and whose class is in CLASSES (any
+// other record has none), on its gate's set, in its class's binding colour
+// (bookBinding). A book's size, the darkening of its binding and the gap
+// after it come from a hash of the record's at, and it goes where the
+// books before it on its set left room (place), so a record's book is the
+// same on every visit and a newer record moves none. A set that is full
+// takes no more. Pure: it writes nothing, on the records or anywhere else.
+// Returns { pos, col, n }, packed by meshSink as the hall's mesh is. The
+// books are not part of genHub's mesh, which must be the same on the co-op
+// host and both pages: enterHub draws them with it (zones.md).
+function hubBooks(runs) {
+  const { post, boards, deep } = LIB.shelf,
+    K = LIB.book,
+    sets = new Map(hubShelves().map((s) => [s.grade, { s, fill: { k: 0, t: K.end } }])),
+    { P, C, tri } = meshSink(),
+    // a hash in [0, 1) of a record's at, a different one for each k
+    hv = (at, k) => hash2((at % 1e6) * 7 + k * 7919, Math.floor(at / 1e6) + k * 104729);
+  // Where the next book on a set goes, wd wide: fill.k counts the places on
+  // the set used up (each board in K.order, each in two bays, the reader's
+  // left bay first) and fill.t is how far from the bay's left end, as the
+  // reader facing the set sees it, the next book may start. len is the
+  // set's length and r is +1 where the reader's right runs toward the set's
+  // far end (+u) and -1 where it runs back. Returns the board's height and
+  // the book's span along the set from its x0 or z0 end, or null once the
+  // set is full. A book that does not fit moves on to the next place.
+  const place = (fill, len, r, wd) => {
+    for (; fill.k < K.order.length * 2; fill.k++, fill.t = K.end) {
+      const y = boards[K.order[fill.k >> 1]],
+        // the bay at the set's far end (+u), or the one at its x0 or z0 end
+        far = r > 0 ? fill.k & 1 : 1 - (fill.k & 1),
+        a = far ? (len + post) / 2 : post,
+        b = far ? len - post : (len - post) / 2;
+      if (fill.t + wd > b - a - K.end) continue;
+      const t = fill.t;
+      return { y, u0: r > 0 ? a + t : b - t - wd, u1: r > 0 ? a + t + wd : b - t };
+    }
+    return null;
+  };
+  let n = 0;
+  for (const rec of runs) {
+    const set = rec && sets.get(rec.gate);
+    if (!set || !Object.prototype.hasOwnProperty.call(CLASSES, rec.cls)) continue;
+    const { s, fill } = set,
+      side = !!s.fx,
+      len = side ? s.z1 - s.z0 : s.x1 - s.x0,
+      wall = side ? (s.fx > 0 ? s.x0 : s.x1) : s.fz > 0 ? s.z0 : s.z1,
+      // the reader faces (-fx, -fz), so their right is (fz, -fx); u runs +z
+      // along a side set and +x along a back one
+      r = side ? -s.fx : s.fz,
+      wd = K.w + K.wVar * hv(rec.at, 0),
+      q = place(fill, len, r, wd);
+    if (!q) continue;
+    fill.t += wd + K.gap + K.gapVar * hv(rec.at, 3) + (hv(rec.at, 4) < K.wideP ? K.wide : 0);
+    const h = K.h + K.hVar * hv(rec.at, 1),
+      m = 1 - K.dark * hv(rec.at, 2),
+      col = bookBinding(CLASSES[rec.cls].col),
+      c = (k) => [col[0] * m * k, col[1] * m * k, col[2] * m * k],
+      // a point u along the set, w out from the wall, at height y
+      pt = (u, w, y) => (side ? [wall + s.fx * w, y, s.z0 + u] : [s.x0 + u, y, wall + s.fz * w]),
+      quad = (a, b, cc, d, k) => {
+        tri(a, b, cc, c(k));
+        tri(a, cc, d, c(k));
+      },
+      { u0, u1, y } = q,
+      y1 = y + h,
+      wf = deep - K.back,
+      wb = wf - K.deep;
+    // the spine, the two sides and the top; nothing sees the back or the
+    // underside
+    quad(pt(u0, wf, y), pt(u1, wf, y), pt(u1, wf, y1), pt(u0, wf, y1), 1);
+    quad(pt(u0, wb, y), pt(u0, wf, y), pt(u0, wf, y1), pt(u0, wb, y1), 0.7);
+    quad(pt(u1, wb, y), pt(u1, wf, y), pt(u1, wf, y1), pt(u1, wb, y1), 0.7);
+    quad(pt(u0, wb, y1), pt(u1, wb, y1), pt(u1, wf, y1), pt(u0, wf, y1), 0.82);
+    n++;
+  }
+  return { pos: new Float32Array(P), col: new Uint8Array(C), n };
+}
 // The point d metres in front of a plaque.
 function plaqueFront(q, d) {
   return portalFront(q, d);
@@ -73,17 +221,28 @@ function genHub(coop = false) {
   const HX = 15,
     HZ = 17,
     TOP = 7;
+  // the grid holds the hall and, south of it, the library
   const minX = -18,
-    minZ = -20,
+    minZ = -42,
     W = 36,
-    H = 40,
+    H = 62,
     W1 = W + 1;
+  const { door: DW, hall: ZH, room: ZR, back: ZB, side: XR } = LIB;
+  // a brazier's lr is the reach of its light: the hall's fill it, the
+  // library's stay in their own space
   const pillars = [],
     braziers = [];
   for (const x of [-12, 12]) {
     for (const z of [-9, -1, 7]) pillars.push({ x, z, r: 1 });
-    for (const z of [-5, 3]) braziers.push({ x, z, r: 0.8 });
+    for (const z of [-5, 3]) braziers.push({ x, z, r: 0.8, lr: 17 });
   }
+  braziers.push({ x: 1.4, z: -22, r: 0.8, lr: 8 });
+  // the room's two stand 3 m in front of the back shelves: the field is
+  // sampled once a metre, and a brazier 2 m from them would close the way
+  // along them though the drawn gap is open
+  for (const x of [3, -3]) braziers.push({ x, z: -35, r: 0.8, lr: 10 });
+  const shelves = hubShelves(),
+    lectern = { x: LIB.lectern.x, z: LIB.lectern.z, yaw: 0 };
   const portals = layout.map((q) => ({ ...q }));
   // a portal's own axes: (fx, fz) points out of it into the hall, (ax, az)
   // runs along the wall. local() gives a world point from u along the wall,
@@ -105,12 +264,51 @@ function genHub(coop = false) {
     dummySpot = { x: -5, z: -1, yaw: PI };
 
   // ---- walkable field: distance to the nearest wall, pillar or brazier ----
-  const F = new Float32Array(W1 * (H + 1));
+  // a box's signed distance from how far a point is outside it on each axis
+  const sdBox = (du, dw) =>
+    Math.hypot(Math.max(du, 0), Math.max(dw, 0)) + Math.min(Math.max(du, dw), 0);
+  // a box [x0, z0, x1, z1]'s signed distance at (x, z), negative inside
+  const outOf = (b, x, z) =>
+    sdBox(
+      Math.abs(x - (b[0] + b[2]) / 2) - (b[2] - b[0]) / 2,
+      Math.abs(z - (b[1] + b[3]) / 2) - (b[3] - b[1]) / 2,
+    );
+  // the posts of the door's surround on the hall's side, [x0, z0, x1, z1]
+  const doorPosts = [
+    [-DW - 0.35, -HZ, -DW, -HZ + 0.2],
+    [DW, -HZ, DW + 0.35, -HZ + 0.2],
+  ];
+  // what stands on the floor: the door's posts, the six sets of shelves, and
+  // the table with its bench. A set is solid from its face back a metre into
+  // the wall, as a frame is, so the field is below 0 through its depth and
+  // not only on its face.
+  const furniture = doorPosts
+    .concat(
+      shelves.map((s) => [
+        s.x0 - (s.fx > 0 ? 1 : 0),
+        s.z0 - (s.fz > 0 ? 1 : 0),
+        s.x1 + (s.fx < 0 ? 1 : 0),
+        s.z1,
+      ]),
+    )
+    .concat([LIB.table]);
+  // F is the walkable field. Fs holds only the walls, the frames and the
+  // pillars, for sight at a label's height (3.85 m and up): nothing else
+  // stands that high away from a wall (braziers, the lectern, the table),
+  // and the shelves and the door's posts stand against one.
+  const F = new Float32Array(W1 * (H + 1)),
+    Fs = new Float32Array(W1 * (H + 1));
   for (let j = 0; j <= H; j++)
     for (let i = 0; i <= W; i++) {
       const x = i + minX,
         z = j + minZ;
-      let f = Math.min(HX - Math.abs(x), HZ - Math.abs(z));
+      // inside the hall, the corridor or the room. The corridor's box runs a
+      // metre into each, so it joins them through both doors.
+      let f = Math.max(
+        Math.min(HX - Math.abs(x), HZ - Math.abs(z)),
+        Math.min(DW - Math.abs(x), (ZH - ZR) / 2 + 1 - Math.abs(z - (ZH + ZR) / 2)),
+        Math.min(XR - Math.abs(x), (ZR - ZB) / 2 - Math.abs(z - (ZR + ZB) / 2)),
+      );
       // each frame is a solid block from its front face back into the wall,
       // so nothing can walk into the posts or the sealed brickwork
       for (const q of portals) {
@@ -119,18 +317,19 @@ function genHub(coop = false) {
           w = -((x - q.x) * o.fx + (z - q.z) * o.fz),
           du = Math.abs(u) - 1.95,
           dw = Math.abs(w - (PORTAL_WALL - FRAME_DEPTH + 1)) - 1;
-        f = Math.min(
-          f,
-          Math.hypot(Math.max(du, 0), Math.max(dw, 0)) +
-            Math.min(Math.max(du, dw), 0),
-        );
+        f = Math.min(f, sdBox(du, dw));
       }
       for (const o of pillars)
         f = Math.min(f, Math.hypot(x - o.x, z - o.z) - o.r);
+      Fs[j * W1 + i] = Math.max(-3, f);
       for (const o of braziers)
         f = Math.min(f, Math.hypot(x - o.x, z - o.z) - o.r);
+      for (const b of furniture) f = Math.min(f, outOf(b, x, z));
+      f = Math.min(f, Math.hypot(x - lectern.x, z - lectern.z) - LIB.lectern.r);
       F[j * W1 + i] = Math.max(-3, f);
     }
+  // line of sight at a label's height, over the low things (Fs above)
+  const losHigh = fieldFns(Fs, minX, minZ, W, H).los;
   const {
     fieldAt,
     resolve,
@@ -142,7 +341,8 @@ function genHub(coop = false) {
     waterAt,
     bodyAt,
   } = fieldFns(F, minX, minZ, W, H);
-  const ceilAt = () => TOP;
+  // the hall's, the corridor's from the hall's wall, the room's from its own
+  const ceilAt = (x, z) => (z > ZH ? TOP : z > ZR ? LIB.doorTop : LIB.ceil);
 
   // ---- mesh ----
   const { P, C, tri } = meshSink();
@@ -151,9 +351,12 @@ function genHub(coop = false) {
     tri(a, b, c, col, glow);
     tri(a, c, d, col, glow);
   };
-  // axis-aligned block; the underside is left out
-  function box(x0, y0, z0, x1, y1, z1, col) {
+  // axis-aligned block; the underside is left out unless under is set, for a
+  // block that can be seen from below
+  function box(x0, y0, z0, x1, y1, z1, col, under = false) {
     quad([x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1], col);
+    if (under)
+      quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], sh(col, 0.55));
     quad([x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], sh(col, 0.82));
     quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], sh(col, 0.82));
     quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], sh(col, 0.7));
@@ -217,14 +420,36 @@ function genHub(coop = false) {
         cc,
       );
     }
-  // walls: a dark plinth, a tall course, a trim band and an upper course
+  // the library's floor slabs (y 0) or ceiling panels over [x0, z0, x1, z1],
+  // shaded as the hall's, in two-metre squares (narrower at an uneven edge)
+  function slabs(x0, z0, x1, z1, y) {
+    for (let z = z0; z < z1; z += 2)
+      for (let x = x0; x < x1; x += 2) {
+        const xe = Math.min(x + 2, x1),
+          ze = Math.min(z + 2, z1),
+          c = y
+            ? sh(STONE, 0.3 + 0.12 * hash2(x + 41, z + 17))
+            : sh(STONE, 0.5 + 0.22 * hash2(x * 3 + 5, z * 3 + 11));
+        quad([x, y, z], [xe, y, z], [xe, y, ze], [x, y, ze], c);
+      }
+  }
+  // The corridor's floor starts where the hall's slabs end (z = -18). Its
+  // ceiling starts at the hall's wall, so the doorway has its ceiling right
+  // over it and no slot up to the hall's.
+  slabs(-DW, ZR, DW, -HZ - 1, 0);
+  slabs(-DW, ZR, DW, ZH, LIB.doorTop);
+  slabs(-XR, ZB, XR, ZR, 0);
+  slabs(-XR, ZB, XR, ZR, LIB.ceil);
+  // walls: a dark plinth, a tall course, a trim band and an upper course.
+  // A run is cut to the band from bot to top: the library's walls stop at
+  // their own ceilings, and the wall over a door starts at its top.
   const ROWS = [
     [0, 0.6, 0.5],
     [0.6, 4.3, 0.8],
     [4.3, 4.7, 0.55],
     [4.7, TOP, 0.68],
   ];
-  function wallRun(ax, az, bx, bz) {
+  function wallRun(ax, az, bx, bz, top = TOP, bot = 0) {
     const len = Math.hypot(bx - ax, bz - az),
       n = Math.round(len / 2);
     for (let i = 0; i < n; i++) {
@@ -232,7 +457,10 @@ function genHub(coop = false) {
         z0 = lerp(az, bz, i / n),
         x1 = lerp(ax, bx, (i + 1) / n),
         z1 = lerp(az, bz, (i + 1) / n);
-      ROWS.forEach(([y0, y1, m], r) => {
+      ROWS.forEach(([b0, b1, m], r) => {
+        const y0 = Math.max(b0, bot),
+          y1 = Math.min(b1, top);
+        if (y1 <= y0) return;
         const h = hash2(Math.round(x0 * 7 + z0 * 13) + r * 31, r * 17 + i);
         quad(
           [x0, y0, z0],
@@ -245,9 +473,29 @@ function genHub(coop = false) {
     }
   }
   wallRun(-HX, HZ, HX, HZ);
-  wallRun(-HX, -HZ, HX, -HZ);
+  // the south wall, either side of the library's door and over it
+  wallRun(-HX, -HZ, -DW, -HZ);
+  wallRun(DW, -HZ, HX, -HZ);
+  wallRun(-DW, -HZ, DW, -HZ, TOP, LIB.doorTop);
   wallRun(-HX, -HZ, -HX, HZ);
   wallRun(HX, -HZ, HX, HZ);
+  // the corridor, then the room: its front wall either side of the door and
+  // over it, its sides and its back
+  wallRun(-DW, ZH, -DW, ZR, LIB.doorTop);
+  wallRun(DW, ZH, DW, ZR, LIB.doorTop);
+  wallRun(-XR, ZR, -DW, ZR, LIB.ceil);
+  wallRun(DW, ZR, XR, ZR, LIB.ceil);
+  wallRun(-DW, ZR, DW, ZR, LIB.ceil, LIB.doorTop);
+  wallRun(-XR, ZR, -XR, ZB, LIB.ceil);
+  wallRun(XR, ZR, XR, ZB, LIB.ceil);
+  wallRun(-XR, ZB, XR, ZB, LIB.ceil);
+  // the door's surround on the hall's side: two posts and a lintel, standing
+  // a little out from the wall, with the lintel's underside drawn
+  {
+    const t = LIB.doorTop + 0.35;
+    for (const b of doorPosts) box(b[0], 0, b[1], b[2], t, b[3], STONE_TRIM);
+    box(-DW, LIB.doorTop, -HZ, DW, t, -HZ + 0.2, sh(STONE_TRIM, 1.15), true);
+  }
 
   for (const o of pillars) {
     box(o.x - 0.95, 0, o.z - 0.95, o.x + 0.95, 0.5, o.z + 0.95, STONE_TRIM);
@@ -353,11 +601,121 @@ function genHub(coop = false) {
   // the training dummy's floor mark
   floorRing(dummySpot.x, dummySpot.z, 1.35, 1.6, 16, STONE_TRIM);
 
+  // ---- the library's furniture ----
+  const wood = hexc(0x6e4a2c),
+    woodDark = hexc(0x3a2617);
+  // Shelves of timber. A set's own axes: u along it from its x0 or z0 end,
+  // w out from the wall to its face, y up. sbox draws a block between two u,
+  // two w and two y.
+  for (const s of shelves) {
+    const { deep, high, post, back, board, boards } = LIB.shelf,
+      side = !!s.fx,
+      len = side ? s.z1 - s.z0 : s.x1 - s.x0,
+      wall = side ? (s.fx > 0 ? s.x0 : s.x1) : s.fz > 0 ? s.z0 : s.z1,
+      sbox = (u0, u1, w0, w1, y0, y1, col, under) => {
+        const a = wall + (side ? s.fx : s.fz) * w0,
+          b = wall + (side ? s.fx : s.fz) * w1,
+          o = side ? s.z0 : s.x0;
+        if (side)
+          box(Math.min(a, b), y0, o + u0, Math.max(a, b), y1, o + u1, col, under);
+        else box(o + u0, y0, Math.min(a, b), o + u1, y1, Math.max(a, b), col, under);
+      };
+    // the back, under the top board so the two never share a face
+    sbox(0, len, 0, back, 0, boards[boards.length - 1] - board, woodDark);
+    // an upright at each end and one in the middle: two bays
+    const ups = [0, (len - post) / 2, len - post];
+    for (const u of ups) sbox(u, u + post, 0, deep, 0, high, wood);
+    // the boards, one run per bay, reaching a little into the uprights so no
+    // end shows a seam
+    for (let k = 0; k < 2; k++) {
+      const u0 = ups[k] + post - 0.01,
+        u1 = ups[k + 1] + 0.01;
+      boards.forEach((y, i) =>
+        sbox(u0, u1, back, deep - 0.02, y - board, y, sh(wood, 0.85 + 0.1 * (i % 2)), true),
+      );
+    }
+    // the dark board the letter is drawn over, in a timber frame standing
+    // on the top at the front
+    const c = len / 2,
+      ly = LIB.letterY;
+    sbox(c - 0.62, c + 0.62, deep - 0.12, deep - 0.04, high, ly + 0.43, wood);
+    sbox(c - 0.52, c + 0.52, deep - 0.04, deep - 0.02, ly - 0.33, ly + 0.33, STONE_DARK);
+  }
+  // the lectern: a stone foot, a timber post and a top sloped toward the
+  // door, with the ledger's two pages open on it and glowing
+  {
+    const { x, z } = lectern,
+      yB = 1.3, // the top's back edge (toward -Z)
+      yF = 1.06, // its front edge
+      zB = z - 0.3,
+      zF = z + 0.3,
+      hw = 0.42,
+      at = (zz) => lerp(yB, yF, (zz - zB) / (zF - zB));
+    box(x - 0.34, 0, z - 0.34, x + 0.34, 0.12, z + 0.34, STONE_TRIM);
+    prism(x, z, 0.2, 0.15, 0.12, 1.0, 6, wood);
+    // the top: a slab 6 cm thick along the slope, its sides and edges
+    const t = 0.06,
+      top = [[x - hw, yB, zB], [x + hw, yB, zB], [x + hw, yF, zF], [x - hw, yF, zF]],
+      bot = top.map(([a, b, c]) => [a, b - t, c]);
+    quad(top[0], top[1], top[2], top[3], wood);
+    quad(bot[0], bot[1], bot[2], bot[3], sh(wood, 0.55));
+    quad(bot[0], bot[1], top[1], top[0], sh(wood, 0.8));
+    quad(bot[3], bot[2], top[2], top[3], sh(wood, 0.8));
+    quad(bot[0], bot[3], top[3], top[0], sh(wood, 0.7));
+    quad(bot[1], bot[2], top[2], top[1], sh(wood, 0.7));
+    // a block from the post up to the top's underside joins the two
+    box(x - 0.2, 1.0, zB + 0.05, x + 0.2, at(z) - t, z, sh(wood, 0.9));
+    // the open ledger: two pages a hair above the top
+    const page = hexc(0xe6d6ae),
+      lift = 0.012,
+      pz0 = zB + 0.06,
+      pz1 = zF - 0.06;
+    for (const [u0, u1] of [[-0.36, -0.02], [0.02, 0.36]])
+      quad(
+        [x + u0, at(pz0) + lift, pz0],
+        [x + u1, at(pz0) + lift, pz0],
+        [x + u1, at(pz1) + lift, pz1],
+        [x + u0, at(pz1) + lift, pz1],
+        page,
+        1,
+      );
+  }
+  // the rug under the lectern: a border and its field, side by side on the
+  // floor so no two share a place
+  {
+    const y = 0.02,
+      [x0, z0, x1, z1] = [-2, -35, 2, -31],
+      e = 0.28,
+      rim = hexc(0x7a5a24),
+      field = hexc(0x5c1c1c),
+      flat = (a, b, c, d, col) => quad([a, y, b], [c, y, b], [c, y, d], [a, y, d], col);
+    flat(x0, z0, x1, z0 + e, rim);
+    flat(x0, z1 - e, x1, z1, rim);
+    flat(x0, z0 + e, x0 + e, z1 - e, rim);
+    flat(x1 - e, z0 + e, x1, z1 - e, rim);
+    flat(x0 + e, z0 + e, x1 - e, z1 - e, field);
+  }
+  // a table and its bench by the right-hand wall, within LIB.table
+  {
+    const [bx0, bz0, bx1, bz1] = LIB.table,
+      tx0 = bx1 - 1,
+      ty = 0.78;
+    box(tx0, ty - 0.06, bz0, bx1, ty, bz1, wood, true);
+    for (const [lx, lz] of [[tx0 + 0.06, bz0 + 0.06], [bx1 - 0.06, bz0 + 0.06], [tx0 + 0.06, bz1 - 0.06], [bx1 - 0.06, bz1 - 0.06]])
+      box(lx - 0.04, 0, lz - 0.04, lx + 0.04, ty - 0.06, lz + 0.04, woodDark);
+    const sx0 = bx0 + 0.05,
+      sx1 = bx0 + 0.4,
+      sy = 0.46;
+    box(sx0, sy - 0.05, bz0 + 0.2, sx1, sy, bz1 - 0.2, wood, true);
+    for (const lz of [bz0 + 0.3, bz1 - 0.3])
+      box(sx0 + 0.03, 0, lz - 0.04, sx1 - 0.03, sy - 0.05, lz + 0.04, woodDark);
+  }
+
   // ---- lights ----
   const lights = [],
     halos = [];
   braziers.forEach((o, i) => {
-    lights.push({ x: o.x, y: 1.8, z: o.z, c: CRY.amber, i: 2.2, r: 17, ph: i * 1.7 });
+    lights.push({ x: o.x, y: 1.8, z: o.z, c: CRY.amber, i: 2.2, r: o.lr, ph: i * 1.7 });
     halos.push({ x: o.x, y: 1.3, z: o.z, c: CRY.amber, s: 1.5 });
   });
   for (const q of portals)
@@ -373,6 +731,24 @@ function genHub(coop = false) {
       });
   // one cool wash so the row of sealed frames can be read from the start
   lights.push({ x: -2, y: 4.6, z: 12.5, c: [0.62, 0.72, 0.95], i: 1.7, r: 22, ph: 2 });
+  // a warm light over the lectern, so the open ledger draws the eye; it has
+  // no halo, which in the hall is a brazier's flame
+  lights.push({ x: lectern.x, y: 2.2, z: lectern.z, c: CRY.amber, i: 1.8, r: 9, ph: 0 });
+
+  // ---- labels: the door's name over it on the hall's side, and each set's
+  // letter over it, out from its face. The HUD draws them as the gates'.
+  const labels = [{ x: 0, y: 4.5, z: -HZ + 0.2, text: "Library", range: 16, grade: null }];
+  for (const s of shelves) {
+    const out = LIB.shelf.deep / 2 + LIB.letterOut;
+    labels.push({
+      x: (s.x0 + s.x1) / 2 + s.fx * out,
+      y: LIB.letterY,
+      z: (s.z0 + s.z1) / 2 + s.fz * out,
+      text: s.grade,
+      range: 14,
+      grade: s.grade,
+    });
+  }
 
   return {
     seed: 0,
@@ -425,5 +801,8 @@ function genHub(coop = false) {
     portals,
     plaques,
     dummySpot,
+    lectern,
+    labels,
+    losHigh,
   };
 }

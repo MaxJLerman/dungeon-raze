@@ -324,7 +324,8 @@
     run, with a controller and touch handled and one column at a time on a
     narrow screen. Every stored string reaches the page as text. **Nothing in
     the game opens it yet**: only tests do, until the library (stage 3)
-    gives it a door.
+    gives it a door (since then the library's lectern does; see the library
+    branch below).
   - Leaving a run whose boss is alive asks "Abandon the run?" first (state
     `"abandon"`, `#scr-abandon`), with Abandon and Keep fighting. It is asked
     by Return to base and Exit to main menu on the pause and death screens,
@@ -366,6 +367,93 @@
     t31, all passing on the first run. Not run over the finished branch: t1
     to t4, t7, t9 to t17, t19 to t25, t29, t32, t30-nogl, coop-warden,
     coop-caves, coop-relay, t8 as a phone and the `touch-all` runs.
+- Branch `feat/library` is stage 3 of the same spec and the last: a library
+  off the hall that gives the ledger its way in. The plan is
+  `docs/superpowers/plans/2026-11-28-library.md`; the detail is in
+  `zones.md` (the library, its books, the lectern, the labels, known
+  problems) and `rendering.md` (the lights), with `touch.md` and
+  `controller.md` for the prompt. Built in four tasks:
+  - The room: a door in the hall's south wall behind the arrival point, a
+    10 m corridor (about two seconds at the slowest walk, the Tanker's), and
+    a room of 16 by 12 m with six sets of shelves lettered E D C B A S, a
+    lectern, a rug, a table with a bench and three more braziers. The label
+    `Library` shows over the door and a letter over each set (grey when its
+    gate is sealed). The hall's ceiling now varies: 7 m in the hall, 4 m in
+    the corridor and 4.6 m in the room, and the camera keeps under every
+    ceiling. The hall's grid grew (`minZ` -42, `H` 62), so the solo and the
+    co-op hall are the same mesh and the library is part of both. `hub`'s
+    lights are now ranked by how far their reach falls short of the point
+    ahead of the player, not by distance.
+  - The books: a book on a gate's shelves for every recorded run of that
+    gate, eye level first, left to right as the reader reads, in a deep
+    binding of the class's hue (`bookBinding`). They are rebuilt on every
+    entry to the hall (the run just cleared has its book on arrival) and are
+    not part of the hall's mesh: only the upload carries them, so `genHub`'s
+    arrays and the co-op checksum do not see them.
+  - The lectern: within 2.6 m and facing it, the prompt `Read the ledger`,
+    and Interact (a pad's button, `TAP` under touch) opens the ledger. A
+    plaque in reach takes the press first. The ledger gained a guard against
+    a press on its way in and an empty state centred on the screen with Back
+    beneath it. Solo the game stands still under it; in co-op the world runs
+    on and the party's trip closes it.
+  - Covered by the new `t35` (the room, the field, the corridor walk, the
+    labels, the camera under the lintels, the lights, the books, the
+    lectern and the ledger for two), by new views in `t9` (`hub_library_door`,
+    `hub_corridor`, `hub_library`, `hub_lectern`), and by `t34` for the
+    ledger's guard and empty state.
+  - Over the finished branch, one script after another, after one
+    `node build.mjs`: t35 (desktop, `iphone-se`, and `touch-all` on 12
+    devices), t8 (desktop), t9 (desktop and `iphone-se`), t22, t30 (desktop
+    and `iphone-se`), t5, t12, t20, t31, t11, t6, t18, t19 (`touch-all`), t21,
+    t33, t34 (desktop and `iphone-se`), t10, t23, t24, t25, t16, t17
+    (`oneplus-13`), t13 (once, in `title` mode on the desktop page), t14
+    and t15 (`touch-all`), t26, t26-build, t27,
+    t28, t29 (desktop and `oneplus-13`), t32 (desktop and `iphone-se`),
+    coop-wire, coop-host, coop-warden, coop-caves and coop-e2e (ports 8787
+    and 8123 free after it). All passed on the first run except t14, whose
+    "controls screen shows touch settings" and "the rotate screen takes a
+    tap" failed on all 12 devices, the known failure from `main`. Not run
+    over the finished branch: t1 to t4, t7, t30-nogl, coop-relay, and t8 as a
+    phone (it fails "hall HUD" on `main`).
+  - The whole-branch review's fix wave: a slow tap on the lectern's prompt
+    no longer lands on the ledger (a press gate beside the timed guard,
+    `score.md`); the shelves' letters sit on their boards; the room's
+    braziers moved to z -35 and the table to x 3 to 5, so nothing stops a
+    player walking along the shelves where the drawn gap is open; the
+    labels' reader guards `losHigh`; t35's camera sweep lets only the
+    walls' part stand off the door's middle, at most 11 views; the notes
+    on the gates' lights with D open say what is true (`zones.md`). Run
+    after it, one after another, on one `node build.mjs`: t35 (desktop,
+    `iphone-se`, and `touch-all` on 12 devices), t34 (desktop and
+    `iphone-se`), t9 (desktop and `iphone-se`), t19 (`touch-all`, `hub`),
+    t8 (desktop), t12, t20, t22, t30 (desktop and `iphone-se`),
+    t26-build, coop-host and coop-caves, all passing on the first run.
+    Not run by this wave: every other script.
+  - Not seen by hand: the room itself, the two-second walk to it, the camera
+    in the two doorways, the books' look (and so whether the eight classes
+    can be told apart on the shelf; Tanker's khaki and Sapper's mustard are
+    the nearest pair), the letters over the shelves, the lectern's prompt on
+    a real phone and with a real controller, and any of it in Firefox or
+    Safari. The tests use made-up records; no real run has had its book
+    looked at on the shelf.
+  - **For the owner's verdict:** the books' bindings are a little brighter
+    than the approved mockup's; the table stands before the door end of
+    the lowest board of S's shelves (books reach it only after about 53
+    records of S; since the fix wave moved the table 2 m out, they show
+    over its top); and the empty ledger, a centred line with
+    Back beneath it, is a new look the mockup did not have.
+  - Known problems, from `zones.md`: the hall's lights are limited to eight
+    a frame, and with gate D open the hall's own fill them. At the arrival
+    point facing the gates every light of the hall's is drawn, but not
+    everywhere: there, turned 70 degrees toward E's side with E's gate
+    still on screen (or 40 degrees the other way), E's gate light is
+    dropped; in the corridor facing north both gates' lights are off (the
+    lectern's light, behind the player, outranks them); walking north, D's
+    light comes on at about z -18 and E's at about z -12. It reads as a change of tint on
+    the far wall, not a blackout. The two real fixes, a ninth light slot in
+    the hall or fading a light by its margin to the cut, wait for the
+    owner's eye. In the doors a player pressed to a jamb and turned away has
+    the camera at its least distance, as at any wall.
 
 ## Backlog, roughly in the order discussed
 
@@ -421,7 +509,9 @@
 13. `ASK.exec` on the host kills any pinned enemy outright, the Warden for
     two included. It is older than `feat/coop-warden-two`, but breaking the
     Warden's hold now gives a stagger, and so an execution, on demand.
-14. What remains of the score and combo (`feat/score-combo`, recorded above):
-    tune `SCORE` and the tier lengths after a playtest, then stage 3 (the
-    library, which gives the ledger a way in). Stage 2 is built
-    (`feat/run-records`, recorded above).
+14. What remains of the score, the records and the library
+    (`feat/score-combo`, `feat/run-records` and `feat/library`, recorded
+    above): tune `SCORE` and the tier lengths after a playtest, and the
+    owner's verdict on the library (the books' brightness, the table, the
+    empty ledger). Then look at the room, the books and the lectern by hand,
+    on a phone and with a pad. All three stages of the spec are built.

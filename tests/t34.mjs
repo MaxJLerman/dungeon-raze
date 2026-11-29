@@ -72,7 +72,8 @@ const lstep = (name, body, extra = {}) => ({
       boss: { type: "croc", secs: 185, taken: 87.6, deaths: 1, tier: 2 } }),
   ];
   const idx = (t) => DF.runsAll().findIndex((r) => r.at === t);
-  const open = async (list = []) => { DF.enterHub(); G.state = "play"; G.manual = true; DF.runsDrop(); for (const r of list) DF.runsAdd(r); DF.show("ledger"); await draw(); return up(); };
+  // it waits out the ledger's guard (ENTER_GUARD) unless wait is false, so a press after it is taken
+  const open = async (list = [], wait = true) => { DF.enterHub(); G.state = "play"; G.manual = true; DF.runsDrop(); for (const r of list) DF.runsAdd(r); DF.show("ledger"); await draw(); if (wait) await sleep(420); return up(); };
   // the stat lines on show, by section heading and label: [value, difference, its class]
   const lines = () => { const o = {}; for (const s of document.querySelectorAll("#lgGrid .lg-sec")) { const h = txt(s.querySelector("h3"));
     for (const l of s.querySelectorAll(".lg-st")) { const d = l.querySelector(".d"); o[h + "/" + txt(l.querySelector(".k"))] = [txt(l.querySelector(".v")), txt(d), d.classList.contains("up") ? "up" : d.classList.contains("dn") ? "dn" : ""]; } }
@@ -455,7 +456,7 @@ export default [
   out.win = G.state === "win";
   const all = DF.runsAll(), r = all[0] || {};
   out.n = all.length; out.rec = { gate: r.gate, cls: r.cls, boss: r.boss && r.boss.type, kill: r.kills && r.kills[croc.type], secs: r.boss && r.boss.secs };
-  DF.enterHub(); G.state = "play"; G.manual = true; DF.show("ledger"); await draw();
+  DF.enterHub(); G.state = "play"; G.manual = true; DF.show("ledger"); await draw(); await sleep(420);
   out.heads = [...document.querySelectorAll("#lgGrid .lg-sec h3")].map(txt); out.lgGate = txt($("lgGate"));
   out.chips = [...document.querySelectorAll("#lgChips .lg-chip")].map(txt); out.row = txt(rows()[0] && rows()[0].querySelector(".lg-g"));
   DF.ledgerClose(); DF.runsDrop();
@@ -556,10 +557,16 @@ export default [
   lstep("an empty ledger says so", `
   const shown = await open([]);
   const c = { shown, line: txt($("lgList")) === "No runs recorded yet.", rows: rows().length === 0, sel: LG.sel === null,
-    body: !seen(scr.querySelector(".lg-body")), back: seen($("btnLedgerBack")), chips: !seen($("lgChips")) };
+    body: !seen(scr.querySelector(".lg-body")), back: seen($("btnLedgerBack")), chips: !seen($("lgChips")), runs: !seen($("btnLedgerList")) };
+  // the line with Back beneath it, centred on the screen
+  const rg = document.createRange(); rg.selectNodeContents(scr.querySelector(".lg-none"));
+  const t = rg.getBoundingClientRect(), b = $("btnLedgerBack").getBoundingClientRect(), mid = (r) => (r.left + r.right) / 2;
+  const box = { line: [t.left, t.top, t.right, t.bottom].map(Math.round), back: [b.left, b.top, b.right, b.bottom].map(Math.round), w: innerWidth, h: innerHeight };
+  c.centred = Math.abs(mid(t) - innerWidth / 2) < 2 && Math.abs(mid(b) - innerWidth / 2) < 2 && b.top >= t.bottom && b.top - t.bottom < 48 &&
+    Math.abs((t.top + b.bottom) / 2 - innerHeight / 2) < 4;
   DF.ledgerPin(); DF.ledgerPick(0); DF.ledgerFilter("E");
   c.calm = LG.pin === null && LG.sel === null && rows().length === 0 && txt($("lgList")) === "No runs recorded yet.";
-  return { pass: Object.values(c).every(Boolean), c };`, { wait: 600, shot: "t34-ledger-empty" }),
+  return { pass: Object.values(c).every(Boolean), c, box };`, { wait: 600, shot: "t34-ledger-empty" }),
   lstep("a damaged record shows what it can", `
   const odd = rec(at(1, 1, 0), 10, { cls: "nobody", kills: { ghost: 3, husk: 2 }, boss: null });
   const bare = rec(at(2, 1, 0), 20, { coop: true, mate: "someone" });
@@ -621,6 +628,40 @@ export default [
     }
     await open(list); pad(-1); pad(-1); press(1); c.b = back();
     if (DF.TOUCH.on) { await open(list); dispatchEvent(new PopStateEvent("popstate")); c.touchBack = back(); }
+  } finally { unpad(); }
+  return { pass: Object.values(c).every(Boolean), c };`),
+  lstep("a press on its way does nothing", `
+  // For ENTER_GUARD (350 ms) after it opens nothing on the ledger is taken,
+  // and a press inside the guard starts it again, as at the gate's question:
+  // a real click or tap at a row's place, a chip, the pin, Enter on a
+  // focused row, Esc, a controller's A and B, the touch Back gesture and Back.
+  const list = fill(), c = {}, narrow = matchMedia("(max-height: 420px), (max-width: 760px)").matches;
+  ${PAD}
+  const mid = (e) => { const b = e.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; };
+  let tid = 70;
+  const poke = async (e) => { const [x, y] = mid(e);
+    // a tap's click comes a moment after the finger lifts; each press here is well inside 350 ms of the last
+    if (DF.TOUCH.on) { const k = tid++; await __touch("touchStart", [{ id: k, x, y }]); await __touch("touchEnd", [{ id: k, x, y }]); await sleep(150); } else await __click(x, y); };
+  const quiet = () => { const all = DF.runsAll(); return G.state === "ledger" && up() && LG.sel === all[all.length - 1] && LG.pin === null && LG.filter === "ALL" && LG.one === false; };
+  const chip = () => document.querySelectorAll("#lgChips .lg-chip")[2];
+  try {
+    await open(list, false); const t0 = performance.now(), row = rows()[2], i = +row.dataset.i;
+    await poke(row); c.row = quiet();
+    await poke(chip()); c.chip = quiet();
+    if (!narrow) { await poke($("btnLedgerPin")); c.pin = quiet(); }
+    // a key turns a touch page's controls off, so the keys are the desktop page's
+    if (!DF.TOUCH.on) { row.focus(); await __key("Enter"); c.enter = quiet(); row.blur(); key("Escape"); c.esc = quiet(); }
+    pad(-1); pad(-1); press(0); c.a = quiet(); press(1); c.b = quiet();
+    if (DF.TOUCH.on) { dispatchEvent(new PopStateEvent("popstate")); c.touchBack = quiet(); }
+    await poke($("btnLedgerBack")); c.back = quiet();
+    // each press starts the guard again: two more, under 350 ms apart (a tap's own wait counted), and more than 350 ms since it opened, still nothing
+    const gap = DF.TOUCH.on ? 80 : 200;
+    await sleep(gap); await poke(row); c.again = quiet(); await sleep(gap); await poke(row); c.restart = quiet() && performance.now() - t0 > 400;
+    // past the guard the same click picks the row
+    await sleep(420); await poke(row); c.after = G.state === "ledger" && LG.sel === DF.runsAll()[i] && LG.one === true;
+    await poke($("btnLedgerBack")); c.closed = G.state === "play" && !up();
+    // DF.ledgerClose keeps the guard too
+    await open(list, false); DF.ledgerClose(); c.direct = G.state === "ledger" && up(); await sleep(420); DF.ledgerClose(); c.directLater = G.state === "play" && !up();
   } finally { unpad(); }
   return { pass: Object.values(c).every(Boolean), c };`),
   lstep("a controller walks the list", `

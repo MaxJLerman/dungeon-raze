@@ -2120,8 +2120,32 @@ function enterHub(fromGrade = null, coop = false) {
   setEnv(ENV_HUB);
   G.world = genHub(coop);
   SFX.setEcho(!!G.world.sewer);
-  R.setWorld(G.world.pos, G.world.col, G.world.mat, G.world.pieces);
   resetRun();
+  // The hall's mesh and, after it, a book for every record in the store,
+  // uploaded after resetRun so the run just left (recorded there) has its
+  // book now. The books are not put in G.world: its pos stays genHub's, the
+  // same on the co-op host and both pages (coopWorldSum). The host has no
+  // store, so it uploads the hall alone (to nothing). The hall has no pieces
+  // (w.pieces is null) and is drawn whole: were it ever cut into pieces, the
+  // books appended past the pieces' triangles would not be drawn.
+  {
+    const w = G.world,
+      b = hubBooks(runsAll()),
+      cat = (A, B) => {
+        const o = new A.constructor(A.length + B.length);
+        o.set(A);
+        o.set(B, A.length);
+        return o;
+      };
+    if (!b.n) R.setWorld(w.pos, w.col, w.mat, w.pieces);
+    else
+      R.setWorld(
+        cat(w.pos, b.pos),
+        cat(w.col, b.col),
+        w.mat && cat(w.mat, new Uint8Array(b.pos.length / 3)),
+        w.pieces,
+      );
+  }
   const p = (G.player = makePlayer(OPT.cls));
   const q = fromGrade && G.world.portals.find((o) => o.grade === fromGrade);
   if (q) {
@@ -3286,6 +3310,22 @@ function plaqueAt() {
   }
   return null;
 }
+// The library's lectern, when the player is at it as at a plaque (the same
+// 2.6 m and 1.2 rad of the camera's view), or null. It is not a plaque:
+// Interact there opens the ledger (ledgerOpen).
+function lecternAt() {
+  const p = G.player,
+    q = G.world.lectern;
+  if (G.zone !== "hub" || !p || !q) return null;
+  if (Math.hypot(q.x - p.x, q.z - p.z) > 2.6) return null;
+  return Math.abs(angDiff(cam.yaw, Math.atan2(q.x - p.x, q.z - p.z))) < 1.2 ? q : null;
+}
+// Opens the ledger, from play only (in co-op update runs under every screen):
+// core sets the state, and the frame loop shows the screen, as for the gate's
+// question.
+function ledgerOpen() {
+  if (G.state === "play") G.state = "ledger";
+}
 // Inspecting a plaque. G.insp is { q, k, dir, syms, stick } or null: k runs
 // 0 to 1 over 0.5 s while opening (dir 1) and back while closing (dir -1),
 // and drives the camera and the card.
@@ -3871,11 +3911,16 @@ function playerUpdate(dt) {
     iz /= il;
   }
   // at a plaque, Interact opens it and takes the press, even from an action
-  // that shares the key
+  // that shares the key; at the lectern, with no plaque in reach, it opens
+  // the ledger
   if (p.state === "free" && G.zone === "hub") {
     const q = plaqueAt();
     if (q && hit("interact")) {
       openPlaque(q);
+      return;
+    }
+    if (!q && lecternAt() && hit("interact")) {
+      ledgerOpen();
       return;
     }
   }

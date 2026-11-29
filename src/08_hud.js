@@ -66,8 +66,10 @@ const HUD = (() => {
         tier: -1,
       });
     }
+    // a slot for each gate's name, then for the hall's own labels: the
+    // library's door and a letter for each gate's shelves
     const ph = $("plabels");
-    for (let i = 0; i < GRADE_IDS.length; i++) {
+    for (let i = 0; i < GRADE_IDS.length * 2 + 1; i++) {
       const d = document.createElement("div");
       d.className = "pl";
       ph.appendChild(d);
@@ -211,10 +213,23 @@ const HUD = (() => {
     } else if (ex) pr = "<kbd>" + (PAD.active ? actKey("light") : TOUCH.on ? "ATTACK" : keyName(BIND.light)) + "</kbd> Execute";
     else if (p.state === "free" && plaqueAt())
       pr = "<kbd>" + (PAD.active ? actKey("interact") : TOUCH.on ? "TAP" : keyName(BIND.interact)) + "</kbd> Inspect";
+    // the library's lectern: Interact opens the ledger
+    else if (p.state === "free" && lecternAt())
+      pr = "<kbd>" + (PAD.active ? actKey("interact") : TOUCH.on ? "TAP" : keyName(BIND.interact)) + "</kbd> Read the ledger";
     if (el.pr !== pr) {
       el.pr = pr;
       el.prompt.innerHTML = pr;
       el.prompt.style.display = pr ? "block" : "none";
+    }
+    // Under touch the prompt is the layout's box, and its one line is made to
+    // fit it: "Read the ledger" is wider than a phone's box at 20 px. Fitted
+    // again when the text or the box changes, and only while it can be
+    // measured (the HUD is hidden under the ledger).
+    const fit = TOUCH.on && pr ? pr + "|" + el.prompt.style.width : "";
+    if (el.prFit !== fit && (!fit || el.prompt.getClientRects().length)) {
+      el.prFit = fit;
+      el.prompt.style.fontSize = "";
+      for (let f = 19; fit && f >= 11 && el.prompt.scrollWidth > el.prompt.clientWidth; f--) el.prompt.style.fontSize = f + "px";
     }
     plaqueCard();
     // messages
@@ -243,33 +258,46 @@ const HUD = (() => {
       mapT = 0.1;
       drawMap();
     }
-    // a name above each portal frame that is near and in view
-    const ps = hub ? G.world.portals : [];
+    // a name above each portal frame that is near and in view, then the
+    // world's own labels (the library's door and shelves) that are near and
+    // in sight
+    const ps = hub ? G.world.portals : [],
+      ls = G.world.labels || [],
+      ng = GRADE_IDS.length;
     for (let i = 0; i < plabels.length; i++) {
-      const q = ps[i],
-        b = plabels[i];
-      let s = null;
-      if (q && Math.hypot(q.x - p.x, q.z - p.z) < 16) {
-        s = R.toScreen(q.x, 4.3, q.z);
-        // toScreen only rejects points behind the camera
-        if (
-          s &&
-          (s[0] < 0 ||
-            s[1] < 0 ||
-            s[0] > canvas.clientWidth ||
-            s[1] > canvas.clientHeight)
-        )
-          s = null;
+      const b = plabels[i];
+      let s = null,
+        text = "",
+        sealed = false,
+        letter = false;
+      if (i < ng) {
+        const q = ps[i];
+        if (q && Math.hypot(q.x - p.x, q.z - p.z) < 16) {
+          s = onScreen(q.x, 4.3, q.z);
+          text = GRADES[q.grade].name + (q.open ? "" : " · Sealed");
+          sealed = !q.open;
+        }
+      } else {
+        const l = ls[i - ng];
+        if (l && labelSeen(l)) {
+          s = onScreen(l.x, l.y, l.z);
+          text = l.text;
+          // a shelf's letter is lit while its gate is open
+          letter = !!l.grade;
+          const q = letter && ps.find((o) => o.grade === l.grade);
+          sealed = letter && !(q && q.open);
+        }
       }
       if (!s) {
         b.d.style.display = "none";
         continue;
       }
-      const text = GRADES[q.grade].name + (q.open ? "" : " · Sealed");
-      if (b.text !== text) {
+      if (b.text !== text || b.sealed !== sealed) {
         b.text = text;
+        b.sealed = sealed;
         b.d.textContent = text;
-        b.d.classList.toggle("sealed", !q.open);
+        b.d.classList.toggle("sealed", sealed);
+        b.d.classList.toggle("letter", letter);
       }
       b.d.style.display = "block";
       b.d.style.transform =
@@ -277,8 +305,48 @@ const HUD = (() => {
         s[0].toFixed(1) +
         "px," +
         s[1].toFixed(1) +
-        "px) translate(-50%,-100%)";
+        "px) translate(-50%," +
+        (letter ? "-50%" : "-100%") +
+        ")";
     }
+  }
+  // A point's place on the screen, or null off it (toScreen only rejects
+  // points behind the camera).
+  function onScreen(x, y, z) {
+    const s = R.toScreen(x, y, z);
+    if (
+      !s ||
+      s[0] < 0 ||
+      s[1] < 0 ||
+      s[0] > canvas.clientWidth ||
+      s[1] > canvas.clientHeight
+    )
+      return null;
+    return s;
+  }
+  // A world label is seen when the player is within its range, and no wall
+  // stands between it and the point on the floor beneath it, from the player
+  // or from the eye (losHigh: the table, lectern and braziers stand lower
+  // than any label; the eye may be in the corridor while the player is in
+  // the room), and the line from the eye to it passes under every ceiling on
+  // the way: the door's name hangs on the hall's side of the wall over the
+  // door, and from the corridor or the room that wall is in the way though
+  // the floor is open.
+  function labelSeen(l) {
+    const p = G.player,
+      w = G.world;
+    if (Math.hypot(l.x - p.x, l.z - p.z) >= l.range) return false;
+    // only the hall has losHigh; any other world with labels uses its los
+    const c = R.cam,
+      sees = w.losHigh || w.los;
+    if (!sees(p.x, p.z, l.x, l.z) || !sees(c.x, c.z, l.x, l.z)) return false;
+    const k = Math.ceil(Math.hypot(l.x - c.x, l.y - c.y, l.z - c.z) / 0.25);
+    for (let j = 1; j < k; j++) {
+      const t = j / k;
+      if (lerp(c.y, l.y, t) >= w.ceilAt(lerp(c.x, l.x, t), lerp(c.z, l.z, t)))
+        return false;
+    }
+    return true;
   }
   // The score and combo block, in a dungeon only. The score counts up to its
   // value; the combo shows while it has a hit, in its tier's colour. A new fx

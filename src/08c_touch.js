@@ -327,9 +327,10 @@ const TOUCH = {
   const accepts = (e) =>
     e.pointerType === "touch" || e.pointerType === "pen" || (TOUCH.forced && e.pointerType === "mouse");
   const inBox = (q, x, y) => x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h;
-  // the Inspect prompt shows, so a tap on it opens the plaque
+  // the prompt shows (Inspect at a plaque, Read the ledger at the lectern), so
+  // a tap on it is Interact: it opens the plaque or the ledger
   const promptUp = () =>
-    G.zone === "hub" && G.player && G.player.state === "free" && !G.insp && !!plaqueAt();
+    G.zone === "hub" && G.player && G.player.state === "free" && !G.insp && !!(plaqueAt() || lecternAt());
   function classify(x, y) {
     const L = TOUCH.layout,
       // with a pad connected the buttons and stick are gone, so a finger there turns the camera

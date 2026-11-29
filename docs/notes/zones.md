@@ -7,7 +7,9 @@
   whichever world is active, and nothing else is kept loaded.
 - `enterHub(fromGrade, coop = false)` builds the hall and puts the player at
   the start, or in front of that grade's portal looking toward the middle of
-  the hall. With `coop` true it builds the co-op hall (`genHub(true)`) and
+  the hall. It uploads the hall's mesh after `resetRun`, with a book for
+  every record appended (**The books**, below). With `coop` true it builds
+  the co-op hall (`genHub(true)`) and
   does not end co-op: that is a co-op world swap (`coop.md`). `enterCave(gradeId, seed, big = false)` calls
   `newRun(seed, gradeId, big)`; `seed` defaults to a random one.
   `newRun(seed, grade = "E", big = false)` records `G.grade`, sets
@@ -19,8 +21,10 @@
   setting `G.run.gate` and `G.run.coop` after `resetRun` (`score.md`). It is
   what the cave and sewer tests call.
 - `genHub()` returns every field `genWorld` returns, with empty arrays where a
-  field has no meaning, plus `hub: true`, `portals` and `dummySpot`. Keep it
-  that way: code that reads `G.world` has no checks for the hall.
+  field has no meaning, plus `hub: true`, `portals`, `dummySpot`, and the
+  library's `lectern`, `labels` and `losHigh` (below). Keep it
+  that way: code that reads `G.world` has no checks for the hall. No other
+  world has `labels`: readers use `G.world.labels || []`.
   `genHub(true)` is the co-op hall, built from `hubPortals(true)`; a test may
   pass a list of portals in place of the flag.
 - The hall and the cave share `fieldFns` and `meshSink` in `03_world.js`, so
@@ -96,6 +100,183 @@
   and `plaqueAt()` the plaque the player is near and facing, or `null`. The
   glow is drawn as sprites each frame, because the hall mesh is built once
   and the glow brightens on unlock.
+- **The hall's extent.** The hall itself is x from -15 to 15 and z from -17
+  to 17, ceiling `TOP` 7. Its grid is `minX` -18, `minZ` -42, `W` 36, `H`
+  62: the hall and, south of it, the library. Its lists: six pillars, seven
+  braziers (the hall's four, at x ±12 and z -5 and 3, then the library's
+  three), and with only E open ten lights: the seven braziers' (radius 17
+  in the hall, 8 in the corridor, 10 in the room), one per open gate, the
+  cool wash over the gates and the lectern's. A brazier's `lr` is its
+  light's radius. Seven halos, one per brazier: in the hall a halo is drawn
+  as a brazier's flame, so nothing else gets one.
+- **The library** (`LIB`, `hubShelves` in `03b_hub.js`) is behind the
+  arrival point: a door in the middle of the south wall, a corridor and a
+  room, part of both halls (solo and co-op build the same mesh). `LIB` holds
+  its numbers: the door and the corridor are `door` 2 either side of x = 0,
+  the corridor runs from the hall's wall (`hall`, z = -17) to the room
+  (`room`, z = -27), 10 m, about two seconds at the slowest walk (the
+  Tanker's 4.8); the room is x from -8 to 8 (`side`) and z from -27 to -39
+  (`back`); the corridor's ceiling and both doors' tops are `doorTop` 4, the
+  room's ceiling `ceil` 4.6. Walls stand on whole metres. The field is the
+  greatest of three boxes' inside distances (the hall's; the corridor's,
+  which runs a metre into each room, z from -16 to -28, so it joins them;
+  the room's), less the frames, pillars, braziers, the door's two posts,
+  the six sets of shelves, the lectern (a circle of `LIB.lectern.r` 0.5 at
+  (0, -33)) and the table with its bench (`LIB.table`, x 3 to 5, z -31 to
+  -29), all through `sdBox`, the rounded box the frames use. A set of
+  shelves is solid from its face a metre back into the wall, as a frame is,
+  so the field is below 0 through it. The field in the door's middle is 1
+  (the corridor's box ends a metre into the hall), enough for every body.
+- **Ceilings.** `ceilAt(x, z)` is 7 for z > -17, 4 for -27 < z <= -17 and
+  4.6 for z <= -27, and the drawn ceilings match it: the corridor's starts
+  at the hall's wall (z = -17), not where the hall's floor slabs end (z =
+  -18), or the first metre of the doorway would have no ceiling under the
+  hall's. The corridor's and the room's floors start at z = -18. The camera
+  keeps clear of every ceiling through `ceilAt` (`camUpdate`): a step from a
+  high ceiling to a low one stops it on the high side, and the line from
+  the player's head to it never passes over a lintel (t35).
+- **The mesh.** `wallRun(ax, az, bx, bz, top, bot)` cuts the hall's four
+  bands to `bot` and `top`, so the corridor's walls stop at 4 and the
+  room's at 4.6 (the trim band cut short under its ceiling), and the wall
+  over a door is a run from the door's top up (the hall's from 4 to 7, the
+  room's from 4 to 4.6). The hall's south wall is two runs either side of
+  the door and that one over it. On the hall's side the door has a stone
+  surround: two posts 0.35 wide standing 0.2 out from the wall, in the
+  field, and a lintel from 4 to 4.35 whose underside is drawn (`box(...,
+  under)`). The room: six sets of timber shelves, two standing braziers at
+  (±3, -35), the corridor's brazier at (1.4, -22) (it stands 0.6 from the
+  corridor's middle, so the field there is 0.6), a rug (floor quads at y
+  0.02, x -2 to 2, z -35 to -31, a border and a field side by side), the
+  lectern and a table with a bench.
+- **Nothing closes a gap that shows open.** The field is sampled once a
+  metre and read between samples, so a gap narrower than two metres
+  between two solid things reads as closed wherever both of its samples
+  touch them, however wide it is drawn. The room's braziers stand 3 m in
+  front of the back shelves (at z -36, 2 m out, the field 1 m behind
+  them was 0.2 and a player walking along the shelves stopped dead at x
+  -3.67, though the drawn gap was 1.3 m), and the table stands 2 m clear
+  of S's shelves (at x 4 to 6 the 1 m behind it was closed). t35 walks
+  along every wall of shelves, end to end, 0.7 m off their faces.
+- **The shelves.** `hubShelves()` lists six `{ grade, x0, x1, z0, z1, fx,
+  fz }`, in `GRADE_IDS` order: the footprint (x0 < x1, z0 < z1), 1 m deep,
+  and the unit direction the face looks. Walking in (facing -Z, left at
+  -X): E then D on the left wall (x -8 to -7; z -33 to -28, then -38 to
+  -33), C then B on the back wall (z -39 to -38; x -7 to 0, then 0 to 7), A
+  then S on the right wall (x 7 to 8; z -38 to -33, then -33 to -28). Side
+  sets are 5 m long, back sets 7 m. `LIB.shelf` holds a set's make, for the
+  books that stand on it: `deep` 1, `high` 3.4 (the uprights' top), an
+  upright `post` 0.1 thick at each end and one in the middle (so a set of
+  length L has two bays, each (L - 3 post) / 2 wide, between u = post and
+  L/2 - post/2 and between L/2 + post/2 and L - post, u measured along the
+  set from its x0 or z0 end), a back `back` 0.05 thick against the wall,
+  and five boards whose top faces are at `boards` 0.12, 0.95, 1.75, 2.55 and
+  3.32, each `board` 0.05 thick, running from the back to 0.02 short of the
+  face. A dark board in a timber frame stands on the top at the front, its
+  middle at `LIB.letterY` 3.85.
+- **The books.** `hubBooks(runs)` (`03b_hub.js`) makes a book for every
+  record in `runs`, oldest first as `runsAll()` gives them, whose `gate`
+  has a set of shelves and whose `cls` is a key of `CLASSES` (its own key:
+  `constructor` or `__proto__` is not a class); any other record has no
+  book and nothing throws. It is pure: it reads the records and writes
+  nothing on them or anywhere else. It returns `{ pos, col, n }`, packed by
+  `meshSink` as the hall's mesh is, 8 triangles a book (the spine, the two
+  sides and the top: nothing sees the back or the underside). Its numbers
+  are `LIB.book`; the shelves' own are read from `LIB.shelf`, never copied.
+  A book is 0.17 to 0.27 m wide (`w`, `wVar`), 0.44 to 0.64 tall (`h`,
+  `hVar`), 0.48 deep (`deep`) and stands 0.22 back from the set's face
+  (`back`), on the board's top face. Its colour is its class's binding,
+  `bookBinding(CLASSES[cls].col)`, times 0.8 to 1 (`dark` 0.2), the spine
+  at that, the sides at 0.7 and the top at 0.82 of it, glow 0.
+  **The binding** keeps the class's hue and deepens it: each channel's
+  share of the strongest is raised to `LIB.book.sat` (2, so squared),
+  which pulls the weaker channels down and saturates the colour, and the
+  strongest is set to `LIB.book.bind` (0.55). Fighter's (1, 0.5, 0.18)
+  becomes (0.55, 0.14, 0.02), Assassin's (0.3, 0.9, 1) (0.05, 0.45, 0.55).
+  **Why:** the owner approved the mockup's deep, saturated bindings
+  (`library-inside.html`, its `CLS`); the class colours are bright and
+  pale, and as they are the books read as lavender, cyan, beige and pale
+  green pastels, Tanker's and Fighter's nearly alike. Darkening alone did
+  not help, since it keeps hue and saturation. `bookBinding` is pure and
+  in the host copy's file, though only pages call it. Its width, height, darkening and the gap
+  after it (`gap` 0.012 plus up to `gapVar` 0.02, and one gap in ten,
+  `wideP`, 0.08 wider, `wide`) are hashes of the record's `at`, so a
+  record's book is the same on every visit.
+  **Where a book goes** is `place`, inside `hubBooks`: each set fills the
+  boards in `LIB.book.order`, indices into `LIB.shelf.boards`: 1.75 (eye
+  level), 2.55, 0.95, then 0.12. On each board the reader's left bay comes
+  before the right, and in a bay the books go left to right, `end` 0.03 m
+  clear of each upright. Left and right are the reader's own, facing the
+  set: they look along (-fx, -fz), so their right is (fz, -fx), worked out
+  from `hubShelves()`' facing, the same for all six. So E and D start at
+  their door end (+z), A and S at their far end (-z), C and B at -x. A
+  book too wide for the room left in its bay goes to the next bay or
+  board; once the last is passed the set is full, and that gate's later
+  records have no book. A side set holds about 71 books, a back set about
+  104 (t35's 200 records hold 71 on E and 104 on C); the store keeps at
+  most 63 of one gate (`RUNS_KEEP` 50 and a best for each of 13 keys: the
+  eight classes alone and the five base classes for two, since a hidden
+  class plays as a base one in co-op; `score.md`), and t35 checks 63 all
+  have a book on a side set. Each
+  book depends only on its own record and those before it on its set, so
+  a newer record moves none.
+  **Why the books are apart from the hall's mesh.** They depend on the
+  store, which the co-op host does not have and which differs between the
+  two pages, while `genHub`'s `pos` must be the same on all three
+  (`coopWorldSum`, `coop.md`). So `G.world.pos` and `G.world.col` stay
+  exactly what `genHub` returned, and only the upload carries the books:
+  `enterHub` calls `resetRun()` and then `R.setWorld` with the hall's
+  arrays and `hubBooks(runsAll())`'s appended (the hall's alone when there
+  are none). After `resetRun`, because its `runEnd` writes the run being
+  left: the run just cleared has its book on arrival, by Return to base,
+  the win screen, the co-op trip back or the room ending alike. Every
+  entry to the hall builds them again, the title's backdrop included; the
+  hall is drawn whole, so `R.stats.tris` counts every book.
+- **The lectern.** `world.lectern` is `{ x: 0, z: -33, yaw: 0 }`: it faces
+  the door. A stone foot, a timber post, a top sloped toward the door (1.3
+  at its back edge, 1.06 at its front) and the ledger's two pages on it
+  with glow 1. A warm light hangs over it (`{ x: 0, y: 2.2, z: -33, i: 1.8,
+  r: 9 }`, amber, no halo). It is not a plaque: `plaques` stays the three.
+  **Reading it.** `lecternAt()` (`06_game.js`, beside `plaqueAt`) is the
+  hall's `lectern` when `G.zone` is `"hub"`, the player is within 2.6 m of
+  it and the camera faces it within 1.2 rad (the plaques' own numbers),
+  else `null`. While the player is `free` and it holds, the HUD's prompt
+  reads the key (as the plaques': the pad's button with a pad in use,
+  `TAP` under touch, else the bound key's name) and `Read the ledger`, and
+  Interact calls `ledgerOpen()`, which sets `G.state` to `"ledger"` from
+  `"play"` only (in co-op `update` runs under every screen) and nothing
+  else: the frame loop shows the screen, as for the gate's question. A
+  plaque in reach takes the prompt and the press first (`playerUpdate`
+  asks `plaqueAt` before `lecternAt`; the two are far apart). Under touch
+  the prompt is tapped (`touch.md`). Solo the game stands still under the
+  ledger; in co-op the world runs on and the other player plays on, each
+  page reading its own store; the party's trip closes it (`coopTravel`'s
+  swap shows play).
+- **Labels.** `world.labels` lists `{ x, y, z, text, range, grade }`:
+  `Library` over the door on the hall's side at (0, 4.5, -16.8), range 16,
+  `grade: null`, then each set's letter (`E` to `S`, in `hubShelves` order)
+  over its set at `LIB.letterY` 3.85, `LIB.letterOut` -0.01 out from its
+  face (the dark board it is drawn over stands 0.02 behind the face, so the
+  point is on that board: 0.3 out, the letters seen from the lectern sat on
+  their boards' edges, and on the phone A was off its board), range 14, `grade` the gate's. The HUD draws them after the gates' names,
+  in slots of their own (six for the gates, seven more), and shows one
+  when the player is within `range`, no wall stands between the floor
+  beneath it and either the player or the eye (`losHigh`), and the line
+  from the eye to it passes under every ceiling on the way (`labelSeen` in
+  `08_hud.js`). The last keeps `Library` from showing from the corridor or
+  the room: their floor is open to it along x = 0, but the wall over the
+  door is in the way. The eye's sight keeps a letter from showing through
+  the corridor's walls when the player has stepped into the room and the
+  camera is still in the corridor. A letter takes the sealed style (grey,
+  `.pl.letter.sealed`) when its gate's portal in this world is not open,
+  and is cyan otherwise, drawn in the display face at 26 px over its board
+  (`.pl.letter`, centred on its point, where a gate's name sits above its
+  own).
+- **`losHigh(ax, az, bx, bz)`** is the hall's line of sight at a label's
+  height: `los` over a second field, `Fs`, that holds only the walls, the
+  frames and the pillars. The table stands between the room's middle and
+  S's letter, and the room's braziers between it and C's and B's, and none
+  of them reaches a label; `w.los` over the walkable field counts them. Only
+  the hall has it, and only the labels' check calls it.
 
 ## Game state and time (`06_game.js`, `09_main.js`)
 
@@ -188,13 +369,16 @@
   back to `"play"` under it.
 - **The ledger** is the `ledger` state (`#scr-ledger`, `08f_ledger.js`),
   the screen of saved runs (`score.md`). It follows the gate's question:
-  core opens it by setting the state (stage 3's lectern will), the frame
+  core opens it by setting the state (`ledgerOpen`, from the lectern), the frame
   loop shows it and puts the play screen back when the state is `"play"`
   again under it, `resetRun` puts a `"ledger"` state back to `"play"` (a
   world that goes under it takes it with it) and `coopTravel`'s swap shows
   play. It is in `SCREENS`, not in `MENUS`. The HUD is hidden under it,
   and solo the game stands still. Its Back, Esc, a pad's B and the touch
-  Back gesture all go to play (`ledgerClose`); Space does nothing.
+  Back gesture all go to play (`ledgerClose`); Space does nothing. It has
+  the gate's question's guard: for `ENTER_GUARD` after it opens nothing on
+  it is taken and a press there starts the guard again (`score.md`), so
+  the press, click or tap that opened it lands on nothing.
 - **The main menu** is the `title` state (`#scr-title`): `#btnSolo` "Play
   solo", `#btnCoop` "Play online", How to play and Controls, and no class
   picker or blurb. It is centred, title over buttons, and its `.row` is a
@@ -296,6 +480,87 @@
   which enters a cave after playing solo. Both modes press Play solo on the
   main menu and then Enter the hall on the class screen; `title` stays on
   the main menu.
+- Run `tests/t35.mjs` after any change to the hall's shape or the library,
+  in `hub` mode: `node build.mjs && SCRIPT=$PWD/tests/t35.mjs node test.mjs
+  hub`. It checks the grid, `LIB`, the field (open in the corridor and the
+  room, solid in the walls, the shelves, the lectern and the table),
+  `ceilAt`, the ten lights and seven halos, `lectern`, the seven labels
+  (each letter's point on its dark board's face, read from `LIB`), the
+  order and place of the shelves, and that the spawn, dummy, plaques
+  and portals are as before; the corridor walked by the Tanker in 1.9 to
+  2.4 s; a route from the spawn to the lectern walked to its end; walking
+  into each set, the lectern and the table stopping short; walking along
+  each wall of shelves 0.7 m off its face, both ways along the back, end
+  to end past the braziers and the table with no stop and no push off
+  the line; the solo and
+  co-op halls the same mesh but for an open D's frame; the labels (the door
+  from the arrival point and no letter anywhere in the hall, every letter
+  and never the door in the room, the door not from the corridor, the
+  letters behind the corridor's walls hidden from the room's door, sealed
+  and open letters, D's opening with it, a world with labels and no
+  `losHigh` read with its `los`, none in a cave); the camera under the
+  lintels through both doors at every pitch, always 0.3 m under the
+  ceiling, with at most 11 views off the door's middle let stand closer
+  than 0.3 m to a jamb; and the lights chosen at
+  the arrival point with D open (every one of the hall's) and in the room
+  and the corridor (their own). Then the books: a record a book on its
+  gate's set, above a board and below the next, between the uprights and
+  of the sizes above; eye level first, the same arrays on two calls, a
+  newer record moving no book, and left to right as the reader reads on E,
+  S and C (each starting at the end named above); the class's colour
+  (bytes squared) within the darkening of its binding, for 40 books of
+  every class; the least and the most darkened book of each class nearer
+  its own binding than any other class's (in the bytes' square-root
+  space); every binding more saturated than its class's colour (the
+  spread between its strongest and weakest channel, over the strongest)
+  and its strongest channel 0.45 to 0.6; 200 records of
+  one gate fewer books, all clear and in order, on E and on C, 63 all
+  booked, a full E putting nothing on D; an unknown gate or class (and
+  `constructor`, `__proto__`, `toString`) no book and no throw; the
+  hall's `pos`, its length and `coopWorldSum` the same with 50 records as
+  with none, and a frame drawing the hall's triangles and the books'; a
+  record added and the hall entered again drawing one book's 8 more; and
+  a run cleared in cave E 99 on E's eye-level board on arrival, back by
+  the pause screen's Return to base (asking nothing) and for two by the
+  gate over the dead Warden (`DF.coopSolo`, skipped in a release build),
+  read from the last `R.setWorld`. Every step that touches records drops
+  them first, and the last leaves the store empty. Look at
+  `shots/t35-books.png` (E with 23 records, D with 6, from (0, -31)
+  facing the left wall), `shots/t35-books-s.png` (S with a dozen, from
+  (2, -30.5) facing it over the table), `shots/t35-books-classes.png`
+  (two books of each of the eight classes in `CLASSES`' order on E's
+  eye-level board, from (-4, -30.5) over the player's head) and
+  `shots/t35-books-none.png` (the first view with no records: bare
+  shelves).
+  Then the lectern: the prompt with the key's name at (0, -31) facing
+  south and at the edge of its reach, none 3 m away, facing north, turned
+  1.3 rad off, while not free, elsewhere in the hall or in a cave; the
+  plaques still the three; Interact opening the ledger (the screen after
+  a frame, the HUD hidden) and its Back, past the guard, play in the same
+  spot; a plaque's prompt still `Inspect` and its press the close-up; a
+  pad's button named and its A opening the ledger with nothing picked,
+  and B closing it; under touch `TAP`, one line inside its box, and a
+  real tap on it opening the ledger with nothing picked, pinned or
+  filtered, with rows under the finger and with the empty ledger (in the
+  box's middle, and high in it, over the empty ledger's Back on the
+  smallest phone), and held 420 ms high in it, past the guard, with none
+  and with 12, then a separate tap on a row picking it and one on Back
+  closing it (`touch.md`); on the desktop page, Interact bound to the left
+  button, a press held across the opening and let go over a row taking
+  nothing, and a click after picking it; for two (`DF.coopSolo`, skipped in a release build)
+  the ledger opened in the co-op hall with the other player there, the
+  world running on under it in real frames, and the party's trip through
+  the gate closing it at the swap, before any frame, the page in play in
+  the cave; and three records three rows. Look at `shots/t35-lectern.png`
+  and `shots/iphone-se-t35-lectern.png` (the prompt, from (0, -30.9)
+  turned 0.4 rad off the lectern so the player's body does not hide it:
+  the lectern and its pages right of the player, the prompt over the
+  player's waist). Run it on the desktop page, as `DEVICE=iphone-se`, and
+  `node tests/touch-all.mjs tests/t35.mjs hub`.
+  Run `tests/t9.mjs` on the desktop page and
+  as `DEVICE=iphone-se` and look at `hub_library_door`, `hub_corridor`,
+  `hub_library` and `hub_lectern`, and at `hub_start` beside a copy from
+  before a change to the hall's lights.
 - Run `tests/t30.mjs` after any change to the main menu, the class screen's
   forward button or cards, or Exit to main menu, on the desktop page and on the
   smallest phone:
@@ -349,6 +614,54 @@
   The cause is not investigated; t8 was a desktop script until the gate's
   question.
 - The leaving question's Space rule is tied to the key, as the gate's is.
+- In the library's doors, a player pressed to a jamb and turned away from
+  the door has the camera at its least distance (0.6 m), as at any wall,
+  and it can stand on the jamb's corner (t35 counts 11 such views in its
+  sweep, off the door's middle, and fails at a 12th). Only the walls' part
+  is let pass there: the camera stays 0.3 m under the ceiling in every
+  view, and it never looks from beyond a lintel.
+- **The gates' lights with D open.** With D open the hall's own lights
+  are seven (four braziers, two gate lights and the wash), which with the
+  player's lamp first fill the eight a frame holds, so any light of the
+  library's that ranks ahead of one of them (`rendering.md`) puts it out.
+  What holds: at the arrival point facing the gates every light of the
+  hall's is drawn, as before the library (t35). What does not (measured
+  with `DF.buildLights`, the room's braziers at z -35): at the arrival
+  point E's gate light is dropped once the camera turns 70 degrees toward
+  E's side, with E's gate still on screen (or 40 degrees the other way);
+  in the corridor facing north both gates' lights are off (the lectern's
+  light, behind the player, and the corridor's brazier outrank them);
+  walking north, D's light comes on at z -18 and E's at z -12 (the review,
+  with the braziers at z -36, saw about 60 degrees, z -19 and z -13). It
+  reads as a change of tint on the far wall, not a blackout. Not fixed:
+  the two real fixes are a ninth light slot in the hall, or fading a light
+  by its margin to the cut so that none switches; either waits for the
+  owner's eye on the hall.
+- The table, the lectern and the circle of each brazier are sampled on the
+  field's one-metre grid: walking into the lectern's front the body's
+  middle comes to 0.31 m from its circle at the closest (0.45 is the
+  body's radius), so its edge is 0.36 m from the lectern's middle, just
+  clear of the stone foot (0.34 m out) and the top (0.3 m). The shelves and
+  the table stand on whole metres and stop it at 0.45.
+- The table (x 3 to 5, z -31 to -29) stands 2 m in front of S's set,
+  before the door end of its right bay (as the reader facing it reads, z
+  -30.45 to -29). Until the review's fix wave it stood a metre out (x 4 to
+  6), where the lowest board there (0.12) was behind the table top and
+  the bench and only the tops of its books showed. Now, with S full and
+  seen from (-1, -29.5), the books on that board show over the table top,
+  the nearer ones partly behind it (one view, not a committed shot).
+  Books reach that board only after about 53 records of S, since it is
+  the last filled (`t35-books-s` holds a dozen, all at eye level).
+- A book keeps its place while the records before it on its set stay.
+  Once the store holds more than it keeps (`RUNS_KEEP`, `score.md`) the
+  oldest record that is not a best is dropped, and every later book on
+  that set moves up into its room.
+- In `t35-books-classes` the eight bindings read as eight colours: teal,
+  burnt orange, khaki, violet, green, crimson, mustard and magenta. The
+  nearest pair is Tanker's khaki and Sapper's mustard, whose own colours
+  are both yellows (1, 0.85, 0.45 and 1, 0.92, 0.15); by the numbers the
+  nearest two bindings are Enforcer's and Fighter's (0.19 apart in the
+  bytes' space), a crimson and an orange that the shot still tells apart.
 - The leaving question is kept clear of the four buttons that ask only on
   the screens the tests measure (the desktop page and the smallest phone):
   it sits above the middle and they below it, which holds while the pause

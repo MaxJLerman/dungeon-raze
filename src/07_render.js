@@ -620,9 +620,13 @@ function buildLights() {
     fz = p.z + Math.cos(cam.yaw) * 7,
     near = [],
     dk = darkMul();
+  // the nearest to a point ahead of the player. The hall's lights differ in
+  // reach (8 m in the library's corridor, 22 m over the gates), so there a
+  // light is ranked by how far its reach falls short of that point: the
+  // library's short lights never crowd out the gates' (rendering.md)
   for (const c of w.lights) {
     const d = (c.x - fx) * (c.x - fx) + (c.z - fz) * (c.z - fz);
-    if (d < 2200) near.push([d, c]);
+    if (d < 2200) near.push([w.hub ? Math.sqrt(d) - c.r : d, c]);
   }
   near.sort((a, b) => a[0] - b[0]);
   for (let i = 0; i < near.length && L.length < 8; i++) {

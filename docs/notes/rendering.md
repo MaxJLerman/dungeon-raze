@@ -7,7 +7,21 @@
   winding irrelevant.
 - Up to eight point lights per frame, chosen in `buildLights()` in
   `07_render.js`: the player's lamp first, then shrines, gate, flashes, the
-  boss (not while it is hidden), then the nearest crystals.
+  boss (not while it is hidden), then the world's lights nearest a point
+  7 m ahead of the player along the camera's yaw (crystals, the sewer's
+  lamps, the hall's braziers and gates). **In the hall** (`w.hub`) a light
+  is ranked by how far its reach falls short of that point (distance less
+  radius), not by distance: the library's lights reach 8 to 10 m and the
+  gates' 15, and by distance the corridor's brazier would crowd E's gate
+  light out at the arrival point once D is open (four braziers, two gates
+  and the wash make seven, all the slots there are). Ranked by reach, every
+  one of the hall's lights is drawn at the arrival point facing the gates,
+  as before the library, and the library's own in the library (t35 checks
+  both). It does not hold everywhere: turned well off the gates, in the
+  corridor and on the way out of it a gate's light is dropped (`zones.md`,
+  known problems). Every other world ranks by distance as before, so
+  its pictures do not change. `DF.buildLights` runs it for a test, which
+  can wrap `DF.R.setLights` to see the list.
 - `uToon` switches characters to three-step lighting. The world uses smooth
   wrapped lighting.
 - Effects go through `R.sprite`, `R.ribbon`, `R.ring` and `R.blob`. They are
@@ -101,7 +115,15 @@
   are the shader's, not geometry (the walls stay straight). A mesh with no
   material reads plain.
 - `R.setWorld(pos, col, mat, pieces)` uploads the world and frees the one it
-  replaces. `R.drawWorld(ids)` draws the whole world when `ids` is `null` or
+  replaces. A cave or the sewer uploads `G.world`'s own arrays (`newRun`).
+  **The hall uploads more than its world:** `enterHub` calls it after
+  `resetRun` with `G.world.pos` and `G.world.col` and the library's books
+  (`hubBooks(runsAll())`, `zones.md`) appended, in new arrays (`mat` stays
+  `null`, and would get a zero byte per book vertex if the hall had one), or
+  `G.world`'s arrays alone with no records. So what is drawn in the hall is
+  not `G.world.pos`: the books exist only in the upload, and `G.world`
+  stays what `genHub` returned. Code that needs the drawn mesh reads the
+  books from `hubBooks` again; nothing does today. `R.drawWorld(ids)` draws the whole world when `ids` is `null` or
   the world has no pieces, otherwise only those pieces (ranges of the
   vertices). `R.stats` is `{ draws, tris }`, reset in `begin` each frame, so
   `R.stats.tris` after a frame is the world triangles that frame drew (figures
