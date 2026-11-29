@@ -26,6 +26,50 @@
   `face` or `custom`, so the bindings and what the screen calls them cannot
   disagree. `applyPadLayout(id)` copies a table into `PAD_BIND` and saves;
   it never touches a key or a setting.
+- The Controls screen has two tabs in the one `controls` state: Bindings,
+  which is the screen as it was, and Controller layout. `ctlTab` in
+  `09_main.js` is `"binds"` or `"layout"`; `openMenu("controls")` sets it
+  to `"binds"`, so the screen opens on Bindings, and `renderControls` puts
+  the class `lay` on `#scr-controls` for the layout tab. The panes
+  (`#paneBinds`, `#paneLayout`) are `display: contents`, so each one's
+  children lay out as the screen's own, and the CSS shows one pane by that
+  class. Reset to defaults shows on Bindings only; Back shows on both. The
+  tabs and the layout boxes are buttons, so the menu focus reaches them, and
+  the screen now opens with the focus on the Bindings tab. A click on a tab
+  ends a wait for a key or a button.
+- The layout tab holds a box for each layout and one for Custom
+  (`#layouts button[data-layout]`). The box of `padLayout()` is filled. A
+  click calls `applyPadLayout`, so a layout applies at once; the screen
+  carries no warning, which is why the custom set is remembered. Custom is
+  disabled, with a dashed border, while `PAD_SAVE.custom` is `null`. The
+  boxes do not name the games the layouts come from: the owner removed
+  that. Each has one line, "Strike with R1 and R2." or "Strike with Square
+  and Triangle.", named for `PAD.fam` (RB and RT, X and Y).
+- The drawn controller. `padDrawSvg(bind, fam, layout)` in `08d_pad.js`
+  returns the whole SVG as a string and is pure: it draws any table. It is
+  given the live `PAD_BIND`, so the drawing is always what the pad does
+  now, a custom set included. Every label is a `<text data-code="P:n">` and
+  every button shape has `data-btn="P:n"`. A button's label is the names of
+  the actions on it in `ACTIONS` order, joined with a middle dot (`heal`
+  reads Flask and `mute` Sound). The sticks always read Move and Look, with
+  what their press does after it. A button holding `light` or `heavy` has
+  the class `atk` and is drawn in ember. A button holding nothing has no
+  label, except that while `layout` is not `custom` Cross or A reads "Jump
+  (not built yet)" and the D-pad reads "Empty, kept for later abilities",
+  both dim. Bound D-pad directions get a line each round the D-pad's leader,
+  and View or Create and the touchpad or Share get a line each under the
+  pad with no leader. One shape serves both families and only the names
+  change; a real Xbox pad has its left stick and D-pad the other way round,
+  which the owner let stand. `PAD_SPOTS` holds where each label goes. Text
+  sizes are in the drawing's own units, so they scale with it; under 760 px
+  of screen width they are set larger, to stay 11 px or more on the
+  smallest phone, and the drawing's overflow is visible so a long label may
+  reach into the screen's side padding. `renderControls` redraws it, which
+  the family change in `poll` already calls.
+- Under touch with no pad listed (`body.touch:not(.padc)`) there are no tabs
+  and no layout pane, and the Bindings pane shows whichever tab was left
+  open, so a phone whose pad is unplugged on the layout tab is back on its
+  touch settings.
 - Attack and Interact are the only two actions that may share a button, and
   `setPadBind` keeps it so. One of the two bound to the other's button moves
   nobody. Bound to a button nothing holds, an action moves alone, which is
@@ -155,6 +199,19 @@
   menus. It runs on the desktop page and fakes the Gamepad API with
   `navigator.getGamepads`: `SCRIPT=$PWD/tests/t16.mjs node test.mjs smoke`.
   Set `DF.G.manual` and call `DF.PAD.poll` yourself, as the steps do.
+- t16 also holds the layouts: the tables, the shared pair and 400 random
+  rebinds, the custom set, old and damaged saves, the layout tab, the
+  drawing's labels for both families and for a custom set, and the pad
+  reaching the tabs. Look at `shots/pad-layout-xbox.png`,
+  `pad-layout-ps.png` and `pad-layout-custom.png`: no label may overlap
+  another or the drawing. A step that presses a button just after
+  `openMenu` must tick with the pad at rest first, because a screen change
+  mutes what is held.
+- t17 checks the layout tab on a phone with a pad: it fits across, every
+  label is on the screen and clear of the next, the text is 11 px or more,
+  and the tab goes when the pad is unplugged and comes back with it. Run it
+  on `moto-g4` and `iphone-se` too, the narrowest; look at
+  `shots/<device>-pad-layout.png`.
 - Run `tests/t17.mjs` after any change to how a pad and touch share the screen.
   It uses a phone with a fake pad, and checks that How to play opens at its
   top by a tap and by a pad and that the D-pad scrolls it. Shots of the fight and the Controls menu go

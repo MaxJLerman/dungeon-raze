@@ -23,6 +23,8 @@ const MENUS = ["class", "controls", "howto", "coop"];
 let menuBack = "title",
   rebind = null,
   swallowClick = false;
+// the Controls screen's tab: "binds", or "layout" for the controller layouts
+let ctlTab = "binds";
 // What the class screen was opened for: "solo" from the main menu's Play
 // solo, null from the pause screen (a change mid-run). An online start has
 // no class screen: its classes are chosen on the room screen.
@@ -209,8 +211,11 @@ function openMenu(which, why) {
   if (!MENUS.includes(G.state)) menuBack = G.state;
   // under touch, Back from a menu over the main menu must have an entry to use
   if (menuBack === "title") TOUCH.menuOpen();
-  if (which === "controls") renderControls();
-  else if (which === "class") {
+  if (which === "controls") {
+    // the screen opens on Bindings
+    ctlTab = "binds";
+    renderControls();
+  } else if (which === "class") {
     classFor = why === "solo" ? why : null;
     renderPicker();
     classRender();
@@ -381,6 +386,32 @@ function renderControls() {
       );
     }).join("");
   if (fk) PAD.setFocus($("binds").querySelector('[data-pact="' + fk + '"]'));
+  // the Controller layout tab: the layouts as boxes, the one in use filled,
+  // and the pad drawn with what every button does now
+  const lay = padLayout(),
+    fl = PAD.focus && $("layouts").contains(PAD.focus) ? PAD.focus.dataset.layout : null,
+    box = (id, name, line, off) =>
+      '<button type="button" data-layout="' + id + '" aria-pressed="' + (lay === id) + '"' +
+      (lay === id ? ' class="on"' : "") + (off ? " disabled" : "") +
+      "><b>" + name + "</b><span>" + line + "</span></button>";
+  $("scr-controls").classList.toggle("lay", ctlTab === "layout");
+  $("tabBinds").classList.toggle("on", ctlTab !== "layout");
+  $("tabLayout").classList.toggle("on", ctlTab === "layout");
+  $("layouts").innerHTML =
+    box(
+      "shoulder",
+      "Shoulder attacks",
+      "Strike with " + padName("P:5", PAD.fam) + " and " + padName("P:7", PAD.fam) + ".",
+    ) +
+    box(
+      "face",
+      "Face attacks",
+      PAD.fam === "ps" ? "Strike with Square and Triangle." : "Strike with X and Y.",
+    ) +
+    // nothing to bring back until the player has bound a button themselves
+    box("custom", "Custom", "Your own bindings.", !PAD_SAVE.custom);
+  $("padDraw").innerHTML = padDrawSvg(PAD_BIND, PAD.fam, lay);
+  if (fl) PAD.setFocus($("layouts").querySelector('[data-layout="' + fl + '"]'));
   $("sens").value = OPT.sens;
   $("sensV").textContent = OPT.sens.toFixed(2) + "×";
   $("invY").checked = OPT.invY;
@@ -783,6 +814,23 @@ function boot() {
       if (again) again.focus();
       return;
     }
+    // the Controls screen's tabs; a wait for a key or a button ends with the tab
+    const tab = e.target.closest && e.target.closest("#ctlTabs button");
+    if (tab) {
+      ctlTab = tab.id === "tabLayout" ? "layout" : "binds";
+      PAD.endRebind();
+      rebind = null;
+      renderControls();
+      return;
+    }
+    // a layout box sets the controller's bindings at once
+    const lb = e.target.closest && e.target.closest("#layouts button[data-layout]");
+    if (lb) {
+      applyPadLayout(lb.dataset.layout);
+      renderControls();
+      renderPicker();
+      return;
+    }
     const pb = e.target.closest && e.target.closest("#binds button[data-pact]");
     if (pb) {
       PAD.startRebind(pb.dataset.pact);
@@ -893,6 +941,8 @@ window.DF = {
   PAD_CODES,
   padLayout,
   applyPadLayout,
+  padDrawSvg,
+  renderControls,
   DEFAULT_BINDS,
   setPadBind,
   padName,

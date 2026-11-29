@@ -122,6 +122,35 @@ export default [
     const c = { before: !none.binds, binds: shown("#binds"), noKeyButtons: acts.length === 0, padRows: binds.querySelectorAll("[data-pact]").length > 0 };
     reset(); DF.show("title");
     return { pass: Object.values(c).every((v) => v === true), c, n: acts.length };`),
+  step("the layout tab on a phone with a pad", `
+    DF.show("title"); DF.openMenu("controls"); await draw();
+    const el = (id) => document.getElementById(id), seen = (e) => !!e && e.getClientRects().length > 0, c = {};
+    c.noTabsAlone = !seen(el("ctlTabs")) && seen(el("tset"));
+    pads(mk()); tick(2); await draw();
+    c.tabs = seen(el("tabBinds")) && seen(el("tabLayout"));
+    el("tabLayout").click(); await draw();
+    const scr = el("scr-controls"), svg = document.querySelector("#padDraw svg"), r = svg.getBoundingClientRect();
+    const labels = [...svg.querySelectorAll("text[data-code]")], box = (t) => t.getBoundingClientRect();
+    const px = parseFloat(getComputedStyle(labels[0]).fontSize) * r.width / 980;
+    // every label is on the screen, and none runs into the one under it
+    c.labelsFit = labels.length >= 11 && labels.every((t) => box(t).left >= 0 && box(t).right <= innerWidth);
+    c.apart = labels.every((a) => labels.every((b) => a === b || box(a).right <= box(b).left || box(b).right <= box(a).left || box(a).bottom <= box(b).top + 3 || box(b).bottom <= box(a).top + 3));
+    c.shown = seen(svg) && !seen(el("binds")) && !seen(el("tset")) && !seen(el("btnDefaults"));
+    c.fits = scr.scrollWidth <= scr.clientWidth + 1 && r.right <= innerWidth + 1 && r.left >= 0;
+    c.readable = px >= 11;
+    c.boxesFit = [...document.querySelectorAll("#layouts button")].every((b) => b.getBoundingClientRect().right <= innerWidth + 1);
+    return { pass: Object.values(c).every((v) => v === true), c, px, w: r.width };`, "pad-layout"),
+  step("the layout tab goes with the pad and comes back with it", `
+    // the prelude's reset unplugged the pad with the tab still open
+    await draw();
+    const el = (id) => document.getElementById(id), seen = (e) => !!e && e.getClientRects().length > 0, c = {};
+    c.fallsBack = !seen(el("ctlTabs")) && !seen(el("padDraw")) && !seen(el("layouts")) && seen(el("tset")) && seen(el("btnDefaults")) && seen(document.querySelector("#scr-controls [data-back]"));
+    pads(mk()); tick(2); await draw();
+    c.returns = seen(document.querySelector("#padDraw svg")) && seen(el("ctlTabs")) && !seen(el("tset"));
+    el("tabBinds").click(); await draw();
+    c.bindings = seen(el("binds")) && !seen(el("padDraw"));
+    reset(); DF.show("title");
+    return { pass: Object.values(c).every((v) => v === true), c };`),
   step("a pad cannot resume play behind the rotate overlay", `
     if (document.fullscreenElement) { try { await document.exitFullscreen(); } catch (e) {} await new Promise((r) => setTimeout(r, 150)); }
     play(); pads(mk()); tick(); await draw();

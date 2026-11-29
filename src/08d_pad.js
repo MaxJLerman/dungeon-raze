@@ -15,6 +15,118 @@ function padName(code, fam) {
     : ["A", "B", "X", "Y", "LB", "RB", "LT", "RT", "View", "Menu", "LS", "RS"];
   return names[i] || code;
 }
+// ---- the drawn controller (the Controller layout tab) ----
+// Where each button's label goes: the side of the drawing ("l" labels end at
+// x 232, "r" labels start at x 668), the line it sits on and the leader from
+// the button to it. The D-pad, View or Create and the touchpad or Share are
+// laid out in padDrawSvg, since they are labelled only when bound.
+const PAD_SPOTS = {
+  "P:6": { side: "l", y: 114, lead: "M338 114H240" },
+  "P:4": { side: "l", y: 135, lead: "M330 135H240" },
+  "P:10": { side: "l", y: 318, lead: "M405 278V318H240" },
+  "P:7": { side: "r", y: 114, lead: "M562 114H660" },
+  "P:5": { side: "r", y: 135, lead: "M570 135H660" },
+  "P:3": { side: "r", y: 181, lead: "M556 181H660" },
+  "P:1": { side: "r", y: 205, lead: "M580 205H660" },
+  "P:0": { side: "r", y: 229, lead: "M556 229H660" },
+  "P:2": { side: "r", y: 253, lead: "M521 216V253H660" },
+  "P:11": { side: "r", y: 318, lead: "M495 278V318H660" },
+};
+// The controller as an SVG string, each button labelled with what `bind` (a
+// table like PAD_BIND) puts on it, named for the pad family. `layout` is
+// what padLayout() calls the table: while it is one of the two layouts the
+// buttons they keep empty say what for. Pure, so it draws any table.
+function padDrawSvg(bind, fam, layout) {
+  const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;"),
+    SHORT = { heal: "Flask", mute: "Sound" },
+    name = (a) => SHORT[a] || ACTIONS.find((x) => x[0] === a)[1],
+    // the actions on each button, in the order of ACTIONS
+    on = {};
+  for (const [a] of ACTIONS) if (bind[a]) (on[bind[a]] = on[bind[a]] || []).push(a);
+  const names = (c) => (on[c] || []).map(name).join(" · "),
+    atk = (c) =>
+      (on[c] || []).some((a) => a === "light" || a === "heavy") ? " atk" : "",
+    preset = layout !== "custom";
+  let leads = "",
+    texts = "";
+  // one label: the button's name beside what it does, the name nearest the pad
+  const text = (code, side, x, y, key, act, soft) => {
+    const k = (gap) => '<tspan class="key"' + gap + ">" + esc(key) + "</tspan>",
+      a = (gap) =>
+        "<tspan" + (soft ? ' class="soft"' : "") + gap + ">" + esc(act) + "</tspan>",
+      gap = ' dx="5"';
+    texts +=
+      '<text data-code="' + code + '" x="' + x + '" y="' + (y + 5) + '"' +
+      (side === "l" ? ' text-anchor="end"' : side === "m" ? ' text-anchor="middle"' : "") +
+      ">" + (side === "l" ? a("") + " " + k(gap) : k("") + " " + a(gap)) + "</text>";
+  };
+  const put = (code, side, y, key, act, soft) =>
+    text(code, side, side === "l" ? 232 : 668, y, key, act, soft);
+  for (const code in PAD_SPOTS) {
+    const s = PAD_SPOTS[code],
+      stick = code === "P:10" || code === "P:11";
+    let key = padName(code, fam),
+      act = names(code),
+      soft = false;
+    if (stick) {
+      // a stick always moves or looks; its press is said after that
+      const how = { sprint: "to sprint", lock: "to lock on" },
+        press = (on[code] || [])
+          .map((a) => how[a] || "for " + name(a).toLowerCase())
+          .join(", ");
+      act = (code === "P:10" ? "Move" : "Look") + (press ? " · press " + key + " " + press : "");
+      key = code === "P:10" ? "Left stick" : "Right stick";
+    } else if (!act && code === "P:0" && preset) {
+      act = "Jump (not built yet)";
+      soft = true;
+    }
+    if (!act) continue;
+    leads += s.lead;
+    put(code, s.side, s.y, key, act, soft);
+  }
+  // the D-pad: a line for each direction that is bound, round its leader
+  const dirs = ["P:12", "P:13", "P:14", "P:15"].filter((c) => on[c]);
+  if (dirs.length || preset) leads += "M332 205H240";
+  if (dirs.length)
+    dirs.forEach((c, i) =>
+      put(c, "l", 205 - (dirs.length - 1) * 11 + i * 22, padName(c, fam), names(c)),
+    );
+  else if (preset) put("dpad", "l", 205, "D-pad", "Empty, kept for later abilities", true);
+  // View or Create and the touchpad or Share: under the pad, with no leader
+  ["P:8", "P:17"]
+    .filter((c) => on[c])
+    .forEach((c, i) => text(c, "m", 450, 345 + i * 22, padName(c, fam), names(c)));
+  const part = (code, shape) =>
+      "<" + shape + ' data-btn="' + code + '" class="part' + atk(code) + '"/>',
+    face = (code, x, y) =>
+      part(code, 'circle cx="' + x + '" cy="' + y + '" r="11"') +
+      '<text class="glyph" x="' + x + '" y="' + (y + 4.5) + '">' +
+      esc(padName(code, fam)) + "</text>";
+  return (
+    '<svg class="paddraw" viewBox="-40 84 980 304" role="img" aria-label="Your controller, with what each button does">' +
+    '<path class="lead" d="' + leads + '"/>' +
+    part("P:6", 'rect x="338" y="100" width="54" height="24" rx="8"') +
+    part("P:7", 'rect x="508" y="100" width="54" height="24" rx="8"') +
+    part("P:4", 'rect x="330" y="128" width="70" height="14" rx="7"') +
+    part("P:5", 'rect x="500" y="128" width="70" height="14" rx="7"') +
+    '<path class="body" d="M345 150C380 140 520 140 555 150C600 160 625 250 630 320C633 365 590 380 570 340C555 310 540 295 510 295L390 295C360 295 345 310 330 340C310 380 267 365 270 320C275 250 300 160 345 150Z"/>' +
+    '<rect data-btn="P:17" class="inner' + atk("P:17") + '" x="420" y="158" width="60" height="34" rx="6"/>' +
+    '<rect data-btn="P:8" class="inner' + atk("P:8") + '" x="402" y="164" width="7" height="14" rx="3"/>' +
+    '<rect class="inner" x="491" y="164" width="7" height="14" rx="3"/>' +
+    '<rect class="part" x="348" y="182" width="14" height="46" rx="3"/>' +
+    '<rect class="part" x="332" y="198" width="46" height="14" rx="3"/>' +
+    part("P:10", 'circle cx="405" cy="258" r="20"') +
+    '<circle class="inner" cx="405" cy="258" r="12"/>' +
+    part("P:11", 'circle cx="495" cy="258" r="20"') +
+    '<circle class="inner" cx="495" cy="258" r="12"/>' +
+    face("P:3", 545, 181) +
+    face("P:1", 569, 205) +
+    face("P:0", 545, 229) +
+    face("P:2", 521, 205) +
+    texts +
+    "</svg>"
+  );
+}
 // rumble per beat: duration in ms, strong and weak motor
 const PAD_RUMBLE = {
   hurt: [160, 0.7, 0.4],

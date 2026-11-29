@@ -495,7 +495,8 @@ export default [
   const list = DF.PAD.focusables(), last = list[list.length - 1];
   for (let i = 0; i < 40; i++) tap(13);
   const r = DF.PAD.focus.getBoundingClientRect(), s = scr.getBoundingClientRect();
-  const c = { atLast: DF.PAD.focus === last, scrolled: scr.scrollTop > 0, inside: r.top >= s.top - 1 && r.bottom <= s.bottom + 1 };
+  // down the screen ends on its last row, at Back or at Reset to defaults beside it
+  const c = { atLast: DF.PAD.focus === last || (DF.PAD.focus.matches("[data-back]") && DF.PAD.focus.parentNode === last.parentNode), scrolled: scr.scrollTop > 0, inside: r.top >= s.top - 1 && r.bottom <= s.bottom + 1 };
   scr.style.height = ""; DF.show("title");
   return { pass: Object.values(c).every(Boolean), c, r: [r.top, r.bottom], s: [s.top, s.bottom] };`),
   step("A held on Resume does not attack", `
@@ -923,9 +924,84 @@ export default [
   const hint = document.getElementById("hint");
   const c = { active: DF.PAD.active === true, ps: DF.PAD.fam === "ps", hint: hint.getClientRects().length > 0 && hint.textContent.startsWith("R1 attack") };
   return { pass: Object.values(c).every(Boolean), c, h: hint.textContent };`, "pad-fight"),
+  step("the controller layout tab", `
+  const q = (s) => document.querySelector(s), shown = (e) => !!e && e.getClientRects().length > 0;
+  const lab = (code) => { const t = q('#padDraw text[data-code="' + code + '"]'); return t ? t.textContent.replace(/\\s+/g, " ").trim() : null; };
+  const c = {};
+  DF.show("title"); DF.openMenu("controls");
+  // an earlier step may have left a PlayStation pad's names
+  pads(mk()); tick(2); pads(mk({ b: { 12: 1 } })); tick(2); pads(mk()); tick(2);
+  c.opensOnBindings = shown(q("#binds")) && !shown(q("#padDraw")) && q("#tabBinds").classList.contains("on") && shown(q("#btnDefaults"));
+  q("#tabLayout").click();
+  c.switched = !shown(q("#binds")) && !shown(q("#sens")) && shown(q("#padDraw svg")) && q("#tabLayout").classList.contains("on") && !q("#tabBinds").classList.contains("on") && !shown(q("#btnDefaults")) && shown(q("#scr-controls [data-back]"));
+  const box = (id) => q('#layouts [data-layout="' + id + '"]');
+  c.boxes = box("shoulder").classList.contains("on") && !box("face").classList.contains("on") && box("custom").disabled && !box("custom").classList.contains("on");
+  c.boxText = box("shoulder").textContent.includes("Strike with RB and RT.") && box("face").textContent.includes("Strike with X and Y.");
+  c.noGames = !/god of war|jedi|in the style/i.test(q("#scr-controls").textContent) && !/pauses\\./i.test(q("#paneLayout").textContent);
+  c.shoulder = lab("P:5") === "RB Attack · Interact" && lab("P:7") === "RT Heavy attack" && lab("P:2") === "X Flask" && lab("P:3") === "Y Class tool" && lab("P:1") === "B Dodge" && lab("P:6") === "Class ability LT" && lab("P:4") === "Guard and parry LB";
+  c.empty = lab("P:0") === "A Jump (not built yet)" && lab("dpad") === "Empty, kept for later abilities D-pad";
+  c.sticks = lab("P:10") === "Move · press LS to sprint Left stick" && lab("P:11") === "Right stick Look · press RS to lock on";
+  const atk = () => [...document.querySelectorAll("#padDraw .atk")].map((e) => e.dataset.btn).sort().join();
+  c.amber = atk() === "P:5,P:7";
+  box("face").click();
+  c.picked = DF.padLayout() === "face" && box("face").classList.contains("on") && !box("shoulder").classList.contains("on") && lab("P:2") === "X Attack · Interact" && lab("P:5") === "RB Flask" && atk() === "P:2,P:3";
+  c.stillThere = G.state === "controls" && shown(q("#padDraw svg"));
+  q("#tabBinds").click(); c.listFollows = shown(q("#binds")) && q('#binds [data-pact="heal"]').textContent === "RB";
+  DF.show("title"); DF.openMenu("controls"); c.reopensOnBindings = shown(q("#binds")) && !shown(q("#padDraw"));
+  DF.show("title"); reset(); return { pass: Object.values(c).every(Boolean), c };`),
+  step("the drawing follows the pad family and a custom set", `
+  const PS = "DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)";
+  const q = (s) => document.querySelector(s);
+  const lab = (code) => { const t = q('#padDraw text[data-code="' + code + '"]'); return t ? t.textContent.replace(/\\s+/g, " ").trim() : null; };
+  const c = {};
+  DF.show("title"); DF.openMenu("controls"); q("#tabLayout").click();
+  pads(mk()); tick(2); pads(mk({ b: { 12: 1 } })); tick(2); pads(mk()); tick(2);
+  c.xboxFirst = lab("P:5") === "RB Attack · Interact";
+  pads(mk({ id: PS, b: { 12: 1 } })); tick(2); pads(mk({ id: PS })); tick(2);
+  c.ps = DF.PAD.fam === "ps" && lab("P:5") === "R1 Attack · Interact" && lab("P:0") === "✕ Jump (not built yet)" && q('#layouts [data-layout="face"]').textContent.includes("Strike with Square and Triangle.") && q('#layouts [data-layout="shoulder"]').textContent.includes("Strike with R1 and R2.");
+  c.glyphs = [...document.querySelectorAll("#padDraw .glyph")].map((e) => e.textContent).sort().join("") === ["✕", "○", "□", "△"].sort().join("");
+  // a custom set: D-pad, Create and the touchpad bound, an action unbound
+  DF.setPadBind("heal", "P:12"); DF.setPadBind("tool", "P:8"); DF.setPadBind("dodge", "P:17"); DF.PAD_BIND.guard = null; DF.renderControls();
+  const all = q("#padDraw").textContent;
+  c.custom = DF.padLayout() === "custom" && q('#layouts [data-layout="custom"]').classList.contains("on") && !q('#layouts [data-layout="custom"]').disabled;
+  c.customDraw = lab("P:12") === "Flask D-pad up" && lab("P:8") === "Create Class tool" && lab("P:17") === "Touchpad Dodge" && !/Guard and parry/.test(all) && !/not built yet|kept for later/.test(all) && lab("P:0") === null && lab("P:2") === null;
+  q('#layouts [data-layout="shoulder"]').click(); c.away = DF.padLayout() === "shoulder" && !q('#layouts [data-layout="custom"]').disabled && lab("P:0") === "✕ Jump (not built yet)";
+  q('#layouts [data-layout="custom"]').click(); c.back = DF.padLayout() === "custom" && DF.PAD_BIND.heal === "P:12";
+  // a pure function: it draws a table it is handed, and an empty one
+  c.pure = DF.padDrawSvg({}, "xbox", "custom").startsWith("<svg") && DF.padDrawSvg(DF.PAD_LAYOUTS.face, "ps", "face").includes("Attack · Interact");
+  // a stick press given to another action says so
+  const d = document.createElement("div"); d.innerHTML = DF.padDrawSvg({ ...DF.DEFAULT_PAD, sprint: null, dodge: "P:10" }, "xbox", "custom");
+  c.stickOther = d.querySelector('text[data-code="P:10"]').textContent.replace(/\\s+/g, " ").trim() === "Move · press LS for dodge Left stick";
+  pads(mk()); tick(2); DF.show("title"); reset(); return { pass: Object.values(c).every(Boolean), c };`),
+  step("a pad reaches the tabs and picks a layout", `
+  const q = (s) => document.querySelector(s), c = {};
+  const press = (i) => { pads(mk({ b: { [i]: 1 } })); tick(2); pads(mk()); tick(3); };
+  DF.show("title"); DF.openMenu("controls"); pads(mk()); tick(2);
+  DF.PAD.setFocus(q("#tabLayout")); press(0);
+  c.tab = q("#tabLayout").classList.contains("on") && q("#padDraw svg") !== null;
+  DF.PAD.setFocus(q('#layouts [data-layout="face"]')); press(0);
+  c.picked = DF.padLayout() === "face" && DF.PAD.focus === q('#layouts [data-layout="face"]') && DF.PAD.focus.isConnected;
+  const f = DF.PAD.focusables();
+  c.reach = f.includes(q("#tabBinds")) && f.includes(q('#layouts [data-layout="shoulder"]')) && !f.includes(q('#layouts [data-layout="custom"]')) && !f.includes(q("#btnDefaults")) && !f.some((e) => q("#binds").contains(e));
+  press(1); c.back = G.state === "title";
+  reset(); return { pass: Object.values(c).every(Boolean), c };`),
+  step("pad layout shot, xbox", `
+  DF.show("title"); DF.openMenu("controls"); document.getElementById("tabLayout").click();
+  pads(mk({ b: { 13: 1 } })); tick(2); pads(mk()); tick(2); await draw(); await draw();
+  return { pass: DF.PAD.fam === "xbox" && DF.padLayout() === "shoulder" };`, "pad-layout-xbox"),
+  step("pad layout shot, playstation", `
+  const PS = "DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)";
+  pads(mk({ id: PS, b: { 13: 1 } })); tick(2); pads(mk({ id: PS })); tick(2);
+  document.querySelector('#layouts [data-layout="face"]').click(); await draw(); await draw();
+  return { pass: DF.PAD.fam === "ps" && DF.padLayout() === "face" };`, "pad-layout-ps"),
+  step("pad layout shot, custom", `
+  const PS = "DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)";
+  DF.setPadBind("heal", "P:12"); DF.setPadBind("tool", "P:15"); DF.setPadBind("lock", "P:8"); DF.setPadBind("dodge", "P:17"); DF.setPadBind("interact", "P:0"); DF.renderControls();
+  pads(mk({ id: PS })); tick(2); await draw(); await draw();
+  return { pass: DF.padLayout() === "custom" };`, "pad-layout-custom"),
   step("pad controls shot", `
   const PS = "DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)";
-  DF.show("controls"); pads(mk({ id: PS })); tick(); pads(mk({ id: PS, b: { 2: 1 } })); tick(2); pads(mk({ id: PS })); tick(2);
+  DF.show("title"); DF.openMenu("controls"); pads(mk({ id: PS })); tick(); pads(mk({ id: PS, b: { 2: 1 } })); tick(2); pads(mk({ id: PS })); tick(2);
   await draw(); await draw();
   const c = { active: DF.PAD.active === true, focus: !!DF.PAD.focus && DF.PAD.focus.classList.contains("padfocus"), col: getComputedStyle(document.getElementById("binds")).display !== "none" };
   return { pass: Object.values(c).every(Boolean), c };`, "pad-controls"),
