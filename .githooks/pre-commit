@@ -1,0 +1,19 @@
+#!/bin/sh
+# Refuse to commit unless gh's active github.com account is MaxJLerman
+# Fix with: gh auth switch --user MaxJLerman
+
+WANT=MaxJLerman
+
+if ! command -v gh >/dev/null 2>&1; then
+  echo "pre-commit: gh is not installed, so the gh account cannot be checked." >&2
+  exit 1
+fi
+
+GOT="$(gh auth status --active --hostname github.com --json hosts \
+  --jq '.hosts["github.com"][0].login' 2>/dev/null)"
+
+if [ "$GOT" != "$WANT" ]; then
+  echo "pre-commit: gh's active account is '${GOT:-none}', not $WANT." >&2
+  echo "  gh auth switch --user $WANT" >&2
+  exit 1
+fi
