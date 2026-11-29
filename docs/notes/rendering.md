@@ -29,6 +29,15 @@
   else is additive. `R.blob(x, z, s, a, yaw, len, y)` takes an optional
   heading, a stretch along it (an ellipse `len` times as long as wide) and
   a height (0.12 by default).
+- **The Healer's force field** (`07_render.js`, with the player's buff
+  auras). While `p.cls.counter` and the player is in `guard`, or
+  `p.shieldFx > 0`, a sphere of radius 1.2 m centred 1 m up in `c.col`:
+  a ribbon rim in the camera's plane (`R.cam.rx..uz`, so it is always
+  round), five latitude `R.ring`s, seven drifting sprites on the skin and
+  one faint sprite across it. Additive only, no new blend path, alphas low
+  so the figure reads through it. Brightness is `p.shieldFx` or, while
+  guarding, 0.45 faded in over 0.12 s, whichever is more. Looks: `shots/t36-guard.png`,
+  `t36-block.png`, `t36-parry.png`, `t36-hall-field.png`.
 - **Aftershock rings** (`G.waves`, the Warden for two's slam, `coop.md`) are
   drawn straight from the list, not from `G.rings`: in the effects pass after
   the rings, `R.ring` from `rr - band / 2` to `rr + band / 2` at height 0.2 in

@@ -92,6 +92,21 @@ charge and the focus, until the later tasks add their branches to
   for a heavy hit); `hslam` has 16. `hdash` is a short charge.
 - **Guard.** `guardArc` 3.3 is more than pi, so `hurtPlayer`'s `facing` test
   passes for a hit from any side: the guard holds from every side.
+- **Force field and counter.** `p.shieldFx` (0 to 1, decays over 0.3 s in
+  `playerUpdate`) is the drawing's brightness: 0.6 on a block, 1 on a
+  parry, set in `hurtPlayer` for a class with `counter`. A parry by such a
+  class (`CLASSES.healer.counter`) also heals `HEALER.parryHeal` (not past
+  full) and sets `p.counterT = HEALER.counterT`, which runs down in
+  `playerUpdate`. The next `doAct("light")` that starts a chain or dash move
+  (an execution does not) while `counterT > 0` sets `p.countering = true`
+  and `counterT = 0`. `startMove` clears `countering` first, so only that
+  first blow is the counter (a chain continuation is plain), and
+  `playerUpdate` clears it whenever the state is not `attack`. In
+  `hitEnemy` a melee, non-`pre` hit while `countering` multiplies by
+  `HEALER.counterMul`, and steals `HEALER.counterSteal` in place of
+  `c.steal`, past the ambush and back multipliers. `counterT`, `countering`
+  and `shieldFx` are cleared in `makePlayer`, `setClass`, `resetRun` and
+  `respawn`. The field is drawn in `07_render.js`, see `rendering.md`.
 - **Figure** (`makePlayerFig("healer")`): a robe, a circlet, a mace in
   `handR` and a book in `f.book` on `handL` (its pages carry a faint
   glow). `posePlayer` holds the book up at the chest, closes it for the
@@ -101,8 +116,9 @@ charge and the focus, until the later tasks add their branches to
   `VIOLET` by the class card and by the library's books
   (`shots/t36-card.png`, `shots/t35-books-classes.png`).
 - Tests: `tests/t36.mjs` (the mace's steal, the class's table, co-op
-  refusing it, screenshots of the idle, the chain, the slam, the guard
-  and the card) and the `healer` case of `tests/t6.mjs`.
+  refusing it, the block from behind, the parry heal, the counter's
+  damage, steal and lapse, screenshots of the idle, the chain, the slam,
+  the guard, a block, a parry, the field in the hall and the card) and the `healer` case of `tests/t6.mjs`.
 
 ## Recipe: add or tune a move
 

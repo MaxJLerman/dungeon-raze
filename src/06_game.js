@@ -577,6 +577,8 @@ const CLASSES = {
     guardArc: 3.3,
     col: AZURE,
     steal: HEALER.steal,
+    // a parry heals and readies a counter (hurtPlayer, doAct)
+    counter: true,
     dodge: { dist: 4.6, dur: 0.44, ifr: 0.28, cost: 22 },
     tool: { id: "mend", name: "Mend", max: 3, ch: "✚" },
     special: { id: "ward", name: "Guardian", cost: 50 },
@@ -2050,6 +2052,9 @@ function makePlayer(id) {
     gLine: 0,
     ddur: 0.42,
     hold: null,
+    counterT: 0,
+    countering: false,
+    shieldFx: 0,
   };
 }
 function setClass(id) {
@@ -2078,6 +2083,9 @@ function setClass(id) {
     buffT: 0,
     buf: null,
     parryWin: c.parry,
+    counterT: 0,
+    countering: false,
+    shieldFx: 0,
   });
 }
 function makeEnemy(s) {
@@ -2209,6 +2217,12 @@ function resetRun() {
   G.dark = { v: 0, to: 0 };
   G.insp = null;
   G.grabGrace = 0;
+  // the Healer's counter and force field do not outlive the run they were won in
+  if (G.player) {
+    G.player.counterT = 0;
+    G.player.countering = false;
+    G.player.shieldFx = 0;
+  }
   G.bossDead = false;
   G.bossSeen = false;
   G.gate = null;
@@ -2415,6 +2429,9 @@ function respawn() {
     buff: null,
     buffT: 0,
     hold: null,
+    counterT: 0,
+    countering: false,
+    shieldFx: 0,
   });
   G.grabGrace = 0;
   // the same cave again: its rubble has to come out of the field
@@ -2861,8 +2878,14 @@ function hitEnemy(e, dmg, post, o = {}) {
     p.hp = Math.min(p.maxHp, p.hp + dmg * 0.15);
   }
   // the Healer's mace keeps a share of what it deals, past every multiplier
+  // (a counter hits harder and keeps more)
+  if (c.counter && p.countering && o.src === "melee" && !o.pre) mult *= HEALER.counterMul;
   if (c.steal && o.src === "melee" && !o.pre)
-    p.hp = Math.min(p.maxHp, p.hp + dmg * mult * c.steal);
+    p.hp = Math.min(
+      p.maxHp,
+      p.hp +
+        dmg * mult * (c.counter && p.countering ? HEALER.counterSteal : c.steal),
+    );
   const hp0 = e.hp;
   // a co-op client proposes its hit to the host and shows its own guess
   if (NET && NET.onHit(e, dmg * mult, post, o, mult)) {
@@ -3026,6 +3049,12 @@ function hurtPlayer(dmg, e, atk) {
       p.stam = Math.min(p.maxStam, p.stam + 10);
       say("PARRY", "good", 0.7);
       G.run.parry++;
+      // the Healer's parry heals and readies a counter: the next swing
+      if (c.counter) {
+        p.hp = Math.min(p.maxHp, p.hp + HEALER.parryHeal);
+        p.counterT = HEALER.counterT;
+        p.shieldFx = 1;
+      }
       PAD.rumble("parry");
       if (e && !e.dead) {
         e.posture += atk.pp || (e.def.boss ? 30 : 42);
@@ -3054,6 +3083,7 @@ function hurtPlayer(dmg, e, atk) {
     SFX.block();
     sparks(p.x + kdx * 0.6, 1.2, p.z + kdz * 0.6, 6, WHITE, 5, 0.25);
     G.shake = Math.max(G.shake, 0.3);
+    if (c.counter) p.shieldFx = Math.max(p.shieldFx, 0.6);
     if (p.stam <= 0) {
       p.state = "gbreak";
       p.t = 0;
@@ -3333,6 +3363,7 @@ function startMove(id, base, free) {
     p.stamDelay = 0.75;
   }
   p.state = "attack";
+  p.countering = false;
   p.move = id;
   p.atk = ++G.atkN;
   p.t = 0;
@@ -4005,6 +4036,11 @@ function playerUpdate(dt) {
   p.toolCD -= dt;
   p.parryCD -= dt;
   p.restCD -= dt;
+  // the Healer's counter: a window after a parry, spent by the next swing, and
+  // over when that attack is
+  if (p.counterT > 0) p.counterT = Math.max(0, p.counterT - dt);
+  if (p.state !== "attack") p.countering = false;
+  if (p.shieldFx > 0) p.shieldFx = Math.max(0, p.shieldFx - dt / 0.3);
   if (G.zone === "hub") {
     // the hall is for practice: focus and tool charges come back on their own
     p.focus = Math.min(100, p.focus + 25 * dt);
@@ -4130,10 +4166,15 @@ function playerUpdate(dt) {
         startExecute(e);
         return true;
       }
-      return startMove(
+      const ok = startMove(
         wasSprint && p.dspeed > c.run * 0.8 ? c.dash : c.chain,
         inYaw(),
       );
+      if (ok && c.counter && p.counterT > 0) {
+        p.countering = true;
+        p.counterT = 0;
+      }
+      return ok;
     }
     if (a === "heavy") return startMove(c.heavy, inYaw());
     if (a === "dodge") return startDodge(ix, iz, il);

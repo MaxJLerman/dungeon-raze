@@ -1131,6 +1131,51 @@ function render() {
       R.ring(p.x, 0.15, p.z, 0.9, 1.3, 1, 0.85, 0.45, 0.9);
       R.ring(p.x, 1.2, p.z, 0.95, 1.1, 1, 0.85, 0.45, 0.5);
     }
+    // the Healer's force field: a sphere of light round the body, held while
+    // the guard is up and flashed by a block (0.6) or a parry (1). Additive
+    // rings and glints only, so the figure reads through it.
+    if (p.cls.counter && (p.state === "guard" || p.shieldFx > 0)) {
+      const k = Math.max(
+          p.state === "guard" ? 0.45 * Math.min(1, p.guardT * 8) : 0,
+          p.shieldFx,
+        ),
+        cy = 1.0,
+        SR = 1.2,
+        cc = p.cls.col,
+        cm = R.cam;
+      // the rim, always round to the eye
+      R.ribbon(
+        28,
+        (u, side) => {
+          const an = u * TAU,
+            rr = SR + (side ? 0.025 : -0.025),
+            ca = Math.cos(an) * rr,
+            sa = Math.sin(an) * rr;
+          return [
+            p.x + cm.rx * ca + cm.ux * sa,
+            cy + cm.ry * ca + cm.uy * sa,
+            p.z + cm.rz * ca + cm.uz * sa,
+          ];
+        },
+        cc[0],
+        cc[1],
+        cc[2],
+        () => 0.5 * k,
+      );
+      // rings of latitude, and a slow soft shimmer on the skin
+      for (let i = -2; i <= 2; i++) {
+        const dy = i * 0.42,
+          rr = Math.sqrt(SR * SR - dy * dy);
+        R.ring(p.x, cy + dy, p.z, rr - 0.025, rr + 0.025, cc[0], cc[1], cc[2], (0.3 - Math.abs(i) * 0.05) * k);
+      }
+      for (let i = 0; i < 7; i++) {
+        const an = G.t * 0.9 + i * 0.9,
+          dy = Math.sin(G.t * 0.6 + i * 2.3) * 0.8,
+          rr = Math.sqrt(SR * SR - dy * dy);
+        R.sprite(p.x + Math.cos(an) * rr, cy + dy, p.z + Math.sin(an) * rr, 0.22, cc[0], cc[1], cc[2], 0.6 * k);
+      }
+      R.sprite(p.x, cy, p.z, SR * 1.15, cc[0], cc[1], cc[2], 0.12 * k);
+    }
   }
   for (const q of G.pending) {
     if (!q.beam) continue;

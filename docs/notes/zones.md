@@ -518,7 +518,7 @@
   space); every binding more saturated than its class's colour (the
   spread between its strongest and weakest channel, over the strongest)
   and its strongest channel 0.45 to 0.6; 200 records of
-  one gate fewer books, all clear and in order, on E and on C, 63 all
+  one gate fewer books, all clear and in order, on E and on C, 64 all
   booked, a full E putting nothing on D; an unknown gate or class (and
   `constructor`, `__proto__`, `toString`) no book and no throw; the
   hall's `pos`, its length and `coopWorldSum` the same with 50 records as
@@ -532,8 +532,9 @@
   `shots/t35-books.png` (E with 23 records, D with 6, from (0, -31)
   facing the left wall), `shots/t35-books-s.png` (S with a dozen, from
   (2, -30.5) facing it over the table), `shots/t35-books-classes.png`
-  (two books of each of the eight classes in `CLASSES`' order on E's
-  eye-level board, from (-4, -30.5) over the player's head) and
+  (two books of each of the nine classes in `CLASSES`' order, 18 books, on
+  E's eye-level board and the 18th on the board above, from (-4, -30.5)
+  over the player's head) and
   `shots/t35-books-none.png` (the first view with no records: bare
   shelves).
   Then the lectern: the prompt with the key's name at (0, -31) facing
