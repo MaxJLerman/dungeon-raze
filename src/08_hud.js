@@ -2,12 +2,10 @@
 const $ = (id) => document.getElementById(id);
 // a whole number with thousands separators: 12,345,678
 const numText = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-// The hall's label slots: names for the PL_ARCHES nearest arches in sight,
-// then PL_LABELS for the world's own labels (the library's door, six
-// shelves' letters and six mouths'). A world with more labels than that
-// shows only the first PL_LABELS.
-const PL_ARCHES = 6,
-  PL_LABELS = 13;
+// The hall's label slots: a pool of HUD_LABELS, filled each frame with the
+// nearest labels on show, the arches' names and the world's own labels
+// (the library's door, the shelves' letters and the mouths') together.
+const HUD_LABELS = 16;
 const HUD = (() => {
   let el = null,
     ebars = [],
@@ -73,11 +71,9 @@ const HUD = (() => {
         tier: -1,
       });
     }
-    // a slot for each of the nearest arches' names, then for the hall's own
-    // labels: the library's door and a letter for each rank's shelves and
-    // for each mouth
+    // the pool of label slots
     const ph = $("plabels");
-    for (let i = 0; i < PL_ARCHES + PL_LABELS; i++) {
+    for (let i = 0; i < HUD_LABELS; i++) {
       const d = document.createElement("div");
       d.className = "pl";
       ph.appendChild(d);
@@ -280,48 +276,46 @@ const HUD = (() => {
       mapT = 0.1;
       drawMap();
     }
-    // a name above each of the nearest arches that are near, in sight and
-    // in view, then the world's own labels (the library's door, the shelves'
-    // and the mouths' letters) that are near and in sight
-    const ps = hub ? G.world.portals : [],
-      ls = G.world.labels || [],
-      ng = PL_ARCHES,
-      sees = G.world.losHigh || G.world.los,
-      near = ps
-        .map((q) => [Math.hypot(q.x - p.x, q.z - p.z), q])
-        .filter(([d, q]) => d < 16 && sees(p.x, p.z, q.x, q.z))
-        .sort((a, b) => a[0] - b[0]);
-    for (let i = 0; i < plabels.length; i++) {
-      const b = plabels[i];
-      let s = null,
-        text = "",
-        sealed = false,
-        letter = false;
-      if (i < ng) {
-        const q = near[i] && near[i][1];
-        if (q) {
-          s = onScreen(q.x, 4.3, q.z);
-          text = GRADES[q.rank].name + (q.open ? "" : " · Sealed");
-          sealed = !q.open;
-        }
-      } else {
-        const l = ls[i - ng];
-        if (l && labelSeen(l)) {
-          s = onScreen(l.x, l.y, l.z);
-          text = l.text;
-          // a shelf's or a mouth's letter is lit while its rank is open: an
-          // arch of the rank is
-          letter = !!l.rank;
-          sealed = letter && !ps.some((o) => o.rank === l.rank && o.open);
-        }
+    // The labels on show, nearest first, as many as there are slots: an
+    // arch's name over each arch within 16 m in sight and in view, its gate's
+    // name, or as HUB_OPT says when it is sealed; then the world's own labels
+    // that are near, in sight and in view. A shelf's or a mouth's letter is
+    // sealed while its rank's mouth is.
+    const on = [];
+    if (hub) {
+      const sees = G.world.losHigh || G.world.los;
+      for (const q of G.world.portals) {
+        const d = Math.hypot(q.x - p.x, q.z - p.z),
+          s = d < 16 && sees(p.x, p.z, q.x, q.z) && onScreen(q.x, 4.3, q.z);
+        if (!s) continue;
+        const g = gateDef(q.gate),
+          name = g ? g.name : GRADES[q.rank].name;
+        on.push({ d, s, text: q.open ? name : HUB_OPT.sealedNames ? name + " · Sealed" : "Sealed", sealed: !q.open, letter: false });
       }
+    }
+    const mouths = G.world.mouths || [];
+    for (const l of G.world.labels || []) {
+      const s = labelSeen(l) && onScreen(l.x, l.y, l.z);
+      if (!s) continue;
+      const m = l.rank ? mouths.find((o) => o.rank === l.rank) : null;
+      on.push({ d: Math.hypot(l.x - p.x, l.z - p.z), s, text: l.text, sealed: !!l.rank && !(m && m.open), letter: !!l.rank });
+    }
+    on.sort((a, b) => a.d - b.d);
+    for (let i = 0; i < plabels.length; i++) {
+      const b = plabels[i],
+        o = on[i],
+        s = o ? o.s : null,
+        text = o ? o.text : "",
+        sealed = !!o && o.sealed,
+        letter = !!o && o.letter;
       if (!s) {
         b.d.style.display = "none";
         continue;
       }
-      if (b.text !== text || b.sealed !== sealed) {
+      if (b.text !== text || b.sealed !== sealed || b.letter !== letter) {
         b.text = text;
         b.sealed = sealed;
+        b.letter = letter;
         b.d.textContent = text;
         b.d.classList.toggle("sealed", sealed);
         b.d.classList.toggle("letter", letter);

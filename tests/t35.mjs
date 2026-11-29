@@ -143,12 +143,16 @@ export default [
     table: f(4, -30) < 0 && L.table.join() === "3,-31,5,-29",
     ceil: w.ceilAt(0, 0) === 7 && w.ceilAt(0, -16.9) === 7 && w.ceilAt(0, -17) === 4 && w.ceilAt(0, -22) === 4 &&
       w.ceilAt(0, -26.9) === 4 && w.ceilAt(0, -27) === 4.6 && w.ceilAt(0, -33) === 4.6,
-    // the seven braziers', the wash, the lectern's and one for each of E's two open arches
-    lights: w.lights.length === 11 && w.lights.every((l) => [l.x, l.y, l.z, l.i, l.r, l.ph].every(Number.isFinite)),
+    // the hall's and the library's seven braziers', the wash, the lectern's
+    // and one for each of E's two open arches; then the rank rooms' six
+    // braziers, six crystals and six sconces and the corridors' sixteen
+    lights: w.lights.length === 11 + 18 + 16 && w.lights.every((l) => [l.x, l.y, l.z, l.i, l.r, l.ph].every(Number.isFinite) && typeof l.area === "string"),
     libLights: [[1.4, -22, 8], [3, -35, 10], [-3, -35, 10]].every(([x, z, r]) => w.lights.some((l) => l.x === x && l.z === z && l.r === r)) &&
       w.lights.some((l) => l.x === 0 && l.y === 2.2 && l.z === -33 && l.i === 1.8 && l.r === 9),
-    // a halo for each brazier and nothing else: the hall's four and three more
-    halos: w.halos.length === 7,
+    // a halo for each brazier and sconce and nothing else: the hall's four,
+    // the library's three, the rank rooms' six braziers and six sconces and
+    // the corridors' sixteen
+    halos: w.halos.length === 7 + 12 + 16,
     // sight at a label's height: over the table and a brazier, not through a wall
     high: w.losHigh(0, -31, 6.7, -30.5) && !w.los(0, -31, 6.7, -30.5) && w.losHigh(0, -31, -3.5, -37.7) && !w.losHigh(0, -20, -6.7, -30.5) && !w.losHigh(0, -10, 6, -22),
     lecternAt: !!w.lectern && w.lectern.x === 0 && w.lectern.z === -33 && w.lectern.yaw === 0,
@@ -316,6 +320,29 @@ export default [
   const seen = {};
   for (const yaw of [Math.PI / 2, -Math.PI / 2, Math.PI]) { look(0, -31, yaw); for (const t of letters) { const d = label(t); if (d) seen[t] = d.classList.contains("sealed"); } }
   c.sealed = letters.every((t) => seen[t] === (t !== "E"));
+  // in E's room facing its arches, turned either way: each arch's gate's
+  // name, a sealed one's with " · Sealed" or, with HUB_OPT.sealedNames
+  // false, "Sealed" alone, styled sealed
+  const er = DF.hubRooms()[0].room, ex = (er[0] + er[2]) / 2 - 2, ez = (er[1] + er[3]) / 2;
+  const arches = () => { const out = [];
+    for (const yaw of [Math.PI / 2, Math.PI / 4, Math.PI * 0.75]) { look(ex, ez, yaw); for (const d of document.querySelectorAll("#plabels .pl")) if (d.style.display === "block") out.push([d.textContent, d.classList.contains("sealed")]); }
+    return out; };
+  const has = (L, t, s) => L.some(([x, y]) => x === t && y === s);
+  const named = arches();
+  c.named = DF.HUB_OPT.sealedNames === true && has(named, "The Cave", false) && has(named, "The Sewer", false) &&
+    has(named, "Hollow Wood · Sealed", true) && has(named, "Drowned Station · Sealed", true) && !named.some(([t]) => /rank gate/.test(t));
+  let nameless = [];
+  DF.HUB_OPT.sealedNames = false;
+  try { nameless = arches(); } finally { DF.HUB_OPT.sealedNames = true; }
+  c.nameless = has(nameless, "The Cave", false) && has(nameless, "The Sewer", false) && has(nameless, "Sealed", true) &&
+    !nameless.some(([t]) => /Hollow Wood|Drowned Station|· Sealed/.test(t));
+  // a pool of 16 slots, and never more on show standing anywhere in the
+  // hall, facing any of four ways
+  let most = 0, where = null;
+  for (let x = G.world.minX; x <= G.world.minX + G.world.W; x += 2) for (let z = G.world.minZ; z <= G.world.minZ + G.world.H; z += 2) {
+    if (G.world.fieldAt(x, z) < 0.5) continue;
+    for (const yaw of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) { look(x, z, yaw); const n = shown().length; if (n > most) { most = n; where = [x, z, yaw]; } } }
+  c.pool = document.querySelectorAll("#plabels .pl").length === 16 && most > 4 && most <= 16;
   // a cleared E opens D once D has a gate built, and D's letter with it
   const grove = DF.gateDef("grove"); grove.live = true;
   try {
@@ -332,7 +359,7 @@ export default [
   for (const yaw of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) { look(p.x, p.z, yaw); cave = cave.concat(shown()); }
   c.cave = G.world.labels === undefined && !cave.some((t) => t === "Library" || letters.includes(t));
   DF.enterHub(); G.manual = true; look(0, -10, 0);
-  return { pass: Object.values(c).every(Boolean), c, start, room: [...room] };`),
+  return { pass: Object.values(c).every(Boolean), c, start, room: [...room], most, where };`),
   step("the camera stays under the lintels", `
   DF.setClass("fighter"); DF.enterHub(); DF.show("play"); G.manual = true; const w = G.world, p = G.player;
   const place = (x, z, yaw, pitch) => { p.x = x; p.z = z; p.yaw = yaw; cam.yaw = yaw; cam.pitch = pitch; cam.px = x; cam.pz = z; cam.cd = cam.dist; DF.sim(0.5); for (let i = 0; i < 30; i++) DF.camUpdate(1 / 60); };
@@ -429,6 +456,50 @@ export default [
   function has(L, l) { return L.some((o) => o.x === l.x && o.z === l.z); }
   const c = { two: open.length === 2 && open.every((q) => q.rank === "E"), one: lit.every((ls) => ls.length === 1 && ls[0].c === DF.GRADES.E.col), n: would.length === 24, reach: reach.length === 0, same, picked: got.length === 10 && miss.length === 0 };
   return { pass: Object.values(c).every(Boolean), c, miss, reach, lr: would.map((l) => l.q.gate + " " + l.r).join(", ") };`),
+  step("every rank's room and corridor is lit by its own", `
+  // Each room has a brazier and a sconce (amber) and a crystal's light in
+  // its rank's colour, as well as its arches'; each corridor leg of 5 m or
+  // more a sconce. Every one of them reaches no floor but its own rank's
+  // (read from AREAS). With all four of a room's arches open, standing in
+  // it at its door and its middle facing five ways, all seven of its lights
+  // are picked; in a corridor, at each leg's middle facing either way, all
+  // of its own. Every halo is a flame with a light, and the dressing's
+  // lights are the same whatever the save.
+  ${look} ${AREAS} DF.resetCleared(); DF.setClass("fighter");
+  const amber = DF.CRY.amber, same = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 1e-9);
+  const dist = (l, b) => Math.hypot(Math.max(b[0] - l.x, 0, l.x - b[2]), Math.max(b[1] - l.z, 0, l.z - b[3]));
+  const has = (L, l) => L.some((o) => o.x === l.x && o.y === l.y && o.z === l.z);
+  const was = DF.R.setLights, bad = [], n = {};
+  let got = null;
+  DF.R.setLights = (L) => { got = L.slice(); return was(L); };
+  try {
+    for (const r of DF.hubRooms()) {
+      DF.enterHub(null, DF.hubArches().map((q) => ({ ...q, open: q.rank === r.rank }))); G.manual = true;
+      const w = G.world, room = w.lights.filter((l) => l.area === "room " + r.rank), way = w.lights.filter((l) => l.area === "corridor " + r.rank);
+      n[r.rank] = [room.length, way.length];
+      const col = DF.GRADES[r.rank].col;
+      if (room.length !== 7 || room.filter((l) => same(l.c, amber)).length !== 2 || room.filter((l) => same(l.c, col)).length !== 5) bad.push([r.rank, "room lights"]);
+      // a lamp on every leg of 5 m or more
+      const P = r.path;
+      for (let i = 1; i < P.length; i++) { const a = P[i - 1], q = P[i], L = Math.hypot(q[0] - a[0], q[1] - a[1]);
+        if (L >= 5 && !way.some((l) => Math.abs((l.x - a[0]) * (q[1] - a[1]) - (l.z - a[1]) * (q[0] - a[0])) / L < 1.5 && (l.x - a[0]) * (q[0] - a[0]) + (l.z - a[1]) * (q[1] - a[1]) > 0 && (l.x - q[0]) * (a[0] - q[0]) + (l.z - q[1]) * (a[1] - q[1]) > 0)) bad.push([r.rank, "leg", i]); }
+      for (const l of room.concat(way)) {
+        if (!(l.r >= 1.5) || areas.some((a) => a.rank !== r.rank && a.boxes.some((b) => dist(l, b) <= l.r))) bad.push([r.rank, "reach", l.x, l.z, l.r]);
+      }
+      // the views: the room's way in (fx, fz), at its door and its middle
+      const d = P[P.length - 1], a = P[P.length - 2], fx = Math.sign(d[0] - a[0]), fz = Math.sign(d[1] - a[1]), b = r.room, yaw0 = Math.atan2(fx, fz);
+      for (const [x, z] of [[d[0] + fx, d[1] + fz], [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]]) for (const t of [0, 0.25, -0.25, 0.5, -0.5]) {
+        look(x, z, yaw0 + t * Math.PI); DF.buildLights();
+        const miss = room.filter((l) => !has(got, l)); if (miss.length) bad.push([r.rank, "room picked", x, z, t, miss.length]); }
+      for (let i = 1; i < P.length; i++) { const a = P[i - 1], q = P[i], x = (a[0] + q[0]) / 2, z = (a[1] + q[1]) / 2, yaw = Math.atan2(q[0] - a[0], q[1] - a[1]);
+        for (const t of [0, Math.PI]) { look(x, z, yaw + t); DF.buildLights(); const miss = way.filter((l) => !has(got, l)); if (miss.length) bad.push([r.rank, "corridor picked", i, t, miss.length]); } }
+    }
+  } finally { DF.R.setLights = was; }
+  DF.enterHub(); G.manual = true;
+  const w = G.world, solo = DF.genHub(), co = DF.genHub(true), key = (L) => L.filter((l) => !/^room/.test(l.area) || same(l.c, amber) || l.y !== DF.ARCH_LIGHT.y).map((l) => [l.x, l.y, l.z, l.r, l.area].join()).join(";");
+  const c = { rooms: bad.length === 0, flames: w.halos.length > 7 && w.halos.every((h) => w.lights.some((l) => Math.hypot(l.x - h.x, l.z - h.z) < 0.5 && same(l.c, amber))),
+    solid: w.halos.filter((h) => h.y < 2).every((h) => w.fieldAt(h.x, h.z) < 0), save: key(solo.lights) === key(co.lights) };
+  return { pass: Object.values(c).every(Boolean), c, bad: bad.slice(0, 10), n };`),
   // ---- the books: one on its gate's shelves for every recorded run ----
   bstep("a record is a book on its gate's shelf", `
   DF.runsDrop();

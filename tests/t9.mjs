@@ -57,6 +57,26 @@ export default [
     wait: 700,
     shot: "hub_lit_" + r,
   })),
+  // each rank's corridor: from the start of its longest leg, a third of the
+  // way along, looking along it toward the room
+  ...["E", "D", "C", "B", "A", "S"].map((r, i) => ({
+    name: "hub_way_" + r,
+    eval: `(() => { DF.setClass("fighter"); DF.enterHub(); const P = DF.hubRooms()[${i}].path;
+      const k = P.slice(1).reduce((m, q, j) => (Math.hypot(q[0] - P[j][0], q[1] - P[j][1]) > Math.hypot(P[m + 1][0] - P[m][0], P[m + 1][1] - P[m][1]) ? j : m), 0), a = P[k], q = P[k + 1];
+      ${at("a[0] + (q[0] - a[0]) / 3", "a[1] + (q[1] - a[1]) / 3", "Math.atan2(q[0] - a[0], q[1] - a[1])", 0.3)} return { pass: G.zone === "hub" }; })()`,
+    wait: 700,
+    shot: "hub_way_" + r,
+  })),
+  // E's room from just inside its door, turned to see all four arches, the
+  // sealed ones named, then the same view with HUB_OPT.sealedNames false: the
+  // two differ only in the sealed labels
+  ...[["room_E_named", true], ["room_E_nameless", false]].map(([shot, on]) => ({
+    name: shot,
+    eval: `(() => { DF.setClass("fighter"); DF.resetCleared(); DF.enterHub(); DF.HUB_OPT.sealedNames = ${on}; const b = DF.hubRooms()[0].room; ${at("(b[0] + b[2]) / 2 - 4.5", "(b[1] + b[3]) / 2 + 3", 2.1, 0.18)} return { pass: G.zone === "hub" }; })()`,
+    wait: 700,
+    shot,
+  })),
+  { eval: `(() => { DF.HUB_OPT.sealedNames = true; return { pass: true }; })()` },
   // the whole hall from above, north at the top: the ceilings and the walls'
   // upper courses left out of what is drawn, the light raised and the fog
   // off, so the plan reads

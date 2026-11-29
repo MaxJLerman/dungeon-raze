@@ -63,7 +63,8 @@ export default [
     // the mouths in sight from the start, and every arch from its return point
     sight: mfront.every((q) => w.los(w.spawn.x, w.spawn.z, q.x, q.z)) && P.every((q, i) => w.los(front[i].x, front[i].z, q.x, q.z)),
     ceil: w.ceilAt(0, 0) === 7,
-    lights: w.lights.length === 11,
+    // the hall's and the library's, E's two open arches' and the rank rooms' dressing (t35)
+    lights: w.lights.length === 45,
     names: DF.GRADES.E.name === "E-rank gate" && DF.GRADES.S.name === "S-rank gate",
   };
   return { pass: Object.values(c).every(Boolean), c };`),
@@ -182,10 +183,11 @@ export default [
   { wait: 500 },
   step("hall HUD", `${shown}
   const L = [...document.querySelectorAll("#plabels > *")].filter((e) => getComputedStyle(e).display !== "none");
-  const open = L.find((e) => e.textContent.trim() === "E-rank gate"), sealed = L.find((e) => e.textContent.trim() === "E-rank gate · Sealed");
+  const open = L.find((e) => e.textContent.trim() === "The Cave"), sealed = L.find((e) => /^(Hollow Wood|Drowned Station) · Sealed$/.test(e.textContent.trim()));
   // the room's own arches, and none of another room's through its walls (D's is 14.5 m off, behind the north wall)
+  const others = DF.GATES.filter((g) => g.rank !== "E").map((g) => g.name);
   const c = { open: !!open && !open.classList.contains("sealed"), sealed: !!sealed && sealed.classList.contains("sealed"),
-    far: !L.some((e) => /^[DCBAS]-rank/.test(e.textContent.trim())), map: !shown("map"), fade: getComputedStyle(document.getElementById("fade")).opacity === "0" };
+    far: !L.some((e) => others.some((t) => e.textContent.trim().startsWith(t))), map: !shown("map"), fade: getComputedStyle(document.getElementById("fade")).opacity === "0" };
   // the fade must cover the HUD too: probe which element is on top of the health bar
   const fd = document.getElementById("fade"), r = document.getElementById("hpF").getBoundingClientRect();
   const hud = document.getElementById("hud"); hud.style.pointerEvents = fd.style.pointerEvents = "auto";
@@ -459,7 +461,7 @@ export default [
     if (Math.abs(v[i] - hf.x) < 0.01 && Math.abs(v[i + 2] - hf.z) < 2 && v[i + 1] > 3 && v[i + 1] < 4.1) room = true;
   }
   const f = DF.portalFront(w.portals[0], 3.5), at = DF.portalFront(home, -0.3);
-  return { pass: frame && !room && w.fieldAt(14.45, 0) < 0.1 && w.fieldAt(at.x, at.z) > 0.5 && Math.abs(f.x - 10.5) < 0.01 && w.lights.length === 10 && w.portals.length === 1 && w.mouths.length === 6, frame, room };`),
+  return { pass: frame && !room && w.fieldAt(14.45, 0) < 0.1 && w.fieldAt(at.x, at.z) > 0.5 && Math.abs(f.x - 10.5) < 0.01 && w.lights.length === 44 && w.portals.length === 1 && w.mouths.length === 6, frame, room };`),
   step("zone air is not shared", `
   DF.enterHub(); const a = DF.R.env.amb[0]; DF.R.env.amb[0] = 9; DF.enterHub(); const hub = DF.R.env.amb[0];
   DF.enterCave("cave", 99); const c = DF.R.env.fogD; DF.R.env.fog[0] = 9; DF.enterCave("cave", 99); const cave = DF.R.env.fog[0]; DF.enterHub();

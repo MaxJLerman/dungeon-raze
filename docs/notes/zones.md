@@ -11,8 +11,9 @@
   `null` (an own-property lookup: `"__proto__"` is null), `rankGates(rank)`
   a rank's four in arch order. The entries are plain objects: a test may
   set one `live` and must put it back. `GRADE_IDS` and `GRADES` stay, as
-  the ranks and their colours (`GRADES[r].name` is "E-rank gate", an
-  arch's label until Task 4 of the gate rooms names the arches).
+  the ranks and their colours (`GRADES[r].name`, "E-rank gate", is only
+  the label of an arch with no gate, as a test's list of arches can have;
+  an arch's label is its gate's `name`, **Labels**).
 - `G.zone` is `"hub"` for the hall or `"cave"`, and stays `"cave"` for every
   gate's run, the sewer included. `G.gid` says which gate (an id of
   `GATES`) and `G.grade` its rank; both are the gate last entered, set by
@@ -140,14 +141,18 @@
   to 17, ceiling `TOP` 7. Its grid is `minX` -34, `minZ` -42, `W` 68, `H`
   92 (x -34 to 34, z -42 to 50): the hall, the library south of it and the
   six corridors and rooms north and to either side, 3 m spare all round.
-  Its lists: six pillars, seven braziers (the hall's four, at x ±12 and z
-  -5 and 3, then the library's three), and with nothing cleared eleven
-  lights: the seven braziers' (radius 17 in the hall, 8 in the corridor,
-  10 in the room), one per open arch (the cave's and the sewer's, each
-  reaching `lr`, **An arch's light**), the
-  cool wash over the mouths and the lectern's. A brazier's `lr` is its
-  light's radius. Seven halos, one per brazier: in the hall a halo is drawn
-  as a brazier's flame, so nothing else gets one.
+  Its lists: six pillars, thirteen braziers (the hall's four, at x ±12 and
+  z -5 and 3, the library's three, then one in each rank room, **The rank
+  rooms' dressing**), and with nothing cleared 45 lights: the thirteen
+  braziers' (radius 17 in the hall, 8 in the corridor, 10 in the room, a
+  rank room's cut by `hubReach`), one per open arch (the cave's and the
+  sewer's, each reaching `lr`, **An arch's light**), the cool wash over the
+  mouths, the lectern's, the six rooms' crystals and the 22 sconces' (six
+  in the rooms, sixteen in the corridors). A brazier's `lr` is its light's
+  radius. 35 halos, one per brazier and sconce: in the hall a halo is
+  drawn as a flame (sized by its `s`, 1.5 a brazier's and 0.8 a
+  sconce's), so nothing else gets one. Every light carries `area`, the
+  part of the hall it stands in (`areaAt`, below).
 - **The rank rooms** (`hubRooms()` in `03b_hub.js`). For each rank, in
   `GRADE_IDS` order, `{ rank, path, room }`: `path` is its corridor's
   centreline from its mouth on the north wall (z = 17) to its room's door,
@@ -201,7 +206,60 @@
   | A | fortress 10 | lantern 10 | giants 10 | mirror 7.8 |
   | S | spire 10 | nest 10 | isles 7.8 | deadgod 9.5 |
 
-  The short ones are a known problem (below).
+  The short ones no longer leave a room dark: every room has lights of its
+  own (below). `hubReach(rank, x, z, cap)` is the rule for any light of a
+  rank's: at most `cap`, and `ARCH_LIGHT.gap` short of the nearest floor
+  not that rank's; `archLightR` is it with `ARCH_LIGHT.r` at the arch's
+  light.
+- **The rank rooms' dressing** (`DRESS`, `hubDressing()`,
+  `hubRankRooms` in `03b_hub.js`). Every room and corridor is dressed the
+  same in both halls and whatever the save (the co-op hall must build the
+  solo hall's mesh but for what is open, t35). In each room, in its own
+  axes (`roomFrame(r)`: the way in from the corridor's last leg, its
+  right, its middle, `hf` half its length and `hr` half its width): one
+  standing brazier on the middle line 1.3 m from the far wall, between the
+  two far arches (solid to 0.8 m and drawn and lit as the hall's are); a
+  crystal in the rank's colour hanging from the ceiling's middle, a stone
+  rose and a glowing ring round it, with a light in the rank's colour at y
+  4.2; a sconce in the middle of the wall with the door; and on the floor
+  round the middle two rings in the rank's colour (r 0.7 to 0.82 and 2.2
+  to 2.4, a faint glow). Each corridor has a sconce for every 6 m of each
+  leg of 5 m or more, at even steps along it, on whichever wall its light
+  reaches further from (the right as the player walks in on a tie): one in
+  E's and S's, four in D's and A's, three in C's and B's. A sconce is a
+  plate in the rank's trim on the wall, an arm and a bowl of fire 0.35 m
+  out with its top at 2.6 (a halo, drawn as a small flame); its light
+  stands 0.8 m out at y 2.2, so the wall behind it is not burnt white and
+  a short reach still finds the floor. Every wall of a rank's corridor and
+  room has the rank's colour in a band from 3.6 to 3.9 (`RANK_TRIM`,
+  glowing a little, so a corridor reads with no light near), under the
+  doors' tops so it runs unbroken from the mouth to the far wall. Every
+  light is cut by `hubReach`: brazier at most 8, crystal 9, sconce 5:
+
+  | Rank | Brazier | Crystal | Room's sconce | Corridor's sconces |
+  | --- | --- | --- | --- | --- |
+  | E | 8 | 9 | 4.3 | 3.7 |
+  | D | 8 | 9 | 5 | 2.3, 3.6, 3.6, 4.3 |
+  | C | 7.5 | 7.5 | 2.2 | 2.3, 2.3, 2.3 |
+  | B | 7.5 | 7.5 | 2.2 | 2.3, 2.3, 2.3 |
+  | A | 8 | 9 | 5 | 2.3, 3.6, 3.6, 4.3 |
+  | S | 8 | 9 | 4.3 | 3.7 |
+
+  A room so has three lights of its own and up to four arches': seven,
+  with the player's lamp the eight the renderer draws. The renderer picks
+  the lights of the part of the hall the player stands in first
+  (`areaAt`, `rendering.md`), so in a room all seven are drawn and in a
+  corridor all of its own. The places are the only ones a room has free:
+  each arch's 4 m in front and its return view (6 m straight ahead from
+  3.5 m out, t8), the door's way in, the 3 m round the middle that t35
+  keeps open, and the camera's way behind a player facing the far wall
+  (a brazier on the near wall's middle line pulled the camera in to 1.2 m
+  and hid the side arches' names) all keep clear of them.
+- **`areaAt(x, z)`** (`hubAreas()`) says which part of the hall a point is
+  in: `"room E"` to `"room S"`, `"corridor E"` to `"corridor S"`, `"hall"`,
+  `"library"` (its corridor and room), or `null`. A room's box is read
+  first, so its door's line is the room's, as in `ceilAt`. `genHub` sets
+  every light's `area` from it.
 - **The library** (`LIB`, `hubShelves` in `03b_hub.js`) is behind the
   arrival point: a door in the middle of the south wall, a corridor and a
   room, part of both halls (solo and co-op build the same mesh). `LIB` holds
@@ -260,7 +318,13 @@
   underside, seen from the way through), the keystone gem, the dark recess
   (behind every arch, behind a mouth only while sealed), the bricks of a
   sealed one (rows about 0.68 high, bricks 0.8 wide) and the half ring on
-  the floor. The rooms are plain: they are dressed later.
+  the floor. The rank rooms' floors, walls and dressing are drawn by
+  `hubRankRooms(K, plan, dress, g)` with the kit `hubKit(TOP)` (the mesh
+  builders: `box`, `prism`, `floorRing`, `slabs`, `wallRun`, whose rows
+  can be given, all writing to one `meshSink`) from `hubPlan()` (each
+  room with its corridor's legs, `hubLegs`, for the field and as drawn).
+  A rank's wall runs carry its rank in their key, so each is drawn in its
+  rank's rows.
 - **Nothing closes a gap that shows open.** The field is sampled once a
   metre and read between samples, so a gap narrower than two metres
   between two solid things reads as closed wherever both of its samples
@@ -387,13 +451,19 @@
   then each mouth's letter at (its x, 5.1, 16), over its lintel and above
   the point in front of it (a sealed mouth's floor behind that point is
   solid, and a label is seen over the floor beneath it), range 24, `rank`
-  the mouth's rank. The HUD draws them after the arches' names, in
-  slots of their own (`PL_ARCHES` 6 for the arches' names, `PL_LABELS` 13
-  for these; a world with more labels shows the first 13). An arch's name
-  (`GRADES[rank].name`, " · Sealed" when sealed) shows over the six
-  nearest arches within 16 m that the player has in sight (`losHigh`), so
-  a room shows its own four and never a neighbour's through a wall; Task 4
-  of the gate rooms gives the arches their gates' names. A world label
+  the mouth's rank. The HUD (`08_hud.js`) has a pool of `HUD_LABELS` 16
+  slots, filled each frame with the nearest labels on show, by distance
+  from the player, the arches' names and these together; any more than 16
+  are not shown (t35 stands everywhere in the hall, facing four ways, and
+  never sees more). An arch's label, at (its x, 4.3, its z) over its
+  lintel, is its gate's `name` (`GRADES[rank].name` for an arch with no
+  gate); a sealed arch's is that and " · Sealed" or, with
+  `HUB_OPT.sealedNames` false, "Sealed" alone, in the sealed style either
+  way (`HUB_OPT` in `03b_hub.js`, true; it is there so the owner can
+  compare the two, t9's `room_E_named` and `room_E_nameless`). It shows
+  for an arch within 16 m that the player has in sight (`losHigh`) and is
+  in view, so a room shows its own four and never a neighbour's through a
+  wall. A world label
   shows when the player is within `range`, no wall stands between the floor
   beneath it and either the player or the eye (`losHigh`), and the line
   from the eye to it passes under every ceiling on the way (`labelSeen` in
@@ -402,8 +472,7 @@
   door is in the way. The eye's sight keeps a letter from showing through
   the corridor's walls when the player has stepped into the room and the
   camera is still in the corridor. A letter takes the sealed style (grey,
-  `.pl.letter.sealed`) when no arch of its rank in this world is open
-  (which is when its rank's mouth is sealed),
+  `.pl.letter.sealed`) when its rank's mouth (`G.world.mouths`) is sealed,
   and is cyan otherwise, drawn in the display face at 26 px over its board
   (`.pl.letter`, centred on its point, where a gate's name sits above its
   own).
@@ -667,7 +736,7 @@
   in `hub` mode: `node build.mjs && SCRIPT=$PWD/tests/t35.mjs node test.mjs
   hub`. It checks the grid, `LIB`, the field (open in the corridor and the
   room, solid in the walls, the shelves, the lectern and the table),
-  `ceilAt`, the eleven lights and seven halos, `lectern`, the thirteen
+  `ceilAt`, the 45 lights (each with its `area`) and 35 halos, `lectern`, the thirteen
   labels (each letter's point on its dark board's face, read from `LIB`,
   and each mouth's over it), the order and place of the shelves, that the
   spawn, dummy and plaques are as before, and the six mouths and 24 arches
@@ -691,7 +760,11 @@
   rest sealed, every letter
   and never the door in the room, the door not from the corridor, the
   letters behind the corridor's walls hidden from the room's door, sealed
-  and open letters, D's opening with it (Glowcap Grove `live` again), a world with labels and no
+  and open letters, the arches' names in E's room (The Cave and The
+  Sewer, Hollow Wood and Drowned Station with " · Sealed", and with
+  `HUB_OPT.sealedNames` false "Sealed", put back in a `finally`), the pool
+  of 16 slots and never more on show from any point of the hall on a 2 m
+  grid facing four ways, D's opening with it (Glowcap Grove `live` again), a world with labels and no
   `losHigh` read with its `los`, none in a cave); the camera under the
   lintels through both doors at every pitch, always 0.3 m under the
   ceiling, with at most 11 views off the door's middle let stand closer
@@ -705,7 +778,15 @@
   open arches' lights picked, each in E's colour and its arch's `lr`; and
   every one of the 24 slots' lights, as it would be when its gate is open,
   reaching no floor but its own rank's (read from `AREAS`, not from
-  `hubFloors`, so the rule is checked against its own sum). Then the books: a record a book on its
+  `hubFloors`, so the rule is checked against its own sum); and every
+  rank's room and corridor lit by its own: with all four of a room's
+  arches open, its seven lights (the brazier's and the sconce's amber, the
+  crystal's and the arches' in its colour), a sconce on every corridor leg
+  of 5 m or more, every one of the rank's lights reaching no other floor
+  (`AREAS`), all seven picked from the door and the middle facing five
+  ways and all of the corridor's from each leg's middle facing either way,
+  every halo a flame with an amber light, the braziers solid, and the
+  dressing's lights the same in the solo and co-op halls. Then the books: a record a book on its
   gate's set, above a board and below the next, between the uprights and
   of the sizes above; eye level first, the same arrays on two calls, a
   newer record moving no book, and left to right as the reader reads on the
@@ -781,7 +862,11 @@
   and the sewer's arches), `hub_room_E` to `hub_room_S` (each room from its
   door), `hub_lit_E` to `hub_lit_S` (the same with all four of the room's
   arches open, from `enterHub(null, arches)`, to see every slot's light),
-  `hub_return_E` and `hub_return_S`.
+  `hub_way_E` to `hub_way_S` (each corridor from a third of the way along
+  its longest leg), `room_E_named` and `room_E_nameless` (E's room from
+  just inside its door turned to see all four arches' names, with
+  `HUB_OPT.sealedNames` true and false: they differ only in the two sealed
+  labels), `hub_return_E` and `hub_return_S`.
 - Run `tests/t30.mjs` after any change to the main menu, the class screen's
   forward button or cards, or Exit to main menu, on the desktop page and on the
   smallest phone:
@@ -841,31 +926,23 @@
   sweep, off the door's middle, and fails at a 12th). Only the walls' part
   is let pass there: the camera stays 0.3 m under the ceiling in every
   view, and it never looks from beyond a lintel.
-- **The short arch lights in C's and B's rooms.** An arch's light stops
-  short of every floor not its rank's (**An arch's light**, above), so in
-  the slots near another floor it is short: canopy and foundry (C's and
-  B's left and right walls, facing each other across the 2 m between the
-  rooms) reach 2.9 m, hive and marsh 4.5, warren and storm 5.9. A light at
-  y 2 that reaches 2.9 m lights the floor only within 2.1 m of the wall,
-  and dimly (the falloff is squared), so those arches read by their own
-  glow more than by their light. With all four of C's arches open the room
-  still reads well, lit by the other three (`hub_lit_C`, `hub_lit_B`); one
-  of the short ones open alone would leave its room dim. Not fixed: no
-  gate there is live. When one goes live and reads too dark, a light set
-  further into its room, or a second one, would reach further without
-  reaching the neighbour.
-- **The hall has no coloured light of a gate any more.** The gates' lights
-  went into the rooms with the arches, so the hall's own lights are the
-  four braziers and the wash, all drawn at the arrival point; the eight a
-  frame holds are no longer full there with D open. The corridors have no
-  light of their own (the player's lamp lights them), and an open mouth
-  reads as a dark doorway with its ring and gem in its rank's colour
-  (`hub_mouths`, `hub_sealed`). A sealed room has no light but the
-  player's lamp (`hub_room_D` to `hub_room_S`). The rooms are dressed,
-  and the arches named, later (Task 4 of the gate rooms).
-- **The HUD's label slots are fixed** (`PL_ARCHES` 6 and `PL_LABELS` 13).
-  A world with more than 13 labels shows the first 13; the arches' names
-  are their ranks' (`E-rank gate`) until Task 4.
+- **The short lights near another rank's floor.** Every light of a
+  rank's stops short of every floor not its rank's (`hubReach`), so near
+  another floor it is short: the canopy's and the foundry's arches (C's
+  and B's facing walls, 2 m apart) reach 2.9 m, C's and B's corridors'
+  sconces 2.3 (each corridor is 2 m from a neighbour's on either side)
+  and their rooms' sconces 2.2. Such a light lights little of the floor;
+  its fire, the glowing trim and the player's lamp carry the corridor
+  (`hub_way_C`, `hub_way_B`). The rooms no longer depend on their arches:
+  the brazier and the crystal reach 7.5 m in C's and B's rooms, so one of
+  the short arches open alone leaves its room lit (`hub_room_C`,
+  `hub_lit_C`).
+- **The hall has no coloured light of a gate.** The gates' lights are in
+  the rooms with the arches, so the hall's own lights are the four
+  braziers and the wash, all drawn at the arrival point. An open mouth
+  shows its corridor's trim and first sconce (`hub_mouths`).
+- **The HUD's label pool is 16.** The nearest 16 labels on show are drawn
+  and any further one is not; nowhere in today's hall shows more (t35).
 - The table, the lectern and the circle of each brazier are sampled on the
   field's one-metre grid: walking into the lectern's front the body's
   middle comes to 0.31 m from its circle at the closest (0.45 is the

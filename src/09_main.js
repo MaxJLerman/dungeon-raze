@@ -917,6 +917,8 @@ window.DF = {
   hubFloors,
   archLightR,
   ARCH_LIGHT,
+  HUB_OPT,
+  hubDressing,
   kill,
   wadeOf,
   wadeMul,

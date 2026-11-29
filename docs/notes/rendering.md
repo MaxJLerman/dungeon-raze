@@ -14,15 +14,27 @@
   radius), not by distance: the hall's braziers reach 17 m and its wash 22,
   the library's lights 8 to 10 and an open arch's at most 10, and by distance the
   library's corridor brazier would crowd the hall's own out at the arrival
-  point. Ranked by reach, every one of the hall's own lights (four
-  braziers and the wash) is drawn at the arrival point facing the mouths,
-  the library's own in the library, and in a rank's room its open arches'
-  (t35 checks all three). An arch's light reaches no floor but its own
-  room's and corridor's (its reach is cut short of every other floor,
-  `archLightR`, `zones.md`), so in a room its own lights rank first.
+  point. Before that, the lights of the part of the hall the player stands
+  in rank first: each hall light carries `area` and the hall's world has
+  `areaAt(x, z)` (`"hall"`, `"library"`, `"room E"`, `"corridor E"` and
+  so on, `zones.md`), so in a rank's room its own seven (its arches', its
+  brazier's, its crystal's and its sconce's) are all drawn whatever the
+  hall's braziers reach, and in a corridor its own sconces. Ranked so,
+  every one of the hall's own lights (four braziers and the wash) is drawn
+  at the arrival point facing the mouths, the library's own in the
+  library, and a room's and a corridor's own in them (t35 checks all of
+  them). No light of a rank's reaches a floor but its own room's and
+  corridor's (its reach is cut short of every other floor, `hubReach`,
+  `zones.md`).
   Every other world ranks by distance as before, so its pictures do not
   change. `DF.buildLights` runs it for a test, which can wrap
   `DF.R.setLights` to see the list.
+- A world's halos (`w.halos`, `{ x, y, z, c, s }`) that are not a lamp's
+  are each drawn as a glow of size 1.9 at its point, scaled by `s / 1.5`
+  (the cave's crystals and the hall's braziers have `s` 1.5, so only the
+  hall's sconces are drawn smaller). In the hall a
+  halo is a flame too: four sprites rising from 0.1 under its `y`, scaled
+  the same way (a brazier's `y` 1.3, a sconce's 2.48 with `s` 0.8).
 - `uToon` switches characters to three-step lighting. The world uses smooth
   wrapped lighting.
 - Effects go through `R.sprite`, `R.ribbon`, `R.ring` and `R.blob`. They are

@@ -656,10 +656,12 @@ function buildLights() {
   // the nearest to a point ahead of the player. The hall's lights differ in
   // reach (8 m in the library's corridor, 22 m over the gates), so there a
   // light is ranked by how far its reach falls short of that point: the
-  // library's short lights never crowd out the gates' (rendering.md)
+  // library's short lights never crowd out the gates' (rendering.md). The
+  // lights of the part of the hall the player stands in come first.
+  const here = w.hub && w.areaAt ? w.areaAt(p.x, p.z) : null;
   for (const c of w.lights) {
     const d = (c.x - fx) * (c.x - fx) + (c.z - fz) * (c.z - fz);
-    if (d < 2200) near.push([w.hub ? Math.sqrt(d) - c.r : d, c]);
+    if (d < 2200) near.push([w.hub ? Math.sqrt(d) - c.r - (here && c.area === here ? 1e4 : 0) : d, c]);
   }
   near.sort((a, b) => a[0] - b[0]);
   for (let i = 0; i < near.length && L.length < 8; i++) {
@@ -1397,8 +1399,10 @@ function render() {
       R.sprite(h.x, h.y, h.z, h.s, h.c[0], h.c[1], h.c[2], 0.32 * fl);
       continue;
     }
+    // the glow's size goes with the halo's s, 1.9 for the usual 1.5 (a
+    // sconce's in the hall is smaller)
     const fl = 0.85 + 0.15 * Math.sin(G.t * 2.2 + h.x);
-    R.sprite(h.x, h.y, h.z, 1.9, h.c[0], h.c[1], h.c[2], 0.5 * fl * darkMul());
+    R.sprite(h.x, h.y, h.z, 1.9 * (h.s / 1.5), h.c[0], h.c[1], h.c[2], 0.5 * fl * darkMul());
   }
   drawSewerSet(w);
   for (const sh of w.shrines) {
@@ -1432,15 +1436,16 @@ function render() {
     }
   }
   if (w.hub) {
-    // brazier flames, then the open portals
+    // brazier and sconce flames, each from a tenth under its halo and sized
+    // by its s (1.5 a brazier's), then the open portals
     for (const h of w.halos)
-      for (let i = 0; i < 4; i++) {
+      for (let i = 0, k = h.s / 1.5; i < 4; i++) {
         const fl = Math.sin(G.t * (9 + i * 2.3) + h.x + i * 1.7);
         R.sprite(
-          h.x + fl * 0.04,
-          1.2 + i * 0.17 + fl * 0.03,
-          h.z + Math.cos(G.t * 7 + i) * 0.04,
-          0.36 - i * 0.065,
+          h.x + fl * 0.04 * k,
+          h.y - 0.1 + (i * 0.17 + fl * 0.03) * k,
+          h.z + Math.cos(G.t * 7 + i) * 0.04 * k,
+          (0.36 - i * 0.065) * k,
           1,
           0.5 + i * 0.12,
           0.1 + i * 0.06,

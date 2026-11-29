@@ -60,6 +60,10 @@ for (const g of GATES) GATE_BY_ID[g.id] = g;
 function gateDef(id) {
   return (typeof id === "string" && GATE_BY_ID[id]) || null;
 }
+// What the hall's labels show: with sealedNames a sealed arch's label is its
+// gate's name and " · Sealed", without it "Sealed" alone. The owner compares
+// the two (t9's room_E_named and room_E_nameless).
+const HUB_OPT = { sealedNames: true };
 // the rank's four, in arch order
 function rankGates(rank) {
   return GATES.filter((g) => g.rank === rank);
@@ -162,17 +166,68 @@ function hubFloors() {
 // An open arch's light stands ARCH_LIGHT.out in front of it at y ARCH_LIGHT.y.
 // The renderer has no shadows, so a light lights every floor within its
 // reach, walls or not: an arch's reach is the most, ARCH_LIGHT.r, or less
-// where its room stands near another floor, ARCH_LIGHT.gap short of the
-// nearest floor not its own rank's, to a tenth of a metre down. So a room's
-// lights reach only that room and its corridor, whichever gates are live.
+// where its room stands near another floor (hubReach). So a room's lights
+// reach only that room and its corridor, whichever gates are live.
 const ARCH_LIGHT = { out: 0.4, y: 2, r: 10, gap: 0.5 };
-function archLightR(q) {
-  const f = portalFront(q, ARCH_LIGHT.out);
+// The reach a light of a rank's at (x, z) may have: at most cap, and
+// ARCH_LIGHT.gap short of the nearest floor not that rank's (hubFloors), to
+// a tenth of a metre down. Every light of a rank's room or corridor, its
+// arches' and its dressing's, keeps to it.
+function hubReach(rank, x, z, cap) {
   let d = Infinity;
   for (const a of hubFloors())
-    if (a.rank !== q.rank)
-      for (const b of a.boxes) d = Math.min(d, Math.hypot(Math.max(b[0] - f.x, 0, f.x - b[2]), Math.max(b[1] - f.z, 0, f.z - b[3])));
-  return Math.min(ARCH_LIGHT.r, Math.floor((d - ARCH_LIGHT.gap) * 10) / 10);
+    if (a.rank !== rank)
+      for (const b of a.boxes) d = Math.min(d, Math.hypot(Math.max(b[0] - x, 0, x - b[2]), Math.max(b[1] - z, 0, z - b[3])));
+  return Math.min(cap, Math.floor((d - ARCH_LIGHT.gap) * 10) / 10);
+}
+function archLightR(q) {
+  const f = portalFront(q, ARCH_LIGHT.out);
+  return hubReach(q.rank, f.x, f.z, ARCH_LIGHT.r);
+}
+// Which part of the hall a point is in: "room E" to "room S", "corridor E"
+// to "corridor S", "hall", "library", or null in none. A room's box is read
+// first, so its door's line is the room's, as in ceilAt. The hall's lights
+// carry the area they stand in, and the renderer picks the player's own
+// area's first (rendering.md).
+function hubAreas() {
+  const out = [];
+  for (const a of hubFloors()) {
+    if (a.rank === "hall" || a.rank === "library") for (const b of a.boxes) out.push({ area: a.rank, b });
+    else {
+      out.unshift({ area: "room " + a.rank, b: a.boxes[a.boxes.length - 1] });
+      for (const b of a.boxes.slice(0, -1)) out.push({ area: "corridor " + a.rank, b });
+    }
+  }
+  return (x, z) => {
+    for (const o of out) if (x >= o.b[0] && x <= o.b[2] && z >= o.b[1] && z <= o.b[3]) return o.area;
+    return null;
+  };
+}
+// A rank room's own axes: (fx, fz) the way in from its corridor's last leg
+// and (rx, rz) its right, (-cos yaw, sin yaw) for (sin yaw, cos yaw); its
+// middle (cx, cz); hf half the room along the way in and hr across it; at(f,
+// s) the point f along the way in and s to the right of the middle.
+function roomFrame(r) {
+  const [x0, z0, x1, z1] = r.room,
+    a = r.path[r.path.length - 2],
+    d = r.path[r.path.length - 1],
+    fx = Math.sign(d[0] - a[0]),
+    fz = Math.sign(d[1] - a[1]),
+    rx = -fz,
+    rz = fx,
+    cx = (x0 + x1) / 2,
+    cz = (z0 + z1) / 2;
+  return {
+    fx,
+    fz,
+    rx,
+    rz,
+    cx,
+    cz,
+    hf: fx ? (x1 - x0) / 2 : (z1 - z0) / 2,
+    hr: fx ? (z1 - z0) / 2 : (x1 - x0) / 2,
+    at: (f, s) => ({ x: cx + fx * f + rx * s, z: cz + fz * f + rz * s }),
+  };
 }
 // The 24 arches, in GATES order: each gate's against a wall of its rank's
 // room, an entry { x, z, yaw, rank, gate, open } as a portal's, the point
@@ -185,34 +240,88 @@ function archLightR(q) {
 function hubArches(coop = false) {
   const slots = {};
   for (const r of hubRooms()) {
-    const [x0, z0, x1, z1] = r.room,
-      a = r.path[r.path.length - 2],
-      d = r.path[r.path.length - 1],
-      // the way in and its right, (-cos yaw, sin yaw) for (sin yaw, cos yaw)
-      fx = Math.sign(d[0] - a[0]),
-      fz = Math.sign(d[1] - a[1]),
-      rx = -fz,
-      rz = fx,
-      cx = (x0 + x1) / 2,
-      cz = (z0 + z1) / 2,
-      // half the room along the way in, and across it
-      hf = fx ? (x1 - x0) / 2 : (z1 - z0) / 2,
-      hr = fx ? (z1 - z0) / 2 : (x1 - x0) / 2,
+    const { fx, fz, rx, rz, hf, hr, at } = roomFrame(r),
       // + 0 turns a -0 into 0, so a yaw is PI and never -PI
-      at = (f, s, x, z) => ({ x: cx + fx * f + rx * s, z: cz + fz * f + rz * s, yaw: Math.atan2(x + 0, z + 0) });
+      slot = (f, s, x, z) => ({ ...at(f, s), yaw: Math.atan2(x + 0, z + 0) });
     const far = hf - PORTAL_WALL,
       side = hr - PORTAL_WALL;
     slots[r.rank] = [
-      at(far, -3, -fx, -fz),
-      at(far, 3, -fx, -fz),
-      at(0, -side, rx, rz),
-      at(0, side, -rx, -rz),
+      slot(far, -3, -fx, -fz),
+      slot(far, 3, -fx, -fz),
+      slot(0, -side, rx, rz),
+      slot(0, side, -rx, -rz),
     ];
   }
   return GATES.map((g) => {
     const q = { ...slots[g.rank][rankGates(g.rank).indexOf(g)], rank: g.rank, gate: g.id, open: archOpen(g, coop) };
     q.lr = archLightR(q);
     return q;
+  });
+}
+// How each rank's room and corridor is dressed, the same in both halls
+// whatever the save. The numbers: brazier, a standing brazier in each room,
+// on its middle line `in` from the far wall (between its two arches), solid
+// to r as the hall's are, its light reaching at most lr; lamp, a crystal in
+// the rank's colour under the ceiling's middle, its light at y reaching at
+// most lr; sconce, a bowl of fire `out` from a wall, one in the middle of
+// each room's wall with the door and one for every `every` metres of each
+// corridor leg of `min` or more, at even steps along it, its top at y and
+// its light `lit` out from the wall (further, so the wall behind it is not
+// burnt white) at ly, low so a short reach still finds the floor, reaching
+// at most lr. A room's floor has no other place clear of its
+// arches' floor and return views, its door and the camera's way behind a
+// player facing the far wall (zones.md). Every reach is cut to hubReach,
+// so no light of a rank's reaches another's floor.
+const DRESS = {
+  brazier: { in: 1.3, r: 0.8, lr: 8 },
+  lamp: { y: HUB_RTOP - 0.8, i: 1.8, lr: 9 },
+  sconce: { every: 6, min: 5, out: 0.35, y: 2.6, lit: 0.8, ly: 2.2, i: 1.9, lr: 5 },
+};
+// Where the dressing stands, per rank in GRADE_IDS order: { rank, braziers:
+// [{ x, z, r, lr }], lamp: { x, y, z, lr }, sconces: [{ x, z, yaw, lr }] },
+// the room's sconce first. A sconce's x, z is the middle of the wall's face
+// behind it and yaw looks out of the wall; a corridor's hangs on whichever
+// wall its light reaches further from, the right one as the player walks
+// in on a tie.
+function hubDressing() {
+  const B = DRESS.brazier,
+    S = DRESS.sconce,
+    h = HUB_CW / 2;
+  return hubRooms().map((r) => {
+    const o = roomFrame(r),
+      b = o.at(o.hf - B.in, 0),
+      braziers = [{ ...b, r: B.r, lr: hubReach(r.rank, b.x, b.z, B.lr) }],
+      lamp = { x: o.cx, y: DRESS.lamp.y, z: o.cz, lr: hubReach(r.rank, o.cx, o.cz, DRESS.lamp.lr) },
+      w = o.at(-o.hf, 0),
+      wl = o.at(-(o.hf - S.lit), 0),
+      sconces = [{ ...w, yaw: Math.atan2(o.fx + 0, o.fz + 0), lr: hubReach(r.rank, wl.x, wl.z, S.lr) }];
+    for (let i = 1; i < r.path.length; i++) {
+      const a = r.path[i - 1],
+        q = r.path[i],
+        L = Math.hypot(q[0] - a[0], q[1] - a[1]);
+      if (L < S.min) continue;
+      const dx = (q[0] - a[0]) / L,
+        dz = (q[1] - a[1]) / L,
+        n = Math.max(1, Math.round(L / S.every));
+      for (let k = 0; k < n; k++) {
+        const t = ((k + 0.5) / n) * L,
+          x = a[0] + dx * t,
+          z = a[1] + dz * t;
+        // the right wall (-dz, dx), then the left
+        const sides = [1, -1].map((m) => {
+          const nx = -dz * m,
+            nz = dx * m;
+          return {
+            x: x + nx * h,
+            z: z + nz * h,
+            yaw: Math.atan2(-nx + 0, -nz + 0),
+            lr: hubReach(r.rank, x + nx * (h - S.lit), z + nz * (h - S.lit), S.lr),
+          };
+        });
+        sconces.push(sides[1].lr > sides[0].lr ? sides[1] : sides[0]);
+      }
+    }
+    return { rank: r.rank, braziers, lamp, sconces };
   });
 }
 // Plaques on the hall's +X wall, the player's left at the start, one per
@@ -426,6 +535,284 @@ function portalFront(q, d) {
   return { x: q.x + Math.sin(q.yaw) * d, z: q.z + Math.cos(q.yaw) * d };
 }
 
+// A corridor's legs as boxes [x0, z0, x1, z1], from its centreline path.
+// For the field (field true) each runs on half the width past a bend and a
+// metre into the hall and the room, so the boxes overlap and join (a box's
+// inside distance is 0 on its edge); for what is drawn each runs on past a
+// bend only on the way in, so the legs meet and nothing is drawn twice.
+function hubLegs(path, field) {
+  const cw = HUB_CW / 2;
+  return path.slice(1).map((q, i) => {
+    const a = path[i],
+      dx = Math.sign(q[0] - a[0]),
+      dz = Math.sign(q[1] - a[1]),
+      last = i === path.length - 2,
+      ea = i === 0 ? +field : field ? cw : -cw,
+      eq = last ? +field : cw,
+      ax = a[0] - dx * ea,
+      az = a[1] - dz * ea,
+      bx = q[0] + dx * eq,
+      bz = q[1] + dz * eq;
+    return [
+      Math.min(ax, bx) - (dx ? 0 : cw),
+      Math.min(az, bz) - (dz ? 0 : cw),
+      Math.max(ax, bx) + (dx ? 0 : cw),
+      Math.max(az, bz) + (dz ? 0 : cw),
+    ];
+  });
+}
+// The rank rooms' floor plan: hubRooms' entries with field, the boxes the
+// walkable field is the union of (the legs for the field and the room), and
+// draw, the legs as drawn.
+function hubPlan() {
+  return hubRooms().map((r) => ({ ...r, field: hubLegs(r.path, true).concat([r.room]), draw: hubLegs(r.path, false) }));
+}
+// The hall's mesh builders, all writing to one meshSink (P, C, tri). TOP is
+// the hall's ceiling, where a wall run stops unless told otherwise.
+function hubKit(TOP) {
+  const { P, C, tri } = meshSink();
+  const sh = (c, m) => [c[0] * m, c[1] * m, c[2] * m];
+  const quad = (a, b, c, d, col, glow = 0) => {
+    tri(a, b, c, col, glow);
+    tri(a, c, d, col, glow);
+  };
+  // axis-aligned block; the underside is left out unless under is set, for a
+  // block that can be seen from below
+  function box(x0, y0, z0, x1, y1, z1, col, under = false) {
+    quad([x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1], col);
+    if (under)
+      quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], sh(col, 0.55));
+    quad([x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], sh(col, 0.82));
+    quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], sh(col, 0.82));
+    quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], sh(col, 0.7));
+    quad([x1, y0, z0], [x1, y0, z1], [x1, y1, z1], [x1, y1, z0], sh(col, 0.7));
+  }
+  // n-sided column or bowl between two radii, optionally capped on top
+  function prism(x, z, r0, r1, y0, y1, n, col, cap = null, capGlow = 0) {
+    for (let i = 0; i < n; i++) {
+      const a0 = ((i + 0.5) / n) * TAU,
+        a1 = ((i + 1.5) / n) * TAU,
+        c0 = Math.cos(a0),
+        s0 = Math.sin(a0),
+        c1 = Math.cos(a1),
+        s1 = Math.sin(a1);
+      quad(
+        [x + c0 * r0, y0, z + s0 * r0],
+        [x + c1 * r0, y0, z + s1 * r0],
+        [x + c1 * r1, y1, z + s1 * r1],
+        [x + c0 * r1, y1, z + s0 * r1],
+        sh(col, 0.78 + 0.22 * (i % 2)),
+      );
+      if (cap)
+        tri(
+          [x, y1, z],
+          [x + c0 * r1, y1, z + s0 * r1],
+          [x + c1 * r1, y1, z + s1 * r1],
+          cap,
+          capGlow,
+        );
+    }
+  }
+  // flat ring at height y, on the floor unless told otherwise
+  function floorRing(x, z, r0, r1, n, col, glow = 0, y = 0.03) {
+    for (let i = 0; i < n; i++) {
+      const p = (TAU * i) / n,
+        q = (TAU * (i + 1)) / n;
+      quad(
+        [x + Math.cos(p) * r0, y, z + Math.sin(p) * r0],
+        [x + Math.cos(q) * r0, y, z + Math.sin(q) * r0],
+        [x + Math.cos(q) * r1, y, z + Math.sin(q) * r1],
+        [x + Math.cos(p) * r1, y, z + Math.sin(p) * r1],
+        sh(col, 0.85 + 0.15 * (i % 2)),
+        glow,
+      );
+    }
+  }
+  // floor slabs (y 0) or ceiling panels over [x0, z0, x1, z1], shaded as
+  // the hall's, in two-metre squares (narrower at an uneven edge)
+  function slabs(x0, z0, x1, z1, y) {
+    for (let z = z0; z < z1; z += 2)
+      for (let x = x0; x < x1; x += 2) {
+        const xe = Math.min(x + 2, x1),
+          ze = Math.min(z + 2, z1),
+          c = y
+            ? sh(STONE, 0.3 + 0.12 * hash2(x + 41, z + 17))
+            : sh(STONE, 0.5 + 0.22 * hash2(x * 3 + 5, z * 3 + 11));
+        quad([x, y, z], [xe, y, z], [xe, y, ze], [x, y, ze], c);
+      }
+  }
+  // Walls: rows of [bottom, top, shade, colour, glow], the colour STONE and
+  // the glow 0 unless given. The hall's (ROWS) are a dark plinth, a tall
+  // course, a trim band and an upper course. A run is cut to the rows from
+  // bot to top: the library's walls stop at their own ceilings, and the wall
+  // over a door starts at its top.
+  const ROWS = [
+    [0, 0.6, 0.5],
+    [0.6, 4.3, 0.8],
+    [4.3, 4.7, 0.55],
+    [4.7, TOP, 0.68],
+  ];
+  function wallRun(ax, az, bx, bz, top = TOP, bot = 0, rows = ROWS) {
+    const len = Math.hypot(bx - ax, bz - az),
+      n = Math.round(len / 2);
+    for (let i = 0; i < n; i++) {
+      const x0 = lerp(ax, bx, i / n),
+        z0 = lerp(az, bz, i / n),
+        x1 = lerp(ax, bx, (i + 1) / n),
+        z1 = lerp(az, bz, (i + 1) / n);
+      rows.forEach(([b0, b1, m, col = STONE, glow = 0], r) => {
+        const y0 = Math.max(b0, bot),
+          y1 = Math.min(b1, top);
+        if (y1 <= y0) return;
+        const h = hash2(Math.round(x0 * 7 + z0 * 13) + r * 31, r * 17 + i);
+        quad(
+          [x0, y0, z0],
+          [x1, y0, z1],
+          [x1, y1, z1],
+          [x0, y1, z0],
+          sh(col, m * (0.9 + 0.2 * h)),
+          glow,
+        );
+      });
+    }
+  }
+  return { P, C, tri, sh, quad, box, prism, floorRing, slabs, wallRun };
+}
+// The rank rooms' trim: a band at y0 to y1 on every wall of a rank's
+// corridor and room, the rank's colour at col and lit by glow so the way
+// reads with no light near; the emblem's rings on the floor in the room's
+// middle ([r0, r1] each), the rank's colour at ring and lit by ringGlow.
+const RANK_TRIM = { y0: 3.6, y1: 3.9, col: 0.45, glow: 0.22, rings: [[0.7, 0.82], [2.2, 2.4]], ring: 0.55, ringGlow: 0.18 };
+// Draws the rank rooms with the kit K (hubKit's builders) from the plan
+// (hubPlan) and the dressing (hubDressing; its braziers are drawn with the
+// hall's), on the grid g { minX, minZ, W, H } beside the hall (g.HX, g.HZ its
+// half sizes). Returns the lights and halos of the lamps and sconces.
+function hubRankRooms(K, plan, dress, g) {
+  const { tri, sh, quad, box, prism, floorRing, slabs, wallRun } = K,
+    { minX, minZ, W, H, HX, HZ } = g,
+    T = RANK_TRIM,
+    rowsOf = plan.map((r) => [
+      [0, 0.6, 0.5],
+      [0.6, T.y0, 0.8],
+      [T.y0, T.y1, 1, sh(GRADES[r.rank].col, T.col), T.glow],
+      [T.y1, HUB_RTOP, 0.68],
+    ]),
+    lights = [],
+    halos = [];
+  // A corridor's floor starts where the hall's slabs end (z = HZ + 1) and
+  // its ceiling at the hall's wall, as the library's corridor's do.
+  for (const r of plan) {
+    for (const b of r.draw) {
+      slabs(b[0], Math.max(b[1], HZ + 1), b[2], b[3], 0);
+      slabs(b[0], b[1], b[2], b[3], HUB_CTOP);
+    }
+    slabs(r.room[0], r.room[1], r.room[2], r.room[3], 0);
+    slabs(r.room[0], r.room[1], r.room[2], r.room[3], HUB_RTOP);
+  }
+  // Their walls: wherever a corridor's or a room's floor meets nothing, a
+  // wall up to its own ceiling, and where a corridor meets its room, the
+  // wall over the door from the corridor's ceiling up to the room's, each in
+  // its rank's rows. Worked out on the grid's one-metre cells, each the
+  // hall's (1), a rank's corridor's (2 + 2k) or room's (3 + 2k), or
+  // nothing's (0), and laid as runs along each line, in the same order
+  // every time.
+  {
+    const cell = new Int8Array(W * H),
+      cid = (x, z) => (x < minX || z < minZ || x >= minX + W || z >= minZ + H ? 0 : cell[(z - minZ) * W + x - minX]),
+      fill = (b, v) => {
+        for (let z = b[1]; z < b[3]; z++) for (let x = b[0]; x < b[2]; x++) cell[(z - minZ) * W + x - minX] = v;
+      },
+      topOf = (v) => (v & 1 ? HUB_RTOP : HUB_CTOP);
+    fill([-HX, -HZ, HX, HZ], 1);
+    plan.forEach((r, k) => {
+      for (const b of r.draw) fill(b, 2 + 2 * k);
+      fill(r.room, 3 + 2 * k);
+    });
+    // the one-metre pieces of wall on each line: the key is the line's
+    // axis ("x" for a line of constant x), its place, top, bottom and rank
+    // (its index in plan); the list is where each piece starts along it
+    const runs = new Map(),
+      piece = (key, t) => {
+        if (!runs.has(key)) runs.set(key, []);
+        runs.get(key).push(t);
+      };
+    for (let z = minZ; z < minZ + H; z++)
+      for (let x = minX; x < minX + W; x++) {
+        const v = cid(x, z);
+        if (v < 2) continue;
+        const t = topOf(v),
+          k = (v - 2) >> 1;
+        for (const [nx, nz, key, along] of [
+          [x - 1, z, "x," + x, z],
+          [x + 1, z, "x," + (x + 1), z],
+          [x, z - 1, "z," + z, x],
+          [x, z + 1, "z," + (z + 1), x],
+        ]) {
+          const n = cid(nx, nz);
+          if (n === 0) piece(key + "," + t + ",0," + k, along);
+          else if (n >= 2 && topOf(n) > t) piece(key + "," + topOf(n) + "," + t + "," + k, along);
+        }
+      }
+    for (const [key, ts] of runs) {
+      const [axis, at, top, bot, k] = key.split(","),
+        a = +at,
+        rows = rowsOf[+k];
+      ts.sort((p, q) => p - q);
+      for (let i = 0, j = 0; i < ts.length; i = ++j) {
+        while (j + 1 < ts.length && ts[j + 1] === ts[j] + 1) j++;
+        if (axis === "x") wallRun(a, ts[i], a, ts[j] + 1, +top, +bot, rows);
+        else wallRun(ts[i], a, ts[j] + 1, a, +top, +bot, rows);
+      }
+    }
+  }
+  // The dressing, rank by rank: the emblem's rings on the floor, the
+  // crystal under the ceiling with its light, and the corridors' sconces.
+  dress.forEach((d, k) => {
+    const col = GRADES[d.rank].col,
+      L = d.lamp;
+    for (const [r0, r1] of T.rings) floorRing(L.x, L.z, r0, r1, 24, sh(col, T.ring), T.ringGlow);
+    // the crystal: a stone rose on the ceiling, a ring of light round it,
+    // and a six-sided point hanging from it, widest near its top
+    floorRing(L.x, L.z, 0, 0.55, 6, STONE_TRIM, 0, HUB_RTOP - 0.01);
+    floorRing(L.x, L.z, 0.9, 1.05, 24, sh(col, 0.9), 0.7, HUB_RTOP - 0.01);
+    const yT = HUB_RTOP - 0.02,
+      yW = HUB_RTOP - 0.16,
+      yB = HUB_RTOP - 0.52;
+    for (let i = 0; i < 6; i++) {
+      const p = (TAU * i) / 6,
+        q = (TAU * (i + 1)) / 6,
+        a = [L.x + Math.cos(p) * 0.26, yW, L.z + Math.sin(p) * 0.26],
+        b = [L.x + Math.cos(q) * 0.26, yW, L.z + Math.sin(q) * 0.26],
+        m = 0.8 + 0.2 * (i % 2);
+      tri([L.x, yT, L.z], a, b, sh(col, m), 1);
+      tri(a, b, [L.x, yB, L.z], sh(col, m), 1);
+    }
+    lights.push({ x: L.x, y: L.y, z: L.z, c: col, i: DRESS.lamp.i, r: L.lr, ph: k * 1.3 });
+    // a sconce: a plate on the wall in the rank's trim, an arm out and a
+    // bowl of fire on it, in the sconce's axes (u along the wall, w out of it)
+    const S = DRESS.sconce;
+    d.sconces.forEach((o, j) => {
+      const fx = Math.sin(o.yaw),
+        fz = Math.cos(o.yaw),
+        at = (u, w) => [o.x + fz * u + fx * w, o.z - fx * u + fz * w],
+        sbox = (u0, u1, w0, w1, y0, y1, c) => {
+          const [ax, az] = at(u0, w0),
+            [bx, bz] = at(u1, w1);
+          box(Math.min(ax, bx), y0, Math.min(az, bz), Math.max(ax, bx), y1, Math.max(az, bz), c, true);
+        },
+        [bx, bz] = at(0, S.out),
+        [lx, lz] = at(0, S.lit);
+      sbox(-0.14, 0.14, 0, 0.05, S.y - 0.6, S.y - 0.05, sh(col, T.col));
+      sbox(-0.035, 0.035, 0.05, S.out, S.y - 0.44, S.y - 0.37, STONE_DARK);
+      prism(bx, bz, 0.08, 0.17, S.y - 0.4, S.y - 0.22, 6, STONE_TRIM, CRY.amber, 1);
+      lights.push({ x: lx, y: S.ly, z: lz, c: CRY.amber, i: S.i, r: o.lr, ph: k * 1.7 + j * 2.1 });
+      // a flame's base is a tenth under its halo (07_render.js)
+      halos.push({ x: bx, y: S.y - 0.12, z: bz, c: CRY.amber, s: 0.8 });
+    });
+  });
+  return { lights, halos };
+}
+
 // Builds the hall. Returns the same shape genWorld does, so everything that
 // reads G.world works here unchanged; cave-only fields are empty. coop true
 // builds the co-op hall (rankOpen and archOpen with coop); a test may pass a
@@ -458,6 +845,9 @@ function genHub(coop = false) {
   // sampled once a metre, and a brazier 2 m from them would close the way
   // along them though the drawn gap is open
   for (const x of [3, -3]) braziers.push({ x, z: -35, r: 0.8, lr: 10 });
+  // then each rank room's two (hubDressing), drawn and lit as these are
+  const dress = hubDressing();
+  for (const d of dress) braziers.push(...d.braziers);
   const shelves = hubShelves(),
     lectern = { x: LIB.lectern.x, z: LIB.lectern.z, yaw: 0 };
   const portals = layout.map((q) => ({ ...q }));
@@ -486,33 +876,9 @@ function genHub(coop = false) {
   const ARCH = { hw: 1.2, ht: 3.4, post: 0.5, lintel: 0.6, wide: 1.95 },
     MOUTH = { hw: HUB_CW / 2, ht: HUB_CTOP, post: 0.5, lintel: 0.6, wide: HUB_CW / 2 + 0.75 };
 
-  // ---- the rank rooms' floor plan ----
-  // A corridor's legs as boxes [x0, z0, x1, z1]. For the field each runs on
-  // half the width past a bend and a metre into the hall and the room, so
-  // the boxes overlap and join (a box's inside distance is 0 on its edge);
-  // for what is drawn each runs on past a bend only on the way in, so the
-  // legs meet and nothing is drawn twice.
-  const cw = HUB_CW / 2;
-  const legs = (path, field) =>
-    path.slice(1).map((q, i) => {
-      const a = path[i],
-        dx = Math.sign(q[0] - a[0]),
-        dz = Math.sign(q[1] - a[1]),
-        last = i === path.length - 2,
-        ea = i === 0 ? +field : field ? cw : -cw,
-        eq = last ? +field : cw,
-        ax = a[0] - dx * ea,
-        az = a[1] - dz * ea,
-        bx = q[0] + dx * eq,
-        bz = q[1] + dz * eq;
-      return [
-        Math.min(ax, bx) - (dx ? 0 : cw),
-        Math.min(az, bz) - (dz ? 0 : cw),
-        Math.max(ax, bx) + (dx ? 0 : cw),
-        Math.max(az, bz) + (dz ? 0 : cw),
-      ];
-    });
-  const plan = rooms.map((r) => ({ ...r, field: legs(r.path, true).concat([r.room]), draw: legs(r.path, false) }));
+  // the rank rooms' floor plan (hubPlan)
+  const cw = HUB_CW / 2,
+    plan = hubPlan();
   // how far inside a box [x0, z0, x1, z1] a point is, by the nearer axis, as
   // the hall's own box is read: negative outside
   const inBox = (b, x, z) =>
@@ -618,66 +984,7 @@ function genHub(coop = false) {
   };
 
   // ---- mesh ----
-  const { P, C, tri } = meshSink();
-  const sh = (c, m) => [c[0] * m, c[1] * m, c[2] * m];
-  const quad = (a, b, c, d, col, glow = 0) => {
-    tri(a, b, c, col, glow);
-    tri(a, c, d, col, glow);
-  };
-  // axis-aligned block; the underside is left out unless under is set, for a
-  // block that can be seen from below
-  function box(x0, y0, z0, x1, y1, z1, col, under = false) {
-    quad([x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1], col);
-    if (under)
-      quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], sh(col, 0.55));
-    quad([x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], sh(col, 0.82));
-    quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], sh(col, 0.82));
-    quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], sh(col, 0.7));
-    quad([x1, y0, z0], [x1, y0, z1], [x1, y1, z1], [x1, y1, z0], sh(col, 0.7));
-  }
-  // n-sided column or bowl between two radii, optionally capped on top
-  function prism(x, z, r0, r1, y0, y1, n, col, cap = null, capGlow = 0) {
-    for (let i = 0; i < n; i++) {
-      const a0 = ((i + 0.5) / n) * TAU,
-        a1 = ((i + 1.5) / n) * TAU,
-        c0 = Math.cos(a0),
-        s0 = Math.sin(a0),
-        c1 = Math.cos(a1),
-        s1 = Math.sin(a1);
-      quad(
-        [x + c0 * r0, y0, z + s0 * r0],
-        [x + c1 * r0, y0, z + s1 * r0],
-        [x + c1 * r1, y1, z + s1 * r1],
-        [x + c0 * r1, y1, z + s0 * r1],
-        sh(col, 0.78 + 0.22 * (i % 2)),
-      );
-      if (cap)
-        tri(
-          [x, y1, z],
-          [x + c0 * r1, y1, z + s0 * r1],
-          [x + c1 * r1, y1, z + s1 * r1],
-          cap,
-          capGlow,
-        );
-    }
-  }
-  // flat ring on the floor
-  function floorRing(x, z, r0, r1, n, col, glow = 0) {
-    const y = 0.03;
-    for (let i = 0; i < n; i++) {
-      const p = (TAU * i) / n,
-        q = (TAU * (i + 1)) / n;
-      quad(
-        [x + Math.cos(p) * r0, y, z + Math.sin(p) * r0],
-        [x + Math.cos(q) * r0, y, z + Math.sin(q) * r0],
-        [x + Math.cos(q) * r1, y, z + Math.sin(q) * r1],
-        [x + Math.cos(p) * r1, y, z + Math.sin(p) * r1],
-        sh(col, 0.85 + 0.15 * (i % 2)),
-        glow,
-      );
-    }
-  }
-
+  const { P, C, tri, sh, quad, box, prism, floorRing, slabs, wallRun } = hubKit(TOP);
   // floor slabs and ceiling panels, two metres square
   for (let z = -HZ - 1; z < HZ + 1; z += 2)
     for (let x = -HX - 1; x < HX + 1; x += 2) {
@@ -693,19 +1000,6 @@ function genHub(coop = false) {
         cc,
       );
     }
-  // the library's floor slabs (y 0) or ceiling panels over [x0, z0, x1, z1],
-  // shaded as the hall's, in two-metre squares (narrower at an uneven edge)
-  function slabs(x0, z0, x1, z1, y) {
-    for (let z = z0; z < z1; z += 2)
-      for (let x = x0; x < x1; x += 2) {
-        const xe = Math.min(x + 2, x1),
-          ze = Math.min(z + 2, z1),
-          c = y
-            ? sh(STONE, 0.3 + 0.12 * hash2(x + 41, z + 17))
-            : sh(STONE, 0.5 + 0.22 * hash2(x * 3 + 5, z * 3 + 11));
-        quad([x, y, z], [xe, y, z], [xe, y, ze], [x, y, ze], c);
-      }
-  }
   // The corridor's floor starts where the hall's slabs end (z = -18). Its
   // ceiling starts at the hall's wall, so the doorway has its ceiling right
   // over it and no slot up to the hall's.
@@ -713,38 +1007,6 @@ function genHub(coop = false) {
   slabs(-DW, ZR, DW, ZH, LIB.doorTop);
   slabs(-XR, ZB, XR, ZR, 0);
   slabs(-XR, ZB, XR, ZR, LIB.ceil);
-  // walls: a dark plinth, a tall course, a trim band and an upper course.
-  // A run is cut to the band from bot to top: the library's walls stop at
-  // their own ceilings, and the wall over a door starts at its top.
-  const ROWS = [
-    [0, 0.6, 0.5],
-    [0.6, 4.3, 0.8],
-    [4.3, 4.7, 0.55],
-    [4.7, TOP, 0.68],
-  ];
-  function wallRun(ax, az, bx, bz, top = TOP, bot = 0) {
-    const len = Math.hypot(bx - ax, bz - az),
-      n = Math.round(len / 2);
-    for (let i = 0; i < n; i++) {
-      const x0 = lerp(ax, bx, i / n),
-        z0 = lerp(az, bz, i / n),
-        x1 = lerp(ax, bx, (i + 1) / n),
-        z1 = lerp(az, bz, (i + 1) / n);
-      ROWS.forEach(([b0, b1, m], r) => {
-        const y0 = Math.max(b0, bot),
-          y1 = Math.min(b1, top);
-        if (y1 <= y0) return;
-        const h = hash2(Math.round(x0 * 7 + z0 * 13) + r * 31, r * 17 + i);
-        quad(
-          [x0, y0, z0],
-          [x1, y0, z1],
-          [x1, y1, z1],
-          [x0, y1, z0],
-          sh(STONE, m * (0.9 + 0.2 * h)),
-        );
-      });
-    }
-  }
   // the north wall, either side of each mouth and over it
   {
     let x0 = -HX;
@@ -771,70 +1033,8 @@ function genHub(coop = false) {
   wallRun(-XR, ZR, -XR, ZB, LIB.ceil);
   wallRun(XR, ZR, XR, ZB, LIB.ceil);
   wallRun(-XR, ZB, XR, ZB, LIB.ceil);
-  // ---- the rank rooms ----
-  // A corridor's floor starts where the hall's slabs end (z = HZ + 1) and
-  // its ceiling at the hall's wall, as the library's corridor's do.
-  for (const r of plan) {
-    for (const b of r.draw) {
-      slabs(b[0], Math.max(b[1], HZ + 1), b[2], b[3], 0);
-      slabs(b[0], b[1], b[2], b[3], HUB_CTOP);
-    }
-    slabs(r.room[0], r.room[1], r.room[2], r.room[3], 0);
-    slabs(r.room[0], r.room[1], r.room[2], r.room[3], HUB_RTOP);
-  }
-  // Their walls: wherever a corridor's or a room's floor meets nothing, a
-  // wall up to its own ceiling, and where a corridor meets its room, the
-  // wall over the door from the corridor's ceiling up to the room's. Worked
-  // out on the grid's one-metre cells, each the hall's (1), a rank's
-  // corridor's (2 + 2k) or room's (3 + 2k), or nothing's (0), and laid as
-  // runs along each line, in the same order every time.
-  {
-    const cell = new Int8Array(W * H),
-      cid = (x, z) => (x < minX || z < minZ || x >= minX + W || z >= minZ + H ? 0 : cell[(z - minZ) * W + x - minX]),
-      fill = (b, v) => {
-        for (let z = b[1]; z < b[3]; z++) for (let x = b[0]; x < b[2]; x++) cell[(z - minZ) * W + x - minX] = v;
-      },
-      topOf = (v) => (v & 1 ? HUB_RTOP : HUB_CTOP);
-    fill([-HX, -HZ, HX, HZ], 1);
-    plan.forEach((r, k) => {
-      for (const b of r.draw) fill(b, 2 + 2 * k);
-      fill(r.room, 3 + 2 * k);
-    });
-    // the one-metre pieces of wall on each line: the key is the line's
-    // axis ("x" for a line of constant x), its place, top and bottom; the
-    // list is where each piece starts along it
-    const runs = new Map(),
-      piece = (key, t) => {
-        if (!runs.has(key)) runs.set(key, []);
-        runs.get(key).push(t);
-      };
-    for (let z = minZ; z < minZ + H; z++)
-      for (let x = minX; x < minX + W; x++) {
-        const v = cid(x, z);
-        if (v < 2) continue;
-        const t = topOf(v);
-        for (const [nx, nz, key, along] of [
-          [x - 1, z, "x," + x, z],
-          [x + 1, z, "x," + (x + 1), z],
-          [x, z - 1, "z," + z, x],
-          [x, z + 1, "z," + (z + 1), x],
-        ]) {
-          const n = cid(nx, nz);
-          if (n === 0) piece(key + "," + t + ",0", along);
-          else if (n >= 2 && topOf(n) > t) piece(key + "," + topOf(n) + "," + t, along);
-        }
-      }
-    for (const [key, ts] of runs) {
-      const [axis, at, top, bot] = key.split(","),
-        a = +at;
-      ts.sort((p, q) => p - q);
-      for (let i = 0, j = 0; i < ts.length; i = ++j) {
-        while (j + 1 < ts.length && ts[j + 1] === ts[j] + 1) j++;
-        if (axis === "x") wallRun(a, ts[i], a, ts[j] + 1, +top, +bot);
-        else wallRun(ts[i], a, ts[j] + 1, a, +top, +bot);
-      }
-    }
-  }
+  // ---- the rank rooms: floors, walls and dressing (hubRankRooms) ----
+  const rankLit = hubRankRooms({ tri, sh, quad, box, prism, floorRing, slabs, wallRun }, plan, dress, { minX, minZ, W, H, HX, HZ });
   // the door's surround on the hall's side: two posts and a lintel, standing
   // a little out from the wall, with the lintel's underside drawn
   {
@@ -1100,6 +1300,13 @@ function genHub(coop = false) {
   // a warm light over the lectern, so the open ledger draws the eye; it has
   // no halo, which in the hall is a brazier's flame
   lights.push({ x: lectern.x, y: 2.2, z: lectern.z, c: CRY.amber, i: 1.8, r: 9, ph: 0 });
+  // the rank rooms' crystals and the corridors' sconces, a flame for each
+  // sconce; then every light is told the area it stands in, so the renderer
+  // can pick the player's own first (rendering.md)
+  lights.push(...rankLit.lights);
+  halos.push(...rankLit.halos);
+  const areaAt = hubAreas();
+  for (const l of lights) l.area = areaAt(l.x, l.z);
 
   // ---- labels: the door's name over it on the hall's side, each set's
   // letter over it, out from its face, and each mouth's letter over its
@@ -1175,5 +1382,6 @@ function genHub(coop = false) {
     lectern,
     labels,
     losHigh,
+    areaAt,
   };
 }
