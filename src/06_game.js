@@ -385,6 +385,7 @@ const HEALER = {
   mendShare: 1 / 3, // share of full health a Mend heals
   mendCut: 0.3, // share of damage a Mend's buff takes off
   mendR: 6, // metres a Mend reaches (stage 2: the partner)
+  mendLow: 0.25, // a partner under this share of full health when a Mend reaches them is healed to full
   wardT: 15, // seconds the guardian lasts
   wardEvery: 1.1, // seconds between its strikes
   wardDmg: 8,
@@ -3956,12 +3957,13 @@ function mendLand(t, full) {
     best = Math.max(heal, old);
   t.mend = { left: HEALER.mendT, rate: best / HEALER.mendT };
 }
-// One step of a Mend on `t`: heals `rate * dt` (never past full) and ends it.
+// One step of a Mend on `t`: heals `rate * dt` (never past full, and never
+// lowering a health already above it) and ends it.
 function mendStep(t, dt) {
   const m = t.mend;
   if (!m) return;
   const d = Math.min(dt, m.left);
-  t.hp = Math.min(t.maxHp, t.hp + m.rate * d);
+  t.hp = Math.max(t.hp, Math.min(t.maxHp, t.hp + m.rate * d));
   m.left -= d;
   if (m.left <= 0) t.mend = null;
 }
@@ -4713,6 +4715,8 @@ function playerUpdate(dt) {
         p.state = "free";
         p.tool--;
         mendLand(p, false);
+        // online, the host judges who else it reaches (never this player again)
+        if (NET) NET.onMend();
         SFX.heal();
         sparks(p.x, 1.2, p.z, 14, [0.4, 1, 0.5], 3, 0.7);
       }

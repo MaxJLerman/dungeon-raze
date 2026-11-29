@@ -937,6 +937,7 @@ window.DF = {
   coopBaseCls,
   HEALER,
   mendLand,
+  mendStep,
   wardTarget,
   wardFirst,
   unseen,

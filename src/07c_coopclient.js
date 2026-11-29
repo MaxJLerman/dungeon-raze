@@ -372,7 +372,7 @@ function coopRecv(buf) {
 // One that fails is ignored.
 const coopNum = (v) => typeof v === "number" && Number.isFinite(v);
 const coopNums = (m, n) => m.length >= n && m.slice(1, n).every(coopNum);
-const COOP_EV_T = { shot: 8, ring: 5, roar: 2, kill: 3, fed: 2, held: 3, freed: 3, crush: 3, seal: 2 };
+const COOP_EV_T = { shot: 8, ring: 5, roar: 2, kill: 3, fed: 2, held: 3, freed: 3, crush: 3, seal: 2, mended: 1 };
 const COOP_TAKE = {
   // ["shot", eid, x, y, z, vx, vz, dmg, t]
   shot: (m) => coopNums(m, 9) && CC.byId.has(m[1]),
@@ -392,6 +392,9 @@ const COOP_TAKE = {
   crush: (m) => coopNums(m, 4) && CC.byId.has(m[1]),
   // ["seal", eid, t]: the Warden for two's seal has begun
   seal: (m) => coopNums(m, 3) && CC.byId.has(m[1]),
+  // ["mended", t, from, pids]: the Healer pid from has landed a Mend, which
+  // reached the players in pids (a list of pids, itself among them)
+  mended: (m) => coopNums(m, 3) && Array.isArray(m[3]) && m[3].every(coopNum),
 };
 // The host events applied as they arrive, with their checks.
 const COOP_NOW = {
@@ -462,6 +465,8 @@ function coopJoin(j) {
     asks: () => coopLeads() && !CC.trip,
     onPShot: coopPShot,
     onBlast: coopBlast,
+    // this page's healer has landed a Mend: the host says who else it reaches
+    onMend: () => coopAsk("mend"),
     taken: coopTaken,
   };
   // a dungeon's run the join built is one for two (newRun ran before NET
@@ -1043,6 +1048,21 @@ function coopApply(ev, rt) {
     say(e.def.name + " feeds on the fallen.", "", 3);
   } else if (ev[0] === "held" || ev[0] === "freed" || ev[0] === "crush") {
     coopHold(ev, quiet);
+  } else if (ev[0] === "mended") {
+    // the other player's Mend, as the host judged its reach: this player
+    // takes it when named and alive (all that is missing when under
+    // HEALER.mendLow of full health), and each other player named is marked
+    // for drawing. This player's own Mend landed here when it was read.
+    const [, , from, pids] = ev;
+    if (!Array.isArray(pids) || !NET.live) return;
+    if (from !== CC.pid && pids.includes(CC.pid) && p.state !== "dead") {
+      mendLand(p, p.hp < HEALER.mendLow * p.maxHp);
+      if (!quiet) {
+        SFX.heal();
+        sparks(p.x, 1.2, p.z, 14, [0.4, 1, 0.5], 3, 0.7);
+      }
+    }
+    for (const m of NET.mates) if (m.pid !== CC.pid && pids.includes(m.pid)) m.mend = { left: HEALER.mendT, rate: 0 };
   } else if (ev[0] === "seal") {
     // the chamber closes as on the host: its rock falls from when the host
     // began it, or is down at once when this comes late or quietly; a seal
@@ -1391,6 +1411,9 @@ function coopMate(m, dt, rt) {
   m.tier = A.tier;
   m.veil = A.veil;
   m.wardOut = A.ward;
+  // a Mend it was reached by: only counted down, for drawing (its heal and
+  // its cut are its own page's)
+  if (m.mend && (m.mend.left -= dt) <= 0) m.mend = null;
   coopMateSwing(m, rt);
 }
 // One slash per swing, made here from its move and timing as playerUpdate

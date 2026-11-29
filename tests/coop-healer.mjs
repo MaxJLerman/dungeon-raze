@@ -150,4 +150,83 @@ check("a guardian's killing hit sends the kill with ward 1, a player's with 0", 
   assert.equal(ke[4], 1);
   assert.equal(kf[4], 0);
 });
+
+// Mend: the healer's page sends ["mend", seq] as its own Mend lands; the
+// host names the proxies it reaches in ["mended", t, from, pids].
+// A host on cave 99 with the healer pid 1 and a partner pid 2 of class cls
+// standing d metres from it along x, both having arrived.
+function pair(d, cls = "fighter") {
+  const { h, a } = cave(),
+    b = fakeClient(h, 2, cls),
+    w = h.G.world.spawn;
+  a.at(w.x, w.z);
+  b.at(w.x + d, w.z);
+  run(h, 0.1, () => {
+    a.at(w.x, w.z);
+    b.at(w.x + d, w.z);
+  });
+  return { h, a, b, w };
+}
+const mended = (c) => c.events.filter((ev) => ev[0] === "mended");
+check("a Mend reaches a partner within mendR and names both", () => {
+  const { a, b } = pair(5);
+  a.ev("mend");
+  for (const c of [a, b]) {
+    const m = mended(c);
+    assert.equal(m.length, 1, JSON.stringify(m));
+    assert.equal(m[0][2], 1);
+    assert.deepEqual(m[0][3], [1, 2]);
+    assert.equal(typeof m[0][1], "number");
+  }
+});
+check("a Mend does not reach a partner out of range, dead, away or not there", () => {
+  const names = (c) => mended(c).map((ev) => ev[3]);
+  // out of range
+  let t = pair(7);
+  t.a.ev("mend");
+  assert.deepEqual(names(t.a), [[1]]);
+  // dead
+  t = pair(5);
+  t.b.at(t.w.x + 5, t.w.z, { state: "dead" });
+  run(t.h, 0.1);
+  t.a.ev("mend");
+  assert.deepEqual(names(t.a), [[1]]);
+  // away: unheard for COOP.AWAY
+  t = pair(5);
+  run(t.h, 3, () => t.a.at(t.w.x, t.w.z));
+  assert.ok(t.h.S.px.get(2).away, "the partner is not away");
+  t.a.ev("mend");
+  assert.deepEqual(names(t.a), [[1]]);
+  // not there: a partner that has not answered the world with its at
+  const { h, a } = cave(),
+    b = fakeClient(h, 2, "fighter", { at: false }),
+    w = h.G.world.spawn;
+  b.at(w.x + 3, w.z);
+  run(h, 0.1, () => a.at(w.x, w.z));
+  a.ev("mend");
+  assert.deepEqual(names(a), [[1]]);
+});
+check("a mend from a proxy that is not a Healer is ignored", () => {
+  const { a, b } = pair(3);
+  b.ev("mend");
+  assert.equal(mended(a).length + mended(b).length, 0);
+});
+check("a mend from a healer that is dead or away is ignored", () => {
+  const t = pair(3);
+  t.a.at(t.w.x, t.w.z, { state: "dead" });
+  run(t.h, 0.1);
+  t.a.ev("mend");
+  assert.equal(mended(t.a).length + mended(t.b).length, 0);
+});
+check("two healers mend each other", () => {
+  const { a, b } = pair(4, "healer");
+  a.ev("mend");
+  b.ev("mend");
+  for (const c of [a, b]) {
+    const m = mended(c);
+    assert.equal(m.length, 2, JSON.stringify(m));
+    assert.deepEqual(m.map((ev) => ev[2]), [1, 2]);
+    for (const ev of m) assert.deepEqual(ev[3], [1, 2]);
+  }
+});
 done();

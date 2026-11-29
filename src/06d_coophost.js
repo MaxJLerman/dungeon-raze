@@ -40,7 +40,7 @@ const COOP_HOST = COOP_HEADLESS_HERE
       const tell = (pid, ev) => send(pid, coopEventEncode(ev));
       // A proxy that has not answered the world with its at is not there:
       // events about this world's enemies are not sent to it.
-      const BOUND = ["shot", "ring", "roar", "kill", "reset", "fed", "held", "freed", "crush", "seal"];
+      const BOUND = ["shot", "ring", "roar", "kill", "reset", "fed", "held", "freed", "crush", "seal", "mended"];
       const hears = (px, ev) => px.here || !BOUND.includes(ev[0]);
       const others = (pid, ev) => {
         for (const [id, px] of S.px) if (id !== pid && hears(px, ev)) tell(id, ev);
@@ -445,6 +445,8 @@ const COOP_HOST = COOP_HEADLESS_HERE
           asks: () => false,
           onPShot() {},
           onBlast() {},
+          // the host has no healer of its own to land a Mend
+          onMend() {},
           taken: () => false,
           // a dungeon for two: takeToken counts each player's attackers
           get two() {
@@ -678,6 +680,18 @@ const COOP_HOST = COOP_HEADLESS_HERE
           if (px.here || e !== S.epoch) return;
           px.here = true;
           if (px.ver !== ver) tell(px.pid, ["reset", roster(), now()]);
+        },
+        // ["mend", seq]: this player's page, the Healer, has landed a Mend on
+        // itself. It reaches each other proxy that is there, alive, not away
+        // and within HEALER.mendR of it as each last said; all are told, and
+        // those named take it (a page never takes one from itself).
+        mend(px) {
+          if (!live(px) || px.clsId !== "healer") return;
+          const pids = [px.pid];
+          for (const o of S.px.values())
+            if (o !== px && live(o) && Math.hypot(o.x - px.x, o.z - px.z) <= HEALER.mendR) pids.push(o.pid);
+          pids.sort((u, v) => u - v);
+          all(["mended", now(), px.pid, pids]);
         },
         pshot(px, a) {
           if (a.length < 8 || !a.slice(0, 8).every(num)) return;

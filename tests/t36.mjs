@@ -41,15 +41,16 @@ const first = (name, type, dist, atks) =>
 // the husk's attacks held off (cd 99) and its health full. `kills` logs every kill event the page is
 // sent. `ward()` calls the guardian with its plain strikes and first strikes stopped (cd and first
 // 99), and `wind()` puts the host's husk in the wind-up of a new swing of its swipe, aimed at the
-// healer, its attack free to plan. The run is ended after the body.
-const online = (name, body) => ({
+// healer, its attack free to plan. The run is ended after the body. `cls` (default "healer") is the
+// class this page plays; `mends` logs every mended event the page is sent (task 3).
+const online = (name, body, cls = "healer", mate = null) => ({
   name,
-  eval: `(() => { DF.setClass("healer"); const { G, cam } = DF; G.manual = true; const kills = [];
-  const r = DF.coopSolo({ tamper: (ev) => { if (ev[0] === "kill") kills.push(ev); return ev; } }); DF.show("play");
+  eval: `(() => { DF.setClass("${cls}"); const { G, cam } = DF; G.manual = true; const kills = [], mends = [];
+  const r = DF.coopSolo({ ${mate ? `mate: "${mate}", ` : ""}tamper: (ev) => { if (ev[0] === "kill") kills.push(ev); if (ev[0] === "mended") mends.push(ev); return ev; } }); DF.show("play");
   try {
   const p = G.player, w = G.world, h = r.host, K = (a) => { DF.taps[DF.BIND[a]] = true; }, CD = DF.HEALER.cancelCD;
   const he = h.S.byId.get(37), pe = DF.CC.byId.get(37);
-  if (!he || !pe || p.clsId !== "healer") return { why: "no run", cls: p.clsId };
+  if (!he || !pe || p.clsId !== "${cls}") return { why: "no run", cls: p.clsId };
   he.cd = 99; he.aware = true;
   const x0 = he.x, z0 = he.z, y0 = he.yaw;
   // this player d m from the host's husk where it stands, as near in front of where it first stood as there is room
@@ -807,6 +808,70 @@ export default [
   const a = shove("light"), b = shove("heavy");
   return { pass: !!a && !!b && a.move === "h1" && b.move === "hslam" && a.hit && b.hit && b.most - a.most >= 0.75, h1: a, hslam: b };`,
   ),
+  // Stage 2, task 3: a Mend between the players. `partner(name, body)` is the page a Fighter with the
+  // scripted mate (pid 2) made a Healer, standing 1.4 m from this player at the world's start; `mate()`
+  // sends the mate's Mend and runs 0.3 s so that it reaches this page.
+  online(
+    "online, a partner's Mend heals this player a third over 4 s",
+    `r.mateAsk("cls", "healer"); p.x = w.spawn.x; p.z = w.spawn.z; r.step(0.4);
+  const mt = h.S.px.get(2), mx = p.maxHp, hp0 = p.hp = 60;
+  if (!mt || mt.clsId !== "healer") return { why: "the mate is no healer" };
+  r.mateAsk("mend"); let at = -1, mid = null;
+  r.step(4.6, (i) => { if (at < 0 && p.mend) at = i; if (at >= 0 && i === at + 120) mid = p.hp; });
+  return { pass: mends.length === 1 && mends[0][2] === 2 && mends[0][3].join() === "1,2" && at >= 0 && Math.abs(p.hp - (hp0 + mx / 3)) < 1 && mid > hp0 + 0.2 * (mx / 3) && mid < p.hp - 1 && p.mend === null,
+    hp: p.hp, want: hp0 + mx / 3, mid, at, mend: p.mend, mends: mends.length };`,
+    "fighter",
+    "idle",
+  ),
+  online(
+    "online, a partner under a quarter is healed to full",
+    `r.mateAsk("cls", "healer"); p.x = w.spawn.x; p.z = w.spawn.z; r.step(0.4);
+  const mx = p.maxHp; p.hp = 0.2 * mx; r.mateAsk("mend"); let at = -1, mid = null;
+  r.step(4.6, (i) => { if (at < 0 && p.mend) at = i; if (at >= 0 && i === at + 120) mid = p.hp; });
+  return { pass: at >= 0 && Math.abs(p.hp - mx) < 0.5 && mid > 0.2 * mx + 5 && mid < mx - 5 && p.mend === null, hp: p.hp, mx, mid, at };`,
+    "fighter",
+    "idle",
+  ),
+  online(
+    "online, a Mend on a player at a quarter or more is a third, not full",
+    `r.mateAsk("cls", "healer"); p.x = w.spawn.x; p.z = w.spawn.z; r.step(0.4);
+  const mx = p.maxHp; p.hp = 0.3 * mx; r.mateAsk("mend"); r.step(4.6);
+  return { pass: Math.abs(p.hp - (0.3 * mx + mx / 3)) < 1 && p.mend === null, hp: p.hp, want: 0.3 * mx + mx / 3 };`,
+    "fighter",
+    "idle",
+  ),
+  online(
+    "online, a Mend on a dead player does nothing",
+    `r.mateAsk("cls", "healer"); p.x = w.spawn.x; p.z = w.spawn.z; r.step(0.4);
+  p.hp = 0; p.state = "dead"; p.t = 0; r.mateAsk("mend"); r.step(1);
+  return { pass: mends.length === 1 && mends[0][3].join() === "1,2" && p.mend === null && p.hp === 0 && p.state === "dead", mends: mends.map((m) => m[3].join()), mend: p.mend, hp: p.hp, state: p.state };`,
+    "fighter",
+    "idle",
+  ),
+  online(
+    "online, the healer's own Mend is never a full heal, and marks its partner",
+    `p.x = w.spawn.x; p.z = w.spawn.z; r.step(0.4);
+  const mx = p.maxHp; p.hp = 0.2 * mx; p.tool = 3; K("tool"); r.step(5.6);
+  const m = DF.net().mates[0];
+  return { pass: Math.abs(p.hp - (0.2 * mx + mx / 3)) < 1 && p.mend === null && mends.length === 1 && mends[0][2] === 1 && mends[0][3].join() === "1,2" && !!m && m.mend === null,
+    hp: p.hp, want: 0.2 * mx + mx / 3, mends: mends.map((q) => q[3].join()), mate: m && m.mend };`,
+    "healer",
+    "idle",
+  ),
+  online(
+    "online, a partner reached by this player's Mend gets a mark that runs out",
+    `p.x = w.spawn.x; p.z = w.spawn.z; r.step(0.4); p.tool = 3; K("tool");
+  let seen = null; r.step(1.5, () => { const m = DF.net().mates[0]; if (m && m.mend && !seen) seen = { ...m.mend }; });
+  const during = !!DF.net().mates[0].mend; r.step(4);
+  return { pass: !!seen && Math.abs(seen.left - DF.HEALER.mendT) < 0.2 && seen.rate === 0 && during && DF.net().mates[0].mend === null, seen, during, after: DF.net().mates[0].mend };`,
+    "healer",
+    "idle",
+  ),
+  {
+    name: "mendStep never lowers health",
+    eval: `(() => { DF.setClass("healer"); const p = DF.G.player; p.hp = p.maxHp + 10; p.mend = { left: 4, rate: 5 };
+    DF.mendStep(p, 1 / 60); return { pass: p.hp === p.maxHp + 10 && p.mend.left < 4, hp: p.hp }; })()`,
+  },
   // looks: the idle figure, mid-chain, the guard pose and the card
   {
     name: "look: the healer idle",

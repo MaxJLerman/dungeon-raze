@@ -36,7 +36,7 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   `mates`, the other player). With it `null` the game is the single-player
   game. Both sides define every hook, as a no-op or `false` where that side
   has nothing to do: `enemies`, `frame`, `onHit`, `onShoot`, `onKill`,
-  `onRespawn`, `onGate`, `onPortal`, `asks`, `onPShot`, `onBlast`, `taken`. The
+  `onRespawn`, `onGate`, `onPortal`, `asks`, `onPShot`, `onBlast`, `onMend`, `taken`. The
   host's also has `two`, a getter (`S.n === 2`), since `NET` is set once
   and worlds change. Core
   reads it in these places and no others:
@@ -78,7 +78,9 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
     `reset` that says the boss is dead. `respawn` calls `NET.onRespawn()` in place of
     `spawnEnemies` (one death rebuilds no enemies). `explode` calls
     `NET.onBlast`, the player's `fire` `NET.onPShot`, an enemy's `shoot`
-    `NET.onShoot`, and `playerUpdate` at the exit gate `NET.onGate()`.
+    `NET.onShoot`, and `playerUpdate` at the exit gate `NET.onGate()` and at
+    the end of the Healer's Mend read, after `mendLand`, `NET.onMend()` (no
+    arguments: a no-op on the host, `coopAsk("mend")` on a page).
     `nearestStaggered` skips an enemy `NET.taken(e)` (the other player has
     begun to execute it). `takeToken` reads `NET.two` (the host's, true in a
     dungeon for two; a client's `NET` has no `two`): only holders with the
@@ -185,7 +187,7 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   and a `gate` or `travel` crossing a swap does nothing), it is not `live()`
   (not hunted) and not counted by `wipe()`, it is sent no snapshots, and
   `all` and `others` skip it for the world-bound events `shot`, `ring`,
-  `roar`, `kill`, `reset`, `fed`, `held`, `freed`, `crush` and `seal`. A counter (`ver`) is raised by every kill and
+  `roar`, `kill`, `reset`, `fed`, `held`, `freed`, `crush`, `seal` and `mended`. A counter (`ver`) is raised by every kill and
   wipe and by the seal's beginning, and remembered on each proxy when its join or world is sent; an `at`
   that finds it changed is answered with `reset` (the enemies again). An
   event that swaps the world is not acknowledged, since the new world's
@@ -510,7 +512,8 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   send it for every `world`), `travel` (`["travel", seq, to, seed]`, `to`
   `"hub"` or a grade in `COOP.GRADES`, `seed` ignored for `"hub"`; pid 1
   only), `hit`, `parry`, `pin`,
-  `exec`, `gate`, `pshot`, `pblast`, `seized` (`["seized", seq, eid, an]`,
+  `exec`, `gate`, `pshot`, `pblast`, `mend` (`["mend", seq]`: this page's Healer has landed
+  a Mend; taken only from a proxy that is `live` and of class `healer`), `seized` (`["seized", seq, eid, an]`,
   the Warden for two's seize landed on this player, above), `cls` (`["cls", seq, class]`, a class
   picked on the room screen or changed from the pause menu mid-run: the
   proxy becomes that class where it stands, with the same share of health,
@@ -541,7 +544,11 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   for two's hold, above), `fed` (`["fed", eid, t]`, a dungeon for two's boss fed on a
   death in its chamber, above), `peer`, `cls` (`["cls", pid, class]`, the other player has
   changed class: `coopMateCls` changes the mate in place, keeping where it
-  is and its share of health), `pshot`, `pblast`. A client checks a join's
+  is and its share of health), `pshot`, `pblast`, `mended` (`["mended", t, from, pids]`,
+  world-bound: the healer's pid and the sorted pids its Mend reached, itself among them, which
+  are every other proxy `live` (there, not away, alive) within `HEALER.mendR` of the healer's
+  proxy as each last said where it was; a page takes it at the drawn time, `COOP_EV_T` index 1,
+  and `COOP_TAKE.mended` checks its shape). A client checks a join's
   or a world's shape before building anything (`coopWorldOk`: an epoch `e`
   that is a whole number from 1; kind `"hub"`,
   or `"cave"` with a grade in `COOP.GRADES` and a finite seed; a string sum;
@@ -622,6 +629,18 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   before its guessed `kill`, and `coopApply`'s kill branch sets it from
   the event's ward field before `kill` or `scoreKill`, so the page pays no
   bonus, focus or tool for it, whichever of the two saw the kill first.
+  **A Mend between the players:** the healer's page lands its own Mend at
+  once and `NET.onMend()` asks `["mend", seq]`; the host (`ASK.mend`)
+  names who it reaches in `mended` (above) and the host's own `onMend` is a
+  no-op. A page that gets `mended` from the other player naming its own pid,
+  while live and not dead, calls `mendLand(G.player, G.player.hp <
+  HEALER.mendLow * G.player.maxHp)`, with `SFX.heal` and sparks unless the
+  event is quiet or late; nothing for a dead player (no revive), and its own
+  pid as `from` is ignored (it landed already). Each other pid named that
+  is a mate gets `m.mend = { left: HEALER.mendT, rate: 0 }`, which
+  `coopMate` counts down and clears at 0 (the mate's heal and cut are its
+  own page's; Task 5 draws the mark). A page's health is its own and the
+  host's proxies hold no Mend.
   `coopBegin(link, { cls, seed, drive, onRefuse })` sends the hello (`seed`
   is the first trip's, below); `coopEnter()` makes the run live;
   `coopEnd(why)` leaves co-op from anything (`"host"` goes to the title and
@@ -969,7 +988,10 @@ relay: "open" | "error" | "closed" }`; a closed relay leaves the run going
     guardian's cancel of a wind-up (state, plan, cooldown), of the act of
     the swing the page saw and not of another's, never of a boss; a ward
     hit leaving the proxy's health alone; the slam's knock (16, 1e9 as 20,
-    `NaN`, below 0 and 0 as none); the kill event's ward field, 1 and 0.
+    `NaN`, below 0 and 0 as none); the kill event's ward field, 1 and 0; the
+    Mend: `mended` naming both players at 5 m, only the healer at 7 m, beside
+    a dead, an away or a not-yet-there partner, nothing from a proxy that is
+    not a Healer or a healer that is dead, and two healers each reaching both.
   - `node tests/coop-warden.mjs`: the Warden for two on the host copy in
     Node with two scripted players: its health, posture and marks, the
     solo definition untouched and a cave for one's Warden as today, a roar

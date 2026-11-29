@@ -136,8 +136,16 @@ tool `mend` and the ability `ward` (named "Guardian"). Both are built (below).
   buff line (`08_hud.js`) shows `MEND 3s` while it runs, after any `p.buff`
   text and joined to it with a dot, on touch too (it is the same element).
   The drawing is in `07_render.js` (`drawMendFx`, `posePlayer`'s `mend`
-  case), see `rendering.md`. Stage 2 adds the partner in reach
-  (`HEALER.mendR`) and passes `full` for one under a quarter of their health.
+  case), see `rendering.md`. **On a partner (stage 2, co-op):** after
+  `mendLand(p, false)` the read calls `NET.onMend()` (`coop.md`); the host
+  names the other player within `HEALER.mendR` (alive, there, not away), and
+  their page calls `mendLand(G.player, hp < HEALER.mendLow * maxHp)` on
+  itself: `HEALER.mendLow` is 0.25, so a partner under a quarter of full
+  health is healed to full over the same `mendT`, any other a third as the
+  healer is. Never a revive (a dead player is skipped), and the healer's own
+  Mend is never a full one. `mendStep` never lowers health: it takes the
+  larger of the health now and `min(maxHp, hp + rate * dt)`, so a health
+  above `maxHp` is left as it is.
   The wire's list of states (`06c_coopwire.js`) ends in `mend`, and the
   Healer is online (`coop.md`).
 - **The guardian** (`useSpecial` branch `ward`, `wardUpdate` and its helpers
