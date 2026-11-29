@@ -1,0 +1,8 @@
+HTTP/1.1 200 OK
+Content-Length: 317
+Content-Type: application/json
+Set-Cookie: better-auth.session_token=Cv2svZ4yGaQIdatdGU8FgMNxvcvXYfve.uWTvIRHcG326UV9O5PkTDSB%2BcpAZOAr5k3BnDh2Sxdw%3D; Max-Age=604800; Path=/; HttpOnly; SameSite=Lax
+access-control-expose-headers: set-auth-token
+set-auth-token: Cv2svZ4yGaQIdatdGU8FgMNxvcvXYfve.uWTvIRHcG326UV9O5PkTDSB+cpAZOAr5k3BnDh2Sxdw=
+
+{"token":"Cv2svZ4yGaQIdatdGU8FgMNxvcvXYfve","user":{"name":"Anonymous","email":"js4zw1eit32l1nktq2sm1wbnxrrhpio7@anonymous.placeholder.invalid","emailVerified":false,"image":null,"createdAt":"2026-11-29T18:38:41.907Z","updatedAt":"2026-11-29T18:38:41.907Z","isAnonymous":true,"id":"aiuf6IelHOfXjIMZ35YXPzZ2ZhHuRZnk"}}

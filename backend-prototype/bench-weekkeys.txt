@@ -1,0 +1,9 @@
+samples 49805, JS vs SQL(UTC) mismatches 0; vs SQL without 'at time zone UTC' in a London session: 171 mismatches; samples where ISO week-year != calendar year: 230
+2026-12-28T00:00:00Z w:2026-W53 y:2026 all
+2026-12-31T23:59:59Z w:2026-W53 y:2026 all
+2027-01-01T00:00:00Z w:2026-W53 y:2027 all
+2027-01-03T23:59:59Z w:2026-W53 y:2027 all
+2027-01-04T00:00:00Z w:2027-W01 y:2027 all
+2020-12-31T12:00:00Z w:2020-W53 y:2020 all
+2021-01-01T00:00:00Z w:2020-W53 y:2021 all
+drizzle upsert SQL: insert into "best_scores" ("ruleset_id", "board_key", "user_id", "score", "reached_at", "run_id") values ($1, $2, $3, $4, $5, default), ($6, $7, $8, $9, $10, default), ($11, $12, $13, $14, $15, default) on conflict ("ruleset_id","board_key","user_id") do update set "score" = excluded.score, "reached_at" = excluded.reached_at, "run_id" = excluded.run_id where excluded.score > "best_scores"."score" returning "board_key"

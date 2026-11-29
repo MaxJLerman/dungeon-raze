@@ -1,0 +1,25 @@
+2026-11-29 18:34:35.460 GMT [59463] LOG:  starting PostgreSQL 17.6 (Postgres.app) on aarch64-apple-darwin23.6.0, compiled by Apple clang version 15.0.0 (clang-1500.3.9.4), 64-bit
+2026-11-29 18:34:35.461 GMT [59463] LOG:  listening on IPv6 address "::1", port 54329
+2026-11-29 18:34:35.461 GMT [59463] LOG:  listening on IPv4 address "127.0.0.1", port 54329
+2026-11-29 18:34:35.461 GMT [59463] LOG:  Unix-domain socket path "/private/tmp/claude-502/-Users-maxlerman-Documents-Research--research-dungeon-raze/40f174db-bd46-44a0-8b44-1f41d55c3bc6/scratchpad/backend-proto/.s.PGSQL.54329" is too long (maximum 103 bytes)
+2026-11-29 18:34:35.461 GMT [59463] WARNING:  could not create Unix-domain socket in directory "/private/tmp/claude-502/-Users-maxlerman-Documents-Research--research-dungeon-raze/40f174db-bd46-44a0-8b44-1f41d55c3bc6/scratchpad/backend-proto"
+2026-11-29 18:34:35.461 GMT [59463] FATAL:  could not create any Unix-domain sockets
+2026-11-29 18:34:35.461 GMT [59463] LOG:  database system is shut down
+2026-11-29 18:34:44.680 GMT [59605] LOG:  starting PostgreSQL 17.6 (Postgres.app) on aarch64-apple-darwin23.6.0, compiled by Apple clang version 15.0.0 (clang-1500.3.9.4), 64-bit
+2026-11-29 18:34:44.680 GMT [59605] LOG:  listening on IPv4 address "127.0.0.1", port 54329
+2026-11-29 18:34:44.682 GMT [59608] LOG:  database system was shut down at 2026-11-29 18:34:35 GMT
+2026-11-29 18:34:44.684 GMT [59605] LOG:  database system is ready to accept connections
+2026-11-29 18:38:28.584 GMT [59605] LOG:  received SIGHUP, reloading configuration files
+2026-11-29 18:39:44.587 GMT [59606] LOG:  checkpoint starting: time
+2026-11-29 18:41:28.243 GMT [59606] LOG:  checkpoint complete: wrote 1028 buffers (6.3%); 0 WAL file(s) added, 0 removed, 0 recycled; write=103.646 s, sync=0.009 s, total=103.657 s; sync files=347, longest=0.001 s, average=0.001 s; distance=4788 kB, estimate=4788 kB; lsn=0/19D1E50, redo lsn=0/19BDA68
+2026-11-29 18:44:44.245 GMT [59606] LOG:  checkpoint starting: time
+2026-11-29 18:44:46.783 GMT [59606] LOG:  checkpoint complete: wrote 28 buffers (0.2%); 0 WAL file(s) added, 0 removed, 0 recycled; write=2.532 s, sync=0.003 s, total=2.539 s; sync files=24, longest=0.001 s, average=0.001 s; distance=97 kB, estimate=4319 kB; lsn=0/19D6288, redo lsn=0/19D61F8
+2026-11-29 18:49:44.782 GMT [59606] LOG:  checkpoint starting: time
+2026-11-29 18:49:53.392 GMT [59606] LOG:  checkpoint complete: wrote 86 buffers (0.5%); 0 WAL file(s) added, 0 removed, 0 recycled; write=8.600 s, sync=0.005 s, total=8.610 s; sync files=61, longest=0.001 s, average=0.001 s; distance=389 kB, estimate=3926 kB; lsn=0/1A379E0, redo lsn=0/1A37988
+2026-11-29 18:51:46.190 GMT [59605] LOG:  received fast shutdown request
+2026-11-29 18:51:46.190 GMT [59605] LOG:  aborting any active transactions
+2026-11-29 18:51:46.198 GMT [59605] LOG:  background worker "logical replication launcher" (PID 59611) exited with exit code 1
+2026-11-29 18:51:46.200 GMT [59606] LOG:  shutting down
+2026-11-29 18:51:46.200 GMT [59606] LOG:  checkpoint starting: shutdown immediate
+2026-11-29 18:51:46.360 GMT [59606] LOG:  checkpoint complete: wrote 8829 buffers (53.9%); 0 WAL file(s) added, 0 removed, 9 recycled; write=0.154 s, sync=0.005 s, total=0.160 s; sync files=37, longest=0.001 s, average=0.001 s; distance=138272 kB, estimate=138272 kB; lsn=0/A13FC68, redo lsn=0/A13FC68
+2026-11-29 18:51:46.362 GMT [59605] LOG:  database system is shut down

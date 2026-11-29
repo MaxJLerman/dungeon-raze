@@ -1,0 +1,29 @@
+Timing is on.
+INSERT 0 120000
+Time: 390.782 ms
+INSERT 0 120000
+Time: 648.857 ms
+INSERT 0 60000
+Time: 335.900 ms
+INSERT 0 20000
+Time: 107.027 ms
+UPDATE 53334
+Time: 230.546 ms
+VACUUM
+Time: 43.467 ms
+ board_key  | count  
+------------+--------
+ all        | 120015
+ y:2026     |  60014
+ w:2026-W48 |  20014
+ w:2026-W53 |      1
+ y:2027     |      1
+(5 rows)
+
+Time: 7.331 ms
+ heap  | rank_idx | pk_idx 
+-------+----------+--------
+ 15 MB | 13 MB    | 14 MB
+(1 row)
+
+Time: 0.185 ms
