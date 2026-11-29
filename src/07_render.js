@@ -753,6 +753,42 @@ function drawMendFx(p) {
     R.sprite(p.x + Math.cos(an) * 0.55, 0.1 + w * 1.9, p.z + Math.sin(an) * 0.55, 0.14, 0.5, 1, 0.6, 0.85 * Math.sin(w * PI) * k);
   }
 }
+// The Healer's Stillness (p.veilK, 0 to 1 over HEALER.fadeT): a faint shimmer
+// in the class colour along the figure's outline (the head, the shoulders and
+// arms, the robe's sides and hem, the mace), motes drifting along each line and
+// twinkling. It comes up as the figure fades, and render() stops drawing the
+// solid figure past half. Additive sprites only; its matrices come from
+// drawNode or, hidden, R.placeNode.
+const VEIL_LINES = (f) => [
+  [f.headN, [-0.15, 0.04, 0], f.headN, [0.15, 0.04, 0]],
+  [f.headN, [-0.1, 0.17, 0], f.headN, [0.1, 0.17, 0]],
+  [f.armR, [0, 0.04, 0], f.armL, [0, 0.04, 0]],
+  [f.armR, [0, 0, 0], f.handR, [0, 0, 0]],
+  [f.armL, [0, 0, 0], f.handL, [0, 0, 0]],
+  [f.handR, [0, 0, 0], f.handR, [0, -0.03, 0.66]],
+  [f.chest, [-0.26, 0.5, 0], f.hips, [-0.29, -0.76, 0]],
+  [f.chest, [0.26, 0.5, 0], f.hips, [0.29, -0.76, 0]],
+  [f.hips, [-0.29, -0.76, 0], f.hips, [0.29, -0.76, 0]],
+];
+function drawVeil(p) {
+  const k = p.veilK || 0;
+  if (k <= 0 || p.state === "dead" || !p.fig.root.vis || !p.fig.headN) return;
+  const c = p.cls.col,
+    L = p.fig.veilL || (p.fig.veilL = VEIL_LINES(p.fig));
+  for (let j = 0; j < L.length; j++) {
+    const [na, la, nb, lb] = L[j],
+      a = R.nodePos(na, la[0], la[1], la[2]),
+      b = R.nodePos(nb, lb[0], lb[1], lb[2]);
+    for (let i = 0; i < 3; i++) {
+      const u = (G.t * 0.3 + i / 3 + j * 0.37) % 1,
+        tw = 0.55 + 0.45 * Math.sin(G.t * 5.3 + j * 1.7 + i * 2.1);
+      R.sprite(lerp(a[0], b[0], u), lerp(a[1], b[1], u), lerp(a[2], b[2], u), 0.11, c[0], c[1], c[2], 0.55 * k * tw);
+    }
+  }
+  // a breath of the body's light, so the shape reads between the motes
+  const ch = R.nodePos(p.fig.chest, 0, 0.2, 0);
+  R.sprite(ch[0], ch[1] - 0.2, ch[2], 1.0, c[0], c[1], c[2], 0.07 * k);
+}
 // The Healer's guardian (G.ward): a tall featureless figure of pale light at
 // the healer's right shoulder, made only of additive ribbons and sprites, so
 // it never reads as a body: a soft silhouette that tapers to a wisp below, a
@@ -1125,7 +1161,11 @@ function render() {
   R.begin();
   R.drawWorld(visiblePieces(w, R.cam.x, R.cam.z, p.x, p.z));
   posePlayer(p);
-  R.drawNode(p.fig.root, p.fig.rim);
+  // the Healer's Stillness: the solid figure until it is half faded, then only
+  // its shimmer (drawVeil), for which its matrices are still worked out
+  const solid = !(p.veilK >= 0.5);
+  if (solid) R.drawNode(p.fig.root, p.fig.rim);
+  else R.placeNode(p.fig.root);
   // a co-op run's other player, with a marker over its head in its class's
   // colour; while it is away the marker is grey and it has no rim light
   if (NET && NET.mates)
@@ -1157,7 +1197,7 @@ function render() {
   drawDust();
   // ---- fx ----
   if (p.state !== "dead") {
-    R.blob(p.x, p.z, 0.8, 0.55);
+    R.blob(p.x, p.z, 0.8, 0.55 * (1 - 0.7 * (p.veilK || 0)));
     drawWading(p.x, p.z, p.yaw, p.walk, p.speed, 0);
   }
   for (const e of G.enemies) {
@@ -1235,7 +1275,8 @@ function render() {
   }
   if (p.fig.root.vis && p.state !== "dead") {
     const cc = p.cls.col;
-    for (const [h, z] of p.fig.tips) {
+    // a hidden figure's weapon tips do not glow
+    if (solid) for (const [h, z] of p.fig.tips) {
       const q = R.nodePos(h, 0, -0.03, z);
       R.sprite(
         q[0],
@@ -1313,6 +1354,7 @@ function render() {
     }
   }
   if (p.state !== "dead") drawMendFx(p);
+  drawVeil(p);
   drawWard();
   for (const q of G.pending) {
     if (!q.beam) continue;

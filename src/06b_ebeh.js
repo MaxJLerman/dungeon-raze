@@ -267,7 +267,8 @@ EBEH.eel = {
 function eelShock(e, w, p) {
   const id = e.body;
   if (id < 0 || id === undefined) return;
-  if (p.state !== "dead" && w.waterAt(p.x, p.z) > 0.5 && w.bodyAt(p.x, p.z) === id)
+  // it feels the player in its water, but not a still Healer (unseen)
+  if (p.state !== "dead" && !unseen(e) && w.waterAt(p.x, p.z) > 0.5 && w.bodyAt(p.x, p.z) === id)
     hurtPlayer(EEL.dmg, e, { dmg: EEL.dmg, unb: true });
   for (const o of G.enemies.slice())
     if (
@@ -302,8 +303,8 @@ EBEH.siren = {
   foot: waterFoot,
   goal: waterGoal,
   // she starts no attack without a clear line to the player, so a pier
-  // between them stops all of them
-  canAttack: (e, c) => c.w.los(e.x, e.z, c.p.x, c.p.z),
+  // between them stops all of them, nor at a hidden Healer (unseen)
+  canAttack: (e, c) => !unseen(e) && c.w.los(e.x, e.z, c.p.x, c.p.z),
   // she cannot leave the water to close in, so she plans only an attack she
   // can start from where she is (else she would wait at the shore for a
   // player out of its reach); while she cannot grab, only the rake
@@ -382,7 +383,9 @@ EBEH.siren = {
       e.t = 0;
       return;
     }
-    if (!c.w.los(e.x, e.z, p.x, p.z)) return;
+    // a song sung pulls no one she cannot see: not through a wall, nor a
+    // hidden Healer (unseen)
+    if (unseen(e) || !c.w.los(e.x, e.z, p.x, p.z)) return;
     // pulled toward her, never into her, and never through a wall
     const room = c.dist - (e.r + p.r + 0.2);
     if (room <= 0) return;
@@ -468,6 +471,7 @@ EBEH.grabber = {
         c.alive &&
         p.state !== "held" &&
         G.grabGrace <= 0 &&
+        !unseen(e) &&
         c.dist <= GRAB.r &&
         Math.abs(angDiff(e.yaw, c.toP)) <= GRAB.arc &&
         c.w.los(e.x, e.z, p.x, p.z)

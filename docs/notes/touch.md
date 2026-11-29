@@ -121,6 +121,9 @@
   edge therefore starts with the stick already pushed.
 - Under touch the HUD hides the flask and tool counts, because the Flask and
   Tool buttons show them, and the boss name plate is held inside the boss box.
+  The Healer's `HIDDEN` mark (`#veilM`, `player.md`) sits inside the vitals
+  box at the right of the focus bar's row, so it needs no box of its own
+  (`shots/iphone-se-t36-hidden.png`).
 - **The score box** (`L.score`, `SCORE_H` = 22 px high) holds `#score`
   (`score.md`), placed by `place()` like the other HUD boxes. It has two
   places. Where the boss box sits beside the vitals it is a row under them,

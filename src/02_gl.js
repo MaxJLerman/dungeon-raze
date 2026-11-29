@@ -496,7 +496,19 @@ const R = (() => {
     gl.uniform1f(lit.u.uToon, 1);
     walk(root, ID, rim || [0, 0, 0]);
   }
-  // world position of a node-local point (after drawNode computed matrices)
+  // a figure's matrices as drawNode works them out, with nothing drawn, so
+  // that nodePos can be read on a figure that is not drawn this frame
+  function placeWalk(n, pm) {
+    if (!n.vis) return;
+    M4.trs(_L, n.p[0], n.p[1], n.p[2], n.r[0], n.r[1], n.r[2], n.s[0], n.s[1], n.s[2]);
+    M4.mul(n.m, pm, _L);
+    for (let i = 0; i < n.ch.length; i++) placeWalk(n.ch[i], n.m);
+  }
+  function placeNode(root) {
+    placeWalk(root, ID);
+  }
+  // world position of a node-local point (after drawNode or placeNode
+  // computed matrices)
   function nodePos(n, lx = 0, ly = 0, lz = 0) {
     const m = n.m;
     return [
@@ -638,6 +650,7 @@ const R = (() => {
     drawWorld,
     boxVisible,
     drawNode,
+    placeNode,
     nodePos,
     sprite,
     flat,

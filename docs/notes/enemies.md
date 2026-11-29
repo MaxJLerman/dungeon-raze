@@ -30,6 +30,26 @@
   player is and how they are moving (`lsx`, `lsz`, `lvx`, `lvz`). `lost` is
   the time since. A hit, or a neighbour's wake-up, also sets the last-seen
   spot.
+- **Stillness** (the Healer's trait, `player.md`). `unseen(e)` is true while
+  `p.veil` and `e` is neither a boss (`e.def.boss`) nor in the boss's fight
+  (`e.inArena`). For such an enemy: `canSee(e)` is false, so a hunter loses
+  the healer as round a corner (`search`, then in time `giveUp`); the idle
+  wake-up in `enemyUpdate` (front cone and close range) does not run;
+  `alertE(e)` with no waker (`by`) returns without waking it (a brood
+  mother's new rat, a cloud tick, anything that would take the hidden
+  healer's spot), while a wake-up by a waker takes the waker's own
+  last-seen spot as ever; and `noticeHit` tells it nothing for a hit that is
+  not the player's own (`o.ward`, `o.foe`, `o.dot`): no provoke, wake or
+  last-seen spot. An attack already wound up still comes down where it was
+  aimed (the shared `act` reads where the player is). **Found by touch:** in
+  `enemyUpdate`, after the far-away early return, any living enemy that is
+  not hidden or aloft, hunting or not, whose centre comes within `e.r + p.r
+  + HEALER.touch` (0.15 m) of a veiled healer calls `unveil(p)` and
+  `alertE(e)` (with the sound). A searching enemy heads for the last-seen
+  spot, which is often where the healer stands, so this is how a hidden
+  healer is found. A boss and an arena enemy are never fooled. The D types'
+  own senses are in `d-enemies.md`. Tests: `tests/t36.mjs`, the Stillness
+  steps, and two steps of `tests/t24.mjs`.
 - **Search.** After `PURSUIT.lostT` of broken sight, `chase` hands on to
   `search` (`toSearch`), which has three steps in `e.sub`: `go` routes to the
   last-seen spot, `guess` walks on the way the player was heading, `look`
@@ -151,7 +171,8 @@
   falling, hidden, aloft or safe). In `hitEnemy` an `o.ward` hit gets no
   Riftwalker bonus, no ambush, backstab or Berserk multiplier (nor Berserk's
   heal), heals the player `HEALER.wardSteal` of its damage (never past full),
-  and is not recorded in `p.lastHit`; an enemy it kills is marked
+  and is not recorded in `p.lastHit` (its life steal is on the hit's damage,
+  not the health removed); an enemy it kills is marked
   `e.wardKill` for `kill`, which then gives no focus or tool charge. It
   only picks an enemy the healer has a clear line to (`wardSees`), so it
   never strikes or wakes anything behind rock. `hitShow` gives it sparks in the class
@@ -159,8 +180,10 @@
   and no hit-stop, shake, focus or rumble; a poise 0 enemy is still knocked
   back from `fx, fz`. `noticeHit(e, post, o)` (and `blockHit`, which passes
   `o` on) leaves out the provoke, `alertE` and the last-seen spot for an
-  `o.ward` hit while the player is veiled (`p.veil`), so it wakes nothing
-  toward a hidden healer; the flash and posture still land.
+  `o.ward` hit (and an `o.foe` or `o.dot` one) on an enemy the healer is
+  hidden from (`unseen(e)`, Stillness above), so it wakes nothing toward a
+  hidden healer; the flash and posture still land. A boss is told, since
+  it always knows where the player is.
   **`o.cancel`** (only a first strike passes it, and only on a non-boss):
   `hitReact` puts an enemy in `"wind"` or `"hold"` into `"hit"` whatever
   `hitFlinches` says, so a poise 1 wind-up is cancelled too; a hold ends

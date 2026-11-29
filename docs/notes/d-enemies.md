@@ -188,6 +188,48 @@ clear line from the healer (`wardSees`). Each D type, checked one by one
   Its own case is not in t36 (it needs its cavern); the boss rule is the
   Warden's step there.
 
+## The Healer's Stillness and the D types
+
+Stillness (`player.md`) hides a still healer from every way an enemy finds or
+aims at the player. The shared rules (`canSee`, the idle wake-up, `alertE`
+with no waker, `noticeHit` for hits that are not the player's, the touch
+rule) are in `enemies.md` and hold for every D type. Each hook in `EBEH` that
+finds or aims at the player by its own test reads `unseen(e)` first; each
+hook left alone is listed with the reason.
+
+- **Drain grabber** (t36): its hidden post's trigger (`step`) adds
+  `!unseen(e)`, so it does not show or strike at a hidden healer in reach
+  and arc. Left alone: its `act` (a strike already wound up comes down where
+  it was aimed, as any attack's), and the holding branch of `step` (a hold
+  breaks Stillness).
+- **Eel** (t24): `eelShock` hurts the player in its water only when
+  `!unseen(e)`: it feels the player in its pool, not a still healer. The
+  shock still goes off, lights the pool and hits every other enemy in it.
+  Left alone: the glow's timer (it runs while the eel hunts, whatever it
+  finds), `goal` (`waterGoal`, chase steering only, and `chase` ends when
+  `canSee` fails), `foot` and `death`.
+- **Siren** (t36, t24): `canAttack` adds `!unseen(e)`, so no rake, lunge or
+  song starts at a hidden healer; the song's pull (`act`, kind `"song"`)
+  returns when `unseen(e)`, so a song already sung pulls no hidden healer.
+  Left alone: the lunge's grab in `act` (an attack wound up comes down where
+  it was aimed), `atkOk` (planning, behind `canAttack`), `chase` and `goal`
+  (chase steering, which `canSee` ends), `step`'s drag (a hold breaks
+  Stillness) and `sirenDrag`.
+- **Brood mother** (t36): no change. Her new rat is woken with
+  `alertE(r, true)`, no waker, which a hidden healer refuses (`enemies.md`):
+  the rat stands unaware, so it takes no last-seen spot. Left alone:
+  `canAttack` and `chase` (her stand-off, chase steering, which `canSee`
+  ends).
+- **Rat**: `canAttack` reads only the water. No change.
+- **Drowned**: its `hit` hook reads a hit's origin (the player's spot as a
+  last fallback), not a sense. No change.
+- **Bloater**: `goal` (chase steering) and `death` (the cloud, whose ticks
+  tell an unseen enemy nothing: `o.dot`). No change.
+- **Old Sluicejaw** (`croc`) and its fall bloaters: a boss and arena
+  enemies, never fooled (`unseen` is false for them). No change.
+- **The Warden for two** (`EBEH.warden`, the co-op host only): a boss, and
+  the Healer does not play online in stage 1. No change.
+
 ## Tests
 
 - Run `tests/t23.mjs` after any change to `06b_ebeh.js`, the D enemies, their

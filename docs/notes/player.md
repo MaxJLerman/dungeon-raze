@@ -82,7 +82,10 @@ tool `mend` and the ability `ward` (named "Guardian"). Both are built (below).
   `o.src === "melee"` while the class has `steal` heals the player by
   `dmg * mult * steal`, after the ambush and back multipliers and
   Berserk's, never past full health and never for a co-op `o.pre`
-  proposal. Only a melee hit of a class that has the field steals.
+  proposal. Only a melee hit of a class that has the field steals. The
+  mace's steal and the guardian's (`wardSteal`, below) are taken on the
+  hit's damage, not on the health it actually removed: a blow that kills
+  an enemy with 2 health left steals on its whole damage.
 - **Book slam** (`hslam`): a wide cone (`range` 2.4, `arc` 2) of little
   damage and a strong shove. A move's optional `knock` is passed to
   `hitEnemy` as `o.knock` and replaces the default knock speed (5, or 9
@@ -147,11 +150,13 @@ tool `mend` and the ability `ward` (named "Guardian"). Both are built (below).
   `wardUpdate(dt)` runs in `update` after the enemies step (so it sees this
   step's wind-ups) and before `scoreUpdate`: it counts down (and clears
   `G.ward` at 0), moves the dash on, looks for a first strike, and else, with
-  `cd` at 0 and the player not veiled (`p.veil`, Task 5's; falsy until then),
-  strikes `wardTarget()`. Every strike lands at once, as it leaves the
-  shoulder, through `hitEnemy(e, wardDmg, wardPost, { src: "ward", ward:
-  true, fx, fz, cancel })` with `fx, fz` the shoulder, and sets `cd =
-  wardEvery`; the dash out and back is for the eye.
+  `cd` at 0 and the player not veiled (`p.veil`, Stillness below: hidden, it
+  only strikes first), strikes `wardTarget()`. Every strike lands at once, as
+  it leaves the shoulder, through `hitEnemy(e, wardDmg, wardPost, { src:
+  "ward", ward: true, fx, fz, cancel })` with `fx, fz` the shoulder
+  (`wardHome(p)`, never `G.ward.x, z`, which may still be out on the last
+  strike's dash), and sets `cd = wardEvery`; the dash out and back is for the
+  eye.
   - `wardCan(e)`: not dead, falling, hidden, aloft or safe.
   - `wardTarget()`: `p.lock` within `wardLock` (6 m) of the healer, else
     `p.lastHit` within `wardLock`, else the nearest `aware` enemy within
@@ -186,6 +191,40 @@ tool `mend` and the ability `ward` (named "Guardian"). Both are built (below).
   - `G.ward = null` in `setClass`, `resetRun` (and so `newRun` and
     `enterHub`), `respawn` and `playerDie`. Tests: `tests/t36.mjs`, the
     task 4 steps and the three `t36-ward*` screenshots.
+- **Stillness** (`stillUpdate`, `unveil`, `unseen` after `mendStep`; the
+  class's `still: true`). `p.veil` is true while hidden, `p.stillT` the
+  seconds still so far (up to `HEALER.stillT`), `p.veilK` how far the
+  figure has faded (0 to 1 over `HEALER.fadeT`, drawing only, moved each
+  step at the top of `playerUpdate` in every state). `playerUpdate` calls
+  `stillUpdate(p, dt, il)` after the state switch, once the step's move
+  input `il` and state are known: with `il` 0 in a state of `STILL_KEEP`
+  (`free`, `mend`, `heal`) it counts `stillT` up and sets `p.veil` at
+  `HEALER.stillT` (1.5 s); otherwise it calls `unveil(p)`, which clears
+  `veil` and `stillT`, so the count starts again from the next still
+  moment.
+  - **What keeps it:** no move input. Turning the camera, the lock, a shove
+    (knockback) are not move input. Reading Mend (state
+    `mend`), calling the guardian (it changes no state) and drinking a flask
+    (`heal`) keep it while there is no move input; turning in the read by
+    the stick is move input and breaks it.
+  - **What breaks it:** any move input; any state outside `STILL_KEEP`
+    (`attack` for a swing, the heavy and the dash, `dodge`, `guard`,
+    `execute`, `held`, `hit`, `dead`, a plaque's `inspect`; the check at the
+    top of `playerUpdate` catches a state entered outside the switch);
+    `hurtPlayer` on any outcome that takes health (an unblocked hit, a dot
+    tick, a chip; not a hit the invulnerability or a parry took whole);
+    `grabPlayer`, `startExecute`, `playerDie`; and `setClass`, `resetRun`,
+    `respawn`, which also put `veilK` to 0 (`enterHub` and `newRun` make a
+    new player through `makePlayer` after `resetRun`).
+  - **Being found** is the touch rule in `enemyUpdate` and what enemies do
+    is `unseen(e)`, both in `enemies.md`; the D types in `d-enemies.md`.
+    The combo is left alone: the meter drains as ever while aware enemies
+    are near.
+  - The HUD shows `HIDDEN` (`#veilM`, `08_hud.js`, class `on` while
+    `p.veil`) at the right of the focus bar's row inside the vitals box, on
+    desktop and touch. The look is in `rendering.md`. Looks:
+    `shots/t36-fading.png`, `t36-hidden.png`, `t36-hidden-sewer.png` (and
+    the `iphone-se-` copies).
 - **Figure** (`makePlayerFig("healer")`): a robe, a circlet, a mace in
   `handR` and a book in `f.book` on `handL` (its pages carry a faint
   glow). `posePlayer` holds the book up at the chest, closes it for the
@@ -199,7 +238,13 @@ tool `mend` and the ability `ward` (named "Guardian"). Both are built (below).
   dummy, the HUD line, two screenshots; the mace's steal, the class's table, co-op
   refusing it, the block from behind, the parry heal, the counter's
   damage, steal and lapse, screenshots of the idle, the chain, the slam,
-  the guard, a block, a parry, the field in the hall and the card) and the `healer` case of `tests/t6.mjs`.
+  the guard, a block, a parry, the field in the hall and the card;
+  Stillness: the 1.5 s and what keeps and breaks it, the idle husk, the
+  hunter that searches, touch, the boss, the guardian's first strikes only,
+  a brood mother's rats, the grabber and the siren, the clears through a
+  death, the hall, a class change and a new run, the HUD mark and three
+  looks), `tests/t24.mjs` (a still healer in a pool room, and in an eel's
+  water) and the `healer` case of `tests/t6.mjs`.
 
 ## Recipe: add or tune a move
 

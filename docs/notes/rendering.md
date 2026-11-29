@@ -62,6 +62,20 @@
   no mesh, so it never reads as a body. Looks: `shots/t36-ward.png` (at the
   shoulder), `t36-ward-strike.png`, `t36-ward-first.png` (a husk's swing
   stopped).
+- **The Healer's Stillness** (`drawVeil` in `07_render.js`, called from
+  `render()` after `drawMendFx`). The renderer has no alpha-blended mesh, so
+  the fade is a cut with a shimmer over it: `render()` draws the solid
+  figure while `p.veilK` is under 0.5 and, past it, only works out the
+  figure's matrices with `R.placeNode(root)` (in `02_gl.js`: `drawNode`'s
+  walk with nothing drawn, so `R.nodePos` can still be read). `drawVeil`
+  draws, at `veilK` strength, three motes drifting along each of the
+  outline's lines (`VEIL_LINES`, cached on the figure as `f.veilL`: across
+  the head and its crown, the shoulders, both arms, the mace, the robe's
+  sides and hem) in the class colour, twinkling, and one faint sprite over
+  the body; the weapon tips' glow is not drawn while hidden, and the blob
+  shadow falls to 30%. The fade takes `HEALER.fadeT` each way. Additive
+  only. Looks: `shots/t36-fading.png` (veilK 0.33: solid, the HUD mark up),
+  `t36-hidden.png`, `t36-hidden-sewer.png` and their `iphone-se-` copies.
 - **Aftershock rings** (`G.waves`, the Warden for two's slam, `coop.md`) are
   drawn straight from the list, not from `G.rings`: in the effects pass after
   the rings, `R.ring` from `rr - band / 2` to `rr + band / 2` at height 0.2 in

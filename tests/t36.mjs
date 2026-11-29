@@ -1,5 +1,5 @@
 // The Healer, stage 1: the class, its mace with life steal, its card (task 1), the force field and
-// counter (task 2), Mend (task 3) and the guardian spirit (task 4).
+// counter (task 2), Mend (task 3), the guardian spirit (task 4) and Stillness (task 5).
 // Run with: SCRIPT=$PWD/tests/t36.mjs node test.mjs smoke
 // `one(name, type, dist, body)`: the Healer on cave 99 with one enemy of `type` `dist` metres ahead.
 const one = (name, type, dist, body) => ({
@@ -436,7 +436,8 @@ export default [
   e.state = "wind"; e.atk = e.def.atks.swipe; G.ward.first = 0; const first = DF.wardFirst() === null;
   // the same husk in sight is struck
   e.state = "hit"; e.t = 0; p.x = e.x + 1.5; p.z = e.z; w.resolve(p, 0.6); const seen = w.los(p.x, p.z, e.x, e.z);
-  G.ward.cd = 0; DF.sim(0.1);
+  // still this long, the healer has faded, and a hidden healer's guardian strikes only first: shown
+  DF.unveil(p); G.ward.cd = 0; DF.sim(0.1);
   return { pass: plain && lock && first && seen && e.hp < e.def.hp, plain, lock, first, seen, hp: e.hp, d: Math.hypot(a.x - b.x, a.z - b.z) };`,
   ),
   one(
@@ -473,6 +474,177 @@ export default [
     && c.tool.id === "mend" && c.special.id === "ward" && c.guardArc > Math.PI && c.kit.length === 5
     && ["wardT", "stillT", "counterMul", "mendT", "firstR"].every((k) => typeof DF.HEALER[k] === "number");
   return { pass: ok, chain }; })()`,
+  },
+  // task 5: Stillness
+  one(
+    "still for 1.5 s fades",
+    "husk",
+    30,
+    `G.enemies = []; DF.sim(DF.HEALER.stillT - 0.1); const early = !p.veil; DF.sim(0.15);
+  const on = p.veil === true && p.stillT >= DF.HEALER.stillT;
+  // turning the camera on the spot keeps it, and it fades in over fadeT
+  cam.yaw += 1; DF.sim(DF.HEALER.fadeT + 0.05); const turned = p.veil === true && p.veilK === 1;
+  // one step of a move breaks it
+  DF.keys[DF.BIND.fwd] = true; DF.sim(1 / 60); DF.keys[DF.BIND.fwd] = false; const off = !p.veil && p.stillT === 0;
+  // and the count starts again from the next still moment
+  DF.sim(DF.HEALER.stillT - 0.1); const again = !p.veil; DF.sim(0.2); const back = p.veil === true;
+  // a shove is no move input
+  p.kx = 6; DF.sim(0.3); const shoved = p.veil === true;
+  // no other class fades
+  DF.setClass("fighter"); DF.sim(DF.HEALER.stillT + 0.5); const other = !p.veil; DF.setClass("healer");
+  return { pass: early && on && turned && off && again && back && shoved && other, early, on, turned, off, again, back, shoved, other };`,
+  ),
+  one(
+    "an idle husk in front does not wake",
+    "husk",
+    6,
+    `e.aware = false; G.enemies = []; DF.sim(5, () => !p.veil); G.enemies = [e];
+  const v = p.veil === true; DF.sim(2); const slept = !e.aware && p.veil === true && !DF.canSee(e) && DF.unseen(e);
+  // the same husk wakes at once when the healer shows
+  DF.unveil(p); DF.sim(0.1);
+  return { pass: v && slept && e.aware, v, slept, aware: e.aware };`,
+  ),
+  one(
+    "a hunter loses the healer and searches",
+    "husk",
+    8,
+    `const x0 = e.x, z0 = e.z, hold = () => { e.x = x0; e.z = z0; e.kx = e.kz = 0; e.cd = 99; };
+  e.state = "chase"; e.lost = 0; DF.sim(5, () => { hold(); return !p.veil; }); const v = p.veil === true, st0 = e.state;
+  DF.sim(1.5, hold);
+  return { pass: v && st0 === "chase" && e.state === "search" && e.aware && p.veil === true, v, st0, st: e.state };`,
+  ),
+  one(
+    "reading Mend, calling the guardian and a flask keep it",
+    "husk",
+    30,
+    `G.enemies = []; DF.sim(5, () => !p.veil); K("tool"); DF.sim(1); const mend = p.veil === true && !!p.mend;
+  p.focus = 100; K("special"); DF.sim(0.2); const ward = p.veil === true && !!G.ward;
+  p.hp = 50; K("heal"); DF.sim(1); const flask = p.veil === true && p.hp > 50 && p.flasks === 2;
+  // a flask drunk on the move does not
+  p.hp = 50; K("heal"); DF.sim(0.1); DF.keys[DF.BIND.fwd] = true; DF.sim(1 / 60); DF.keys[DF.BIND.fwd] = false;
+  const walked = !p.veil && p.state === "heal";
+  return { pass: mend && ward && flask && walked, mend, ward, flask, walked };`,
+  ),
+  one(
+    "a swing, a dodge and the field break it",
+    "husk",
+    30,
+    `G.enemies = []; const veil = () => { p.state = "free"; p.buf = null; DF.sim(5, () => !p.veil); return p.veil === true; };
+  const r = {};
+  r.swing = veil(); K("light"); DF.sim(2 / 60); r.swing = r.swing && !p.veil && p.state === "attack"; DF.sim(1);
+  r.slam = veil(); K("heavy"); DF.sim(2 / 60); r.slam = r.slam && !p.veil && p.state === "attack"; DF.sim(1.5);
+  r.dodge = veil(); K("dodge"); DF.sim(2 / 60); r.dodge = r.dodge && !p.veil && p.state === "dodge"; DF.sim(1);
+  r.field = veil(); DF.keys[DF.BIND.guard] = true; DF.taps[DF.BIND.guard] = true; DF.sim(2 / 60);
+  r.field = r.field && !p.veil && p.state === "guard"; DF.keys[DF.BIND.guard] = false; DF.sim(0.5);
+  return { pass: Object.values(r).every(Boolean), ...r };`,
+  ),
+  one(
+    "a hit breaks it, one that takes nothing does not",
+    "husk",
+    30,
+    `G.enemies = []; DF.sim(5, () => !p.veil); const at = { px: p.x + 2, pz: p.z };
+  p.iframe = 1; const r0 = DF.hurtPlayer(10, null, { dmg: 10, ...at }); const kept = r0 === "none" && p.veil === true;
+  p.iframe = 0; const r1 = DF.hurtPlayer(10, null, { dmg: 10, ...at }); const broke = r1 === "hit" && !p.veil;
+  // a tick of damage over time takes health too
+  DF.sim(5, () => !p.veil); const v2 = p.veil === true; DF.hurtPlayer(2, null, { dmg: 2, dot: true, ...at }); const dot = v2 && !p.veil;
+  return { pass: kept && broke && dot, kept, broke, dot, r0, r1 };`,
+  ),
+  one(
+    "walking into a hidden healer finds them",
+    "husk",
+    3,
+    `e.aware = false; G.enemies = []; DF.sim(5, () => !p.veil); G.enemies = [e];
+  const touch = e.r + p.r + DF.HEALER.touch; let at = null, woke = false;
+  DF.sim(4, () => {
+    if (!p.veil) { at = Math.hypot(e.x - p.x, e.z - p.z); return false; }
+    if (e.aware) woke = true;
+    const d = Math.hypot(p.x - e.x, p.z - e.z); e.x += ((p.x - e.x) / d) * 0.02; e.z += ((p.z - e.z) / d) * 0.02; e.hx = e.x; e.hz = e.z;
+  });
+  DF.sim(1 / 60);
+  return { pass: at !== null && at <= touch + 0.03 && at > touch - 0.05 && !woke && e.aware, at, touch, woke, aware: e.aware };`,
+  ),
+  {
+    name: "the boss is not fooled",
+    eval: `(() => { DF.setClass("healer"); DF.newRun(99); const { G, cam } = DF; G.state = "play"; G.manual = true;
+  const p = G.player, w = G.world, b = G.enemies.find((q) => q.def.boss); G.enemies = [b]; G.projs = [];
+  p.x = b.x + Math.sin(b.yaw) * 6; p.z = b.z + Math.cos(b.yaw) * 6; w.resolve(p, 0.6); cam.yaw = p.yaw = Math.atan2(b.x - p.x, b.z - p.z);
+  const x0 = b.x, z0 = b.z, hold = () => { b.x = x0; b.z = z0; b.kx = b.kz = 0; b.cd = 99; };
+  DF.sim(5, () => { hold(); return !p.veil; }); const v = p.veil === true && G.inBoss;
+  DF.sim(2, hold);
+  // a husk is fooled; one of the boss's fight is not
+  const h = DF.makeEnemy({ type: "husk", x: p.x, z: p.z, yaw: 0, node: -1 }), a = DF.makeEnemy({ type: "husk", x: p.x, z: p.z, yaw: 0, node: -1 }); a.inArena = true;
+  return { pass: v && b.aware && b.state === "chase" && DF.canSee(b) && !DF.unseen(b) && DF.unseen(h) && !DF.unseen(a) && p.veil === true,
+    v, aware: b.aware, st: b.state, inBoss: G.inBoss }; })()`,
+  },
+  one(
+    "hidden, the guardian only strikes first and tells nothing",
+    "husk",
+    3,
+    `const x0 = e.x, z0 = e.z, hold = () => { e.x = x0; e.z = z0; e.kx = e.kz = 0; e.cd = 99; };
+  DF.sim(5, () => { hold(); return !p.veil; }); const v = p.veil === true;
+  ${WARD} G.ward.cd = 0; const hp0 = e.hp; e.lsx = 1234; e.lsz = 5678;
+  DF.sim(2, hold); const none = e.hp === hp0 && p.veil === true && !!G.ward;
+  wind(e, "swipe"); DF.sim(1 / 60); const struck = e.hp < hp0 && e.state === "hit";
+  return { pass: v && none && struck && e.lsx === 1234 && e.lsz === 5678 && p.veil === true, v, none, struck, lsx: e.lsx, hp: e.hp, hp0 };`,
+  ),
+  one(
+    "a brood mother's rats do not find a hidden healer",
+    "brood",
+    8,
+    `const x0 = e.x, z0 = e.z, hold = () => { e.x = x0; e.z = z0; e.kx = e.kz = 0; e.cd = 99; };
+  G.enemies = []; DF.sim(5, () => !p.veil); G.enemies = [e];
+  // hunting, she lost the healer where they stand
+  e.aware = true; e.state = "search"; e.sub = "look"; e.t = 0; e.ly = e.yaw; e.lsx = p.x; e.lsz = p.z; e.lvx = e.lvz = 0; e.lost = 1; e.birthT = 1e3;
+  DF.sim(0.2, hold); const rats = G.enemies.filter((q) => q.mom === e);
+  const blind = rats.length > 0 && rats.every((r) => !r.aware || Math.hypot(r.lsx - p.x, r.lsz - p.z) > 1) && p.veil === true;
+  // shown, the next one takes the healer's spot
+  DF.setClass("fighter"); e.birthT = 1e3; DF.sim(1 / 60, hold); const r2 = G.enemies.filter((q) => q.mom === e).pop();
+  const told = !!r2 && !rats.includes(r2) && r2.aware && Math.hypot(r2.lsx - p.x, r2.lsz - p.z) < 0.5;
+  DF.setClass("healer");
+  return { pass: blind && told, blind, told, n: rats.length, aware: rats.map((r) => r.aware) };`,
+  ),
+  one(
+    "the grabber's post and the siren's song pass a hidden healer",
+    "grabber",
+    2,
+    `G.enemies = []; DF.sim(5, () => !p.veil); G.enemies = [e]; e.hidden = true; e.aware = false; e.state = "idle"; e.rearmT = 0;
+  DF.sim(1); const grab = e.hidden && p.state !== "held" && p.veil === true;
+  // shown, it strikes
+  DF.setClass("fighter"); DF.sim(0.3); const shows = !e.hidden; DF.setClass("healer"); p.state = "free"; p.hold = null;
+  // the siren: no attack starts, and a song already sung does not pull
+  const s = DF.makeEnemy({ type: "siren", x: e.x, z: e.z, yaw: e.yaw, node: -1 }); G.enemies = [s]; s.aware = true; s.cd = 99;
+  p.x = s.x + Math.sin(s.yaw) * 6; p.z = s.z + Math.cos(s.yaw) * 6; w.resolve(p, 0.6);
+  const sx = s.x, sz = s.z, hold = () => { s.x = sx; s.z = sz; s.kx = s.kz = 0; };
+  const sing = () => { s.state = "act"; s.atk = s.def.atks.song; s.t = 0; s.hitDone = false; s.yaw = Math.atan2(p.x - s.x, p.z - s.z); };
+  G.enemies = []; DF.sim(5, () => !p.veil); G.enemies = [s];
+  const ctx = { p, w }, can = DF.EBEH.siren.canAttack(s, ctx);
+  sing(); let x1 = p.x, z1 = p.z; DF.sim(0.3, hold); const kept = Math.hypot(p.x - x1, p.z - z1) < 0.01 && p.veil === true;
+  DF.setClass("fighter"); const can2 = DF.EBEH.siren.canAttack(s, ctx); sing(); x1 = p.x; z1 = p.z; DF.sim(0.3, hold);
+  const pulled = Math.hypot(p.x - x1, p.z - z1) > 0.3; DF.setClass("healer");
+  return { pass: grab && shows && !can && kept && can2 && pulled, grab, shows, can, kept, can2, pulled };`,
+  ),
+  one(
+    "nothing of the healer outlives a death or a trip",
+    "husk",
+    30,
+    `G.enemies = [];
+  const ready = () => { const q = G.player; G.enemies = []; q.focus = 100; DF.taps[DF.BIND.special] = true; DF.sim(1 / 60); DF.mendLand(q, false);
+    DF.sim(5, () => !q.veil); q.counterT = 1; return !!G.ward && !!q.mend && q.veil === true; };
+  const clean = () => { const q = G.player; return !G.ward && !q.mend && !q.veil && q.counterT === 0 && !q.countering && q.stillT === 0; };
+  const r = {};
+  r.die = ready(); DF.playerDie(); r.dead = !G.player.veil; DF.respawn(); G.state = "play"; r.die = r.die && clean();
+  r.hall = ready(); DF.enterHub(); G.state = "play"; G.manual = true; r.hall = r.hall && clean();
+  r.cls = ready(); DF.setClass("fighter"); r.cls = r.cls && clean(); DF.setClass("healer");
+  r.run = ready(); DF.newRun(99); G.state = "play"; G.manual = true; r.run = r.run && clean();
+  return { pass: Object.values(r).every(Boolean), ...r };`,
+  ),
+  {
+    name: "the HUD marks it",
+    eval: `(() => { DF.setClass("healer"); DF.newRun(99); const { G } = DF; G.state = "play"; G.manual = true; DF.show("play"); const p = G.player; G.enemies = [];
+  const m = document.getElementById("veilM"); DF.HUD.update(0.016); const a = !!m && !m.classList.contains("on");
+  DF.sim(5, () => !p.veil); DF.HUD.update(0.016); const b = m.classList.contains("on") && m.textContent === "HIDDEN";
+  DF.unveil(p); DF.HUD.update(0.016); const c = !m.classList.contains("on");
+  return { pass: a && b && c, a, b, c }; })()`,
   },
   // looks: the idle figure, mid-chain, the guard pose and the card
   {
@@ -571,6 +743,36 @@ export default [
     ),
     wait: 500,
     shot: "t36-ward-first",
+  },
+  // Stillness: fading (the solid figure still drawn, the shimmer coming up), hidden in a cave and in the sewer
+  {
+    name: "look: the healer fading",
+    eval: `(() => { DF.setClass("healer"); DF.newRun(99); const { G, cam } = DF; G.state = "play"; G.manual = true; DF.show("play");
+  const p = G.player; G.enemies = []; G.projs = []; cam.yaw = p.yaw + Math.PI + 0.45; cam.pitch = 0.15; cam.cd = 2.8; cam.px = p.x; cam.pz = p.z;
+  DF.sim(5, () => !p.veil); DF.sim(0.08); return p.veilK.toFixed(2); })()`,
+    wait: 500,
+    shot: "t36-fading",
+  },
+  {
+    name: "look: the healer hidden",
+    eval: `(() => { const { G } = DF; const p = G.player; DF.sim(0.5); DF.HUD.update(0.016); return p.veil + " " + p.veilK.toFixed(2); })()`,
+    wait: 500,
+    shot: "t36-hidden",
+  },
+  {
+    name: "look: the healer hidden in the sewer, a drowned in front not woken",
+    eval: `(() => { DF.setClass("healer"); DF.newRun(5, "D"); const { G, cam } = DF; G.state = "play"; G.manual = true; DF.show("play");
+  const p = G.player, w = G.world; G.enemies = []; G.projs = [];
+  DF.sim(5, () => !p.veil);
+  // a drowned 5 m in front of the healer, facing them, on open floor in sight
+  let q = null; for (let a = 0; a < 6.3 && !q; a += 0.2) { const x = p.x + Math.sin(a) * 5, z = p.z + Math.cos(a) * 5;
+    if (w.fieldAt(x, z) >= 1 && w.waterAt(x, z) === 0 && w.los(p.x, p.z, x, z)) q = { x, z, a }; }
+  if (!q) return "no spot";
+  const d = DF.makeEnemy({ type: "drowned", x: q.x, z: q.z, yaw: q.a + Math.PI, node: -1 }); d.hx = d.x; d.hz = d.z; G.enemies = [d];
+  p.yaw = q.a; cam.yaw = q.a + 0.45; cam.pitch = 0.25; cam.cd = 4; cam.px = p.x; cam.pz = p.z; DF.sim(1); DF.HUD.update(0.016);
+  return { veil: p.veil, aware: d.aware }; })()`,
+    wait: 500,
+    shot: "t36-hidden-sewer",
   },
   {
     name: "look: the healer class card",

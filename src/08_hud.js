@@ -24,6 +24,7 @@ const HUD = (() => {
       flasks: $("flasks"),
       knives: $("knives"),
       blink: $("blinkR"),
+      veil: $("veilM"),
       boss: $("boss"),
       bn: $("bossNm"),
       bh: $("bhF"),
@@ -134,6 +135,11 @@ const HUD = (() => {
     if (bt !== el.bt) {
       el.bt = bt;
       el.blink.textContent = bt;
+    }
+    // the Healer's Stillness: HIDDEN beside the focus bar while it holds
+    if (!!p.veil !== el.veilOn) {
+      el.veilOn = !!p.veil;
+      el.veil.classList.toggle("on", el.veilOn);
     }
     el.cross.style.display =
       cl.ranged && !p.lock && G.state === "play" ? "block" : "none";
