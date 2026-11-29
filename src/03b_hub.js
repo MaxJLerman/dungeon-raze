@@ -180,18 +180,21 @@ function bookBinding(col) {
 // four and whose class is in CLASSES (any other record has none), on its
 // rank's set and on the board its gate has: the gate's place among the
 // rank's gates picks the board, in LIB.book.order. A book is in its class's
-// binding colour (bookBinding). A book's size, the darkening of its binding and the gap
-// after it come from a hash of the record's at, and it goes where the
-// books before it on its board left room (place), so a record's book is the
-// same on every visit and a newer record moves none. A board that is full
-// takes no more. Pure: it writes nothing, on the records or anywhere else.
+// binding colour (bookBinding). A book's size, the darkening of its binding
+// and the gap after it come from a hash of the record's at. A board shows
+// the NEWEST records of its gate that fit, so a run just cleared is always on
+// its board: the most records, counting back from the newest, that all fit
+// when placed oldest first, left to right, each where the books before it
+// left room (place). The books shown are the same on every visit; once a
+// board is full a newer record shifts its books by one, as the store's
+// pruning does. A board's records do not touch another board's. Pure: it writes nothing, on the records or anywhere else.
 // Returns { pos, col, n }, packed by meshSink as the hall's mesh is. The
 // books are not part of genHub's mesh, which must be the same on the co-op
 // host and both pages: enterHub draws them with it (zones.md).
 function hubBooks(runs) {
   const { post, boards, deep } = LIB.shelf,
     K = LIB.book,
-    sets = new Map(hubShelves().map((s) => [s.rank, { s, fills: K.order.map(() => ({ k: 0, t: K.end })) }])),
+    sets = new Map(hubShelves().map((s) => [s.rank, s])),
     { P, C, tri } = meshSink(),
     // a hash in [0, 1) of a record's at, a different one for each k
     hv = (at, k) => hash2((at % 1e6) * 7 + k * 7919, Math.floor(at / 1e6) + k * 104729);
@@ -216,23 +219,57 @@ function hubBooks(runs) {
     }
     return null;
   };
-  let n = 0;
+  // The records that can have a book, each with its set's make and its board.
+  const cands = [];
   for (const rec of runs) {
-    const set = rec && sets.get(rec.rank),
-      bi = set ? rankGates(rec.rank).findIndex((g) => g.id === rec.gate) : -1;
+    const s = rec && sets.get(rec.rank),
+      bi = s ? rankGates(rec.rank).findIndex((g) => g.id === rec.gate) : -1;
     if (bi < 0 || !Object.prototype.hasOwnProperty.call(CLASSES, rec.cls)) continue;
-    const { s, fills } = set,
-      fill = fills[bi],
-      side = !!s.fx,
-      len = side ? s.z1 - s.z0 : s.x1 - s.x0,
-      wall = side ? (s.fx > 0 ? s.x0 : s.x1) : s.fz > 0 ? s.z0 : s.z1,
+    const side = !!s.fx;
+    cands.push({
+      rec,
+      s,
+      bi,
+      side,
+      len: side ? s.z1 - s.z0 : s.x1 - s.x0,
+      wall: side ? (s.fx > 0 ? s.x0 : s.x1) : s.fz > 0 ? s.z0 : s.z1,
       // the reader faces (-fx, -fz), so their right is (fz, -fx); u runs +z
       // along a side set and +x along a back one
-      r = side ? -s.fx : s.fz,
-      wd = K.w + K.wVar * hv(rec.at, 0),
-      q = place(fill, bi, len, r, wd);
+      r: side ? -s.fx : s.fz,
+      wd: K.w + K.wVar * hv(rec.at, 0),
+    });
+  }
+  // The places of a board's records, in the order given, or null when one
+  // does not fit.
+  const layout = (list) => {
+    const fill = { k: 0, t: K.end },
+      out = [];
+    for (const o of list) {
+      const q = place(fill, o.bi, o.len, o.r, o.wd);
+      if (!q) return null;
+      fill.t += o.wd + K.gap + K.gapVar * hv(o.rec.at, 3) + (hv(o.rec.at, 4) < K.wideP ? K.wide : 0);
+      out.push(q);
+    }
+    return out;
+  };
+  // Each board's newest records that all fit: the board's list is cut from
+  // the oldest end until what is left fits.
+  const boardsOf = new Map();
+  for (const o of cands) {
+    const k = o.rec.rank + "|" + o.bi;
+    if (!boardsOf.has(k)) boardsOf.set(k, []);
+    boardsOf.get(k).push(o);
+  }
+  for (const list of boardsOf.values()) {
+    let from = 0,
+      qs = layout(list);
+    while (!qs) qs = layout(list.slice(++from));
+    list.slice(from).forEach((o, i) => (o.q = qs[i]));
+  }
+  // The books go out in the order of the records, the shown ones only.
+  let n = 0;
+  for (const { rec, s, side, wall, q } of cands) {
     if (!q) continue;
-    fill.t += wd + K.gap + K.gapVar * hv(rec.at, 3) + (hv(rec.at, 4) < K.wideP ? K.wide : 0);
     const h = K.h + K.hVar * hv(rec.at, 1),
       m = 1 - K.dark * hv(rec.at, 2),
       col = bookBinding(CLASSES[rec.cls].col),

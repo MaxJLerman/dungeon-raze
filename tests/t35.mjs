@@ -404,30 +404,52 @@ export default [
   let near2 = null;
   for (const a of ids) for (const b of ids) if (a < b) { const d = far(bind[a], bind[b]); if (!near2 || d < near2[2]) near2 = [a, b, +d.toFixed(3)]; }
   return { pass: Object.values(c).every(Boolean), c, out, near2, bind: Object.fromEntries(ids.map((id) => [id, bind[id].map((v) => +v.toFixed(3))])) };`),
-  bstep("a full shelf takes no more", `
+  bstep("a full board shows its newest records", `
   // an hour apart; more than the store keeps, so given to hubBooks directly
-  const many = (g, n) => Array.from({ length: n }, (_, i) => rec(g, CL[i % CL.length], T0 + i * 3600000));
+  const many = (g, n, d = 0) => Array.from({ length: n }, (_, i) => rec(g, CL[i % CL.length], T0 + i * 3600000 + d));
   const ORDER = [1.75, 2.55, 0.95, 0.12];
   // eye level first, the left bay before the right, left to right in a bay, none over another
   const inOrder = (sp) => sp.every((q, k) => { if (!k) return true; const p = sp[k - 1], a = ORDER.indexOf(p.y) * 2 + p.bay, b = ORDER.indexOf(q.y) * 2 + q.bay; return b > a || (b === a && q.lo >= p.hi); });
+  // a book told from the others by its size and colour, which come from its record's at
+  const ident = (b) => books(b).map((v, k) => { const o = spot(v), per = b.col.length / b.n;
+    return [(o.u1 - o.u0).toFixed(3), (o.y1 - o.y0).toFixed(3), ...b.col.subarray(k * per, k * per + 4)].join(":"); });
+  const keyOf = (r) => ident(DF.hubBooks([r]))[0];
+  // what the code places of 64 records an hour apart: 18 on the cave's board (a side set, 5 m) and
+  // 26 on the rime hollow's (a back set, 7 m). A board's count depends on the widths of the records
+  // it shows, so it is exact for these records only: 200 of them show 17 and 24
+  const CAVE = 18, RIME = 26;
   const out = {}, c = {};
-  for (const g of ["cave", "rime"]) {
-    const list = many(g, 200), a = DF.hubBooks(list), sp = books(a).map(spot);
+  for (const [g, cap] of [["cave", CAVE], ["rime", RIME]]) {
+    const list = many(g, 64), a = DF.hubBooks(list), sp = books(a).map(spot);
     out[g] = a.n;
-    c["fewer" + g] = a.n < 200 && a.n >= 16;
+    // a board holds exactly its capacity, and no more for another record on top
+    c["cap" + g] = a.n === cap && DF.hubBooks([...list, rec(g, "mage", T0 + 64 * 3600000)]).n === cap && DF.hubBooks(many(g, 200)).n < 200;
     c["twice" + g] = same(a.pos, DF.hubBooks(list).pos) && same(a.col, DF.hubBooks(list).col);
     c["in" + g] = sp.every((o) => o && o.rank === DF.gateDef(g).rank && o.y === 1.75 && o.clear);
     c["order" + g] = inOrder(sp);
     c["every" + g] = [0, 1].every((bay) => sp.some((o) => o.bay === bay));
-    // the books of the first n records are those of a store of n
-    c["prefix" + g] = same(DF.hubBooks(list.slice(0, 40)).pos, a.pos.subarray(0, DF.hubBooks(list.slice(0, 40)).pos.length));
+    // the books shown are the newest cap records, oldest first: the same arrays as a store of just those
+    const last = DF.hubBooks(list.slice(64 - cap));
+    c["newest" + g] = same(a.pos, last.pos) && same(a.col, last.col) && JSON.stringify(ident(a)) === JSON.stringify(list.slice(64 - cap).map(keyOf));
+    // one more old record does not fit and is the one left out
+    c["older" + g] = same(DF.hubBooks(list.slice(64 - cap - 1)).pos, last.pos);
   }
-  // a board takes the same however many the store keeps of its gate, and a
-  // longer set (C's, on the back wall) takes more than a shorter (E's)
-  c.kept = DF.hubBooks(many("cave", 64)).n === out.cave && DF.hubBooks(many("sewer", 64)).n === out.cave && out.rime > out.cave;
-  // a full cave board puts nothing on the sewer's
-  const mix = DF.hubBooks([...many("cave", 200), rec("sewer", "mage", T0 - 1)]);
-  c.mix = mix.n === out.cave + 1 && books(mix).map(spot).filter((o) => o.rank === "E" && o.y === 2.55).length === 1;
+  // a full cave board: 64 records, then one more
+  const L64 = many("cave", 64), L65 = [...L64, rec("cave", "mage", T0 + 64 * 3600000)];
+  const k64 = ident(DF.hubBooks(L64)), k65 = ident(DF.hubBooks(L65)), ks = L65.map(keyOf);
+  c.distinct = new Set(ks).size === 65;
+  c.newest64 = JSON.stringify(k64) === JSON.stringify(ks.slice(64 - CAVE, 64));
+  // the newest has its book and the oldest shown one has none; the board still holds CAVE
+  c.shift = k65.length === CAVE && JSON.stringify(k65) === JSON.stringify(ks.slice(65 - CAVE, 65)) && k65[CAVE - 1] === ks[64] && !k65.includes(ks[64 - CAVE]) && k64[0] === ks[64 - CAVE];
+  // the sewer's board is not touched by the cave's records, full or not
+  const sew = many("sewer", 5, 7), spots = (l) => books(DF.hubBooks(l)).map(spot).filter((o) => o.y === 2.55).map((o) => [o.u0, o.u1].join());
+  c.sewer = spots(sew).length === 5 && JSON.stringify(spots([...many("cave", 200), ...sew])) === JSON.stringify(spots(sew)) &&
+    JSON.stringify(spots([...L65, ...sew])) === JSON.stringify(spots(sew));
+  // a full cave board puts nothing on the sewer's, and the sewer one more
+  const mix = DF.hubBooks([...L64, rec("sewer", "mage", T0 - 1)]);
+  c.mix = mix.n === CAVE + 1 && books(mix).map(spot).filter((o) => o.rank === "E" && o.y === 2.55).length === 1;
+  // C's back set is longer than E's side set
+  c.longer = RIME > CAVE;
   return { pass: Object.values(c).every(Boolean), c, out };`),
   bstep("a record the game does not know has no book", `
   let threw = null, n = -1, one = -1;
@@ -444,6 +466,7 @@ export default [
   bstep("the hall's own mesh does not know the books", `
   DF.runsDrop(); DF.resetCleared(); DF.setClass("fighter"); DF.enterHub(); DF.show("play"); G.manual = true;
   const n0 = G.world.pos.length, s0 = DF.coopWorldSum(G.world);
+  // 34 of the 50 are the cave's and 16 the sewer's: the cave's board shows 18 of its 34 and the sewer's 16
   for (let i = 0; i < 50; i++) DF.runsAdd(rec(i % 3 ? "cave" : "sewer", CL[i % CL.length], T0 + i * 60000));
   DF.enterHub(); G.manual = true;
   const w = G.world, b = DF.hubBooks(DF.runsAll()), h = DF.genHub();
@@ -455,7 +478,7 @@ export default [
   const c = {
     len: w.pos.length === n0, sum: DF.coopWorldSum(w) === s0,
     genHub: same(w.pos, h.pos) && same(w.col, h.col),
-    drawn: b.n > 0 && b.n < 50 && tris === w.pos.length / 9 + b.pos.length / 9,
+    drawn: b.n === 34 && tris === w.pos.length / 9 + b.pos.length / 9,
     bare: bare === G.world.pos.length / 9,
   };
   return { pass: Object.values(c).every(Boolean), c, tris, bare, books: b.n };`, true),

@@ -238,19 +238,24 @@
   set: they look along (-fx, -fz), so their right is (fz, -fx), worked out
   from `hubShelves()`' facing, the same for all six. So E and D start at
   their door end (+z), A and S at their far end (-z), C and B at -x. A
-  book too wide for the room left in its bay goes to the next bay; once the
-  second is passed the board is full, and that gate's later records have no
-  book (it does not spill onto another gate's board). **A board holds
-  about 18 books on a side set and 25 on a back set** (t35's 200 records
-  hold 18 on the cave's and 25 on C's first), while the store keeps up to
-  64 of one gate (`RUNS_KEEP` 50 and a best for each of 14 keys: the nine
-  classes alone and the five online classes for two, since a hidden class
-  and the Healer play as another in co-op; `score.md`). So a gate's oldest
-  records fill its board and a run past them has no book: the ledger holds
-  every record, the shelf the first 18 or 25. The split of the shelves is
-  the design's (a board a gate), not tuned. Each
-  book depends only on its own record and those before it on its board, so
-  a newer record moves none.
+  book too wide for the room left in its bay goes to the next bay; past the
+  second the board is full. **A full board shows its newest records:**
+  `hubBooks` first works out, for each board, the most records of its gate
+  counted back from the newest that all fit when placed oldest first as
+  above, and only those have a book (the older ones none; nothing spills
+  onto another gate's board). So **a run just cleared is always on its
+  board on arrival**, and once a board is full each new record shifts that
+  board's books by one place (the oldest shown drops off the left end),
+  which the store's pruning does too. A board's count depends on the widths
+  of the records it shows: **t35's 64 records an hour apart show 18 on the
+  cave's board (a side set, 5 m) and 26 on the rime hollow's (a back set,
+  7 m)**; 200 show 17 and 24. The store keeps up to 64 of one gate
+  (`RUNS_KEEP` 50 and a best for each of 14 keys: the nine classes alone
+  and the five online classes for two, since a hidden class and the Healer
+  play as another in co-op; `score.md`), so the ledger holds every record
+  and the shelf the newest 17 to 19 (side) or 24 to 26 (back). The split
+  of the shelves (a board a gate) is the design's, not tuned. A board's
+  books depend only on its own gate's records.
   **Why the books are apart from the hall's mesh.** They depend on the
   store, which the co-op host does not have and which differs between the
   two pages, while `genHub`'s `pos` must be the same on all three
@@ -289,7 +294,7 @@
   over its set at `LIB.letterY` 3.85, `LIB.letterOut` -0.01 out from its
   face (the dark board it is drawn over stands 0.02 behind the face, so the
   point is on that board: 0.3 out, the letters seen from the lectern sat on
-  their boards' edges, and on the phone A was off its board), range 14, `grade` the gate's. The HUD draws them after the gates' names,
+  their boards' edges, and on the phone A was off its board), range 14, `rank` the set's rank. The HUD draws them after the gates' names,
   in slots of their own (six for the gates, seven more), and shows one
   when the player is within `range`, no wall stands between the floor
   beneath it and either the player or the eye (`losHigh`), and the line
@@ -300,7 +305,7 @@
   the corridor's walls when the player has stepped into the room and the
   camera is still in the corridor. A letter takes the sealed style (grey,
   `.pl.letter.sealed`) when its rank's portal in this world is not open
-  (the portal whose `rank` is the label's `grade`),
+  (the portal whose `rank` is the label's `rank`),
   and is cyan otherwise, drawn in the display face at 26 px over its board
   (`.pl.letter`, centred on its point, where a gate's name sits above its
   own).
@@ -581,10 +586,15 @@
   spread between its strongest and weakest channel, over the strongest)
   and its strongest channel 0.45 to 0.6; the cave and the sewer on E's
   set on boards of their own (1.75 and 2.55, all four gates' boards and a
-  record whose rank does not hold its gate with no book); 200 records of
-  one gate fewer books, all clear and in order on the gate's board, on the
-  cave and on the rime hollow, 64 the same count as 200, a full cave
-  board putting nothing on the sewer's; an unknown gate or class (and
+  record whose rank does not hold its gate with no book);
+  64 records on a gate's board showing exactly its capacity (18 on the
+  cave's, 26 on the rime hollow's), clear and in order, the same with one
+  more record, and those books being the newest that many (the identical
+  arrays of a store of just them, and each book's own size and colour in
+  turn); then 65 cave records showing the same 18, the newest with its
+  book, the oldest shown before with none and the rest shifted; the
+  sewer's board the same with the cave's 200 records, or 65, beside it; a
+  full cave board putting nothing on the sewer's; an unknown gate or class (and
   `constructor`, `__proto__`, `toString`) no book and no throw; the
   hall's `pos`, its length and `coopWorldSum` the same with 50 records as
   with none, and a frame drawing the hall's triangles and the books'; a
