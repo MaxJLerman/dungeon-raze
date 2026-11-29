@@ -2,59 +2,99 @@
 
 ## Zones (`06_game.js`, `03b_hub.js`)
 
+- **Gates.** `GATES` (in `03b_hub.js`) lists every gate, `{ id, rank, name,
+  live, two, big }`, in rank order and arch order within a rank, four a
+  rank: 24, of which only `cave` and `sewer` (both E) are `live` and only
+  `cave` is `two` (built for two) and `big`. `id` is the key in saves,
+  records and the wire; `rank` is one of `GRADE_IDS`; `name` is what the
+  gate's question and the dev menu show. `gateDef(id)` is the entry or
+  `null` (an own-property lookup: `"__proto__"` is null), `rankGates(rank)`
+  a rank's four in arch order. The entries are plain objects: a test may
+  set one `live` and must put it back. `GRADE_IDS` and `GRADES` stay, as
+  the ranks and their colours (`GRADES[r].name`, "E-rank gate", is only
+  the label of an arch with no gate, as a test's list of arches can have;
+  an arch's label is its gate's `name`, **Labels**).
 - `G.zone` is `"hub"` for the hall or `"cave"`, and stays `"cave"` for every
-  grade's run, the sewer included. `G.grade` says which. `G.world` holds
-  whichever world is active, and nothing else is kept loaded.
-- `enterHub(fromGrade, coop = false)` builds the hall and puts the player at
-  the start, or in front of that grade's portal looking toward the middle of
-  the hall. It uploads the hall's mesh after `resetRun`, with a book for
+  gate's run, the sewer included. `G.gid` says which gate (an id of
+  `GATES`) and `G.grade` its rank; both are the gate last entered, set by
+  `newRun` and not cleared in the hall or by `resetRun` (`toBase` and the
+  co-op host read `G.gid` there). `G.gate` is something else: the exit gate
+  over a dead boss. `G.world` holds whichever world is active, and nothing
+  else is kept loaded.
+- `enterHub(fromGate, coop = false)` builds the hall and puts the player at
+  the start, or 3.5 m in front of the arch whose `gate` is `fromGate`
+  (`portalFront(q, 3.5)`), facing the way the arch does: into its room, but
+  only when that arch's rank mouth is open in this hall: a gate not built yet
+  (the dev menu's Enter a gate) has its arch behind a sealed mouth, and the
+  player is put at the start instead (t8). It uploads the hall's mesh after `resetRun`, with a book for
   every record appended (**The books**, below). With `coop` true it builds
   the co-op hall (`genHub(true)`) and
-  does not end co-op: that is a co-op world swap (`coop.md`). `enterCave(gradeId, seed, big = false)` calls
-  `newRun(seed, gradeId, big)`; `seed` defaults to a random one.
-  `newRun(seed, grade = "E", big = false)` records `G.grade`, sets
-  the air from `ENV_GRADE[grade]` (the cave's when the grade has none), builds
-  the world with `WORLD_GEN[grade]` (`genWorld` when the grade has none), and
-  hands it `big` only when `grade` is `"E"`, so `big` builds the big cave
-  (`world.md`) and any other grade ignores it; it turns
-  the audio echo on for a world with `sewer: true` and starts the run,
-  setting `G.run.gate` and `G.run.coop` after `resetRun` (`score.md`). It is
-  what the cave and sewer tests call.
+  does not end co-op: that is a co-op world swap (`coop.md`). `enterCave(gid, seed, big = false)` calls
+  `newRun(seed, gid, big)` and says the gate's name and rank as the banner
+  ("THE CAVE · E-RANK"); `seed` defaults to a random one.
+  `newRun(seed, gid = "cave", big = false)` throws `unknown gate` for an id
+  with no `gateDef`, records `G.gid` and `G.grade` (the rank), sets the air
+  from `GATE_ENV[gid]` (the cave's when the gate has none), builds the world
+  with `GATE_GEN[gid]` (`genWorld` when the gate has none: a gate not built
+  yet gets the cave, as the dev menu shows), and hands it `big` only for a
+  gate with `big`, so `big` builds the big cave (`world.md`) and any other
+  gate ignores it; it turns the audio echo on for a world with `sewer: true`
+  and starts the run, setting `G.run.gate` (the gate id), `G.run.rank` and
+  `G.run.coop` after `resetRun` (`score.md`). It is what the cave and sewer
+  tests call, with `"cave"` or `"sewer"`. `GATE_GEN` and `GATE_ENV` live in
+  `06_game.js`, not beside `GATES`, because `ENV_SEWER` is declared there.
 - `genHub()` returns every field `genWorld` returns, with empty arrays where a
-  field has no meaning, plus `hub: true`, `portals`, `dummySpot`, and the
+  field has no meaning, plus `hub: true`, `portals` (the arches), `mouths`,
+  `dummySpot`, and the
   library's `lectern`, `labels` and `losHigh` (below). Keep it
   that way: code that reads `G.world` has no checks for the hall. No other
   world has `labels`: readers use `G.world.labels || []`.
-  `genHub(true)` is the co-op hall, built from `hubPortals(true)`; a test may
-  pass a list of portals in place of the flag.
+  `genHub(true)` is the co-op hall, built from `hubArches(true)` and
+  `hubMouths(true)`; a test may pass a list of arches in place of the flag
+  (the mouths are then the solo hall's).
 - The hall and the cave share `fieldFns` and `meshSink` in `03_world.js`, so
   both collide and pack triangles the same way.
 - The hall is centred on the origin with north at +Z. The player starts facing
   +Z, so E, at +X, is on their left.
-- A portal is `{ x, z, yaw, grade, open }`, listed in `hubPortals()`. The
-  position is a point on the floor in front of the frame and `yaw` faces into
-  the hall. The frame, its collision block, floor ring, glow, light, label and
-  return point are all built from the entry. Its opening sits `PORTAL_IN`
-  behind the position, and stepping within `PORTAL_R` of the opening of an
-  open one asks before the trip (**A gate asks first**, below). The trip is
+- **Arches and mouths.** A portal is an arch, `{ x, z, yaw, rank, gate,
+  open }`, listed in `hubArches()`: one for each gate, 24 in `GATES`' order,
+  four in each rank's room (**The rank rooms**, below), `open` being
+  `archOpen(gateDef(gate), coop)`. `world.portals` holds them, so the entry
+  check, `drawPortal`, the labels and `enterHub`'s return point walk the
+  arches with no other change. The position is a point on the floor
+  `PORTAL_WALL` (1 m) in front of the wall the arch stands against and `yaw`
+  faces into the room. The frame, its collision block, floor ring, glow,
+  light, label and return point are all built from the entry. Its opening
+  sits `PORTAL_IN` behind the position, and stepping within `PORTAL_R` of
+  the opening of an open one asks before the trip (**A gate asks first**,
+  below). A mouth, `{ x, z, yaw, rank, open }` from `hubMouths()`, is where
+  a rank's corridor leaves the hall's north wall: six, in rank order, E at
+  +X, each at `z` 16 facing into the hall (`yaw` PI), `open` being
+  `rankOpen(rank, coop)`. `world.mouths` holds them. A mouth is built as a
+  frame is, from its entry, but wider (`MOUTH` in `genHub`: the opening is
+  the corridor, 3 m wide and 4 high, where an arch's (`ARCH`) is 2.4 by
+  3.4): an open one is passable, the field carved through it by its
+  corridor and only its two posts solid; a sealed one is bricked up, dark
+  behind, and solid from its face 2 m back, as a sealed arch is. Both show
+  their rank's letter (**Labels**). The trip is
   `startTrans` (in a co-op run `NET.onPortal`, `coop.md`), which fades out, swaps the world at full black and fades
   in. The transition is advanced by `update`, which does nothing else while
   `G.trans` is set, so `DF.sim` drives it in tests. `G.trans` is `{ t,
-  swapped, grade }`, or `{ t, swapped, swap }` for a transition that makes
+  swapped, gate }` (a gate id), or `{ t, swapped, swap }` for a transition that makes
   its own world (a co-op world swap, `coopTravel`): at full black
-  `transUpdate` calls `swap()` in place of `enterCave(grade)`, and a `swap`
+  `transUpdate` calls `swap()` in place of `enterCave(gate)`, and a `swap`
   that returns false has left the world for good (co-op ended), so the fade
   stops there with `G.trans` null and `G.fade` 0. `RM` (reduced motion) is
   a `let`; `DF.setRM(on)` sets it for a test.
 - **A gate asks first.** The portal check at the end of `update` calls
-  `gateAsk(q)` for the open gate the player stands in: `G.ask` is `{ grade,
-  yaw }` and `G.state` is `"enter"`, whose screen the frame loop shows (core
+  `gateAsk(q)` for the open gate the player stands in: `G.ask` is `{ gate,
+  yaw }`, the portal's gate id and facing, and `G.state` is `"enter"`, whose screen the frame loop shows (core
   has no DOM, as with the win screen). The check does nothing while `G.ask`
   is set, and asks only while the state is `"play"`: in a co-op run
   `update` runs under a pause or a menu too, and there the question waits
   for play to come back. `gateAnswer(yes)` is the answer, and does nothing with none
   asked: it clears `G.ask`, puts an `"enter"` state back to `"play"`, and
-  then yes is the trip (`startTrans(grade)`, or `NET.onPortal(grade)` in a
+  then yes is the trip (`startTrans(gate)`, or `NET.onPortal(gate)` in a
   co-op run) and no throws the player out of the arch, `startDodge(sin yaw,
   cos yaw, 1, true)`: a free dodge of the class's full distance the way the
   gate faces, whichever way they walked in, with their facing, their lock
@@ -89,7 +129,7 @@
   (`sealDoor`) in place of the checkpoint: the seal outlives one player's
   death and not a wipe (`coop.md`).
 - `R.env` (ambient and fog) is set per zone from `ENV_HUB`, `ENV_CAVE` and, for
-  the sewer, `ENV_SEWER` (damp green-dark, thicker fog), through `ENV_GRADE`.
+  the sewer, `ENV_SEWER` (damp green-dark, thicker fog), through `GATE_ENV`.
   `setEnv` copies the preset.
 - In the hall, focus and tool charges refill on their own, the minimap is
   hidden and the run timer does not advance.
@@ -101,14 +141,128 @@
   glow is drawn as sprites each frame, because the hall mesh is built once
   and the glow brightens on unlock.
 - **The hall's extent.** The hall itself is x from -15 to 15 and z from -17
-  to 17, ceiling `TOP` 7. Its grid is `minX` -18, `minZ` -42, `W` 36, `H`
-  62: the hall and, south of it, the library. Its lists: six pillars, seven
-  braziers (the hall's four, at x ±12 and z -5 and 3, then the library's
-  three), and with only E open ten lights: the seven braziers' (radius 17
-  in the hall, 8 in the corridor, 10 in the room), one per open gate, the
-  cool wash over the gates and the lectern's. A brazier's `lr` is its
-  light's radius. Seven halos, one per brazier: in the hall a halo is drawn
-  as a brazier's flame, so nothing else gets one.
+  to 17, ceiling `TOP` 7. Its grid is `minX` -34, `minZ` -42, `W` 68, `H`
+  92 (x -34 to 34, z -42 to 50): the hall, the library south of it and the
+  six corridors and rooms north and to either side, 3 m spare all round.
+  Its lists: six pillars, thirteen braziers (the hall's four, at x ±12 and
+  z -5 and 3, the library's three, then one in each rank room, **The rank
+  rooms' dressing**), and with nothing cleared 45 lights: the thirteen
+  braziers' (radius 17 in the hall, 8 in the corridor, 10 in the room, a
+  rank room's cut by `hubReach`), one per open arch (the cave's and the
+  sewer's, each reaching `lr`, **An arch's light**), the cool wash over the
+  mouths, the lectern's, the six rooms' crystals and the 22 sconces' (six
+  in the rooms, sixteen in the corridors). A brazier's `lr` is its light's
+  radius. 35 halos, one per brazier and sconce: in the hall a halo is
+  drawn as a flame (sized by its `s`, 1.5 a brazier's and 0.8 a
+  sconce's), so nothing else gets one. Every light carries `area`, the
+  part of the hall it stands in (`areaAt`, below).
+- **The rank rooms** (`hubRooms()` in `03b_hub.js`). For each rank, in
+  `GRADE_IDS` order, `{ rank, path, room }`: `path` is its corridor's
+  centreline from its mouth on the north wall (z = 17) to its room's door,
+  straight legs with right-angled bends, and `room` is `[x0, z0, x1, z1]`.
+  Corridors are `HUB_CW` 3 m wide under a ceiling of `HUB_CTOP` 4 (the
+  mouths' and the doors' tops too); rooms are 12 by 13 m under `HUB_RTOP`
+  5. The mouths stand 5 m apart (x = 12.5 - 5i), so each corridor's walls
+  are 2 m from the next one's and every wall stands on a whole metre. The
+  west three are the east three mirrored across x = 0:
+
+  | Rank | Corridor (centreline) | Walk | Room | Door |
+  | --- | --- | --- | --- | --- |
+  | E | (12.5, 17) north to (12.5, 20.5), east to (19, 20.5) | 10 m | x 19 to 31, z 9 to 22 | west wall, z 19 to 22 |
+  | D | (7.5, 17) north to (7.5, 30.5), east to (18, 30.5) | 24 m | x 18 to 30, z 29 to 42 | west wall, z 29 to 32 |
+  | C | (2.5, 17) north to (2.5, 34) | 17 m | x 1 to 13, z 34 to 46 | south wall, x 1 to 4 |
+  | B | (-2.5, 17) north to (-2.5, 34) | 17 m | x -13 to -1, z 34 to 46 | south wall, x -4 to -1 |
+  | A | (-7.5, 17) north to (-7.5, 30.5), west to (-18, 30.5) | 24 m | x -30 to -18, z 29 to 42 | east wall, z 29 to 32 |
+  | S | (-12.5, 17) north to (-12.5, 20.5), west to (-19, 20.5) | 10 m | x -31 to -19, z 9 to 22 | east wall, z 19 to 22 |
+
+  No floor comes within 2 m of another rank's, the hall's or the library's
+  (t35 checks every pair), so the field reads solid between them. Each room
+  holds its rank's four arches (`hubArches`), in arch order: the far
+  wall's two, 3 m either side of its middle, left then right as the player
+  coming in at the door sees them, then the left wall's and the right
+  wall's, each at its middle. So the cave and the sewer face the player
+  coming into E's room, on its far (east) wall. Every arch has more than
+  4 m of floor in front of it, so the No's dodge (3.8 m) lands on floor.
+  The field is the hall's union of boxes with a box for each corridor leg
+  (running half the width past a bend, and a metre into the hall and the
+  room, so the boxes join) and one for each room. The plaques, the spawn
+  and the library are where they were.
+- **An arch's light.** An open arch has a light in its rank's colour
+  `ARCH_LIGHT.out` (0.4 m) in front of it at `ARCH_LIGHT.y` 2. The
+  renderer has no shadows, so a light lights every floor within its reach
+  through any wall. So an arch's reach, `lr` on its entry
+  (`archLightR(q)`), is `ARCH_LIGHT.r` (10 m) or, where its room stands
+  near another floor, `ARCH_LIGHT.gap` (0.5 m) short of the nearest floor
+  not its rank's (`hubFloors()`: every rank's corridor and room, the
+  hall's and the library's), to a tenth of a metre down. A room's lights
+  then reach only that room and its corridor whichever gates are live.
+  The floors near: C's and B's rooms are 2 m apart, D's and A's corridors
+  pass 2 m from C's and B's corridors and rooms, and E's and S's
+  corridors 2 m from D's and A's. Each slot's `lr`, in arch order:
+
+  | Rank | Far left | Far right | Left wall | Right wall |
+  | --- | --- | --- | --- | --- |
+  | E | cave 10 | sewer 10 | wood 9.5 | station 7.8 |
+  | D | flats 10 | quarry 10 | grove 7.8 | monastery 10 |
+  | C | rime 7.9 | hive 4.5 | warren 5.9 | canopy 2.9 |
+  | B | marsh 4.5 | tidal 7.9 | foundry 2.9 | storm 5.9 |
+  | A | fortress 10 | lantern 10 | giants 10 | mirror 7.8 |
+  | S | spire 10 | nest 10 | isles 7.8 | deadgod 9.5 |
+
+  The short ones no longer leave a room dark: every room has lights of its
+  own (below). `hubReach(rank, x, z, cap)` is the rule for any light of a
+  rank's: at most `cap`, and `ARCH_LIGHT.gap` short of the nearest floor
+  not that rank's; `archLightR` is it with `ARCH_LIGHT.r` at the arch's
+  light.
+- **The rank rooms' dressing** (`DRESS`, `hubDressing()`,
+  `hubRankRooms` in `03b_hub.js`). Every room and corridor is dressed the
+  same in both halls and whatever the save (the co-op hall must build the
+  solo hall's mesh but for what is open, t35). In each room, in its own
+  axes (`roomFrame(r)`: the way in from the corridor's last leg, its
+  right, its middle, `hf` half its length and `hr` half its width): one
+  standing brazier on the middle line 1.3 m from the far wall, between the
+  two far arches (solid to 0.8 m and drawn and lit as the hall's are); a
+  crystal in the rank's colour hanging from the ceiling's middle, a stone
+  rose and a glowing ring round it, with a light in the rank's colour at y
+  4.2; a sconce in the middle of the wall with the door; and on the floor
+  round the middle two rings in the rank's colour (r 0.7 to 0.82 and 2.2
+  to 2.4, a faint glow). Each corridor has a sconce for every 6 m of each
+  leg of 5 m or more, at even steps along it, on whichever wall its light
+  reaches further from (the right as the player walks in on a tie): one in
+  E's and S's, four in D's and A's, three in C's and B's. A sconce is a
+  plate in the rank's trim on the wall, an arm and a bowl of fire 0.35 m
+  out with its top at 2.6 (a halo, drawn as a small flame); its light
+  stands 0.8 m out at y 2.2, so the wall behind it is not burnt white and
+  a short reach still finds the floor. Every wall of a rank's corridor and
+  room has the rank's colour in a band from 3.6 to 3.9 (`RANK_TRIM`,
+  glowing a little, so a corridor reads with no light near), under the
+  doors' tops so it runs unbroken from the mouth to the far wall. Every
+  light is cut by `hubReach`: brazier at most 8, crystal 9, sconce 5:
+
+  | Rank | Brazier | Crystal | Room's sconce | Corridor's sconces |
+  | --- | --- | --- | --- | --- |
+  | E | 8 | 9 | 4.3 | 3.7 |
+  | D | 8 | 9 | 5 | 2.3, 3.6, 3.6, 4.3 |
+  | C | 7.5 | 7.5 | 2.2 | 2.3, 2.3, 2.3 |
+  | B | 7.5 | 7.5 | 2.2 | 2.3, 2.3, 2.3 |
+  | A | 8 | 9 | 5 | 2.3, 3.6, 3.6, 4.3 |
+  | S | 8 | 9 | 4.3 | 3.7 |
+
+  A room so has three lights of its own and up to four arches': seven,
+  with the player's lamp the eight the renderer draws. The renderer picks
+  the lights of the part of the hall the player stands in first
+  (`areaAt`, `rendering.md`), so in a room all seven are drawn and in a
+  corridor all of its own. The places are the only ones a room has free:
+  each arch's 4 m in front and its return view (6 m straight ahead from
+  3.5 m out, t8), the door's way in, the 3 m round the middle that t35
+  keeps open, and the camera's way behind a player facing the far wall
+  (a brazier on the near wall's middle line pulled the camera in to 1.2 m
+  and hid the side arches' names) all keep clear of them.
+- **`areaAt(x, z)`** (`hubAreas()`) says which part of the hall a point is
+  in: `"room E"` to `"room S"`, `"corridor E"` to `"corridor S"`, `"hall"`,
+  `"library"` (its corridor and room), or `null`. A room's box is read
+  first, so its door's line is the room's, as in `ceilAt`. `genHub` sets
+  every light's `area` from it.
 - **The library** (`LIB`, `hubShelves` in `03b_hub.js`) is behind the
   arrival point: a door in the middle of the south wall, a corridor and a
   room, part of both halls (solo and co-op build the same mesh). `LIB` holds
@@ -127,8 +281,14 @@
   shelves is solid from its face a metre back into the wall, as a frame is,
   so the field is below 0 through it. The field in the door's middle is 1
   (the corridor's box ends a metre into the hall), enough for every body.
-- **Ceilings.** `ceilAt(x, z)` is 7 for z > -17, 4 for -27 < z <= -17 and
-  4.6 for z <= -27, and the drawn ceilings match it: the corridor's starts
+- **Ceilings.** `ceilAt(x, z)` is `HUB_RTOP` 5 inside a rank's room (its
+  box, edges included, so a room's door line is the room's), else 4 for z >
+  17 (the corridors north of the hall's wall), 7 for z > -17, 4 for -27 < z
+  <= -17 and 4.6 for z <= -27, and the drawn ceilings match it. The rooms of
+  E and S reach south of z = 17, beside the hall, which is why the rooms
+  are read first. A corridor's ceiling starts at the hall's wall and its
+  floor at z = 18, where the hall's slabs end, as the library's do. For the
+  library: the corridor's starts
   at the hall's wall (z = -17), not where the hall's floor slabs end (z =
   -18), or the first metre of the doorway would have no ceiling under the
   hall's. The corridor's and the room's floors start at z = -18. The camera
@@ -147,7 +307,27 @@
   (±3, -35), the corridor's brazier at (1.4, -22) (it stands 0.6 from the
   corridor's middle, so the field there is 0.6), a rug (floor quads at y
   0.02, x -2 to 2, z -35 to -31, a border and a field side by side), the
-  lectern and a table with a bench.
+  lectern and a table with a bench. The hall's north wall is a run either
+  side of each mouth and one over it, from 4 to 7. The rank rooms' floors
+  and ceilings are `slabs` over each corridor leg (drawn so the legs meet
+  and nothing is drawn twice) and each room. Their walls are worked out,
+  not listed: on the grid's one-metre cells, each the hall's, a rank's
+  corridor's or room's, or nothing's, every edge of a corridor's or room's
+  cell that meets nothing is a wall up to that cell's ceiling, and the edge
+  where a corridor meets its room is the wall over the door, 4 to 5; the
+  edges are joined into runs along each line and laid with `wallRun`, in
+  the same order every time. A frame (`frame(q, qi, K)`) is drawn from its
+  entry to `ARCH` or `MOUTH`: two posts, a lintel (a mouth's with its
+  underside, seen from the way through), the keystone gem, the dark recess
+  (behind every arch, behind a mouth only while sealed), the bricks of a
+  sealed one (rows about 0.68 high, bricks 0.8 wide) and the half ring on
+  the floor. The rank rooms' floors, walls and dressing are drawn by
+  `hubRankRooms(K, plan, dress, g)` with the kit `hubKit(TOP)` (the mesh
+  builders: `box`, `prism`, `floorRing`, `slabs`, `wallRun`, whose rows
+  can be given, all writing to one `meshSink`) from `hubPlan()` (each
+  room with its corridor's legs, `hubLegs`, for the field and as drawn).
+  A rank's wall runs carry its rank in their key, so each is drawn in its
+  rank's rows.
 - **Nothing closes a gap that shows open.** The field is sampled once a
   metre and read between samples, so a gap narrower than two metres
   between two solid things reads as closed wherever both of its samples
@@ -157,8 +337,8 @@
   -3.67, though the drawn gap was 1.3 m), and the table stands 2 m clear
   of S's shelves (at x 4 to 6 the 1 m behind it was closed). t35 walks
   along every wall of shelves, end to end, 0.7 m off their faces.
-- **The shelves.** `hubShelves()` lists six `{ grade, x0, x1, z0, z1, fx,
-  fz }`, in `GRADE_IDS` order: the footprint (x0 < x1, z0 < z1), 1 m deep,
+- **The shelves.** `hubShelves()` lists six `{ rank, x0, x1, z0, z1, fx,
+  fz }`, one set a rank, in `GRADE_IDS` order: the footprint (x0 < x1, z0 < z1), 1 m deep,
   and the unit direction the face looks. Walking in (facing -Z, left at
   -X): E then D on the left wall (x -8 to -7; z -33 to -28, then -38 to
   -33), C then B on the back wall (z -39 to -38; x -7 to 0, then 0 to 7), A
@@ -174,10 +354,12 @@
   face. A dark board in a timber frame stands on the top at the front, its
   middle at `LIB.letterY` 3.85.
 - **The books.** `hubBooks(runs)` (`03b_hub.js`) makes a book for every
-  record in `runs`, oldest first as `runsAll()` gives them, whose `gate`
-  has a set of shelves and whose `cls` is a key of `CLASSES` (its own key:
+  record in `runs`, oldest first as `runsAll()` gives them, whose `rank`
+  has a set of shelves, whose `gate` is one of that rank's four
+  (`rankGates(rank)`) and whose `cls` is a key of `CLASSES` (its own key:
   `constructor` or `__proto__` is not a class); any other record has no
-  book and nothing throws. It is pure: it reads the records and writes
+  book and nothing throws (a record of a gate the game does not know, one
+  with no rank, or a gate under the wrong rank). It is pure: it reads the records and writes
   nothing on them or anywhere else. It returns `{ pos, col, n }`, packed by
   `meshSink` as the hall's mesh is, 8 triangles a book (the spine, the two
   sides and the top: nothing sees the back or the underside). Its numbers
@@ -201,24 +383,35 @@
   after it (`gap` 0.012 plus up to `gapVar` 0.02, and one gap in ten,
   `wideP`, 0.08 wider, `wide`) are hashes of the record's `at`, so a
   record's book is the same on every visit.
-  **Where a book goes** is `place`, inside `hubBooks`: each set fills the
-  boards in `LIB.book.order`, indices into `LIB.shelf.boards`: 1.75 (eye
-  level), 2.55, 0.95, then 0.12. On each board the reader's left bay comes
+  **Where a book goes** is `place`, inside `hubBooks`: a record's set is
+  its rank's and its board is its gate's index in `rankGates(rank)`, in
+  `LIB.book.order`, indices into `LIB.shelf.boards`: the rank's first gate
+  (the cave, for E) on 1.75 (eye level), its second (the sewer) on 2.55, its
+  third on 0.95, its fourth on 0.12. A set of E's holds the cave's and the
+  sewer's books on boards of their own. On a board the reader's left bay comes
   before the right, and in a bay the books go left to right, `end` 0.03 m
   clear of each upright. Left and right are the reader's own, facing the
   set: they look along (-fx, -fz), so their right is (fz, -fx), worked out
   from `hubShelves()`' facing, the same for all six. So E and D start at
   their door end (+z), A and S at their far end (-z), C and B at -x. A
-  book too wide for the room left in its bay goes to the next bay or
-  board; once the last is passed the set is full, and that gate's later
-  records have no book. A side set holds about 71 books, a back set about
-  104 (t35's 200 records hold 71 on E and 104 on C); the store keeps at
-  most 64 of one gate (`RUNS_KEEP` 50 and a best for each of 14 keys: the
-  nine classes alone and the five online classes for two, since a hidden
-  class and the Healer play as another in co-op; `score.md`), and t35
-  checks 64 all have a book on a side set. Each
-  book depends only on its own record and those before it on its set, so
-  a newer record moves none.
+  book too wide for the room left in its bay goes to the next bay; past the
+  second the board is full. **A full board shows its newest records:**
+  `hubBooks` first works out, for each board, the most records of its gate
+  counted back from the newest that all fit when placed oldest first as
+  above, and only those have a book (the older ones none; nothing spills
+  onto another gate's board). So **a run just cleared is always on its
+  board on arrival**, and once a board is full each new record shifts that
+  board's books by one place (the oldest shown drops off the left end),
+  which the store's pruning does too. A board's count depends on the widths
+  of the records it shows: **t35's 64 records an hour apart show 18 on the
+  cave's board (a side set, 5 m) and 26 on the rime hollow's (a back set,
+  7 m)**; 200 show 17 and 24. The store keeps up to 64 of one gate
+  (`RUNS_KEEP` 50 and a best for each of 14 keys: the nine classes alone
+  and the five online classes for two, since a hidden class and the Healer
+  play as another in co-op; `score.md`), so the ledger holds every record
+  and the shelf the newest 17 to 19 (side) or 24 to 26 (back). The split
+  of the shelves (a board a gate) is the design's, not tuned. A board's
+  books depend only on its own gate's records.
   **Why the books are apart from the hall's mesh.** They depend on the
   store, which the co-op host does not have and which differs between the
   two pages, while `genHub`'s `pos` must be the same on all three
@@ -251,15 +444,37 @@
   ledger; in co-op the world runs on and the other player plays on, each
   page reading its own store; the party's trip closes it (`coopTravel`'s
   swap shows play).
-- **Labels.** `world.labels` lists `{ x, y, z, text, range, grade }`:
+- **Labels.** `world.labels` lists `{ x, y, z, text, range, rank }`:
   `Library` over the door on the hall's side at (0, 4.5, -16.8), range 16,
-  `grade: null`, then each set's letter (`E` to `S`, in `hubShelves` order)
+  `rank: null`, then each set's letter (`E` to `S`, in `hubShelves` order)
   over its set at `LIB.letterY` 3.85, `LIB.letterOut` -0.01 out from its
   face (the dark board it is drawn over stands 0.02 behind the face, so the
   point is on that board: 0.3 out, the letters seen from the lectern sat on
-  their boards' edges, and on the phone A was off its board), range 14, `grade` the gate's. The HUD draws them after the gates' names,
-  in slots of their own (six for the gates, seven more), and shows one
-  when the player is within `range`, no wall stands between the floor
+  their boards' edges, and on the phone A was off its board), range 14, `rank` the set's rank,
+  then each mouth's letter at (its x, 5.1, 16), over its lintel and above
+  the point in front of it (a sealed mouth's floor behind that point is
+  solid, and a label is seen over the floor beneath it), range 24, `rank`
+  the mouth's rank, then each rank room's door's letter (the spec's "the
+  rank's letter is on the room's door"): in the room, 0.3 m in from the wall
+  over the door, at the door's middle and y 4.5 (on the strip between the
+  corridor's ceiling, 4, and the room's, 5), range 16, `rank` the room's.
+  `labelSeen`'s ceiling check keeps it from showing down the corridor, so
+  it shows from inside its room only (t35 stands in each room facing the
+  door; `hub_door_E` to `hub_door_S` in t9 are the views). 19 labels in all.
+  The HUD (`08_hud.js`) has a pool of `HUD_LABELS` 16
+  slots, filled each frame with the nearest labels on show, by distance
+  from the player, the arches' names and these together; any more than 16
+  are not shown (t35 stands everywhere in the hall, facing four ways, and
+  never sees more). An arch's label, at (its x, 4.3, its z) over its
+  lintel, is its gate's `name` (`GRADES[rank].name` for an arch with no
+  gate); a sealed arch's is that and " · Sealed" or, with
+  `HUB_OPT.sealedNames` false, "Sealed" alone, in the sealed style either
+  way (`HUB_OPT` in `03b_hub.js`, true; it is there so the owner can
+  compare the two, t9's `room_E_named` and `room_E_nameless`). It shows
+  for an arch within 16 m that the player has in sight (`losHigh`) and is
+  in view, so a room shows its own four and never a neighbour's through a
+  wall. A world label
+  shows when the player is within `range`, no wall stands between the floor
   beneath it and either the player or the eye (`losHigh`), and the line
   from the eye to it passes under every ceiling on the way (`labelSeen` in
   `08_hud.js`). The last keeps `Library` from showing from the corridor or
@@ -267,34 +482,47 @@
   door is in the way. The eye's sight keeps a letter from showing through
   the corridor's walls when the player has stepped into the room and the
   camera is still in the corridor. A letter takes the sealed style (grey,
-  `.pl.letter.sealed`) when its gate's portal in this world is not open,
+  `.pl.letter.sealed`) when its rank's mouth (`G.world.mouths`) is sealed,
   and is cyan otherwise, drawn in the display face at 26 px over its board
   (`.pl.letter`, centred on its point, where a gate's name sits above its
   own).
 - **`losHigh(ax, az, bx, bz)`** is the hall's line of sight at a label's
   height: `los` over a second field, `Fs`, that holds only the walls, the
-  frames and the pillars. The table stands between the room's middle and
+  frames (the arches', a sealed mouth's block and an open one's posts) and
+  the pillars. The table stands between the room's middle and
   S's letter, and the room's braziers between it and C's and B's, and none
   of them reaches a label; `w.los` over the walkable field counts them. Only
   the hall has it, and only the labels' check calls it.
 
 ## Game state and time (`06_game.js`, `09_main.js`)
 
-- **Cleared grades.** `CLEARED` maps a class id to the grades its boss kill has
-  cleared, saved as `c` in `dungeon-raze.v2`. `clearGrade(grade, cls)` records
-  one (true when new), `gradeCleared(grade)` is true if any class cleared it,
-  and `resetCleared()` empties it. A saved `c` that is not an object loads as
-  nothing cleared. `kill` records the grade when a boss dies, and says "A new
-  gate has opened in the base." when that opens the next portal (not in a
-  co-op run, whose hall keeps D sealed).
-- **Which gates are open.** `LIVE_GRADES` (in `03b_hub.js`) is the set of
-  grades whose content is finished. `portalOpen(grade)`: E is always open;
-  a higher grade is open when it is in `LIVE_GRADES` and the grade below is
-  cleared. `hubPortals()` takes `open` from it. `hubPortals(true)`, the
-  co-op hall's, ignores the save: E open, every other gate sealed, so a
-  co-op host with no save and both pages build the same mesh. It holds E and D, so D opens
-  once E's boss is dead and C to S stay sealed. A test that takes D out
-  through `DF.LIVE_GRADES` puts it back before it ends.
+- **Cleared gates.** `CLEARED` maps a class id to the gate ids its boss
+  kills have cleared, saved as `c` in `dungeon-raze.v2`. `clearGate(gid,
+  cls)` records one (true when new; false for a class not in `CLASSES` or
+  an id with no `gateDef`), `gateCleared(gid)` is true if any class cleared
+  it, `rankCleared(rank)` if any class cleared any gate of that rank, and
+  `resetCleared()` empties it. A saved `c` that is not an object loads as
+  nothing cleared. **Old saves carry over:** a save from before gates had
+  ids holds grade letters, and on load `"E"` becomes `"cave"` and `"D"`
+  `"sewer"`; anything else that is not a gate id is dropped. `kill` clears
+  the gate being run (`G.gid`, `"cave"` when there is none) when a boss
+  dies (`bossFell`), and says "A new gate has opened in the base." when
+  that takes the next rank from closed to open (not in a co-op run, whose
+  hall keeps every rank above E sealed). Today no rank above E has a live
+  gate, so the line is never said.
+- **Which gates are open.** A gate's `live` says its content is finished.
+  `rankOpen(rank, coop = false)`: E is always open; a higher rank is open
+  when it has a `live` gate and any gate of the rank below is cleared, by
+  any class (`rankCleared`). `archOpen(def, coop = false)` is
+  `rankOpen(def.rank, coop) && def.live && (!coop || def.two)`;
+  `hubArches()` takes an arch's `open` from it and `hubMouths()` a mouth's
+  from `rankOpen`. With `coop` (the co-op hall's) the
+  save is not read: only gates built for two open, so E alone, with the
+  cave, and a co-op host with no save and both pages build the same mesh
+  whatever the pages' saves hold. Today D has no `live` gate, so D stays
+  sealed with E cleared and a Warden kill opens nothing (C to S stay
+  sealed too). A test that sets a gate `live` (t8, t22, t35 use
+  `gateDef("grove")`) puts it back before it ends.
 
 - A button style that outranks `.scr button:hover` and sets a background sets
   the text colour too, or the hover's dark text shows on it.
@@ -304,7 +532,8 @@
   of the title or pause screen and return to it; add a new one there and to
   `SCREENS`.
 - **The gate's question** is the `enter` state (`#scr-enter`): the heading
-  `#enterQ`, "Enter gate E?" with the gate's letter and no second line, and
+  `#enterQ`, "Enter The Cave (E-rank)?", the gate's name and rank (`"Enter "
+  + name + " (" + rank + "-rank)?"`), and no second line, and
   two buttons, `#btnEnter` "Enter" (with `data-padfirst`) and `#btnStay`
   "Stay out". It sits in the middle of the view (`#scr-enter` in the
   template), not at the left as the other screens do: the browser gives
@@ -441,7 +670,7 @@
   `cardsReveal()` brings the chosen card into the line clear of the
   padding. `openMenu` calls it again after `show`, because a line on a
   hidden screen cannot be measured. A taller screen keeps the grid.
-- **Return to base.** `toBase()` is `enterHub(G.grade)` then `play()`, from
+- **Return to base.** `toBase()` is `enterHub(G.gid)` then `play()`, from
   `#btnBase` (pause, hidden in the hall) and `#btnDeadBase` (death), which
   ask first through `leaveAsk("base")`, and `#btnAgain` (win), which does
   not. In a co-op run it asks the host to take the party to
@@ -459,26 +688,41 @@
 - Timings in the data tables are in seconds, so the game is frame-rate
   independent.
 
-## Recipe: open another portal
+## Recipe: add a gate
 
-1. Give the grade a generator in `WORLD_GEN` (`genWorld` for the cave,
-   `genSewer` for D) and, if its air differs, an entry in `ENV_GRADE`. A grade
-   with neither entry gets the cave. The new generator must return the same
-   shape as `genWorld` and `genHub`, including `waterAt`, `bodyAt`, `bodies`,
-   `grates`, `wallTunnels`, `shafts` and `pieces`.
-2. Add the grade to `LIVE_GRADES` in `03b_hub.js`, only when its enemies and
-   boss are finished (D went in once the crocodile was). `portalOpen` then
-   opens its frame once the grade below is cleared (a boss kill saves that,
-   see `CLEARED`). The frame, glow, trigger, label and return point all
-   follow from the `hubPortals()` entry.
-   Moving a gate is a change to that list.
-3. Give `EDEF` entries for its enemies, with `wade` where water matters, and
-   point its spawn packs at them. Until then a live grade runs on E's types
-   (D has its own types throughout, the crocodile in the cavern).
-4. Extend `tests/t8.mjs` and `tests/t22.mjs`: t8's "D opens once E is
-   cleared" step expects E and D open with E cleared and the rest sealed,
-   "frames are solid" walks into the sealed frames only, and t22 takes D out
-   of `LIVE_GRADES` and back through `DF` to check a grade that is not live.
+1. Add its entry to `GATES` in `03b_hub.js`, in its rank's arch slot (four
+   a rank; the roster's names fill them today, `live` false): `id` a short
+   lowercase word, never changed once a save or record holds it.
+2. Give it a generator in `GATE_GEN` in `06_game.js` (`genWorld` for the
+   cave, `genSewer` for the sewer) and, if its air differs, an entry in
+   `GATE_ENV`. A gate with neither gets the cave. The new generator must
+   return the same shape as `genWorld` and `genHub`, including `waterAt`,
+   `bodyAt`, `bodies`, `grates`, `wallTunnels`, `shafts` and `pieces`.
+   Set `big` only for a gate whose generator takes `big` as its second
+   argument.
+3. Set `live` only when its enemies and boss are finished (the sewer went
+   in once the crocodile was). `archOpen` then opens it once its rank is
+   open (`rankOpen`: E always, a higher rank once any gate of the rank
+   below is cleared, a boss kill saving that in `CLEARED`). Its arch is
+   the one in its slot in its rank's room (`hubArches`); the frame, glow,
+   light, trigger, label and return point all follow from that entry, and
+   its rank's mouth opens with it.
+   Set `two` only when it is built for two: then `COOP.GATES` holds it.
+   Only an E-rank gate opens in the co-op hall today: `rankOpen(rank,
+   true)` opens E alone, so a D gate given `two` stays sealed there until
+   that rule changes (`coop.md`).
+4. Give `EDEF` entries for its enemies, with `wade` where water matters, and
+   point its spawn packs at them. Until then a live gate runs on the cave's
+   types (the sewer has its own types throughout, the crocodile in the
+   cavern).
+5. Extend `tests/t8.mjs` and `tests/t22.mjs`: t8's "D stays sealed with E
+   cleared" step expects which mouths and arches are open with E cleared,
+   "sealed arches and mouths are solid" walks into the sealed ones only,
+   and t35's "a room's own lights are picked in it" checks that each of
+   the 24 slots' lights, as it would be when open, reaches no other rank's
+   floor, and t22's table and rank steps
+   (`DF.GATES`, `rankOpen`, `archOpen`) say which gates are live. A test
+   that sets a gate `live` puts it back.
 
 ## Tests
 
@@ -494,7 +738,22 @@
   another screen); run it as the smallest phone too for the Back
   gesture (`DEVICE=iphone-se`, where its "hall HUD" step fails on `main`
   as well). Look at `shots/t8-enter.png` and `shots/iphone-se-t8-enter.png`.
-  Its "hall screens" step leaves cave E with the boss alive by the pause
+  Every walk into a gate starts in front of its arch and faces into it
+  (`stand(q, d)`, `toGate`). t8 also holds the arches (24, in `GATES`'
+  order) and the mouths (six, 5 m apart, E at +X), which are open, D's
+  mouth sealed with the cave cleared, every sealed arch and mouth doing
+  nothing and solid, every arch's No landing on floor (from the entry and
+  played, for every open arch, Glowcap Grove's too), coming back from the
+  cave and the sewer in front of each one's own arch looking into the
+  room, the return view clear from every arch, the walk from the start
+  through E's mouth and corridor to the cave's arch asking "Enter The Cave
+  (E-rank)?", the room's own arch names and none of a neighbour's through
+  its walls (`hall HUD`), the question's text for
+  The Cave and, with Glowcap Grove set `live` for the step, for a D gate;
+  t22 holds `GATES` (24, four a rank, which are live and built for two),
+  the rank rule, an old save's `E` and `D` read as the cave and the sewer,
+  and that `newRun` throws on an id that is not a gate.
+  Its "hall screens" step leaves the cave with the boss alive by the pause
   and death screens' Return to base, so it answers the leaving question
   with Abandon once the guard is past.
   The cave scripts use `smoke`,
@@ -505,52 +764,93 @@
   in `hub` mode: `node build.mjs && SCRIPT=$PWD/tests/t35.mjs node test.mjs
   hub`. It checks the grid, `LIB`, the field (open in the corridor and the
   room, solid in the walls, the shelves, the lectern and the table),
-  `ceilAt`, the ten lights and seven halos, `lectern`, the seven labels
-  (each letter's point on its dark board's face, read from `LIB`), the
-  order and place of the shelves, and that the spawn, dummy, plaques
-  and portals are as before; the corridor walked by the Tanker in 1.9 to
+  `ceilAt`, the 45 lights (each with its `area`) and 35 halos, `lectern`, the thirteen
+  labels (each letter's point on its dark board's face, read from `LIB`,
+  and each mouth's over it), the order and place of the shelves, that the
+  spawn, dummy and plaques are as before, and the six mouths and 24 arches
+  (only the cave's and the sewer's open); then the rank rooms' rules
+  (`AREAS`, from `DF.hubRooms()`): each corridor 10 to 25 m, on whole
+  metres, its door on its room's wall, open along its middle, its mouth
+  open or solid, and no floor within 2 m of another rank's, the hall's or
+  the library's; the corridor walked by the Tanker in 1.9 to
   2.4 s; a route from the spawn to the lectern walked to its end; walking
   into each set, the lectern and the table stopping short; walking along
   each wall of shelves 0.7 m off its face, both ways along the back, end
   to end past the braziers and the table with no stop and no push off
   the line; the solo and
-  co-op halls the same mesh but for an open D's frame; the labels (the door
-  from the arrival point and no letter anywhere in the hall, every letter
+  co-op halls the same mesh but where an arch or a mouth is open in one and
+  sealed in the other (the sewer's arch with nothing cleared; with Glowcap
+  Grove set `live` for the step and put back, as D has no live gate, and
+  the cave cleared, the sewer's arch, D's mouth and Glowcap Grove's arch);
+  the labels (the door
+  from the arrival point and no letter in the hall facing south, each
+  mouth's letter once from the hall's middle facing north, E's lit and the
+  rest sealed, every letter
   and never the door in the room, the door not from the corridor, the
   letters behind the corridor's walls hidden from the room's door, sealed
-  and open letters, D's opening with it, a world with labels and no
+  and open letters, the arches' names in E's room (The Cave and The
+  Sewer, Hollow Wood and Drowned Station with " · Sealed", and with
+  `HUB_OPT.sealedNames` false "Sealed", put back in a `finally`), the pool
+  of 16 slots and never more on show from any point of the hall on a 2 m
+  grid facing four ways, D's opening with it (Glowcap Grove `live` again), a world with labels and no
   `losHigh` read with its `los`, none in a cave); the camera under the
   lintels through both doors at every pitch, always 0.3 m under the
   ceiling, with at most 11 views off the door's middle let stand closer
-  than 0.3 m to a jamb; and the lights chosen at
-  the arrival point with D open (every one of the hall's) and in the room
-  and the corridor (their own). Then the books: a record a book on its
+  than 0.3 m to a jamb; the camera under every ceiling walking from the
+  start (or from behind a sealed mouth) down each corridor to each of its
+  room's four arches, at a low and a high pitch; the co-op hall opening
+  only the cave's arch and E's mouth whatever the save; the lights chosen at
+  the arrival point with D open (the four braziers and the wash, every one
+  of the hall's own) and in the library's room and corridor (their own);
+  and in E's room, from its door and its middle facing five ways, both
+  open arches' lights picked, each in E's colour and its arch's `lr`; and
+  every one of the 24 slots' lights, as it would be when its gate is open,
+  reaching no floor but its own rank's (read from `AREAS`, not from
+  `hubFloors`, so the rule is checked against its own sum); and every
+  rank's room and corridor lit by its own: with all four of a room's
+  arches open, its seven lights (the brazier's and the sconce's amber, the
+  crystal's and the arches' in its colour), a sconce on every corridor leg
+  of 5 m or more, every one of the rank's lights reaching no other floor
+  (`AREAS`), all seven picked from the door and the middle facing five
+  ways and all of the corridor's from each leg's middle facing either way,
+  every halo a flame with an amber light, the braziers solid, and the
+  dressing's lights the same in the solo and co-op halls. Then the books: a record a book on its
   gate's set, above a board and below the next, between the uprights and
   of the sizes above; eye level first, the same arrays on two calls, a
-  newer record moving no book, and left to right as the reader reads on E,
-  S and C (each starting at the end named above); the class's colour
+  newer record moving no book, and left to right as the reader reads on the
+  cave, the spire and the rime hollow (E's, S's and C's first gates, each
+  starting at the end named above); the class's colour
   (bytes squared) within the darkening of its binding, for 40 books of
-  every class; the least and the most darkened book of each class nearer
+  every class (spread over E's four gates, since one board holds fewer);
+  the least and the most darkened book of each class nearer
   its own binding than any other class's (in the bytes' square-root
   space); every binding more saturated than its class's colour (the
   spread between its strongest and weakest channel, over the strongest)
-  and its strongest channel 0.45 to 0.6; 200 records of
-  one gate fewer books, all clear and in order, on E and on C, 64 all
-  booked, a full E putting nothing on D; an unknown gate or class (and
+  and its strongest channel 0.45 to 0.6; the cave and the sewer on E's
+  set on boards of their own (1.75 and 2.55, all four gates' boards and a
+  record whose rank does not hold its gate with no book);
+  64 records on a gate's board showing exactly its capacity (18 on the
+  cave's, 26 on the rime hollow's), clear and in order, the same with one
+  more record, and those books being the newest that many (the identical
+  arrays of a store of just them, and each book's own size and colour in
+  turn); then 65 cave records showing the same 18, the newest with its
+  book, the oldest shown before with none and the rest shifted; the
+  sewer's board the same with the cave's 200 records, or 65, beside it; a
+  full cave board putting nothing on the sewer's; an unknown gate or class (and
   `constructor`, `__proto__`, `toString`) no book and no throw; the
   hall's `pos`, its length and `coopWorldSum` the same with 50 records as
   with none, and a frame drawing the hall's triangles and the books'; a
   record added and the hall entered again drawing one book's 8 more; and
-  a run cleared in cave E 99 on E's eye-level board on arrival, back by
+  a run cleared in the cave 99 on its board on arrival, back by
   the pause screen's Return to base (asking nothing) and for two by the
   gate over the dead Warden (`DF.coopSolo`, skipped in a release build),
   read from the last `R.setWorld`. Every step that touches records drops
   them first, and the last leaves the store empty. Look at
-  `shots/t35-books.png` (E with 23 records, D with 6, from (0, -31)
-  facing the left wall), `shots/t35-books-s.png` (S with a dozen, from
+  `shots/t35-books.png` (the cave with 23 records, the sewer with 6, from (0, -31)
+  facing the left wall), `shots/t35-books-s.png` (the spire with a dozen, from
   (2, -30.5) facing it over the table), `shots/t35-books-classes.png`
   (two books of each of the nine classes in `CLASSES`' order, 18 books, on
-  E's eye-level board and the 18th on the board above, from (-4, -30.5)
+  the cave's board, which holds 17 of them, from (-4, -30.5)
   over the player's head) and
   `shots/t35-books-none.png` (the first view with no records: bare
   shelves).
@@ -582,7 +882,19 @@
   Run `tests/t9.mjs` on the desktop page and
   as `DEVICE=iphone-se` and look at `hub_library_door`, `hub_corridor`,
   `hub_library` and `hub_lectern`, and at `hub_start` beside a copy from
-  before a change to the hall's lights.
+  before a change to the hall's lights. For the rank rooms look at
+  `hub_top` (the whole hall from above, north at the top and, as the player
+  facing north sees it, E on the left; the ceilings and upper courses left
+  out of what is drawn, the light raised and the fog off), `hub_mouths`
+  (the six from the hall's middle), `hub_sealed`, `hub_portal` (the cave's
+  and the sewer's arches), `hub_room_E` to `hub_room_S` (each room from its
+  door), `hub_lit_E` to `hub_lit_S` (the same with all four of the room's
+  arches open, from `enterHub(null, arches)`, to see every slot's light),
+  `hub_way_E` to `hub_way_S` (each corridor from a third of the way along
+  its longest leg), `room_E_named` and `room_E_nameless` (E's room from
+  just inside its door turned to see all four arches' names, with
+  `HUB_OPT.sealedNames` true and false: they differ only in the two sealed
+  labels), `hub_return_E` and `hub_return_S`.
 - Run `tests/t30.mjs` after any change to the main menu, the class screen's
   forward button or cards, or Exit to main menu, on the desktop page and on the
   smallest phone:
@@ -649,23 +961,23 @@
   sweep, off the door's middle, and fails at a 12th). Only the walls' part
   is let pass there: the camera stays 0.3 m under the ceiling in every
   view, and it never looks from beyond a lintel.
-- **The gates' lights with D open.** With D open the hall's own lights
-  are seven (four braziers, two gate lights and the wash), which with the
-  player's lamp first fill the eight a frame holds, so any light of the
-  library's that ranks ahead of one of them (`rendering.md`) puts it out.
-  What holds: at the arrival point facing the gates every light of the
-  hall's is drawn, as before the library (t35). What does not (measured
-  with `DF.buildLights`, the room's braziers at z -35): at the arrival
-  point E's gate light is dropped once the camera turns 70 degrees toward
-  E's side, with E's gate still on screen (or 40 degrees the other way);
-  in the corridor facing north both gates' lights are off (the lectern's
-  light, behind the player, and the corridor's brazier outrank them);
-  walking north, D's light comes on at z -18 and E's at z -12 (the review,
-  with the braziers at z -36, saw about 60 degrees, z -19 and z -13). It
-  reads as a change of tint on the far wall, not a blackout. Not fixed:
-  the two real fixes are a ninth light slot in the hall, or fading a light
-  by its margin to the cut so that none switches; either waits for the
-  owner's eye on the hall.
+- **The short lights near another rank's floor.** Every light of a
+  rank's stops short of every floor not its rank's (`hubReach`), so near
+  another floor it is short: the canopy's and the foundry's arches (C's
+  and B's facing walls, 2 m apart) reach 2.9 m, C's and B's corridors'
+  sconces 2.3 (each corridor is 2 m from a neighbour's on either side)
+  and their rooms' sconces 2.2. Such a light lights little of the floor;
+  its fire, the glowing trim and the player's lamp carry the corridor
+  (`hub_way_C`, `hub_way_B`). The rooms no longer depend on their arches:
+  the brazier and the crystal reach 7.5 m in C's and B's rooms, so one of
+  the short arches open alone leaves its room lit (`hub_room_C`,
+  `hub_lit_C`).
+- **The hall has no coloured light of a gate.** The gates' lights are in
+  the rooms with the arches, so the hall's own lights are the four
+  braziers and the wash, all drawn at the arrival point. An open mouth
+  shows its corridor's trim and first sconce (`hub_mouths`).
+- **The HUD's label pool is 16.** The nearest 16 labels on show are drawn
+  and any further one is not; nowhere in today's hall shows more (t35).
 - The table, the lectern and the circle of each brazier are sampled on the
   field's one-metre grid: walking into the lectern's front the body's
   middle comes to 0.31 m from its circle at the closest (0.45 is the
@@ -679,16 +991,13 @@
   the bench and only the tops of its books showed. Now, with S full and
   seen from (-1, -29.5), the books on that board show over the table top,
   the nearer ones partly behind it (one view, not a committed shot).
-  Books reach that board only after about 53 records of S, since it is
-  the last filled (`t35-books-s` holds a dozen, all at eye level).
-- A book keeps its place while the records before it on its set stay.
+- A book keeps its place while the records before it on its board stay.
   Once the store holds more than it keeps (`RUNS_KEEP`, `score.md`) the
   oldest record that is not a best is dropped, and every later book on
-  that set moves up into its room.
+  that board moves up into its room.
 - In `t35-books-classes` the nine bindings read as nine colours: teal,
   burnt orange, khaki, violet, green, the Healer's blue, crimson, mustard
-  and magenta (18 books: 17 fill the eye-level board, the last goes to the
-  board above). The
+  and magenta (18 books: 17 fill the cave's board, and the oldest has no book, as a full board shows its newest). The
   nearest pair is Tanker's khaki and Sapper's mustard, whose own colours
   are both yellows (1, 0.85, 0.45 and 1, 0.92, 0.15); by the numbers the
   nearest two bindings are Enforcer's and Fighter's (0.19 apart in the

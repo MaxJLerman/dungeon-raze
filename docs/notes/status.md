@@ -16,11 +16,14 @@
 - Touch controls for phones and tablets were added on branch
   `feat/touch-controls`, tested under Chromium device emulation only. No
   phone has been played on yet.
-- The game starts in a base of operations: a built hall with six portal frames
-  graded E, D, C, B, A and S, and a training dummy. E is always open and
-  leads to the cave. D leads to the sewer and opens once E's boss is dead.
-  C to S are sealed. Grades carry no difficulty or rewards yet; the owner wants
-  enemy difficulty and kill rewards to scale by grade, with S the hardest.
+- The game starts in a base of operations: a built hall with six corridors,
+  one for each rank, E to S, and a training dummy. A corridor leads to a room
+  of four arches, one for each gate of the rank (`GATES`, 24 gates, two
+  built). E's room holds the cave and the sewer. A higher rank's corridor
+  opens once any gate of the rank below has had its boss killed and while the
+  rank has a built gate, so D stays sealed until a D gate is built. Ranks
+  carry no difficulty or rewards yet; the owner wants enemy difficulty and
+  kill rewards to scale by rank, with S the hardest.
 - Controller support was added on branch `feat/controller-support`, tested
   with a faked Gamepad API only. No real pad has been played yet.
 - Branch `feat/plaques-enforcer` added three plaques on the hall's left wall,
@@ -541,6 +544,65 @@
     Mend's reach and heal to full, the guardian covering a mate, and whether a
     hidden healer draws the host's enemies onto the partner too hard.
 
+- Branch `feat/gate-rooms` is project 1 of
+  `docs/superpowers/specs/2026-11-29-gate-rooms-design.md`: a rank is a room
+  of gates. The detail is in `zones.md` (the hall, the rank rooms and the
+  recipe: add a gate), `score.md` (records, ledger, library), `coop.md`,
+  `dev-menu.md`, `world.md` and `sewer.md`. Built in five tasks:
+  - Gates as things of their own: `GATES` holds 24 gates, four a rank, each
+    with an id, a rank, a name and whether it is `live` and `two`. Only the
+    cave and the sewer are live, and both are E gates. A grade letter is
+    gone from the code where it meant a place. Saves carry over ("E" reads as
+    the cave, "D" as the sewer), co-op names a gate by id (`COOP_V` 7, and the
+    host refuses a gate not built for two), and the dev menu enters a gate.
+  - Records carry `rank` and `twist: null`, and old records are read as the
+    cave's or the sewer's in `runsDisk`. The ledger tells gates apart, and the
+    library has a board per gate inside its rank's set. A board holds the
+    books of its gate and a full board shows its newest records.
+  - Six corridors lead off the hall to six rank rooms of four arches. Each
+    arch's light stops short of every other floor. A sealed arch shows its
+    gate's name and "Sealed" (`HUB_OPT.sealedNames`), the labels use a pool of
+    16 HUD labels, the rooms and corridors are dressed, and `buildLights`
+    picks the area of the hall the player stands in first.
+  - The owner approved the layout from the top-down shot.
+  - D's corridor stays sealed until a D gate is built, and a Warden kill
+    opens nothing for now. The owner accepted that. The next projects are
+    Glowcap Grove (a D gate), then the twist layer (rare, 1 run in 10, with
+    dev-menu switches), then the rest of the roster, one gate each.
+  - For the owner to compare: `shots/room_E_named.png` (sealed arches show
+    their names) and `shots/room_E_nameless.png` (they show "Sealed" alone),
+    switched by `HUB_OPT.sealedNames`.
+  - Known gaps left by the tasks:
+    - A board holds about 18 books on a side set and 26 on a back set. A
+      full board shows its newest records.
+    - The canopy and foundry arch lights are 2.9 m. C and B's corridor
+      sconces are 2.2 to 2.3 m.
+    - A room with all four arches open uses all 8 lights, so a flash light
+      can push one out.
+    - On an iPhone SE, long sealed arch names overlap the pause button or the
+      stamina bar.
+  - Test flakes seen, not caused by this branch:
+    - `coop-warden`'s "sealed with nobody to fight it stays" fails about 1
+      run in 2 to 8, also on `main`.
+    - `t14`'s two Pixel 9 steps fail as on `feat/library`.
+    - `t8`'s "hall HUD" fadeOnTop step under `DEVICE=iphone-se` fails on
+      `main` too.
+    - `t25`'s "rubble never traps it" fails now and then and passes on a
+      rerun.
+  - The last task fixed CLAUDE.md's routing row for the hall (now "recipe:
+    add a gate"), wrote the README's intro and hall lines, and ran every test
+    the tasks touched over the finished branch, after one `node build.mjs`:
+    t8, t18, t26, t35 (`hub`), t12, t22, t23, t24, t25, t27, t28, t31, t33,
+    t34, t36 (`smoke`), t9, t29, t30 (`title`), `t26-build`, `coop-host`,
+    `coop-wire`, `coop-warden`, `coop-healer`, `coop-caves` and `coop-relay`
+    all passed on the first run. `coop-e2e` needed its `walkE` changed to
+    walk the hall's `route` to the arch in E's room, and passes since. Not
+    run: t14, t15, t19, t13 and the phone variants of any script (the
+    iphone-se "hall HUD" step of t8 was seen failing in Tasks 3 and 4's
+    runs, and fails on `main` too).
+  - Not seen by hand: the rooms walked in a real browser by the owner, on a
+    phone or with a pad.
+
 - Branch `feat/controller-layouts` (off `main`) adds two controller layouts
   and a sound button. The design is
   `docs/superpowers/specs/2026-11-29-controller-layouts-design.md` and the
@@ -589,11 +651,13 @@
 ## Backlog, roughly in the order discussed
 
 1. Tune feel from the owner's playtest: timing windows, sensitivity, difficulty.
-2. Give the portal grades meaning: enemy difficulty and kill rewards per
-   grade, then open D to S. D's place and water are built (`feat/sewer`) and
-   so are its enemies (`feat/d-enemies`, `feat/d-enemies-water`) and the
-   crocodile boss (`feat/crocodile`, `feat/crocodile-2`), and D is in
-   `LIVE_GRADES`. C is next. Revisit whether dying should send the player back
+2. Build the roster's gates, one project each, and give ranks meaning (enemy
+   difficulty and kill rewards per rank). The sewer (`feat/sewer`,
+   `feat/d-enemies`, `feat/d-enemies-water`, `feat/crocodile`,
+   `feat/crocodile-2`) is an E gate now. Next is Glowcap Grove, a D gate, which
+   opens D's corridor; then the twist layer (rare, 1 run in 10, with dev-menu
+   switches); then the other 20 gates of the roster in
+   `docs/superpowers/specs/2026-11-29-gate-rooms-design.md`. Revisit whether dying should send the player back
    to the base once there are rewards to lose.
 3. Loot, inventory and an extraction loop. The owner asked for these early on
    and they were set aside to get combat playable first.

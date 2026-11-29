@@ -1,5 +1,5 @@
 // Two browsers must build the same cave from a seed, and the same co-op hall.
-// This builds seeds 1 to 40 of grade E, seeds 1 to 10 for two (the big
+// This builds seeds 1 to 40 of the cave, seeds 1 to 10 for two (the big
 // cave) and the co-op hall (a room's first world) in Node and in Chromium,
 // Firefox and WebKit, and compares a checksum of each world's vertex
 // positions (coopWorldSum).
@@ -17,12 +17,12 @@ let fail = false;
 const host = loadHost();
 const ref = {};
 for (const s of SEEDS) {
-  host.start({ seed: s, grade: "E" });
+  host.start({ seed: s, gate: "cave" });
   ref[s] = host.sum(host.G.world);
 }
 const refBig = {};
 for (const s of BIG) {
-  host.start({ seed: s, grade: "E", two: true });
+  host.start({ seed: s, gate: "cave", two: true });
   if (!host.G.world.big) throw new Error("seed " + s + " for two is not the big cave");
   refBig[s] = host.sum(host.G.world);
 }
@@ -35,11 +35,11 @@ const inPage = ({ src, seeds, big }) => {
   const h = new Function("localStorage", "document", "window", "navigator", src)();
   const out = { big: {} };
   for (const s of seeds) {
-    h.start({ seed: s, grade: "E" });
+    h.start({ seed: s, gate: "cave" });
     out[s] = h.sum(h.G.world);
   }
   for (const s of big) {
-    h.start({ seed: s, grade: "E", two: true });
+    h.start({ seed: s, gate: "cave", two: true });
     out.big[s] = h.G.world.big ? h.sum(h.G.world) : "small";
   }
   h.start({ hub: true });

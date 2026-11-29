@@ -343,15 +343,15 @@ const COOP_HOST = COOP_HEADLESS_HERE
           seal: !!G.seal,
         };
       }
-      // The world as join and world carry it: epoch, kind, grade (null in
-      // the hall), seed (0 in the hall), checksum, the players it was built
-      // for, the enemies and host time.
+      // The world as join and world carry it: epoch, kind, gate (its id,
+      // null in the hall), seed (0 in the hall), checksum, the players it was
+      // built for, the enemies and host time.
       function describe() {
         const hub = S.kind === "hub";
         return {
           e: S.epoch,
           kind: S.kind,
-          grade: hub ? null : G.grade,
+          gate: hub ? null : G.gid,
           seed: hub ? 0 : G.seed,
           sum,
           n: S.n,
@@ -384,20 +384,21 @@ const COOP_HOST = COOP_HEADLESS_HERE
       }
 
       // Builds a world and takes every proxy there: the hall with
-      // enterHub(from, true), in front of from's gate when from is a grade,
-      // or a cave with newRun(seed, grade, big). Each proxy arrives where the
-      // world put its player (the cave's start, or before the gate), at full
-      // health and not yet there: it is sent the world and is heard again
-      // once its at for this epoch arrives. Its event numbers start again.
-      // won: the run time when the exit gate caused the trip, else null.
+      // enterHub(from, true), in front of the portal to from when from is a
+      // gate id, or a dungeon with newRun(seed, gid, big). Each proxy arrives
+      // where the world put its player (the cave's start, or before the
+      // gate), at full health and not yet there: it is sent the world and is
+      // heard again once its at for this epoch arrives. Its event numbers
+      // start again. won: the run time when the exit gate caused the trip,
+      // else null.
       // A cave built with two players in the room (joined, entered or not),
       // or with two set, is a dungeon for two for as long as it lasts: the
-      // big cave (for grade E), the scaled definitions and the extra spawns,
-      // its enemies made again from them. The hall never is.
-      function build(kind, grade, seed, from, won = null, two = false) {
+      // big cave (for a gate with big), the scaled definitions and the extra
+      // spawns, its enemies made again from them. The hall never is.
+      function build(kind, gid, seed, from, won = null, two = false) {
         S.n = kind === "cave" && (two || S.px.size >= 2) ? 2 : 1;
         if (kind === "hub") enterHub(from, true);
-        else newRun(seed, grade, S.n === 2);
+        else newRun(seed, gid, S.n === 2);
         S.kind = kind;
         if (S.n === 2) {
           G.edef = coopTwoDefs();
@@ -456,8 +457,8 @@ const COOP_HOST = COOP_HEADLESS_HERE
         }
       }
       // A room's first world: the hall with { hub: true }, else the cave
-      // from seed and grade (two: a dungeon for two whoever is in, for tests).
-      const start = ({ hub = false, seed, grade = "E", two = false } = {}) => {
+      // from seed and gate (two: a dungeon for two whoever is in, for tests).
+      const start = ({ hub = false, seed, gate = "cave", two = false } = {}) => {
         S.px.clear();
         S.step = 0;
         S.started = false;
@@ -488,7 +489,7 @@ const COOP_HOST = COOP_HEADLESS_HERE
           },
         };
         if (hub) build("hub", null, 0, null);
-        else build("cave", grade, seed, null, null, two);
+        else build("cave", gate, seed, null, null, two);
       };
       const join = (pid, cls) => {
         const id = baseCls(cls),
@@ -700,19 +701,20 @@ const COOP_HOST = COOP_HEADLESS_HERE
           as(px, () => kill(e));
         },
         // the exit gate, once the boss is dead: both players back to the
-        // hall, in front of this grade's gate, with the run's time
+        // hall, in front of this gate's portal, with the run's time
         gate() {
           if (!G.bossDead || S.kind !== "cave") return;
-          build("hub", null, 0, G.grade, G.runT);
+          build("hub", null, 0, G.gid, G.runT);
         },
         // ["travel", seq, to, seed]: the host's own player (pid 1) takes the
-        // party from the hall to a grade's cave from seed, or from a cave
-        // back to the hall, in front of that grade's gate
+        // party from the hall to the dungeon of gate to (one of COOP.GATES)
+        // from seed, or from a dungeon back to the hall, in front of that
+        // gate's portal
         travel(px, [to, seed]) {
           if (px.pid !== 1) return;
           if (to === "hub") {
-            if (S.kind !== "hub") build("hub", null, 0, G.grade);
-          } else if (S.kind === "hub" && COOP.GRADES.includes(to) && num(seed))
+            if (S.kind !== "hub") build("hub", null, 0, G.gid);
+          } else if (S.kind === "hub" && COOP.GATES.includes(to) && num(seed))
             build("cave", to, seed, null);
         },
         // ["at", seq, e]: this player is in the world of epoch e. If the
@@ -863,7 +865,7 @@ const COOP_HOST = COOP_HEADLESS_HERE
       // scope is the Worker's global (or a stand-in in a test); only this
       // reads WebSocket, setInterval and performance, from scope or else the
       // global. The page posts { start: { hub: true, relay, code } } once (a
-      // room starts in the hall; { seed, grade } in place of hub starts in
+      // room starts in the hall; { seed, gate } in place of hub starts in
       // that cave), then this player's frames as ArrayBuffers (pid 1), and
       // { stop: true } when co-op ends there. Frames for pid 1 go back by postMessage; pid
       // 2 is the friend, through the relay socket opened as the room's host:
@@ -965,7 +967,7 @@ const COOP_HOST = COOP_HEADLESS_HERE
           if (d instanceof ArrayBuffer) recv(1, d);
           else if (d && d.start && timer === null) {
             const o = d.start;
-            start(o.hub ? { hub: true } : { seed: o.seed, grade: o.grade || "E" });
+            start(o.hub ? { hub: true } : { seed: o.seed, gate: o.gate || "cave" });
             last = perf.now();
             timer = every(step, 1000 / 60);
             if (o.relay && o.code) open(String(o.relay).replace(/\/+$/, "") + "/room/" + o.code);
@@ -1026,7 +1028,8 @@ const COOP_HOST = COOP_HEADLESS_HERE
         // builds it, and a save
         genHub,
         genWorld,
-        clearGrade,
+        clearGate,
+        gateDef,
         wire: {
           type: coopType,
           snapEncode: coopSnapEncode,

@@ -22,13 +22,13 @@ export default [
         },
         step: (sec, each) => c8.r.step(sec, each),
         // a gate in the hall
-        portal: (grade = "E") => G.world.portals.find((q) => q.grade === grade),
-        // walks this player into grade's gate in the hall from 2.5 m in
+        portal: (gate = "cave") => G.world.portals.find((q) => q.gate === gate),
+        // walks this player into gate's arch in the hall from 2.5 m in
         // front of it, answering Enter if it asks, letting go once in its
         // opening, and steps until
         // until() (by default: in the cave, the fade over) or sec runs out
-        walkIn(grade = "E", sec = 4, until = () => G.zone === "cave" && !G.trans) {
-          const q = c8.portal(grade),
+        walkIn(gate = "cave", sec = 4, until = () => G.zone === "cave" && !G.trans) {
+          const q = c8.portal(gate),
             p = G.player,
             f = DF.portalFront(q, 2.5),
             o = DF.portalFront(q, -0.75),
@@ -829,7 +829,7 @@ export default [
         gates: gates === 1,
         hall: G.zone === "hub" && h.S.kind === "hub" && !!DF.net() && DF.net().live === true,
         noWin: G.state === "play",
-        world: !!world && world.kind === "hub" && world.from === "E" && typeof world.won === "number" && world.won > 2,
+        world: !!world && world.kind === "hub" && world.from === "cave" && typeof world.won === "number" && world.won > 2,
         said: G.msgs.some((m) => m.text === "OUT ALIVE") && G.msgs.some((m) => m.text === time),
         mateIn: c8.px(2).here === true && DF.net().mates.length === 1,
       };
@@ -899,7 +899,7 @@ export default [
         h = r.host,
         c = {},
         e0 = h.S.epoch,
-        q = c8.portal("E"),
+        q = c8.portal("cave"),
         o = DF.portalFront(q, -0.75),
         f = DF.portalFront(q, 2.5),
         p = G.player,
@@ -916,9 +916,9 @@ export default [
         if (G.ask) return false;
       });
       DF.keys[fwd] = false;
-      c.asked = !!G.ask && G.ask.grade === "E" && G.state === "enter" && deep() < 1;
+      c.asked = !!G.ask && G.ask.gate === "cave" && G.state === "enter" && deep() < 1;
       await c8.frames();
-      c.screen = scr.classList.contains("show") && document.getElementById("enterQ").textContent === "Enter gate E?";
+      c.screen = scr.classList.contains("show") && document.getElementById("enterQ").textContent === "Enter The Cave (E-rank)?";
       // the hall runs on under the question, and nothing is asked of the host
       const t0 = G.t,
         s0 = h.S.step,
@@ -961,7 +961,7 @@ export default [
       const h = r.host,
         c = {};
       c.hall = G.zone === "hub" && G.enemies.length === 1 && G.enemies[0].def.dummy === true && !!DF.net() && DF.net().live === true;
-      c.went = c8.walkIn("E");
+      c.went = c8.walkIn("cave");
       const w = G.world,
         p = G.player;
       // two in the room: a dungeon for two, the big cave drawn in pieces
@@ -982,7 +982,7 @@ export default [
       }
       c8.arrive("hub");
       const P = G.player,
-        f = DF.portalFront(c8.portal("E"), 3.5);
+        f = DF.portalFront(c8.portal("cave"), 3.5);
       c.back = G.zone === "hub" && !!DF.net() && DF.net().live === true && h.S.kind === "hub";
       c.inFront = Math.hypot(P.x - f.x, P.z - f.z) < 0.05;
       c.out = G.msgs.some((m) => m.text === "OUT ALIVE") && G.msgs.some((m) => /^Time \d+:\d\d$/.test(m.text));
@@ -998,7 +998,7 @@ export default [
       const { G } = DF,
         c8 = window.__c8;
       G.manual = true;
-      const went = c8.walkIn("E"),
+      const went = c8.walkIn("cave"),
         h = c8.r.host;
       return {
         pass: went && G.zone === "cave" && G.seed !== 99 && h.G.seed === G.seed && G.enemies.length > 0 && G.enemies.every((e) => !!e.nb),
@@ -1017,7 +1017,7 @@ export default [
         h = r.host,
         c = {};
       c.joined = G.zone === "hub" && DF.CC.pid === 2 && DF.net().mates.length === 1 && DF.net().mates[0].pid === 1;
-      r.mateAsk("travel", "E", 99);
+      r.mateAsk("travel", "cave", 99);
       c8.arrive("cave");
       c.taken = G.zone === "cave" && G.seed === 99 && h.S.n === 2 && G.enemies.length === h.G.enemies.length && c8.px(2).here === true;
       r.mateAsk("travel", "hub");
@@ -1025,12 +1025,12 @@ export default [
       c.back = G.zone === "hub" && c8.px(2).here === true;
       const e0 = h.S.epoch,
         log = c8.msgLog();
-      c8.walkIn("E", 2, () => {
+      c8.walkIn("cave", 2, () => {
         log();
         return false;
       });
       const line = "Only the host can open a gate.",
-        o = DF.portalFront(c8.portal("E"), -0.75);
+        o = DF.portalFront(c8.portal("cave"), -0.75);
       // the friend is not asked, and so stays where it stepped: not thrown out
       c.inGate = Math.hypot(G.player.x - o.x, G.player.z - o.z) < 1 && G.ask === null && G.state === "play" && G.player.state !== "dodge";
       c.line = log().filter((t) => t === line).length === 1;
@@ -1050,7 +1050,7 @@ export default [
       DF.show("pause");
       await c8.frames();
       c.paused = G.zone === "hub" && G.state === "pause" && c8.shown("scr-pause");
-      r.mateAsk("travel", "E", 99);
+      r.mateAsk("travel", "cave", 99);
       c8.arrive("cave");
       await c8.frames();
       const p = G.player,
@@ -1122,7 +1122,7 @@ export default [
       // the host's page, dead in the cave; save true, since the dev menu's own
       // co-op run saves nothing and so asks nothing
       let r = c8.solo({ hub: true, seed: 99, ping: 50, mate: "idle", save: true });
-      c.inCave = c8.walkIn("E");
+      c.inCave = c8.walkIn("cave");
       c8.die();
       c8.step(2.5, () => (G.state === "dead" ? false : undefined));
       await c8.frames();
@@ -1139,7 +1139,7 @@ export default [
       c.playScreen = !document.getElementById("scr-dead").classList.contains("show");
       // the friend's pause and death screens have no Return to base
       r = c8.solo({ hub: true, pid: 2, ping: 50 });
-      r.mateAsk("travel", "E", 99);
+      r.mateAsk("travel", "cave", 99);
       c8.arrive("cave");
       DF.show("pause");
       await c8.frames();
@@ -1159,7 +1159,7 @@ export default [
       c8.die();
       c8.step(2.5, () => (G.state === "dead" ? false : undefined));
       c.friendDied = G.state === "dead" && G.player.state === "dead";
-      r.mateAsk("travel", "E", 99);
+      r.mateAsk("travel", "cave", 99);
       c8.arrive("cave");
       const F = G.player;
       c.alive = G.zone === "cave" && F.state !== "dead" && F.hp === F.maxHp && G.state === "play";
@@ -1183,7 +1183,7 @@ export default [
         ready = () => new Promise((r) => setTimeout(r, 420));
       // the host's page in the cave, the Warden alive: its Return to base takes both
       let r = c8.solo({ hub: true, seed: 99, ping: 50, mate: "idle", save: true });
-      c.inCave = c8.walkIn("E");
+      c.inCave = c8.walkIn("cave");
       DF.show("pause");
       $("btnBase").click();
       c.base = G.state === "abandon" && up() && sub() === "Both of you go back and the score is not recorded.";
@@ -1198,7 +1198,7 @@ export default [
       $("btnKeep").click();
       // the friend's Exit asks with the first line too
       r = c8.solo({ hub: true, pid: 2, ping: 50, save: true });
-      r.mateAsk("travel", "E", 99);
+      r.mateAsk("travel", "cave", 99);
       c8.arrive("cave");
       DF.show("pause");
       $("btnExit").click();
@@ -1208,7 +1208,7 @@ export default [
       c.friendKeep = G.state === "pause" && G.zone === "cave" && !!DF.net();
       // the host's page alone in its room: nobody else goes back, so the first line
       r = c8.solo({ hub: true, seed: 99, ping: 50, save: true });
-      c.aloneCave = c8.walkIn("E") && DF.net().mates.length === 0;
+      c.aloneCave = c8.walkIn("cave") && DF.net().mates.length === 0;
       DF.show("pause");
       $("btnBase").click();
       c.alone = G.state === "abandon" && up() && sub() === "Its score will not be recorded.";
@@ -1217,7 +1217,7 @@ export default [
       c.aloneKeep = G.state === "pause" && G.zone === "cave";
       // the dev menu's own co-op run records nothing, so its Return to base asks nothing
       r = c8.solo({ hub: true, seed: 99, ping: 50, mate: "idle" });
-      c8.walkIn("E");
+      c8.walkIn("cave");
       DF.show("pause");
       $("btnBase").click();
       c.dev = G.state === "play" && !up();
@@ -1238,7 +1238,7 @@ export default [
         up = () => $("scr-abandon").classList.contains("show"),
         ready = () => new Promise((r) => setTimeout(r, 420));
       c8.solo({ hub: true, seed: 99, ping: 50, mate: "idle", save: true });
-      c.inCave = c8.walkIn("E");
+      c.inCave = c8.walkIn("cave");
       // asked from pause, the player dies under it: the dungeon runs on, the question stays
       DF.show("pause");
       $("btnBase").click();
@@ -1280,7 +1280,7 @@ export default [
         ready = () => new Promise((r) => setTimeout(r, 420)),
         closed = () => G.state === "play" && !up() && document.querySelectorAll(".scr.show").length === 0 && !!DF.net();
       const r = c8.solo({ hub: true, pid: 2, ping: 50, save: true });
-      r.mateAsk("travel", "E", 99);
+      r.mateAsk("travel", "cave", 99);
       c8.arrive("cave");
       c.inCave = G.zone === "cave";
       // asked from pause, the host takes the party back to the hall
@@ -1296,7 +1296,7 @@ export default [
       DF.abandonAnswer(true);
       c.calm = G.zone === "hub" && closed();
       // asked on the death screen, the trip into another cave closes it, the player alive
-      r.mateAsk("travel", "E", 99);
+      r.mateAsk("travel", "cave", 99);
       c8.arrive("cave");
       c8.die();
       c8.step(2.5, () => (G.state === "dead" ? false : undefined));
@@ -1318,7 +1318,7 @@ export default [
         c8 = window.__c8;
       G.manual = true;
       c8.solo({ hub: true, seed: 99, ping: 50 });
-      c8.walkIn("E", 3, () => !!G.trans);
+      c8.walkIn("cave", 3, () => !!G.trans);
       const fading = !!G.trans && G.zone === "hub";
       DF.show("pause");
       document.getElementById("btnExit").click();
@@ -1339,16 +1339,23 @@ export default [
         c8 = window.__c8;
       G.manual = true;
       DF.resetCleared();
-      DF.clearGrade("E", DF.OPT.cls);
-      c8.solo({ hub: true });
-      const coop = c8.portal("E").open === true && c8.portal("D").open === false;
-      DF.show("pause");
-      document.getElementById("btnExit").click();
-      document.getElementById("btnSolo").click();
-      document.getElementById("btnPlay").click();
-      const solo = G.state === "play" && DF.net() === null && G.zone === "hub" && c8.portal("D").open === true;
-      DF.resetCleared();
-      return { pass: coop && solo, coop, solo };
+      const g = DF.gateDef("grove");
+      g.live = true;
+      try {
+        DF.clearGate("cave", DF.OPT.cls);
+        c8.solo({ hub: true });
+        const rankD = () => G.world.portals.find((q) => q.gate === "grove");
+        const coop = c8.portal("cave").open === true && rankD().open === false && G.world.mouths[1].open === false;
+        DF.show("pause");
+        document.getElementById("btnExit").click();
+        document.getElementById("btnSolo").click();
+        document.getElementById("btnPlay").click();
+        const solo = G.state === "play" && DF.net() === null && G.zone === "hub" && rankD().rank === "D" && rankD().open === true && G.world.mouths[1].open === true;
+        return { pass: coop && solo, coop, solo };
+      } finally {
+        g.live = false;
+        DF.resetCleared();
+      }
     },
   },
   {
@@ -1422,7 +1429,7 @@ export default [
       const r = c8.solo({ hub: true, seed: 99, ping: 50, mate: "idle", save: true }),
         h = r.host;
       DF.devGod(true);
-      const went = c8.walkIn("E");
+      const went = c8.walkIn("cave");
       DF.devGod(false);
       const log = c8.msgLog(),
         wd = [...h.S.byId.values()].find((e) => e.def.boss);
@@ -1433,7 +1440,7 @@ export default [
           went,
           dead: G.bossDead === true,
           said: texts.includes("A gate opens. Step through to leave."),
-          cleared: DF.gradeCleared("E") === true,
+          cleared: DF.gateCleared("cave") === true,
           noLine: !texts.some((t) => t.includes("A new gate has opened")),
         };
       DF.coopEnd("left");
@@ -1458,7 +1465,7 @@ export default [
         if (!at && h.wire.type(buf) === 3 && h.wire.eventDecode(buf)[0] === "world")
           at = { zone: G.zone, seed: G.seed, trans: !!G.trans };
       };
-      c8.walkIn("E", 3, () => {
+      c8.walkIn("cave", 3, () => {
         trans = trans || !!G.trans;
         return G.zone === "cave";
       });
@@ -1581,7 +1588,7 @@ export default [
     eval: () => {
       const { G } = DF;
       G.manual = true;
-      DF.enterCave("E", 99);
+      DF.enterCave("cave", 99);
       DF.show("play");
       const p = G.player,
         e = G.enemies[37];
@@ -1605,7 +1612,7 @@ export default [
         c8 = window.__c8;
       G.manual = true;
       const solo = () => {
-        DF.enterCave("E", 99);
+        DF.enterCave("cave", 99);
         DF.show("play");
         const p = G.player,
           e = G.enemies[37],
@@ -1630,7 +1637,7 @@ export default [
       };
       out.caveWhy = refused((j) => (j.sum = "0"));
       out.cave = out.caveWhy === "cave" && solo();
-      out.badWhy = refused((j) => (j.grade = "D"));
+      out.badWhy = refused((j) => (j.gate = "sewer"));
       out.bad = out.badWhy === "bad" && solo();
       return { pass: out.ended && out.cave && out.bad, ...out };
     },
@@ -1644,7 +1651,7 @@ export default [
       c8.solo({ ping: 50, mate: "idle" });
       c8.step(0.5);
       const was = !!DF.net();
-      DF.enterHub("E");
+      DF.enterHub("cave");
       DF.show("pause");
       await c8.frames();
       const note = c8.shown("pauseCoop");
@@ -1806,7 +1813,7 @@ export default [
         to = base.find((k) => k !== was && k !== G.player.clsId);
       c.was = G.player.clsId === was;
       // the host travels; this page picks a class before its world arrives
-      r.mateAsk("travel", "E", 99);
+      r.mateAsk("travel", "cave", 99);
       c.away = c8.px(2).here === false;
       const card = document.createElement("button");
       card.className = "card";
@@ -1850,7 +1857,7 @@ export default [
       };
       const mark = () => ({ p1: { x: c8.px(1).x, z: c8.px(1).z }, p2: { x: c8.px(2).x, z: c8.px(2).z } });
       c.join = beside("join", G.world.spawn, null);
-      r.mateAsk("travel", "E", 99);
+      r.mateAsk("travel", "cave", 99);
       let m = mark();
       c8.arrive("cave");
       const sp = G.world.spawn;
@@ -1859,7 +1866,7 @@ export default [
       r.mateAsk("travel", "hub");
       m = mark();
       c8.arrive("hub");
-      const f = DF.portalFront(c8.portal("E"), 3.5);
+      const f = DF.portalFront(c8.portal("cave"), 3.5);
       c.p1Hall = Math.hypot(m.p1.x - f.x, m.p1.z - f.z) < 0.05;
       c.hall = G.zone === "hub" && beside("hall", f, m.p2);
       return { pass: Object.values(c).every((v) => v === true), c, at };
@@ -2040,7 +2047,7 @@ export default [
       const run = (dead, save = true) => {
         DF.runsDrop();
         const r = c8.solo({ hub: true, seed: 99, ping: 50, mate: "idle", save });
-        const went = c8.walkIn("E");
+        const went = c8.walkIn("cave");
         r.mate.p.score = 18240;
         c8.step(0.5);
         if (dead) c8.hostKill(2, [...r.host.S.byId.values()].find((e) => e.def.boss));
@@ -2082,7 +2089,7 @@ export default [
       // player, so not a co-op record
       DF.runsDrop();
       const a = c8.solo({ hub: true, seed: 99, ping: 50, save: true }),
-        wentAlone = c8.walkIn("E");
+        wentAlone = c8.walkIn("cave");
       c8.step(0.5);
       c8.hostKill(1, [...a.host.S.byId.values()].find((e) => e.def.boss));
       c8.step(2);
@@ -2091,10 +2098,10 @@ export default [
       out.alone = read(s);
       DF.runsDrop();
       DF.resetCleared();
-      for (const id in cleared) for (const g of cleared[id]) DF.clearGrade(g, id);
+      for (const id in cleared) for (const g of cleared[id]) DF.clearGate(g, id);
       DF.show("play");
       // one record, of this page's class, for two, the other player's class and score in it
-      const ok = (o) => o.went && o.dead && o.n === 1 && o.rec.gate === "E" && o.rec.cls === o.cls && o.rec.coop === true &&
+      const ok = (o) => o.went && o.dead && o.n === 1 && o.rec.gate === "cave" && o.rec.cls === o.cls && o.rec.coop === true &&
         !!o.rec.mate && o.rec.mate.cls === o.mate && o.rec.mate.cls !== o.cls && o.rec.mate.score === 18240;
       const c = {
         trip: ok(out.trip) && out.trip.zone === "hub",
@@ -2103,7 +2110,7 @@ export default [
         endAlive: out.endAlive.went && !out.endAlive.dead && out.endAlive.zone === "hub" && out.endAlive.n === 0,
         dev: out.dev.went && out.dev.dead && out.dev.zone === "hub" && out.dev.n === 0,
         alone: out.alone.went && out.alone.dead && out.alone.mates === 0 && out.alone.two === 1 && out.alone.zone === "hub" && out.alone.n === 1 &&
-          out.alone.rec.gate === "E" && out.alone.rec.cls === out.alone.cls && out.alone.rec.coop === false && out.alone.rec.mate === null,
+          out.alone.rec.gate === "cave" && out.alone.rec.cls === out.alone.cls && out.alone.rec.coop === false && out.alone.rec.mate === null,
       };
       return { pass: Object.values(c).every(Boolean), c, out };
     },
@@ -2193,7 +2200,7 @@ export default [
       Object.assign(out.enteredBefore, { hub: G.zone === "hub", n: DF.runsAll().length });
       DF.runsDrop();
       DF.resetCleared();
-      for (const id in cleared) for (const g of cleared[id]) DF.clearGrade(g, id);
+      for (const id in cleared) for (const g of cleared[id]) DF.clearGate(g, id);
       DF.show("play");
       const t = out.there,
         g = out.lateGate,

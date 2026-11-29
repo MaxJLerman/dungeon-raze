@@ -1126,7 +1126,7 @@ export default [
   },
   {
     name: "look: the healer hidden in the sewer, a drowned in front not woken",
-    eval: `(() => { DF.setClass("healer"); DF.newRun(5, "D"); const { G, cam } = DF; G.state = "play"; G.manual = true; DF.show("play");
+    eval: `(() => { DF.setClass("healer"); DF.newRun(5, "sewer"); const { G, cam } = DF; G.state = "play"; G.manual = true; DF.show("play");
   const p = G.player, w = G.world; G.enemies = []; G.projs = [];
   DF.sim(5, () => !p.veil);
   // a drowned 5 m in front of the healer, facing them, on open floor in sight

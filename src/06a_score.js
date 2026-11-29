@@ -17,16 +17,17 @@ const SCORE_KEYS = 8;
 // counted (SCORE_KEYS of them);
 // fx and fxN: the last thing the HUD should show ("up", "down", "break") and
 // a counter bumped with each; mate: the other player's, in co-op.
-// What the run's record needs: gate, the grade (newRun sets it, null in the
-// hall), and coop, whether it was played in co-op; kills, by enemy type;
-// landed, the distinct attacks that hit an enemy (landK holds the keys of the
-// last SCORE_KEYS of them, as atk does the combo's); dealt and taken, the
-// health taken off enemies and lost by the player, unrounded; parry, dodge
-// (perfect dodges) and deaths; boss, { type, secs, taken, deaths, tier } of
-// the fight, null until it starts (scoreBoss); saved, whether the record is
-// written; late, a co-op page that was not in the run when the boss died
-// (it joined with the boss already dead, or sat on the room screen as it
-// died), which did not clear the run and so is not recorded.
+// What the run's record needs: gate, the gate's id, and rank, its rank
+// (newRun sets both, null in the hall), and coop, whether it was played in
+// co-op; kills, by enemy type; landed, the distinct attacks that hit an
+// enemy (landK holds the keys of the last SCORE_KEYS of them, as atk does
+// the combo's); dealt and taken, the health taken off enemies and lost by
+// the player, unrounded; parry, dodge (perfect dodges) and deaths; boss,
+// { type, secs, taken, deaths, tier } of the fight, null until it starts
+// (scoreBoss); saved, whether the record is written; late, a co-op page that
+// was not in the run when the boss died (it joined with the boss already
+// dead, or sat on the room screen as it died), which did not clear the run
+// and so is not recorded.
 function runFresh() {
   return {
     score: 0,
@@ -43,6 +44,7 @@ function runFresh() {
     fxN: 0,
     mate: null,
     gate: null,
+    rank: null,
     coop: false,
     kills: {},
     landed: 0,

@@ -17,7 +17,7 @@ subagent, name the notes files it must read.
 | Cave generation, the field, collision, sight, routes, rock, water (`03`) | `world.md` | t5, t12, t20, t22 |
 | The big cave (`genWorld` with `big`) | `world.md` | t31, t22 |
 | The sewer: layout, water, pillars, pieces, dressing, spawns (`03c` to `03e`) | `sewer.md`, `world.md` | t22, t23, t24 |
-| Hall, portals, grades, run and reset, game state, main menu, screens, the leaving question (`03b`, `06`, `09`); **recipe: open a portal** | `zones.md` | t8, t9, t22, t30, t34, t35 |
+| Hall, its corridors and rank rooms, gates, run and reset, game state, main menu, screens, the leaving question (`03b`, `06`, `09`); **recipe: add a gate** | `zones.md` | t8, t9, t22, t30, t34, t35 |
 | Dev menu, god mode (`src/dev/10_dev.js`) | `dev-menu.md` | t26, t26-build |
 | Actions, bindings | `input.md` | t16, t18 |
 | Touch layout and controls (`08b`, `08c`) | `touch.md` | t13, t14, t15, t19 |
@@ -47,17 +47,22 @@ notes file and a row above.
   characters and signature moves from those series are deliberately not used.
 - The shadow-necromancer class (raising killed enemies) was dropped by the
   owner. Do not reintroduce it unless asked.
-- Built: the hall with portals E to S and a library off it, E (cave, the
-  Warden) and D (sewer, seven enemy types, Old Sluicejaw; opens once E's boss
-  is dead), six base classes (the Healer too, solo and in co-op)
-  and three hidden ones, touch, controller, dev menu, main menu and two-player
-  co-op. A co-op room meets in the hall, the two travel through gate E
-  together and back, and a cave entered by two is a much bigger cave (36
-  rooms, drawn in pieces) and harder, and its Warden is a harder fight of
-  four phases (it hunts whoever hurt it most, an aftershock follows each slam,
-  a grab only the other player can break, and a last phase that seals the
-  chamber and puts the lights out). In co-op D is sealed too. C to S are
-  sealed. Grades carry no difficulty or rewards yet.
+- Built: the hall with six corridors, E to S, each to a room of four arches,
+  one for each gate of the rank (24 gates in `GATES`, two built), and a
+  library off it. E's room holds the cave (the Warden) and the sewer (seven
+  enemy types, Old Sluicejaw), both E gates. A higher rank's corridor opens
+  once any gate of the rank below is cleared and the rank has a built gate,
+  so D stays sealed until a D gate is built (Glowcap Grove is next, then the
+  twist layer, then the rest of the roster). Six base classes (the Healer too,
+  solo and in co-op) and three hidden ones, touch, controller, dev menu, main
+  menu and two-player co-op. A co-op room meets in the hall, the two travel
+  through the cave's arch together and back, and a cave entered by two is a
+  much bigger cave (36 rooms, drawn in pieces) and harder, and its Warden is a
+  harder fight of four phases (it hunts whoever hurt it most, an aftershock
+  follows each slam, a grab only the other player can break, and a last phase
+  that seals the chamber and puts the lights out). In co-op only the cave's
+  arch opens, as the sewer is not built for two. Ranks carry no difficulty or
+  rewards yet.
 - A score and a combo in the caves: a hit pays the health it takes, a kill
   pays a bonus once, each attack in a combo builds a multiplier that doubles
   at each tier, and a meter that drains in a fight takes it down a tier when
@@ -195,6 +200,11 @@ being `smoke` (enters a cave), `hub` (the hall) or `title` (the main menu).
   `feat/healer-coop`) is built: it is pickable online, Mend reaches the
   partner, and the guardian and Stillness work against the host's enemies.
   (`player.md`, `coop.md`)
+- **Gate rooms.** A rank is a room of gates, not one gate. The cave and the
+  sewer are both E gates, and a gate is a thing of its own (`GATES`), not a
+  grade letter. The design, with the roster, the twist layer and the order the
+  projects are built in, is
+  `docs/superpowers/specs/2026-11-29-gate-rooms-design.md`.
 
 ## Commit conventions
 

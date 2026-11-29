@@ -26,9 +26,11 @@
   `fieldFns`, so the hall has it too. `world.path` is something else: the
   list of chamber ids from the start to the boss.
 - The ceiling height at a point is `world.ceilAt(x, z)`. It is not one
-  number per world: the hall's is 7 over the hall, 4 over the library's
-  corridor and 4.6 over its room (`zones.md`), a step at each door, and the
-  drawn ceilings match it. The camera (`camUpdate`) stops short of it, and
+  number per world, nor a function of z alone: the hall's is 7 over the
+  hall, 4 over the library's corridor and 4.6 over its room, 4 over the
+  rank rooms' corridors and 5 over the rooms themselves, two of which
+  stand beside the hall (`zones.md`), a step at each door and mouth, and
+  the drawn ceilings match it. The camera (`camUpdate`) stops short of it, and
   the HUD hides a label whose line from the eye passes above it. Readers
   take it at the point they ask about and assume nothing about its shape.
 - **Rock.** `world.addRock(ax, az, bx, bz, r)` writes a capsule of rock into
@@ -97,10 +99,10 @@ Unlike the small cave it is drawn in pieces (below).
 
 - **When it is built.** Only when a caller passes `big`; nothing reads
   `NET` to decide. A co-op cave built for two is the big cave: the host's
-  `build` settles `S.n` first and calls `newRun(seed, grade, S.n === 2)`,
-  and a page's `coopBuild` calls `enterCave(grade, seed, d.n === 2)` from
+  `build` settles `S.n` first and calls `newRun(seed, gid, S.n === 2)`,
+  and a page's `coopBuild` calls `enterCave(d.gate, seed, d.n === 2)` from
   the world description (`coop.md`, "A dungeon for two"). Tests build it
-  with `DF.newRun(seed, "E", true)`. The single-player game never passes
+  with `DF.newRun(seed, "cave", true)`. The single-player game never passes
   it.
 
 - **What differs.** Only these; every branch on `big` leaves the small cave
@@ -141,8 +143,9 @@ Unlike the small cave it is drawn in pieces (below).
   seeds 1 to 20 one player meets 119 to 152 spawns (Warden and 19 to 32
   tunnel posts counted), and the most common pack is in at most 42% of a
   cave's pack rooms (seed 7).
-- `newRun(seed, grade, big)` hands `big` to the generator only for grade E
-  (`zones.md`).
+- `newRun(seed, gid, big)` hands `big` to the generator only for a gate
+  with `big` in `GATES`, the cave alone today (`zones.md`); the sewer
+  ignores it.
 - **Pieces.** Drawn whole it is 179,663 to 210,583 triangles over seeds 1 to 200; the limit for any
   frame is the whole of cave 99 (81,835). So `genWorld` hands it to
   `cutPieces` with `CAVE_PIECE = { runs: 6, reach: 6, pad: 3, sample: 3,
@@ -166,7 +169,7 @@ Unlike the small cave it is drawn in pieces (below).
   pieces over seeds 1 to 200 (184 on seed 99). Over the sight step's 22,384 views on six seeds
   the worst listed 57,980 triangles and the average 28,275; the most a real
   frame drew along the route of seeds 1, 7 and 99 was 28,073. A build
-  (`newRun(11, "E", true)`) takes about 700 ms, nearly all of it the sight
+  (`newRun(11, "cave", true)`) takes about 700 ms, nearly all of it the sight
   lines.
 - **The co-op host skips the sight lines.** It passes
   `sees: !COOP_HEADLESS_HERE`, so in the host copy every piece's `sees` is
@@ -183,7 +186,7 @@ Unlike the small cave it is drawn in pieces (below).
 - Run `tests/t31.mjs` and `tests/t22.mjs` after any change to the big cave:
   `SCRIPT=$PWD/tests/t31.mjs node test.mjs smoke`. t31 checks 36 rooms all
   reachable, the route over 200 seeds, the rest rule, the packs, the tunnel
-  guards, the crystals and that `big` is for grade E only; then the pieces:
+  guards, the crystals and that `big` is for a gate with `big` only (the sewer ignores it); then the pieces:
   every triangle in one piece, every walkable point in sight of a camera
   in a listed piece (seeds 1, 5, 7, 13, 42 and 99, about a minute), no
   view's list and no drawn frame over cave 99's whole count, a player

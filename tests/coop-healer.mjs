@@ -8,7 +8,7 @@ import { loadHost, fakeClient, run, check, done } from "./lib/coop.mjs";
 // A host on cave 99 with the healer joined as pid 1.
 function cave() {
   const h = loadHost();
-  h.start({ seed: 99, grade: "E" });
+  h.start({ seed: 99, gate: "cave" });
   const a = fakeClient(h, 1, "healer");
   return { h, a };
 }

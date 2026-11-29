@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { loadHost, fakeClient, check, done } from "./lib/coop.mjs";
 
 const host = loadHost();
-host.start({ seed: 99, grade: "E" });
+host.start({ seed: 99, gate: "cave" });
 const W = host.wire;
 const TAU = Math.PI * 2;
 const near = (a, b, q, what) =>
@@ -91,7 +91,7 @@ check("a snapshot survives the round trip", () => {
 });
 
 check("phases 1 to 4 survive the round trip beside aware, dead and pin", () => {
-  assert.equal(host.v, 6);
+  assert.equal(host.v, 7);
   for (const phase of [1, 2, 3, 4])
     for (const aware of [false, true])
       for (const dead of [false, true])
@@ -200,16 +200,16 @@ check("a world event with a full description survives the round trip", () => {
   const h = loadHost();
   h.start({ hub: true });
   const c = fakeClient(h, 1, "fighter");
-  c.ev("travel", "E", 99);
+  c.ev("travel", "cave", 99);
   const ev = c.events.find((q) => q[0] === "world");
   assert.ok(ev, "no world event");
   const d = ev[1];
-  for (const k of ["e", "kind", "grade", "seed", "sum", "n", "enemies", "dead", "bossDead", "t", "from", "won"])
+  for (const k of ["e", "kind", "gate", "seed", "sum", "n", "enemies", "dead", "bossDead", "t", "from", "won"])
     assert.ok(Object.hasOwn(d, k), "the description has no " + k);
   assert.deepEqual(W.eventDecode(W.eventEncode(ev)), ev);
   // and a hand-made one, back to the hall with a run time
-  const back = ["world", { ...d, e: 3, kind: "hub", grade: null, seed: 0, enemies: [[0, "dummy", -5, -1, 3.14]],
-    dead: [], bossDead: false, from: "E", won: 312.45 }];
+  const back = ["world", { ...d, e: 3, kind: "hub", gate: null, seed: 0, enemies: [[0, "dummy", -5, -1, 3.14]],
+    dead: [], bossDead: false, from: "cave", won: 312.45 }];
   assert.deepEqual(W.eventDecode(W.eventEncode(back)), back);
 });
 
@@ -218,7 +218,7 @@ check("a join of the big cave built for two fits in one relay frame", () => {
   // enemies; cave 99 and the seed of 1 to 20 with the most enemies
   const join = (seed) => {
     const h = loadHost();
-    h.start({ seed, grade: "E", two: true });
+    h.start({ seed, gate: "cave", two: true });
     const c = fakeClient(h, 1, "fighter");
     fakeClient(h, 2, "mage");
     assert.equal(c.join.n, 2);
@@ -230,7 +230,7 @@ check("a join of the big cave built for two fits in one relay frame", () => {
   let most = 0,
     seed = 0;
   for (let s = 1; s <= 20; s++) {
-    h.start({ seed: s, grade: "E", two: true });
+    h.start({ seed: s, gate: "cave", two: true });
     if (h.G.enemies.length > most) [most, seed] = [h.G.enemies.length, s];
   }
   const j99 = join(99),

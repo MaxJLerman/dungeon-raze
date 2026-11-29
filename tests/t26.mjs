@@ -71,35 +71,39 @@ export default [
   return { pass: cls === first && cls !== "enforcer", cls, first };`),
   step("every gate opens from the menu", `
   const cleared = JSON.stringify(DF.CLEARED), out = [];
-  for (const g of ["E", "D", "C", "B", "A", "S"]) {
+  // all 24, by rank: a gate that is not built gets the cave
+  for (const g of DF.GATES) {
     DF.show("title"); DF.openMenu("dev"); await draw();
-    $('[data-dev-gate="' + g + '"]').click();
-    out.push({ g, ok: G.zone === "cave" && G.grade === g && G.state === "play" && !!G.world.sewer === (g === "D") });
+    const b = $('[data-dev-gate="' + g.id + '"]');
+    b.click();
+    out.push({ g: g.id, ok: G.zone === "cave" && G.gid === g.id && G.grade === g.rank && G.state === "play" && !!G.world.sewer === (g.id === "sewer") && b.textContent === g.name });
   }
+  const btns = [...document.querySelectorAll("#scr-dev [data-dev-gate]")].map((b) => b.dataset.devGate);
+  const all = btns.join() === DF.GATES.map((g) => g.id).join();
   const same = JSON.stringify(DF.CLEARED) === cleared;
-  return { pass: out.every((o) => o.ok) && same, out, same };`),
+  return { pass: out.every((o) => o.ok) && same && all, out: out.filter((o) => !o.ok), same, btns };`),
   step("the big cave button walks the 36-room cave alone", `
   const cleared = JSON.stringify(DF.CLEARED), out = {};
   DF.devBigCave(99);
-  out.fn = [G.zone, G.grade, !!G.world.big, G.world.nodes.length, DF.net(), G.state, DF.DEV.run === G.world];
+  out.fn = [G.zone, G.gid, !!G.world.big, G.world.nodes.length, DF.net(), G.state, DF.DEV.run === G.world];
   DF.show("title"); DF.openMenu("dev"); await draw();
   const btn = $('#scr-dev [data-dev-big]');
   btn.click();
-  out.btn = [btn && btn.textContent, G.zone, G.grade, !!G.world.big, G.world.nodes.length, DF.net(), G.state, DF.DEV.run === G.world];
+  out.btn = [btn && btn.textContent, G.zone, G.gid, !!G.world.big, G.world.nodes.length, DF.net(), G.state, DF.DEV.run === G.world];
   const same = JSON.stringify(DF.CLEARED) === cleared;
-  const ok = (a) => a[a.length - 7] === "cave" && a[a.length - 6] === "E" && a[a.length - 5] === true && a[a.length - 4] === 36 && a[a.length - 3] === null && a[a.length - 2] === "play" && a[a.length - 1] === true;
+  const ok = (a) => a[a.length - 7] === "cave" && a[a.length - 6] === "cave" && a[a.length - 5] === true && a[a.length - 4] === 36 && a[a.length - 3] === null && a[a.length - 2] === "play" && a[a.length - 1] === true;
   return { pass: ok(out.fn) && ok(out.btn) && out.btn[0] === "Big cave (co-op size)" && same, out, same };`),
   step("a random big cave without a seed, and the small cave after a return to base", `
   DF.devBigCave(); const a = G.seed, bigA = G.world.big; DF.devBigCave(); const b = G.seed;
-  DF.enterHub(G.grade); G.state = "play";
-  const p = G.player, q = G.world.portals[0];
-  p.x = q.x; p.z = q.z - 3; p.yaw = 0; DF.cam.yaw = 0; DF.keys[DF.BIND.fwd] = true;
+  DF.enterHub(G.gid); G.state = "play";
+  const p = G.player, q = G.world.portals[0], f = DF.portalFront(q, 3);
+  p.x = f.x; p.z = f.z; p.yaw = DF.cam.yaw = q.yaw + Math.PI; DF.keys[DF.BIND.fwd] = true;
   DF.sim(4, () => (G.ask && DF.gateAnswer(true), G.zone === "hub" || !!G.trans)); DF.keys[DF.BIND.fwd] = false;
-  const small = G.zone === "cave" && G.grade === "E" && !G.trans && !G.world.big && G.world.nodes.length < 36;
+  const small = G.zone === "cave" && G.gid === "cave" && !G.trans && !G.world.big && G.world.nodes.length < 36;
   return { pass: bigA === true && a !== b && small, a, b, bigA, zone: G.zone, big: G.world.big, n: G.world.nodes.length };`),
   step("boss jump lands at the last rest point", `
   const bad = []; let single = 0;
-  for (const [g, type] of [["E", "warden"], ["D", "croc"]])
+  for (const [g, type] of [["cave", "warden"], ["sewer", "croc"]])
     for (let seed = 1; seed <= 12; seed++) {
       DF.devBoss(g, seed);
       const w = G.world, p = G.player, sh = w.shrines.at(-1), cp = G.checkpoint;
@@ -108,17 +112,17 @@ export default [
       const closer = w.shrines.length === 1 ||
         Math.hypot(p.x - w.boss.x, p.z - w.boss.z) < Math.hypot(w.spawn.x - w.boss.x, w.spawn.z - w.boss.z);
       const boss = G.enemies.some((e) => e.def.boss && e.type === type);
-      if (!(cp === sh && sh.lit && near && closer && boss && G.state === "play" && G.grade === g))
+      if (!(cp === sh && sh.lit && near && closer && boss && G.state === "play" && G.gid === g && G.grade === "E"))
         bad.push({ g, seed, cp: cp === sh, lit: sh.lit, near, closer, boss });
     }
   return { pass: bad.length === 0, bad, single };`),
   step("a death after a boss jump wakes at that rest point", `
-  DF.devBoss("D", 5);
+  DF.devBoss("sewer", 5);
   const sh = G.checkpoint; G.player.hp = 0; DF.respawn();
   const p = G.player, d = Math.hypot(p.x - sh.x, p.z - sh.z);
   return { pass: G.checkpoint === sh && d < 3, d };`),
   step("god takes no damage and refuses grabs", `
-  DF.devGate("E"); G.state = "play";
+  DF.devGate("cave"); G.state = "play";
   const p = G.player, rat = DF.makeEnemy({ type: "rat", x: p.x + 1, z: p.z, yaw: 0, node: -1 });
   const hit = () => { p.hp = p.maxHp; p.iframe = 0; p.state = "free"; G.grabGrace = 0;
     return [DF.hurtPlayer(50, null, { px: p.x + 1, pz: p.z }), p.hp, DF.hurtPlayer(5, null, { px: p.x + 1, pz: p.z, dot: true }), p.hp,
@@ -134,12 +138,12 @@ export default [
   const out = { hp: p.hp, stam: p.stam, flasks: p.flasks, tool: p.tool, focus: p.focus };
   return { pass: p.hp === p.maxHp && p.stam === p.maxStam && p.flasks === 3 && p.tool === p.cls.tool.max && p.focus === 100, ...out };`),
   step("god holds through world swaps", `
-  DF.enterCave("D"); DF.enterHub(); DF.enterCave("E"); G.player.hp = 0; DF.respawn(); await draw();
+  DF.enterCave("sewer"); DF.enterHub(); DF.enterCave("cave"); G.player.hp = 0; DF.respawn(); await draw();
   const badge = $("#devBadge"), shown = !!badge && !badge.hidden, btn = $("#devGod").textContent;
   return { pass: DF.DEV.god === true && shown && btn === "God mode: on", god: DF.DEV.god, shown, btn };`),
   step("god holds through a crocodile fight", `
   const fight = (god) => {
-    DF.devGod(god); DF.devBoss("D", 5); G.state = "play";
+    DF.devGod(god); DF.devBoss("sewer", 5); G.state = "play";
     const p = G.player, w = G.world, B = w.boss;
     for (let k = 0; k < 32; k++) { const q = (k / 32) * Math.PI * 2, x = B.x + Math.sin(q) * 16, z = B.z + Math.cos(q) * 16;
       if (w.waterAt(x, z) === 0 && w.fieldAt(x, z) >= 3) { p.x = x; p.z = z; break; } }
@@ -155,7 +159,7 @@ export default [
   const off = fight(false), on = fight(true);
   return { pass: off.hurt > 0 && on.hurt === 0 && on.held === 0 && on.low === G.player.maxHp && on.chunk, off, on };`),
   step("god keeps parry, block and the perfect dodge", `
-  DF.devGod(true); DF.devGate("E"); G.state = "play";
+  DF.devGod(true); DF.devGate("cave"); G.state = "play";
   const p = G.player, rat = DF.makeEnemy({ type: "rat", x: p.x, z: p.z + 1, yaw: Math.PI, node: -1 });
   G.enemies.push(rat); p.yaw = 0;
   const atk = { pp: 0 };
@@ -171,10 +175,10 @@ export default [
   return { pass, parry, recoil, block, hpB, stamB, stam, dodge, pd };`),
   step("a boss killed in a dev run or under god is not saved", `
   DF.resetCleared(); const p0 = localStorage.getItem("dungeon-raze.v2");
-  const bossKill = () => { const b = G.enemies.find((e) => e.def.boss); b.hp = 0; DF.kill(b); return DF.gradeCleared("E"); };
-  DF.devGod(false); DF.devBoss("E", 3); const dev = bossKill();
-  DF.devGod(true); DF.newRun(3, "E"); G.state = "play"; const god = bossKill();
-  DF.devGod(false); DF.newRun(3, "E"); G.state = "play"; const plain = bossKill();
+  const bossKill = () => { const b = G.enemies.find((e) => e.def.boss); b.hp = 0; DF.kill(b); return DF.gateCleared("cave"); };
+  DF.devGod(false); DF.devBoss("cave", 3); const dev = bossKill();
+  DF.devGod(true); DF.newRun(3, "cave"); G.state = "play"; const god = bossKill();
+  DF.devGod(false); DF.newRun(3, "cave"); G.state = "play"; const plain = bossKill();
   DF.resetCleared();
   return { pass: dev === false && god === false && plain === true, dev, god, plain };`),
   step("god off hurts again", `

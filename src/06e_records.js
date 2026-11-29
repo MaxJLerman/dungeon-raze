@@ -12,11 +12,12 @@ const RUNS_KEY = "dungeon-raze.runs.v1",
   RUNS_KEEP = 50;
 // The kept records, oldest first, once read; null until the first use.
 let runsMem = null;
-// The record of the run in G.run, as it stands. secs is floored, as the win
-// screen writes the run's time; dealt, taken and the boss's secs are rounded;
-// tier is the highest reached; kills and boss are copies. coop is true only
-// when the run had another player in it (a mate), not for a host alone in a
-// room.
+// The record of the run in G.run, as it stands. gate is the gate's id and
+// rank its rank, as the run holds them; twist is null until a gate has one.
+// secs is floored, as the win screen writes the run's time; dealt, taken and
+// the boss's secs are rounded; tier is the highest reached; kills and boss
+// are copies. coop is true only when the run had another player in it (a
+// mate), not for a host alone in a room.
 function runRecord() {
   const r = G.run,
     m = r.mate,
@@ -26,6 +27,8 @@ function runRecord() {
     mode: "gate",
     at: Date.now(),
     gate: r.gate,
+    rank: r.rank,
+    twist: null,
     cls: G.player.clsId,
     coop: r.coop && !!m,
     mate: m ? { cls: m.cls, score: m.score } : null,
@@ -43,6 +46,25 @@ function runRecord() {
     deaths: r.deaths,
     boss: b ? { ...b, secs: Math.round(b.secs) } : null,
   };
+}
+// A gate's name, or the id itself where the game does not know the gate (a
+// record of another build, or a damaged one). The ledger shows it.
+function gateName(id) {
+  const d = gateDef(id);
+  return d ? d.name : id;
+}
+// A record as this build keeps it: a record of the first builds names the
+// cave "E" and the sewer "D" (the grades they were then), so those become
+// "cave" and "sewer"; a record of a gate the game knows with no rank gets the
+// gate's; one with no twist gets null. A gate the game does not know is left
+// as it is, and gets no rank. Changes the record it is given and returns it.
+function runMigrate(r) {
+  if (r.gate === "E") r.gate = "cave";
+  else if (r.gate === "D") r.gate = "sewer";
+  const d = gateDef(r.gate);
+  if (d && r.rank == null) r.rank = d.rank;
+  if (r.twist === undefined) r.twist = null;
+  return r;
 }
 // The key a best is kept under: gate, class and mode (1 solo, 2 co-op).
 function runBestKey(r) {
@@ -82,10 +104,12 @@ function runOk(r) {
     typeof r.cls === "string"
   );
 }
-// What the key holds now: its usable records, [] where it is missing,
-// refused, not JSON or of the wrong shape (written over by the next add), or
-// null where it is an object whose v is a number other than 1: a later
-// build's store, which this build reads as empty and never writes over.
+// What the key holds now: its usable records, each through runMigrate (here,
+// where the cache and runsAdd's merge by equality both read, so they agree
+// on what a record is), [] where it is missing, refused, not JSON or of the
+// wrong shape (written over by the next add), or null where it is an object
+// whose v is a number other than 1: a later build's store, which this build
+// reads as empty and never writes over.
 function runsDisk() {
   let d;
   try {
@@ -96,7 +120,7 @@ function runsDisk() {
   }
   if (!d || typeof d !== "object" || Array.isArray(d)) return [];
   if (Number.isFinite(d.v) && d.v !== 1) return null;
-  return d.v === 1 && Array.isArray(d.runs) ? d.runs.filter(runOk) : [];
+  return d.v === 1 && Array.isArray(d.runs) ? d.runs.filter(runOk).map(runMigrate) : [];
 }
 // The kept records, oldest first, read from the key on first use (and again
 // by each add, runsAdd), not on every call. A copy of the list, so a caller's

@@ -7,7 +7,7 @@ import { loadHost, fakeClient, run, check, done } from "./lib/coop.mjs";
 // A host on cave 99.
 function cave() {
   const h = loadHost();
-  h.start({ seed: 99, grade: "E" });
+  h.start({ seed: 99, gate: "cave" });
   return h;
 }
 // Small cave 99's checksum, as cave() builds it.
@@ -92,27 +92,27 @@ function dropsHunt(h, e, sec, each) {
 
 check("the host copy loads in Node and builds cave 99", () => {
   const h = loadHost();
-  h.start({ seed: 99, grade: "E" });
+  h.start({ seed: 99, gate: "cave" });
   assert.equal(h.G.enemies.length, 47);
   assert.equal(h.G.world.pos.length / 9, 81835);
 });
 check("two host copies do not share state", () => {
   const a = loadHost(),
     b = loadHost();
-  a.start({ seed: 99, grade: "E" });
-  b.start({ seed: 7, grade: "E" });
+  a.start({ seed: 99, gate: "cave" });
+  b.start({ seed: 7, gate: "cave" });
   assert.notEqual(a.G.world, b.G.world);
 });
 check("coopWorldSum of cave 99 is the same on two fresh host copies", () => {
   const a = loadHost(),
     b = loadHost();
-  a.start({ seed: 99, grade: "E" });
-  b.start({ seed: 99, grade: "E" });
+  a.start({ seed: 99, gate: "cave" });
+  b.start({ seed: 99, gate: "cave" });
   const sa = a.sum(a.G.world),
     sb = b.sum(b.G.world);
   assert.match(sa, /^[0-9a-f]{8}$/);
   assert.equal(sa, sb);
-  b.start({ seed: 7, grade: "E" });
+  b.start({ seed: 7, gate: "cave" });
   assert.notEqual(b.sum(b.G.world), sa);
 });
 
@@ -121,13 +121,13 @@ check("joining sends the cave and every enemy", () => {
   const a = fakeClient(h, 1, "fighter");
   const j = a.join;
   assert.ok(j, "no join event");
-  assert.equal(j.v, 6);
+  assert.equal(j.v, 7);
   assert.equal(j.e, 1);
   assert.equal(j.kind, "cave");
   assert.equal(j.n, 1);
   assert.equal(j.pid, 1);
   assert.equal(j.seed, 99);
-  assert.equal(j.grade, "E");
+  assert.equal(j.gate, "cave");
   assert.equal(j.enemies.length, 47);
   assert.equal(j.sum, h.sum(h.G.world));
   assert.deepEqual(j.dead, []);
@@ -190,7 +190,7 @@ check("a hello joins a matching version and build, and refuses another or none",
   assert.deepEqual(got.get(2), [["no", "version"]]);
   // the wire is version 6 since the Healer: a page of version 5
   // is refused
-  assert.equal(h.v, 6);
+  assert.equal(h.v, 7);
   hello(8, 5, "mage", h.build);
   assert.ok(!h.S.px.has(8), "a version 5 hello joined");
   assert.deepEqual(got.get(8), [["no", "version"]]);
@@ -241,7 +241,7 @@ check("the join says whether the host has started, and a friend already in is to
   const c = fakeClient(h, 2, "tanker");
   assert.equal(c.join.started, true);
   // a fresh run has not started
-  h.start({ seed: 99, grade: "E" });
+  h.start({ seed: 99, gate: "cave" });
   const d = fakeClient(h, 2, "mage");
   assert.equal(d.join.started, false);
 });
@@ -1182,13 +1182,13 @@ check("the gate takes both back to the hall, only once the boss is dead, and the
   b.ev("gate");
   assert.equal(h.S.kind, "hub");
   assert.equal(h.S.epoch, e0 + 1);
-  const f = front(h.G.world.portals.find((q) => q.grade === "E"), 3.5);
+  const f = front(h.G.world.portals.find((q) => q.gate === "cave"), 3.5);
   for (const c of [a, b]) {
     const d = worlds(c).at(-1);
     assert.equal(worlds(c).length, 1);
     assert.equal(d.kind, "hub");
     assert.equal(d.e, e0 + 1);
-    assert.equal(d.from, "E");
+    assert.equal(d.from, "cave");
     assert.equal(d.won, runT);
     assert.equal(named(c, "end").length, 0);
   }
@@ -1205,7 +1205,7 @@ check("the gate takes both back to the hall, only once the boss is dead, and the
   assert.ok(a.nsnap > na);
   b.ev("gate");
   assert.equal(h.S.epoch, e0 + 1, "a gate in the hall swapped the world");
-  a.ev("travel", "E", 7);
+  a.ev("travel", "cave", 7);
   assert.equal(h.S.kind, "cave");
   assert.equal(h.G.seed, 7);
 });
@@ -1317,16 +1317,21 @@ check("a room starts in the hall", () => {
   assert.equal(h.S.byId.get(0), h.G.enemies[0]);
   const a = fakeClient(h, 1, "fighter");
   const j = a.join;
-  assert.equal(j.v, 6);
+  assert.equal(j.v, 7);
   assert.equal(j.e, 1);
   assert.equal(j.kind, "hub");
-  assert.equal(j.grade, null);
+  assert.equal(j.gate, null);
   assert.equal(j.seed, 0);
   assert.equal(j.n, 1);
   assert.equal(j.sum, h.sum(h.G.world));
   assert.deepEqual(j.enemies.map((q) => q[1]), ["dummy"]);
   assert.deepEqual(
-    h.G.world.portals.map((q) => [q.grade, q.open]),
+    h.G.world.portals.filter((q) => q.open).map((q) => q.gate),
+    ["cave"],
+  );
+  assert.equal(h.G.world.portals.length, 24);
+  assert.deepEqual(
+    h.G.world.mouths.map((q) => [q.rank, q.open]),
     [["E", true], ["D", false], ["C", false], ["B", false], ["A", false], ["S", false]],
   );
   // the proxy stands at the hall's start and is there once it answered
@@ -1340,22 +1345,38 @@ check("a room starts in the hall", () => {
 check("the co-op hall is the same with any save", () => {
   const h = hall();
   const a = fakeClient(h, 1, "fighter");
-  // with E cleared the solo hall opens D; the co-op hall does not
-  h.clearGrade("E", "fighter");
-  assert.equal(h.sum(h.genHub(true)), a.join.sum);
-  assert.notEqual(h.sum(h.genHub()), a.join.sum);
-  h.start({ hub: true });
-  assert.equal(h.sum(h.G.world), a.join.sum);
-  assert.equal(h.G.world.portals.find((q) => q.grade === "D").open, false);
+  // with a D gate built and E cleared the solo hall opens D; the co-op hall
+  // does not
+  const g = h.gateDef("grove");
+  g.live = true;
+  try {
+    h.clearGate("cave", "fighter");
+    assert.equal(h.sum(h.genHub(true)), a.join.sum);
+    assert.notEqual(h.sum(h.genHub()), a.join.sum);
+    h.start({ hub: true });
+    assert.equal(h.sum(h.G.world), a.join.sum);
+    assert.equal(h.G.world.portals.find((q) => q.gate === "grove").open, false);
+    assert.equal(h.G.world.mouths.find((q) => q.rank === "D").open, false);
+  } finally {
+    g.live = false;
+  }
+});
+check("a page's save never opens a co-op arch", () => {
+  const h = hall();
+  h.clearGate("sewer", "fighter");
+  h.clearGate("cave", "fighter");
+  const ps = h.genHub(true).portals.map((q) => [q.gate, q.open]);
+  // check ignores a return value: assert it
+  assert.equal(JSON.stringify(ps.filter((p) => p[1])), '[["cave",true]]');
 });
 check("the host's player travels", () => {
   const h = hall();
   const a = fakeClient(h, 1, "fighter"),
     b = fakeClient(h, 2, "mage");
-  a.ev("travel", "E", 99);
+  a.ev("travel", "cave", 99);
   // the cave a fresh host builds for two from that seed
   const ref = loadHost();
-  ref.start({ seed: 99, grade: "E", two: true });
+  ref.start({ seed: 99, gate: "cave", two: true });
   const sum = ref.sum(ref.G.world);
   assert.equal(ref.G.world.big, true);
   for (const c of [a, b]) {
@@ -1364,7 +1385,7 @@ check("the host's player travels", () => {
     const d = w[0];
     assert.equal(d.e, 2);
     assert.equal(d.kind, "cave");
-    assert.equal(d.grade, "E");
+    assert.equal(d.gate, "cave");
     assert.equal(d.seed, 99);
     // two in the room: a dungeon for two, with its extra enemies
     assert.equal(d.n, 2);
@@ -1396,23 +1417,23 @@ check("the friend cannot travel, nor can anyone travel where it may not", () => 
     assert.equal(h.S.kind, "hub", why);
     assert.equal(worlds(a).length + worlds(b).length, 0, why);
   };
-  b.ev("travel", "E", 99);
+  b.ev("travel", "cave", 99);
   same("the friend travelled");
-  a.ev("travel", "D", 99);
-  same("a sealed grade");
+  a.ev("travel", "sewer", 99);
+  same("a live gate not built for two");
   a.ev("travel", "hub");
   same("to the hall from the hall");
   for (const seed of [null, "99", undefined, NaN, Infinity, [99]]) {
-    a.ev("travel", "E", seed);
+    a.ev("travel", "cave", seed);
     same("seed " + String(seed));
   }
   a.ev("travel", "Z", 99);
   a.ev("travel");
   same("an unknown place");
-  a.ev("travel", "E", 99);
+  a.ev("travel", "cave", 99);
   assert.equal(h.S.epoch, 2);
   b.ev("travel", "hub");
-  a.ev("travel", "E", 7);
+  a.ev("travel", "cave", 7);
   assert.equal(h.S.epoch, 2, "to a cave from a cave");
   assert.equal(h.G.seed, 99);
 });
@@ -1424,7 +1445,7 @@ check("a player is not there until it answers", () => {
   assert.equal(px.here, false, "here before its at");
   b.arrive();
   assert.equal(px.here, true);
-  a.ev("travel", "E", 99);
+  a.ev("travel", "cave", 99);
   assert.equal(px.here, false, "here in a world it has not answered");
   assert.equal(h.S.px.get(1).here, true);
   const e = lone(h),
@@ -1464,7 +1485,7 @@ check("a wrong epoch is not an arrival", () => {
   const a = fakeClient(h, 1, "fighter"),
     b = fakeClient(h, 2, "fighter", { at: false });
   b.arrive();
-  a.ev("travel", "E", 99);
+  a.ev("travel", "cave", 99);
   const px = h.S.px.get(2),
     ack = px.ack;
   for (const e of [h.S.epoch - 1, h.S.epoch + 1, String(h.S.epoch), null]) {
@@ -1484,7 +1505,7 @@ check("event numbers start again at every swap", () => {
   b.arrive();
   for (let i = 0; i < 5; i++) b.ev("cls", i % 2 ? "mage" : "fighter");
   assert.equal(h.S.px.get(2).ack, 6);
-  const t = a.ev("travel", "E", 99);
+  const t = a.ev("travel", "cave", 99);
   assert.equal(t, 2);
   for (const pid of [1, 2]) assert.equal(h.S.px.get(pid).ack, 0, "pid " + pid);
   // the client counts from 1 again: its at is 1
@@ -1520,7 +1541,7 @@ check("an arrival after a wipe gets the enemies again", () => {
     a2 = fakeClient(h2, 1, "fighter"),
     b2 = fakeClient(h2, 2, "fighter", { at: false });
   b2.arrive();
-  a2.ev("travel", "E", 99);
+  a2.ev("travel", "cave", 99);
   const s2 = h2.G.world.spawn;
   run(h2, 0.2, () => a2.at(s2.x, s2.z, { state: "dead", hp: 0 }));
   assert.equal(named(a2, "reset").length, 1, "a lone dead player is a wipe");
@@ -1532,7 +1553,7 @@ check("back to the hall", () => {
   const h = hall();
   const a = fakeClient(h, 1, "fighter"),
     b = fakeClient(h, 2, "mage");
-  a.ev("travel", "E", 99);
+  a.ev("travel", "cave", 99);
   const s = h.G.world.spawn;
   run(h, 0.5, () => {
     a.at(s.x, s.z, { hp: 0.5 });
@@ -1545,13 +1566,13 @@ check("back to the hall", () => {
     const d = worlds(c).at(-1);
     assert.equal(d.kind, "hub");
     assert.equal(d.e, 3);
-    assert.equal(d.grade, null);
+    assert.equal(d.gate, null);
     assert.equal(d.seed, 0);
-    assert.equal(d.from, "E");
+    assert.equal(d.from, "cave");
     assert.equal(d.won, null);
     assert.deepEqual(d.enemies.map((q) => q[1]), ["dummy"]);
   }
-  const f = front(h.G.world.portals.find((q) => q.grade === "E"), 3.5);
+  const f = front(h.G.world.portals.find((q) => q.gate === "cave"), 3.5);
   for (const px of h.S.px.values()) {
     assert.ok(dist(px, arrival(h, px.pid, f)) < 0.01, "pid " + px.pid + " is not in front of E's gate");
     assert.equal(px.hp, px.maxHp);
@@ -1561,7 +1582,7 @@ check("back to the hall", () => {
 check("a second trip is a fresh cave", () => {
   const h = hall();
   const a = fakeClient(h, 1, "fighter");
-  a.ev("travel", "E", 99);
+  a.ev("travel", "cave", 99);
   assert.equal(h.S.epoch, 2);
   const first = worlds(a).at(-1).sum;
   run(h, 0.2, () => a.at(h.G.world.spawn.x, h.G.world.spawn.z));
@@ -1571,7 +1592,7 @@ check("a second trip is a fresh cave", () => {
   a.ev("travel", "hub");
   assert.equal(h.S.epoch, 3);
   assert.equal(h.G.bossDead, false);
-  a.ev("travel", "E", 7);
+  a.ev("travel", "cave", 7);
   assert.equal(h.S.epoch, 4);
   const d = worlds(a).at(-1);
   assert.equal(d.seed, 7);
@@ -1589,7 +1610,7 @@ check("crossing requests swap once", () => {
   const a = fakeClient(h, 1, "fighter"),
     b = fakeClient(h, 2, "fighter", { at: false });
   b.arrive();
-  a.ev("travel", "E", 99);
+  a.ev("travel", "cave", 99);
   b.arrive();
   run(h, 0.2, () => a.at(h.G.world.spawn.x, h.G.world.spawn.z));
   killWarden(a, warden(h));
@@ -1603,7 +1624,7 @@ check("crossing requests swap once", () => {
   assert.equal(h.S.epoch, e0 + 1);
   // the other order: the friend's step into the gate, then Return to base
   b.arrive();
-  a.ev("travel", "E", 7);
+  a.ev("travel", "cave", 7);
   b.arrive();
   assert.equal(h.S.px.get(2).here, true);
   run(h, 0.2, () => a.at(h.G.world.spawn.x, h.G.world.spawn.z));
@@ -1620,7 +1641,7 @@ check("a join mid-swap", () => {
   const h = hall();
   const a = fakeClient(h, 1, "fighter", { at: false });
   a.arrive();
-  a.ev("travel", "E", 99);
+  a.ev("travel", "cave", 99);
   assert.equal(h.S.px.get(1).here, false);
   const b = fakeClient(h, 2, "mage");
   assert.equal(b.join.kind, "cave");
@@ -1644,10 +1665,10 @@ check("the friend's proxy arrives beside the host's", () => {
     assert.ok(h.G.world.fieldAt(p2.x, p2.z) > 0, why + ": pid 2 in the rock");
   };
   beside("the join", h.G.world.spawn);
-  a.ev("travel", "E", 99);
+  a.ev("travel", "cave", 99);
   beside("the cave", h.G.world.spawn);
   a.ev("travel", "hub");
-  beside("back in the hall", front(h.G.world.portals.find((q) => q.grade === "E"), 3.5));
+  beside("back in the hall", front(h.G.world.portals.find((q) => q.gate === "cave"), 3.5));
   assert.equal(b.world.kind, "hub");
 });
 // A class picked as the host travels: dropped while that player is not
@@ -1657,7 +1678,7 @@ check("a cls across a swap: dropped before the at, heard after it", () => {
   const a = fakeClient(h, 1, "fighter"),
     b = fakeClient(h, 2, "mage", { at: false });
   b.arrive();
-  a.ev("travel", "E", 99);
+  a.ev("travel", "cave", 99);
   assert.equal(h.S.px.get(2).here, false);
   b.ev("cls", "tanker");
   assert.equal(h.S.px.get(2).clsId, "mage");
@@ -1698,7 +1719,7 @@ function forTwo(seed = 99) {
   const h = hall();
   const a = fakeClient(h, 1, "fighter"),
     b = fakeClient(h, 2, "mage");
-  a.ev("travel", "E", seed);
+  a.ev("travel", "cave", seed);
   return { h, a, b };
 }
 // The room packs of a spawn list by node: tunnel posts (node -1) and the
@@ -1731,7 +1752,7 @@ check("the count of players fixes the tuning", () => {
   // one in the hall: a cave for one, and a friend who joins it changes nothing
   const h1 = hall(),
     a1 = fakeClient(h1, 1, "fighter");
-  a1.ev("travel", "E", 99);
+  a1.ev("travel", "cave", 99);
   assert.equal(worlds(a1).at(-1).n, 1);
   assert.equal(h1.S.n, 1);
   assert.equal(h1.NET.two, false);
@@ -1744,7 +1765,7 @@ check("the count of players fixes the tuning", () => {
   // two, then the friend leaves: back to the hall and out again is for one
   h.leave(2);
   a.ev("travel", "hub");
-  a.ev("travel", "E", 99);
+  a.ev("travel", "cave", 99);
   assert.equal(worlds(a).at(-1).n, 1);
   assert.equal(h.S.n, 1);
   assert.equal(h.NET.two, false);
@@ -2126,7 +2147,7 @@ check("the hall is never tuned", () => {
   assert.equal(a.join.n, 1);
   assert.equal(b.join.n, 1);
   // out to a cave for two and back
-  a.ev("travel", "E", 99);
+  a.ev("travel", "cave", 99);
   assert.equal(h.S.n, 2);
   a.ev("travel", "hub");
   plain("the hall after a cave for two");
@@ -2151,9 +2172,9 @@ check("a cave built for two is the big cave", () => {
   assert.equal(one.G.enemies.length, 47);
   assert.equal(one.sum(one.G.world), SMALL99);
   assert.equal(lone(one).id, 37);
-  // big is for grade E only: a sewer for two is the sewer, with n 2
+  // big is for a gate with big only: a sewer for two is the sewer, with n 2
   const sw = loadHost();
-  sw.start({ seed: 5, grade: "D", two: true });
+  sw.start({ seed: 5, gate: "sewer", two: true });
   assert.ok(sw.G.world.sewer, "not the sewer");
   assert.equal(sw.G.world.big, false);
   assert.equal(sw.S.n, 2);
@@ -2161,7 +2182,7 @@ check("a cave built for two is the big cave", () => {
 check("a friend who joins a cave for one gets the small cave", () => {
   const h = hall(),
     a = fakeClient(h, 1, "fighter");
-  a.ev("travel", "E", 99);
+  a.ev("travel", "cave", 99);
   assert.equal(worlds(a).at(-1).n, 1);
   const b = fakeClient(h, 2, "mage");
   assert.equal(b.join.n, 1);
@@ -2276,7 +2297,7 @@ check("the enemy count for two", () => {
   const h = loadHost(),
     counts = [];
   for (const seed of [...Array.from({ length: 20 }, (_, i) => i + 1), 99]) {
-    h.start({ seed, grade: "E", two: true });
+    h.start({ seed, gate: "cave", two: true });
     assert.equal(h.G.world.big, true, "seed " + seed);
     const k = h.G.enemies.length;
     assert.ok(k >= 140 && k <= 215, "seed " + seed + ": " + k);
@@ -2291,7 +2312,7 @@ check("the enemy count for two", () => {
 check("the host builds the big cave quickly", () => {
   const h = loadHost();
   const t0 = performance.now();
-  h.start({ seed: 11, grade: "E", two: true });
+  h.start({ seed: 11, gate: "cave", two: true });
   const ms = performance.now() - t0;
   assert.equal(h.G.world.big, true);
   assert.ok(ms < 1000, ms.toFixed(0) + " ms");
@@ -2347,7 +2368,7 @@ function scope() {
   return sc;
 }
 // a Worker host with the page joined (pid 1) and there: started in the hall
-// as the page starts a room, or with start ({ seed, grade }) in that cave
+// as the page starts a room, or with start ({ seed, gate }) in that cave
 function workerHost(start = { hub: true }) {
   const h = loadHost(),
     sc = scope();
@@ -2380,12 +2401,12 @@ check("the Worker driver starts the room in the hall, opens the room as its host
   so.open();
   assert.deepEqual(sc.posted.filter((m) => !(m instanceof ArrayBuffer)), [{ relay: "open" }]);
   // a second start is ignored
-  sc.msg({ start: { seed: 5, grade: "E", relay: "ws://relay.test", code: "ZZZZZZ" } });
+  sc.msg({ start: { seed: 5, gate: "cave", relay: "ws://relay.test", code: "ZZZZZZ" } });
   assert.equal(h.S.kind, "hub");
   assert.equal(h.S.epoch, 1);
   assert.equal(sc.socks.length, 1);
-  // the page's player steps into E: the Worker takes the room to the cave
-  sc.msg(h.wire.eventEncode(["travel", 2, "E", 99]));
+  // the page's player steps into the cave: the Worker takes the room to the cave
+  sc.msg(h.wire.eventEncode(["travel", 2, "cave", 99]));
   const w = evs(h, sc.posted).at(-1);
   assert.equal(w[0], "world");
   assert.equal(w[1].kind, "cave");
@@ -2393,8 +2414,8 @@ check("the Worker driver starts the room in the hall, opens the room as its host
   assert.equal(h.G.enemies.length, 47);
 });
 
-check("a Worker started with a seed and a grade still starts in that cave", () => {
-  const { h, sc } = workerHost({ seed: 99, grade: "E" });
+check("a Worker started with a seed and a gate still starts in that cave", () => {
+  const { h, sc } = workerHost({ seed: 99, gate: "cave" });
   assert.equal(h.S.kind, "cave");
   assert.equal(h.G.seed, 99);
   assert.equal(h.G.enemies.length, 47);
@@ -2488,7 +2509,7 @@ check("a relay socket that closes leaves the run going for the page", () => {
     throw new SyntaxError("bad url");
   };
   h2.worker(sc2);
-  sc2.msg({ start: { seed: 99, grade: "E", relay: "nonsense", code: "ABCDEF" } });
+  sc2.msg({ start: { seed: 99, gate: "cave", relay: "nonsense", code: "ABCDEF" } });
   assert.deepEqual(sc2.posted, [{ relay: "error" }, { relay: "closed" }]);
   assert.ok(sc2.live());
 });
@@ -2506,7 +2527,7 @@ check("stop closes the socket, stops the timer and hears nothing more; the gate 
   assert.equal(sc.posted.length, n);
   // the gate once the boss is dead takes the party to the hall, and the
   // Worker runs on
-  const b = workerHost({ seed: 99, grade: "E" });
+  const b = workerHost({ seed: 99, gate: "cave" });
   b.so.open();
   b.h.G.bossDead = true;
   b.sc.msg(b.h.wire.eventEncode(["gate", 2]));

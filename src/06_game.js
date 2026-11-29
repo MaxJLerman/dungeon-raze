@@ -29,7 +29,7 @@ const G = {
   // co-op dungeon for two, coopTwoDefs), else null
   edef: null,
   gate: null,
-  // the hall gate that is asking whether to enter, { grade, yaw } (gateAsk),
+  // the hall gate that is asking whether to enter, { gate, yaw } (gateAsk),
   // and true from "Stay out" until the player is outside every open gate
   ask: null,
   askOff: false,
@@ -38,10 +38,13 @@ const G = {
   msgs: [],
   noLock: false,
   seed: 1,
-  // "hub" is the hall, "cave" is a dungeon. grade is the portal last entered.
+  // "hub" is the hall, "cave" is a dungeon. gid is the gate last entered (an
+  // id of GATES) and grade its rank; neither is cleared in the hall. grade is
+  // the rank of the gate last entered, and nothing reads it yet.
   zone: "cave",
   grade: null,
-  // a running portal transition { t, grade, swapped }, and the black overlay
+  gid: null,
+  // a running portal transition { t, gate, swapped }, and the black overlay
   // amount it drives, 0 to 1
   trans: null,
   fade: 0,
@@ -281,21 +284,27 @@ function unlockClass(id) {
   saveOpt();
   return true;
 }
-// Grades whose boss a class has beaten, saved under "c": class id to grade
-// ids. A gate opens when any class has cleared the one before it. No
-// prototype, so a saved key such as "__proto__" is only ever a key.
+// Gates whose boss a class has beaten, saved under "c": class id to gate
+// ids. A rank opens when any class has cleared any gate of the rank before it
+// (rankOpen). No prototype, so a saved key such as "__proto__" is only ever a
+// key.
 const CLEARED = Object.create(null);
-// true when this class had not cleared the grade until now
-function clearGrade(grade, cls) {
-  if (!Object.hasOwn(CLASSES, cls) || !GRADE_IDS.includes(grade)) return false;
+// true when this class had not cleared the gate until now
+function clearGate(gid, cls) {
+  if (!Object.hasOwn(CLASSES, cls) || !gateDef(gid)) return false;
   const list = CLEARED[cls] || (CLEARED[cls] = []);
-  if (list.includes(grade)) return false;
-  list.push(grade);
+  if (list.includes(gid)) return false;
+  list.push(gid);
   saveOpt();
   return true;
 }
-function gradeCleared(grade) {
-  for (const id in CLEARED) if (CLEARED[id].includes(grade)) return true;
+function gateCleared(gid) {
+  for (const id in CLEARED) if (CLEARED[id].includes(gid)) return true;
+  return false;
+}
+// any gate of the rank, by any class
+function rankCleared(rank) {
+  for (const id in CLEARED) if (CLEARED[id].some((g) => gateDef(g)?.rank === rank)) return true;
   return false;
 }
 function resetCleared() {
@@ -415,15 +424,19 @@ function loadOpt() {
     }
     if (Array.isArray(d.u))
       for (const id of d.u) if (Object.hasOwn(CLASSES, id)) UNLOCKED.add(id);
-    // only known classes and grades; anything else in "c" is dropped
+    // only known classes and gates; anything else in "c" is dropped. A save
+    // from before gates had ids holds grade letters: E was the cave and D the
+    // sewer
     if (d.c && typeof d.c === "object" && !Array.isArray(d.c))
       for (const id in d.c)
         if (Object.hasOwn(CLASSES, id) && Array.isArray(d.c[id]))
-          for (const g of d.c[id])
-            if (typeof g === "string" && GRADE_IDS.includes(g)) {
+          for (const v of d.c[id]) {
+            const g = v === "E" ? "cave" : v === "D" ? "sewer" : v;
+            if (gateDef(g)) {
               const list = CLEARED[id] || (CLEARED[id] = []);
               if (!list.includes(g)) list.push(g);
             }
+          }
     if (d.o) {
       // a hidden class that is not unlocked falls back to the first open one
       if (Object.hasOwn(CLASSES, d.o.cls)) OPT.cls = classOpen(d.o.cls) ? d.o.cls : pickable()[0];
@@ -2349,10 +2362,10 @@ const ENV_CAVE = {
   ENV_HUB = { amb: [0.15, 0.17, 0.22], fog: [0.03, 0.035, 0.05], fogD: 0.014 },
   // the sewer: damp and green-dark, with thicker fog than the cave
   ENV_SEWER = { amb: [0.07, 0.11, 0.08], fog: [0.015, 0.03, 0.02], fogD: 0.032 };
-// How each grade builds its world and what its air is like. A grade not listed
-// gets the cave.
-const WORLD_GEN = { E: genWorld, D: genSewer },
-  ENV_GRADE = { D: ENV_SEWER };
+// How each gate builds its world and what its air is like, by gate id. A gate
+// not listed (one not built yet) gets the cave.
+const GATE_GEN = { cave: genWorld, sewer: genSewer },
+  GATE_ENV = { sewer: ENV_SEWER };
 // Copies, so nothing that later adjusts R.env can change the presets.
 function setEnv(e) {
   R.env.amb = e.amb.slice();
@@ -2430,31 +2443,38 @@ function snapCam() {
   cam.px = G.player.x;
   cam.pz = G.player.z;
 }
-// Starts a cave from a seed. Tests call this directly. big builds the big
-// cave, and only for grade E: any other grade's generator never sees it.
-function newRun(seed, grade = "E", big = false) {
+// Starts a dungeon of the gate gid from a seed. Tests call this directly. big
+// builds the big cave, and only for a gate with big: any other gate's
+// generator never sees it. An id that is not a gate throws.
+function newRun(seed, gid = "cave", big = false) {
+  const def = gateDef(gid);
+  if (!def) throw new Error("unknown gate " + gid);
   G.zone = "cave";
-  G.grade = grade;
-  setEnv(ENV_GRADE[grade] || ENV_CAVE);
+  G.grade = def.rank;
+  G.gid = gid;
+  setEnv(GATE_ENV[gid] || ENV_CAVE);
   G.seed = seed;
-  const gen = WORLD_GEN[grade] || genWorld;
-  G.world = grade === "E" ? gen(seed, big) : gen(seed);
+  const gen = GATE_GEN[gid] || genWorld;
+  G.world = def.big ? gen(seed, big) : gen(seed);
   SFX.setEcho(!!G.world.sewer);
   R.setWorld(G.world.pos, G.world.col, G.world.mat, G.world.pieces);
   resetRun();
-  // for the run's record: its gate, and whether it is played in co-op
-  G.run.gate = grade;
+  // for the run's record: its gate and rank, and whether it is played in
+  // co-op
+  G.run.gate = gid;
+  G.run.rank = def.rank;
   G.run.coop = !!NET;
   G.player = makePlayer(OPT.cls);
   G.checkpoint = G.world.shrines[0];
   spawnEnemies();
   snapCam();
 }
-// Puts the player in the hall. With fromGrade they step out of that grade's
-// portal, facing into the hall; otherwise they stand at the start point.
+// Puts the player in the hall. With fromGate they step out of the portal that
+// leads to that gate, facing into the hall; otherwise they stand at the start
+// point.
 // coop builds the co-op hall (genHub) for a co-op world swap, which stays in
 // co-op.
-function enterHub(fromGrade = null, coop = false) {
+function enterHub(fromGate = null, coop = false) {
   // leaving a co-op run for the base ends co-op before the world goes
   if (!coop && NET && NET.client) coopEnd("left");
   G.zone = "hub";
@@ -2488,44 +2508,47 @@ function enterHub(fromGrade = null, coop = false) {
       );
   }
   const p = (G.player = makePlayer(OPT.cls));
-  const q = fromGrade && G.world.portals.find((o) => o.grade === fromGrade);
-  if (q) {
+  // the arch's own front only when its rank's mouth is open in this hall: a
+  // gate not built yet (the dev menu can enter one) has its arch behind a
+  // sealed mouth, and its front would trap the player in a sealed room
+  const q = fromGate && G.world.portals.find((o) => o.gate === fromGate);
+  if (q && G.world.mouths.some((m) => m.rank === q.rank && m.open)) {
     const f = portalFront(q, 3.5);
     p.x = f.x;
     p.z = f.z;
-    // look toward the middle of the hall, not straight ahead: the end frames
-    // line up with the pillar rows
-    p.yaw = Math.atan2(-f.x, -f.z);
+    // looking away from the arch, into its room
+    p.yaw = q.yaw;
   }
   G.checkpoint = null;
   spawnEnemies();
   snapCam();
 }
-// Enters a freshly generated cave through the portal of the given grade. big
-// is passed on to newRun.
+// Enters a freshly generated dungeon of the gate gid, with its name and rank
+// as the banner. big is passed on to newRun.
 function enterCave(
-  gradeId,
+  gid,
   seed = (Math.random() * 1e9) | 0 || 7,
   big = false,
 ) {
-  newRun(seed, gradeId, big);
-  say(GRADES[gradeId].name.toUpperCase(), "big", 3);
+  newRun(seed, gid, big);
+  const def = gateDef(G.gid);
+  say(def.name.toUpperCase() + " · " + def.rank + "-RANK", "big", 3);
 }
-// Begins the fade into a cave. A cut swaps at once, for reduced motion. A
-// transition is { t, swapped, grade } or, for one that makes its own world
-// (a co-op swap), { t, swapped, swap }: at full black swap() runs in place
-// of enterCave, and returning false says it left the world for good (the
-// fade then stops there).
-function startTrans(gradeId, cut = RM) {
+// Begins the fade into the gate gid's dungeon. A cut swaps at once, for
+// reduced motion. A transition is { t, swapped, gate } or, for one that
+// makes its own world (a co-op swap), { t, swapped, swap }: at full black
+// swap() runs in place of enterCave, and returning false says it left the
+// world for good (the fade then stops there).
+function startTrans(gid, cut = RM) {
   SFX.blink();
-  if (cut) enterCave(gradeId);
-  else G.trans = { t: 0, grade: gradeId, swapped: false };
+  if (cut) enterCave(gid);
+  else G.trans = { t: 0, gate: gid, swapped: false };
 }
 // An open hall gate the player has stepped into asks before the trip: the
 // state is "enter" and the frame loop shows its screen (09_main.js). q is
 // the portal.
 function gateAsk(q) {
-  G.ask = { grade: q.grade, yaw: q.yaw };
+  G.ask = { gate: q.gate, yaw: q.yaw };
   G.state = "enter";
 }
 // The answer to a gate's question; nothing with none asked. Yes is the trip
@@ -2541,8 +2564,8 @@ function gateAnswer(yes) {
   G.ask = null;
   if (G.state === "enter") G.state = "play";
   if (yes) {
-    if (NET) NET.onPortal(a.grade);
-    else startTrans(a.grade);
+    if (NET) NET.onPortal(a.gate);
+    else startTrans(a.gate);
   } else {
     G.askOff = true;
     startDodge(Math.sin(a.yaw), Math.cos(a.yaw), 1, true);
@@ -2554,7 +2577,7 @@ function transUpdate(dt) {
   tr.t += dt;
   if (!tr.swapped && tr.t >= TRANS_HALF) {
     tr.swapped = true;
-    const went = tr.swap ? tr.swap() : enterCave(tr.grade);
+    const went = tr.swap ? tr.swap() : enterCave(tr.gate);
     if (went === false) {
       G.trans = null;
       G.fade = 0;
@@ -2948,26 +2971,28 @@ function kill(e, quiet = false) {
   if (b && b.death) b.death(e);
   if (NET) NET.onKill(e);
 }
-// A boss has died: the grade is cleared and the gate out opens. quiet as
-// for kill.
+// A boss has died: the gate is cleared and the gate out opens. quiet as for
+// kill.
 function bossFell(e, quiet = false) {
-  const grade = G.grade || "E";
-  const next = GRADE_IDS[GRADE_IDS.indexOf(grade) + 1];
-  const before = next ? portalOpen(next) : true;
+  const gid = G.gid || "cave",
+    rank = gateDef(gid).rank;
+  const next = GRADE_IDS[GRADE_IDS.indexOf(rank) + 1];
+  const before = next ? rankOpen(next) : true;
   // a kill in a run the dev menu started, or under its god mode, is not
   // saved; nor on a co-op host, which has no save and no player of its own.
   // A co-op client saves it under the class that played (a hidden class
   // plays as a base class there).
   if (!(DEV && DEV.noSave()) && !(NET && NET.host))
-    clearGrade(grade, NET && NET.client ? G.player.clsId : OPT.cls);
+    clearGate(gid, NET && NET.client ? G.player.clsId : OPT.cls);
   G.bossDead = true;
   openGate();
   if (quiet) return;
   G.slowT = 1.2;
   say(e.def.fell, "big", 4);
   say("A gate opens. Step through to leave.", "", 6);
-  // in co-op the hall keeps D sealed, so the line would not be true there
-  if (!NET && next && !before && portalOpen(next))
+  // in co-op the hall keeps every rank above E sealed, so the line would not
+  // be true there
+  if (!NET && next && !before && rankOpen(next))
     say("A new gate has opened in the base.", "good", 6);
   SFX.win();
 }
@@ -6705,7 +6730,7 @@ function update(dt) {
       }
     }
     if (!at) G.askOff = false;
-    else if (NET && !NET.asks()) NET.onPortal(at.grade);
+    else if (NET && !NET.asks()) NET.onPortal(at.gate);
     // only on the play screen: in a co-op run update runs under a pause
     // or a menu too, and the question waits for play to come back
     else if (!G.askOff && G.state === "play") gateAsk(at);

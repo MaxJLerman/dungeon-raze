@@ -93,7 +93,7 @@ const HELP = `
       },
       // joins as the friend through a stubbed socket to a host made on this
       // page that only this socket hears, started with start (the hall, as a
-      // room is; { seed, grade } for a cave). before(h) runs on the host
+      // room is; { seed, gate } for a cave). before(h) runs on the host
       // before the friend's hello reaches it. Returns { s, h }.
       async friendIn(before, start = { hub: true }) {
         h.stubSockets();
@@ -218,7 +218,7 @@ export default [
   c.held = s.sent.length === 0;
   s.open();
   const hello = s.sent.length ? c9.sentEv(s.sent[0]) : null;
-  c.hello = !!hello && hello[0] === "hello" && hello[2] === 6 && DF.CLASSES[hello[3]] && !DF.CLASSES[hello[3]].hidden &&
+  c.hello = !!hello && hello[0] === "hello" && hello[2] === 7 && DF.CLASSES[hello[3]] && !DF.CLASSES[hello[3]].hidden &&
     /^[0-9a-f]{8}$/.test(hello[4]) && hello[4] === DF.coopBuild;
   // Back leaves the room and closes the socket
   c9.back();
@@ -257,7 +257,7 @@ export default [
   s.open(); s.hear([0, 1]);
   c.joinedIgnored = DF.CC.link !== null && c9.msg() === "";
   // a cave that is not the host's: the join's sum does not match
-  s.hear(c9.ev(["join", { v: 6, e: 1, kind: "cave", n: 1, pid: 2, seed: 99, grade: "E", sum: "00000000", enemies: [], dead: [], bossDead: false, peers: [], t: 0 }]));
+  s.hear(c9.ev(["join", { v: 7, e: 1, kind: "cave", n: 1, pid: 2, seed: 99, gate: "cave", sum: "00000000", enemies: [], dead: [], bossDead: false, peers: [], t: 0 }]));
   c.cave = c9.msg() === MSG.cave && DF.G.zone === "hub" && DF.net() === null && s.readyState === 3;
   c.r = Object.fromEntries(Object.entries(r).map(([k, o]) => [k, o.msg]));
   return { pass: Object.values(c).every((v) => v === true || typeof v === "object"), c };`),
@@ -509,7 +509,7 @@ export default [
   c.play = DF.G.state === "play" && DF.G.zone === "hub" && !!DF.net() && DF.net().live;
   // the co-op hall: E open, every other gate sealed
   const ports = DF.G.world.portals;
-  c.gates = ports.find((q) => q.grade === "E").open === true && ports.filter((q) => q.grade !== "E").every((q) => q.open === false);
+  c.gates = ports.find((q) => q.gate === "cave").open === true && ports.filter((q) => q.gate !== "cave").every((q) => q.open === false);
   DF.toTitle();
   for (let i = 0; i < 40 && !(w && w.dead); i++) await c9.wait(50);
   c.ended = DF.net() === null && !!w && w.dead === true;
@@ -541,7 +541,7 @@ export default [
     if (!c.again) return { pass: false, c };
     // a join in time is not undone when the time runs out
     const s2 = c9.socks[1], h = DF.coopMakeHost();
-    h.start({ seed: 99, grade: "E" });
+    h.start({ seed: 99, gate: "cave" });
     h.send = (pid, buf) => s2.hear(new Uint8Array(buf));
     s2.open();
     for (const b of s2.sent) h.recv(2, b.slice().buffer);
@@ -666,7 +666,7 @@ export default [
   c.hall = c9.shown(enter) && !enter.disabled && txt() === "Enter the hall";
   // the host walks into E before the friend enters: the friend is taken along
   const n0 = s.sent.length;
-  h.recv(1, h.wire.eventEncode(["travel", 2, "E", 99]));
+  h.recv(1, h.wire.eventEncode(["travel", 2, "cave", 99]));
   for (const b of s.sent.slice(n0)) h.recv(2, b.slice().buffer);
   await c9.frames();
   c.cave = DF.G.zone === "cave" && DF.CC.kind === "cave" && DF.G.seed === 99 && h.S.kind === "cave" && h.S.px.get(2).here === true;
@@ -835,7 +835,7 @@ export default [
 
   step("a world that comes before the friend enters is built at once, and the room screen stays", `
   const c = {};
-  const { s, h } = await c9.friendIn(null, { seed: 99, grade: "E" });
+  const { s, h } = await c9.friendIn(null, { seed: 99, gate: "cave" });
   c.joined = !!DF.net() && DF.G.zone === "cave";
   c9.hostStarts(h);
   const n0 = s.sent.length;
@@ -864,11 +864,11 @@ export default [
       send(pid, buf);
     };
   };
-  for (const [k, f, why] of [["bad", (d) => (d.grade = "D"), "bad"], ["cave", (d) => (d.sum = "00000000"), "cave"]]) {
+  for (const [k, f, why] of [["bad", (d) => (d.gate = "sewer"), "bad"], ["cave", (d) => (d.sum = "00000000"), "cave"]]) {
     const { s, h } = await c9.friendIn();
     c9.hostStarts(h);
     tamper(h, f);
-    h.recv(1, h.wire.eventEncode(["travel", 2, "E", 99]));
+    h.recv(1, h.wire.eventEncode(["travel", 2, "cave", 99]));
     await c9.frames();
     r[k] = { state: DF.G.state, msg: c9.msg(), why: DF.CC.why, zone: DF.G.zone, net: DF.net() === null, link: DF.CC.link === null, sock: s.readyState };
     c[k] = DF.G.state === "coop" && c9.msg() === MSG[why] && DF.CC.why === why && DF.G.zone === "hub" &&

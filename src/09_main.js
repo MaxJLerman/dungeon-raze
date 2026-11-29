@@ -41,10 +41,12 @@ let abandonFor = null,
 function show(state) {
   // a plaque closes at once when play stops
   if (state !== "play") closePlaque(true);
-  // the gate's question, named by its letter; any other screen ends one
-  // that was open, and the gate asks again if the player is still in it
+  // the gate's question, named by its gate's name and rank; any other
+  // screen ends one that was open, and the gate asks again if the player is
+  // still in it
   if (state === "enter") {
-    $("enterQ").textContent = "Enter gate " + (G.ask ? G.ask.grade : "") + "?";
+    const def = G.ask && gateDef(G.ask.gate);
+    $("enterQ").textContent = def ? "Enter " + def.name + " (" + def.rank + "-rank)?" : "";
     enterAt = performance.now();
   } else G.ask = null;
   if (state === "abandon") abandonAt = performance.now();
@@ -151,7 +153,7 @@ function enterAnswer(yes, lock) {
 // the world arrives as a world event does.
 function toBase() {
   if (NET && NET.client) coopBase();
-  else enterHub(G.grade);
+  else enterHub(G.gid);
   play();
 }
 // Out to the main menu from the pause, death or win screen: a fresh hall
@@ -982,13 +984,24 @@ window.DF = {
   hexGap,
   fieldFns,
   WATER,
-  LIVE_GRADES,
+  GATES,
+  gateDef,
+  rankGates,
+  rankOpen,
+  archOpen,
   CLEARED,
-  clearGrade,
-  gradeCleared,
-  portalOpen,
+  clearGate,
+  gateCleared,
+  rankCleared,
   resetCleared,
-  hubPortals,
+  hubRooms,
+  hubMouths,
+  hubArches,
+  hubFloors,
+  archLightR,
+  ARCH_LIGHT,
+  HUB_OPT,
+  hubDressing,
   kill,
   wadeOf,
   wadeMul,
@@ -1006,6 +1019,7 @@ window.DF = {
   lecternAt,
   ledgerOpen,
   GRADES,
+  GRADE_IDS,
   respawn,
   show,
   play,
@@ -1049,6 +1063,8 @@ window.DF = {
   runsAdd,
   runsDrop,
   runRecord,
+  runMigrate,
+  gateName,
   runEnd,
   runBestKey,
   runsBest,

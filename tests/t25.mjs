@@ -11,7 +11,7 @@ const step = (name, body) => ({
   try { ${body} } finally { drop(); } })()`,
 });
 // a D run (seed 5) with the player and the cavern's centre to hand
-const dRun = `DF.setClass("fighter"); DF.newRun(5, "D"); DF.show("play"); G.state = "play";
+const dRun = `DF.setClass("fighter"); DF.newRun(5, "sewer"); DF.show("play"); G.state = "play";
   const p = G.player, w = G.world, B = w.boss; G.enemies = []; G.projs = [];`;
 // the crocodile on the cavern's dry ring, 16 m from the centre, three-quarters on to a camera
 // 6.5 m off whose player is hidden; the camera distance is put back by a later step
@@ -419,7 +419,7 @@ const markSteps = [
     until(() => e.mode === "under", 40); until(() => e.mode === "land", 25);
     G.msgs = []; const hp = e.hp; DF.hitEnemy(e, 500, 0, { heavy: true }); await draw();
     const text = document.getElementById("msgs").textContent;
-    const end = { hp, dead: !!e.dead, bossDead: G.bossDead, cleared: DF.gradeCleared("D"), fell: text.includes("OLD SLUICEJAW FALLS"), gate: text.includes("new gate") };
+    const end = { hp, dead: !!e.dead, bossDead: G.bossDead, cleared: DF.gateCleared("sewer"), fell: text.includes("OLD SLUICEJAW FALLS"), gate: text.includes("new gate") };
     const want = [600, 400, 200];
     const ok = got.length === 3 && got.every((q, k) => q.up && q.hp === want[k] && q.marks === k + 1 && q.mode === "leap");
     return { pass: ok && end.hp === 200 && end.dead && end.bossDead && end.cleared && end.fell && !end.gate, got, end };
@@ -433,18 +433,18 @@ const markSteps = [
     done, hpIn, hp, early, n: n / 60, marks: e.marks, mode: e.mode };`),
 ];
 // ---- the whole of D ----
-// from the hall with E cleared, through the D portal into the sewer and onto the cavern's ring, where the
-// crocodile is hit to each mark as soon as it is up on land and then killed
+// from the hall, through the sewer's own arch in E's room into the sewer and onto the cavern's
+// ring, where the crocodile is hit to each mark as soon as it is up on land and then killed
 const runSteps = [
-  step("a full D run ends at the crocodile", `
-  DF.setClass("fighter"); DF.resetCleared(); DF.clearGrade("E", "fighter"); DF.enterHub(); DF.show("play"); G.state = "play";
-  let p = G.player; const q = G.world.portals.find((r) => r.grade === "D"), keep = () => { p.hp = p.maxHp; p.stam = p.maxStam; };
+  step("a full sewer run ends at the crocodile", `
+  DF.setClass("fighter"); DF.resetCleared(); DF.enterHub(); DF.show("play"); G.state = "play";
+  let p = G.player; const q = G.world.portals.find((r) => r.gate === "sewer"), keep = () => { p.hp = p.maxHp; p.stam = p.maxStam; };
   const until = (f, sec) => DF.sim(sec, () => { if (f()) return false; keep(); });
   try {
-    p.x = q.x; p.z = q.z - 3; p.yaw = cam.yaw = 0; DF.keys[DF.BIND.fwd] = true;
+    const f = DF.portalFront(q, 3); p.x = f.x; p.z = f.z; p.yaw = cam.yaw = q.yaw + Math.PI; DF.keys[DF.BIND.fwd] = true;
     DF.sim(4, () => (G.ask && DF.gateAnswer(true), G.zone === "hub" || !!G.trans)); DF.keys[DF.BIND.fwd] = false;
     p = G.player; const w = G.world, B = w.boss, e = G.enemies.find((o) => o.type === "croc");
-    const into = { open: q.open, grade: G.grade === "D", sewer: !!w.sewer, croc: !!e, done: !G.trans };
+    const into = { open: q.open, gate: G.gid === "sewer" && G.grade === "E", sewer: !!w.sewer, croc: !!e, done: !G.trans };
     let ring = null; for (let k = 0; k < 64 && !ring; k++) { const a = (k / 64) * Math.PI * 2, x = B.x + Math.sin(a) * 14, z = B.z + Math.cos(a) * 14;
       if (w.waterAt(x, z) === 0 && w.fieldAt(x, z) >= 2) ring = { x, z }; }
     if (!e || !ring) return { pass: false, seed: G.seed, into, ring };
@@ -455,7 +455,7 @@ const runSteps = [
       G.msgs = []; DF.hitEnemy(e, 500, 0, { heavy: true }); hps.push(e.hp); if (k < 3) DF.sim(1 / 60, keep);
     }
     await draw(); const text = document.getElementById("msgs").textContent;
-    const end = { dead: !!e.dead, bossDead: G.bossDead, cleared: DF.gradeCleared("D"), gate: !!G.gate, fell: text.includes("OLD SLUICEJAW FALLS"), newGate: text.includes("new gate") };
+    const end = { dead: !!e.dead, bossDead: G.bossDead, cleared: DF.gateCleared("sewer"), gate: !!G.gate, fell: text.includes("OLD SLUICEJAW FALLS"), newGate: text.includes("new gate") };
     return { pass: Object.values(into).every(Boolean) && hps.slice(0, 3).join() === "600,400,200" && hps[3] <= 0 && end.dead && end.bossDead && end.cleared && end.gate && end.fell && !end.newGate, seed: G.seed, into, hps, end };
   } finally { DF.keys[DF.BIND.fwd] = false; DF.resetCleared(); }`),
 ];

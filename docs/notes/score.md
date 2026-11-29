@@ -24,11 +24,13 @@ ledger**); the phone layout of the HUD is in `touch.md`.
 - **What a run counts**, for its record (stage 2 of the design). All are
   per run: `runFresh` starts them, so `resetRun` clears them, and a death
   keeps them.
-  - `gate`: the grade, and `coop`: `!!NET`. `runFresh` has `null` and
-    `false`; `newRun` sets both just after `resetRun`, so the hall's run
-    has `null` and a cave's its grade, the sewer's `"D"`. A new world's
-    `G.run` is therefore a `runFresh()` but for these two (t33). On the
-    host `newRun` sets them too, which is harmless.
+  - `gate`: the gate's id, `rank`: its rank, and `coop`: `!!NET`.
+    `runFresh` has `null`, `null` and `false`; `newRun` sets all three just
+    after `resetRun`, so the hall's run has `null` and a dungeon's its gate
+    id (`"cave"`, the sewer's `"sewer"`) and `"E"`. A new world's `G.run`
+    is therefore a `runFresh()` but for these three (t33). On the host
+    `newRun` sets them too, which is harmless. A record (`runRecord`)
+    carries `gate`, `rank` and `twist` (**The record**).
   - `kills`: `{ type: n }`, counted in `scoreKill` before any of its
     returns but the host's and the dummy's, so every kill but the
     dummy's, paying or not, a `foe` or `dot` kill included. Each enemy is
@@ -320,10 +322,11 @@ host (`NET && NET.host`): `runEnd`, `runsAdd` and `runsDrop` return,
   reads nothing of it, and `DEV.noSave()` still knows a dev run then by
   its `G.run` (`dev-menu.md`).
 - **The record** (`runRecord()`, the run in `G.run` as it stands): `{ v: 1,
-  mode: "gate", at, gate, cls, coop, mate, secs, score, tier, long, broke,
+  mode: "gate", at, gate, rank, twist, cls, coop, mate, secs, score, tier, long, broke,
   kills, landed, dealt, taken, parry, dodge, deaths, boss }`. `at` is
   `Date.now()`; `cls` `G.player.clsId`, the class the run ended with;
-  `gate` `G.run`'s; `coop` `G.run.coop && !!G.run.mate`, true only when
+  `gate` and `rank` `G.run`'s (the gate's id, `"cave"` or `"sewer"`, and its
+  rank, `"E"`); `twist` `null` until a gate has one; `coop` `G.run.coop && !!G.run.mate`, true only when
   the run had another player in it (a host alone in its room is solo: the
   small cave, no Ally line, the solo best); `mate` `{ cls, score }` of
   `G.run.mate`, or `null`; `secs` `G.runT` floored, as the win screen and
@@ -332,7 +335,20 @@ host (`NET && NET.host`): `runEnd`, `runsAdd` and `runsDrop` return,
   run's, `G.run.deaths`) as they are; `kills` a copy; `dealt` and `taken`
   rounded; `boss` a copy of `G.run.boss` with `secs` rounded (its `taken`
   is not), or `null` if the fight never started. `v` and `mode` let endless
-  mode and later changes add to the store without breaking it.
+  mode and later changes add to the store without breaking it; `v` stays 1,
+  since `rank` and `twist` are read through `runMigrate`. `gateName(id)` is
+  the gate's name from `gateDef`, or the id itself where the game does not
+  know it (host-safe, in this file).
+- **Old records carry over.** The first builds wrote `gate` as the grade,
+  `"E"` for the cave and `"D"` for the sewer, and no `rank` or `twist`.
+  `runMigrate(r)` makes them `"cave"` and `"sewer"`, gives a record of a
+  gate the game knows and with no `rank` the gate's, and one with no
+  `twist` `null`; a gate the game does not know keeps its id and gets no
+  rank. It runs on every record `runsDisk` returns, **not** in `runsAll`:
+  `runsAdd` merges the cache and the key by the records' JSON text, so a
+  record migrated on one side only would be seen as new on the other and
+  every add would duplicate the old records. The key is not rewritten on
+  load; the next add writes the migrated records. t34 holds both.
 - **The store.** One key, `RUNS_KEY` = `dungeon-raze.runs.v1`, holding
   `{ v: 1, runs: [...] }`; the settings' `dungeon-raze.v2` is never
   touched. `runsAll()` reads it on first use into a cache (`runsMem`) and
@@ -462,11 +478,11 @@ Interact at it calls `ledgerOpen()` (`zones.md`, **The lectern**).
   `ledgerRender` puts the keyboard and pad focus back on the same control
   after it redraws (a row by its `data-i`, a chip by its `data-f`), or on
   `Runs` or the selected row where that control is gone.
-- **The list** (`#lgChips`, `#lgList`): `ALL GATES` and a `GATE X` chip per
-  gate with a record (`data-f`), in `GRADE_IDS` order and any unknown gate
-  after; then one `<button class="lg-row" data-i>` per record, newest
-  first, `data-i` its index in `runsAll()`. A row holds the gate's letter
-  (`.lg-g`), the class's name (`.lg-c`) with the tag `co-op`, the date
+- **The list** (`#lgChips`, `#lgList`): `ALL GATES` and a chip per gate
+  with a record (`data-f` the gate's id, the text `gateName`: `The Cave`),
+  in `GATES`' order and any unknown gate after, by id; then one `<button class="lg-row" data-i>` per record, newest
+  first, `data-i` its index in `runsAll()`. A row holds the record's rank letter
+  (`.lg-g`, 34 px, so the letter and no name; `?` where it has none), the class's name (`.lg-c`) with the tag `co-op`, the date
   (`.lg-d`, `28 Nov, 14:32`) with the tags `Best` and `Pinned` (`.lg-tag`,
   the last two in `--ember`) and the score (`.s`). `.sel` marks the run on
   show and carries `data-padfirst`; `.pin` gives the pinned row a 3 px
@@ -476,7 +492,8 @@ Interact at it calls `ledgerOpen()` (`zones.md`, **The lectern**).
   screen is then a column, the line with Back beneath it in the middle of
   the screen, on every size (`#scr-ledger.none.show` outranks the narrow
   screen's grid). It is a new player's first sight at the lectern.
-- **The run** (`#lgRun`): `#lgGate` (`GATE E`), `#lgCls` (the class),
+- **The run** (`#lgRun`): `#lgGate` (`The Cave · E-rank`: `gateName` and the rank, the name alone
+  where the record has no rank; the compare line says `Gate The Cave`), `#lgCls` (the class),
   `#lgMeta` (`28 Nov 2026 · Time 10:42 · solo`: the date with its year, the
   run's length written as the win screen writes it, `Time m:ss`, so it is
   not read as a time of day, `solo` or `co-op`), `#lgScore`, and under it `#lgMate`
@@ -602,7 +619,10 @@ Interact at it calls `ledgerOpen()` (`zones.md`, **The lectern**).
   in any order); a store that is not JSON, of another shape or version, or
   holding bad entries; a later version's store byte for byte the same
   after adds and a cleared run, its records kept for the session, and one
-  with no usable `v` written over; two pages on one key through real
+  with no usable `v` written over; old `"E"` and `"D"` records read as the
+  cave's and the sewer's with their rank and no twist (a gate the game
+  does not know left as it is), and adding to such a store making no
+  duplicates and the same bests; two pages on one key through real
   `localStorage` (the other page's record kept by the next add, not read
   on every call, nothing doubled); a write that throws keeping the record
   for the session; two runs in one millisecond; and the settings byte for
@@ -633,11 +653,11 @@ Interact at it calls `ledgerOpen()` (`zones.md`, **The lectern**).
   from `test.mjs`, and `__mouseDown` and `__mouseUp`, which t35 holds the
   left button with); the HUD
   hidden and the game standing still; a controller walking 60 rows; a world
-  swap closing it, and `G.state = "ledger"` opening it. Before them, gate D
+  swap closing it, and `G.state = "ledger"` opening it. Before them, the sewer
   end to end: a sewer run, 2 s in the crocodile's cavern, the kill, out by
-  the gate, one record of gate D with the crocodile as its boss and its
-  kill counted, and the ledger showing `Boss · Old Sluicejaw` and a `GATE
-  D` chip. Four steps run only on a narrow screen: the list alone, a real
+  the gate, one record of the gate `"sewer"` with the crocodile as its boss and its
+  kill counted, and the ledger showing `Boss · Old Sluicejaw` and a `The
+  Sewer` chip. Four steps run only on a narrow screen: the list alone, a real
   tap on a row showing the run with `Runs`, and `Runs` going back, each
   with nothing outside the screen and every button at least 44 px tall,
   and `Runs` back to the 35th of 40 rows with it in the list's view, as on
@@ -713,8 +733,8 @@ Interact at it calls `ledgerOpen()` (`zones.md`, **The lectern**).
 - In co-op puppets carry no `born`, `fromFall`, `safe` or `aloft`, so on a
   page the rules that read them cannot apply fully (no pay for brood rats
   and fall bloaters; the meter not draining while nothing can be hit).
-  Cave E, the only co-op cave, has no `born` or `fromFall` enemies. When
-  gate D opens for two, the wire must carry those flags (`coop.md`).
+  The cave, the only co-op gate, has no `born` or `fromFall` enemies. When
+  the sewer or another gate with them opens for two, the wire must carry those flags (`coop.md`).
 - At 0.1 s into a tier up the enlarged multiplier reaches the hit count
   beside it for a moment.
 - Every number in `SCORE` is a guess, and so are the tier lengths.

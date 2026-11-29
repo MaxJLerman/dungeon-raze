@@ -2,7 +2,7 @@
 // Run with: SCRIPT=$PWD/tests/t22.mjs node test.mjs smoke
 const step = (name, body) => ({ name, eval: `(() => { const { G, cam } = DF; G.manual = true; ${body} })()` });
 // a sewer run from a seed
-const sewer = (name, body, seed = 5) => step(name, `DF.newRun(${seed}, "D"); DF.show("play"); G.state = "play";
+const sewer = (name, body, seed = 5) => step(name, `DF.newRun(${seed}, "sewer"); DF.show("play"); G.state = "play";
   const w = G.world, p = G.player, D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   const look = (x, z, yaw, pitch) => { p.x = x; p.z = z; p.yaw = yaw; cam.yaw = yaw; cam.pitch = pitch; cam.px = x; cam.pz = z; cam.cd = 5.6; for (const e of G.enemies) e.x += 500; return { pass: true }; };
   const routeLen = (ax, az, bx, bz) => { const r = w.route(ax, az, bx, bz, 0.6); if (!r) return Infinity; let l = 0, a = { x: ax, z: az }; for (const q of r) { l += D(a, q); a = q; } return l; };
@@ -44,32 +44,53 @@ export default [
     DF.taps[DF.BIND.light] = true; DF.sim(0.05);
     DF.keys[DF.BIND.fwd] = false; DF.keys[DF.BIND.sprint] = false;
     return { pass: p.state === "attack" && p.move === p.cls.dash && sp < run * 0.8 && ds > run * 0.8, move: p.move, state: p.state, sp, ds, run };`),
-  step("D is sealed until E is cleared and D is live", `const had = DF.LIVE_GRADES.has("D"); DF.resetCleared(); DF.LIVE_GRADES.delete("D");
-  const c = { live: had, e: DF.portalOpen("E"), d0: !DF.portalOpen("D") };
-  DF.clearGrade("E", "fighter"); c.notLive = !DF.portalOpen("D");
-  DF.LIVE_GRADES.add("D"); c.open = DF.portalOpen("D") && DF.hubPortals().find((q) => q.grade === "D").open;
-  DF.resetCleared(); c.reset = !DF.portalOpen("D"); if (!had) DF.LIVE_GRADES.delete("D");
-  return { pass: Object.values(c).every(Boolean), c };`),
-  step("killing E's boss records E and says so once", `DF.resetCleared(); DF.newRun(99); DF.show("play"); G.state = "play";
+  step("gates are a table of 24, four a rank", `const T = DF.GATES;
+  return { pass: T.length === 24 && DF.GRADE_IDS.every(r => DF.rankGates(r).length === 4)
+    && T.filter(g => g.live).map(g => g.id).join() === "cave,sewer"
+    && T.filter(g => g.two).map(g => g.id).join() === "cave"
+    && DF.gateDef("sewer").rank === "E" && DF.gateDef("__proto__") === null };`),
+  step("D stays sealed with E cleared while D has no live gate", `DF.resetCleared();
+  const before = DF.rankOpen("D"); DF.clearGate("cave", "fighter");
+  const after = DF.rankOpen("D"); DF.resetCleared();
+  return { pass: DF.rankOpen("E") && !before && !after };`),
+  step("any one gate of the rank below opens the next", `DF.resetCleared();
+  const d = DF.gateDef("grove"); d.live = true; let shut, open;
+  try {
+    shut = DF.rankOpen("D"); DF.clearGate("sewer", "fighter");
+    open = DF.rankOpen("D") && DF.archOpen(d) && !DF.archOpen(DF.gateDef("flats"));
+  } finally { d.live = false; DF.resetCleared(); }
+  return { pass: !shut && open };`),
+  step("killing the cave's boss records the cave and says nothing while D has no live gate", `DF.resetCleared(); DF.newRun(99); DF.show("play"); G.state = "play";
   const b = G.enemies.find((e) => e.def.boss); b.hp = 0; DF.kill(b);
   const said = G.msgs.some((m) => /new gate has opened/.test(m.text || m.t || ""));
-  const c = { cleared: DF.gradeCleared("E"), said, saved: /"c":/.test(localStorage.getItem("dungeon-raze.v2")) };
+  const c = { cleared: DF.gateCleared("cave"), rank: DF.rankCleared("E"), quiet: !said, saved: Object.values(JSON.parse(localStorage.getItem("dungeon-raze.v2")).c).some((l) => l.includes("cave")) };
   DF.resetCleared();
   return { pass: Object.values(c).every(Boolean), c };`),
-  step("an old save, or a broken c, loads with nothing cleared", `const k = "dungeon-raze.v2", keep = localStorage.getItem(k);
+  step("killing the cave's boss says a new gate has opened once D has one", `DF.resetCleared(); const d = DF.gateDef("grove"); d.live = true; let said;
+  try {
+    DF.newRun(99); DF.show("play"); G.state = "play";
+    const b = G.enemies.find((e) => e.def.boss); b.hp = 0; DF.kill(b);
+    said = G.msgs.filter((m) => /new gate has opened/.test(m.text || m.t || "")).length;
+  } finally { d.live = false; DF.resetCleared(); }
+  return { pass: said === 1, said };`),
+  step("an old save's E and D become the cave and the sewer", `DF.resetCleared(); localStorage.setItem("dungeon-raze.v2",
+  JSON.stringify({ c: { fighter: ["E", "D", "C", 7, "cave"] } })); DF.loadOpt();
+  const c = JSON.stringify(DF.CLEARED.fighter); DF.resetCleared();
+  return { pass: c === '["cave","sewer"]', c };`),
+  step("a save with no c, or a broken c, loads with nothing cleared", `const k = "dungeon-raze.v2", keep = localStorage.getItem(k);
   const d = JSON.parse(keep || "{}"); delete d.c; localStorage.setItem(k, JSON.stringify(d));
-  for (const id in DF.CLEARED) delete DF.CLEARED[id]; DF.loadOpt(); const a = !DF.gradeCleared("E");
-  d.c = "rubbish"; localStorage.setItem(k, JSON.stringify(d)); DF.loadOpt(); const b = !DF.gradeCleared("E") && typeof DF.BIND.fwd === "string";
-  d.c = { fighter: ["E", 7] }; localStorage.setItem(k, JSON.stringify(d)); DF.loadOpt(); const c2 = DF.gradeCleared("E");
+  for (const id in DF.CLEARED) delete DF.CLEARED[id]; DF.loadOpt(); const a = !DF.gateCleared("cave");
+  d.c = "rubbish"; localStorage.setItem(k, JSON.stringify(d)); DF.loadOpt(); const b = !DF.gateCleared("cave") && typeof DF.BIND.fwd === "string";
+  d.c = { fighter: ["cave", 7] }; localStorage.setItem(k, JSON.stringify(d)); DF.loadOpt(); const c2 = DF.gateCleared("cave");
   localStorage.setItem(k, keep); DF.resetCleared();
   return { pass: a && b && c2, a, b, c2 };`),
   step("a save with __proto__ or constructor keys still loads its options and clears nothing odd", `const k = "dungeon-raze.v2", keep = localStorage.getItem(k), sens = DF.OPT.sens;
   const d = JSON.parse(keep || "{}"); delete d.c; d.o = { ...(d.o || {}), sens: 2.5 }; d.u = ["constructor", "__proto__", "toString"];
-  const raw = JSON.stringify(d).replace(/}$/, ',"c":{"__proto__":["E"],"constructor":["E"],"toString":["E"],"hasOwnProperty":["D"]}}');
+  const raw = JSON.stringify(d).replace(/}$/, ',"c":{"__proto__":["cave"],"constructor":["cave"],"toString":["cave"],"hasOwnProperty":["sewer"]}}');
   DF.resetCleared(); localStorage.setItem(k, raw); let err = null; try { DF.loadOpt(); } catch (e) { err = String(e); }
-  const c = { err: err === null, opts: DF.OPT.sens === 2.5, none: !DF.gradeCleared("E") && !DF.gradeCleared("D") && Object.keys(DF.CLEARED).length === 0,
+  const c = { err: err === null, opts: DF.OPT.sens === 2.5, none: !DF.gateCleared("cave") && !DF.gateCleared("sewer") && Object.keys(DF.CLEARED).length === 0,
     unl: !DF.UNLOCKED.has("constructor") && !DF.UNLOCKED.has("__proto__") && !DF.UNLOCKED.has("toString"),
-    clear: DF.clearGrade("E", "constructor") === false && DF.clearGrade("E", "__proto__") === false && !DF.gradeCleared("E"),
+    clear: DF.clearGate("cave", "constructor") === false && DF.clearGate("cave", "__proto__") === false && DF.clearGate("D", "fighter") === false && !DF.gateCleared("cave"),
     open: DF.classOpen("constructor") === false && DF.unlockClass("toString") === false, proto: typeof ({}).includes === "undefined" };
   localStorage.setItem(k, keep); DF.OPT.sens = sens; DF.resetCleared();
   return { pass: Object.values(c).every(Boolean), c, err };`),
@@ -259,16 +280,19 @@ export default [
     let moat = 0; for (let k = 0; k < 36; k++) { const a = k * Math.PI / 18; if (w.waterAt(b.x + Math.sin(a) * (R - 2), b.z + Math.cos(a) * (R - 2)) === 1) moat++; }
     if (!centre || !ring || moat < 30) bad.push({ s, centre, ring, moat }); }
   return { pass: bad.length === 0, bad };`),
-  sewer("entering D builds the sewer with its air and echo", `const c = { sewer: !!w.sewer, grade: G.grade === "D", env: DF.R.env.fogD === DF.ENV_SEWER.fogD, echo: DF.SFX.echo === true };
-  DF.newRun(99); c.back = !G.world.sewer && G.grade === "E" && DF.SFX.echo === false && DF.R.env.fogD !== DF.ENV_SEWER.fogD;
+  step("entering the sewer builds it with its air and echo", `DF.newRun(5, "sewer");
+  return { pass: DF.G.grade === "E" && DF.G.gid === "sewer" && DF.G.world.sewer === true && DF.G.run.gate === "sewer" && DF.G.run.rank === "E" };`),
+  step("an unknown gate throws", `try { DF.newRun(5, "D"); return { pass: false }; } catch (e) { return { pass: /unknown gate/.test(e.message) }; }`),
+  sewer("the sewer's air and echo go with it", `const c = { sewer: !!w.sewer, gid: G.gid === "sewer", env: DF.R.env.fogD === DF.ENV_SEWER.fogD, echo: DF.SFX.echo === true };
+  DF.newRun(99); c.back = !G.world.sewer && G.gid === "cave" && G.grade === "E" && DF.SFX.echo === false && DF.R.env.fogD !== DF.ENV_SEWER.fogD;
   return { pass: Object.values(c).every(Boolean), c };`),
-  step("the reduced-motion cut into D lands in the sewer", `DF.enterHub(); DF.startTrans("D", true);
-  return { pass: !!G.world.sewer && G.grade === "D" && DF.SFX.echo === true };`),
-  sewer("a stand-in boss kill in D records D", `DF.resetCleared(); const b = G.enemies.find((e) => e.def.boss); b.hp = 0; DF.kill(b);
-  const ok = DF.gradeCleared("D") && !!G.gate; DF.resetCleared(); return { pass: ok };`),
-  sewer("a cave-in seals a sewer tunnel, a rift carries over water", `DF.setClass("sapper"); DF.newRun(5, "D"); const w2 = G.world, e = w2.edges.find((e) => e.pts.length > 8), m = e.pts[(e.pts.length / 2) | 0], A = e.pts[2], B = e.pts[e.pts.length - 3];
+  step("the reduced-motion cut into the sewer lands in it", `DF.enterHub(); DF.startTrans("sewer", true);
+  return { pass: !!G.world.sewer && G.gid === "sewer" && G.grade === "E" && DF.SFX.echo === true };`),
+  sewer("a stand-in boss kill in the sewer records the sewer", `DF.resetCleared(); const b = G.enemies.find((e) => e.def.boss); b.hp = 0; DF.kill(b);
+  const ok = DF.gateCleared("sewer") && !DF.gateCleared("cave") && DF.rankCleared("E") && !!G.gate; DF.resetCleared(); return { pass: ok };`),
+  sewer("a cave-in seals a sewer tunnel, a rift carries over water", `DF.setClass("sapper"); DF.newRun(5, "sewer"); const w2 = G.world, e = w2.edges.find((e) => e.pts.length > 8), m = e.pts[(e.pts.length / 2) | 0], A = e.pts[2], B = e.pts[e.pts.length - 3];
   const before = !!w2.route(A.x, A.z, B.x, B.z, 0.6); DF.startCaveIn(m.x, m.z); DF.sim(1.2); const after = w2.route(A.x, A.z, B.x, B.z, 0.6);
-  DF.setClass("riftwalker"); DF.newRun(5, "D"); const w3 = G.world, pool = w3.bodies.find((b) => b.room >= 0), p3 = G.player;
+  DF.setClass("riftwalker"); DF.newRun(5, "sewer"); const w3 = G.world, pool = w3.bodies.find((b) => b.room >= 0), p3 = G.player;
   p3.x = pool.x; p3.z = pool.z; const a = DF.openRift(pool.x, pool.z + 1, 0), b2 = DF.openRift(w3.spawn.x, w3.spawn.z + 2, 0);
   const o = { x: pool.x, z: pool.z + 0.6 }; DF.riftMove(o, pool.x, pool.z + 1.4, 0.6);
   DF.setClass("fighter");
@@ -348,7 +372,7 @@ export default [
   sewer("a drip lands as a ripple, is gone, and a new run starts with none", `DF.sim(4); let ok = true, rip = 0, peak = 0;
   for (let i = 0; i < 240; i++) { DF.sim(1 / 30); peak = Math.max(peak, G.drips.length); if (G.rings.some((r) => r.kind === "ripple")) rip++; }
   for (const q of G.drips) if (!(q.y > -1 && q.y <= w.ceilAt(q.x, q.z) + 0.01 && Math.hypot(q.x - p.x, q.z - p.z) <= 15.5)) ok = false;
-  DF.newRun(5, "D"); return { pass: ok && rip > 0 && peak <= 40 && G.drips.length === 0, ok, rip, peak };`),
+  DF.newRun(5, "sewer"); return { pass: ok && rip > 0 && peak <= 40 && G.drips.length === 0, ok, rip, peak };`),
   sewer("wading in the sewer plays the wade sound on each footfall, not outside water", `let n = 0; const old = DF.SFX.wade; DF.SFX.wade = () => { n++; };
   p.x = w.spawn.x; p.z = w.spawn.z; w.waterAt = () => 1; DF.keys[DF.BIND.fwd] = true; DF.sim(2); DF.keys[DF.BIND.fwd] = false; const wet = n;
   n = 0; w.waterAt = () => 0; DF.keys[DF.BIND.fwd] = true; DF.sim(2); DF.keys[DF.BIND.fwd] = false; const dry = n; DF.SFX.wade = old;
@@ -375,7 +399,7 @@ export default [
   const along = n.hw > n.hd, x = n.x + (along ? n.hw - 1.5 : 0), z = n.z + (along ? 0 : n.hd - 1.5), old = Math.hypot(x - n.x, z - n.z) >= n.r + 3;
   for (const m of w.nodes) m.seen = false; p.x = x; p.z = z; DF.sim(1 / 60);
   return { pass: n.seen && old && Math.hypot(p.x - x, p.z - z) < 0.5, seen: n.seen, old, hw: n.hw, hd: n.hd };`),
-  step("the minimap draws water only in seen rooms and tunnels",`DF.newRun(5, "D"); const w = G.world;
+  step("the minimap draws water only in seen rooms and tunnels",`DF.newRun(5, "sewer"); const w = G.world;
   for (const n of w.nodes) n.seen = false; for (const e of w.edges) e.seen = false;
   const none = DF.HUD.mapWater(w).length;
   const pool = w.nodes.find((n) => n.kind === "pool"); pool.seen = true; const room = DF.HUD.mapWater(w);
@@ -396,7 +420,7 @@ export default [
   // every tunnel at four. Every walkable point in sight within the fog cutoff
   // must be in a piece that visiblePieces lists for a full turn
   step("everything the camera can see is in a drawn piece", `const cut = 2.146 / DF.ENV_SEWER.fogD, out = { views: 0, miss: 0, bad: [] };
-  for (const s of [2, 5, 9, 11, 13, 21]) { DF.newRun(s, "D"); const w = G.world, P = [], bn = w.nodes.find((n) => n.kind === "boss");
+  for (const s of [2, 5, 9, 11, 13, 21]) { DF.newRun(s, "sewer"); const w = G.world, P = [], bn = w.nodes.find((n) => n.kind === "boss");
     const camAt = (x, z, yaw, pitch, D) => { const fx = Math.sin(yaw), fz = Math.cos(yaw); let so = 0.6; if (w.fieldAt(x - fz * so, z + fx * so) < 0.5) so = 0;
       const vx = x - fz * so, vz = z + fx * so, cp = Math.cos(pitch), sp = Math.sin(pitch); let t = 1;
       for (let i = 1; i <= 16; i++) { const u = i / 16, X = vx - fx * cp * D * u, Y = 1.62 + sp * D * u, Z = vz - fz * cp * D * u; if (w.fieldAt(X, Z) < 0.4 || Y > w.ceilAt(X, Z) - 0.4 || Y < 0.35) { t = (i - 1) / 16; break; } }
@@ -424,7 +448,7 @@ export default [
   { name: "the sewer draws no more in a frame than the whole of E cave 99", eval: `(async () => { const { G, cam } = DF; G.manual = true;
     DF.newRun(99); const cap = G.world.pos.length / 9, frame = () => new Promise((r) => requestAnimationFrame(() => r()));
     let most = 0, at = null, fewest = 1e9;
-    for (const s of [2, 5, 9]) { DF.newRun(s, "D"); DF.show("play"); G.state = "play"; const w = G.world, p = G.player; for (const e of G.enemies) e.x += 500;
+    for (const s of [2, 5, 9]) { DF.newRun(s, "sewer"); DF.show("play"); G.state = "play"; const w = G.world, p = G.player; for (const e of G.enemies) e.x += 500;
       const r = [w.spawn, ...w.route(w.spawn.x, w.spawn.z, w.boss.x, w.boss.z, 0.6)], cum = [0];
       for (let i = 1; i < r.length; i++) cum.push(cum[i - 1] + Math.hypot(r[i].x - r[i - 1].x, r[i].z - r[i - 1].z));
       for (let k = 0; k < 20; k++) { const d = (cum[cum.length - 1] * (k + 0.5)) / 20; let i = 1; while (i < r.length - 1 && cum[i] < d) i++;
