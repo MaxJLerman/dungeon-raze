@@ -16,7 +16,8 @@
   an arch's label is its gate's `name`, **Labels**).
 - `G.zone` is `"hub"` for the hall or `"cave"`, and stays `"cave"` for every
   gate's run, the sewer included. `G.gid` says which gate (an id of
-  `GATES`) and `G.grade` its rank; both are the gate last entered, set by
+  `GATES`) and `G.grade` its rank (`newRun` builds `G.edef` from it and
+  `turnLimit` reads it: `enemies.md`, **Ranks**); both are the gate last entered, set by
   `newRun` and not cleared in the hall or by `resetRun` (`toBase` and the
   co-op host read `G.gid` there). `G.gate` is something else: the exit gate
   over a dead boss. `G.world` holds whichever world is active, and nothing

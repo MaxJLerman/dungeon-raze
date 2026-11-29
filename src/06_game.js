@@ -26,7 +26,7 @@ const G = {
   // true while the player is inside the boss chamber
   inBoss: false,
   // the enemy definitions of this world when they are not EDEF's own (a
-  // co-op dungeon for two, coopTwoDefs), else null
+  // rank above E, rankDefs; a co-op dungeon for two, coopTwoDefs), else null
   edef: null,
   gate: null,
   // the hall gate that is asking whether to enter, { gate, yaw } (gateAsk),
@@ -40,7 +40,8 @@ const G = {
   seed: 1,
   // "hub" is the hall, "cave" is a dungeon. gid is the gate last entered (an
   // id of GATES) and grade its rank; neither is cleared in the hall. grade is
-  // the rank of the gate last entered, and nothing reads it yet.
+  // the rank of the run: newRun builds G.edef from it (rankDefs) and
+  // turnLimit reads it.
   zone: "cave",
   grade: null,
   gid: null,
@@ -2459,6 +2460,7 @@ function newRun(seed, gid = "cave", big = false) {
   SFX.setEcho(!!G.world.sewer);
   R.setWorld(G.world.pos, G.world.col, G.world.mat, G.world.pieces);
   resetRun();
+  G.edef = rankDefs(G.grade);
   // for the run's record: its gate and rank, and whether it is played in
   // co-op
   G.run.gate = gid;
@@ -2775,16 +2777,64 @@ function explode(x, z, r, dmg, post, c) {
   }
 }
 
+// ---- ranks ----
+// What a rank changes about its enemies, by rank letter. hp and dmg scale
+// each type's health and each attack's damage, wind its attacks' wind-ups,
+// turns is how many regular enemies may attack at once (turnLimit), pack
+// scales the size of the packs a generator draws and plan is the side of its
+// room grid. E is identity. Every number is a first guess.
+const RANK_SCALE = {
+  E: { hp: 1, dmg: 1, wind: 1, turns: 2, pack: 1, plan: 4 },
+  D: { hp: 1.25, dmg: 1.2, wind: 0.9, turns: 3, pack: 1.2, plan: 5 },
+};
+// The entry of a rank. No gate of C to S is built, so those have none yet and
+// take E's.
+function rankScale(rank) {
+  return RANK_SCALE[rank] || RANK_SCALE.E;
+}
+// The enemy definitions of a rank, by type, for G.edef: null for a rank whose
+// entry is identity (E), else each type's own entry behind an object with its
+// health scaled and a rebuilt atks, each attack a copy with its damage and
+// wind-up scaled. The dummy's entry is EDEF's own. EDEF itself is never
+// changed. coopTwoDefs(rankDefs(rank)) puts a dungeon for two on top.
+function rankDefs(rank) {
+  const s = rankScale(rank);
+  if (s.hp === 1 && s.dmg === 1 && s.wind === 1) return null;
+  const out = {};
+  for (const [k, d] of Object.entries(EDEF)) {
+    if (d.dummy) {
+      out[k] = d;
+      continue;
+    }
+    const o = Object.create(d);
+    o.hp = Math.round(d.hp * s.hp);
+    const atks = {};
+    for (const [n, a] of Object.entries(d.atks)) {
+      const b = { ...a, wind: a.wind * s.wind };
+      if (a.dmg !== undefined) b.dmg = Math.round(a.dmg * s.dmg);
+      atks[n] = b;
+    }
+    o.atks = atks;
+    out[k] = o;
+  }
+  return out;
+}
+// How many regular enemies may attack at once: COOP_TWO.turns against each
+// player in a dungeon for two, else the run's rank's.
+function turnLimit() {
+  return NET && NET.two ? COOP_TWO.turns : rankScale(G.grade).turns;
+}
+
 // ---- tokens ----
-// At most two regular enemies attack at once. In a co-op dungeon built for
-// two (NET.two, only ever set on the host) it is COOP_TWO.turns against each
-// player: only holders hunting the same player (tg) count.
+// At most turnLimit() regular enemies attack at once (two in E). In a co-op
+// dungeon built for two (NET.two, only ever set on the host) they count
+// against each player: only holders hunting the same player (tg) count.
 function takeToken(e) {
   if (e.def.boss || e.token) return true;
   const two = !!(NET && NET.two);
   let n = 0;
   for (const o of G.enemies) if (o.token && !o.dead && (!two || o.tg === e.tg)) n++;
-  if (n >= (two ? COOP_TWO.turns : 2)) return false;
+  if (n >= turnLimit()) return false;
   e.token = true;
   return true;
 }

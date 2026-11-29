@@ -518,9 +518,9 @@ function coopBuild(d) {
     G.player.z = q.z;
     snapCam();
   }
-  // a dungeon built for two: the puppets take the host's scaled definitions
-  // (building the world cleared them, resetRun)
-  if (d.n === 2) G.edef = coopTwoDefs();
+  // a dungeon built for two: the puppets take the host's scaled definitions,
+  // on top of the rank's (building the world reset them to the rank's)
+  if (d.n === 2) G.edef = coopTwoDefs(G.edef || EDEF);
   coopPuppets(d);
   G.bossDead = !!d.bossDead;
   // a dungeon built while this page is not in the run (the join, or a trip

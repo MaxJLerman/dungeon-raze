@@ -9,15 +9,16 @@
   grabbers) or the co-op host (the Warden for two's seize, `coop.md`) drives
   it. Nothing before the switch moves a boss in `hold` (it has poise 2, so
   no knock) or takes it out of it; a hit can (a stagger, a roar, a death).
-- At most two non-boss enemies may attack at once. They claim a token with
-  `takeToken`; the rest circle. In a co-op dungeon built for two (`NET.two`,
-  only ever true on the host, where every enemy has a target `tg`) the limit
-  is `COOP_TWO.turns` against each player: only holders with the same `tg`
-  count (`coop.md`).
+- At most `turnLimit()` non-boss enemies may attack at once (two in E, three
+  in D, **Ranks**). They claim a token with `takeToken`; the rest circle. In a
+  co-op dungeon built for two (`NET.two`, only ever true on the host, where
+  every enemy has a target `tg`) the limit is `COOP_TWO.turns` against each
+  player: only holders with the same `tg` count (`coop.md`).
 - `makeEnemy` reads its definition from `(G.edef || EDEF)[type]`. `G.edef`
-  is `null` but in a co-op dungeon for two, where it is `coopTwoDefs()`:
-  each type's entry behind an object with its own scaled `hp` and
-  `posture` (the dummy's left as it is). So code reads health and posture
+  is `null` in the hall and in an E gate, `rankDefs(rank)`
+  in a gate of a higher rank (**Ranks**), and in a co-op dungeon for two
+  `coopTwoDefs(G.edef || EDEF)` on top of that: each type's entry behind an
+  object with its own scaled `hp` and `posture` (the dummy's left as it is). So code reads health and posture
   from `e.def`, never `EDEF[type]`, and nothing writes to `EDEF`.
 - `poise` 0 flinches on any hit, 1 only on heavy hits, 2 never.
 - Posture fills from hits and parries and breaks into `stagger`, which opens
@@ -259,6 +260,43 @@
 - `e.slot` is an enemy's index in `G.world.spawns` (`spawnEnemies`), which
   the score is paid by; an enemy made any other way has none (`score.md`).
 
+## Ranks
+
+A gate's rank changes its enemies through one table, `RANK_SCALE` in
+`06_game.js`, by rank letter. Today only E and D have an entry; `rankScale(rank)`
+gives E's (identity) to a rank with none, as no gate of C to S is built.
+
+| | E | D |
+| --- | --- | --- |
+| `hp` (health) | 1 | 1.25 |
+| `dmg` (every attack's damage) | 1 | 1.2 |
+| `wind` (every attack's wind-up) | 1 | 0.9 |
+| `turns` (attackers at once) | 2 | 3 |
+| `pack` (pack size) | 1 | 1.2 |
+| `plan` (side of the room grid) | 4 | 5 |
+
+Every number is a first guess, with no playtest behind it.
+
+- **`rankDefs(rank)`** is `null` for E (identity), else one entry per `EDEF`
+  type: `Object.create(def)` with `hp` rounded from the scaled health and an
+  `atks` object rebuilt from the type's own, each attack a copy with `dmg`
+  scaled (rounded, when it has one) and `wind` scaled. It rebuilds the
+  attacks, as `coopTwoDefs` does for the Warden, because the wind-up is read
+  as `a.wind` straight off the attack. The dummy is `EDEF.dummy` itself.
+  `EDEF` is never changed. `newRun` sets `G.edef = rankDefs(G.grade)` after
+  `resetRun()` and before `spawnEnemies()`, so a death (`respawn` leaves
+  `G.edef` alone) keeps it, and `enterHub` leaves it `null`.
+- **`turnLimit()`** is `COOP_TWO.turns` in a dungeon for two, else
+  `rankScale(G.grade).turns`. `takeToken` is its only reader.
+- **Co-op order:** rank first, then two. Both callers (`06d`, `07c`) pass
+  `G.edef || EDEF` to `coopTwoDefs(base)`, which scales that base's entries,
+  so a D dungeon for two has D's health times `COOP_TWO.hp` and D's attacks
+  (the Warden's own entry still takes its `atks` from `base`'s Warden).
+- **`pack` and `plan`** are read by a gate's generator from `rankScale`, not
+  by the table: the Grove's reads both. The cave's and the sewer's are E's
+  and stay as they are.
+- Test: `tests/t37.mjs` (smoke).
+
 ## Recipe: add an enemy
 
 1. Add an entry to `EDEF` with its attacks and its `threat`, and a `leash`
@@ -284,6 +322,7 @@
 
 ## Tests
 
+- Run `tests/t37.mjs` after any change to the rank table (smoke).
 - Run `tests/t10.mjs` after any change to the HUD, enemy name tags or menus,
   and `tests/t11.mjs` to look at them. Both use `smoke`. Their steps wait two
   animation frames before reading the DOM, because the HUD only updates when
