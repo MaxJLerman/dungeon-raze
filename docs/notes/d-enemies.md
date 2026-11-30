@@ -283,14 +283,14 @@ types (`grove.md`, **Spawns**).
   `t40-lurkcap-lash`, `t40-overgrown` (the three side by side) and
   `t40-overgrown-cling` (sagging, its caps and a ring glowing).
 
-## The Pale Mother (`06h_mother.js`, `05d_mother.js`, `07e_motherfx.js`)
+## The Pale Mother (`06h_mother.js`, `05d_mother.js`, `07e_motherfx.js`, `07f_trip.js`)
 
 Glowcap Grove's boss, rooted in the middle of the heart glade, which is her
 chamber (`world.boss`, `grove.md`). The design is
 `docs/superpowers/specs/2026-11-30-pale-mother-design.md`. This is stage 1
 of her build: her body, place, stages, spore burst and root sweep, her
-death and the exit, then her growths, the swallow and the root lanes. The
-bad trip comes after.
+death and the exit, then her growths, the swallow and the root lanes, then
+the bad trip (`grove.md`, "The bad trip").
 
 - **Numbers.** `MOTHER` holds every number of hers, all first guesses:
   `r` 2.2, `top` 4.2, `turn` 0.6 rad/s, `marks` `[0.75, 0.5, 0.25]`,
@@ -306,6 +306,8 @@ bad trip comes after.
   `laneOut` 12 m, `laneW` 1.0 m, `laneSpeed` 10 m/s plus `laneGain` 0.2 a
   second in stage 4 up to `laneMax` 4 more, `lanePad` 0.4 m, and from
   `lane2At` 15 s into stage 4 a second wave `lane2Gap` 0.8 s after each.
+  Her bad trip: `tripBase` `[0, 0.15, 0.35, 0.55, 0.75]` (by phase),
+  `spikeLife` 4 s and `tripFade` 2 s (`grove.md`).
 - **Her table.** `EDEF.mother` is added at load time as the Grove's types
   are, so `rankDefs` scales it: "The Pale Mother", 900 health (1125 in D),
   posture 160, poise 2, threat 2, `boss` and `arena`, `fell` "THE PALE
@@ -465,10 +467,12 @@ bad trip comes after.
   change `hitEnemy` runs, factored out) roars her into it with her line; 1
   is full health in stage 1. It wakes her (`alertE`, quiet) and returns her
   phase, or 0 with no mother.
-- **The trip's start.** `G.trip = { base, spike, k }` is declared in `G` and
+- **The trip.** `G.trip = { base, spike, k }` is declared in `G` and
   cleared in `resetRun` and `respawn`. `tripSpike()` adds `MOTHER.spike` to
-  `spike`, never past `1 - base`, and does nothing in god mode. The rest of
-  the trip (what moves `base` and `k`, and the drawing) comes later.
+  `spike`, never past `1 - base`, and does nothing in god mode.
+  `tripUpdate(dt)` moves `base` with her stage and fades the trip out of her
+  fight; `tripAmount()` is what `render()` draws with (`grove.md`, "The bad
+  trip"; the drawing in `rendering.md`).
 - **Her body** (`makeMotherFig`, `EFIG.mother`). Built at half size and drawn
   at twice it (`o.sc` 2 on the root, as `makeFigure` does): a bulb in the
   floor with nine dark roots spreading from it (`f.roots`, each on its own

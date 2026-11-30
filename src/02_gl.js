@@ -86,7 +86,7 @@ const R = (() => {
   const FS_LIT = `#version 300 es
   precision highp float;
   in vec3 vW,vR; in vec4 vC; flat in float vMat;
-  uniform vec3 uCam,uAmb,uFog,uEmis,uRim,uSeeA,uSeeB; uniform float uFogD,uToon,uTime,uGlow,uSeeR;
+  uniform vec3 uCam,uAmb,uFog,uEmis,uRim,uSeeA,uSeeB; uniform float uFogD,uToon,uTime,uGlow,uSeeR,uTrip,uTripHue,uTripDark;
   uniform vec3 uLP[8]; uniform vec3 uLC[8]; uniform float uLR[8];
   out vec4 o;
   float hash(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
@@ -163,6 +163,16 @@ const R = (() => {
     vec3 c=base*l+base*glow*2.4+uEmis;
     if(wet>0.) c+=sp*0.6+uAmb*0.5*pow(1.-max(dot(n,v),0.),4.);
     c+=uRim*pow(1.-max(dot(n,v),0.),2.5);
+    // the Pale Mother's bad trip (R.trip): the hue turned by uTripHue*uTrip
+    // round the grey axis, the saturation raised by half uTrip, then darkened
+    // by 0.6*uTripDark. All 0 leaves c as it was, bit for bit.
+    if(uTrip>0.){
+      const vec3 K=vec3(.57735); float a=uTripHue*uTrip, ca=cos(a), sa=sin(a);
+      c=c*ca+cross(K,c)*sa+K*dot(K,c)*(1.-ca);
+      float y=dot(c,vec3(.2126,.7152,.0722));
+      c=max(mix(vec3(y),c,1.+.5*uTrip),0.);
+    }
+    if(uTripDark>0.) c*=1.-.6*uTripDark;
     c=c/(1.+c*0.55);
     c=pow(c,vec3(.4545));
     float f=1.-exp(-fd*fd*uFogD*uFogD);
@@ -441,6 +451,7 @@ const R = (() => {
     gl.uniform3fv(u.uLP, LP);
     gl.uniform3fv(u.uLC, LC);
     gl.uniform1fv(u.uLR, LR);
+    trip(0, 0, 0);
     if (u.uSeeR) {
       gl.uniform3fv(u.uSeeA, seeA);
       gl.uniform3fv(u.uSeeB, seeB);
@@ -450,6 +461,20 @@ const R = (() => {
     nD = 0;
     stats.draws = 0;
     stats.tris = 0;
+  }
+  // The bad trip's warp for the draws that follow, on the program begin()
+  // bound: k the amount (0 to 1), hue the turn of the hue at k 1 (radians),
+  // dark how far to darken (0 to 1). Valid between begin() and end(); begin()
+  // sets all three to 0. tripV holds the last values set, for tests.
+  const tripV = { k: 0, hue: 0, dark: 0 };
+  function trip(k, hue, dark) {
+    const u = lit.u;
+    gl.uniform1f(u.uTrip, k);
+    gl.uniform1f(u.uTripHue, hue);
+    gl.uniform1f(u.uTripDark, dark);
+    tripV.k = k;
+    tripV.hue = hue;
+    tripV.dark = dark;
   }
   // Whether any of box [x0, y0, z0, x1, y1, z1] is inside the view: it is
   // out only when all eight corners are past the same clip plane.
@@ -698,6 +723,8 @@ const R = (() => {
     ring,
     end,
     toScreen,
+    trip,
+    tripV,
     env,
     cam,
     stats,

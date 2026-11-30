@@ -1207,8 +1207,14 @@ function render() {
   buildLights();
   // a prop between the camera and the player is thinned out (rendering.md)
   R.setSee(R.cam, { x: p.x, y: 1.1, z: p.z });
+  // the bad trip (07f_trip.js): the world and the rest warped by it, the
+  // player and a mate drawn true, the enemies darker and larger on screen
+  const tk = tripAmount(),
+    th = tk > 0 ? tripHue(G.t) : 0;
   R.begin();
+  R.trip(tk, th, 0);
   R.drawWorld(visiblePieces(w, R.cam.x, R.cam.z, p.x, p.z));
+  R.trip(0, 0, 0);
   posePlayer(p);
   // the Healer's Stillness: the solid figure until it is half faded, then only
   // its shimmer (drawVeil), for which its matrices are still worked out
@@ -1244,12 +1250,16 @@ function render() {
     cz = R.cam.z;
   // a hidden enemy is not drawn, unless it hides in plain sight (def.disguise:
   // the lurkcap, drawn as a cap), and then with no eyes, glow or shadow below
+  R.trip(tk, th, 0.45 * tk);
   for (const e of G.enemies) {
     e.vis = (!e.hidden || !!e.def.disguise) && Math.hypot(e.x - cx, e.z - cz) < 66;
     if (!e.vis) continue;
     poseEnemy(e);
-    R.drawNode(e.fig.root, e.fig.rim);
+    tripDraw(e, tk);
   }
+  tripGhostsStep(tk);
+  drawTripGhosts(tk, th);
+  R.trip(tk, th, 0);
   drawCaveIns();
   drawChunks();
   drawMines();
@@ -1282,7 +1292,7 @@ function render() {
       pu = e.aware ? 1 : 0.45;
     for (const s of e.def.dummy ? [] : [-1, 1]) {
       const q = R.nodePos(f.headN, s * 0.075, 0.03, 0.15);
-      R.sprite(q[0], q[1], q[2], 0.11 * sc, ey[0], ey[1], ey[2], 1.2 * pu);
+      R.sprite(q[0], q[1], q[2], 0.11 * sc, ey[0], ey[1], ey[2], 1.2 * pu * (1 + tk));
     }
     if (e.state === "wind") {
       const k = sat(e.t / e.atk.wind),

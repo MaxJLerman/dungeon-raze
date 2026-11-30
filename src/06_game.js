@@ -6813,6 +6813,7 @@ function update(dt) {
   holesUpdate(dt);
   cloudsUpdate(dt);
   lanesUpdate(dt);
+  tripUpdate(dt);
   blotsUpdate(dt);
   shocksUpdate(dt);
   wavesUpdate(dt);

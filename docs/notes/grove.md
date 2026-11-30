@@ -284,6 +284,56 @@ with 1 each tick the player is inside (`d-enemies.md`).
 - **Known.** The blots' look and every number are guesses; none has been
   played. The rotate step also puts a phone through the portrait pause.
 
+## The bad trip (`tripUpdate` in `06h_mother.js`, drawn by `07f_trip.js`)
+
+The Pale Mother's spores make the world lie: in her fight, what the player
+sees warps more with each stage of hers, and a spore burst that hits spikes
+it. What can be hit and what hits stays true. The drawing is in
+`rendering.md` ("The bad trip"); her side is in `d-enemies.md`.
+
+- **State.** `G.trip = { base, spike, k }`, each 0 to 1, declared in `G` and
+  cleared in `resetRun()` (a new run, the hall, the main menu) and in
+  `respawn()` (a death ends it at once).
+- **`tripUpdate(dt)`**, from `update` after `lanesUpdate`. While her fight
+  is on (`motherOf()` alive and `aware`, and `G.inBoss`), `base` moves
+  toward `MOTHER.tripBase[phase]` (`[0, 0.15, 0.35, 0.55, 0.75]`) at
+  `1 / tripFade` a second, and `spike` falls by `MOTHER.spike / spikeLife` (0.4 / 4)
+  a second. Otherwise (she is dead, reset by leaving her chamber, or
+  asleep) both fall to 0 at `1 / tripFade` a second, so the trip is gone
+  within `tripFade` (2 s) and starts again from 0 on coming back. `k` is
+  `min(1, base + spike)`, and 0 unless `G.state === "play"` (so the dead
+  screen draws none). `update` runs only in play and on the dead screen, so
+  a pause holds it where it was.
+- **The spike.** `tripSpike()` (her burst on a hit) adds `MOTHER.spike`
+  (0.4), never past `1 - base`; nothing in god mode.
+- **`tripAmount()`** is `G.trip.k`, which `render()` reads.
+- **What it shows.** The world and the enemies turn in hue and grow more
+  saturated with `k`, the hue drifting slowly; enemies are drawn darker and
+  up to 1.4 times larger, pulsing, with brighter eyes, on screen only; false
+  shapes of the Grove's types flicker at the sides of the view, never in its
+  middle third. The player, a mate, the HUD and the touch controls are drawn
+  true. Under reduced motion the hue holds still, figures are larger without
+  pulsing and there are no false shapes.
+- **Tests** (`tests/t42.mjs`, smoke and `DEVICE=iphone-se`): the base by
+  stage (0 out of her chamber), a burst's spike of 0.4 gone after 4 s, two
+  in stage 4 capped at `k` 1, god mode taking none; `k` at 0 within 2 s of
+  leaving and of her death and at once on `respawn`; a puffer drawn at 1.28
+  to 1.4 times `o.sc` at `k` 1 with `o.sc` and its root's `s` unchanged
+  after, the Fighter's swing reaching it at its true radius and not at 1.3
+  times it, its name tag where it was; the player drawn with `uTrip` 0
+  while the world and the puffer are not; 10 s of real frames at `k` 1 with
+  every false shape out of the middle third, none in `G.enemies`, the lock
+  never on one and the minimap's pixels the same with and without them;
+  reduced motion (none, a still hue, no pulse); and, with `k` 1 and the
+  player swallowed, the hall (`enterHub`) and the main menu (`toTitle`)
+  drawing with `uTrip` 0 and `#swallow` hidden on the next frame. Look at
+  `shots/t42-stage1` to `t42-stage4` (the warp deepening, her larger and
+  darker, the player unchanged), `t42-spike`, `t42-rm` and
+  `iphone-se-t42-phone` (`k` 1: the HUD, the controls and the player
+  true).
+- **Known.** Every number is a first guess, set by screenshots only; nobody
+  has played through it.
+
 ## Enemies
 
 The Grove's own types are in `d-enemies.md` ("Glowcap Grove's enemies"):

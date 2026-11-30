@@ -30,6 +30,9 @@
 // laneGain a second she has been in stage 4, up to laneMax more; lanePad how
 // far past a lane's half width its head reaches the player (m); from lane2At
 // s into stage 4 a second wave follows each, lane2Gap s later.
+// Her bad trip: tripBase the base by phase (none before she wakes), spikeLife
+// how long a burst's spike takes to fall away (s), tripFade how long the
+// trip takes to fade out of her fight (s).
 const MOTHER = {
   r: 2.2,
   top: 4.2,
@@ -57,6 +60,9 @@ const MOTHER = {
   lanePad: 0.4,
   lane2At: 15,
   lane2Gap: 0.8,
+  tripBase: [0, 0.15, 0.35, 0.55, 0.75],
+  spikeLife: 4,
+  tripFade: 2,
 };
 EDEF.mother = {
   name: "The Pale Mother",
@@ -278,6 +284,24 @@ function tripSpike() {
   if (DEV && DEV.god) return;
   const t = G.trip;
   t.spike = Math.min(t.spike + MOTHER.spike, 1 - t.base);
+}
+// Each step of play: in her fight (she is alive and aware, the player in her
+// chamber) the base moves toward her stage's, and a spike falls away over
+// spikeLife; out of it both fade to 0 over tripFade. k is their sum, capped at
+// 1, and 0 off the play screen. The drawing reads it (tripAmount, 07f_trip.js).
+function tripUpdate(dt) {
+  const t = G.trip,
+    e = motherOf(),
+    on = !!e && e.aware && G.inBoss,
+    fade = dt / MOTHER.tripFade,
+    to = (v, goal, s) => (v < goal ? Math.min(goal, v + s) : Math.max(goal, v - s));
+  t.base = to(t.base, on ? MOTHER.tripBase[e.phase] || 0 : 0, fade);
+  t.spike = Math.max(0, t.spike - (on ? (MOTHER.spike / MOTHER.spikeLife) * dt : fade));
+  t.k = G.state === "play" ? Math.min(1, t.base + t.spike) : 0;
+}
+// How much the world lies this frame, 0 to 1.
+function tripAmount() {
+  return G.trip.k;
 }
 EBEH.mother = {
   // rooted: nothing moves her (a knock, a shove). Leaving her chamber, her
