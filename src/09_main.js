@@ -1137,6 +1137,7 @@ window.DF = {
   LURK,
   wailWinding,
   clingFloor,
+  scoreFighting,
   cloudsUpdate,
   blotPlayer,
   blotCover,

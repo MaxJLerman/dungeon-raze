@@ -221,6 +221,13 @@ types (`grove.md`, **Spawns**).
     within 12 m as `alertE` always does.
   - **Again.** `wailCD` is set to `WAIL.every - WAIL.wind` after a scream,
     so while it still sees the player it screams every `WAIL.every` (4 s).
+  - **Forgetting.** Its `step` skips the shared chase, search and give-up,
+    so it ends its own hunt: once it has not seen the player for
+    `WAIL.forget` (2.5 s, a search's `PURSUIT.look`; `e.wailLost`, held at 0
+    through a wind-up) it is unaware and idle again. So a wailcap the
+    player walked past, or left after clearing its glade, no longer counts
+    as a fight for the combo's meter (`scoreFighting`, `score.md`). It
+    winds up afresh when it sees the player again.
   - **The look** (`poseWailcap`, `drawWail`): the cap swells and the glow
     pulses quicker through the wind-up, with a ring at its foot; the scream
     shudders it, gapes its mouth and sends three pink rings out over the
@@ -261,8 +268,8 @@ types (`grove.md`, **Spawns**).
     !e.def.dummy` it sets `e.clung = true` and `e.clingT = 1.5` and returns
     1; otherwise `-Infinity`. So the first killing blow leaves one on 1
     health, once, and any later damage, a cloud's tick included, kills it.
-    An execution kills it outright (it is `kill`, not a hit), and the
-    dummy never clings.
+    By rule (R5 of the plan) an execution kills it outright with no cling
+    (it is `kill`, not a hit). The dummy never clings.
   - **Clinging.** While `e.clingT > 0` (counted down by their `step`) the
     body sags and its caps glow bright (`poseOvergrown`, an `EPOSE` `after`
     that raises the caps' `em0`, since `setEm` follows it), with a pulsing
@@ -426,7 +433,8 @@ D type plays online yet (D is sealed in co-op).
   hidden while it comes, its tell before the snare, the root (`player.md`);
   the wailcap (quiet through 0.9 s, its own glade awake by 1.2 s and another
   glade's husk not, no move and no token over 5 s, a kill in the wind-up,
-  a second scream, and not the dummy, a boss or an ambush type); the
+  a second scream, unaware and no fight for the meter 2.5 s out of its
+  sight, and not the dummy, a boss or an ambush type); the
   lurkcap (hidden, unhit and not locked at 5 m, two landings from 1.6 m,
   then fighting where it stands, drawn while hidden); the overgrown husk
   (1 health once, a cloud finishing it, the dummy never clinging, D's

@@ -192,8 +192,9 @@ EDEF.wailcap = {
   atks: {},
 };
 // wind: the wind-up before a scream, every: from one scream to the next while
-// it still sees the player, in seconds
-const WAIL = { wind: 1.0, every: 4 };
+// it still sees the player, forget: how long out of its sight before it is
+// unaware again (as a search's look, PURSUIT.look), in seconds
+const WAIL = { wind: 1.0, every: 4, forget: 2.5 };
 // True while a wailcap winds up to scream.
 function wailWinding(e) {
   return !e.dead && e.type === "wailcap" && e.wailT >= 0;
@@ -231,6 +232,15 @@ EBEH.wailcap = {
       e.wailT = -1;
       return false;
     }
+    const sees = c.alive && !unseen(e) && c.dist <= e.def.sight && c.w.los(e.x, e.z, c.p.x, c.p.z);
+    // out of its sight for WAIL.forget, it is unaware again: it is in no
+    // fight (scoreFighting) once nothing it sees is there. Never in a wind-up
+    e.wailLost = sees || e.wailT >= 0 ? 0 : (e.wailLost || 0) + dt;
+    if (e.aware && e.wailLost >= WAIL.forget) {
+      e.aware = false;
+      e.state = "idle";
+      e.t = 0;
+    }
     if (e.wailT >= 0) {
       e.wailT += dt;
       if (e.wailT >= WAIL.wind) {
@@ -241,7 +251,6 @@ EBEH.wailcap = {
       return true;
     }
     e.wailCD = Math.max(0, e.wailCD - dt);
-    const sees = c.alive && !unseen(e) && c.dist <= e.def.sight && c.w.los(e.x, e.z, c.p.x, c.p.z);
     if (sees && e.wailCD === 0) {
       // it has seen the player, so a hit on it is no ambush (aloof: this
       // wakes nothing else)

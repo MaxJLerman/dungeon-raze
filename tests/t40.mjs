@@ -247,6 +247,19 @@ export default [
     const n = { k: 0 }, keepWail = DF.SFX.wail; DF.SFX.wail = () => n.k++;
     try { DF.sim(1.2, keep); const one = n.k; DF.sim(4, keep); return { pass: one === 1 && n.k === 2, one, two: n.k }; }
     finally { DF.SFX.wail = keepWail; }`),
+  wailcap("out of its sight, it is no longer a fight and the meter holds", `${pair}
+    DF.sim(1.2, keep); const screamed = A.aware && e.aware; DF.kill(A); DF.kill(B);
+    // the player out of its sight (past its 10 m) but within SCORE.near
+    let at = null; for (let a = 0; a < 6.3 && !at; a += 0.2) for (const d of [14, 18, 22]) { const x = e.x + Math.sin(a) * d, z = e.z + Math.cos(a) * d;
+      if (!at && w.fieldAt(x, z) > 1) at = { x, z }; }
+    if (!at) return { pass: false, why: "no spot" };
+    p.x = at.x; p.z = at.z;
+    DF.sim(0.5, keep); const still = DF.scoreFighting();
+    DF.sim(2.5, keep); const c = { screamed, fightingAtFirst: still, unaware: !e.aware, notFighting: !DF.scoreFighting() };
+    // a combo on the go now: with nothing fighting, its meter does not drain
+    G.run.hits = 3; G.run.tier = 1; G.run.meter = 0.5; const m0 = G.run.meter; DF.sim(2, keep); c.meter = G.run.meter >= m0 && G.run.tier === 1;
+    c.near = Math.hypot(p.x - e.x, p.z - e.z) <= DF.SCORE.near && Math.hypot(p.x - e.x, p.z - e.z) > e.def.sight;
+    return { pass: Object.values(c).every((v) => v === true), ...c, m0, m1: G.run.meter, tier: G.run.tier, d: Math.hypot(p.x - e.x, p.z - e.z) };`),
   wailcap("the dummy, a boss and an ambush type are not woken by it", `${pair}
     // far behind, out of each other's reach and of their own sight of the player
     const D = put("dummy", 22, 3), W = put("warden", 34, 3), C = put("crawler", 20, 3); C.x += 6;
