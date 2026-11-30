@@ -2,6 +2,10 @@
 
 ## Renderer (`R` in `02_gl.js`)
 
+- `R.resize` sizes the game's canvas at `devicePixelRatio` capped at 1.5.
+  Any other full-screen canvas takes the same cap and keeps no backing store
+  while it has nothing to show: the Grove's ink blots (`#blots`, `grove.md`)
+  are 0 by 0 and `hidden` with none.
 - One lit shader for everything solid. Normals are computed per pixel from
   screen-space derivatives, which gives the faceted look and makes triangle
   winding irrelevant.

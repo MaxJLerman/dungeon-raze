@@ -117,14 +117,18 @@ function dressGrove(w, tri) {
   // ---- where a prop may stand ----
   const nodes = w.nodes,
     heart = nodes.find((n) => n.kind === "heart"),
-    far = (x, z, rad, list, pad) => list.every((o) => Math.hypot(o.x - x, o.z - z) >= o.r + rad + pad);
+    far = (x, z, rad, list, pad) => list.every((o) => Math.hypot(o.x - x, o.z - z) >= o.r + rad + pad),
+    // the wailcaps' feet, which no curtain rings: one would stand inside its
+    // strips, hidden and hard to reach (r 0: the pad is the clearance)
+    wails = w.spawns.filter((q) => q.type === "wailcap").map((q) => ({ x: q.x, z: q.z, r: 0 }));
   const kept = (x, z, rad, pad) =>
     far(x, z, rad, w.stalks, pad.stalk) &&
     far(x, z, rad, props.filter((q) => q.kind === "tall" || q.kind === "curtain"), pad.prop) &&
     w.shrines.every((q) => Math.hypot(q.x - x, q.z - z) >= rad + pad.shrine) &&
     Math.hypot(w.spawn.x - x, w.spawn.z - z) >= rad + pad.shrine &&
     Math.hypot(heart.x - x, heart.z - z) >= rad + pad.heart;
-  const BIG = { stalk: 0.4, prop: 0.5, shrine: 2.5, heart: 3 };
+  const BIG = { stalk: 0.4, prop: 0.5, shrine: 2.5, heart: 3 },
+    WAIL_CLEAR = 0.5;
 
   const tall = (x, z) => {
     const r = span(S.tall.r),
@@ -141,9 +145,10 @@ function dressGrove(w, tri) {
   };
   // A ring of overlapping root strips from the roof down to between h and
   // h + 0.35, swaying, its tips paler: from any side it hides what is
-  // behind it, but for the see-through rule
+  // behind it, but for the see-through rule. None rings a wailcap: its
+  // spawn stays WAIL_CLEAR beyond the ring
   const curtain = (x, z, r, h) => {
-    if (fieldAt(x, z) < r + 0.4 || !kept(x, z, r, BIG)) return null;
+    if (fieldAt(x, z) < r + 0.4 || !kept(x, z, r, BIG) || !far(x, z, r, wails, WAIL_CLEAR)) return null;
     const n = Math.ceil((TAU * r) / 0.26),
       wd = ((TAU * r) / n) * 0.75,
       ph = Rd() * TAU;
@@ -159,7 +164,8 @@ function dressGrove(w, tri) {
         sw = 0.12 + Rd() * 0.15,
         sp = Rd() * TAU,
         col = mulc(GROVE_ROOT, 0.6 + 0.4 * Rd());
-      // four rows, the lowest a pale tip
+      // four rows of quads between the five heights of Y, the lowest a
+      // pale tip that narrows to 0.55 of the strip's width
       const Y = [top, lerp(top, bot, 0.4), lerp(top, bot, 0.75), bot + 0.25, bot],
         at = (j, s) => {
           const o = Math.sin(sp + j * 1.3) * sw * (j / 4);

@@ -3,9 +3,6 @@
 // the HUD and the controls. Not in the co-op host copy: it touches the DOM.
 const blotCv = $("blots"),
   blotCx = blotCv.getContext("2d");
-// what is on the canvas: how many blots were drawn last, so an empty list is
-// cleared once and not every frame
-let blotDrawn = 0;
 // One blot: an irregular splat that stays inside its radius, drawn from its
 // seed so it is the same shape each frame. A body of 11 to 16 points, joined by
 // curves, with spikes and dips, and a few droplets round it.
@@ -38,20 +35,29 @@ function blotSplat(cx, x, y, R, seed) {
     cx.fill();
   }
 }
-// Every frame: the canvas takes the window's size in device pixels (a resize or
-// a turn of the phone changes it), G.view the window's shape for the rules, and
-// the blots are drawn at their shares of it.
+// Every frame: G.view takes the window's shape for the rules. With no blots
+// the canvas is 0 by 0 and hidden, so no page and no world without them pays
+// for a layer; with some it takes the window's size in device pixels, the
+// ratio capped at 1.5 as R.resize caps the game's (a resize or a turn of the
+// phone changes it), and the blots are drawn at their shares of it.
 function drawBlots() {
-  const w = Math.max(2, Math.round(innerWidth * (devicePixelRatio || 1))),
-    h = Math.max(2, Math.round(innerHeight * (devicePixelRatio || 1)));
   G.view = { w: innerWidth, h: innerHeight };
-  const sized = blotCv.width !== w || blotCv.height !== h;
-  if (sized) {
+  if (!G.blots.length) {
+    if (blotCv.width || blotCv.height) {
+      blotCv.width = 0;
+      blotCv.height = 0;
+      blotCv.hidden = true;
+    }
+    return;
+  }
+  const dpr = Math.min(devicePixelRatio || 1, 1.5),
+    w = Math.max(2, Math.round(innerWidth * dpr)),
+    h = Math.max(2, Math.round(innerHeight * dpr));
+  blotCv.hidden = false;
+  if (blotCv.width !== w || blotCv.height !== h) {
     blotCv.width = w;
     blotCv.height = h;
-  } else if (!G.blots.length && !blotDrawn) return;
-  blotCx.clearRect(0, 0, w, h);
-  blotDrawn = G.blots.length;
+  } else blotCx.clearRect(0, 0, w, h);
   const S = Math.min(w, h);
   for (const b of G.blots) {
     const k = Math.max(0, Math.min(1, (BLOT.life - b.t) / BLOT.fade));

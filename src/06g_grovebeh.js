@@ -75,7 +75,7 @@ EDEF.crawler = {
     snare: { kind: "snare", style: "thrust", wind: 0.7, act: 0.1, rec: 1, dmg: 4, reach: 1.2, unb: true },
   },
 };
-// t: how long a root holds, in seconds, at most
+// max: how long a root holds, in seconds, at most
 const ROOT = { max: 2 };
 // the states whose shared timers run while it is up: a flinch, a recoil, a stagger
 const CRAWL_BUSY = { hit: 1, recoil: 1, stagger: 1 };

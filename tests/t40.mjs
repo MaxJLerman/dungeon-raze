@@ -195,6 +195,34 @@ export default [
     const h = press("husk"); c.husk = h.r && h.pm < 1e-9 && h.om > 0.3;
     DF.releaseRoot();
     return { pass: Object.values(c).every((v) => v === true), ...c, d, h };`),
+  // Ruling R6: a rooted execution happens where the player stands, with no
+  // lunge; one beyond the first light swing's reach is refused and the light
+  // attack goes as ever. A husk, staggered, the player rooted by a crawler aside
+  arenaOf("husk", 1.6, "rooted, an execution is in place, and refused beyond reach", `
+    const by = DF.makeEnemy({ type: "crawler", x: p.x + 30, z: p.z, yaw: 0, node: -1 }), c = {}, reach = DF.MOVES[p.cls.chain].range;
+    // a fresh husk, staggered, gap m from the player's edge to its, on the
+    // first heading from the arena's with open floor and a clear line
+    const a0 = Math.atan2(e.x - p.x, e.z - p.z);
+    const husk = (gap) => { for (let k = 0; k < 16; k++) { const a = a0 + k * 0.4, d = gap + e.r, x = p.x + Math.sin(a) * d, z = p.z + Math.cos(a) * d;
+        if (w.fieldAt(x, z) < 1 || !w.los(p.x, p.z, x, z)) continue;
+        const o = DF.makeEnemy({ type: "husk", x, z, yaw: a + Math.PI, node: -1 }); G.enemies = [o]; DF.stagger(o); o.dur = 9; return o; } return null; };
+    const tryExec = (gap, rooted) => {
+      const o = husk(gap);
+      if (!o) return { why: "no floor at " + gap };
+      p.state = "free"; p.iframe = 0; p.stam = p.maxStam; p.lock = null; p.buf = null;
+      const r = rooted ? DF.rootPlayer(by, DF.ROOT.max) : true, x0 = p.x, z0 = p.z;
+      let exec = false, attack = false;
+      DF.taps[DF.BIND.light] = true;
+      DF.sim(0.6, () => { if (rooted && p.root > 0) p.root = DF.ROOT.max; if (p.state === "execute") exec = true; if (p.state === "attack") attack = true; });
+      const moved = Math.hypot(p.x - x0, p.z - z0);
+      DF.releaseRoot(); DF.sim(1, () => p.state !== "free");
+      return { r, exec, attack, moved, dead: o.dead };
+    };
+    const near = tryExec(1.2, true); c.near = near.r === true && near.exec && near.dead && near.moved < 1e-9;
+    // not rooted, the same execution still goes to the enemy
+    const free = tryExec(2.5, false); c.free = free.exec && free.dead && free.moved > 1;
+    const far = tryExec(Math.min(3.6, reach + 0.3), true); c.far = far.r === true && !far.exec && far.attack && far.moved < 1e-9 && !far.dead;
+    return { pass: Object.values(c).every((v) => v === true), ...c, near, free, far, reach };`),
   step("a stalk gives cover from the spray", `
     // either side of a thin stalk, 3.95 m apart: the spray is wound up by hand and lands, or not
     DF.setClass("fighter"); let at = null;

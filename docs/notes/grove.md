@@ -153,7 +153,9 @@ a glade so a player sees glimpses, not the whole room.
 
   Tall caps and curtains keep 0.4 m from stalks and 0.5 m from each other,
   2.5 m from shrines and from where the player lands, and 3 m from the
-  heart's middle, where the exit opens. The start and the rest glades take
+  heart's middle, where the exit opens. No curtain rings a wailcap: each
+  wailcap's spawn is 0.5 m or more beyond every curtain's radius
+  (`WAIL_CLEAR`; before, 5 of 97 over Groves 1 to 12 stood inside one). The start and the rest glades take
   half the tall caps and curtains (at least one each). Every prop stands
   where `fieldAt` is above 0.
 - **Glow.** `GROVE_GLOW` is the caps' palette: four blue-green linear
@@ -194,8 +196,8 @@ a glade so a player sees glimpses, not the whole room.
 - `heartUpdate()` runs each step of `update` while `G.world.heart` is set
   and there is no `G.gate`. Once no enemy with `e.node === heart.node`,
   not dead, not `hidden` and not the dummy remains, it calls
-  `openGate(G.world.heart)`, says "The way out opens" and plays
-  `SFX.shrine()`. A hidden enemy (under the floor, not yet revealed) does
+  `openGate(G.world.heart)`, says "The way out opens. Step through to
+  leave." (the form of `bossFell`'s line) and plays `SFX.shrine()`. A hidden enemy (under the floor, not yet revealed) does
   not count, so a player is never left hunting what they cannot find.
 - Stepping into it is the solo exit (`playerUpdate`): `runEnd()`, then
   `G.state = "win"`. `G.bossDead` stays false, so `runEnd` writes no record
@@ -211,9 +213,10 @@ view, never over the HUD or the touch controls. Only `blotPlayer(n)` makes
 one: the spore puffer's spray calls it with 2 on a hit, and a spore cloud
 with 1 each tick the player is inside (`d-enemies.md`).
 
-- **State.** `G.blots: [{ x, y, r, t, seed }]`. `x` and `y` are shares of the
-  screen's width and height (0 to 1), `r` a share of its shorter side, `t`
-  the age in seconds. So a resize or a turn of a phone keeps each blot where
+- **State.** `G.blots: [{ x, y, y1, r, t, seed }]`. `x` and `y` are shares of
+  the screen's width and height (0 to 1), `y1` the lowest `y` it drifts to
+  (where it was put plus `drift * life`), `r` a share of its shorter side,
+  `t` the age in seconds. So a resize or a turn of a phone keeps each blot where
   it was on the screen, and only the canvas changes size. `G.view` (`{ w, h }`,
   set by `drawBlots` each frame, 16 by 9 until then) is the screen's shape
   for the rules; `G.rm` is `RM` (`09_main.js` sets both, `DF.setRM` too),
@@ -228,13 +231,20 @@ with 1 each tick the player is inside (`d-enemies.md`).
   less of the screen at the cap, and fading blots count in full). A blot
   that would take it over refreshes the oldest (`t = 0`, same place).
   `blotPlayer` returns how many it added or refreshed.
-- **Placement.** A centre at least `clear` shorter sides from the screen's
-  middle, taken by a trial that keeps a place more often the further out it
-  is, so the edges are hit more than the middle. It uses `Math.random`.
+- **Placement.** A centre that stays at least `clear` shorter sides from
+  the screen's middle over its whole life (Ruling R7): `blotNear(x, y)` is
+  the nearest the centre comes as it drifts straight down from `y` to
+  `y + drift * life` (an end, or level with the middle if it passes it),
+  and `blotPlace` keeps only a place where that is `clear` or more. It is
+  taken by a trial that keeps a place more often the further out it is, so
+  the edges are hit more than the middle. It uses `Math.random`. A refreshed
+  blot lives a second life where it is, but drifts no lower than its `y1`,
+  so it never nears the middle either. The share is of the screen's shape
+  when it was put: a turn of a phone after that can bring a blot nearer.
 - **When it does nothing.** `blotPlayer` returns 0 in god mode and unless
   `G.state === "play"`.
 - **Life.** `blotsUpdate(dt)`, from `update` beside `cloudsUpdate`, ages
-  them, drifts `y` down unless `G.rm`, and drops them at `life`. `update`
+  them, drifts `y` down to `y1` unless `G.rm`, and drops them at `life`. `update`
   runs only in play, so a pause holds them, with no timer of their own.
 - **Clearing.** `G.blots = []` in `resetRun()` (a new run, and the hall,
   since `enterHub` calls it) and in `respawn()`.
@@ -243,21 +253,28 @@ with 1 each tick the player is inside (`d-enemies.md`).
   `#blots` is a `<canvas class="vig">` between `#vigW` and `#hud` (absolute,
   no z-index, `pointer-events: none`, opacity 1), so it is over the world,
   under every HUD block and `#touch` (z-index 3) and under `#fade` and the
-  screens. It is sized to `round(innerWidth * devicePixelRatio)` by the
-  same for the height whenever that changes, and cleared and redrawn each
-  frame, or left alone while empty. A splat is drawn from its `seed`: a body
+  screens. With no blots it is 0 by 0 and `hidden` (it starts so in the
+  page), so the cave, the sewer, the hall, the title and a Grove with none
+  pay for no layer. With some it is shown and sized to
+  `round(innerWidth * dpr)` by the same for the height, `dpr` being
+  `devicePixelRatio` capped at 1.5 as `R.resize` caps the game's, whenever
+  that changes, and cleared and redrawn each frame. A splat is drawn from its `seed`: a body
   of 11 to 16 points with spikes and dips, joined by curves, and 3 to 6
   droplets, all inside `r`. The colour is `rgba(6, 12, 8, 0.92 * fade)`,
   dark green-black. Do not use `#fade` for anything like this: it sits
   above the HUD.
 - **Tests** (`tests/t39.mjs`, smoke; also `DEVICE=iphone-se` and
   `DEVICE=iphone-16-pro-max`): the cap holds and the oldest is refreshed
-  in place; the middle is spared over 20 fresh fills; they are gone after
+  in place; the middle is spared over 20 fresh fills, at the start, at
+  `y1` and over the path between, and three fills run to the end of life;
+  a refreshed blot drifts no lower than its `y1`; they are gone after
   `life`; a death, a new run and the hall clear them; a pause, a dead
   state and god mode add none; reduced motion holds them still; a pause
   (the Escape key on real frames) holds them and play after it ages them; the
   layer's place in the DOM and its style; the canvas holds blots, within the
-  cap, and is empty with none; a phone turned and turned back keeps the
+  cap, at the capped ratio, and is 0 by 0 and hidden with none; with none it
+  is 0 by 0 and hidden in the cave, the sewer, the hall, the title and the
+  Grove; a phone turned and turned back keeps the
   canvas to the window and each blot's `x`, `y` and `r` (phones only). Look
   at `shots/t39-blots.png` and the two `-t39-blots.png` phone copies: the
   HUD, the stick, the buttons and the pause button sit on top of the blots.
@@ -295,7 +312,8 @@ health once. Tests: `tests/t40.mjs`. The packs are above (**Spawns**).
   gate not cleared. The dressing's steps: props over seeds 1, 5, 7 and 99
   (every one on open floor, at least 3 tall caps and 2 curtains in every
   glade and the heart, curtains' bottoms 0.6 to 1 m, tall caps 2.5 to 4 m,
-  `MAT.PROP` in the mesh); caps round a lurkcap (`DF.dressGrove` on Grove 5
+  `MAT.PROP` in the mesh); no wailcap inside a curtain (Groves 1 to 12);
+  caps round a lurkcap (`DF.dressGrove` on Grove 5
   with one added to its spawns); the see-through rule behind a curtain and
   from inside a tall cap's head, and only the Grove using the lit program
   with the see-through discard (`rendering.md`); `sounds` on every world;

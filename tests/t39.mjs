@@ -18,15 +18,36 @@ export default [
     const added = DF.blotPlayer(1);
     return { pass: cover <= DF.BLOT.cap + 1e-9 && n > 0 && was > 0.9 && G.blots.length === n && old.t === 0 && old.x === x && added === 1,
       n, cover, was, added };`),
-  grove("the middle is spared", `
-    const W = innerWidth, H = innerHeight, S = Math.min(W, H);
-    let n = 0, least = 9, inside = true;
+  // Ruling R7: over its whole life, so where it ends as well as where it starts
+  // (the drift is straight down, so the nearest point of its path is at an
+  // end or level with the middle); three fills also run to the end of life
+  grove("the middle is spared, from start to end of life", `
+    const W = innerWidth, H = innerHeight, S = Math.min(W, H), B = DF.BLOT;
+    const dist = (x, y) => Math.hypot((x - 0.5) * W / S, (y - 0.5) * H / S);
+    const path = (b) => { const y0 = (b.y - 0.5) * H / S, y1 = (b.y1 - 0.5) * H / S; return Math.hypot((b.x - 0.5) * W / S, y0 > 0 ? y0 : y1 < 0 ? y1 : 0); };
+    let n = 0, least = 9, leastEnd = 9, leastPath = 9, leastSim = 9, simmed = 0, lost = false, inside = true, ends = true;
     for (let i = 0; i < 20; i++) {
-      G.blots = [];
+      G.blots = []; G.enemies = [];
       DF.blotPlayer(10);
-      for (const b of G.blots) { n++; least = Math.min(least, Math.hypot((b.x - 0.5) * W / S, (b.y - 0.5) * H / S)); inside = inside && b.x >= 0 && b.x <= 1 && b.y >= 0 && b.y <= 1; }
+      for (const b of G.blots) { n++; least = Math.min(least, dist(b.x, b.y)); leastEnd = Math.min(leastEnd, dist(b.x, b.y1)); leastPath = Math.min(leastPath, path(b));
+        ends = ends && Math.abs(b.y1 - (b.y + B.drift * B.life)) < 1e-9;
+        inside = inside && b.x >= 0 && b.x <= 1 && b.y >= 0 && b.y <= 1; }
+      if (i < 3) {
+        // the real drift: to the step before the end of life
+        const live = G.blots.length;
+        DF.sim(B.life - 0.05);
+        if (G.blots.length !== live) { lost = true; continue; }
+        for (const b of G.blots) { simmed++; leastSim = Math.min(leastSim, dist(b.x, b.y)); }
+      }
     }
-    return { pass: n >= 100 && least >= DF.BLOT.clear && inside, n, least, inside };`),
+    return { pass: n >= 100 && least >= B.clear && leastEnd >= B.clear && leastPath >= B.clear && simmed >= 12 && !lost && leastSim >= B.clear && inside && ends,
+      n, least, leastEnd, leastPath, simmed, lost, leastSim, inside, ends };`),
+  grove("a refreshed blot drifts no further than its first life would", `
+    G.enemies = [];
+    DF.blotPlayer(1);
+    const b = G.blots[0], y1 = b.y1;
+    DF.sim(2); b.t = 0; DF.sim(DF.BLOT.life - 0.05);
+    return { pass: G.blots[0] === b && Math.abs(b.y - y1) < 1e-9, y: b.y, y1 };`),
   grove("they fade out and are gone", `
     DF.blotPlayer(3);
     const n = G.blots.length;
@@ -96,12 +117,29 @@ export default [
     const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     const cv = document.getElementById("blots"), cx = cv.getContext("2d");
     const dark = () => { const d = cx.getImageData(0, 0, cv.width, cv.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 40) n++; return n / (d.length / 4); };
+    // no blots: no backing store and no layer (Finding 1 of the final review)
+    const none = () => cv.width === 0 && cv.height === 0 && cv.hidden && getComputedStyle(cv).display === "none";
     await frame();
-    const empty = dark();
+    const empty = none();
     DF.blotPlayer(50); await frame();
+    const dpr = Math.min(devicePixelRatio || 1, 1.5), sized = !cv.hidden && cv.width === Math.round(innerWidth * dpr) && cv.height === Math.round(innerHeight * dpr);
     const share = dark(), cover = DF.blotCover();
     G.blots = []; await frame();
-    return { pass: empty === 0 && share > 0.05 && share <= DF.BLOT.cap + 1e-9, empty, share, cover };`),
+    const cleared = none();
+    return { pass: empty && sized && cleared && share > 0.05 && share <= DF.BLOT.cap + 1e-9, empty, sized, cleared, share, cover, w: cv.width, h: cv.height, dpr: devicePixelRatio };`),
+  // the cave, the sewer, the hall and the title with no blots: the canvas is
+  // 0 by 0 and hidden on each, after real frames
+  astep("no blots, no layer, on every page", `
+    const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const cv = document.getElementById("blots"), c = {};
+    const none = () => cv.width === 0 && cv.height === 0 && cv.hidden;
+    G.manual = true;
+    DF.newRun(5); DF.show("play"); G.state = "play"; await frame(); c.cave = none();
+    DF.newRun(5, "sewer"); DF.show("play"); G.state = "play"; await frame(); c.sewer = none();
+    DF.enterHub(); G.state = "play"; await frame(); c.hall = none();
+    DF.show("title"); G.state = "title"; await frame(); c.title = none();
+    DF.newRun(5, "grove"); DF.show("play"); G.state = "play"; G.blots = []; await frame(); c.grove = none();
+    return { pass: Object.values(c).every((v) => v === true), ...c, w: cv.width, h: cv.height };`),
   astep("a resize keeps them in place", `
     // Review Focus 1: phones only
     if (typeof __viewport !== "function") return { pass: true, skipped: "desktop" };
@@ -114,8 +152,10 @@ export default [
     const cv = document.getElementById("blots"), W0 = innerWidth, H0 = innerHeight;
     DF.blotPlayer(3);
     const keep = G.blots.map((b) => [b.x, b.y, b.r]);
-    const fits = () => cv.width === Math.round(innerWidth * devicePixelRatio) && cv.height === Math.round(innerHeight * devicePixelRatio);
+    // the ratio capped at 1.5, as R.resize caps the game's
+    const fits = () => { const dpr = Math.min(devicePixelRatio, 1.5); return cv.width === Math.round(innerWidth * dpr) && cv.height === Math.round(innerHeight * dpr); };
     const same = () => G.blots.every((b, i) => b.x === keep[i][0] && b.y === keep[i][1] && b.r === keep[i][2]);
+    await frame();
     const c = { start: fits() };
     await __viewport(H0, W0); await sleep(300); await frame();
     c.turned = innerWidth === H0 && fits() && same();

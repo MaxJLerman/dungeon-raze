@@ -4,7 +4,8 @@
 // the state and the rules, and part of the co-op host copy, so it has no DOM:
 // 08g_blots.js draws them. A blot is { x, y, r, t, seed }: x and y are shares
 // of the screen's width and height, r a share of its shorter side, t its age
-// in seconds. So a resize or a rotation keeps each where it was.
+// in seconds. So a resize or a rotation keeps each where it was. y1 is the
+// lowest it drifts to: where it was put plus a life's drift.
 // cap: the most cover at once, as a share of the screen; clear: how far a
 // blot's centre stays from the screen's centre, in shorter sides; rMin and
 // rMax: a blot's radius; life and fade: how long it lasts and how long it
@@ -25,8 +26,21 @@ function blotCover() {
   for (const b of G.blots) c += Math.PI * b.r * b.r;
   return c;
 }
-// A place for a blot's centre, clear of the screen's middle. The edges are
-// hit more than the middle: a place is kept more often the further out it is.
+// How near a blot put at (x, y) comes to the screen's middle over its life,
+// in shorter sides: it drifts straight down to y + a life's drift, so the
+// nearest is at whichever end is nearer, or level with the middle if it
+// passes it.
+function blotNear(x, y) {
+  const v = blotAspect(),
+    S = Math.min(v.w, v.h),
+    dx = ((x - 0.5) * v.w) / S,
+    y0 = ((y - 0.5) * v.h) / S,
+    y1 = y0 + (BLOT.drift * BLOT.life * v.h) / S;
+  return Math.hypot(dx, y0 > 0 ? y0 : y1 < 0 ? y1 : 0);
+}
+// A place for a blot's centre that stays clear of the screen's middle over
+// the whole of its drift (Ruling R7). The edges are hit more than the middle:
+// a place is kept more often the further out it is.
 function blotPlace() {
   const v = blotAspect(),
     S = Math.min(v.w, v.h),
@@ -35,9 +49,9 @@ function blotPlace() {
     const x = Math.random(),
       y = Math.random(),
       d = Math.hypot((x - 0.5) * v.w, (y - 0.5) * v.h) / S;
-    if (d >= BLOT.clear && Math.random() < 0.35 + 0.65 * (d / far)) return { x, y };
+    if (blotNear(x, y) >= BLOT.clear && Math.random() < 0.35 + 0.65 * (d / far)) return { x, y };
   }
-  // far from the middle in any shape of screen
+  // far from the middle in any shape of screen, and below it all its life
   return { x: 0.5, y: 0.95 };
 }
 // Up to n blots on the player's screen; how many were added or refreshed.
@@ -55,7 +69,8 @@ function blotPlayer(n) {
       o.t = 0;
     } else {
       const p = blotPlace();
-      G.blots.push({ x: p.x, y: p.y, r, t: 0, seed: (Math.random() * 0x7fffffff) | 0 });
+      const y1 = p.y + BLOT.drift * BLOT.life;
+      G.blots.push({ x: p.x, y: p.y, y1, r, t: 0, seed: (Math.random() * 0x7fffffff) | 0 });
     }
     done++;
   }
@@ -63,12 +78,14 @@ function blotPlayer(n) {
 }
 // Each step of play: they age, drift down unless motion is reduced (G.rm,
 // which 09_main.js keeps as RM) and go at the end of their life. A pause holds
-// them, as nothing steps then.
+// them, as nothing steps then. None drifts past its y1, so a refreshed blot,
+// which lives a second life where it is, stops where its first life would
+// have ended and never nears the middle.
 function blotsUpdate(dt) {
   if (!G.blots.length) return;
   for (const b of G.blots) {
     b.t += dt;
-    if (!G.rm) b.y += BLOT.drift * dt;
+    if (!G.rm) b.y = Math.min(b.y1, b.y + BLOT.drift * dt);
   }
   G.blots = G.blots.filter((b) => b.t < BLOT.life);
 }

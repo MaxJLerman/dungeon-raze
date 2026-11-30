@@ -283,6 +283,13 @@ gives E's (identity) to a rank with none, as no gate of C to S is built.
 
 Every number is a first guess, with no playtest behind it.
 
+The table scales only these: each attack's `dmg` and `wind` in `atks`, a
+type's health, the packs, the plan and the turns. Numbers held in a type's
+own table outside its `atks` stay fixed at every rank: `WAIL.wind` (the
+wailcap's scream's wind-up), `ROOT.max` (how long a snare holds), `SPORE`
+(a puffer's spore cloud), `CLOUD.dmg` (a bloater's cloud) and `EEL.dmg`
+(an eel's shock).
+
 - **`rankDefs(rank)`** is `null` for E (identity), else one entry per `EDEF`
   type: `Object.create(def)` with `hp` rounded from the scaled health and an
   `atks` object rebuilt from the type's own, each attack a copy with `dmg`

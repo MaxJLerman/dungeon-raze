@@ -191,6 +191,13 @@ export default [
     if (!w.props.length || !mat3) bad.push([s, "none", w.props.length, mat3]);
     got[s] = { ...n, mat3 }; }
   return { pass: bad.length === 0, got, bad: bad.slice(0, 8) };`),
+  // Finding 3 of the final review: no curtain rings a wailcap; each spawn
+  // stands 0.5 or more beyond every curtain's ring, over Groves 1 to 12
+  step("no wailcap stands inside a root curtain", `${groves} const bad = []; let n = 0, least = 9;
+  for (let s = 1; s <= 12; s++) { const w = gen(s), cur = w.props.filter((q) => q.kind === "curtain");
+    for (const sp of w.spawns) { if (sp.type !== "wailcap") continue; n++;
+      for (const q of cur) { const g = Math.hypot(sp.x - q.x, sp.z - q.z) - q.r; least = Math.min(least, g); if (g < 0.5 - 1e-9) bad.push([s, sp.node, +g.toFixed(2)]); } } }
+  return { pass: n >= 50 && bad.length === 0, n, least, bad: bad.slice(0, 8) };`),
   // Ruling P1: a lurkcap spawn (Task 6) stands among caps. Glade 5's world
   // dressed again with a lurkcap added to its spawns
   step("the dressing puts caps round a lurkcap", `const w = DF.genGrove(5), n = w.nodes.find((o) => o.kind === "glade");

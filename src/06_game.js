@@ -3091,7 +3091,7 @@ function heartUpdate() {
   for (const e of G.enemies)
     if (e.node === h.node && !e.dead && !e.hidden && !e.def.dummy) return;
   openGate(h);
-  say("The way out opens", "good", 4);
+  say("The way out opens. Step through to leave.", "good", 4);
   SFX.shrine();
 }
 // What any hit does to the one it lands on, before damage and knock: it
@@ -3612,10 +3612,15 @@ function playerDie() {
 }
 
 // ---- player ----
+// The staggered enemy a light attack executes (and the HUD's Execute prompt
+// names), the nearest within 3.7 of the player. Rooted feet do not lunge: a
+// rooted execution happens where the player stands, so it reaches only as far
+// as the class's first light swing, and one beyond that is no execution and the
+// light attack goes as ever (docs/notes/player.md, Roots).
 function nearestStaggered() {
   const p = G.player;
   let b = null,
-    bd = 3.7;
+    bd = p.root > 0 ? Math.min(3.7, MOVES[p.cls.chain].range) : 3.7;
   for (const e of G.enemies)
     if (
       !e.dead &&
@@ -3749,7 +3754,8 @@ function startDodge(ix, iz, il, free) {
   const p = G.player,
     d = p.cls.dodge;
   if (p.stam <= 0 && !free) return false;
-  // rooted feet do not dodge (a free one, out of a gate's arch, still goes)
+  // rooted feet do not dodge. A free one (a gate's answer) still starts, but
+  // the rooted block in playerUpdate zeroes its movement, so it moves nothing
   if (p.root > 0 && !free) return false;
   if (!free) {
     p.stam -= d.cost;
@@ -3791,10 +3797,11 @@ function startExecute(e) {
   p.t = 0;
   p.exT = e;
   p.exDone = false;
-  // the Enforcer steps back and finishes with a sniper shot
+  // the Enforcer steps back and finishes with a sniper shot. Rooted feet stay
+  // where they are (nearestStaggered keeps the target within reach)
   const back = e.r + (p.clsId === "enforcer" ? 4.5 : 1.0);
-  p.exX = e.x + Math.sin(a) * back;
-  p.exZ = e.z + Math.cos(a) * back;
+  p.exX = p.root > 0 ? p.x : e.x + Math.sin(a) * back;
+  p.exZ = p.root > 0 ? p.z : e.z + Math.cos(a) * back;
   p.iframe = 0.9;
   p.buf = null;
   e.dur = Math.max(e.dur, e.t + 1.0);
