@@ -718,7 +718,16 @@
   - Tests: `t41` (her fight), `t42` (the trip), `t43` (D opens, the record,
     the dev menu); t8, t22, t28, t35 and `coop-host` were changed where they
     pinned D sealed, and the ones that set the Grove `live` put it back to
-    its value from before.
+    its value from before. `t25` now expects the "new gate" line on the
+    sewer's clear, and `t39` lets the swallow's layer sit between the blots
+    and the HUD.
+  - Old test failures fixed, all in the tests: `t14`'s two steps on every
+    device (the template's text had been wrapped across lines), its
+    fullscreen step on the iPads (a late change into fullscreen was taken
+    for the exit; it now waits for a change out), `t29`'s room fit on oneplus-13 (the Healer's card at the
+    edge of the sideways line of cards counted as off the screen) and
+    `coop-warden`'s "sealed with nobody" (the Warden may wind up its seize
+    from 5.5 m instead of walking in).
   - Not seen by hand: all of it. Every number of her fight and the trip is
     a first guess.
   - Next: the owner's playtest of the Grove and of her, then the twist layer
@@ -771,10 +780,9 @@
     stagger loop and the grab at high ping. The wipe rule for an away player
     while the seal stands and the crush's throw through the Warden are known
     problems in `coop.md`.
-11. Two phone test failures older than the co-op lobby: `tests/t14.mjs` on
-    every device (confirmed again on `feat/library` and on `feat/healer`)
-    and `tests/t29.mjs` on four short phones. See the known problems in
-    `touch.md` and `coop.md`. Causes not investigated.
+11. A phone test failure older than the co-op lobby: `tests/t29.mjs` on
+    four short phones. See the known problems in `coop.md`. Cause not
+    investigated.
 12. A flaky host check older than the co-op lobby: "nothing on the host
     hurts or moves a proxy" in `tests/coop-host.mjs` fails now and then (2 runs in
     400 on an idle machine, 1 run of 13 during the final review of the big
@@ -799,5 +807,4 @@
 15. What remains of the Healer (`feat/healer` and `feat/healer-coop`, recorded
     above): judge the class's feel alone and with two people, then tune
     `HEALER`. Open items are the partner's guardian dash and block flash
-    (not drawn), and the two known gaps and the `coop-warden` flake in
-    `feat/healer-coop`'s record.
+    (not drawn), and the two known gaps in `feat/healer-coop`'s record.

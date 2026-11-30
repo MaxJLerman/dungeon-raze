@@ -889,17 +889,21 @@ check("sealed with nobody to fight it stays", () => {
   assert.equal(named(a, "reset").length, 0, "a wipe");
   // the fight goes on once a player is live: b comes back across the
   // chamber from where it waits (it stood on b's old spot, since nothing on
-  // the host pushes it off a proxy), and it comes for b
+  // the host pushes it off a proxy), and it comes for b: it closes in, or
+  // it winds up at b from where it stands (the seize reaches about 5.5 m,
+  // and which attack it picks is random)
   const B = h.G.world.boss,
     qc = inChamber(h, 6, Math.atan2(x - B.x, z - B.z) + Math.PI),
     d0 = Math.hypot(x - qc.x, z - qc.z);
+  let wound = false;
   run(h, 3, () => {
     dead();
     b.at(qc.x, qc.z);
+    if (boss.state === "wind" && boss.tg === b.pid) wound = true;
   });
   const d1 = Math.hypot(boss.x - qc.x, boss.z - qc.z);
   assert.equal(boss.tg, b.pid);
-  assert.ok(d1 < d0 - 1, "from " + d0.toFixed(2) + " m to " + d1.toFixed(2) + " m of b");
+  assert.ok(d1 < d0 - 1 || wound, "from " + d0.toFixed(2) + " m to " + d1.toFixed(2) + " m of b, and no wind-up at b");
 });
 check("unsealed, today's walk home still resets it", () => {
   const { h, a, b, boss } = duo(),

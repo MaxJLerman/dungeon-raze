@@ -399,8 +399,8 @@ export default [
     const c = {
       tset: vis("tset"),
       binds: !vis("binds"),
-      label: !!lab && lab.textContent.trim() === "Keep controls clear of the notch and rounded corners",
-      note: !!note && note.textContent.trim() === "Off can put buttons under the notch or a curved corner, where touches may not register.",
+      label: !!lab && lab.textContent.replace(/\\s+/g, " ").trim() === "Keep controls clear of the notch and rounded corners",
+      note: !!note && note.textContent.replace(/\\s+/g, " ").trim() === "Off can put buttons under the notch or a curved corner, where touches may not register.",
       size: !!document.getElementById("tsize"),
       opac: !!document.getElementById("topac"),
     };
@@ -667,7 +667,16 @@ export default [
     try { await document.documentElement.requestFullscreen(); real = !!fsEl(); } catch (e) {}
     await new Promise((r) => setTimeout(r, 150));
     const c = { stays: G.state === "play" };
-    if (real) { await document.exitFullscreen(); await new Promise((r) => setTimeout(r, 200)); }
+    // wait for the change out of fullscreen itself: under load it can come
+    // later than a fixed wait, and the change in can come late too, after
+    // the exit has begun, so an event while still full does not count
+    if (real) {
+      const changed = new Promise((r) => {
+        const out = () => { if (!fsEl()) { document.removeEventListener("fullscreenchange", out); r(); } };
+        document.addEventListener("fullscreenchange", out); setTimeout(r, 2000);
+      });
+      await document.exitFullscreen(); await changed; await new Promise((r) => setTimeout(r, 0));
+    }
     else document.dispatchEvent(new Event("fullscreenchange"));
     c.paused = G.state === "pause";
     play(); document.dispatchEvent(new Event("webkitfullscreenchange"));
@@ -711,7 +720,7 @@ export default [
     const hist = history.length, state0 = history.state;
     const note = r.querySelector("small");
     const c = {
-      line: !!note && note.textContent.trim() === "Tap to try landscape. If it stays upright, turn off rotation lock.",
+      line: !!note && note.textContent.replace(/\\s+/g, " ").trim() === "Tap to try landscape. If it stays upright, turn off rotation lock.",
       msg: r.querySelector("p").textContent.trim() === "Turn your device sideways to play.",
       smaller: !!note && parseFloat(getComputedStyle(note).fontSize) < parseFloat(getComputedStyle(r.querySelector("p")).fontSize),
     };
