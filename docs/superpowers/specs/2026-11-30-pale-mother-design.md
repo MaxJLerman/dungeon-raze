@@ -197,8 +197,9 @@ damage cannot skip a stage. At each mark:
   - They follow the cap per stage.
   - **Score (my call).** Growths follow the rule for everything spawned
     mid-fight, as with the brood mother's rats and Sluicejaw's bloaters:
-    they pay no score but count toward the combo and the meter. This means
-    an endless supply of them cannot be farmed.
+    they pay no score and add no combo hits, but a hit on one keeps the
+    combo meter full. This means an endless supply of them cannot be
+    farmed.
   - A growth is not a `safe` enemy. It belongs to her chamber (`inArena`),
     as the fall bloaters do.
   - When she dies, every growth withers (dies with no score), and the
