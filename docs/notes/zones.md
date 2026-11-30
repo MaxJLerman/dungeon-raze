@@ -20,9 +20,9 @@
   `turnLimit` reads it: `enemies.md`, **Ranks**); both are the gate last entered, set by
   `newRun` and not cleared in the hall or by `resetRun` (`toBase` and the
   co-op host read `G.gid` there). `G.gate` is something else: the exit gate
-  over a dead boss (`openGate(at)`, at `G.world.boss` unless told), or in
-  the Grove in its heart glade once its pack is dead (`heartUpdate`,
-  `grove.md`). `G.world` holds whichever world is active, and nothing
+  over a dead boss (`openGate(at)`, at `G.world.boss` unless told; in the
+  Grove the heart glade's middle, where the Pale Mother stood, `grove.md`).
+  `G.world` holds whichever world is active, and nothing
   else is kept loaded.
 - `enterHub(fromGate, coop = false)` builds the hall and puts the player at
   the start, or 3.5 m in front of the arch whose `gate` is `fromGate`

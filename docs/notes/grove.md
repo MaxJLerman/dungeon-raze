@@ -1,7 +1,8 @@
 # Glowcap Grove (a D gate, `grove`)
 
 The first D gate: glades joined by twisting root tunnels, with giant stalks.
-The design is `docs/superpowers/specs/2026-11-29-glowcap-grove-design.md`;
+The design is `docs/superpowers/specs/2026-11-29-glowcap-grove-design.md`,
+and its boss's `docs/superpowers/specs/2026-11-30-pale-mother-design.md`;
 the shared builders, the field and the shape every generator returns are in
 `world.md`. Its `GATES` entry stays `live: false`, so only the dev menu's
 Enter a gate reaches it, and a release build cannot.
@@ -17,9 +18,12 @@ Enter a gate reaches it, and a release build cannot.
 - **Kinds.** Every node has `kind`: `"start"` (node 0), `"heart"` (the plan's
   last node, the end of `path`), `"rest"` (`path[3]`, `path[6]` ... while the
   index is below `path.length - 1`) or `"glade"`. No node is `"room"` or
-  `"boss"`, and `world.boss` is `null`: a `boss` would set `G.inBoss` there,
-  and then `alertE` would not wake the heart's pack. `world.heart` is
-  `{ node, x, z, r }` of the heart glade.
+  `"boss"`. `world.boss` is the heart's node (its kind stays `"heart"`, so
+  the minimap does not draw it red): the heart glade is the Pale Mother's
+  chamber, with `G.inBoss` (in within its `r`, 15, out past `r` and
+  `PURSUIT.bossPad`), the boss bar and her reset on leaving
+  (`d-enemies.md`, **The Pale Mother**). `world.heart` is
+  `{ node, x, z, r }` of the heart glade, as before.
 - **Root tunnels** (`groveLine`). Each edge's `pts` runs from one glade's
   centre to the other's, about 2.5 m apart, each point `{ x, z, r }` with `r`
   swelling by `tunVar` round `tunR` (3.1). Straight out to a mouth 1 m past
@@ -52,7 +56,7 @@ Enter a gate reaches it, and a release build cannot.
   is out of each lane into its glade (the outer `lane`, 35%, of the line
   from the middle to a mouth, clear by the tunnel's radius, and to an
   alcove, clear by the alcove's), 3 m from every shrine, from where the
-  player lands and from the heart's middle, where the exit opens. Spawns
+  player lands and from the heart's middle, where she stands. Spawns
   are placed after them and keep 1.5 m off. About 2.4 to 3.2 a glade.
 - **Rest points.** `shrines[0]` is the lit start, 3.5 m from the centre of
   node 0, where the player lands; then one in each rest glade in path order,
@@ -75,11 +79,12 @@ Enter a gate reaches it, and a release build cannot.
     special and more than a third a wailcap.
   - **The rest** are the overgrown types of the cave pack's members, in
     order and repeated (`husk` to `ohusk` and so on), as many as are left.
-  - **The heart** takes the longest pack at least 5 strong: a wailcap, a
-    puffer and overgrown brutes for the rest, and one more brute while its
-    weight (threat + 1 a member) is under the heaviest glade's, so it is the
-    hardest (9 against at most 7 over seeds 1, 7 and 99). None of it is
-    hidden, so `heartUpdate` has at least 3 to wait for.
+  - **The heart** holds the Pale Mother alone: `{ type: "mother", x, z,
+    yaw, node, kind: "boss" }` at its node's middle, facing the previous
+    node of `path` (the way in, as the cave's Warden faces), pushed last
+    after the tunnel posts as the Warden is. Her fighters come with stage 2
+    (a later stage of the build). Before her, the heart took the hardest
+    pack and `heartUpdate` opened the exit when it was dead.
   - **Tunnel posts.** Each tunnel, with an even chance, takes a post at its
     middle point (`node` -1): a crawler or an overgrown husk, evenly. About
     16 a Grove, half of them crawlers. A post is in no glade, so neither the
@@ -88,7 +93,8 @@ Enter a gate reaches it, and a release build cannot.
     `resolve`, 1.5 m clear of every stalk and 2 m of every shrine, or is
     left out after 30 tries (glade members at a random spot of the glade's
     middle 0.2 to 0.65 of its radius, a post at its point only). Specials
-    are placed first. Spawns carry `{ type, x, z, yaw, node }`.
+    are placed first. Spawns carry `{ type, x, z, yaw, node }` (hers
+    `kind` too).
 - **The draw streams.** Everything above draws from `Rn = rng(seed)`, in the
   order plan, tunnels, alcoves, stalks, spawns. The mesh draws nothing.
   The dressing (`dressGrove`, below) draws from its own stream,
@@ -153,7 +159,7 @@ a glade so a player sees glimpses, not the whole room.
 
   Tall caps and curtains keep 0.4 m from stalks and 0.5 m from each other,
   2.5 m from shrines and from where the player lands, and 3 m from the
-  heart's middle, where the exit opens. No curtain rings a wailcap: each
+  heart's middle, where she stands. No curtain rings a wailcap: each
   wailcap's spawn is 0.5 m or more beyond every curtain's radius
   (`WAIL_CLEAR`; before, 5 of 97 over Groves 1 to 12 stood inside one). The start and the rest glades take
   half the tall caps and curtains (at least one each). Every prop stands
@@ -189,22 +195,19 @@ a glade so a player sees glimpses, not the whole room.
   0.1, drip 0.6, puff 0.08). Each step draws afresh, so there is no state to
   clear. All three are quiet; none has been heard by a person yet.
 
-## The exit (`heartUpdate`, `openGate` in `06_game.js`)
+## The exit (`bossFell`, `openGate` in `06_game.js`)
 
-- `openGate(at = G.world.boss)` sets `G.gate = { x: at.x, z: at.z, t: 0 }`;
-  `bossFell` calls it as before.
-- `heartUpdate()` runs each step of `update` while `G.world.heart` is set
-  and there is no `G.gate`. Once no enemy with `e.node === heart.node`,
-  not dead, not `hidden` and not the dummy remains, it calls
-  `openGate(G.world.heart)`, says "The way out opens. Step through to
-  leave." (the form of `bossFell`'s line) and plays `SFX.shrine()`. A hidden enemy (under the floor, not yet revealed) does
-  not count, so a player is never left hunting what they cannot find.
-- Stepping into it is the solo exit (`playerUpdate`): `runEnd()`, then
-  `G.state = "win"`. `G.bossDead` stays false, so `runEnd` writes no record
-  and nothing calls `clearGate`: a Grove run is never a clear. The next
-  branch puts the mother fungus in the heart glade in place of this.
+- The exit is the boss's, as in the cave and the sewer: the Pale Mother's
+  death (`kill`, then `bossFell`) clears the gate (`clearGate("grove")`,
+  unless a dev run or god mode), sets `G.bossDead`, opens the gate where she
+  stood (`openGate()`, at `G.world.boss`, the heart's middle) and says
+  "THE PALE MOTHER FALLS". Stepping into it is the solo exit
+  (`playerUpdate`): `runEnd()` records the cleared run (gate `"grove"`, rank
+  `"D"`), then `G.state = "win"`.
+- The first branch's `heartUpdate` (the exit opening once the heart's pack
+  was dead, never a clear) is gone.
 - A death after the exit opened leaves it open (`respawn` does not touch
-  `G.gate`).
+  `G.gate`), and `spawnEnemies` leaves her out once `G.bossDead`.
 
 ## Blots (`06f_blots.js` the rules, `08g_blots.js` the drawing, numbers in `BLOT`)
 
@@ -290,26 +293,30 @@ the wailcap, whose scream wakes its glade, the lurkcap, which hides among
 the caps, and the overgrown husk, brute and spitter, which cling on to 1
 health once. Tests: `tests/t40.mjs`. The packs are above (**Spawns**).
 
+Its boss, the Pale Mother, rooted in the heart glade, is in `d-enemies.md`
+("The Pale Mother"; her design is
+`docs/superpowers/specs/2026-11-30-pale-mother-design.md`). Tests:
+`tests/t41.mjs`.
+
 ## Tests
 
 - `tests/t38.mjs` (smoke): `SCRIPT=$PWD/tests/t38.mjs node test.mjs smoke`.
   It checks 25 glades all reachable with the heart at the end of `path`
-  and `boss` null; the three new fields on every world; tunnels that twist
+  and `boss` the heart's node; the three new fields on every world; tunnels that twist
   more than the cave's (mean length ratio over seeds 1, 7 and 99 more than
   the cave's plus 0.05, every tunnel at least 4 points); alcoves, stalks
   (solid, blocking sight across their centre, clear of spawns and shrines,
   at least 2 a glade on average), rest points and spawns (open floor, the
   Grove's types, in fight glades or tunnels, none in the start or rest
-  glades, the heart's pack at least 3 and the largest) over seeds 1, 5, 7
+  glades, the heart holding the Pale Mother alone) over seeds 1, 5, 7
   and 99; the packs over seeds 1, 7 and 99 (a special in every fight glade,
-  wailcaps in at least a third, every lurkcap within 2 m of a cap, the
-  heart's weight the most and at least 3 of it not hidden, some tunnel
-  posts crawlers, no cave type, and a mean a fight glade at least 1.2 times
-  the cave's over caves 1, 7 and 99); the build under 2 s; every point
-  the camera can see in a drawn piece (seeds 2, 5 and 9); no frame over cave
-  99's triangles; the exit opening once the heart's pack that can be hit is
-  dead, the win screen and no record; and the arch still sealed and the
-  gate not cleared. The dressing's steps: props over seeds 1, 5, 7 and 99
+  wailcaps in at least a third, every lurkcap within 2 m of a cap, some
+  tunnel posts crawlers, no cave type, and a mean a fight glade at least 1.2
+  times the cave's over caves 1, 7 and 99: 3.73 against 3.0); the build
+  under 2 s; every point the camera can see in a drawn piece (seeds 2, 5 and
+  9); no frame over cave 99's triangles; her death opening the exit where
+  she stood, the win screen, `G.bossDead` and one record. Her fight is
+  `tests/t41.mjs` (`d-enemies.md`). The dressing's steps: props over seeds 1, 5, 7 and 99
   (every one on open floor, at least 3 tall caps and 2 curtains in every
   glade and the heart, curtains' bottoms 0.6 to 1 m, tall caps 2.5 to 4 m,
   `MAT.PROP` in the mesh); no wailcap inside a curtain (Groves 1 to 12);
@@ -323,8 +330,8 @@ health once. Tests: `tests/t40.mjs`. The packs are above (**Spawns**).
   shrines amber, the heart blue; north is up), `shots/grove_glade.png` (the
   glade with the most stalks), `shots/grove_tunnel.png` (along the
   longest tunnel), `shots/grove_heart.png` (into the heart glade from its
-  south edge, its pack at its posts: the wailcap violet among the blue-green
-  caps, the puffer and the brutes), `shots/grove_curtain.png` (a curtain between the camera
+  south edge, empty: she is moved off with every other enemy),
+  `shots/grove_curtain.png` (a curtain between the camera
   and the player, thinned out round the line between them) and
   `shots/grove_inside.png` (the camera inside a tall cap's head: the head
   round the eye is thinned out over the whole view, a fine haze of its

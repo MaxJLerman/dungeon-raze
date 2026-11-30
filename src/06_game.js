@@ -74,6 +74,9 @@ const G = {
   ward: null,
   // how dark the cave is, { v, to }: both 0 to 1, v moving toward to (darkUpdate)
   dark: { v: 0, to: 0 },
+  // the Pale Mother's bad trip (06h_mother.js): a base by her stage, a spike
+  // her spore burst adds, and their sum k, 0 to 1
+  trip: { base: 0, spike: 0, k: 0 },
   // this run's score and combo (runFresh, 06a_score.js), the run before
   // it, { score, best, mate } when it scored, and the count of the
   // player's attacks, which keys a combo hit
@@ -2407,6 +2410,7 @@ function resetRun() {
   G.chunks = [];
   G.seal = null;
   G.dark = { v: 0, to: 0 };
+  G.trip = { base: 0, spike: 0, k: 0 };
   G.insp = null;
   G.grabGrace = 0;
   // the Healer's counter, force field and Mend do not outlive the run they were won in
@@ -2662,6 +2666,7 @@ function respawn() {
   G.shocks = [];
   G.waves = [];
   G.chunks = [];
+  G.trip = { base: 0, spike: 0, k: 0 };
   // the Warden for two's seal outlives a death: its rock goes back in, and
   // the player gets up at the door spot inside it
   if (G.seal) {
@@ -3076,23 +3081,9 @@ function bossFell(e, quiet = false) {
   SFX.win();
 }
 // The gate out of a run, over the boss's chamber once its boss is dead, or
-// at another spot (the Grove's heart glade, heartUpdate).
+// at another spot.
 function openGate(at = G.world.boss) {
   G.gate = { x: at.x, z: at.z, t: 0 };
-}
-// The Grove's way out, for this branch only (the next puts its boss in the
-// heart glade). Each play step of a world with a heart and no exit yet: once
-// no enemy of the heart glade that can be hit is left, the exit opens in its
-// middle. A hidden one (under the floor, not yet revealed) does not count,
-// so a player is never left hunting what they cannot find. It is not a
-// clear: G.bossDead stays false, so the exit writes no record.
-function heartUpdate() {
-  const h = G.world.heart;
-  for (const e of G.enemies)
-    if (e.node === h.node && !e.dead && !e.hidden && !e.def.dummy) return;
-  openGate(h);
-  say("The way out opens. Step through to leave.", "good", 4);
-  SFX.shrine();
 }
 // What any hit does to the one it lands on, before damage and knock: it
 // flashes, hunts (past the leash), learns where the player is and fills
@@ -3227,39 +3218,44 @@ function hitEnemy(e, dmg, post, o = {}) {
     kill(e);
     return;
   }
-  // A boss's phase is 1 plus the marks (shares of its full health, by
-  // default half) its health is below. Entering a later one roars, once a
-  // hit however many marks it crossed; a phase never falls here.
+  if (bossRise(e)) return;
+  hitReact(e, o);
+}
+// A boss's phase is 1 plus the marks (shares of its full health, by default
+// half) its health is below. Entering a later one roars, once a hit however
+// many marks it crossed; a phase never falls here. True when it rose. After
+// a hit (hitEnemy) and from motherStage, which puts the Pale Mother at a
+// stage as a hit would.
+function bossRise(e) {
+  const p = G.player;
   const ph =
     e.def.boss && !e.def.ownPhases
       ? 1 + (e.def.marks || [0.5]).filter((m) => e.hp < e.def.hp * m).length
       : 0;
-  if (ph > e.phase) {
-    e.phase = ph;
-    e.state = "roar";
-    e.t = 0;
-    e.posture = 0;
-    e.y = 0;
-    SFX.roar();
-    G.shake = 1;
-    G.rings.push({
-      x: e.x,
-      z: e.z,
-      r: 9,
-      t: 0,
-      dur: 0.6,
-      kind: "shock",
-      c: RED,
-    });
-    const d = Math.hypot(e.x - p.x, e.z - p.z) || 1;
-    if (d < 9) {
-      p.kx = ((p.x - e.x) / d) * 16;
-      p.kz = ((p.z - e.z) / d) * 16;
-    }
-    say((e.def.lines && e.def.lines[ph]) || "The Warden burns hotter", "", 2.5);
-    return;
+  if (ph <= e.phase) return false;
+  e.phase = ph;
+  e.state = "roar";
+  e.t = 0;
+  e.posture = 0;
+  e.y = 0;
+  SFX.roar();
+  G.shake = 1;
+  G.rings.push({
+    x: e.x,
+    z: e.z,
+    r: 9,
+    t: 0,
+    dur: 0.6,
+    kind: "shock",
+    c: RED,
+  });
+  const d = Math.hypot(e.x - p.x, e.z - p.z) || 1;
+  if (d < 9) {
+    p.kx = ((p.x - e.x) / d) * 16;
+    p.kz = ((p.z - e.z) / d) * 16;
   }
-  hitReact(e, o);
+  say((e.def.lines && e.def.lines[ph]) || "The Warden burns hotter", "", 2.5);
+  return true;
 }
 // What a hit shows and gives the player as it lands on e: sparks on the side
 // it came from (amber when a multiplier made it a crit), and unless it is
@@ -6812,7 +6808,6 @@ function update(dt) {
   shocksUpdate(dt);
   wavesUpdate(dt);
   if (G.seal) sealUpdate(dt);
-  if (G.world.heart && !G.gate) heartUpdate();
   darkUpdate(dt);
   for (const q of G.pending) {
     q.t -= dt;

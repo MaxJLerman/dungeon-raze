@@ -6,29 +6,34 @@
 // same way in a dusty yellow-green, its ring on the moss.
 function drawClouds() {
   for (const c of G.clouds) {
-    const spore = c.kind === "spore",
-      col = spore ? [0.62, 0.66, 0.22] : [0.2, 0.75, 0.1],
-      k = sat(c.t / (spore ? SPORE.life : CLOUD.life)),
-      fade = sat(c.t / 0.12) * (1 - k) * (1 - k * 0.3),
-      seed = c.x * 12.9898 + c.z * 78.233;
-    const PUFFS = 18;
-    for (let i = 0; i < PUFFS; i++) {
-      // each puff circles slowly at its own radius and rises as it thins
-      const h = Math.abs(Math.sin(seed + i * 7.31)),
-        h2 = Math.abs(Math.sin(seed * 1.7 + i * 3.17)),
-        a = (i / PUFFS) * TAU + c.t * (0.35 + h * 0.3) * (i & 1 ? 1 : -1) + h2 * 6,
-        rr = c.r * (0.1 + 0.85 * h2) * (0.85 + 0.15 * Math.sin(c.t * 1.3 + i)),
-        y = -0.1 + 0.3 * h + c.t * (0.1 + 0.12 * h2) + 0.15 * Math.sin(c.t * 1.9 + i * 2),
-        s = (0.5 + 0.8 * h) * (0.8 + 0.4 * sat(c.t / 1.2)),
-        g = 0.65 + 0.3 * h;
-      R.sprite(c.x + Math.sin(a) * rr, y, c.z + Math.cos(a) * rr, s, col[0] * g, col[1] * g, col[2], 0.26 * fade);
-    }
-    // the dense core, and the burst's flash
-    R.sprite(c.x, 0.15 + c.t * 0.1, c.z, c.r * 0.7, col[0] + 0.1, col[1] + 0.1, col[2] + 0.1, 0.1 * fade);
-    const b = sat(1 - c.t / 0.3);
-    if (b > 0) R.sprite(c.x, 0.2, c.z, c.r * 1.3, 0.7, 1, 0.5, 0.7 * b);
-    R.ring(c.x, spore ? 0.03 : -0.25, c.z, c.r * 0.9, c.r, col[0] + 0.1, col[1] + 0.15, col[2] + 0.1, 0.45 * fade);
+    const spore = c.kind === "spore";
+    drawCloud(c, spore ? [0.62, 0.66, 0.22] : [0.2, 0.75, 0.1], spore ? SPORE.life : CLOUD.life, spore ? 0.03 : -0.25);
   }
+}
+// One cloud of puffs ({ x, z, r, t }) in colour col over a life of life
+// seconds, its ring at height ry; drawClouds' look, which the Pale Mother's
+// spore burst shares (07e_motherfx.js).
+function drawCloud(c, col, life, ry) {
+  const k = sat(c.t / life),
+    fade = sat(c.t / 0.12) * (1 - k) * (1 - k * 0.3),
+    seed = c.x * 12.9898 + c.z * 78.233;
+  const PUFFS = 18;
+  for (let i = 0; i < PUFFS; i++) {
+    // each puff circles slowly at its own radius and rises as it thins
+    const h = Math.abs(Math.sin(seed + i * 7.31)),
+      h2 = Math.abs(Math.sin(seed * 1.7 + i * 3.17)),
+      a = (i / PUFFS) * TAU + c.t * (0.35 + h * 0.3) * (i & 1 ? 1 : -1) + h2 * 6,
+      rr = c.r * (0.1 + 0.85 * h2) * (0.85 + 0.15 * Math.sin(c.t * 1.3 + i)),
+      y = -0.1 + 0.3 * h + c.t * (0.1 + 0.12 * h2) + 0.15 * Math.sin(c.t * 1.9 + i * 2),
+      s = (0.5 + 0.8 * h) * (0.8 + 0.4 * sat(c.t / 1.2)),
+      g = 0.65 + 0.3 * h;
+    R.sprite(c.x + Math.sin(a) * rr, y, c.z + Math.cos(a) * rr, s, col[0] * g, col[1] * g, col[2], 0.26 * fade);
+  }
+  // the dense core, and the burst's flash
+  R.sprite(c.x, 0.15 + c.t * 0.1, c.z, c.r * 0.7, col[0] + 0.1, col[1] + 0.1, col[2] + 0.1, 0.1 * fade);
+  const b = sat(1 - c.t / 0.3);
+  if (b > 0) R.sprite(c.x, 0.2, c.z, c.r * 1.3, 0.7, 1, 0.5, 0.7 * b);
+  R.ring(c.x, ry, c.z, c.r * 0.9, c.r, col[0] + 0.1, col[1] + 0.15, col[2] + 0.1, 0.45 * fade);
 }
 // An eel's shock: every point of the shocked body's water on a 1 m lattice
 // over its room (12 m round the body's middle when it has none) lights bright

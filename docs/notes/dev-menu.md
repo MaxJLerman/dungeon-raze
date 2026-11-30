@@ -85,8 +85,9 @@
   and kept through world swaps. `hurtPlayer` still runs the dodge (and
   perfect dodge), parry and block branches, so plates can be parried back;
   a block costs no stamina or chip, and any hit past them returns `"none"`.
-  `grabPlayer`, `rootPlayer` (a root crawler's snare, `player.md`) and
-  `blotPlayer` (the Grove's ink blots, `grove.md`) refuse, and `DEV.tick()`
+  `grabPlayer`, `rootPlayer` (a root crawler's snare, `player.md`),
+  `blotPlayer` (the Grove's ink blots, `grove.md`) and `tripSpike` (the Pale
+  Mother's burst, `d-enemies.md`) refuse, and `DEV.tick()`
   at the end of `update` keeps health, stamina, flasks (3), tool charges and
   focus (100) full. `#devBadge` ("GOD") shows at the top of the screen while
   it is on. A new way of hurting, holding, rooting or blotting the player

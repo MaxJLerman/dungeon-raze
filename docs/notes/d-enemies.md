@@ -283,6 +283,117 @@ types (`grove.md`, **Spawns**).
   `t40-lurkcap-lash`, `t40-overgrown` (the three side by side) and
   `t40-overgrown-cling` (sagging, its caps and a ring glowing).
 
+## The Pale Mother (`06h_mother.js`, `05d_mother.js`, `07e_motherfx.js`)
+
+Glowcap Grove's boss, rooted in the middle of the heart glade, which is her
+chamber (`world.boss`, `grove.md`). The design is
+`docs/superpowers/specs/2026-11-30-pale-mother-design.md`. This is stage 1
+of her build: her body, place, stages, spore burst and root sweep, her
+death and the exit. Her growths, the swallow, the root lanes and the bad
+trip come after.
+
+- **Numbers.** `MOTHER` holds every number of hers, all first guesses:
+  `r` 2.2, `top` 4.2, `turn` 0.6 rad/s, `marks` `[0.75, 0.5, 0.25]`,
+  `stageTm` `[1, 0.85, 0.72, 0.61]`, `roarT` 1.0, `light` `[0.45, 1, 0.8]`
+  (the Grove's teal) and `spike` 0.4.
+- **Her table.** `EDEF.mother` is added at load time as the Grove's types
+  are, so `rankDefs` scales it: "The Pale Mother", 900 health (1125 in D),
+  posture 160, poise 2, threat 2, `boss` and `arena`, `fell` "THE PALE
+  MOTHER FALLS", `cd` 1.4, `speed` 0.1 (never used: a speed of 0 is NaN in
+  the poses), `turn`, `r` and `top` from `MOTHER`, `sight` `GROVE.heartR`
+  (15, her chamber's radius, so she never wakes for a player outside it,
+  which would reset her at once), `marks`, `stageTm`, `roarT` (1.0 for each
+  phase), `light` and `lines` (2 "Her brood stirs", 3 "The Pale Mother
+  hungers", 4 "The roots wake"; `enemies.md`, **Boss flags**). Her attacks:
+  - `burst` `{ kind: "burst", wind: 1.0, act: 0.3, rec: 0.9, dmg: 8, r: 2.2,
+    reach: 16, trig: 16 }`: the `wind` hook aims it as the wind-up ends, at
+    the player's spot no further than `reach`, stepped back toward her in
+    0.25 m until `w.los` from her holds, so it lands short of a stalk
+    (`e.bx`, `e.bz`). The `act` hook lands it on the act's last step, once:
+    a player within `r` of the spot with a clear line from it is hurt
+    through `hurtPlayer`, and only a `"hit"` also calls `blotPlayer(2)` and
+    `tripSpike()`. So a guard facing her (a block), a dodge's
+    invulnerability or a stalk in the way takes all three. It plays
+    `SFX.puff()` as it lands.
+  - `sweep` `{ kind: "sweep", wind: 0.8, act: 0.25, rec: 0.8, dmg: 9, reach:
+    4.5, trig: 5 }`: the `act` hook reaches a player within `reach` of her
+    middle on any step of the act, once, through `hurtPlayer` (blockable).
+    So standing next to her is not safe; a dodge or stepping out stops it.
+  Later attacks of hers add `from` (their first stage).
+- **Hooks (`EBEH.mother`).**
+  - `step`: pins her to her post (`hx`, `hz`) and clears any knock, so
+    nothing moves her and she never calls `eStep`. Unless she is idle and
+    unaware, she is reset (`motherReset`) when she gave up (`"return"`), the
+    player is out of her chamber (`!G.inBoss`) or dead. It runs her alert
+    itself (0.4 s, turning at `MOTHER.turn`, where the shared alert turns at
+    `turn` × 1.5), so she never turns faster than 0.6 rad/s; the shared
+    wind-up turns her at 0.9 of it.
+  - `chase`: turns her toward the player at `MOTHER.turn` and returns true,
+    so she never steps. Her cooldown out, she starts at once the attack
+    `chooseAtk` picks among those whose `trig` the player is inside
+    (`atkOk`), facing or not (her burst and sweep go every way). She takes
+    no token (a boss).
+  - `hit`: refuses every hit while she roars (`blocked`, no posture), so a
+    stage's roar takes no damage.
+  - `hpFloor`: `def.hp × marks[phase - 1] - 0.01` while `phase` is at most
+    the number of marks, else 0. With the shared phase test strict
+    (`e.hp < def.hp × m`), a hit that reaches a mark leaves her just under
+    it, in the next stage: no hit, however big (an execution's 120, a
+    Berserk or backstab multiplier, 5000 in the tests), passes two marks or
+    skips a stage. Past the last mark nothing holds, and 0 kills.
+  - `death`: `motherWither(e)`.
+- **`motherWither(e)`**: every enemy with `mom === e` and `grown` (her
+  growths, a later stage) is marked dead, gone and hidden and filtered out
+  of `G.enemies`, with no kill, score, `death` hook or `G.kills` (the
+  `crocClearBloats` way). A brood mother's rats carry `mom` too, but never
+  `grown`.
+- **`motherReset(e)`**: lets go of a hold of hers (`releaseHold`), puts her
+  at full health, phase 1, idle and unaware at her post and facing,
+  clears her attack, plan, posture, knock and flash, withers her growths
+  and sets `G.bossSeen = false`. Leaving the chamber mid-fight resets her so.
+- **`motherOf()`**: the living mother in `G.enemies`, or `null`.
+- **`motherStage(n)`** (core; tests, and the dev menu later): the living
+  mother put at the start of stage n, 1 to 4. For 2 to 4 her health goes to
+  just under that stage's mark and `bossRise(e)` (`06_game.js`, the phase
+  change `hitEnemy` runs, factored out) roars her into it with her line; 1
+  is full health in stage 1. It wakes her (`alertE`, quiet) and returns her
+  phase, or 0 with no mother.
+- **The trip's start.** `G.trip = { base, spike, k }` is declared in `G` and
+  cleared in `resetRun` and `respawn`. `tripSpike()` adds `MOTHER.spike` to
+  `spike`, never past `1 - base`, and does nothing in god mode. The rest of
+  the trip (what moves `base` and `k`, and the drawing) comes later.
+- **Her body** (`makeMotherFig`, `EFIG.mother`). Built at half size and drawn
+  at twice it (`o.sc` 2 on the root, as `makeFigure` does): a bulb in the
+  floor with nine dark roots spreading from it (`f.roots`, each on its own
+  node), a thick stalk, a pale bell cap (a dome, a lip, a knob) with a
+  skirt of 32 gill strips hanging from under its rim, and nine veins laid
+  along the dome from the vent at its crown (`f.weapon`, where the shared
+  wind-up glow shows) to the rim. On the stalk's front, under the gills, a
+  glowing knot (`f.core`) and two pale eyes (`f.headN`). `f.upper` (stalk
+  and cap) pivots at the floor; `f.cap` pivots at the stalk's top. The veins
+  and the core are listed in `f.veins`.
+- **Her pose** (`poseMother`, `EPOSE.mother`). A slow breath. A burst's
+  wind-up swells the cap to 1.2 and leans her back, its act squeezes it to
+  0.9, its recovery fills it again; a sweep's wind-up shudders her and lifts
+  her roots, its act lashes them round. Her roar rears her back, shaking; a
+  stagger rocks her; a death sags the cap and sinks her. Her veins glow in
+  `def.light`'s colour, more each stage and with each wind-up and roar.
+  `07_render.js` draws the core's sprite and her point light in `def.light`
+  too, so she glows teal, not the Warden's red.
+- **Her effects** (`drawMotherFx`, `07e_motherfx.js`, called beside
+  `drawGroveFx`). The burst: teal spores leaking up from the vent in the
+  wind-up; in the act a stream arcing from the vent to `bx`, `bz` and a ring
+  there brightening; then a spore cloud where it landed, drawn as a puffer's
+  (`drawCloud`, factored out of `drawClouds` in `07b_dfx.js`) in pale teal,
+  over the recovery's first 1.2 s. The sweep: in the wind-up, twelve cracks
+  running out over the floor to its reach (dark blobs with her glow in a
+  thin ribbon along each) and a ring at the reach; in the act a ring of
+  roots breaking up and a pale wave running out to it; a fading ring after.
+- **Her shots** (`tests/t41.mjs`): `t41-mother` (her awake in the heart, the
+  boss bar with its three notches), `t41-burst` (the cloud and its ring
+  round the player, blots on the screen) and `t41-sweep` (the cracks and
+  the ring at its reach). Her veins, core and light are teal.
+
 ## The Healer's guardian and the D types
 
 The guardian's first strike (`wardFirst`, `player.md`) sees an enemy in the
@@ -442,6 +553,21 @@ D type plays online yet (D is sealed in co-op).
   Grove's heart away (`w.heart = null`), so the empty glade does not open
   the exit over the shots, and its later shots move the player and the
   enemies into a glade with nothing tall in the camera's way.
+- Run `tests/t41.mjs` after any change to the Pale Mother or the shared
+  boss marks: `SCRIPT=$PWD/tests/t41.mjs node test.mjs smoke`. Beside the
+  shared pieces (a boss's own line, stage timing, a hold's press and limit)
+  it checks her place in Groves 1, 7 and 99 (one spawn at `w.boss`, pushed
+  last), that 10 s awake with the player circling at 8 m never moves her
+  and turns her no faster than 0.6 rad/s, D's 1125 health and her table,
+  the marks (four hits of 5000, plain and as an execution, each waiting out
+  the roar: phases 2, 3 and 4 just under each mark, then dead), no damage
+  in her roar, her burst's wind-up in each stage (0.9 × `stageTm`), the
+  burst (a hit hurts, blots and spikes the trip; a guard, a dodge in the act
+  and a stalk in the way do none of it), the sweep (a hurt at 3 m, none at
+  6 m, none through a dodge), her reset on leaving (from stage 3 through
+  `motherStage`), her death (the exit at her spot, her line, the win
+  screen, the Grove cleared and one record of rank D) and the boss bar's
+  three notches; and three shots (above): look at them.
 - Run `tests/t24.mjs` after any change to the shared rules for bound types,
   hidden or safe enemies, the held state, or the bloater, eel, siren and
   drain grabber, and after any change to where they are placed:

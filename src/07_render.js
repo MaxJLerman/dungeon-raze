@@ -1260,6 +1260,7 @@ function render() {
   drawSongs();
   drawWakes();
   drawGroveFx();
+  drawMotherFx();
   drawMouths();
   drawDust();
   // ---- fx ----
@@ -1312,8 +1313,10 @@ function render() {
       R.ring(e.x, 0.15, e.z, e.r + 0.5, e.r + 0.9, 1, 0.6, 0.15, 0.9 * pu2);
     }
     if (f.core) {
-      const q = R.nodePos(f.core);
-      R.sprite(q[0], q[1], q[2], e.phase >= 2 ? 1.5 : 0.9, 1, 0.25, 0.1, 0.7);
+      // in the boss's own light's colour, if it has one
+      const q = R.nodePos(f.core),
+        lc = e.def.light || [1, 0.25, 0.1];
+      R.sprite(q[0], q[1], q[2], e.phase >= 2 ? 1.5 : 0.9, lc[0], lc[1], lc[2], 0.7);
     }
   }
   if (p.lock && !p.lock.dead) {

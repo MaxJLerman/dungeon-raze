@@ -101,7 +101,8 @@
   of the 38 m and 30 m limits. `ownPhases: true` skips `hitEnemy`'s
   phase change and roar, for a boss with its own phases. For any other
   boss `hitEnemy` sets `e.phase` to 1 plus the number of `def.marks`
-  (shares of full health, `[0.5]` when it has none) its health is below;
+  (shares of full health, `[0.5]` when it has none) its health is below
+  (`bossRise(e)`, which `motherStage` runs too);
   when that is above its phase it enters it with the roar (state `"roar"`,
   posture cleared, the sound, shake and shock ring), once a hit however
   many marks the hit crossed. A phase never falls there; the boss's reset
@@ -111,9 +112,10 @@
   be chosen in (`chooseAtk`); without it `p2: true` means 2, else 1.
   Readers of "the second phase" (the speed 1.2 and tempo 0.85 in
   `enemyUpdate`, the glow and sprite in `07_render.js`, a co-op page's
-  tempo) read `e.phase >= 2`. Only the Warden for two (`coop.md`) has
-  `marks` or `roarT` today, and only its `seize` has `from` (3); `EDEF`
-  carries none of them. The seize (`kind: "seize"`, style `"seize"`, both
+  tempo) read `e.phase >= 2`. The Warden for two (`coop.md`) and the Pale
+  Mother (`EDEF.mother`, `d-enemies.md`) have `marks` and `roarT`; only the
+  Warden for two's `seize` has `from` (3). Her `hpFloor` holds each mark
+  just under it, so no hit passes two. The seize (`kind: "seize"`, style `"seize"`, both
   arms wide in the wind-up) has no hit of its own on the host; `EBEH.warden`,
   which only the host copy registers, keeps it out of `chooseAtk` for 14 s
   after a seize (`coop.md`). An attack's `after` (the Warden for two's slam only, `coop.md`)
