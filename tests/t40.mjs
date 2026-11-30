@@ -2,10 +2,12 @@
 // docs/notes/player.md "Roots"). Run with: SCRIPT=$PWD/tests/t40.mjs node test.mjs smoke
 // Every step returns an object with a boolean `pass`.
 const step = (name, body) => ({ name, eval: `(() => { const { G, cam } = DF; G.manual = true; ${body} })()` });
+const astep = (name, body) => ({ name, eval: `(async () => { const { G, cam } = DF; G.manual = true; ${body} })()` });
 // Grove 5, the Fighter, every enemy gone, one enemy of the given type `dist` m in front of
 // the player and facing them; no blots, no clouds, keys up
-const arenaOf = (type, dist, name, body) => step(name, `DF.setClass("fighter"); DF.newRun(5, "grove"); DF.show("play"); G.state = "play";
-  const p = G.player, w = G.world; G.blots = []; G.clouds = []; G.projs = []; p.lock = null;
+// (the heart is taken away, so the empty glade does not open the exit over the shots)
+const arenaOf = (type, dist, name, body, mk = step) => mk(name, `DF.setClass("fighter"); DF.newRun(5, "grove"); DF.show("play"); G.state = "play";
+  const p = G.player, w = G.world; w.heart = null; G.blots = []; G.clouds = []; G.projs = []; p.lock = null;
   for (const k in DF.keys) DF.keys[k] = false;
   G.enemies = []; const e = DF.makeEnemy({ type: "${type}", x: p.x, z: p.z + ${dist}, yaw: Math.PI, node: -1 }); w.resolve(e, e.r); G.enemies.push(e);
   // straight ahead if that is floor, else the first heading round the player with floor and a clear line
@@ -16,11 +18,32 @@ const arenaOf = (type, dist, name, body) => step(name, `DF.setClass("fighter"); 
   const stam = () => { p.stam = p.maxStam; };
   // looking at the pair from the side, a little above
   const look = () => { const a = Math.atan2(e.x - p.x, e.z - p.z) + 0.9; p.lock = null; cam.yaw = a; cam.pitch = 0.45; cam.px = p.x; cam.pz = p.z; };
+  // for the shots: the player and every enemy moved together into a glade, away from the lit
+  // start's plinth, to a spot where both stand on open floor in sight of each other and nothing
+  // tall stands between the camera (off the line to the enemy by off, as look and the shots set
+  // it) and either of them
+  const segD = (q, a, b) => { const dx = b.x - a.x, dz = b.z - a.z, t = Math.max(0, Math.min(1, ((q.x - a.x) * dx + (q.z - a.z) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(q.x - a.x - dx * t, q.z - a.z - dz * t); };
+  // (every enemy within 8 m of the one in front is kept in view too)
+  const clearView = (P, E, off, Es) => { const cy = Math.atan2(E.x - P.x, E.z - P.z) + off, C = { x: P.x - Math.sin(cy) * cam.dist, z: P.z - Math.cos(cy) * cam.dist };
+    if (w.fieldAt(C.x, C.z) < 0.8 || !w.los(C.x, C.z, P.x, P.z) || !Es.every((o) => w.los(C.x, C.z, o.x, o.z) && w.fieldAt(o.x, o.z) >= 1.2)) return false;
+    return ![...w.stalks, ...w.props.filter((q) => q.kind === "tall" || q.kind === "curtain")].some((q) => segD(q, C, P) < q.r + 0.7 || Es.some((o) => segD(q, C, o) < q.r + 0.7)); };
+  const shift = (off = 0.9) => { const near = G.enemies.filter((o) => Math.hypot(o.x - e.x, o.z - e.z) < 8);
+    for (const n of w.nodes) { if (n.kind !== "glade") continue;
+    for (let k = 0; k < 9; k++) { const a = k * 0.7, d = k ? n.r * 0.45 : 0, dx = n.x + Math.sin(a) * d - p.x, dz = n.z + Math.cos(a) * d - p.z, P = { x: p.x + dx, z: p.z + dz }, E = { x: e.x + dx, z: e.z + dz };
+      if (w.fieldAt(P.x, P.z) < 1.5 || w.fieldAt(E.x, E.z) < 1.5 || !w.los(P.x, P.z, E.x, E.z) || !clearView(P, E, off, near.map((o) => ({ x: o.x + dx, z: o.z + dz })))) continue;
+      p.x += dx; p.z += dz; for (const o of G.enemies) { o.x += dx; o.z += dz; o.hx += dx; o.hz += dz; } return true; } } return false; };
   // the crawler comes, tells and snares; false if it never did
   const snare = () => { let ok = false; DF.sim(6, () => { keep(); if (p.root > 0) { ok = true; return false; } }); return ok; };
   try { ${body} } finally { for (const k in DF.keys) DF.keys[k] = false; }`);
 const puffer = (name, body) => arenaOf("puffer", 3, name, body);
 const crawler = (name, body) => arenaOf("crawler", 4, name, body);
+const wailcap = (name, body) => arenaOf("wailcap", 4, name, body);
+const lurkcap = (name, body, dist = 5, mk) => arenaOf("lurkcap", dist, name, body, mk);
+const ohusk = (name, body) => arenaOf("ohusk", 3, name, body);
+// a husk behind the wailcap (2 m further from the player, facing away, so it
+// never sees the player itself) in node n, and the same far off in node m
+const pair = `const away = Math.atan2(e.x - p.x, e.z - p.z), put = (type, d, node) => { const o = DF.makeEnemy({ type, x: e.x + Math.sin(away) * d, z: e.z + Math.cos(away) * d, yaw: away, node }); G.enemies.push(o); return o; };
+  e.node = 3; const A = put("husk", 2, 3), B = put("husk", 40, 4);`;
 
 export default [
   step("the types, the tables and the exports", `
@@ -35,6 +58,14 @@ export default [
       bodies: typeof DF.EFIG.puffer === "function" && typeof DF.EFIG.crawler === "function" && !!DF.EPOSE.puffer && !!DF.EPOSE.crawler,
       hooks: !!DF.EBEH.puffer && !!DF.EBEH.crawler,
     };
+    const wc = D.wailcap, lc = D.lurkcap, l = lc && lc.atks.lash;
+    c.wailcap = !!wc && wc.name === "Wailcap" && wc.threat === 0 && wc.hp === 20 && wc.posture === 10 && wc.speed === 0 && wc.r === 0.5 && wc.sight === 10 && Object.keys(wc.atks).length === 0;
+    c.lurkcap = !!lc && lc.name === "Lurkcap" && lc.threat === 1 && lc.hp === 45 && lc.posture === 40 && lc.speed === 0.6 && lc.r === 0.55 && lc.ambush === true && lc.disguise === true;
+    c.lash = !!l && l.style === "sweep" && l.wind === 0.35 && l.act === 0.12 && l.rec === 0.6 && l.dmg === 10 && l.reach === 2.2 && l.arc === 1.2 && l.chain === 2;
+    c.overgrown = [["ohusk", "husk", "Overgrown Husk"], ["obrute", "brute", "Overgrown Brute"], ["ospit", "spit", "Overgrown Spitter"]].every(([o, b, n]) => { const d = D[o];
+      return !!d && d.name === n && d.cling === true && d.hp === D[b].hp && d.threat === D[b].threat && d.speed === D[b].speed && JSON.stringify(d.atks) === JSON.stringify(D[b].atks)
+        && DF.EBEH[o] && DF.EBEH[o].hpFloor === DF.clingFloor && typeof DF.EFIG[o] === "function"; });
+    c.more = typeof DF.EFIG.wailcap === "function" && typeof DF.EFIG.lurkcap === "function" && !!DF.EBEH.wailcap && !!DF.EBEH.lurkcap && typeof DF.SFX.wail === "function";
     return { pass: Object.values(c).every((v) => v === true), ...c };`),
 
   // ---- the spore puffer ----
@@ -196,6 +227,73 @@ export default [
     DF.devGate("grove"); G.manual = true;
     return { pass: G.state === "play" && G.world.sounds === "grove" && !!G.world.heart && G.player.root === 0, state: G.state };`),
 
+  // ---- the wailcap ----
+  wailcap("it winds up, then wakes its own glade only", `${pair}
+    const c = {}; let token = false; const x0 = e.x, z0 = e.z;
+    DF.sim(0.9, () => { keep(); if (e.token) token = true; });
+    c.quiet = !A.aware && !B.aware;
+    DF.sim(0.3, () => { keep(); if (e.token) token = true; });
+    c.woke = A.aware && !B.aware;
+    // nothing else near it from here on, so only the wailcap could move it
+    DF.kill(A);
+    DF.sim(3.8, () => { keep(); if (e.token) token = true; });
+    c.still = e.x === x0 && e.z === z0; c.token = !token;
+    return { pass: Object.values(c).every((v) => v === true), ...c, a: A.aware, b: B.aware, dx: e.x - x0, dz: e.z - z0 };`),
+  wailcap("killed in the wind-up, it never screams", `${pair}
+    DF.sim(0.5, keep); const winding = !A.aware; DF.kill(e);
+    DF.sim(2, keep);
+    return { pass: winding && !A.aware && !B.aware, winding, a: A.aware };`),
+  wailcap("it screams again while it still sees you", `${pair}
+    const n = { k: 0 }, keepWail = DF.SFX.wail; DF.SFX.wail = () => n.k++;
+    try { DF.sim(1.2, keep); const one = n.k; DF.sim(4, keep); return { pass: one === 1 && n.k === 2, one, two: n.k }; }
+    finally { DF.SFX.wail = keepWail; }`),
+  wailcap("the dummy, a boss and an ambush type are not woken by it", `${pair}
+    // far behind, out of each other's reach and of their own sight of the player
+    const D = put("dummy", 22, 3), W = put("warden", 34, 3), C = put("crawler", 20, 3); C.x += 6;
+    DF.sim(1.5, () => { keep(); D.x = D.hx; });
+    const c = { screamed: A.aware, dummy: D.state === "idle" && D.alertIn <= 0, boss: !W.aware, crawler: !C.aware && C.hidden };
+    return { pass: Object.values(c).every((v) => v === true), ...c };`),
+
+  // ---- the lurkcap ----
+  lurkcap("hidden and untargetable until close", `
+    const hp0 = e.hp; cam.yaw = Math.atan2(e.x - p.x, e.z - p.z); p.yaw = cam.yaw;
+    DF.hitEnemy(e, 10); const lock = DF.pickLock();
+    DF.sim(1, keep);
+    return { pass: e.hidden && e.hp === hp0 && lock !== e && e.hidden, hidden: e.hidden, hp: e.hp, lock: !!lock };`),
+  lurkcap("within 2.5 m it reveals and lashes twice", `
+    let n = 0, last = p.hp, shown = false, done = false;
+    DF.sim(3, () => { p.stam = p.maxStam; if (p.hp < last) n++; p.hp = p.maxHp; last = p.hp; if (!e.hidden) shown = true;
+      if (shown && e.state === "chase") { done = true; return false; } });
+    return { pass: done && n === 2 && e.hidden === false, done, n, hidden: e.hidden };`, 1.6),
+  lurkcap("after its lash it fights where it stands, and lashes again", `
+    let shown = false; DF.sim(3, () => { keep(); if (!e.hidden) shown = true; if (shown && e.state === "chase") return false; });
+    const x0 = e.x, z0 = e.z; let again = false;
+    DF.sim(4, () => { keep(); if (e.state === "act") again = true; });
+    const moved = Math.hypot(e.x - x0, e.z - z0);
+    return { pass: shown && again && moved < 1.5 && !e.hidden, shown, again, moved };`, 1.6),
+  lurkcap("drawn as a cap while hidden", `
+    const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
+    await frame(); await frame();
+    return { pass: e.def.disguise === true && e.hidden && e.vis === true, disguise: e.def.disguise, hidden: e.hidden, vis: e.vis };`, 5, astep),
+
+  // ---- the overgrown types ----
+  ohusk("the first killing blow leaves it on 1, once", `
+    DF.hitEnemy(e, 999); const c = { one: e.hp === 1, clung: e.clung === true, clingT: e.clingT === 1.5, alive: !e.dead };
+    DF.hitEnemy(e, 1); c.dead = e.dead;
+    return { pass: Object.values(c).every((v) => v === true), ...c, hp: e.hp };`),
+  ohusk("damage over time kills a clung one", `
+    DF.hitEnemy(e, 999); const clung = e.clung && e.hp === 1;
+    const b = DF.makeEnemy({ type: "bloater", x: e.x, z: e.z, yaw: 0, node: -1 }); G.enemies.push(b); DF.kill(b);
+    p.x = e.x + 6; const x = e.x, z = e.z;
+    DF.sim(1.2, () => { keep(); if (!e.dead) { e.x = x; e.z = z; } });
+    return { pass: clung && e.dead, clung, dead: e.dead, hp: e.hp };`),
+  step("the dummy never clings", `
+    const d = DF.clingFloor({ hp: -5, def: DF.EDEF.dummy }), o = DF.clingFloor({ hp: 5, def: DF.EDEF.ohusk });
+    return { pass: d === -Infinity && o === -Infinity, d, o };`),
+  step("a D overgrown husk has D's health", `DF.newRun(5, "grove");
+    const E = DF.EDEF, g = G.edef;
+    return { pass: g.ohusk.hp === Math.round(E.ohusk.hp * 1.25) && g.obrute.hp === Math.round(E.obrute.hp * 1.25) && g.wailcap.hp === Math.round(E.wailcap.hp * 1.25), ohusk: g.ohusk.hp };`),
+
   // ---- shots ----
   { ...puffer("shot: the puffer's swell", `
     DF.alertE(e, true); let at = false;
@@ -216,5 +314,40 @@ export default [
     const ok = snare(); DF.sim(0.25, keep);
     look();
     return { pass: ok && p.root > 0, root: p.root };`), wait: 600, shot: "t40-crawler-snare" },
+  { ...wailcap("shot: the wailcap's scream", `${pair} const sh = shift();
+    let at = false; DF.sim(2, () => { keep(); if (e.wailAt !== undefined && G.t - e.wailAt >= 0.15) { at = true; return false; } });
+    look();
+    return { pass: at && sh, sh };`), wait: 600, shot: "t40-wailcap-scream" },
+  // a real lurkcap of Grove 5, among the caps the dressing put round it, from 4 m
+  { ...step("shot: a lurkcap among the caps", `DF.setClass("fighter"); DF.newRun(5, "grove"); DF.show("play"); G.state = "play";
+    const p = G.player, w = G.world; w.heart = null; G.blots = [];
+    const all = G.enemies.filter((o) => o.type === "lurkcap");
+    if (!all.length) return { pass: false, why: "no lurkcap in Grove 5" };
+    for (const e of all) {
+    // 3.5 m off, the camera turned 0.9 off the line to it, with nothing tall between the camera and either of them
+    const segD = (q, a, b) => { const dx = b.x - a.x, dz = b.z - a.z, t = Math.max(0, Math.min(1, ((q.x - a.x) * dx + (q.z - a.z) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(q.x - a.x - dx * t, q.z - a.z - dz * t); };
+    const tall = [...w.stalks, ...w.props.filter((q) => q.kind === "tall" || q.kind === "curtain")];
+    let at = null; for (let a = 0; a < 6.3 && !at; a += 0.15) { const x = e.x + Math.sin(a) * 3.5, z = e.z + Math.cos(a) * 3.5, cy = Math.atan2(e.x - x, e.z - z) - 0.9,
+        C = { x: x - Math.sin(cy) * cam.dist, z: z - Math.cos(cy) * cam.dist };
+      if (w.fieldAt(x, z) > 1.5 && w.fieldAt(C.x, C.z) > 0.8 && w.los(x, z, e.x, e.z) && w.los(C.x, C.z, e.x, e.z) && !tall.some((t) => segD(t, C, e) < t.r + 0.7 || segD(t, C, { x, z }) < t.r + 0.7)) at = { x, z }; }
+      if (!at) continue;
+      G.enemies = [e]; p.x = at.x; p.z = at.z; p.lock = null; const yaw = Math.atan2(e.x - p.x, e.z - p.z); p.yaw = yaw; cam.yaw = yaw - 0.9; cam.pitch = 0.4; cam.px = p.x; cam.pz = p.z;
+      const caps = w.props.filter((q) => q.kind === "cap" && Math.hypot(q.x - e.x, q.z - e.z) < 2).length;
+      return { pass: e.hidden && caps >= 2, caps, n: all.length }; }
+    return { pass: false, why: "no clear view of any lurkcap", n: all.length };`), wait: 600, shot: "t40-lurkcap-hidden" },
+  { ...lurkcap("shot: the lurkcap's lash", `
+    const sh = shift(); let at = false; DF.sim(2, () => { keep(); if (e.state === "act" && e.t >= e.atk.act * 0.5) { at = true; return false; } });
+    look();
+    return { pass: at && sh, sh };`, 1.6), wait: 600, shot: "t40-lurkcap-lash" },
+  { ...ohusk("shot: the overgrown types", `
+    const away = Math.atan2(e.x - p.x, e.z - p.z) + Math.PI / 2;
+    for (const [t, d] of [["obrute", 2.6], ["ospit", -2.2]]) { const o = DF.makeEnemy({ type: t, x: e.x + Math.sin(away) * d, z: e.z + Math.cos(away) * d, yaw: e.yaw, node: -1 }); G.enemies.push(o); }
+    const sh = shift(0.35);
+    const a = Math.atan2(e.x - p.x, e.z - p.z) + 0.35; p.lock = null; cam.yaw = a; cam.pitch = 0.3; cam.px = p.x; cam.pz = p.z;
+    return { pass: G.enemies.length === 3 && sh, sh };`), wait: 600, shot: "t40-overgrown" },
+  { ...ohusk("shot: an overgrown husk clinging on", `
+    const sh = shift(); DF.hitEnemy(e, 999); DF.sim(0.4, keep);
+    look();
+    return { pass: e.clung && e.clingT > 0 && !e.dead && sh, sh, clingT: e.clingT };`), wait: 600, shot: "t40-overgrown-cling" },
   step("put back", `DF.setClass("fighter"); DF.newRun(5, "grove"); return { pass: true };`),
 ];

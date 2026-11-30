@@ -161,6 +161,12 @@
   part in being woken or waking others: it is left out of `seeingMate`,
   `callPack`, `alertE`'s neighbour wake and the sight wake-up, and its own
   rule says when it acts. No hidden enemy is woken by sight either.
+  `aloof: true` is that rule without the hiding: an aloof type (the Grove's
+  wailcap) starts shown, but is left out of the same four, so only its own
+  hook wakes it and it wakes nobody but by its own rule. `disguise: true`
+  keeps a hidden enemy drawn (the lurkcap, as a scenery cap) with no eyes,
+  wind-up glow, shadow or tag; everything else still treats it as hidden.
+  `d-enemies.md` has both.
 - **Aloft.** `e.aloft` is an enemy up in the wall where only shots reach it
   (the crocodile in its tunnel phase). Every place that skips `e.hidden`
   skips `e.aloft` too, except two: the player's shot hit loop in

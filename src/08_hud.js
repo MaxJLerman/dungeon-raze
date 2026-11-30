@@ -191,7 +191,8 @@ const HUD = (() => {
     // has not noticed the player yet gets the tag alone.
     let n = 0;
     const slot = (e) => {
-      if (n >= ebars.length || e.dead || !e.vis || e === boss) return;
+      // a disguised one is drawn while hidden (vis) but has no tag
+      if (n >= ebars.length || e.dead || !e.vis || e.hidden || e === boss) return;
       if (Math.hypot(e.x - p.x, e.z - p.z) > 26) return;
       const s = R.toScreen(e.x, e.def.top + 0.25, e.z);
       if (!s) return;

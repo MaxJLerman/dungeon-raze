@@ -291,21 +291,24 @@ function dressGrove(w, tri) {
       hang(q.x, q.z);
     }
   }
-  // Ruling P1 of the plan: every lurkcap stands among caps
+  // Ruling P1 of the plan: every lurkcap stands among caps, 0.9 to 1.7 m
+  // off it round about it, each on open floor and clear of the stalks as
+  // any cap is; a spot that is not is tried again, up to four times a cap
   for (const sp of w.spawns) {
     if (sp.type !== "lurkcap") continue;
     const k = count(S.caps.lurk),
       ph = Rd() * TAU;
-    for (let i = 0; i < k; i++) {
+    for (let i = 0, got = 0; i < k * 4 && got < k; i++) {
       const a = ph + (i / k) * TAU + (Rd() - 0.5) * 0.6,
         d = 0.9 + Rd() * 0.8,
         x = sp.x + Math.cos(a) * d,
         z = sp.z + Math.sin(a) * d,
         r = span(S.caps.r),
         h = Math.max(span(S.caps.h), r * 1.1);
-      if (fieldAt(x, z) < 0.3) continue;
+      if (fieldAt(x, z) < 0.3 || !far(x, z, r, w.stalks, 0.1)) continue;
       cap(x, z, r, h, pal());
       props.push({ kind: "cap", x, z, r, h });
+      got++;
     }
   }
   for (const q of props) delete q.c;

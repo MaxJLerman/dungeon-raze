@@ -25,8 +25,10 @@ export default [
   // Glowcap Grove's mesh, materials, spawns, pieces and lights for three
   // seeds (set when its layout went in, the Grove's Task 2; the mesh,
   // materials, pieces and lights moved with its props, glades' lights and
-  // halos and its own fog in Task 3, the spawns did not)
-  step("Grove layouts keep their hashes", `const GOLD = {"1":[-1909292928,814003944,283945072,-70473900,-366337800,1305105637],"7":[932828548,438854432,-617174528,935023998,-1217797881,805628869],"99":[1590602505,-1291542336,47070528,-1810782989,-498381530,578010817]};
+  // halos and its own fog in Task 3, the spawns did not; the spawns, and
+  // with them the caps round each lurkcap, so the mesh and the pieces, moved
+  // with the Grove's own packs in Task 6, the lights and halos did not)
+  step("Grove layouts keep their hashes", `const GOLD = {"1":[-50890864,-1502611080,1170677872,-366589509,2022646272,1305105637],"7":[54006033,824270000,-1513036288,-925608287,1130130321,805628869],"99":[1972859154,179128800,-919908032,-1081011284,627962151,578010817]};
   const h = (a) => { let x = 0; for (let i = 0; i < a.length; i++) x = (x * 31 + Math.round(a[i] * 1000)) | 0; return x; };
   const hs = (s) => { let x = 0; for (let i = 0; i < s.length; i++) x = (x * 31 + s.charCodeAt(i)) | 0; return x; };
   const got = {}; for (const s of [1, 7, 99]) { const w = DF.genGrove(s);

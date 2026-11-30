@@ -1,7 +1,8 @@
 // ---- effects of Glowcap Grove's enemies ----
 // Drawn each frame beside drawWakes (07_render.js), from the enemies' own
-// state: a puffer's spray, and a hidden crawler's ripple in the moss (it is
-// not drawn while hidden, so this is the only sign of it). Effects only
+// state: a puffer's spray, a hidden crawler's ripple in the moss (it is
+// not drawn while hidden, so this is the only sign of it), a wailcap's
+// wind-up and scream, and the glow of an overgrown one clinging on. Effects only
 // (R.sprite, R.ring, R.flat, R.blob), as 07b_dfx.js.
 const SPORE_COL = [0.62, 0.66, 0.22],
   MOSS_COL = [0.42, 0.55, 0.3];
@@ -10,7 +11,48 @@ function drawGroveFx() {
     if (e.dead || Math.hypot(e.x - R.cam.x, e.z - R.cam.z) > 66) continue;
     if (e.type === "puffer") drawSpray(e);
     else if (e.type === "crawler" && e.hidden) drawRipple(e);
+    else if (e.type === "wailcap") drawWail(e);
+    else if (e.clingT > 0) drawCling(e);
   }
+}
+// The wailcap's colour, violet-pink (not the scenery caps' blue-green)
+const WAIL_COL = [1, 0.42, 0.85];
+// Its wind-up: a glow over the cap that pulses quicker as it comes and a
+// tight ring at its foot. Its scream: rings racing out over the floor and
+// a burst at the mouth, for 1.2 s, the first ring out to about its sight.
+function drawWail(e) {
+  if (!e.vis) return;
+  const c = WAIL_COL,
+    since = e.wailAt === undefined ? 9 : G.t - e.wailAt;
+  if (wailWinding(e)) {
+    const k = sat(e.wailT / WAIL.wind),
+      pu = 0.5 + 0.5 * Math.sin(G.t * (8 + 18 * k));
+    R.sprite(e.x, 1.1, e.z, 1.2 + 0.6 * k, c[0], c[1], c[2], (0.2 + 0.4 * pu) * k);
+    R.ring(e.x, 0.04, e.z, 0.7 - 0.2 * pu, 0.82 - 0.2 * pu, c[0], c[1], c[2], 0.6 * k);
+  }
+  if (since < 1.2) {
+    const m = e.fig.mouth ? R.nodePos(e.fig.mouth) : [e.x, 0.5, e.z];
+    for (let i = 0; i < 3; i++) {
+      const u = since / 1.2 - i * 0.12;
+      if (u <= 0 || u >= 1) continue;
+      const r = 0.6 + u * 9;
+      R.ring(e.x, 0.05, e.z, r, r + 0.35, c[0], c[1], c[2], 0.75 * (1 - u));
+      R.ring(e.x, 1.0, e.z, r * 0.7, r * 0.7 + 0.18, c[0], c[1], c[2], 0.35 * (1 - u));
+    }
+    if (since < 0.5) R.sprite(m[0], m[1], m[2], 0.9 + since * 2, c[0], c[1], c[2], 0.8 * (1 - since / 0.5));
+  }
+}
+// An overgrown one clinging on: a pulsing glow of its caps' colour over its
+// back and a faint ring at its feet, so one more hit is seen to finish it.
+function drawCling(e) {
+  if (!e.vis || e.dead) return;
+  const k = clingK(e),
+    c = GROVE_GLOW[0].c,
+    pu = 0.75 + 0.25 * Math.sin(G.t * 9),
+    sc = e.fig.o.sc;
+  if (!k) return;
+  R.sprite(e.x, 1.2 * sc, e.z, 1.3 * sc, c[0], c[1], c[2], 0.55 * k * pu);
+  R.ring(e.x, 0.05, e.z, e.r + 0.2, e.r + 0.45, c[0], c[1], c[2], 0.5 * k * pu);
 }
 // The wind-up leaks a few spores from the vent; the act throws a cone of them
 // out to the spray's reach within its arc, which drifts and thins over the

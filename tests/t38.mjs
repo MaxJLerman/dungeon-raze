@@ -8,6 +8,9 @@ const grove = (name, body, seed = 5) => step(name, `DF.newRun(${seed}, "grove");
   const w = G.world, p = G.player, D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   const look = (x, z, yaw, pitch) => { p.x = x; p.z = z; p.yaw = yaw; cam.yaw = yaw; cam.pitch = pitch; cam.px = x; cam.pz = z; cam.cd = 5.6; for (const e of G.enemies) e.x += 500; return { pass: true }; };
   ${body}`);
+// what the Grove's packs hold, and its specials (Task 6)
+const GROVE_TYPES = `["ohusk", "obrute", "ospit", "puffer", "crawler", "wailcap", "lurkcap"]`,
+  SPECIALS = `["puffer", "crawler", "wailcap", "lurkcap"]`;
 // Groves 1, 5, 7 and 99, built once for the layout steps
 const SEEDS = "[1, 5, 7, 99]",
   groves = `const gen = (s) => ((window.__groves ||= {})[s] ||= DF.genGrove(s));`;
@@ -98,13 +101,35 @@ export default [
   for (const s of ${SEEDS}) { const w = gen(s), cnt = {};
     for (const q of w.spawns) { cnt[q.node] = (cnt[q.node] || 0) + 1;
       if (!(w.fieldAt(q.x, q.z) > 0.6)) bad.push([s, "floor", q.type, +w.fieldAt(q.x, q.z).toFixed(2)]);
-      const k = w.nodes[q.node] && w.nodes[q.node].kind; if (k !== "glade" && k !== "heart") bad.push([s, "in a " + k, q.node]);
-      if (!["husk", "brute", "spit"].includes(q.type)) bad.push([s, "type", q.type]); }
-    const h = cnt[w.heart.node] || 0, most = Math.max(...Object.values(cnt));
+      const k = q.node === -1 ? "tunnel" : w.nodes[q.node] && w.nodes[q.node].kind; if (k !== "glade" && k !== "heart" && k !== "tunnel") bad.push([s, "in a " + k, q.node]);
+      if (!${GROVE_TYPES}.includes(q.type)) bad.push([s, "type", q.type]); }
+    delete cnt[-1]; const h = cnt[w.heart.node] || 0, most = Math.max(...Object.values(cnt));
     const empty = w.nodes.filter((o) => o.kind === "glade" && !cnt[o.id]).length;
     got[s] = { heart: h, most, n: w.spawns.length };
     if (!(h >= 3 && h >= most) || empty) bad.push([s, "heart", h, most, empty]); }
   return { pass: bad.length === 0, got, bad: bad.slice(0, 8) };`),
+  // Task 6: the Grove's own packs, against the cave's
+  step("every fight glade holds a special, a third a wailcap, and the heart the hardest pack", `${groves} const bad = [], got = {}, D = DF.EDEF, SP = ${SPECIALS};
+  let gn = 0, gs = 0, cn = 0, cs = 0, posts = 0, crawlers = 0;
+  for (const s of [1, 7, 99]) { const w = gen(s), fight = w.nodes.filter((o) => o.kind === "glade" || o.kind === "heart"), caps = w.props.filter((q) => q.kind === "cap");
+    const of = (o) => w.spawns.filter((q) => q.node === o.id), sum = (o) => of(o).reduce((t, q) => t + D[q.type].threat + 1, 0);
+    let wail = 0;
+    for (const o of fight) { const pk = of(o); gn++; gs += pk.length;
+      if (!pk.some((q) => SP.includes(q.type))) bad.push([s, "no special", o.id]);
+      if (pk.some((q) => q.type === "wailcap")) wail++; }
+    if (wail < Math.ceil(fight.length / 3)) bad.push([s, "wailcaps", wail, fight.length]);
+    for (const q of w.spawns) { if (["husk", "brute", "spit"].includes(q.type)) bad.push([s, "cave type", q.type]);
+      if (q.type === "lurkcap" && !caps.some((c) => Math.hypot(c.x - q.x, c.z - q.z) < 2)) bad.push([s, "lurkcap alone", Math.round(q.x), Math.round(q.z)]);
+      if (q.node === -1) { posts++; if (q.type === "crawler") crawlers++; } }
+    const hn = w.nodes[w.heart.node], hs = sum(hn), top = Math.max(...fight.filter((o) => o !== hn).map(sum)), seen = of(hn).filter((q) => !D[q.type].ambush).length;
+    if (hs < top || seen < 3) bad.push([s, "heart", hs, top, seen]);
+    got[s] = { glades: fight.length, wail, heart: hs, top, seen };
+    DF.newRun(s); const cw = G.world;
+    for (const o of cw.nodes) if (o.kind === "room") { cn++; cs += cw.spawns.filter((q) => q.node === o.id).length; } }
+  const grove = gs / gn, cave = cs / cn;
+  if (grove < cave * 1.2) bad.push(["mean", +grove.toFixed(2), +cave.toFixed(2)]);
+  if (!crawlers) bad.push(["no crawler posts", posts]);
+  return { pass: bad.length === 0, got, grove: +grove.toFixed(2), cave: +cave.toFixed(2), posts, crawlers, bad: bad.slice(0, 8) };`),
   step("builds in under 2 s", `const t = performance.now(); DF.genGrove(11); const ms = Math.round(performance.now() - t); return { pass: ms < 2000, ms };`),
   // as t22 and t31: every 2 m on the way to the heart at four headings, five
   // spots in every glade at eight and every third point of every tunnel at
@@ -237,5 +262,7 @@ export default [
     const R = DF.R, R0 = window.__R0; Object.assign(R, R0); look(q.P.x, q.P.z, Math.atan2(q.P.x - q.E.x, q.P.z - q.E.z), 0.3);
     R.setCam = () => R0.setCam(q.E.x, q.E.y, q.E.z, q.P.x, 1.0, q.P.z, 1.08); return { pass: true };`), wait: 400, shot })),
   { ...grove("the heart glade, for looking at", `if (window.__R0) Object.assign(DF.R, window.__R0);
-    const h = w.heart; return look(h.x, h.z - h.r * 0.75, 0, 0.3);`), wait: 400, shot: "grove_heart" },
+    // the heart's pack stays at its posts; everything else is moved off
+    const h = w.heart, r = look(h.x, h.z - h.r * 0.75, 0, 0.3); for (const e of G.enemies) if (e.node === h.node) e.x -= 500;
+    return { ...r, pack: G.enemies.filter((e) => e.node === h.node).map((e) => e.type) };`), wait: 400, shot: "grove_heart" },
 ];

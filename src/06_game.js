@@ -2908,11 +2908,11 @@ function seesNow(o) {
 // The nearest pack-mate of e that can see the player, within calling
 // distance, or null. e takes the player's position from it.
 function seeingMate(e) {
-  if (e.def.ambush) return null;
+  if (e.def.ambush || e.def.aloof) return null;
   let best = null,
     bd = PURSUIT.pack;
   for (const o of G.enemies) {
-    if (o === e || !seesNow(o) || o.def.ambush) continue;
+    if (o === e || !seesNow(o) || o.def.ambush || o.def.aloof) continue;
     const d = Math.hypot(o.x - e.x, o.z - e.z);
     if (d < bd) {
       bd = d;
@@ -2925,10 +2925,10 @@ function seeingMate(e) {
 // is idle or walking home, as long as the player is in its territory or e is
 // provoked. The wake-up runs through alertIn, like a first alert.
 function callPack(e) {
-  if (e.def.ambush) return;
+  if (e.def.ambush || e.def.aloof) return;
   for (const o of G.enemies) {
     if (o === e || o.aware || o.dead || o.alertIn > 0) continue;
-    if (o.def.boss || o.def.dummy || o.def.ambush) continue;
+    if (o.def.boss || o.def.dummy || o.def.ambush || o.def.aloof) continue;
     if (o.state !== "idle" && o.state !== "return") continue;
     if (Math.hypot(o.x - e.x, o.z - e.z) >= PURSUIT.pack) continue;
     if (!inTerritory(o) && !(e.prov > 0)) continue;
@@ -2980,14 +2980,15 @@ function alertE(e, quiet, by) {
   }
   if (!quiet) SFX.alert();
   if (e.def.boss) G.bossSeen = true;
-  // an ambush type takes no part in a neighbour's wake-up, either way
-  if (e.def.ambush) return;
+  // an ambush or aloof type takes no part in a neighbour's wake-up, either way
+  if (e.def.ambush || e.def.aloof) return;
   for (const o of G.enemies)
     if (
       o !== e &&
       !o.aware &&
       !o.dead &&
       !o.def.ambush &&
+      !o.def.aloof &&
       Math.hypot(o.x - e.x, o.z - e.z) < 12
     ) {
       o.alertIn = 0.25 + Math.random() * 0.35;
@@ -5493,13 +5494,14 @@ function enemyUpdate(e, dt) {
       e.alertBy = null;
     }
   }
-  // an ambush type notices nothing: its own rule decides when it strikes. A
-  // hidden enemy is never seen, so sight cannot wake one either; nor does
-  // sight wake anything toward a hidden Healer (unseen)
+  // an ambush or aloof type notices nothing: its own rule decides when it
+  // acts. A hidden enemy is never seen, so sight cannot wake one either; nor
+  // does sight wake anything toward a hidden Healer (unseen)
   if (
     !e.aware &&
     alive &&
     !d.ambush &&
+    !d.aloof &&
     !e.hidden &&
     !e.aloft &&
     !unseen(e) &&

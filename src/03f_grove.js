@@ -341,49 +341,85 @@ function genGrove(seed) {
     }
   }
 
-  // ---- spawns (placeholder: Task 6 replaces them with the Grove's own) ----
-  // Every glade but the start and the rest glades holds a cave pack, picked
-  // by its depth as a share of the deepest glade's, its size the pack's times
-  // the rank's pack scale, rounded; the heart holds the largest, at least 3.
+  // ---- spawns: the Grove's own packs ----
+  // Each fight glade (every glade but the start and the rest glades, and
+  // the heart) takes one of the cave's packs, picked by its depth as a share
+  // of the deepest glade's, its size the pack's times the rank's pack scale,
+  // rounded up. Its members are the overgrown types of the pack's (in
+  // order, repeated) but for its specials at the front: a wailcap in every
+  // third fight glade in node order, and one of the puffer, the crawler and
+  // the lurkcap in every other glade and in a wailcap's glade of four or
+  // more. The heart takes the longest pack at least 5 strong, its specials a
+  // wailcap and a puffer and the rest overgrown brutes, and as many more
+  // brutes as it needs to outweigh every other glade (threat + 1 a member).
   // A member stands on open floor, 1.5 m clear of every stalk and 2 m of
-  // every shrine, or is left out after 30 tries.
+  // every shrine, or is left out after 30 tries. Half the tunnels have a
+  // post at their middle, a crawler or an overgrown husk (node -1).
   const spawns = [],
+    // a cave type's overgrown type, and the specials drawn for a glade
+    // besides the wailcap
+    OVER = { husk: "ohusk", brute: "obrute", spit: "ospit" },
+    LONE = ["puffer", "crawler", "lurkcap"],
+    weight = (pk) => pk.reduce((t, type) => t + EDEF[type].threat + 1, 0),
+    // a cave pack's overgrown types, its length scaled and rounded up (the
+    // 1e-9 keeps a whole product, 5 * 1.2, from rounding up past itself)
     sized = (pk, least = 0) => {
       const out = [],
-        k = Math.max(least, Math.round(pk.length * rs.pack));
-      for (let i = 0; i < k; i++) out.push(pk[i % pk.length]);
+        k = Math.max(least, Math.ceil(pk.length * rs.pack - 1e-9));
+      for (let i = 0; i < k; i++) out.push(OVER[pk[i % pk.length]]);
       return out;
     };
   let deepest = 1,
     largest = CAVE_PACKS[0];
   for (const n of nodes) if (n.kind === "glade") deepest = Math.max(deepest, n.depth);
   for (const pk of CAVE_PACKS) if (pk.length > largest.length) largest = pk;
+  const packs = new Map();
+  let fights = 0,
+    heaviest = 0;
   for (const n of nodes) {
-    if (n.kind !== "glade" && n.kind !== "heart") continue;
-    const pk =
-      n === hn
-        ? sized(largest, 3)
-        : sized(
-            CAVE_PACKS[
-              clamp(
-                Math.floor(((n.depth - 1) / Math.max(1, deepest - 1)) * (CAVE_PACKS.length - 2)) + ((Rn() * 2) | 0),
-                0,
-                CAVE_PACKS.length - 1,
-              )
-            ],
-          );
+    if (n.kind !== "glade") continue;
+    const pk = sized(
+        CAVE_PACKS[
+          clamp(
+            Math.floor(((n.depth - 1) / Math.max(1, deepest - 1)) * (CAVE_PACKS.length - 2)) + ((Rn() * 2) | 0),
+            0,
+            CAVE_PACKS.length - 1,
+          )
+        ],
+      ),
+      sp = [];
+    if (fights++ % 3 === 0) sp.push("wailcap");
+    if (!sp.length || pk.length >= 4) sp.push(LONE[(Rn() * LONE.length) | 0]);
+    const out = [...sp, ...pk.slice(0, Math.max(0, pk.length - sp.length))];
+    packs.set(n, out);
+    heaviest = Math.max(heaviest, weight(out));
+  }
+  const heart = ["wailcap", "puffer", ...sized(largest, 5).slice(2).map(() => "obrute")];
+  while (weight(heart) < heaviest) heart.push("obrute");
+  packs.set(hn, heart);
+  const place = (type, x, z, node) => {
+    const o = { x, z };
+    resolve(o, 1.2);
+    if (fieldAt(o.x, o.z) < 1.2) return false;
+    if (stalks.some((c) => Math.hypot(c.x - o.x, c.z - o.z) < c.r + 1.5)) return false;
+    if (shrines.some((q) => Math.hypot(q.x - o.x, q.z - o.z) < 2)) return false;
+    spawns.push({ type, x: o.x, z: o.z, yaw: Rn() * TAU, node });
+    return true;
+  };
+  for (const n of nodes) {
+    const pk = packs.get(n);
+    if (!pk) continue;
     for (const type of pk)
       for (let t = 0; t < 30; t++) {
         const a = Rn() * TAU,
-          d = (0.2 + Rn() * 0.45) * n.r,
-          o = { x: n.x + Math.cos(a) * d, z: n.z + Math.sin(a) * d };
-        resolve(o, 1.2);
-        if (fieldAt(o.x, o.z) < 1.2) continue;
-        if (stalks.some((c) => Math.hypot(c.x - o.x, c.z - o.z) < c.r + 1.5)) continue;
-        if (shrines.some((q) => Math.hypot(q.x - o.x, q.z - o.z) < 2)) continue;
-        spawns.push({ type, x: o.x, z: o.z, yaw: Rn() * TAU, node: n.id });
-        break;
+          d = (0.2 + Rn() * 0.45) * n.r;
+        if (place(type, n.x + Math.cos(a) * d, n.z + Math.sin(a) * d, n.id)) break;
       }
+  }
+  for (const e of edges) {
+    if (Rn() >= 0.5) continue;
+    const q = e.pts[(e.pts.length / 2) | 0];
+    place(Rn() < 0.5 ? "crawler" : "ohusk", q.x, q.z, -1);
   }
 
   // ---- mesh: a plain floor, walls and ceiling in moss and soil; the

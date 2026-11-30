@@ -57,15 +57,38 @@ Enter a gate reaches it, and a release build cannot.
 - **Rest points.** `shrines[0]` is the lit start, 3.5 m from the centre of
   node 0, where the player lands; then one in each rest glade in path order,
   2 m from its centre. Rest glades hold no enemies.
-- **Spawns (placeholder: Task 6 replaces them).** Cave types only (`husk`,
-  `brute`, `spit`). Each glade of kind `"glade"` takes one of the cave's
-  packs (`CAVE_PACKS` in `03_world.js`), picked by its depth as a share of
-  the deepest glade's plus 0 or 1, its size `round(length * pack)` with
-  the rank's `pack` (D 1.2), the types repeated in order. The heart takes the
-  longest pack, at least 3 (5 in D). A member stands where `fieldAt` is at
-  least 1.2 after `resolve`, 1.5 m clear of every stalk and 2 m of every
-  shrine, or is left out after 30 tries. There are no tunnel posts. Spawns
-  carry `{ type, x, z, yaw, node }`.
+- **Spawns: the Grove's packs.** The Grove's own types only
+  (`d-enemies.md`): the overgrown husk, brute and spitter and the four
+  specials, the spore puffer, the root crawler, the wailcap and the
+  lurkcap. A fight glade is one of kind `"glade"` or the heart.
+  - **Size.** Each glade of kind `"glade"` takes one of the cave's packs
+    (`CAVE_PACKS` in `03_world.js`), picked by its depth as a share of the
+    deepest glade's plus 0 or 1, its size the pack's length times the
+    rank's `pack` (D 1.2) rounded up (so 2, 3 and 4 become 3, 4 and 5; a
+    plain rounding left the Grove's mean per glade under 1.2 times the
+    cave's). Over Groves 1, 7 and 99 a fight glade holds 3.79 on average,
+    the cave's rooms 3.0 over caves 1, 7 and 99.
+  - **Specials.** At the front of a pack: a wailcap in every third glade of
+    kind `"glade"` in node order (the first, the fourth ...), and one of the
+    puffer, the crawler and the lurkcap (an even draw) in every other glade
+    and in a wailcap's glade of four or more. So every fight glade holds a
+    special and more than a third a wailcap.
+  - **The rest** are the overgrown types of the cave pack's members, in
+    order and repeated (`husk` to `ohusk` and so on), as many as are left.
+  - **The heart** takes the longest pack at least 5 strong: a wailcap, a
+    puffer and overgrown brutes for the rest, and one more brute while its
+    weight (threat + 1 a member) is under the heaviest glade's, so it is the
+    hardest (9 against at most 7 over seeds 1, 7 and 99). None of it is
+    hidden, so `heartUpdate` has at least 3 to wait for.
+  - **Tunnel posts.** Each tunnel, with an even chance, takes a post at its
+    middle point (`node` -1): a crawler or an overgrown husk, evenly. About
+    16 a Grove, half of them crawlers. A post is in no glade, so neither the
+    heart's exit nor a wailcap's scream counts it.
+  - **Placing.** A member stands where `fieldAt` is at least 1.2 after
+    `resolve`, 1.5 m clear of every stalk and 2 m of every shrine, or is
+    left out after 30 tries (glade members at a random spot of the glade's
+    middle 0.2 to 0.65 of its radius, a post at its point only). Specials
+    are placed first. Spawns carry `{ type, x, z, yaw, node }`.
 - **The draw streams.** Everything above draws from `Rn = rng(seed)`, in the
   order plan, tunnels, alcoves, stalks, spawns. The mesh draws nothing.
   The dressing (`dressGrove`, below) draws from its own stream,
@@ -111,8 +134,10 @@ a glade so a player sees glimpses, not the whole room.
     clusters of 3 to 6 within 1.2 m: 4 to 7 by each glade's walls (where the
     field is 0.5 to 2.5), one in every alcove, 0 to 3 at each stalk's foot,
     one in half the tunnels, and 3 or 4 round every `"lurkcap"` spawn
-    (Ruling P1 of the plan: Task 6's lurkcaps stand among caps), 0.9 to
-    1.7 m off it. About 1,000 a Grove.
+    (Ruling P1 of the plan: lurkcaps stand among caps), 0.9 to 1.7 m off
+    it, each on open floor and 0.1 m clear of the stalks as any cap, a spot
+    that is not being tried again up to four times a cap. So every lurkcap
+    has a cap within 2 m (t38). About 1,000 a Grove.
   - `"tall"`: a tall cap, 2.5 to 4 m (and at least 1 m under the roof), its
     head 0.9 to 1.6 m across with its stem nearly under it. 3 to 5 a glade,
     5 to 7 in the heart, where the field is at least 1.2.
@@ -243,8 +268,10 @@ with 1 each tick the player is inside (`d-enemies.md`).
 
 The Grove's own types are in `d-enemies.md` ("Glowcap Grove's enemies"):
 the spore puffer and its spore cloud, which blot through `blotPlayer`, and
-the root crawler, whose snare roots the player (`player.md`, **Roots**).
-Tests: `tests/t40.mjs`. The spawns below still place the cave's types.
+the root crawler, whose snare roots the player (`player.md`, **Roots**),
+the wailcap, whose scream wakes its glade, the lurkcap, which hides among
+the caps, and the overgrown husk, brute and spitter, which cling on to 1
+health once. Tests: `tests/t40.mjs`. The packs are above (**Spawns**).
 
 ## Tests
 
@@ -254,9 +281,14 @@ Tests: `tests/t40.mjs`. The spawns below still place the cave's types.
   more than the cave's (mean length ratio over seeds 1, 7 and 99 more than
   the cave's plus 0.05, every tunnel at least 4 points); alcoves, stalks
   (solid, blocking sight across their centre, clear of spawns and shrines,
-  at least 2 a glade on average), rest points and spawns (open floor, cave
-  types, none in the start or rest glades, the heart's pack at least 3 and
-  the largest) over seeds 1, 5, 7 and 99; the build under 2 s; every point
+  at least 2 a glade on average), rest points and spawns (open floor, the
+  Grove's types, in fight glades or tunnels, none in the start or rest
+  glades, the heart's pack at least 3 and the largest) over seeds 1, 5, 7
+  and 99; the packs over seeds 1, 7 and 99 (a special in every fight glade,
+  wailcaps in at least a third, every lurkcap within 2 m of a cap, the
+  heart's weight the most and at least 3 of it not hidden, some tunnel
+  posts crawlers, no cave type, and a mean a fight glade at least 1.2 times
+  the cave's over caves 1, 7 and 99); the build under 2 s; every point
   the camera can see in a drawn piece (seeds 2, 5 and 9); no frame over cave
   99's triangles; the exit opening once the heart's pack that can be hit is
   dead, the win screen and no record; and the arch still sealed and the
@@ -273,7 +305,8 @@ Tests: `tests/t40.mjs`. The spawns below still place the cave's types.
   shrines amber, the heart blue; north is up), `shots/grove_glade.png` (the
   glade with the most stalks), `shots/grove_tunnel.png` (along the
   longest tunnel), `shots/grove_heart.png` (into the heart glade from its
-  south edge), `shots/grove_curtain.png` (a curtain between the camera
+  south edge, its pack at its posts: the wailcap violet among the blue-green
+  caps, the puffer and the brutes), `shots/grove_curtain.png` (a curtain between the camera
   and the player, thinned out round the line between them) and
   `shots/grove_inside.png` (the camera inside a tall cap's head: the head
   round the eye is thinned out over the whole view, a fine haze of its
@@ -288,7 +321,8 @@ Tests: `tests/t40.mjs`. The spawns below still place the cave's types.
 
 - None of it has been played by hand. Every number in `GROVE` was set by
   tests and screenshots only.
-- The spawns are the cave's types until Task 6.
+- How hard the packs are, and whether a wailcap in a third of the glades
+  is too many, nobody has played.
 - Every number of the look (`GROVE_GLOW`, `GROVE_DRESS`, `ENV_GROVE`) and
   of the sounds is a first guess, set by screenshots only.
 - An alcove placed by the fallback may open onto one of its own glade's

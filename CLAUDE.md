@@ -53,8 +53,12 @@ notes file and a row above.
   library off it. E's room holds the cave (the Warden) and the sewer (seven
   enemy types, Old Sluicejaw), both E gates. A higher rank's corridor opens
   once any gate of the rank below is cleared and the rank has a built gate,
-  so D stays sealed until a D gate is built (Glowcap Grove is next, then the
-  twist layer, then the rest of the roster). Six base classes (the Healer too,
+  so D stays sealed until a D gate is live. Glowcap Grove, the first D gate,
+  is built (`feat/glowcap-grove`: 25 glades of glowing caps, ink blots, seven
+  enemy types of its own and an exit in its heart glade in place of a boss)
+  but reachable from the dev menu only (`live: false`); its boss, the mother
+  fungus, is next and opens D, then the twist layer, then the rest of the
+  roster. Six base classes (the Healer too,
   solo and in co-op) and three hidden ones, touch, controller, dev menu, main
   menu and two-player co-op. A co-op room meets in the hall, the two travel
   through the cave's arch together and back, and a cave entered by two is a
@@ -62,8 +66,9 @@ notes file and a row above.
   harder fight of four phases (it hunts whoever hurt it most, an aftershock
   follows each slam, a grab only the other player can break, and a last phase
   that seals the chamber and puts the lights out). In co-op only the cave's
-  arch opens, as the sewer is not built for two. Ranks carry no difficulty or
-  rewards yet.
+  arch opens, as the sewer is not built for two. A rank's table
+  (`RANK_SCALE`) makes D's enemies harder and its dungeons bigger; ranks
+  carry no rewards yet.
 - A score and a combo in the caves: a hit pays the health it takes, a kill
   pays a bonus once, each attack in a combo builds a multiplier that doubles
   at each tier, and a meter that drains in a fight takes it down a tier when

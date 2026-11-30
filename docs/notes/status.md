@@ -648,14 +648,56 @@
     - `t14`'s two steps fail on every device, as `touch.md` records.
   - Not seen by hand: all of it. No real controller has been tried.
 
+- Branch `feat/glowcap-grove` (off `feat/gate-rooms`) is the first of two
+  branches for Glowcap Grove, the first D gate. The design is
+  `docs/superpowers/specs/2026-11-29-glowcap-grove-design.md` and the plan
+  `docs/superpowers/plans/2026-11-29-glowcap-grove.md`; the detail is in
+  `grove.md`, `d-enemies.md`, `enemies.md` (**Ranks**) and `player.md`
+  (**Roots**). What it built, in six tasks:
+  - A per-rank table (`RANK_SCALE`): D's enemies have 1.25 times the
+    health, hit 1.2 times as hard, wind up in 0.9 of the time and three
+    attack at once (E: two); D's dungeons are a 5 by 5 plan and packs a
+    fifth bigger. E is identity, so the cave and the sewer are unchanged.
+  - The Grove's layout: 25 glades joined by twisting root tunnels, alcoves,
+    solid stalks, rest glades every third along the way and an exit in the
+    heart glade that opens once its pack that can be hit is dead and shows
+    the win screen, recording nothing (no boss yet).
+  - Its look and sound: glowing caps, tall caps, root curtains and hanging
+    fungus; a prop between the camera and the player fades; creaks, drips
+    and puffs.
+  - Ink blots over the game view, under the HUD and the controls.
+  - Seven enemy types of its own: the spore puffer (a spray that blots),
+    the root crawler (a snare that roots the player), the wailcap (a scream
+    that wakes its glade), the lurkcap (hidden among the caps, lashing
+    twice) and the overgrown husk, brute and spitter (the first killing
+    blow leaves them on 1 health, once). The Grove's packs are made of
+    them, a special in every glade, the heart the hardest.
+  - The Grove's `GATES` entry stays `live: false`: only the dev menu's
+    Enter a gate reaches it, a release build cannot, and D's corridor stays
+    sealed.
+  - Tests: `t37` (the rank table), `t38` (layout, dressing, see-through,
+    sounds, packs, the exit), `t39` (blots, also on two phones), `t40` (the
+    enemies), the Grove's hashes in `t22`. At the end of Task 6, t40, t38,
+    t22, t37, t10, t11, t12, t24 and `t26-build` passed. A scripted
+    playthrough from the dev menu (god mode, the Enter a gate button, the
+    route to the heart walked with the keys, the heart's pack killed with
+    light attacks) opened the exit and showed "Out alive" with no record.
+  - Not seen by hand: all of it. No person has played the Grove, seen its
+    look on a real screen, heard its sounds or felt any of its numbers,
+    which are all first guesses.
+  - Next: the second branch, the mother fungus in the heart glade and the
+    bad trip, which makes the Grove a gate that can be cleared, sets its
+    entry live and so opens D.
+
 ## Backlog, roughly in the order discussed
 
 1. Tune feel from the owner's playtest: timing windows, sensitivity, difficulty.
 2. Build the roster's gates, one project each, and give ranks meaning (enemy
    difficulty and kill rewards per rank). The sewer (`feat/sewer`,
    `feat/d-enemies`, `feat/d-enemies-water`, `feat/crocodile`,
-   `feat/crocodile-2`) is an E gate now. Next is Glowcap Grove, a D gate, which
-   opens D's corridor; then the twist layer (rare, 1 run in 10, with dev-menu
+   `feat/crocodile-2`) is an E gate now. Glowcap Grove, a D gate, is built but
+   for its boss (`feat/glowcap-grove`); its next branch, the mother fungus and
+   the bad trip, opens D's corridor; then the twist layer (rare, 1 run in 10, with dev-menu
    switches); then the other 20 gates of the roster in
    `docs/superpowers/specs/2026-11-29-gate-rooms-design.md`. Revisit whether dying should send the player back
    to the base once there are rewards to lose.
