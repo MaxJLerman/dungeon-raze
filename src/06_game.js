@@ -26,7 +26,7 @@ const G = {
   // true while the player is inside the boss chamber
   inBoss: false,
   // the enemy definitions of this world when they are not EDEF's own (a
-  // co-op dungeon for two, coopTwoDefs), else null
+  // rank above E, rankDefs; a co-op dungeon for two, coopTwoDefs), else null
   edef: null,
   gate: null,
   // the hall gate that is asking whether to enter, { gate, yaw } (gateAsk),
@@ -40,7 +40,8 @@ const G = {
   seed: 1,
   // "hub" is the hall, "cave" is a dungeon. gid is the gate last entered (an
   // id of GATES) and grade its rank; neither is cleared in the hall. grade is
-  // the rank of the gate last entered, and nothing reads it yet.
+  // the rank of the run: newRun builds G.edef from it (rankDefs) and
+  // turnLimit reads it.
   zone: "cave",
   grade: null,
   gid: null,
@@ -55,6 +56,11 @@ const G = {
   holes: [],
   // poison clouds left by bloaters, { x, z, r, t, tick }
   clouds: [],
+  // the ink blots on this player's screen (06f_blots.js), and the screen's
+  // shape and whether motion is reduced, which the main file keeps
+  blots: [],
+  view: null,
+  rm: false,
   // the pools an eel has shocked, { body, room, t, dur }
   shocks: [],
   // the aftershocks of the Warden for two's slam, { x, z, t, o, hit } (waveStart)
@@ -2228,6 +2234,9 @@ function makePlayer(id) {
     veil: false,
     stillT: 0,
     veilK: 0,
+    // a root crawler's snare (rootPlayer): seconds left, and the crawler
+    root: 0,
+    rootBy: null,
   };
 }
 function setClass(id) {
@@ -2262,6 +2271,8 @@ function setClass(id) {
     mend: null,
     lastHit: null,
     veilK: 0,
+    root: 0,
+    rootBy: null,
   });
   unveil(p);
   G.ward = null;
@@ -2361,11 +2372,13 @@ const ENV_CAVE = {
   },
   ENV_HUB = { amb: [0.15, 0.17, 0.22], fog: [0.03, 0.035, 0.05], fogD: 0.014 },
   // the sewer: damp and green-dark, with thicker fog than the cave
-  ENV_SEWER = { amb: [0.07, 0.11, 0.08], fog: [0.015, 0.03, 0.02], fogD: 0.032 };
+  ENV_SEWER = { amb: [0.07, 0.11, 0.08], fog: [0.015, 0.03, 0.02], fogD: 0.032 },
+  // the Grove: dark blue-green, lit mostly by its caps (grove.md)
+  ENV_GROVE = { amb: [0.05, 0.08, 0.09], fog: [0.01, 0.03, 0.035], fogD: 0.036 };
 // How each gate builds its world and what its air is like, by gate id. A gate
 // not listed (one not built yet) gets the cave.
-const GATE_GEN = { cave: genWorld, sewer: genSewer },
-  GATE_ENV = { sewer: ENV_SEWER };
+const GATE_GEN = { cave: genWorld, sewer: genSewer, grove: genGrove },
+  GATE_ENV = { sewer: ENV_SEWER, grove: ENV_GROVE };
 // Copies, so nothing that later adjusts R.env can change the presets.
 function setEnv(e) {
   R.env.amb = e.amb.slice();
@@ -2388,6 +2401,7 @@ function resetRun() {
   G.rifts = [];
   G.holes = [];
   G.clouds = [];
+  G.blots = [];
   G.shocks = [];
   G.waves = [];
   G.chunks = [];
@@ -2404,6 +2418,8 @@ function resetRun() {
     G.player.lastHit = null;
     unveil(G.player);
     G.player.veilK = 0;
+    G.player.root = 0;
+    G.player.rootBy = null;
   }
   G.ward = null;
   G.bossDead = false;
@@ -2459,6 +2475,7 @@ function newRun(seed, gid = "cave", big = false) {
   SFX.setEcho(!!G.world.sewer);
   R.setWorld(G.world.pos, G.world.col, G.world.mat, G.world.pieces);
   resetRun();
+  G.edef = rankDefs(G.grade);
   // for the run's record: its gate and rank, and whether it is played in
   // co-op
   G.run.gate = gid;
@@ -2628,6 +2645,8 @@ function respawn() {
     mend: null,
     lastHit: null,
     veilK: 0,
+    root: 0,
+    rootBy: null,
   });
   unveil(p);
   G.ward = null;
@@ -2639,6 +2658,7 @@ function respawn() {
   G.rifts = [];
   G.holes = [];
   G.clouds = [];
+  G.blots = [];
   G.shocks = [];
   G.waves = [];
   G.chunks = [];
@@ -2757,6 +2777,16 @@ function dripsUpdate(dt) {
   }
   G.drips = keep;
 }
+// The Grove's sounds: a stalk's creak, a drip and a pod's puff, each at
+// random times, GROVE.sound of them a second on average, while the world says
+// its sounds are the Grove's. Nothing to clear: each step draws afresh.
+function groveSoundsUpdate(dt) {
+  if (G.world.sounds !== "grove") return;
+  const r = GROVE.sound;
+  if (Math.random() < r.creak * dt) SFX.creak();
+  if (Math.random() < r.drip * dt) SFX.drip();
+  if (Math.random() < r.puff * dt) SFX.puff();
+}
 function ghost(p) {
   G.ghosts.push({ x: p.x, z: p.z, t: 0, c: p.cls.col });
 }
@@ -2775,16 +2805,64 @@ function explode(x, z, r, dmg, post, c) {
   }
 }
 
+// ---- ranks ----
+// What a rank changes about its enemies, by rank letter. hp and dmg scale
+// each type's health and each attack's damage, wind its attacks' wind-ups,
+// turns is how many regular enemies may attack at once (turnLimit), pack
+// scales the size of the packs a generator draws and plan is the side of its
+// room grid. E is identity. Every number is a first guess.
+const RANK_SCALE = {
+  E: { hp: 1, dmg: 1, wind: 1, turns: 2, pack: 1, plan: 4 },
+  D: { hp: 1.25, dmg: 1.2, wind: 0.9, turns: 3, pack: 1.2, plan: 5 },
+};
+// The entry of a rank. No gate of C to S is built, so those have none yet and
+// take E's.
+function rankScale(rank) {
+  return RANK_SCALE[rank] || RANK_SCALE.E;
+}
+// The enemy definitions of a rank, by type, for G.edef: null for a rank whose
+// entry is identity (E), else each type's own entry behind an object with its
+// health scaled and a rebuilt atks, each attack a copy with its damage and
+// wind-up scaled. The dummy's entry is EDEF's own. EDEF itself is never
+// changed. coopTwoDefs(rankDefs(rank)) puts a dungeon for two on top.
+function rankDefs(rank) {
+  const s = rankScale(rank);
+  if (s.hp === 1 && s.dmg === 1 && s.wind === 1) return null;
+  const out = {};
+  for (const [k, d] of Object.entries(EDEF)) {
+    if (d.dummy) {
+      out[k] = d;
+      continue;
+    }
+    const o = Object.create(d);
+    o.hp = Math.round(d.hp * s.hp);
+    const atks = {};
+    for (const [n, a] of Object.entries(d.atks)) {
+      const b = { ...a, wind: a.wind * s.wind };
+      if (a.dmg !== undefined) b.dmg = Math.round(a.dmg * s.dmg);
+      atks[n] = b;
+    }
+    o.atks = atks;
+    out[k] = o;
+  }
+  return out;
+}
+// How many regular enemies may attack at once: COOP_TWO.turns against each
+// player in a dungeon for two, else the run's rank's.
+function turnLimit() {
+  return NET && NET.two ? COOP_TWO.turns : rankScale(G.grade).turns;
+}
+
 // ---- tokens ----
-// At most two regular enemies attack at once. In a co-op dungeon built for
-// two (NET.two, only ever set on the host) it is COOP_TWO.turns against each
-// player: only holders hunting the same player (tg) count.
+// At most turnLimit() regular enemies attack at once (two in E). In a co-op
+// dungeon built for two (NET.two, only ever set on the host) they count
+// against each player: only holders hunting the same player (tg) count.
 function takeToken(e) {
   if (e.def.boss || e.token) return true;
   const two = !!(NET && NET.two);
   let n = 0;
   for (const o of G.enemies) if (o.token && !o.dead && (!two || o.tg === e.tg)) n++;
-  if (n >= (two ? COOP_TWO.turns : 2)) return false;
+  if (n >= turnLimit()) return false;
   e.token = true;
   return true;
 }
@@ -2830,11 +2908,11 @@ function seesNow(o) {
 // The nearest pack-mate of e that can see the player, within calling
 // distance, or null. e takes the player's position from it.
 function seeingMate(e) {
-  if (e.def.ambush) return null;
+  if (e.def.ambush || e.def.aloof) return null;
   let best = null,
     bd = PURSUIT.pack;
   for (const o of G.enemies) {
-    if (o === e || !seesNow(o) || o.def.ambush) continue;
+    if (o === e || !seesNow(o) || o.def.ambush || o.def.aloof) continue;
     const d = Math.hypot(o.x - e.x, o.z - e.z);
     if (d < bd) {
       bd = d;
@@ -2847,10 +2925,10 @@ function seeingMate(e) {
 // is idle or walking home, as long as the player is in its territory or e is
 // provoked. The wake-up runs through alertIn, like a first alert.
 function callPack(e) {
-  if (e.def.ambush) return;
+  if (e.def.ambush || e.def.aloof) return;
   for (const o of G.enemies) {
     if (o === e || o.aware || o.dead || o.alertIn > 0) continue;
-    if (o.def.boss || o.def.dummy || o.def.ambush) continue;
+    if (o.def.boss || o.def.dummy || o.def.ambush || o.def.aloof) continue;
     if (o.state !== "idle" && o.state !== "return") continue;
     if (Math.hypot(o.x - e.x, o.z - e.z) >= PURSUIT.pack) continue;
     if (!inTerritory(o) && !(e.prov > 0)) continue;
@@ -2902,14 +2980,15 @@ function alertE(e, quiet, by) {
   }
   if (!quiet) SFX.alert();
   if (e.def.boss) G.bossSeen = true;
-  // an ambush type takes no part in a neighbour's wake-up, either way
-  if (e.def.ambush) return;
+  // an ambush or aloof type takes no part in a neighbour's wake-up, either way
+  if (e.def.ambush || e.def.aloof) return;
   for (const o of G.enemies)
     if (
       o !== e &&
       !o.aware &&
       !o.dead &&
       !o.def.ambush &&
+      !o.def.aloof &&
       Math.hypot(o.x - e.x, o.z - e.z) < 12
     ) {
       o.alertIn = 0.25 + Math.random() * 0.35;
@@ -2996,9 +3075,24 @@ function bossFell(e, quiet = false) {
     say("A new gate has opened in the base.", "good", 6);
   SFX.win();
 }
-// The gate out of a run, over the boss's chamber, once its boss is dead.
-function openGate() {
-  G.gate = { x: G.world.boss.x, z: G.world.boss.z, t: 0 };
+// The gate out of a run, over the boss's chamber once its boss is dead, or
+// at another spot (the Grove's heart glade, heartUpdate).
+function openGate(at = G.world.boss) {
+  G.gate = { x: at.x, z: at.z, t: 0 };
+}
+// The Grove's way out, for this branch only (the next puts its boss in the
+// heart glade). Each play step of a world with a heart and no exit yet: once
+// no enemy of the heart glade that can be hit is left, the exit opens in its
+// middle. A hidden one (under the floor, not yet revealed) does not count,
+// so a player is never left hunting what they cannot find. It is not a
+// clear: G.bossDead stays false, so the exit writes no record.
+function heartUpdate() {
+  const h = G.world.heart;
+  for (const e of G.enemies)
+    if (e.node === h.node && !e.dead && !e.hidden && !e.def.dummy) return;
+  openGate(h);
+  say("The way out opens. Step through to leave.", "good", 4);
+  SFX.shrine();
 }
 // What any hit does to the one it lands on, before damage and knock: it
 // flashes, hunts (past the leash), learns where the player is and fills
@@ -3419,6 +3513,36 @@ function releaseHold() {
   taps["T:dodge"] = false;
   if (PAD_BIND.dodge) taps[PAD_BIND.dodge] = false;
 }
+// ---- rooted ----
+// A root crawler's snare roots the player's feet for up to t seconds: not a
+// hold and not a state. While p.root > 0 there is no walk, sprint, dash,
+// dodge, blink, grapple or tool dash, nothing moves the feet (a lunge, a
+// knock, a shove), but turning, attacking and guarding work. It refuses
+// where grabPlayer refuses (but for grabGrace, which is the holds' own). It
+// ends at 0, on releaseRoot(), or when the crawler (p.rootBy) dies.
+function rootPlayer(e, t) {
+  const p = G.player;
+  if (
+    (DEV && DEV.god) ||
+    G.state !== "play" ||
+    p.iframe > 0 ||
+    ["dead", "execute", "blink", "inspect", "grapple", "held"].includes(p.state)
+  )
+    return false;
+  p.root = t;
+  p.rootBy = e;
+  p.sprint = false;
+  return true;
+}
+function releaseRoot() {
+  const p = G.player;
+  p.root = 0;
+  p.rootBy = null;
+}
+// the root's count, each step in every state
+function rootStep(p, dt) {
+  if (p.root > 0 && ((p.root -= dt) <= 0 || !p.rootBy || p.rootBy.dead)) releaseRoot();
+}
 // whether struggling (a dodge press) works in hold h now
 function holdMash(h) {
   return typeof h.mash === "function" ? !!h.mash() : h.mash;
@@ -3488,10 +3612,15 @@ function playerDie() {
 }
 
 // ---- player ----
+// The staggered enemy a light attack executes (and the HUD's Execute prompt
+// names), the nearest within 3.7 of the player. Rooted feet do not lunge: a
+// rooted execution happens where the player stands, so it reaches only as far
+// as the class's first light swing, and one beyond that is no execution and the
+// light attack goes as ever (docs/notes/player.md, Roots).
 function nearestStaggered() {
   const p = G.player;
   let b = null,
-    bd = 3.7;
+    bd = p.root > 0 ? Math.min(3.7, MOVES[p.cls.chain].range) : 3.7;
   for (const e of G.enemies)
     if (
       !e.dead &&
@@ -3625,6 +3754,9 @@ function startDodge(ix, iz, il, free) {
   const p = G.player,
     d = p.cls.dodge;
   if (p.stam <= 0 && !free) return false;
+  // rooted feet do not dodge. A free one (a gate's answer) still starts, but
+  // the rooted block in playerUpdate zeroes its movement, so it moves nothing
+  if (p.root > 0 && !free) return false;
   if (!free) {
     p.stam -= d.cost;
     p.stamDelay = 0.7;
@@ -3665,10 +3797,11 @@ function startExecute(e) {
   p.t = 0;
   p.exT = e;
   p.exDone = false;
-  // the Enforcer steps back and finishes with a sniper shot
+  // the Enforcer steps back and finishes with a sniper shot. Rooted feet stay
+  // where they are (nearestStaggered keeps the target within reach)
   const back = e.r + (p.clsId === "enforcer" ? 4.5 : 1.0);
-  p.exX = e.x + Math.sin(a) * back;
-  p.exZ = e.z + Math.cos(a) * back;
+  p.exX = p.root > 0 ? p.x : e.x + Math.sin(a) * back;
+  p.exZ = p.root > 0 ? p.z : e.z + Math.cos(a) * back;
   p.iframe = 0.9;
   p.buf = null;
   e.dur = Math.max(e.dur, e.t + 1.0);
@@ -3677,6 +3810,7 @@ function startExecute(e) {
 function startBlink(ix, iz, il) {
   const p = G.player,
     w = G.world;
+  if (p.root > 0) return false;
   let e = p.lock;
   if (!e) {
     e = pickLock();
@@ -3940,8 +4074,9 @@ function grappleLight(e) {
   return !e.def.boss && !e.def.dummy && !bound(e) && e.def.poise === 0;
 }
 function startGrapple() {
-  const p = G.player,
-    e = grappleTarget();
+  const p = G.player;
+  if (p.root > 0) return false;
+  const e = grappleTarget();
   if (!e) {
     say("No target", "bad", 0.8);
     return false;
@@ -4294,6 +4429,8 @@ function useTool(ix, iz, il) {
   const p = G.player,
     id = p.cls.tool.id;
   if (p.tool <= 0 || p.toolCD > 0) return false;
+  // the tools that dash: not on rooted feet
+  if (p.root > 0 && (id === "rush" || id === "leap")) return false;
   ++G.atkN;
   if (id === "rush") {
     if (!startMove("trush", il > 0 ? Math.atan2(ix, iz) : p.yaw, true))
@@ -4491,6 +4628,7 @@ function playerUpdate(dt) {
   }
   if (p.throwT > 0) p.throwT -= dt;
   if (p.gLine > 0) p.gLine -= dt;
+  rootStep(p, dt);
   if (p.state === "dead") {
     p.t += dt;
     return;
@@ -4541,13 +4679,19 @@ function playerUpdate(dt) {
   const fx = Math.sin(cam.yaw),
     fz = Math.cos(cam.yaw);
   let ix = fx * f - fz * s,
-    iz = fz * f + fx * s;
-  const il = Math.hypot(ix, iz),
-    wasMend = p.state === "mend";
+    iz = fz * f + fx * s,
+    il = Math.hypot(ix, iz);
+  const wasMend = p.state === "mend";
   if (il > 0) {
     ix /= il;
     iz /= il;
   }
+  // rooted (rootPlayer): the move is nothing, so no walk, sprint, dash or
+  // dodge's way, but the raw input (tx, tz, tl) still turns the player
+  const tx = ix,
+    tz = iz,
+    tl = il;
+  if (p.root > 0) ix = iz = il = 0;
   // at a plaque, Interact opens it and takes the press, even from an action
   // that shares the key; at the lectern, with no plaque in reach, it opens
   // the ledger
@@ -4597,7 +4741,7 @@ function playerUpdate(dt) {
     if (p.bufT <= 0) p.buf = null;
   }
   const lockYaw = p.lock ? Math.atan2(p.lock.x - p.x, p.lock.z - p.z) : null;
-  const inYaw = () => (il > 0 ? Math.atan2(ix, iz) : p.yaw);
+  const inYaw = () => (tl > 0 ? Math.atan2(tx, tz) : p.yaw);
   // p.sprint is cleared each update before a buffered attack is read, so a
   // running start is judged from the update before
   const wasSprint = p.sprint;
@@ -4670,7 +4814,7 @@ function playerUpdate(dt) {
         p.stamDelay = 0.5;
       }
       if (p.lock && !p.sprint) p.yaw = dampAng(p.yaw, lockYaw, 16, dt);
-      else if (il > 0) p.yaw = dampAng(p.yaw, Math.atan2(ix, iz), 14, dt);
+      else if (tl > 0) p.yaw = dampAng(p.yaw, Math.atan2(tx, tz), 14, dt);
       break;
     }
     case "guard": {
@@ -4882,7 +5026,7 @@ function playerUpdate(dt) {
       // the read: rooted, the turn allowed; the Mend lands at its end
       p.t += dt;
       p.vx = p.vz = 0;
-      p.yaw = dampAng(p.yaw, p.lock ? lockYaw : il > 0 ? Math.atan2(ix, iz) : p.yaw, 10, dt);
+      p.yaw = dampAng(p.yaw, p.lock ? lockYaw : tl > 0 ? Math.atan2(tx, tz) : p.yaw, 10, dt);
       if (p.t >= HEALER.mendRead) {
         p.state = "free";
         p.tool--;
@@ -5057,6 +5201,11 @@ function playerUpdate(dt) {
   }
   // the Healer's Stillness, once this step's move input and state are known
   if (c.still) stillUpdate(p, dt, il, wasMend || p.state === "mend");
+  // rooted: nothing moves the feet, a lunge or a knock included
+  if (p.root > 0) {
+    mvx = mvz = 0;
+    p.vx = p.vz = p.kx = p.kz = 0;
+  }
   // knockback + integrate
   p.kx = damp(p.kx, 0, 9, dt);
   p.kz = damp(p.kz, 0, 9, dt);
@@ -5352,13 +5501,14 @@ function enemyUpdate(e, dt) {
       e.alertBy = null;
     }
   }
-  // an ambush type notices nothing: its own rule decides when it strikes. A
-  // hidden enemy is never seen, so sight cannot wake one either; nor does
-  // sight wake anything toward a hidden Healer (unseen)
+  // an ambush or aloof type notices nothing: its own rule decides when it
+  // acts. A hidden enemy is never seen, so sight cannot wake one either; nor
+  // does sight wake anything toward a hidden Healer (unseen)
   if (
     !e.aware &&
     alive &&
     !d.ambush &&
+    !d.aloof &&
     !e.hidden &&
     !e.aloft &&
     !unseen(e) &&
@@ -6371,10 +6521,17 @@ function cloudsUpdate(dt) {
   if (!G.clouds.length) return;
   const p = G.player;
   for (const c of G.clouds.slice()) {
+    // a spore cloud (a puffer's) only blots a player inside; one with no
+    // kind is the bloater's poison
+    const spore = c.kind === "spore";
     c.t += dt;
     c.tick += dt;
-    while (c.tick >= CLOUD.tick - 1e-9) {
-      c.tick -= CLOUD.tick;
+    while (c.tick >= (spore ? SPORE.tick : CLOUD.tick) - 1e-9) {
+      c.tick -= spore ? SPORE.tick : CLOUD.tick;
+      if (spore) {
+        if (p.state !== "dead" && Math.hypot(p.x - c.x, p.z - c.z) < c.r) blotPlayer(1);
+        continue;
+      }
       if (p.state !== "dead" && Math.hypot(p.x - c.x, p.z - c.z) < c.r)
         hurtPlayer(CLOUD.dmg, null, { dmg: CLOUD.dmg, dot: true, px: c.x, pz: c.z });
       for (const o of G.enemies.slice())
@@ -6388,7 +6545,7 @@ function cloudsUpdate(dt) {
           hitEnemy(o, CLOUD.dmg, 0, { src: "aoe", dot: true, fx: c.x, fz: c.z });
     }
   }
-  G.clouds = G.clouds.filter((c) => c.t < CLOUD.life);
+  G.clouds = G.clouds.filter((c) => c.t < (c.kind === "spore" ? SPORE.life : CLOUD.life));
 }
 // The pools an eel has shocked are drawn lit for EEL.lit s (drawShocks).
 function shocksUpdate(dt) {
@@ -6597,8 +6754,11 @@ function separate() {
         d = Math.hypot(dx, dz),
         m = a.r + p.r;
       if (d < m && d > 1e-4) {
+        // a rooted player is not shoved: an ordinary enemy gives way. The
+        // dummy, a boss and a bound body never yield, rooted or not
         const k = (m - d) / d,
-          wp = a.def.poise || bound(a) ? 1 : 0.6;
+          firm = a.def.dummy || a.def.boss || bound(a),
+          wp = p.root > 0 && !firm ? 0 : a.def.poise || bound(a) ? 1 : 0.6;
         p.x += dx * k * wp;
         p.z += dz * k * wp;
         a.x -= dx * k * (1 - wp);
@@ -6645,9 +6805,11 @@ function update(dt) {
   riftsUpdate(dt);
   holesUpdate(dt);
   cloudsUpdate(dt);
+  blotsUpdate(dt);
   shocksUpdate(dt);
   wavesUpdate(dt);
   if (G.seal) sealUpdate(dt);
+  if (G.world.heart && !G.gate) heartUpdate();
   darkUpdate(dt);
   for (const q of G.pending) {
     q.t -= dt;
@@ -6682,6 +6844,7 @@ function update(dt) {
   for (const r of G.rings) r.t += dt;
   G.rings = G.rings.filter((r) => r.t < r.dur);
   if (G.world.sewer) dripsUpdate(dt);
+  groveSoundsUpdate(dt);
   for (const g of G.ghosts) g.t += dt;
   G.ghosts = G.ghosts.filter((g) => g.t < 0.35);
   if (G.gate) G.gate.t += dt;

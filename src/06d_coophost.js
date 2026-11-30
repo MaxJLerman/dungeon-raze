@@ -401,7 +401,7 @@ const COOP_HOST = COOP_HEADLESS_HERE
         else newRun(seed, gid, S.n === 2);
         S.kind = kind;
         if (S.n === 2) {
-          G.edef = coopTwoDefs();
+          G.edef = coopTwoDefs(G.edef || EDEF);
           G.world.spawns.push(...coopExtras(G.world, seed));
           spawnEnemies();
         }

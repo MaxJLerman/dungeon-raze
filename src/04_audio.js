@@ -216,6 +216,26 @@ const SFX = (() => {
     drip() {
       tone(0.12, 1500 + Math.random() * 700, 600, 0.12, "sine", 0, echoIn);
     },
+    // the Grove's stalks: a slow creak, a run of low rasps that falls in pitch
+    creak() {
+      const f = 150 + Math.random() * 90,
+        k = 5 + ((Math.random() * 4) | 0);
+      for (let i = 0; i < k; i++) tone(0.07, f * (1 - i * 0.03), f * 0.85, 0.05, "sawtooth", i * (0.08 + Math.random() * 0.04));
+      noise(0.08 * k, 420, 260, 0.04, "bandpass", 5);
+    },
+    // a wailcap's scream: two shrill sawtooth wails sliding up and down
+    // against each other over a hiss
+    wail() {
+      tone(0.9, 620, 1180, 0.16, "sawtooth");
+      tone(0.9, 900, 520, 0.12, "sawtooth", 0.05);
+      tone(0.6, 1320, 1500, 0.06, "square", 0.25);
+      noise(0.9, 3200, 1800, 0.12, "bandpass", 1.5);
+    },
+    // a pod bursting somewhere in the Grove: a soft muffled puff
+    puff() {
+      noise(0.35, 900, 220, 0.14, "lowpass", 0.7);
+      tone(0.12, 150, 80, 0.06, "sine");
+    },
     knife() {
       noise(0.1, 3000, 5000, 0.25, "highpass", 0.8);
     },

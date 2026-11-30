@@ -16,10 +16,13 @@
   an arch's label is its gate's `name`, **Labels**).
 - `G.zone` is `"hub"` for the hall or `"cave"`, and stays `"cave"` for every
   gate's run, the sewer included. `G.gid` says which gate (an id of
-  `GATES`) and `G.grade` its rank; both are the gate last entered, set by
+  `GATES`) and `G.grade` its rank (`newRun` builds `G.edef` from it and
+  `turnLimit` reads it: `enemies.md`, **Ranks**); both are the gate last entered, set by
   `newRun` and not cleared in the hall or by `resetRun` (`toBase` and the
   co-op host read `G.gid` there). `G.gate` is something else: the exit gate
-  over a dead boss. `G.world` holds whichever world is active, and nothing
+  over a dead boss (`openGate(at)`, at `G.world.boss` unless told), or in
+  the Grove in its heart glade once its pack is dead (`heartUpdate`,
+  `grove.md`). `G.world` holds whichever world is active, and nothing
   else is kept loaded.
 - `enterHub(fromGate, coop = false)` builds the hall and puts the player at
   the start, or 3.5 m in front of the arch whose `gate` is `fromGate`
@@ -111,7 +114,8 @@
   `"ledger"` state goes back to `"play"`, so a world that goes under a
   gate's question, the leaving question or the ledger takes it with it.
   Add new
-  per-run state there. It clears `G.inBoss`, the flag for the player being
+  per-run state there. It clears `G.blots`, the ink blots (`grove.md`;
+  `respawn` clears them too), and `G.inBoss`, the flag for the player being
   inside the boss chamber, `G.chunks`, the crocodile's falling ceiling
   (`respawn` clears it too), `G.waves`, the Warden for two's aftershocks
   (`respawn` empties it too), `G.seal`, the Warden for two's seal
@@ -694,10 +698,11 @@
    a rank; the roster's names fill them today, `live` false): `id` a short
    lowercase word, never changed once a save or record holds it.
 2. Give it a generator in `GATE_GEN` in `06_game.js` (`genWorld` for the
-   cave, `genSewer` for the sewer) and, if its air differs, an entry in
-   `GATE_ENV`. A gate with neither gets the cave. The new generator must
-   return the same shape as `genWorld` and `genHub`, including `waterAt`,
-   `bodyAt`, `bodies`, `grates`, `wallTunnels`, `shafts` and `pieces`.
+   cave, `genSewer` for the sewer, `genGrove` for Glowcap Grove) and, if its
+   air differs, an entry in `GATE_ENV`. A gate with neither gets the cave.
+   The new generator must return the same shape as `genWorld` and
+   `genHub`, including `waterAt`, `bodyAt`, `bodies`, `grates`,
+   `wallTunnels`, `shafts`, `pieces`, `heart`, `stalks` and `props`.
    Set `big` only for a gate whose generator takes `big` as its second
    argument.
 3. Set `live` only when its enemies and boss are finished (the sewer went

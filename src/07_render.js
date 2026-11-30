@@ -442,7 +442,8 @@ function poseEnemy(e) {
   const A = f.armR.r,
     B = f.armL.r,
     ch = f.chest.r;
-  if (e.type === "brute") {
+  // the brute's shield arm, overgrown or not
+  if (e.type === "brute" || e.type === "obrute") {
     B[0] = -0.9;
     B[2] = -0.25;
   }
@@ -1204,6 +1205,8 @@ function render() {
   R.env.glow = darkMul();
   R.env.ambK = darkK(WARDEN2.dark.amb);
   buildLights();
+  // a prop between the camera and the player is thinned out (rendering.md)
+  R.setSee(R.cam, { x: p.x, y: 1.1, z: p.z });
   R.begin();
   R.drawWorld(visiblePieces(w, R.cam.x, R.cam.z, p.x, p.z));
   posePlayer(p);
@@ -1239,8 +1242,10 @@ function render() {
     }
   const cx = R.cam.x,
     cz = R.cam.z;
+  // a hidden enemy is not drawn, unless it hides in plain sight (def.disguise:
+  // the lurkcap, drawn as a cap), and then with no eyes, glow or shadow below
   for (const e of G.enemies) {
-    e.vis = !e.hidden && Math.hypot(e.x - cx, e.z - cz) < 66;
+    e.vis = (!e.hidden || !!e.def.disguise) && Math.hypot(e.x - cx, e.z - cz) < 66;
     if (!e.vis) continue;
     poseEnemy(e);
     R.drawNode(e.fig.root, e.fig.rim);
@@ -1254,6 +1259,7 @@ function render() {
   drawShocks();
   drawSongs();
   drawWakes();
+  drawGroveFx();
   drawMouths();
   drawDust();
   // ---- fx ----
@@ -1262,7 +1268,7 @@ function render() {
     drawWading(p.x, p.z, p.yaw, p.walk, p.speed, 0);
   }
   for (const e of G.enemies) {
-    if (!e.vis) continue;
+    if (!e.vis || e.hidden) continue;
     const f = e.fig,
       sc = f.o.sc;
     if (!e.dead) {

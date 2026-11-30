@@ -5,6 +5,7 @@ const canvas = $("c");
 let RM = !!(
   window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches
 );
+G.rm = RM;
 const SCREENS = [
   "title",
   "pause",
@@ -599,6 +600,7 @@ function frame(now) {
   camUpdate(dt);
   render();
   HUD.update(dt);
+  drawBlots();
   TOUCH.update(dt);
   if (G.state === "dead" && !$("scr-dead").classList.contains("show"))
     show("dead");
@@ -953,6 +955,11 @@ window.DF = {
   enterAnswer,
   genHub,
   genSewer,
+  genGrove,
+  GROVE,
+  GROVE_GLOW,
+  dressGrove,
+  openGate,
   bigCaveGraph,
   CRY,
   visiblePieces,
@@ -960,6 +967,7 @@ window.DF = {
   SEWER_LAMP,
   lampFlicker,
   ENV_SEWER,
+  ENV_GROVE,
   TOUCH,
   PAD,
   PAD_BIND,
@@ -1025,6 +1033,12 @@ window.DF = {
   play,
   MOVES,
   EDEF,
+  RANK_SCALE,
+  rankScale,
+  rankDefs,
+  coopTwoDefs,
+  turnLimit,
+  takeToken,
   threatOf,
   PURSUIT,
   CLASSES,
@@ -1113,6 +1127,21 @@ window.DF = {
   chooseAtk,
   BROOD,
   CLOUD,
+  BLOT,
+  SPORE,
+  ROOT,
+  rootPlayer,
+  releaseRoot,
+  crawlerTell,
+  WAIL,
+  LURK,
+  wailWinding,
+  clingFloor,
+  scoreFighting,
+  cloudsUpdate,
+  blotPlayer,
+  blotCover,
+  blotsUpdate,
   EEL,
   SIREN,
   GRAB,
@@ -1172,7 +1201,7 @@ window.DF = {
   coopSeed: (seed) => (CR.seed = seed === null || seed === undefined ? null : seed),
   coopInvite,
   coopInviteUrl,
-  setRM: (on) => (RM = !!on),
+  setRM: (on) => (G.rm = RM = !!on),
   sim(sec, each) {
     const n = Math.round(sec * 60);
     for (let i = 0; i < n; i++) {

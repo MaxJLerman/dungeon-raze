@@ -32,7 +32,10 @@ table runs exactly as before.
   - `hpFloor(e)` runs in `hitEnemy` once the damage is taken off, after
     every multiplier (ambush, backstab, berserk), and returns the least
     health the hit may leave. A `hit` hook's cap alone does not hold past
-    those multipliers; this does. Only the crocodile has one (its marks).
+    those multipliers; this does. It runs after every hit, lethal or not,
+    and is told nothing of the hit, so a hook that acts on a killing blow
+    tests `e.hp <= 0` itself. The crocodile has one (its marks), and the
+    Grove's overgrown types (`clingFloor`, below).
   - `death(e)` runs at the end of `kill`.
   - `foot(e, x, z)` says whether `e` may stand at a point. Read it through
     `footOk(e, x, z)` (always true for a type with no hook). `eStep` refuses a
@@ -134,6 +137,152 @@ table runs exactly as before.
   which also frees the player. It cannot strike again for `GRAB.rearm` (4 s)
   after hiding. A heavy flinch or a kill frees the player too.
 
+## Glowcap Grove's enemies (`06g_grovebeh.js`, `05c_grovebodies.js`, `07d_grovefx.js`)
+
+The Grove's types are added to `EDEF` at load time (`EDEF.puffer = ...` in
+`06g`), so `rankDefs` scales them with the rest when a run starts: in the
+Grove (D) every attack's `dmg` is times 1.2 and its `wind` times 0.9
+(`enemies.md`, **Ranks**). Their bodies and poses are `EFIG` and `EPOSE`
+entries in `05c`; their effects are drawn by `drawGroveFx()` (`07d`), called
+beside `drawWakes()`. The Grove's packs are made of these and the overgrown
+types (`grove.md`, **Spawns**).
+
+- **The spore puffer** (`puffer`, "Spore Puffer", threat 1, 40 health, 30
+  posture, poise 0, speed 1.6, `r` 0.6, sight 14) is slow and bulbous, a sac
+  under a broad cap, its gills and the vent on its front glowing a sickly
+  yellow-green (not the scenery caps' blue-green). Its one attack, `spray`
+  (`kind: "spray"`, wind 0.9, act 0.35, rec 0.8, 6 damage, reach 4, arc 0.6,
+  trig 4), is a swell through the wind-up (`posePuffer` scales the chest up
+  to 1.38, the gills light) and a cone of spores in the act. Its `act` hook
+  reaches a player within `reach` and within `arc` radians of its facing
+  (centre to centre) with a clear line (`w.los`, so a stalk gives cover), once an attack, on any step of the act,
+  through `hurtPlayer`; only a `"hit"` result also calls `blotPlayer(2)`, so a
+  block, a parry or a dodge's invulnerability gives no blot (a guard facing
+  it takes the chip and no blot). Poise 0, so any hit in the wind-up stops
+  the spray. Its `death` hook leaves a spore cloud. `drawSpray` draws spores
+  leaking from the vent in the wind-up and the cone in the act and the first
+  0.7 s of the recovery.
+- **The spore cloud** is a `G.clouds` entry with `kind: "spore"` (`SPORE`:
+  radius 1.2 m, 3 s, a tick every 0.5 s). `cloudsUpdate` reads the kind: each
+  tick with the player inside it calls `blotPlayer(1)` and nothing else, so it
+  hurts nobody, the player or any enemy. A cloud with no `kind` is the
+  bloater's, as before (`CLOUD`). `drawClouds` draws a spore cloud as the
+  bloater's, in a dusty yellow-green with its ring on the floor (the bloater's
+  colours and ring are unchanged). Blots refuse in god mode and off play
+  (`grove.md`).
+- **The root crawler** (`crawler`, "Root Crawler", threat 1, 34 health, 30
+  posture, poise 0, speed 3.0, `r` 0.45, sight 12, `cd` 4, `ambush: true`, so
+  it starts `hidden` and takes no part in waking) is a knot of root with
+  tendrils and two pale eyes. Its `step` runs its whole cycle, in `e.cw`:
+  - `"under"` (hidden): toward a player it can see (alive, `!unseen(e)`,
+    within `sight` with a clear line) through `eStep`, turning by `turn`,
+    then `w.resolve`, as nothing else resolves a hidden body. Within the
+    snare's `reach` (1.2 m) it holds still, and once its `rearmT` is 0 it
+    starts the tell (`SFX.tele(true)`).
+  - `"tell"` (hidden, still): `crawlerTell(e)` is true for the snare's
+    `wind` (0.7 s; 0.63 in D). `drawRipple` draws rings running out from it
+    and root tips pricking the moss; while it moves under, a dark swell with
+    rings trailing behind; still, a faint slow pulse.
+  - It surfaces (`crawlerRise`): `hidden` off, held at the spot it rose at
+    (`ux`, `uz`), state `"rec"`. A player still within `reach` (centre to
+    centre) and not invulnerable is hit through `hurtPlayer` (the `snare`
+    attack: 4 damage, 5 in D, `unb`, so a guard does not stop it) and rooted
+    (`rootPlayer(e, ROOT.max)`, `player.md`, **Roots**): `"snare"`. Else
+    `"up"` for the snare's `rec` (1 s), hittable.
+  - `"snare"` lasts while `p.root > 0` and `p.rootBy === e`; however the root
+    ends, it turns `"up"` with no time left, so it sinks at once.
+  - Sinking (`crawlerSink`) hides it, makes it unaware and idle, clears its
+    posture and sets `rearmT` to its `cd`, 4 s before the next tell.
+  A flinch, recoil or stagger while up runs the shared timers (the step
+  returns false for them, `CRAWL_BUSY`), so it can be staggered and executed
+  up. Its `hit` hook calls `releaseRoot()` when it holds the player's root,
+  so any hit that lands (none can while it is hidden) cuts the player free.
+  The `snare` attack has no `trig`, so `chooseAtk` never picks it.
+- **The wailcap** (`wailcap`, "Wailcap", threat 0, 20 health, 10 posture,
+  poise 2, speed 0, `r` 0.5, sight 10, no attacks, `aloof: true`) is a
+  squat mushroom with a violet cap over pink gills (not the scenery's
+  blue-green) and a mouth low on its stem. It never moves or attacks: its
+  `step` always returns true (but in a stagger, whose shared timer runs), so
+  it takes no token and never calls `eStep`, and it pins itself each step
+  to where it first stood (`hx`, `hz`), so a shove does not move it.
+  `aloof` is a shared flag (`enemies.md`): the shared sight never wakes it
+  and it wakes no neighbour, so only its own rule acts.
+  - **The wind-up.** Once it sees the player (alive, `!unseen(e)`, within
+    `sight` with `w.los`, all round, no cone) and its `wailCD` is 0, it
+    wakes itself (`alertE`, which an aloof type passes on to nobody, so a
+    hit on it after that is no ambush) and winds up for `WAIL.wind` (1 s,
+    `e.wailT`; `wailWinding(e)`), swelling and pulsing pink. A stagger loses
+    the wind-up. Killing it in the wind-up stops the scream.
+  - **The scream** (`wail`): it takes the player's spot and movement as its
+    last seen, `SFX.wail()`, and calls `alertE(o, true, e)` for every `o` in
+    `G.enemies` with `o.node === e.node`, not dead, not `def.ambush`, not
+    `def.dummy`, not `def.boss` and not aware. `by` hands on its spot, so a
+    hidden Healer does not stop it. A woken one wakes its own neighbours
+    within 12 m as `alertE` always does.
+  - **Again.** `wailCD` is set to `WAIL.every - WAIL.wind` after a scream,
+    so while it still sees the player it screams every `WAIL.every` (4 s).
+  - **Forgetting.** Its `step` skips the shared chase, search and give-up,
+    so it ends its own hunt: once it has not seen the player for
+    `WAIL.forget` (2.5 s, a search's `PURSUIT.look`; `e.wailLost`, held at 0
+    through a wind-up) it is unaware and idle again. So a wailcap the
+    player walked past, or left after clearing its glade, no longer counts
+    as a fight for the combo's meter (`scoreFighting`, `score.md`). It
+    winds up afresh when it sees the player again.
+  - **The look** (`poseWailcap`, `drawWail`): the cap swells and the glow
+    pulses quicker through the wind-up, with a ring at its foot; the scream
+    shudders it, gapes its mouth and sends three pink rings out over the
+    floor for 1.2 s.
+- **The lurkcap** (`lurkcap`, "Lurkcap", threat 1, 45 health, 40 posture,
+  poise 1, speed 0.6, `r` 0.55, `ambush: true`, `disguise: true`) hides
+  among the glowing caps (the dressing puts 3 or 4 round every lurkcap
+  spawn, `grove.md`).
+  - **Hidden.** It starts `hidden`, so it is skipped by targeting, the
+    lock, `hitEnemy` and clouds as any hidden enemy is, but `disguise`
+    keeps it drawn (`07_render.js`): a cap in `GROVE_GLOW`'s colours with
+    its stem in `GROVE_STEM`, its tendrils drawn in, with no eyes, wind-up
+    glow, shadow or name tag.
+  - **The reveal.** A player within `LURK.reveal` (2.5 m) with a clear line
+    and `!unseen(e)` shows it (`hidden` off, `alertE`) and it lashes at
+    once, with no token: `lash`
+    `{ style: "sweep", wind: 0.35, act: 0.12, rec: 0.6, dmg: 10, reach: 2.2, arc: 1.2, chain: 2 }`,
+    a plain melee attack (blockable and parryable). For an enemy the
+    shared `chain` names the next attack, so the lurkcap's `step` runs the
+    lash's `rec` itself (Ruling P3 of the plan): while `e.lashN < chain` the
+    next strike's `act` follows at once, then the `rec`, and the shared
+    `rec` never sees it. So it strikes twice; a player knocked out of reach
+    by the first (at the edge of 2.5 m) can be missed by the second.
+  - **After.** It stays shown and fights where it stands: its `chase` hook
+    turns it to the player, creeps at 0.6 toward a player out of reach and
+    lashes again when the lash's reach, its cooldown and a token allow.
+    Left alone shown, it takes notice again only within `LURK.reveal`.
+  - **The look** (`poseLurkcap`): it rears, its tendrils swing out and
+    sweep the other way on each strike.
+- **The overgrown husk, brute and spitter** (`ohusk`, `obrute`, `ospit`,
+  "Overgrown Husk", "Overgrown Brute", "Overgrown Spitter") are copies of
+  `husk`, `brute` and `spit` (their attacks copied too) with `cling: true`,
+  and fight exactly as those. Their bodies are the cave's (`makeEnemyFig`
+  builds them for a type not in `EFIG`) greyed toward moss, with small
+  glowing caps on the back and moss on the shoulders; the brute's shield
+  arm pose is read for `obrute` too.
+  - **`clingFloor(e)`** is their `hpFloor`: if `e.hp <= 0 && !e.clung &&
+    !e.def.dummy` it sets `e.clung = true` and `e.clingT = 1.5` and returns
+    1; otherwise `-Infinity`. So the first killing blow leaves one on 1
+    health, once, and any later damage, a cloud's tick included, kills it.
+    By rule (R5 of the plan) an execution kills it outright with no cling
+    (it is `kill`, not a hit). The dummy never clings.
+  - **Clinging.** While `e.clingT > 0` (counted down by their `step`) the
+    body sags and its caps glow bright (`poseOvergrown`, an `EPOSE` `after`
+    that raises the caps' `em0`, since `setEm` follows it), with a pulsing
+    glow over it and a ring at its feet (`drawCling`).
+- **The look.** `t40-puffer-swell`, `t40-puffer-spray` (the cone and its
+  blots), `t40-crawler-ripple` (the tell's rings round the player's feet)
+  and `t40-crawler-snare` (up, its front tendrils run along the floor to the
+  player's feet; the HUD's buff line says ROOTED). `t40-wailcap-scream`
+  (the pink rings over the floor, a husk behind it woken), `t40-lurkcap-hidden`
+  (a real lurkcap of Grove 5 among its caps, hard to pick out),
+  `t40-lurkcap-lash`, `t40-overgrown` (the three side by side) and
+  `t40-overgrown-cling` (sagging, its caps and a ring glowing).
+
 ## The Healer's guardian and the D types
 
 The guardian's first strike (`wardFirst`, `player.md`) sees an enemy in the
@@ -176,6 +325,19 @@ clear line from the healer (`wardSees`). Each D type, checked one by one
   it (`hidden` off) and puts it in the shared `"wind"` in the same step, so
   it is seen that step and cancelled; holding the healer, it is struck and
   lets go. The guardian's hits count toward `GRAB.back` like any hit.
+- **Spore puffer** (not in t36): the spray winds up in the shared state:
+  seen and cancelled (poise 0).
+- **Root crawler** (not in t36): **its snare is not seen**: the tell is its
+  own step's, hidden, never `"wind"`. Up, it is struck as any enemy
+  (`wardCan` passes it), and a strike on it while it roots the healer cuts
+  the root (its `hit` hook).
+- **Wailcap** (not in t36): never in `"wind"`; its wind-up is its own
+  timer, so **the guardian does not stop a scream**. It is struck as any
+  enemy.
+- **Lurkcap** (not in t36): hidden, never struck. Its lash winds up in the
+  shared state, the first one too: seen and cancelled (the cancel flinches
+  whatever the poise).
+- **Overgrown types**: as the cave's three.
 - **Old Sluicejaw** (`croc`, a boss, poise 2): **never cancelled.** In its
   land mode its attacks (b1 to b3, the tail, the death roll's lunge, the
   rearing slam it surfaces in) wind up in the shared state and are seen:
@@ -229,6 +391,20 @@ hook left alone is listed with the reason.
   tell an unseen enemy nothing: `o.dot`). No change.
 - **Old Sluicejaw** (`croc`) and its fall bloaters: a boss and arena
   enemies, never fooled (`unseen` is false for them). No change.
+- **Root crawler**: its `step` comes for and tells at a player only when
+  `!unseen(e)`, so it waits under a still healer. Left alone: the surfacing
+  (a tell already begun comes up where it is, as an attack wound up).
+  Rooted feet are no move input, so a rooted healer keeps Stillness
+  (`player.md`, **Roots**).
+- **Spore puffer**: no hook finds the player (the shared rules hold), and
+  its spore cloud only blots. No change.
+- **Wailcap**: its `step` winds up only when `!unseen(e)`, so a still
+  healer in its sight is not screamed at. A scream already wound up goes
+  off, and passes its own last-seen spot (`by`).
+- **Lurkcap**: its `step` reveals and wakes only when `!unseen(e)`. Left
+  alone: its `chase` hook (chase steering, which `canSee` ends) and the
+  lash's `rec`.
+- **Overgrown types**: no hook finds the player. No change.
 - **The Warden for two** (`EBEH.warden`, the co-op host only): a boss,
   never fooled. No change.
 
@@ -248,6 +424,24 @@ D type plays online yet (D is sealed in co-op).
   Shots go to `shots/` (`t23-rat*`, `t23-drowned`,
   `t23-brood`, and `t23-fight-brood` and `t23-fight-tunnel`, which are the
   enemies awake in a real sewer): look at them.
+- Run `tests/t40.mjs` after any change to the Grove's enemies (the spore
+  puffer, the root crawler, the spore cloud, the root, the wailcap, the
+  lurkcap, the overgrown types or `clingFloor`):
+  `SCRIPT=$PWD/tests/t40.mjs node test.mjs smoke`. It checks their tables, the
+  swell and a spray that blots (not through a guard, a dodge or a stalk), the spore
+  cloud (blots, hurts nobody) beside the bloater's (unchanged), the crawler
+  hidden while it comes, its tell before the snare, the root (`player.md`);
+  the wailcap (quiet through 0.9 s, its own glade awake by 1.2 s and another
+  glade's husk not, no move and no token over 5 s, a kill in the wind-up,
+  a second scream, unaware and no fight for the meter 2.5 s out of its
+  sight, and not the dummy, a boss or an ambush type); the
+  lurkcap (hidden, unhit and not locked at 5 m, two landings from 1.6 m,
+  then fighting where it stands, drawn while hidden); the overgrown husk
+  (1 health once, a cloud finishing it, the dummy never clinging, D's
+  health); and the nine shots above: look at them. Its arena takes the
+  Grove's heart away (`w.heart = null`), so the empty glade does not open
+  the exit over the shots, and its later shots move the player and the
+  enemies into a glade with nothing tall in the camera's way.
 - Run `tests/t24.mjs` after any change to the shared rules for bound types,
   hidden or safe enemies, the held state, or the bloater, eel, siren and
   drain grabber, and after any change to where they are placed:
@@ -277,6 +471,18 @@ D type plays online yet (D is sealed in co-op).
   (0.5 siren room, 0.4 second eel, 0.35 gutter bloater, a third of grates)
   and how all of it looks. Whether the hold feels fair, and whether a siren
   room is too hard with rats and bloaters in it, are the questions.
+- The spore puffer, the spore cloud, the root crawler and the root are
+  untested by hand. Every number (`SPORE`, `ROOT`, both types' stats and
+  attacks, the crawler's 4 s between snares) is a first guess. The spray's
+  line is one ray, centre to centre, so a player half behind a stalk is
+  covered or not by where their centre is; the snare's reach is centre to
+  centre, so a crawler that holds 1.2 m off can snare a player standing at
+  the very edge.
+- The wailcap, the lurkcap and the overgrown types are untested by hand.
+  Every number (`WAIL`, `LURK`, their stats, the lash, the 1.5 s of
+  clinging) is a first guess, and the look was set by screenshots only.
+  The guardian does not stop a wailcap's scream. The lurkcap's second
+  strike misses a player the first knocked out of reach.
 - A hidden grabber is invisible until it strikes, and its grate is the only
   sign. The grates are drawn for every tunnel, so a grate with no grabber
   looks the same as one with one.

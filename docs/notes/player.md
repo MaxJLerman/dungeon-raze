@@ -68,6 +68,67 @@
   through `hurtPlayer`, which handles invulnerability, perfect dodge, parry,
   block, guard break and class armour.
 
+## Roots (`rootPlayer`, `releaseRoot`, `rootStep` in `06_game.js`, beside the holds)
+
+A root crawler's snare (`d-enemies.md`) roots the player's feet. It is not a
+hold and not a state: the player keeps fighting.
+
+- **The rule.** Every root goes through `rootPlayer(e, t)`, which refuses
+  (false) where `grabPlayer` refuses: god mode, `G.state` not `"play"`,
+  invulnerability (`p.iframe`), and the states `dead`, `execute`, `blink`,
+  `inspect`, `grapple` and `held` (not `G.grabGrace`, which is the holds'
+  own). Else it sets `p.root = t` (seconds; the crawler passes `ROOT.max`, 2)
+  and `p.rootBy = e`, and clears `p.sprint`. `rootStep(p, dt)` counts it down
+  at the top of `playerUpdate`, in every state, and calls `releaseRoot()`
+  (`root` 0, `rootBy` null) at 0 or when `rootBy` is gone or dead. A hit
+  that lands on the crawler also calls it (its `hit` hook).
+- **What it blocks**, while `p.root > 0`:
+  - the move input: `playerUpdate` zeroes `ix`, `iz` and `il` after reading
+    them, so there is no walk, no sprint (`il > 0` is needed), no class dash
+    (it needs a sprint) and no dodge's way, and in guard, a flask or a
+    ranged swing no walking either. It keeps the raw input in `tx`, `tz`,
+    `tl`, which the `free` state's turn, `inYaw` (a swing's aim) and the
+    Mend read's turn read, so the player still turns. Unrooted they are the
+    same as `ix`, `iz`, `il`.
+  - `startDodge` refuses unless `free` (see the free dodge below);
+  - `startBlink`, `startGrapple` and the tools that dash (`rush`, `leap`)
+    refuse, spending nothing;
+  - the final movement: `mvx`, `mvz`, `vx`, `vz`, `kx` and `kz` are zeroed
+    before the knockback is damped and the step integrated, so a swing's
+    lunge and a hit's knock move nothing; and in `separate` a rooted player
+    is not shoved by an ordinary enemy, which gives way the whole overlap.
+    The training dummy, a boss (`def.boss`) and a bound body (`bound(e)`)
+    never yield, rooted or not: against them the old rule stands and the
+    rooted player is pushed out as ever (the dummy never moves, a bound body
+    never leaves its footing).
+  - a free dodge (a gate's answer, `startDodge(..., true)`) still starts,
+    the state, its i-frames and its sound, but the zeroed movement above
+    means it moves nothing: rooted, the gate's answer leaves the player in
+    the arch;
+  - an execution's lunge (Ruling R6): rooted, an execution happens where the
+    player stands. `nearestStaggered` reaches only as far as the class's
+    first light swing (`MOVES[cls.chain].range`, not 3.7) while
+    `p.root > 0`, so a staggered enemy beyond that is no execution (the HUD's
+    Execute prompt agrees) and the light attack goes as ever; `startExecute`
+    sets `exX`, `exZ` to the player's own place, so the execute state's
+    damp moves nothing.
+  Attacks, the heavy, the guard and parry, a flask, tools that do not dash,
+  the ability (but blink and grapple), an execution within reach and the
+  lock all work.
+- **Stillness.** Rooted feet are no move input, so a still healer who is
+  rooted keeps (or gains) `veil` while pressing a move key, as in Mend's read
+  (the key only turns); a hit that takes health still finds them.
+- **The clears.** `root: 0, rootBy: null` in `makePlayer`, `setClass` and
+  `respawn`, and on `G.player` in `resetRun` (so `newRun` and `enterHub`).
+  A death leaves it to count out or to `respawn`. God mode refuses a root.
+- **The HUD.** The buff line (`08_hud.js`) shows `ROOTED` first while
+  `p.root > 0`, before any buff, Mend or guardian, in place of READY.
+- Tests: `tests/t40.mjs` (the rooted steps; Review Focus 2: a death, a
+  class change, a new run, invulnerability and god mode; and Ruling R6: a
+  rooted execution 1.2 m off leaves `x` and `z` unchanged, one past the
+  swing's reach is a light attack, and an unrooted one still goes to the
+  enemy).
+
 ## The Healer (`CLASSES.healer`, `HEALER` in `06_game.js`)
 
 The sixth base class (stage 1 of `docs/superpowers/specs/2026-11-29-healer-design.md`),

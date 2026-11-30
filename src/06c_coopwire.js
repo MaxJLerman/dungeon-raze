@@ -39,18 +39,20 @@ const COOP = {
 // once; bossHeal: the share of its full health the boss regains when a
 // player dies in its chamber.
 const COOP_TWO = { extra: 1, extraDeep: 2, hp: 1.3, post: 1.3, bossHp: 2.5, bossPost: 1.5, turns: 2, bossHeal: 0.25 };
-// The enemy definitions of a dungeon for two, by type: each type's own
-// entry behind an object with its health and posture scaled, the dummy's
-// left as it is. EDEF itself is never changed. The Warden's is the Warden
+// The enemy definitions of a dungeon for two, by type: each type's entry of
+// base (EDEF, or a rank's rankDefs, which the callers pass as G.edef || EDEF
+// so the rank comes first and two on top) behind an object with its health
+// and posture scaled, the dummy's left as it is. EDEF itself is never
+// changed. The Warden's is the Warden
 // for two (WARDEN2 in 06b): duo, its marks and roar lengths, and an atks
 // object of its own holding the solo Warden's attacks, the same objects in
 // the same order, since a snapshot finds an attack by its index there; its
 // slam is a copy with the aftershock, at the same place in that order, and
 // its seize (WARDEN2.seize) comes after them all.
-function coopTwoDefs() {
+function coopTwoDefs(base = EDEF) {
   const S = WARDEN2.seize;
   const out = {};
-  for (const [k, d] of Object.entries(EDEF)) {
+  for (const [k, d] of Object.entries(base)) {
     if (d.dummy) {
       out[k] = d;
       continue;

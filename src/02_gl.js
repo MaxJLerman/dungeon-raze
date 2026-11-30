@@ -27,6 +27,8 @@ const R = (() => {
   let gl,
     canvas,
     lit,
+    litPlain,
+    litSee,
     fx,
     world = null;
   const prims = {};
@@ -69,9 +71,13 @@ const R = (() => {
     ambK: 1,
   };
   const stats = { draws: 0, tris: 0 };
+  // the see-through segment (setSee), and how near it a prop is thinned out
+  const SEE_R = 1.1,
+    seeA = new Float32Array(3),
+    seeB = new Float32Array(3);
 
   // aMat is the world's material byte (MAT in 03_world.js): 0 plain, 1 brick,
-  // 2 water. Anything without one reads 0.
+  // 2 water, 3 a prop. Anything without one reads 0.
   const VS_LIT = `#version 300 es
   layout(location=0) in vec3 aPos; layout(location=1) in vec4 aCol; layout(location=3) in float aMat;
   uniform mat4 uVP, uM; uniform vec3 uTint,uCam;
@@ -80,7 +86,7 @@ const R = (() => {
   const FS_LIT = `#version 300 es
   precision highp float;
   in vec3 vW,vR; in vec4 vC; flat in float vMat;
-  uniform vec3 uCam,uAmb,uFog,uEmis,uRim; uniform float uFogD,uToon,uTime,uGlow;
+  uniform vec3 uCam,uAmb,uFog,uEmis,uRim,uSeeA,uSeeB; uniform float uFogD,uToon,uTime,uGlow,uSeeR;
   uniform vec3 uLP[8]; uniform vec3 uLC[8]; uniform float uLR[8];
   out vec4 o;
   float hash(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
@@ -126,14 +132,24 @@ const R = (() => {
   }
   void main(){
     vec3 n=normalize(cross(dFdx(vW),dFdy(vW)));
+    // see-through: a prop within uSeeR of the segment from the camera
+    // (uSeeA) to the player (uSeeB), between the two, keeps one pixel of each
+    // 2 by 2. After the derivatives, which are not defined past a discard.
+    // Only in the program built with SEE, which a world with props uses.
+  #ifdef SEE
+    if(vMat>2.5){
+      vec3 ab=uSeeB-uSeeA, ap=vW-uSeeA; float t=dot(ap,ab)/max(dot(ab,ab),1e-6);
+      if(t>0.&&t<1.&&length(ap-ab*t)<uSeeR){ ivec2 q=ivec2(gl_FragCoord.xy)&1; if(q.x+q.y>0) discard; }
+    }
+  #endif
     vec3 vv=uCam-vW; float fd=length(vv); vec3 v=vv/max(fd,1e-4);
     if(dot(n,v)<0.) n=-n;
     vec3 base=vC.rgb; float glow=vC.a*uGlow, wet=0.;
-    if(vMat>1.5){
+    if(vMat>1.5&&vMat<2.5){
       vec3 wa=water(vW.xz,uTime);
       n=normalize(vec3(-wa.x,1.,-wa.y));
       glow+=0.12+0.5*wa.z; base*=1.+wa.z; wet=1.;
-    } else if(vMat>0.5) base*=brick(vW,vR);
+    } else if(vMat>0.5&&vMat<1.5) base*=brick(vW,vR);
     vec3 l=uAmb*(0.55+0.45*n.y), sp=vec3(0.);
     for(int i=0;i<8;i++){
       vec3 d=uLP[i]-vW; float dist=length(d);
@@ -315,7 +331,10 @@ const R = (() => {
       powerPreference: "high-performance",
     });
     if (!gl) return false;
-    lit = prog(VS_LIT, FS_LIT);
+    // the lit program twice: without the see-through discard, which every
+    // world but one with props uses, and with it (setWorld picks)
+    litPlain = lit = prog(VS_LIT, FS_LIT);
+    litSee = prog(VS_LIT, FS_LIT.replace("precision highp float;", "precision highp float;\n  #define SEE"));
     fx = prog(VS_FX, FS_FX);
     buildPrims();
     // a mesh with no material reads plain
@@ -346,6 +365,10 @@ const R = (() => {
     }
     world = mesh(pos, col, mat);
     world.pieces = pieces;
+    // A discard in a program can cost every draw of it its early depth test
+    // on some GPUs, so only a world with a prop in it draws with the program
+    // that has the see-through rule.
+    lit = mat && mat.includes(MAT.PROP) ? litSee : litPlain;
   }
   function resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
@@ -370,6 +393,16 @@ const R = (() => {
     cam.ux = V[1];
     cam.uy = V[5];
     cam.uz = V[9];
+  }
+  // The segment a prop between the camera and the player is thinned out
+  // along: a and b are { x, y, z }. Set before begin, which uploads it.
+  function setSee(a, b) {
+    seeA[0] = a.x;
+    seeA[1] = a.y;
+    seeA[2] = a.z;
+    seeB[0] = b.x;
+    seeB[1] = b.y;
+    seeB[2] = b.z;
   }
   function setLights(list) {
     for (let i = 0; i < 8; i++) {
@@ -408,6 +441,11 @@ const R = (() => {
     gl.uniform3fv(u.uLP, LP);
     gl.uniform3fv(u.uLC, LC);
     gl.uniform1fv(u.uLR, LR);
+    if (u.uSeeR) {
+      gl.uniform3fv(u.uSeeA, seeA);
+      gl.uniform3fv(u.uSeeB, seeB);
+      gl.uniform1f(u.uSeeR, api.seeOff ? 0 : SEE_R);
+    }
     nA = 0;
     nD = 0;
     stats.draws = 0;
@@ -641,10 +679,11 @@ const R = (() => {
       w,
     ];
   }
-  return {
+  const api = {
     init,
     setWorld,
     setCam,
+    setSee,
     setLights,
     begin,
     drawWorld,
@@ -662,5 +701,12 @@ const R = (() => {
     env,
     cam,
     stats,
+    // true turns the see-through rule off, for tests
+    seeOff: false,
+    // whether the world set draws with the see-through program (for tests)
+    get seeing() {
+      return lit === litSee;
+    },
   };
+  return api;
 })();

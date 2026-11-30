@@ -154,7 +154,9 @@ ledger**); the phone layout of the HUD is in `touch.md`.
 - **The meter.** `scoreUpdate(dt)` drains it by `dt / SCORE.drain` while
   the combo has a hit and `scoreFighting()` holds: a living enemy that is
   aware, not the dummy, within `SCORE.near` of the player and not hidden,
-  safe, aloft or falling. Empty at tier `k > 0`, it drops to tier `k - 1`
+  safe, aloft or falling. An enemy whose own hook ends its hunt must clear
+  `aware` itself (the Grove's wailcap does, 2.5 s out of its sight:
+  `d-enemies.md`), or it keeps the meter draining. Empty at tier `k > 0`, it drops to tier `k - 1`
   with `hits = tierNeed(N, k - 1)` and a full meter (`fx = "down"`); at
   tier 0 the combo's hits go to 0.
 - **Breaking.** `scoreBreak()` puts hits, tier and meter to 0 and empties

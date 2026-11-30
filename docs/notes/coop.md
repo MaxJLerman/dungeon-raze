@@ -269,9 +269,10 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   so `coopWorldSum` agrees (t27, t28, `coop-caves`, `coop-e2e`). **The table** is `COOP_TWO` in `06c`: `{ extra: 1, extraDeep:
   2, hp: 1.3, post: 1.3, bossHp: 2.5, bossPost: 1.5, turns: 2, bossHeal:
   0.25 }` (the Warden's health is `WARDEN2.hp`'s, below; `bossHp` was 1.8
-  before the Warden for two). **Tougher:** `coopTwoDefs()` is a table with every key of
-  `EDEF`: the dummy's own entry, and for every other type
-  `Object.create(EDEF[type])` with its own `hp` and `posture` multiplied by
+  before the Warden for two). **Tougher:** `coopTwoDefs(base = EDEF)` (callers pass `G.edef || EDEF`,
+  so a D dungeon for two is D's, then two) is a table with every key of
+  `base`: the dummy's own entry, and for every other type
+  `Object.create(base[type])` with its own `hp` and `posture` multiplied by
   `hp` and `post` (`bossHp` and `bossPost` for a boss), rounded. `EDEF`
   itself is never changed. `G.edef` holds it for the world (`null` means
   `EDEF`'s own), `makeEnemy` reads `(G.edef || EDEF)[type]` and

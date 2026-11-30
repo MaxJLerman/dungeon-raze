@@ -22,6 +22,20 @@ export default [
   const got = {}; for (const s of [1, 5, 9]) { const w = DF.genSewer(s);
     got[s] = [h(w.pos), h(w.col), h(w.mat), h(w.Wt), hs(JSON.stringify(w.spawns)), hs(JSON.stringify(w.pieces)) ^ h(w.pieceGrid), hs(JSON.stringify([w.lights, w.halos, w.grates, w.shafts]))]; }
   return { pass: JSON.stringify(got) === JSON.stringify(GOLD), got };`),
+  // Glowcap Grove's mesh, materials, spawns, pieces and lights for three
+  // seeds (set when its layout went in, the Grove's Task 2; the mesh,
+  // materials, pieces and lights moved with its props, glades' lights and
+  // halos and its own fog in Task 3, the spawns did not; the spawns, and
+  // with them the caps round each lurkcap, so the mesh and the pieces, moved
+  // with the Grove's own packs in Task 6, the lights and halos did not; Grove
+  // 1's mesh, pieces, lights and halos moved when curtains were kept off the
+  // wailcaps in the final review's fixes, its spawns and Groves 7 and 99 did not)
+  step("Grove layouts keep their hashes", `const GOLD = {"1":[133915647,-1770692680,896751728,-366589509,1376452015,945663179],"7":[54006033,824270000,-1513036288,-925608287,1130130321,805628869],"99":[1972859154,179128800,-919908032,-1081011284,627962151,578010817]};
+  const h = (a) => { let x = 0; for (let i = 0; i < a.length; i++) x = (x * 31 + Math.round(a[i] * 1000)) | 0; return x; };
+  const hs = (s) => { let x = 0; for (let i = 0; i < s.length; i++) x = (x * 31 + s.charCodeAt(i)) | 0; return x; };
+  const got = {}; for (const s of [1, 7, 99]) { const w = DF.genGrove(s);
+    got[s] = [h(w.pos), h(w.col), h(w.mat), hs(JSON.stringify(w.spawns)), hs(JSON.stringify(w.pieces)) ^ h(w.pieceGrid), hs(JSON.stringify([w.lights, w.halos]))]; }
+  return { pass: JSON.stringify(got) === JSON.stringify(GOLD), got };`),
   step("every world reads water as dry", `const h = DF.genHub(); DF.newRun(99); const w = G.world;
     const ok = (x) => x.waterAt(0, 0) === 0 && x.bodyAt(0, 0) === -1 && Array.isArray(x.bodies) && Array.isArray(x.grates) && Array.isArray(x.wallTunnels) && Array.isArray(x.shafts);
     const F = new Float32Array(25).fill(1), Wt = new Float32Array(25); Wt[12] = 1; const f = DF.fieldFns(F, 0, 0, 4, 4, Wt);

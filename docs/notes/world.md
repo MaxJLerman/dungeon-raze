@@ -12,12 +12,21 @@
   pillars only, for its labels (`zones.md`); no other world has it.
   `losHigh` ignores rock: rock is written into the walkable field only,
   so rubble does not hide a label.
-- **The shape a generator returns.** `genWorld`, `genHub` and `genSewer`
-  return the same fields, with empty arrays where one has no meaning, so
-  that code reading `G.world` needs no zone check (`zones.md`). The hall
-  alone adds three: `labels`, `lectern` and `losHigh`. Readers must guard
-  them: `G.world.labels || []`, `G.world.lectern` checked before use
-  (`lecternAt`), and `w.losHigh || w.los` (`labelSeen` in `08_hud.js`).
+- **The shape a generator returns.** `genWorld`, `genHub`, `genSewer` and
+  `genGrove` return the same fields, with empty arrays where one has no
+  meaning, so that code reading `G.world` needs no zone check
+  (`zones.md`). The hall alone adds three: `labels`, `lectern` and
+  `losHigh`. Readers must guard them: `G.world.labels || []`,
+  `G.world.lectern` checked before use (`lecternAt`), and
+  `w.losHigh || w.los` (`labelSeen` in `08_hud.js`).
+- **Four fields the Grove brought** are on every world: `heart` (`null`
+  but in the Grove, where it is the heart glade, `{ node, x, z, r }`, which
+  `heartUpdate` reads), `stalks` (`[]` but in the Grove, its solid columns,
+  `[{ x, z, r }]`), `props` (`[]` but in the Grove, its scenery,
+  `[{ kind, x, z, r, h }]`, `grove.md`) and `sounds` (`null` but in the
+  Grove, `"grove"`, which `groveSoundsUpdate` reads).
+  `boss` may be `null` too (the hall and the Grove): `update` then keeps
+  `G.inBoss` false (`grove.md`).
 - Walls come from marching squares on the same grid, so what you see matches
   what you collide with. Floor and ceiling are sheets over the same cells.
 - `world.route(ax, az, bx, bz, rad)` finds a walkable route for a body of
@@ -47,7 +56,9 @@
   give a reader of the field a rubble check of its own.
   In the cave, `ceilAt` is worked out from the field, so the ceiling the
   camera collides with drops near rubble while the drawn ceiling stays put.
-- Spawn packs are chosen by a chamber's distance from the start, in `PACKS`.
+- Spawn packs are chosen by a chamber's distance from the start, from
+  `CAVE_PACKS` (the big cave adds two to its own copy; the Grove takes
+  their sizes for its placeholder spawns, `grove.md`).
 - **Shared builders.** `planGraph(Rn, o)` makes the jittered grid of rooms, the
   spanning tree and the loop edges; `linkGraph(nodes, edges, start, boss)`
   sets adjacency and depth and returns the path; `marchWalls(F, minX, minZ, W,

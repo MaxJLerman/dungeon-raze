@@ -125,8 +125,9 @@ const HUD = (() => {
       el.knives.innerHTML = pips(p.tool, cl.tool.max, cl.tool.ch);
     }
     // the buff line: Berserk or Fortress, a Mend and the Healer's guardian
-    // running beside it (the guardian's time in place of READY)
+    // running beside it (the guardian's time in place of READY), and a root
     const bl = [];
+    if (p.root > 0) bl.push("ROOTED");
     if (p.buff) bl.push(p.buff.toUpperCase() + " " + Math.ceil(p.buffT) + "s");
     if (p.mend) bl.push("MEND " + Math.ceil(p.mend.left) + "s");
     if (G.ward) bl.push(cl.special.name.toUpperCase() + " " + Math.ceil(G.ward.t) + "s");
@@ -190,7 +191,8 @@ const HUD = (() => {
     // has not noticed the player yet gets the tag alone.
     let n = 0;
     const slot = (e) => {
-      if (n >= ebars.length || e.dead || !e.vis || e === boss) return;
+      // a disguised one is drawn while hidden (vis) but has no tag
+      if (n >= ebars.length || e.dead || !e.vis || e.hidden || e === boss) return;
       if (Math.hypot(e.x - p.x, e.z - p.z) > 26) return;
       const s = R.toScreen(e.x, e.def.top + 0.25, e.z);
       if (!s) return;

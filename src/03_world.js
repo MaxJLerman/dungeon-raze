@@ -313,8 +313,9 @@ function fieldFns(F, minX, minZ, W, H, Wt) {
 // how far past a rock's capsule its points are kept as a distance estimate
 const ROCK_PAD = 3;
 // What the world shader draws on a triangle: 0 is plain, as the cave and the
-// hall are throughout.
-const MAT = { BRICK: 1, WATER: 2 };
+// hall are throughout. PROP is the Grove's scenery, which the shader thins
+// out between the camera and the player (rendering.md).
+const MAT = { BRICK: 1, WATER: 2, PROP: 3 };
 // Collects world triangles: positions as floats, colours square-root encoded
 // in bytes with the glow amount in the alpha byte, and one material byte per
 // vertex. tri takes one colour for the face, triC one per corner.
@@ -509,6 +510,16 @@ function marchWalls(F, minX, minZ, W, H, seg) {
     }
 }
 
+// The cave's packs, by a room's depth (genWorld). The Grove's placeholder
+// spawns take their sizes (genGrove).
+const CAVE_PACKS = [
+  ["husk", "husk"],
+  ["husk", "husk", "spit"],
+  ["brute", "husk"],
+  ["husk", "husk", "husk", "spit"],
+  ["brute", "spit", "husk"],
+  ["brute", "brute", "spit"],
+];
 // The cave's room graph. The big cave is the same on a 6 by 6 grid.
 const CAVE_PLAN = {
   GX: 4,
@@ -952,14 +963,7 @@ function genWorld(seed, big = false) {
     shrines.push({ x: sx, z: sz, node: sid, lit: sid === start.id, restT: 0 });
   }
   // spawns
-  const PACKS = [
-    ["husk", "husk"],
-    ["husk", "husk", "spit"],
-    ["brute", "husk"],
-    ["husk", "husk", "husk", "spit"],
-    ["brute", "spit", "husk"],
-    ["brute", "brute", "spit"],
-  ];
+  const PACKS = CAVE_PACKS.slice();
   // The big cave adds two larger packs and picks by a room's depth as a
   // share of the deepest room that holds a pack.
   let deepest = 0;
@@ -1107,5 +1111,9 @@ function genWorld(seed, big = false) {
       nodes[path[1]].x - start.x,
       nodes[path[1]].z - start.z,
     ),
+    heart: null,
+    stalks: [],
+    props: [],
+    sounds: null,
   };
 }

@@ -23,7 +23,7 @@
 - **Enter a gate** (`[data-dev-gate]`, `devGate(gid)`) runs `enterCave`
   for any of the 24 `GATES`, a row to a rank with each gate's name,
   ignoring `archOpen`; a gate that is not built gets the cave (`GATE_GEN`,
-  `zones.md`), the sewer its own. It clears nothing (`CLEARED` is
+  `zones.md`), the sewer and Glowcap Grove their own (`grove.md`). It clears nothing (`CLEARED` is
   untouched).
 - **Big cave (co-op size)** (`[data-dev-big]`, `devBigCave(seed?)`) is the last
   button of E's row of Enter a gate. It runs `enterCave("cave", seed, true)`, the
@@ -85,10 +85,11 @@
   and kept through world swaps. `hurtPlayer` still runs the dodge (and
   perfect dodge), parry and block branches, so plates can be parried back;
   a block costs no stamina or chip, and any hit past them returns `"none"`.
-  `grabPlayer` refuses, and `DEV.tick()` at the end of `update` keeps
-  health, stamina, flasks (3), tool charges and focus (100) full. `#devBadge`
-  ("GOD") shows at the top of the screen while it is on. A new way of
-  hurting or holding the player must go through those two functions, as it
-  already must.
+  `grabPlayer`, `rootPlayer` (a root crawler's snare, `player.md`) and
+  `blotPlayer` (the Grove's ink blots, `grove.md`) refuse, and `DEV.tick()`
+  at the end of `update` keeps health, stamina, flasks (3), tool charges and
+  focus (100) full. `#devBadge` ("GOD") shows at the top of the screen while
+  it is on. A new way of hurting, holding, rooting or blotting the player
+  must go through those four functions, as it already must.
   Run `tests/t26.mjs` after any change to it:
   `node build.mjs && SCRIPT=$PWD/tests/t26.mjs node test.mjs hub`.

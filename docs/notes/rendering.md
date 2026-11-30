@@ -2,6 +2,10 @@
 
 ## Renderer (`R` in `02_gl.js`)
 
+- `R.resize` sizes the game's canvas at `devicePixelRatio` capped at 1.5.
+  Any other full-screen canvas takes the same cap and keeps no backing store
+  while it has nothing to show: the Grove's ink blots (`#blots`, `grove.md`)
+  are 0 by 0 and `hidden` with none.
 - One lit shader for everything solid. Normals are computed per pixel from
   screen-space derivatives, which gives the faceted look and makes triangle
   winding irrelevant.
@@ -191,14 +195,64 @@
   for a definition without it.
 - **Materials.** The world mesh has one material byte per vertex, a fourth
   attribute (`aMat`, location 3). `MAT` in `03_world.js` names the values:
-  0 plain, `MAT.BRICK` 1, `MAT.WATER` 2. `meshSink` takes a `mat` argument on
+  0 plain, `MAT.BRICK` 1, `MAT.WATER` 2, `MAT.PROP` 3. `meshSink` takes a `mat` argument on
   `tri` and `triC` and returns `M` beside `P` and `C`. The cave and the hall
   write 0 everywhere (`world.mat` is `null` or all zero), so they draw as they
   always did. The fragment shader draws brick (courses, mortar, per-brick
   shade, dark and missing bricks) and moving water from world position and
   `uTime`, which `R.env.t` sets from the game clock. Missing and dark bricks
   are the shader's, not geometry (the walls stay straight). A mesh with no
-  material reads plain.
+  material reads plain. **Each material is tested as a band**, water
+  `vMat > 1.5 && vMat < 2.5` and brick `vMat > 0.5 && vMat < 1.5`, so a
+  higher byte is never read as either: a new material takes the next byte
+  and its own band. Before `MAT.PROP` the tests were `> 1.5` and `> 0.5`,
+  and a prop would have drawn as water.
+- **See-through props** (`MAT.PROP`, the Grove's scenery, `grove.md`). The
+  renderer has no alpha-blended mesh, so a prop between the camera and the
+  player is thinned out, not faded: a fragment with `vMat > 2.5` whose
+  distance to the segment from `uSeeA` (the camera) to `uSeeB` (the player at
+  y 1.1) is under `uSeeR` (`SEE_R`, 1.1 m), with its projection `t` on the
+  segment between 0 and 1 (so not behind the camera or past the player),
+  keeps one pixel of each 2 by 2 square of `gl_FragCoord` and discards the
+  other three. The player shows through; what lies behind the prop and off
+  that line stays hidden. 1.1 m is about how far the player's box reaches
+  from the line at the player's end, so every pixel of a prop that falls on
+  the player is in the tube, and the tube narrows in screen space toward
+  the player. The test comes after the normal is worked out from
+  `dFdx`/`dFdy`, which are not defined past a discard. `R.setSee(a, b)`
+  (`{ x, y, z }` each) sets the segment and `R.begin` uploads it, so it is
+  set before `begin`: `render()` calls it each frame with `R.cam` and the
+  player. `R.seeOff = true` turns the rule off (it uploads `uSeeR` 0), for
+  tests. The camera itself inside a prop (Review Focus 4 of the Grove's
+  plan) is covered too: the prop's faces in front of it are on the line.
+  Only world vertices carry a material, so figures and effects never thin
+  out. **Two lit programs (the Grove's Ruling R1).** A `discard` in a
+  program can cost every draw of it its early depth test or hidden-surface
+  removal on tile-based phone GPUs, so the lit shader is compiled twice from
+  one source: `litPlain` without the block, and `litSee` with
+  `#define SEE`, which the block sits under (`#ifdef SEE`). `R.setWorld`
+  picks once per world: `litSee` only when the world's `mat` holds a
+  `MAT.PROP` byte (the Grove), `litPlain` otherwise (the cave, the big cave,
+  the sewer, the hall), and every draw of the frame (world and figures) uses
+  the one picked. The uniforms are the same in both; `begin` uploads the
+  segment only when the program has `uSeeR`. `R.seeing` says which is in use,
+  for tests. The Grove's own draws still pay the cost; nothing measured it
+  on a phone yet. `tests/t38.mjs` checks the pick ("only a world with props
+  draws with the see-through program").
+  `tests/t38.mjs` ("a curtain between the camera and the player lets the
+  player show", "the camera inside a prop is still see-through") pins the
+  camera (by wrapping `R.setCam`), the lights (`R.setLights`) and the
+  segment (`R.setSee`) to those of the frame drawn with the player, reads
+  that frame and one with the player 40 m off (t32's `R.end` canvas copy),
+  and counts the pixels of the player's projected box that differ by more
+  than 24 in a channel: with the rule on 0.32 (behind a curtain) and 0.39
+  (from inside a tall cap's head), with it off 0 and 0.007. About 0.43 is
+  the most it could be, the share of that box the figure covers, so the
+  rule shows about three quarters of the figure. Look at
+  `shots/grove_curtain.png` and `shots/grove_inside.png` (with the camera
+  inside a prop, all of it near the eye is in the tube, so the whole view
+  wears a fine haze of the prop's colour; the scene and the player read
+  through it).
 - `R.setWorld(pos, col, mat, pieces)` uploads the world and frees the one it
   replaces. A cave or the sewer uploads `G.world`'s own arrays (`newRun`).
   **The hall uploads more than its world:** `enterHub` calls it after

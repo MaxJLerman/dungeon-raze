@@ -27,6 +27,7 @@ subagent, name the notes files it must read.
 | Plaques, codes, unlocks, Enforcer, Sapper, Riftwalker | `hidden-classes.md` | t6, t18, t19, t20, t21 |
 | Enemy AI, bound, hidden, safe and aloft enemies, name tags, the dummy; **recipe: add an enemy** | `enemies.md` | t10, t11, t12, t24 |
 | Behaviour hooks, rat, drowned, brood mother, bloater, eel, siren, grabber (`05b`, `06b`, `07b`) | `d-enemies.md`, `enemies.md` | t23, t24 |
+| Glowcap Grove: its layout, dressing, blots and enemies (`03f`, `03g`, `05c`, `06f`, `06g`, `07d`, `08g`) | `grove.md`, `d-enemies.md`, `enemies.md` | t22, t37, t38, t39, t40 |
 | The crocodile boss and its cavern | `crocodile.md`, `d-enemies.md`, `enemies.md` | t25 |
 | Co-op, the host copy, the wire, the room screen, `relay/` (`06c`, `06d`, `07c`, `08e`) | `coop.md`; `relay/README.md` for the relay | coop-\*, t27, t28, t29 |
 | The Warden for two (`WARDEN2`, its phases, attention, aftershock, grab, seal) | `coop.md`, `enemies.md` | coop-warden, t32 |
@@ -52,8 +53,12 @@ notes file and a row above.
   library off it. E's room holds the cave (the Warden) and the sewer (seven
   enemy types, Old Sluicejaw), both E gates. A higher rank's corridor opens
   once any gate of the rank below is cleared and the rank has a built gate,
-  so D stays sealed until a D gate is built (Glowcap Grove is next, then the
-  twist layer, then the rest of the roster). Six base classes (the Healer too,
+  so D stays sealed until a D gate is live. Glowcap Grove, the first D gate,
+  is built (`feat/glowcap-grove`: 25 glades of glowing caps, ink blots, seven
+  enemy types of its own and an exit in its heart glade in place of a boss)
+  but reachable from the dev menu only (`live: false`); its boss, the mother
+  fungus, is next and opens D, then the twist layer, then the rest of the
+  roster. Six base classes (the Healer too,
   solo and in co-op) and three hidden ones, touch, controller, dev menu, main
   menu and two-player co-op. A co-op room meets in the hall, the two travel
   through the cave's arch together and back, and a cave entered by two is a
@@ -61,8 +66,9 @@ notes file and a row above.
   harder fight of four phases (it hunts whoever hurt it most, an aftershock
   follows each slam, a grab only the other player can break, and a last phase
   that seals the chamber and puts the lights out). In co-op only the cave's
-  arch opens, as the sewer is not built for two. Ranks carry no difficulty or
-  rewards yet.
+  arch opens, as the sewer is not built for two. A rank's table
+  (`RANK_SCALE`) makes D's enemies harder and its dungeons bigger; ranks
+  carry no rewards yet.
 - A score and a combo in the caves: a hit pays the health it takes, a kill
   pays a bonus once, each attack in a combo builds a multiplier that doubles
   at each tier, and a meter that drains in a fight takes it down a tier when
@@ -136,7 +142,8 @@ notes file and a row above.
 Each is explained in the notes file named.
 
 - All damage to enemies goes through `hitEnemy`, to the player through
-  `hurtPlayer`, and holds through `grabPlayer`. (`player.md`)
+  `hurtPlayer`, holds through `grabPlayer`, and roots through `rootPlayer`.
+  (`player.md`)
 - A new way of hitting or targeting an enemy must skip a falling, hidden or
   aloft one and respect `safe`, and a new way of killing or moving one must
   respect the training dummy. (`enemies.md`, `hidden-classes.md`)
