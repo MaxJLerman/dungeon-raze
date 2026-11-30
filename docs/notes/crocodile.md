@@ -268,8 +268,9 @@ w, i)` makes it under wall tunnel `i` (a random one when not given):
   through E's frame with its entry pointed at the sewer (the sewer, an E
   gate, has no arch of its own yet, `zones.md`), the question answered,
   onto the cavern's ring, hit to each mark once it is up and killed, the
-  sewer cleared, the gate out open, "OLD SLUICEJAW FALLS" shown and no
-  "new gate" line. Then the tunnel phase: the leap to a mouth,
+  sewer cleared, the gate out open, "OLD SLUICEJAW FALLS" shown and the
+  "new gate" line (the first E gate cleared opens D, whose Grove is live:
+  `zones.md`). Then the tunnel phase: the leap to a mouth,
   the plan's counts, real plates hitting a pinned player for
   `CROC.plateDmg` (and the chip when guarding), the warning before each
   later mouth, the drop back into the water unhurt, nothing but shots

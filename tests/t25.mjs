@@ -422,7 +422,8 @@ const markSteps = [
     const end = { hp, dead: !!e.dead, bossDead: G.bossDead, cleared: DF.gateCleared("sewer"), fell: text.includes("OLD SLUICEJAW FALLS"), gate: text.includes("new gate") };
     const want = [600, 400, 200];
     const ok = got.length === 3 && got.every((q, k) => q.up && q.hp === want[k] && q.marks === k + 1 && q.mode === "leap");
-    return { pass: ok && end.hp === 200 && end.dead && end.bossDead && end.cleared && end.fell && !end.gate, got, end };
+    // the sewer is the first E gate cleared, so D (the Grove live) opens with its line
+    return { pass: ok && end.hp === 200 && end.dead && end.bossDead && end.cleared && end.fell && end.gate, got, end };
   } finally { DF.resetCleared(); G.bossDead = false; }`),
   mstep("an execution at a mark", `
   front(2.5); e.hp = 610; DF.stagger(e); DF.startExecute(e);
@@ -456,7 +457,7 @@ const runSteps = [
     }
     await draw(); const text = document.getElementById("msgs").textContent;
     const end = { dead: !!e.dead, bossDead: G.bossDead, cleared: DF.gateCleared("sewer"), gate: !!G.gate, fell: text.includes("OLD SLUICEJAW FALLS"), newGate: text.includes("new gate") };
-    return { pass: Object.values(into).every(Boolean) && hps.slice(0, 3).join() === "600,400,200" && hps[3] <= 0 && end.dead && end.bossDead && end.cleared && end.gate && end.fell && !end.newGate, seed: G.seed, into, hps, end };
+    return { pass: Object.values(into).every(Boolean) && hps.slice(0, 3).join() === "600,400,200" && hps[3] <= 0 && end.dead && end.bossDead && end.cleared && end.gate && end.fell && end.newGate, seed: G.seed, into, hps, end };
   } finally { DF.keys[DF.BIND.fwd] = false; DF.resetCleared(); }`),
 ];
 // ---- the tunnel phase ----
