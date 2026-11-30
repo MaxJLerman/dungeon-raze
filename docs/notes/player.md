@@ -68,6 +68,50 @@
   through `hurtPlayer`, which handles invulnerability, perfect dodge, parry,
   block, guard break and class armour.
 
+## Roots (`rootPlayer`, `releaseRoot`, `rootStep` in `06_game.js`, beside the holds)
+
+A root crawler's snare (`d-enemies.md`) roots the player's feet. It is not a
+hold and not a state: the player keeps fighting.
+
+- **The rule.** Every root goes through `rootPlayer(e, t)`, which refuses
+  (false) where `grabPlayer` refuses: god mode, `G.state` not `"play"`,
+  invulnerability (`p.iframe`), and the states `dead`, `execute`, `blink`,
+  `inspect`, `grapple` and `held` (not `G.grabGrace`, which is the holds'
+  own). Else it sets `p.root = t` (seconds; the crawler passes `ROOT.max`, 2)
+  and `p.rootBy = e`, and clears `p.sprint`. `rootStep(p, dt)` counts it down
+  at the top of `playerUpdate`, in every state, and calls `releaseRoot()`
+  (`root` 0, `rootBy` null) at 0 or when `rootBy` is gone or dead. A hit
+  that lands on the crawler also calls it (its `hit` hook).
+- **What it blocks**, while `p.root > 0`:
+  - the move input: `playerUpdate` zeroes `ix`, `iz` and `il` after reading
+    them, so there is no walk, no sprint (`il > 0` is needed), no class dash
+    (it needs a sprint) and no dodge's way, and in guard, a flask or a
+    ranged swing no walking either. It keeps the raw input in `tx`, `tz`,
+    `tl`, which the `free` state's turn, `inYaw` (a swing's aim) and the
+    Mend read's turn read, so the player still turns. Unrooted they are the
+    same as `ix`, `iz`, `il`.
+  - `startDodge` refuses unless `free` (a gate's answer still throws the
+    player out of its arch);
+  - `startBlink`, `startGrapple` and the tools that dash (`rush`, `leap`)
+    refuse, spending nothing;
+  - the final movement: `mvx`, `mvz`, `vx`, `vz`, `kx` and `kz` are zeroed
+    before the knockback is damped and the step integrated, so a swing's
+    lunge and a hit's knock move nothing; and in `separate` a rooted player
+    is not shoved: the enemy gives way the whole overlap.
+  Attacks, the heavy, the guard and parry, a flask, tools that do not dash,
+  the ability (but blink and grapple) and the lock all work. An execution
+  still moves the player to the staggered enemy.
+- **Stillness.** Rooted feet are no move input, so a still healer who is
+  rooted keeps (or gains) `veil` while pressing a move key, as in Mend's read
+  (the key only turns); a hit that takes health still finds them.
+- **The clears.** `root: 0, rootBy: null` in `makePlayer`, `setClass` and
+  `respawn`, and on `G.player` in `resetRun` (so `newRun` and `enterHub`).
+  A death leaves it to count out or to `respawn`. God mode refuses a root.
+- **The HUD.** The buff line (`08_hud.js`) shows `ROOTED` first while
+  `p.root > 0`, before any buff, Mend or guardian, in place of READY.
+- Tests: `tests/t40.mjs` (the rooted steps, and Review Focus 2: a death, a
+  class change, a new run, invulnerability and god mode).
+
 ## The Healer (`CLASSES.healer`, `HEALER` in `06_game.js`)
 
 The sixth base class (stage 1 of `docs/superpowers/specs/2026-11-29-healer-design.md`),

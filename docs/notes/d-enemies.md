@@ -134,6 +134,72 @@ table runs exactly as before.
   which also frees the player. It cannot strike again for `GRAB.rearm` (4 s)
   after hiding. A heavy flinch or a kill frees the player too.
 
+## Glowcap Grove's enemies (`06g_grovebeh.js`, `05c_grovebodies.js`, `07d_grovefx.js`)
+
+The Grove's types are added to `EDEF` at load time (`EDEF.puffer = ...` in
+`06g`), so `rankDefs` scales them with the rest when a run starts: in the
+Grove (D) every attack's `dmg` is times 1.2 and its `wind` times 0.9
+(`enemies.md`, **Ranks**). Their bodies and poses are `EFIG` and `EPOSE`
+entries in `05c`; their effects are drawn by `drawGroveFx()` (`07d`), called
+beside `drawWakes()`. The Grove's packs still hold the cave's types (Task 6
+puts these in), so for now only tests and the dev menu meet them.
+
+- **The spore puffer** (`puffer`, "Spore Puffer", threat 1, 40 health, 30
+  posture, poise 0, speed 1.6, `r` 0.6, sight 14) is slow and bulbous, a sac
+  under a broad cap, its gills and the vent on its front glowing a sickly
+  yellow-green (not the scenery caps' blue-green). Its one attack, `spray`
+  (`kind: "spray"`, wind 0.9, act 0.35, rec 0.8, 6 damage, reach 4, arc 0.6,
+  trig 4), is a swell through the wind-up (`posePuffer` scales the chest up
+  to 1.38, the gills light) and a cone of spores in the act. Its `act` hook
+  reaches a player within `reach` and within `arc` radians of its facing
+  (centre to centre, no wall test), once an attack, on any step of the act,
+  through `hurtPlayer`; only a `"hit"` result also calls `blotPlayer(2)`, so a
+  block, a parry or a dodge's invulnerability gives no blot (a guard facing
+  it takes the chip and no blot). Poise 0, so any hit in the wind-up stops
+  the spray. Its `death` hook leaves a spore cloud. `drawSpray` draws spores
+  leaking from the vent in the wind-up and the cone in the act and the first
+  0.7 s of the recovery.
+- **The spore cloud** is a `G.clouds` entry with `kind: "spore"` (`SPORE`:
+  radius 1.2 m, 3 s, a tick every 0.5 s). `cloudsUpdate` reads the kind: each
+  tick with the player inside it calls `blotPlayer(1)` and nothing else, so it
+  hurts nobody, the player or any enemy. A cloud with no `kind` is the
+  bloater's, as before (`CLOUD`). `drawClouds` draws a spore cloud as the
+  bloater's, in a dusty yellow-green with its ring on the floor (the bloater's
+  colours and ring are unchanged). Blots refuse in god mode and off play
+  (`grove.md`).
+- **The root crawler** (`crawler`, "Root Crawler", threat 1, 34 health, 30
+  posture, poise 0, speed 3.0, `r` 0.45, sight 12, `cd` 4, `ambush: true`, so
+  it starts `hidden` and takes no part in waking) is a knot of root with
+  tendrils and two pale eyes. Its `step` runs its whole cycle, in `e.cw`:
+  - `"under"` (hidden): toward a player it can see (alive, `!unseen(e)`,
+    within `sight` with a clear line) through `eStep`, turning by `turn`,
+    then `w.resolve`, as nothing else resolves a hidden body. Within the
+    snare's `reach` (1.2 m) it holds still, and once its `rearmT` is 0 it
+    starts the tell (`SFX.tele(true)`).
+  - `"tell"` (hidden, still): `crawlerTell(e)` is true for the snare's
+    `wind` (0.7 s; 0.63 in D). `drawRipple` draws rings running out from it
+    and root tips pricking the moss; while it moves under, a dark swell with
+    rings trailing behind; still, a faint slow pulse.
+  - It surfaces (`crawlerRise`): `hidden` off, held at the spot it rose at
+    (`ux`, `uz`), state `"rec"`. A player still within `reach` (centre to
+    centre) and not invulnerable is hit through `hurtPlayer` (the `snare`
+    attack: 4 damage, 5 in D, `unb`, so a guard does not stop it) and rooted
+    (`rootPlayer(e, ROOT.max)`, `player.md`, **Roots**): `"snare"`. Else
+    `"up"` for the snare's `rec` (1 s), hittable.
+  - `"snare"` lasts while `p.root > 0` and `p.rootBy === e`; however the root
+    ends, it turns `"up"` with no time left, so it sinks at once.
+  - Sinking (`crawlerSink`) hides it, makes it unaware and idle, clears its
+    posture and sets `rearmT` to its `cd`, 4 s before the next tell.
+  A flinch, recoil or stagger while up runs the shared timers (the step
+  returns false for them, `CRAWL_BUSY`), so it can be staggered and executed
+  up. Its `hit` hook calls `releaseRoot()` when it holds the player's root,
+  so any hit that lands (none can while it is hidden) cuts the player free.
+  The `snare` attack has no `trig`, so `chooseAtk` never picks it.
+- **The look.** `t40-puffer-swell`, `t40-puffer-spray` (the cone and its
+  blots), `t40-crawler-ripple` (the tell's rings round the player's feet)
+  and `t40-crawler-snare` (up, its front tendrils run along the floor to the
+  player's feet; the HUD's buff line says ROOTED).
+
 ## The Healer's guardian and the D types
 
 The guardian's first strike (`wardFirst`, `player.md`) sees an enemy in the
@@ -176,6 +242,12 @@ clear line from the healer (`wardSees`). Each D type, checked one by one
   it (`hidden` off) and puts it in the shared `"wind"` in the same step, so
   it is seen that step and cancelled; holding the healer, it is struck and
   lets go. The guardian's hits count toward `GRAB.back` like any hit.
+- **Spore puffer** (not in t36): the spray winds up in the shared state:
+  seen and cancelled (poise 0).
+- **Root crawler** (not in t36): **its snare is not seen**: the tell is its
+  own step's, hidden, never `"wind"`. Up, it is struck as any enemy
+  (`wardCan` passes it), and a strike on it while it roots the healer cuts
+  the root (its `hit` hook).
 - **Old Sluicejaw** (`croc`, a boss, poise 2): **never cancelled.** In its
   land mode its attacks (b1 to b3, the tail, the death roll's lunge, the
   rearing slam it surfaces in) wind up in the shared state and are seen:
@@ -229,6 +301,13 @@ hook left alone is listed with the reason.
   tell an unseen enemy nothing: `o.dot`). No change.
 - **Old Sluicejaw** (`croc`) and its fall bloaters: a boss and arena
   enemies, never fooled (`unseen` is false for them). No change.
+- **Root crawler**: its `step` comes for and tells at a player only when
+  `!unseen(e)`, so it waits under a still healer. Left alone: the surfacing
+  (a tell already begun comes up where it is, as an attack wound up).
+  Rooted feet are no move input, so a rooted healer keeps Stillness
+  (`player.md`, **Roots**).
+- **Spore puffer**: no hook finds the player (the shared rules hold), and
+  its spore cloud only blots. No change.
 - **The Warden for two** (`EBEH.warden`, the co-op host only): a boss,
   never fooled. No change.
 
@@ -248,6 +327,13 @@ D type plays online yet (D is sealed in co-op).
   Shots go to `shots/` (`t23-rat*`, `t23-drowned`,
   `t23-brood`, and `t23-fight-brood` and `t23-fight-tunnel`, which are the
   enemies awake in a real sewer): look at them.
+- Run `tests/t40.mjs` after any change to the spore puffer, the root
+  crawler, the spore cloud or the root:
+  `SCRIPT=$PWD/tests/t40.mjs node test.mjs smoke`. It checks their tables, the
+  swell and a spray that blots (not through a guard or a dodge), the spore
+  cloud (blots, hurts nobody) beside the bloater's (unchanged), the crawler
+  hidden while it comes, its tell before the snare, the root (`player.md`)
+  and the four shots above: look at them.
 - Run `tests/t24.mjs` after any change to the shared rules for bound types,
   hidden or safe enemies, the held state, or the bloater, eel, siren and
   drain grabber, and after any change to where they are placed:
@@ -277,6 +363,12 @@ D type plays online yet (D is sealed in co-op).
   (0.5 siren room, 0.4 second eel, 0.35 gutter bloater, a third of grates)
   and how all of it looks. Whether the hold feels fair, and whether a siren
   room is too hard with rats and bloaters in it, are the questions.
+- The spore puffer, the spore cloud, the root crawler and the root are
+  untested by hand. Every number (`SPORE`, `ROOT`, both types' stats and
+  attacks, the crawler's 4 s between snares) is a first guess. The spray
+  passes through a stalk (no wall test), and the snare's reach is centre to
+  centre, so a crawler that holds 1.2 m off can snare a player standing at
+  the very edge.
 - A hidden grabber is invisible until it strikes, and its grate is the only
   sign. The grates are drawn for every tunnel, so a grate with no grabber
   looks the same as one with one.

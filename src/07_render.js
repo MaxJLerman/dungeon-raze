@@ -1256,6 +1256,7 @@ function render() {
   drawShocks();
   drawSongs();
   drawWakes();
+  drawGroveFx();
   drawMouths();
   drawDust();
   // ---- fx ----

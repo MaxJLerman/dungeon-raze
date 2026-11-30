@@ -2234,6 +2234,9 @@ function makePlayer(id) {
     veil: false,
     stillT: 0,
     veilK: 0,
+    // a root crawler's snare (rootPlayer): seconds left, and the crawler
+    root: 0,
+    rootBy: null,
   };
 }
 function setClass(id) {
@@ -2268,6 +2271,8 @@ function setClass(id) {
     mend: null,
     lastHit: null,
     veilK: 0,
+    root: 0,
+    rootBy: null,
   });
   unveil(p);
   G.ward = null;
@@ -2413,6 +2418,8 @@ function resetRun() {
     G.player.lastHit = null;
     unveil(G.player);
     G.player.veilK = 0;
+    G.player.root = 0;
+    G.player.rootBy = null;
   }
   G.ward = null;
   G.bossDead = false;
@@ -2638,6 +2645,8 @@ function respawn() {
     mend: null,
     lastHit: null,
     veilK: 0,
+    root: 0,
+    rootBy: null,
   });
   unveil(p);
   G.ward = null;
@@ -3503,6 +3512,36 @@ function releaseHold() {
   taps["T:dodge"] = false;
   if (PAD_BIND.dodge) taps[PAD_BIND.dodge] = false;
 }
+// ---- rooted ----
+// A root crawler's snare roots the player's feet for up to t seconds: not a
+// hold and not a state. While p.root > 0 there is no walk, sprint, dash,
+// dodge, blink, grapple or tool dash, nothing moves the feet (a lunge, a
+// knock, a shove), but turning, attacking and guarding work. It refuses
+// where grabPlayer refuses (but for grabGrace, which is the holds' own). It
+// ends at 0, on releaseRoot(), or when the crawler (p.rootBy) dies.
+function rootPlayer(e, t) {
+  const p = G.player;
+  if (
+    (DEV && DEV.god) ||
+    G.state !== "play" ||
+    p.iframe > 0 ||
+    ["dead", "execute", "blink", "inspect", "grapple", "held"].includes(p.state)
+  )
+    return false;
+  p.root = t;
+  p.rootBy = e;
+  p.sprint = false;
+  return true;
+}
+function releaseRoot() {
+  const p = G.player;
+  p.root = 0;
+  p.rootBy = null;
+}
+// the root's count, each step in every state
+function rootStep(p, dt) {
+  if (p.root > 0 && ((p.root -= dt) <= 0 || !p.rootBy || p.rootBy.dead)) releaseRoot();
+}
 // whether struggling (a dodge press) works in hold h now
 function holdMash(h) {
   return typeof h.mash === "function" ? !!h.mash() : h.mash;
@@ -3709,6 +3748,8 @@ function startDodge(ix, iz, il, free) {
   const p = G.player,
     d = p.cls.dodge;
   if (p.stam <= 0 && !free) return false;
+  // rooted feet do not dodge (a free one, out of a gate's arch, still goes)
+  if (p.root > 0 && !free) return false;
   if (!free) {
     p.stam -= d.cost;
     p.stamDelay = 0.7;
@@ -3761,6 +3802,7 @@ function startExecute(e) {
 function startBlink(ix, iz, il) {
   const p = G.player,
     w = G.world;
+  if (p.root > 0) return false;
   let e = p.lock;
   if (!e) {
     e = pickLock();
@@ -4024,8 +4066,9 @@ function grappleLight(e) {
   return !e.def.boss && !e.def.dummy && !bound(e) && e.def.poise === 0;
 }
 function startGrapple() {
-  const p = G.player,
-    e = grappleTarget();
+  const p = G.player;
+  if (p.root > 0) return false;
+  const e = grappleTarget();
   if (!e) {
     say("No target", "bad", 0.8);
     return false;
@@ -4378,6 +4421,8 @@ function useTool(ix, iz, il) {
   const p = G.player,
     id = p.cls.tool.id;
   if (p.tool <= 0 || p.toolCD > 0) return false;
+  // the tools that dash: not on rooted feet
+  if (p.root > 0 && (id === "rush" || id === "leap")) return false;
   ++G.atkN;
   if (id === "rush") {
     if (!startMove("trush", il > 0 ? Math.atan2(ix, iz) : p.yaw, true))
@@ -4575,6 +4620,7 @@ function playerUpdate(dt) {
   }
   if (p.throwT > 0) p.throwT -= dt;
   if (p.gLine > 0) p.gLine -= dt;
+  rootStep(p, dt);
   if (p.state === "dead") {
     p.t += dt;
     return;
@@ -4625,13 +4671,19 @@ function playerUpdate(dt) {
   const fx = Math.sin(cam.yaw),
     fz = Math.cos(cam.yaw);
   let ix = fx * f - fz * s,
-    iz = fz * f + fx * s;
-  const il = Math.hypot(ix, iz),
-    wasMend = p.state === "mend";
+    iz = fz * f + fx * s,
+    il = Math.hypot(ix, iz);
+  const wasMend = p.state === "mend";
   if (il > 0) {
     ix /= il;
     iz /= il;
   }
+  // rooted (rootPlayer): the move is nothing, so no walk, sprint, dash or
+  // dodge's way, but the raw input (tx, tz, tl) still turns the player
+  const tx = ix,
+    tz = iz,
+    tl = il;
+  if (p.root > 0) ix = iz = il = 0;
   // at a plaque, Interact opens it and takes the press, even from an action
   // that shares the key; at the lectern, with no plaque in reach, it opens
   // the ledger
@@ -4681,7 +4733,7 @@ function playerUpdate(dt) {
     if (p.bufT <= 0) p.buf = null;
   }
   const lockYaw = p.lock ? Math.atan2(p.lock.x - p.x, p.lock.z - p.z) : null;
-  const inYaw = () => (il > 0 ? Math.atan2(ix, iz) : p.yaw);
+  const inYaw = () => (tl > 0 ? Math.atan2(tx, tz) : p.yaw);
   // p.sprint is cleared each update before a buffered attack is read, so a
   // running start is judged from the update before
   const wasSprint = p.sprint;
@@ -4754,7 +4806,7 @@ function playerUpdate(dt) {
         p.stamDelay = 0.5;
       }
       if (p.lock && !p.sprint) p.yaw = dampAng(p.yaw, lockYaw, 16, dt);
-      else if (il > 0) p.yaw = dampAng(p.yaw, Math.atan2(ix, iz), 14, dt);
+      else if (tl > 0) p.yaw = dampAng(p.yaw, Math.atan2(tx, tz), 14, dt);
       break;
     }
     case "guard": {
@@ -4966,7 +5018,7 @@ function playerUpdate(dt) {
       // the read: rooted, the turn allowed; the Mend lands at its end
       p.t += dt;
       p.vx = p.vz = 0;
-      p.yaw = dampAng(p.yaw, p.lock ? lockYaw : il > 0 ? Math.atan2(ix, iz) : p.yaw, 10, dt);
+      p.yaw = dampAng(p.yaw, p.lock ? lockYaw : tl > 0 ? Math.atan2(tx, tz) : p.yaw, 10, dt);
       if (p.t >= HEALER.mendRead) {
         p.state = "free";
         p.tool--;
@@ -5141,6 +5193,11 @@ function playerUpdate(dt) {
   }
   // the Healer's Stillness, once this step's move input and state are known
   if (c.still) stillUpdate(p, dt, il, wasMend || p.state === "mend");
+  // rooted: nothing moves the feet, a lunge or a knock included
+  if (p.root > 0) {
+    mvx = mvz = 0;
+    p.vx = p.vz = p.kx = p.kz = 0;
+  }
   // knockback + integrate
   p.kx = damp(p.kx, 0, 9, dt);
   p.kz = damp(p.kz, 0, 9, dt);
@@ -6455,10 +6512,17 @@ function cloudsUpdate(dt) {
   if (!G.clouds.length) return;
   const p = G.player;
   for (const c of G.clouds.slice()) {
+    // a spore cloud (a puffer's) only blots a player inside; one with no
+    // kind is the bloater's poison
+    const spore = c.kind === "spore";
     c.t += dt;
     c.tick += dt;
-    while (c.tick >= CLOUD.tick - 1e-9) {
-      c.tick -= CLOUD.tick;
+    while (c.tick >= (spore ? SPORE.tick : CLOUD.tick) - 1e-9) {
+      c.tick -= spore ? SPORE.tick : CLOUD.tick;
+      if (spore) {
+        if (p.state !== "dead" && Math.hypot(p.x - c.x, p.z - c.z) < c.r) blotPlayer(1);
+        continue;
+      }
       if (p.state !== "dead" && Math.hypot(p.x - c.x, p.z - c.z) < c.r)
         hurtPlayer(CLOUD.dmg, null, { dmg: CLOUD.dmg, dot: true, px: c.x, pz: c.z });
       for (const o of G.enemies.slice())
@@ -6472,7 +6536,7 @@ function cloudsUpdate(dt) {
           hitEnemy(o, CLOUD.dmg, 0, { src: "aoe", dot: true, fx: c.x, fz: c.z });
     }
   }
-  G.clouds = G.clouds.filter((c) => c.t < CLOUD.life);
+  G.clouds = G.clouds.filter((c) => c.t < (c.kind === "spore" ? SPORE.life : CLOUD.life));
 }
 // The pools an eel has shocked are drawn lit for EEL.lit s (drawShocks).
 function shocksUpdate(dt) {
@@ -6681,8 +6745,9 @@ function separate() {
         d = Math.hypot(dx, dz),
         m = a.r + p.r;
       if (d < m && d > 1e-4) {
+        // a rooted player is not shoved: the enemy gives way
         const k = (m - d) / d,
-          wp = a.def.poise || bound(a) ? 1 : 0.6;
+          wp = p.root > 0 ? 0 : a.def.poise || bound(a) ? 1 : 0.6;
         p.x += dx * k * wp;
         p.z += dz * k * wp;
         a.x -= dx * k * (1 - wp);

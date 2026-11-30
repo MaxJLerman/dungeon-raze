@@ -137,7 +137,8 @@ notes file and a row above.
 Each is explained in the notes file named.
 
 - All damage to enemies goes through `hitEnemy`, to the player through
-  `hurtPlayer`, and holds through `grabPlayer`. (`player.md`)
+  `hurtPlayer`, holds through `grabPlayer`, and roots through `rootPlayer`.
+  (`player.md`)
 - A new way of hitting or targeting an enemy must skip a falling, hidden or
   aloft one and respect `safe`, and a new way of killing or moving one must
   respect the training dummy. (`enemies.md`, `hidden-classes.md`)

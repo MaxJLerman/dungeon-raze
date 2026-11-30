@@ -182,8 +182,9 @@ a glade so a player sees glimpses, not the whole room.
 ## Blots (`06f_blots.js` the rules, `08g_blots.js` the drawing, numbers in `BLOT`)
 
 Spores blot the screen as ink does in Mario Kart: dark splats over the game
-view, never over the HUD or the touch controls. Nothing makes one yet but
-`blotPlayer(n)`, which Task 5's spore puffer and spore cloud call.
+view, never over the HUD or the touch controls. Only `blotPlayer(n)` makes
+one: the spore puffer's spray calls it with 2 on a hit, and a spore cloud
+with 1 each tick the player is inside (`d-enemies.md`).
 
 - **State.** `G.blots: [{ x, y, r, t, seed }]`. `x` and `y` are shares of the
   screen's width and height (0 to 1), `r` a share of its shorter side, `t`
@@ -237,6 +238,13 @@ view, never over the HUD or the touch controls. Nothing makes one yet but
   HUD, the stick, the buttons and the pause button sit on top of the blots.
 - **Known.** The blots' look and every number are guesses; none has been
   played. The rotate step also puts a phone through the portrait pause.
+
+## Enemies
+
+The Grove's own types are in `d-enemies.md` ("Glowcap Grove's enemies"):
+the spore puffer and its spore cloud, which blot through `blotPlayer`, and
+the root crawler, whose snare roots the player (`player.md`, **Roots**).
+Tests: `tests/t40.mjs`. The spawns below still place the cave's types.
 
 ## Tests
 
