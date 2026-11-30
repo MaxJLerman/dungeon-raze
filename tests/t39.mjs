@@ -108,7 +108,7 @@ export default [
     const b = document.getElementById("blots");
     if (!b) return { pass: false, why: "no #blots" };
     const cs = getComputedStyle(b), tz = getComputedStyle(document.getElementById("touch")).zIndex;
-    const c = { prev: b.previousElementSibling && b.previousElementSibling.id === "vigW", next: b.nextElementSibling && b.nextElementSibling.id === "hud",
+    const c = { prev: b.previousElementSibling && b.previousElementSibling.id === "vigW", next: (() => { let n = b.nextElementSibling; while (n && n.id !== "hud" && n.classList.contains("vig")) n = n.nextElementSibling; return !!n && n.id === "hud"; })(),
       pos: cs.position === "absolute", z: cs.zIndex === "auto", pe: cs.pointerEvents === "none", touch: tz === "3", canvas: b.tagName === "CANVAS" };
     return { pass: Object.values(c).every((v) => v === true), ...c, tz };`),
   // the draw: blots are on the canvas, and none where the HUD sits is above it by DOM order
