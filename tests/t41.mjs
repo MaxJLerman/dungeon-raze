@@ -63,6 +63,22 @@ const view = `const tall = [...w.stalks, ...w.props.filter((q) => q.kind === "ta
         || tall.some((q) => (segD(q, C, e) < q.r + 0.7 && Math.hypot(q.x - e.x, q.z - e.z) > e.r + q.r + 0.5) || segD(q, C, P) < q.r + 0.7))) continue;
       va = a; p.x = P.x; p.z = P.z; p.yaw = a + Math.PI; p.lock = null; cam.yaw = a + off + Math.PI; cam.pitch = pitch; cam.px = p.x; cam.pz = p.z; cam.cd = DF.cam.dist; return true; } return false; };`;
 
+// Her growths and the swallow, inside mom: mine() her living growths; stage(n) puts her in stage n
+// past its roar with her cooldown held out; raise() runs her grow act once by hand; growth(type)
+// one rising growth of that type alone with her (raised until one comes: the type is drawn by
+// weight); before(g, d) the player d m in front of g, g facing them; hold(each) runs the hold
+// to its end, the steps it lasted
+const brood = `const mine = () => G.enemies.filter((o) => o.mom === e && o.grown && !o.dead);
+  const stage = (n) => { wake(); DF.motherStage(n); DF.sim(1.2, () => { keep(); e.cd = 99; }); };
+  const raise = () => { e.atk = e.def.atks.grow; e.state = "act"; e.t = 0; e.hitDone = false; e.cd = 99; DF.sim(1 / 60, keep); return mine(); };
+  const growth = (type) => { for (let k = 0; k < 40; k++) { const g = raise().find((o) => o.type === type && o.rise > 0);
+      if (g) { G.enemies = G.enemies.filter((o) => o === e || o === g); return g; } DF.motherWither(e); } return null; };
+  const before = (g, d) => { for (let k = 0; k < 32; k++) { const a = (k / 32) * Math.PI * 2, x = g.x + Math.sin(a) * d, z = g.z + Math.cos(a) * d;
+      if (w.fieldAt(x, z) >= 1 && w.los(g.x, g.z, x, z) && Math.hypot(x - e.x, z - e.z) > e.r + 2) { p.x = x; p.z = z; p.vx = p.vz = 0; p.state = "free"; g.yaw = Math.atan2(x - g.x, z - g.z); return true; } } return false; };
+  const hold = (each) => { let n = 0; DF.sim(8, () => { p.stam = p.maxStam; e.cd = 99; if (p.state !== "held") return false; n++; if (each) each(n); }); return n; };
+  const ring = () => document.getElementById("swallow");
+  const frame = () => new Promise((r) => requestAnimationFrame(() => r()));`;
+
 export default [
   boss("a boss's own roar line", `
     const roar = (e) => { G.msgs.length = 0; e.hp = e.def.hp * 0.52; DF.hitEnemy(e, e.def.hp * 0.07, 0, { src: "melee" });
@@ -185,6 +201,108 @@ export default [
     await frame(); await frame();
     const n = document.querySelectorAll("#boss .mk").length, shown = document.getElementById("boss").classList.contains("show");
     return { pass: n === 3 && shown, n, shown };`, 5, astep),
+  // ---- her growths ----
+  mom("growths come with stage 2 and keep the cap", `${brood}
+    wake(); const seen = new Map(), out = {};
+    // secs of her own fight; at killAt s every growth is killed, so she must raise more. The most
+    // alive at once and how many were raised
+    const run = (secs, killAt) => { let most = 0, made = 0;
+      DF.sim(secs, (i) => { keep(); const m = mine();
+        for (const g of m) if (!seen.has(g)) { made++; seen.set(g, { her: Math.hypot(g.hx - e.x, g.hz - e.z), you: Math.hypot(g.hx - p.x, g.hz - p.z), floor: w.fieldAt(g.hx, g.hz) }); }
+        most = Math.max(most, m.length);
+        if (killAt && i === Math.round(killAt * 60)) for (const g of m) DF.kill(g); });
+      return { most, made }; };
+    out[1] = run(20);
+    DF.motherStage(2); out[2] = run(30, 15);
+    DF.motherStage(3); out[3] = run(20);
+    DF.motherStage(4); out[4] = run(20);
+    const bad = [...seen].filter(([g, s]) => !["puffer", "crawler", "wailcap"].includes(g.type) || !g.grown || !g.inArena || g.slot !== undefined || g.mom !== e
+      || s.her < 5 - 1e-6 || s.her > 10 + 1e-6 || s.you < 2.4 || s.floor < 1).map(([g, s]) => ({ type: g.type, ...s }));
+    return { pass: out[1].most === 0 && out[2].most === 2 && out[2].made >= 3 && out[3].most === 3 && out[4].most === 4 && bad.length === 0 && seen.size > 0,
+      out, bad, types: [...seen.keys()].map((g) => g.type) };`),
+  mom("a rising growth cannot be hit or hit back", `${brood}
+    stage(2); const g = growth("puffer"); if (!g) return { pass: false, why: "no puffer" };
+    if (!before(g, 3)) return { pass: false, why: "no floor before it" };
+    const hp0 = g.hp, rising = { safe: g.safe, rise: g.rise, y: g.y }; let took = false, acted = false, n = 0;
+    DF.sim(0.95, () => { keep(); e.cd = 99; DF.hitEnemy(g, 5, 0, { src: "melee" }); if (g.hp < hp0) took = true;
+      if (g.state === "wind" || g.state === "act") acted = true; n++; });
+    const still = { safe: g.safe, rise: g.rise };
+    DF.sim(0.1, () => { keep(); e.cd = 99; });
+    const up = { safe: g.safe, rise: g.rise, y: g.y, aware: g.aware }, hp1 = g.hp;
+    DF.hitEnemy(g, 5, 0, { src: "melee" }); const hits = g.hp < hp1;
+    let attacks = false; DF.sim(5, () => { keep(); e.cd = 99; if (g.state === "wind" || g.state === "act") { attacks = true; return false; } });
+    return { pass: rising.safe === true && Math.abs(rising.rise - 1) < 1e-9 && rising.y < 0 && !took && !acted && still.safe && still.rise > 0
+      && !up.safe && !(up.rise > 0) && up.y === 0 && up.aware && hits && attacks, rising, still, up, took, acted, hits, attacks };`),
+  mom("growths pay no score but keep the meter", `${brood}
+    stage(2); const g = growth("puffer"); if (!g) return { pass: false, why: "no puffer" };
+    before(g, 2); DF.sim(1.1, () => { keep(); e.cd = 99; });
+    g.aware = true; const s0 = G.run.score, h0 = G.run.hits; G.run.meter = 0.5;
+    DF.hitEnemy(g, 5, 0, { src: "melee", atk: 7 }); const a = { score: G.run.score - s0, hits: G.run.hits - h0, meter: G.run.meter, hurt: g.hp < g.def.hp };
+    DF.hitEnemy(g, 999, 0, { src: "melee", atk: 8 }); const b = { score: G.run.score - s0, hits: G.run.hits - h0, dead: g.dead };
+    return { pass: a.hurt && a.score === 0 && a.hits === 0 && a.meter === 1 && b.dead && b.score === 0 && b.hits === 0, a, b };`),
+  mom("growths wither when she resets or dies", `${brood}
+    stage(4); raise(); DF.sim(1.2, () => { keep(); e.cd = 99; }); raise();
+    const n0 = mine().length; G.clouds = []; const k0 = G.kills;
+    DF.motherReset(e);
+    const reset = { had: n0, left: G.enemies.filter((o) => o.grown).length, kills: G.kills - k0, clouds: G.clouds.length };
+    spot(8); stage(4); raise(); DF.sim(1.2, () => { keep(); e.cd = 99; }); DF.motherWither(e); raise(); DF.sim(0.4, () => { keep(); e.cd = 99; });
+    const n1 = mine().length, rising = mine().filter((o) => o.rise > 0).length; G.clouds = []; const k1 = G.kills;
+    DF.kill(e); DF.sim(1 / 60);
+    const died = { had: n1, rising, left: G.enemies.filter((o) => o.grown).length, kills: G.kills - k1, clouds: G.clouds.length };
+    return { pass: reset.had === 4 && reset.left === 0 && reset.kills === 0 && reset.clouds === 0
+      && died.had === 4 && died.rising === 4 && died.left === 0 && died.kills === 1 && died.clouds === 0, reset, died };`),
+  // ---- the swallow ----
+  mom("the swallow: tell, dodge, step out", `${brood}
+    stage(3); const c = {};
+    // standing still: seized, and she holds
+    const s0 = spot(6), still = attack("swallow"); c.still = still.acted && p.state === "held" && !!p.hold && p.hold.by === e && e.state === "hold";
+    c.aim = !!e.sw && Math.hypot(e.sw.x - s0.x, e.sw.z - s0.z) < 0.01;
+    // let go, and out of the grace
+    e.state = "rec"; e.t = 0; DF.sim(1.7, () => { keep(); e.cd = 99; }); c.freed = p.state !== "held" && !p.hold;
+    // 2 m sideways off the root's line in the wind-up
+    const s1 = spot(6); let side = null;
+    p.iframe = 0; G.grabGrace = 0; e.atk = e.def.atks.swallow; e.state = "wind"; e.t = 0; e.cd = 99; e.hitDone = false;
+    DF.sim(0.5, () => { keep(); p.x = s1.x; p.z = s1.z; });
+    const ux = (e.sw.x - e.x) / Math.hypot(e.sw.x - e.x, e.sw.z - e.z), uz = (e.sw.z - e.z) / Math.hypot(e.sw.x - e.x, e.sw.z - e.z);
+    for (const sg of [1, -1]) { const x = s1.x - uz * 2 * sg, z = s1.z + ux * 2 * sg; if (!side && w.fieldAt(x, z) >= 1) side = { x, z }; }
+    if (!side) return { pass: false, why: "no floor to the side" };
+    let acted = false; DF.sim(4, () => { keep(); p.x = side.x; p.z = side.z; if (e.state === "act") acted = true; else if (acted) return false; });
+    c.side = acted && p.state !== "held" && !p.hold;
+    // a dodge in the act
+    spot(6); const dodge = attack("swallow", { dodge: 0 }); c.dodge = dodge.acted && dodge.dodged && p.state !== "held" && !p.hold;
+    return { pass: Object.values(c).every((v) => v === true), ...c };`),
+  mom("inside her: heals, hurts, the ring shows", `${brood}
+    stage(3); const H = e.def.hp, cap = H * 0.5 - 0.01;
+    e.hp = H * 0.3; spot(6); attack("swallow"); if (p.state !== "held") return { pass: false, why: "not seized" };
+    const hp0 = p.hp, mh0 = e.hp; let inside = 0, most = e.hp;
+    const each = () => { if (Math.hypot(p.x - e.x, p.z - e.z) <= DF.MOTHER.r + 1) inside++; most = Math.max(most, e.hp); };
+    let n = 0; DF.sim(1.5, () => { p.stam = p.maxStam; e.cd = 99; n++; each(); });
+    await frame(); await frame(); const shown = !ring().hidden;
+    n += hold(each); const secs = n / 60, took = hp0 - p.hp, healed = e.hp - mh0, rate = healed / (inside / 60) / H;
+    await frame(); await frame(); const after = ring().hidden;
+    // from just under the stage's start: never above it
+    DF.sim(1.7, () => { keep(); e.cd = 99; }); e.hp = cap - 5; spot(6); attack("swallow"); const seized = p.state === "held"; let top = e.hp;
+    hold(() => { top = Math.max(top, e.hp); });
+    const c = { secs: Math.abs(secs - 5) <= 1.5 / 60, took: took / 5 >= 3.2 && took / 5 <= 4.4, rate: Math.abs(rate - 0.03) < 0.002, shown, after,
+      seized, capped: top <= cap + 1e-9 && Math.abs(top - cap) < 1e-6, phase: e.phase === 3 };
+    return { pass: Object.values(c).every((v) => v === true), c, secs, took, rate, inside, top, cap };`, 5, astep),
+  mom("struggling frees in 2 to 3 s", `${brood}
+    stage(3); spot(6); attack("swallow"); if (p.state !== "held") return { pass: false, why: "not seized" };
+    const n = hold((k) => { p.hp = p.maxHp; if (k % 15 === 0) DF.taps[DF.BIND.dodge] = true; }), secs = n / 60;
+    DF.taps[DF.BIND.dodge] = false;
+    return { pass: secs >= 2.2 && secs <= 3.2, secs };`),
+  mom("god mode is never swallowed", `${brood}
+    stage(3); spot(6); DF.DEV.god = true; let r; try { r = attack("swallow"); } finally { DF.DEV.god = false; }
+    return { pass: r.acted && p.state !== "held" && !p.hold, acted: r.acted, state: p.state };`),
+  mom("a death while swallowed", `${brood}
+    // Review Focus 1: growths up, the player held inside her, then dead and back at the rest point
+    stage(3); raise(); spot(6); attack("swallow"); if (p.state !== "held") return { pass: false, why: "not seized" };
+    DF.sim(1, () => { e.cd = 99; }); await frame(); await frame(); const shownBefore = !ring().hidden, had = mine().length;
+    DF.playerDie(); DF.sim(0.5); DF.respawn(); G.state = "play"; DF.sim(1 / 60);
+    await frame(); await frame();
+    const m = DF.motherOf(), c = { hold: p.hold === null && p.state !== "held", growths: !G.enemies.some((o) => o.grown),
+      her: !!m && m.hp === m.def.hp && m.phase === 1, ring: ring().hidden, trip: G.trip.k === 0, before: shownBefore && had > 0 };
+    return { pass: Object.values(c).every((v) => v === true), ...c, had, hp: m && m.hp, phase: m && m.phase };`, 5, astep),
   // ---- the look: her awake in the heart, a burst landing, a sweep's cracks. Each from
   // behind the player d m off her, on the first heading with nothing tall in the camera's way ----
   { ...mom("shot: the Pale Mother in her heart", `${view} if (!view(9, 0.05)) return { pass: false, why: "no clear view" };
@@ -194,4 +312,22 @@ export default [
   { ...mom("shot: her root sweep's cracks", `${view} if (!view(4, 0.45)) return { pass: false, why: "no clear view" };
     wake(); e.atk = e.def.atks.sweep; e.state = "wind"; e.t = 0; e.cd = 99;
     DF.sim(2, () => { keep(); if (e.t >= e.atk.wind * e.def.stageTm[0] * 0.85) return false; }); view(4, 0.45, true); return { pass: e.state === "wind" };`), wait: 600, shot: "t41-sweep" },
+  // her growths half out of the floor round her; the swallow's root most of the way to the
+  // player; the player inside her, with the ring round them
+  // (the camera behind the player 3.5 m past the first growth that has open floor there, on
+  // the line from her, so the growth stands between the player and her)
+  { ...mom("shot: her growths rising", `${brood}
+    stage(4); raise(); DF.sim(0.55, () => { keep(); e.cd = 99; });
+    const g0 = mine().filter((g) => !g.hidden).find((g) => { const a = Math.atan2(g.x - e.x, g.z - e.z), d = Math.hypot(g.x - e.x, g.z - e.z) + 3.5;
+      const x = e.x + Math.sin(a) * d, z = e.z + Math.cos(a) * d; if (w.fieldAt(x, z) < 1.5) return false;
+      p.x = x; p.z = z; p.yaw = a + Math.PI; cam.yaw = a + 0.25 + Math.PI; cam.pitch = 0.3; cam.px = x; cam.pz = z; cam.cd = DF.cam.dist; return true; });
+    return { pass: !!g0 && mine().length === 4 && mine().every((g) => g.rise > 0) };`), wait: 600, shot: "t41-growths" },
+  { ...mom("shot: the swallow's root", `${brood} ${view} if (!view(8, 0.6)) return { pass: false, why: "no clear view" };
+    stage(3); view(8, 0.6, true); p.iframe = 0; G.grabGrace = 0; e.atk = e.def.atks.swallow; e.state = "wind"; e.t = 0; e.cd = 99; e.hitDone = false;
+    DF.sim(2, () => { keep(); if (e.t >= e.atk.wind * e.def.stageTm[2] * 0.7) return false; }); view(8, 0.6, true);
+    // turned off the root's line, so the player's figure does not hide it
+    cam.yaw += 0.6; return { pass: e.state === "wind" && !!e.sw };`), wait: 600, shot: "t41-swallow-tell" },
+  { ...mom("shot: inside her", `${brood} ${view} if (!view(6, 0.2)) return { pass: false, why: "no clear view" };
+    stage(3); view(6, 0.2, true); attack("swallow"); DF.sim(1.2, () => { keep(); e.cd = 99; }); cam.px = p.x; cam.pz = p.z;
+    return { pass: p.state === "held" && p.hold.by === e };`), wait: 600, shot: "t41-swallow-inside" },
 ];

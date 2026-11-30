@@ -601,6 +601,7 @@ function frame(now) {
   render();
   HUD.update(dt);
   drawBlots();
+  drawSwallow();
   TOUCH.update(dt);
   if (G.state === "dead" && !$("scr-dead").classList.contains("show"))
     show("dead");
@@ -1154,6 +1155,7 @@ window.DF = {
   motherOf,
   motherReset,
   motherStage,
+  motherWither,
   tripSpike,
   crocMouthPlan,
   crocChunkSpot,

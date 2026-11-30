@@ -5445,6 +5445,9 @@ function enemyUpdate(e, dt) {
     if (e.y <= 0) landEnemy(e);
     return;
   }
+  // a growth of the Pale Mother's coming up out of the floor: out of the
+  // fight till it is up (her step counts its rise down, 06h_mother.js)
+  if (e.rise > 0) return;
   if (e.yank) {
     // reeled in by the Enforcer's grapple, then reeling from it
     const y = e.yank,

@@ -1155,6 +1155,43 @@
         height: 100%;
         opacity: 1;
       }
+      /* the swallow (08h_swallow.js): inside the Pale Mother, a dim ring with
+         veins over the game, its middle 40% clear round the player's figure;
+         under the HUD and the controls */
+      #swallow {
+        opacity: 1;
+        background: radial-gradient(
+          ellipse closest-side at 50% 50%,
+          rgba(4, 12, 10, 0) 40%,
+          rgba(6, 18, 15, 0.62) 62%,
+          rgba(3, 9, 8, 0.94) 100%
+        );
+      }
+      #swallow::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: repeating-conic-gradient(
+          from 4deg at 50% 50%,
+          rgba(115, 255, 205, 0) 0deg 9deg,
+          rgba(115, 255, 205, 0.22) 10deg,
+          rgba(115, 255, 205, 0) 11deg 17deg,
+          rgba(150, 230, 200, 0.12) 18deg,
+          rgba(115, 255, 205, 0) 19deg 26deg
+        );
+        -webkit-mask-image: radial-gradient(
+          ellipse closest-side at 50% 50%,
+          transparent 44%,
+          #000 72%,
+          rgba(0, 0, 0, 0.35) 100%
+        );
+        mask-image: radial-gradient(
+          ellipse closest-side at 50% 50%,
+          transparent 44%,
+          #000 72%,
+          rgba(0, 0, 0, 0.35) 100%
+        );
+      }
       #fade {
         background: #000;
         z-index: 2;
@@ -2424,6 +2461,7 @@
     <div id="vigR" class="vig"></div>
     <div id="vigW" class="vig"></div>
     <canvas id="blots" class="vig" width="0" height="0" hidden></canvas>
+    <div id="swallow" class="vig" hidden></div>
     <div id="hud">
       <div id="vitals">
         <div class="bar hp"><b id="hpL"></b><i id="hpF"></i></div>

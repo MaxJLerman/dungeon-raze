@@ -91,7 +91,8 @@ ledger**); the phone layout of the HUD is in `touch.md`.
   The same cave after a death rebuilds the same enemies with the same
   slots, which is how an enemy pays once per run. An enemy made any other
   way (the brood mother's rats, `born`; Old Sluicejaw's fall bloaters,
-  `fromFall`) has no slot.
+  `fromFall`; the Pale Mother's growths, `grown`) has no slot, so it pays
+  nothing and only keeps the meter full, as a rat does (`d-enemies.md`).
 - `e.payK` is the tier the player's last hit on `e` was paid at, for its
   kill bonus (below): every hit `scoreHit` takes from the player on an enemy
   that can pay sets it, one on a paid-out enemy or a boss included; a `foe`

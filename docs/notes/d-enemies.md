@@ -289,13 +289,19 @@ Glowcap Grove's boss, rooted in the middle of the heart glade, which is her
 chamber (`world.boss`, `grove.md`). The design is
 `docs/superpowers/specs/2026-11-30-pale-mother-design.md`. This is stage 1
 of her build: her body, place, stages, spore burst and root sweep, her
-death and the exit. Her growths, the swallow, the root lanes and the bad
-trip come after.
+death and the exit, then her growths and the swallow. The root lanes and
+the bad trip come after.
 
 - **Numbers.** `MOTHER` holds every number of hers, all first guesses:
   `r` 2.2, `top` 4.2, `turn` 0.6 rad/s, `marks` `[0.75, 0.5, 0.25]`,
   `stageTm` `[1, 0.85, 0.72, 0.61]`, `roarT` 1.0, `light` `[0.45, 1, 0.8]`
-  (the Grove's teal) and `spike` 0.4.
+  (the Grove's teal) and `spike` 0.4. Her growths: `growCap`
+  `[0, 0, 2, 3, 4]` (the most standing at once, by phase), `grow` (the
+  weights of their types: puffer 0.45, crawler 0.4, wailcap 0.15), `rise`
+  1.0 s, `growNear` 5 and `growFar` 10 m from her, `growClear` 2.5 m from
+  the player at least, `growFloor` 1.2 (the `w.fieldAt` a spot needs). Her
+  swallow: `swallowW` 1.0 m and `heal` 0.03 (a share of her health a
+  second).
 - **Her table.** `EDEF.mother` is added at load time as the Grove's types
   are, so `rankDefs` scales it: "The Pale Mother", 900 health (1125 in D),
   posture 160, poise 2, threat 2, `boss` and `arena`, `fell` "THE PALE
@@ -319,6 +325,21 @@ trip come after.
     4.5, trig: 5 }`: the `act` hook reaches a player within `reach` of her
     middle on any step of the act, once, through `hurtPlayer` (blockable).
     So standing next to her is not safe; a dodge or stepping out stops it.
+  - `grow` `{ kind: "grow", from: 2, wind: 1.2, rec: 1.0, trig: 40 }`:
+    `atkOk` picks it only while she has fewer living growths than
+    `growCap[phase]`. Its act (on the act's first step, which ends the act:
+    neither it nor the swallow has an `act` length) is `motherGrow`.
+  - `swallow` `{ kind: "swallow", from: 3, wind: 1.5, rec: 1.2, reach: 12,
+    trig: 12 }`: her `step` stores the player's spot in `e.sw` on the
+    wind-up's first step (`e.t === 0`, so a test that starts the wind-up
+    by hand gets it too). Its act, on the act's first step: a living
+    player within `swallowW` of the segment from her middle to `e.sw`
+    (`segDist`) is seized through `grabPlayer(e, { dps: 4, tx: e.x, tz:
+    e.z, speed: 7, press: 0.175, limit: 5 })`, which refuses a dodge's
+    invulnerability, god mode, the grace after a hold and the usual states;
+    seized, her state is `"hold"`, else `rec`. Stepping 2 m off the line in
+    the wind-up, or a dodge as it arrives, escapes. It deals no hit of its
+    own: the hold's `dps` hurts (4 a second, as `dot`).
   Later attacks of hers add `from` (their first stage).
 - **Hooks (`EBEH.mother`).**
   - `step`: pins her to her post (`hx`, `hz`) and clears any knock, so
@@ -327,7 +348,18 @@ trip come after.
     player is out of her chamber (`!G.inBoss`) or dead. It runs her alert
     itself (0.4 s, turning at `MOTHER.turn`, where the shared alert turns at
     `turn` × 1.5), so she never turns faster than 0.6 rad/s; the shared
-    wind-up turns her at 0.9 of it.
+    wind-up turns her at 0.9 of it. It counts her growths' rise down
+    (`motherRise`), stores the swallow's `e.sw`, and runs the swallow's
+    hold the grabber's way: while the player is `held` with `p.hold.by ===
+    e` she stays in `"hold"` (the step returns true), healing `heal` ×
+    `def.hp` a second while the player is within `MOTHER.r + 1` of her
+    (dragged in, not before), never past `def.hp × (phase 1 ? 1 :
+    marks[phase - 2]) - 0.01`, the start of her stage, so a swallow cannot
+    undo a mark. Once the hold is over, however it ended (the limit, a
+    struggle, a stagger, the player's death), she goes to `rec` with the
+    swallow as her attack. The player is shoved out of her body
+    (`separate`, a boss never yields), so they end about 2.7 m from her
+    middle, inside `r + 1`.
   - `chase`: turns her toward the player at `MOTHER.turn` and returns true,
     so she never steps. Her cooldown out, she starts at once the attack
     `chooseAtk` picks among those whose `trig` the player is inside
@@ -342,11 +374,35 @@ trip come after.
     Berserk or backstab multiplier, 5000 in the tests), passes two marks or
     skips a stage. Past the last mark nothing holds, and 0 kills.
   - `death`: `motherWither(e)`.
+- **Her growths** (`motherGrow(e, c)`, her grow act). Up to
+  `growCap[phase]` living growths (`motherGrowths(e)`), the missing ones
+  all raised at once. Each type is drawn by `MOTHER.grow`'s weights, each
+  spot at a random heading `growNear` to `growFar` from her with
+  `w.fieldAt` at least `growFloor` and at least `growClear` from the player
+  (up to 40 draws in all; a spot that fails is drawn again). Each is made
+  with `makeEnemy` (so on the run's table: D's), facing the player, on her
+  node, with `grown: true`, `mom: e`, `inArena: true` (it fights in her
+  chamber, as the fall bloaters do), no `slot` (it pays nothing, as a born
+  rat: `score.md`), and rising: `safe`, `rise` = `MOTHER.rise` and `y` at
+  minus its `top`. Draws use `Math.random`, as the brood mother's timer
+  does: nothing seeded is touched.
+  - **Rising.** `enemyUpdate` returns early for an enemy with `rise > 0`
+    (after the dead and fall cases), so a rising growth takes no part in
+    the fight: no sight, no wake, no hook, no attack (a crawler would
+    otherwise come and snare under the floor, a wailcap scream). `safe`
+    keeps every hit off it. Her `step` counts the rise down
+    (`motherRise`), lifting `y` to 0 as it goes; at 0 `safe` is cleared and
+    `alertE(g, true)` wakes it toward the player. A crawler rises hidden (it
+    is an ambush type) and comes on under the floor.
+  - They come with stage 2, as her line says ("Her brood stirs"). A puffer
+    growth's death makes its spore cloud as any puffer's; a wither does not.
 - **`motherWither(e)`**: every enemy with `mom === e` and `grown` (her
-  growths, a later stage) is marked dead, gone and hidden and filtered out
-  of `G.enemies`, with no kill, score, `death` hook or `G.kills` (the
-  `crocClearBloats` way). A brood mother's rats carry `mom` too, but never
-  `grown`.
+  growths) is marked dead, gone and hidden and filtered out of `G.enemies`,
+  with no kill, score, `death` hook (so no spore cloud) or `G.kills` (the
+  `crocClearBloats` way), rising ones too. `motherReset` and her `death`
+  call it, so leaving her chamber, the player's death (her step resets her)
+  and her death all wither them, and `respawn` rebuilds `G.enemies` from the
+  spawns anyway. A brood mother's rats carry `mom` too, but never `grown`.
 - **`motherReset(e)`**: lets go of a hold of hers (`releaseHold`), puts her
   at full health, phase 1, idle and unaware at her post and facing,
   clears her attack, plan, posture, knock and flash, withers her growths
@@ -393,6 +449,26 @@ trip come after.
   boss bar with its three notches), `t41-burst` (the cloud and its ring
   round the player, blots on the screen) and `t41-sweep` (the cracks and
   the ring at its reach). Her veins, core and light are teal.
+- **Her growths and the swallow, drawn.** `drawMotherFx` also draws, round
+  each rising growth (`drawRise`), the floor darkened and breaking, clods
+  of earth thrown up and falling back and a faint ring of her teal closing
+  in; and her swallow's root (`drawSwallowRoot`): dark blobs laid along
+  the floor from her foot toward `e.sw`, a dull bark-coloured `R.ribbon`
+  over them, a teal vein along it with a pulse running out, swaying
+  slowly, and pale sprites at its tip. It grows with the wind-up, has
+  arrived in the act, reaches to the player while she holds them and fades
+  over 0.6 s of the recovery. Her pose shudders her as she raises growths,
+  leans her toward the player in the swallow's wind-up and swells her
+  slowly while she holds them (`poseMother`).
+- **The swallow's ring** (`#swallow`, `08h_swallow.js`). A full-screen
+  `.vig` div between `#blots` and `#hud`, so the HUD and the touch controls
+  draw over it. Its CSS draws it all: a radial gradient (`ellipse
+  closest-side`, clear to 40%, dim to 0.94 at the edge) and, in `::before`,
+  a `repeating-conic-gradient` of faint teal veins masked (`mask-image`
+  and `-webkit-mask-image`) to the ring. `drawSwallow()`, called each frame
+  beside `drawBlots` (`09_main.js`), sets `hidden` unless the player's hold
+  is by a mother within `MOTHER.r + 1` of her, so it costs nothing unused
+  and goes at once with the hold (a death, a respawn, a reset).
 
 ## The Healer's guardian and the D types
 
@@ -567,7 +643,23 @@ D type plays online yet (D is sealed in co-op).
   6 m, none through a dodge), her reset on leaving (from stage 3 through
   `motherStage`), her death (the exit at her spot, her line, the win
   screen, the Grove cleared and one record of rank D) and the boss bar's
-  three notches; and three shots (above): look at them.
+  three notches. Her growths: none in 20 s of stage 1, then at most 2, 3
+  and 4 alive in stages 2 to 4 (refilled after a kill), every one a puffer,
+  crawler or wailcap with `grown`, `inArena`, no slot, 5 to 10 m from her
+  on open floor and 2.4 m or more from the player; a rising puffer takes
+  no hit and does nothing in its first 0.95 s, then is hit and attacks; no
+  score or combo hit for a hit or a kill, the meter at 1; a reset and her
+  death leave none, add nothing to `G.kills` but her own kill and make no
+  spore cloud. The swallow: seized standing still (`e.sw` is the player's
+  spot), not 2 m to the side in the wind-up, not through a dodge in the
+  act; held 5 s unpressed (± 1 step), about 4 a second taken, 3% of her
+  health a second healed while inside, `#swallow` shown inside and hidden
+  after, never healed past `0.5 × def.hp - 0.01` in stage 3; a press every
+  0.25 s frees in 2.2 to 3.2 s; never in god mode; and a death while
+  swallowed (Review Focus 1: after `respawn` no hold, no growths, her at
+  full health in stage 1, the ring hidden, `G.trip.k` 0). Six shots
+  (above, and `t41-growths`, `t41-swallow-tell` and `t41-swallow-inside`,
+  the last also with `DEVICE=iphone-se`): look at them.
 - Run `tests/t24.mjs` after any change to the shared rules for bound types,
   hidden or safe enemies, the held state, or the bloater, eel, siren and
   drain grabber, and after any change to where they are placed:
@@ -612,3 +704,13 @@ D type plays online yet (D is sealed in co-op).
 - A hidden grabber is invisible until it strikes, and its grate is the only
   sign. The grates are drawn for every tunnel, so a grate with no grabber
   looks the same as one with one.
+- The Pale Mother's growths and swallow are untested by hand. Every number
+  (`growCap`, the type weights, the 1 s rise, the 5 to 10 m ring, the
+  swallow's 1.5 s wind-up, 1 m line, 4 a second, 0.175 s a press, 5 s
+  limit and 3% a second heal) is a first guess. The spec's "the swallow
+  comes more often in stage 4 than in stage 3" is not built: every attack
+  she may use is equally likely. The root is drawn straight at the player
+  from behind them, so with the camera behind the player their own figure
+  hides much of it; its teal vein and pale tip show either side. The
+  ring's veins are straight rays from the middle (a conic gradient), not
+  branching veins.

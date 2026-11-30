@@ -28,7 +28,11 @@
   to the hold's clock while struggling works, default `HOLD.mash`) and
   `limit` (when the hold ends while it works, default `HOLD.max`), are
   apart from `mash` and `max` so the Warden's seize above keeps its meaning
-  (`tests/t41.mjs`). The HUD's "Break
+  (`tests/t41.mjs`). The Pale Mother's swallow is the first hold to pass
+  them: `press` 0.175 and `limit` 5, so struggling works at half speed and
+  she lets go at 5 s unpressed, about 3 s with a press every 0.25 s
+  (`d-enemies.md`). While it lasts `#swallow` (`08h_swallow.js`) closes the
+  view to a dim ring round the player's figure. The HUD's "Break
   free" prompt shows only while struggling works. Every `tick` (0.5 s) it
   deals `dps * tick` through `hurtPlayer` with
   `atk.dot`. It ends when the time is up or the holder dies or leaves

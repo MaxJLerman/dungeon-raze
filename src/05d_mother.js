@@ -110,7 +110,8 @@ EFIG.mother = makeMotherFig;
 // A slow breath. A burst's wind-up swells the cap and leans her back, its
 // act squeezes the cap and throws it forward, the recovery fills it again.
 // A sweep's wind-up shudders her and lifts her roots; its act lashes them
-// round. Her roar rears her back, shaking. A stagger rocks her, a death sags
+// round. Raising her growths she shudders all over; the swallow's wind-up
+// leans her toward the player, and while she holds them she swells slowly. Her roar rears her back, shaking. A stagger rocks her, a death sags
 // the cap and sinks her. Her veins glow in her light's colour, more in each
 // stage and with each wind-up.
 function poseMother(e) {
@@ -139,9 +140,22 @@ function poseMother(e) {
         roll = Math.sin(G.t * 31) * 0.025 * k;
         lift = 0.4 * k;
         glow += 0.6 * k;
+      } else if (a.kind === "grow") {
+        roll = Math.sin(G.t * 27) * 0.035 * k;
+        sw *= 1 + 0.04 * Math.sin(G.t * 19) * k;
+        glow += 0.8 * k;
+      } else if (a.kind === "swallow") {
+        tilt = 0.12 * k;
+        lift = 0.25 * k;
+        glow += 0.6 * k;
       }
       break;
     }
+    case "hold":
+      sw *= 1 + 0.07 * Math.sin(G.t * 3.2);
+      tilt = 0.08;
+      glow += 0.7 + 0.3 * Math.sin(G.t * 3.2);
+      break;
     case "act": {
       const k = smooth(sat(e.t / a.act));
       if (burst) {
