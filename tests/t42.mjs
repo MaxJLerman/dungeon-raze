@@ -127,6 +127,17 @@ const steps = [
     const c = { player: !!pl && pl.k === 0 && pl.hue === 0 && pl.dark === 0, enemy: !!en && en.k === k && Math.abs(en.dark - 0.45 * k) < 1e-9 && en.hue > 0,
       world: !!wo && wo.k === k && wo.dark === 0 && wo.hue === en.hue };
     return { pass: Object.values(c).every((v) => v === true), ...c, pl: pl && { k: pl.k, hue: pl.hue, dark: pl.dark }, en: en && { k: en.k, hue: en.hue, dark: en.dark }, wo, k };`),
+  mom("a hidden lurkcap is drawn as the caps are", `${puffer}
+    // a lurkcap hidden among the caps 6 m off is drawn at k 1 as the world is (its hue turned, never
+    // darker or larger), so the trip does not give it away; shown, it is drawn as any enemy
+    const q = at(6); if (!q) return { pass: false, why: "no floor 6 m from the start" };
+    const L = DF.makeEnemy({ type: "lurkcap", x: q.x, z: q.z, yaw: q.a + Math.PI, node: -1 }); L.hidden = true; G.enemies = [f, L];
+    f.aware = true; trip(1); const sc = L.fig.o.sc; let got = await log(2);
+    const hid = got.find((o) => o.root === L.fig.root), en = got.find((o) => o.root === f.fig.root), wo = got.find((o) => o.world), k = G.trip.k;
+    L.hidden = false; trip(1); got = await log(2); const shown = got.find((o) => o.root === L.fig.root);
+    const c = { k: k > 0.99, hidden: !!hid && !!wo && hid.dark === 0 && hid.k === wo.k && hid.hue === wo.hue && hid.s.every((v) => Math.abs(v - sc) < 1e-9),
+      enemy: !!en && Math.abs(en.dark - 0.45 * k) < 1e-9, shown: !!shown && Math.abs(shown.dark - 0.45 * G.trip.k) < 1e-9 && shown.s[0] / sc > 1.25 };
+    return { pass: Object.values(c).every((v) => v === true), ...c, hid: hid && { k: hid.k, hue: hid.hue, dark: hid.dark, s: hid.s[0] / sc }, shown: shown && { dark: shown.dark, s: shown.s[0] / sc } };`),
   mom("false shapes stay at the edges and are never targets", `${puffer}
     // Review Focus 4: 10 s at k 1 with real frames, the puffer ahead to lock on to
     f.aware = true; f.cd = 99; trip(1); const cv = document.getElementById("c"), seen = new Set(); const bad = []; let most = 0, locks = 0, lockBad = 0, inEnemies = 0;

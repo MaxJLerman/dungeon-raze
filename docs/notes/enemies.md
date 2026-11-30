@@ -110,9 +110,16 @@
   its roar's length in seconds (the `roar` case of `enemyUpdate`), 1.2 s
   for one it does not list. An attack's `from` is the first phase it may
   be chosen in (`chooseAtk`); without it `p2: true` means 2, else 1.
-  Readers of "the second phase" (the speed 1.2 and tempo 0.85 in
-  `enemyUpdate`, the glow and sprite in `07_render.js`, a co-op page's
-  tempo) read `e.phase >= 2`. The Warden for two (`coop.md`) and the Pale
+  Readers of "the second phase" (the speed 1.2 in `enemyUpdate`, the glow
+  and sprite in `07_render.js`) read `e.phase >= 2`. The tempo of a phase is
+  read through **`stageTempo(e)`** (`06_game.js`, so the host copy has it):
+  `def.stageTm[phase - 1]` if the table has one, else 0.85 from phase 2 and
+  1. `enemyUpdate` multiplies the wind-up, recovery and cooldown by it, and
+  every reader of a wind-up's progress divides by `a.wind × stageTempo(e)`:
+  the shared wind-up glow and its "lands now" flash (`07_render.js`, shown
+  once `k` passes 0.8, so a tempo left out kept it from ever showing in a
+  short stage), the Pale Mother's pose and effects (`05d`, `07e`) and a
+  co-op page's puppet (`07c`). A new reader of a wind-up's length uses it. The Warden for two (`coop.md`) and the Pale
   Mother (`EDEF.mother`, `d-enemies.md`) have `marks` and `roarT`; only the
   Warden for two's `seize` has `from` (3). Her `hpFloor` holds each mark
   just under it, so no hit passes two. The seize (`kind: "seize"`, style `"seize"`, both
@@ -135,7 +142,7 @@
   `WARDEN2.lines` still wins for `def.duo`), "The Warden burns hotter" for one
   it does not list; `stageTm` is an array indexed by `phase - 1` of the tempo
   `enemyUpdate` multiplies the wind-up, recovery and cooldown by, in place of
-  the 0.85 that `phase >= 2` gives (`spdMul` is unchanged); `light` is the
+  the 0.85 that `phase >= 2` gives (`stageTempo`; `spdMul` is unchanged); `light` is the
   `[r, g, b]` of the boss's point light, `[1, 0.3, 0.15]` when unset.
 - **The boss** has none of the above. It keeps its 38 m and 30 m limits and
   its heal on return, and routes round rock when the line to the player is
@@ -176,7 +183,17 @@
   hook wakes it and it wakes nobody but by its own rule. `disguise: true`
   keeps a hidden enemy drawn (the lurkcap, as a scenery cap) with no eyes,
   wind-up glow, shadow or tag; everything else still treats it as hidden.
-  `d-enemies.md` has both.
+  Under the bad trip it is drawn as the world is, never darker or larger
+  (`rendering.md`). `d-enemies.md` has both.
+- **Rising.** `e.rise` (seconds, counted down by whatever made the enemy)
+  is an enemy still coming up out of the floor. While it is above 0,
+  `enemyUpdate` returns early, after the dead and fall cases and before
+  everything else: no sight, wake, knock, cooldown, hook (`EBEH` `step`
+  included) or attack, so it is frozen in the fight's eyes. Nothing else
+  reads it, so hits, locks and blasts still reach it unless it is also
+  `safe`: **any type that sets `rise` must set `safe` with it** and clear
+  both together when it is up. Only the Pale Mother's growths set it
+  (`motherGrow`, `motherRise`, `d-enemies.md`).
 - **Aloft.** `e.aloft` is an enemy up in the wall where only shots reach it
   (the crocodile in its tunnel phase). Every place that skips `e.hidden`
   skips `e.aloft` too, except two: the player's shot hit loop in

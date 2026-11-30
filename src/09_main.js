@@ -1157,6 +1157,7 @@ window.DF = {
   motherStage,
   motherWither,
   laneWave,
+  laneLines,
   lanesUpdate,
   tripSpike,
   tripUpdate,

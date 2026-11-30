@@ -120,7 +120,7 @@ function poseMother(e) {
     d = e.def,
     a = e.atk,
     L = d.light,
-    tm = d.stageTm[e.phase - 1];
+    tm = stageTempo(e);
   let sw = 1 + 0.015 * Math.sin(G.t * 1.1 + e.ph),
     tilt = 0,
     roll = 0,

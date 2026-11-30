@@ -1249,13 +1249,19 @@ function render() {
   const cx = R.cam.x,
     cz = R.cam.z;
   // a hidden enemy is not drawn, unless it hides in plain sight (def.disguise:
-  // the lurkcap, drawn as a cap), and then with no eyes, glow or shadow below
+  // the lurkcap, drawn as a cap), and then with no eyes, glow or shadow below.
+  // One so hidden is drawn as the world's caps are under the trip: its hue
+  // turned, never darker or larger, so the trip does not give it away.
   R.trip(tk, th, 0.45 * tk);
   for (const e of G.enemies) {
     e.vis = (!e.hidden || !!e.def.disguise) && Math.hypot(e.x - cx, e.z - cz) < 66;
     if (!e.vis) continue;
     poseEnemy(e);
-    tripDraw(e, tk);
+    if (e.hidden && tk > 0) {
+      R.trip(tk, th, 0);
+      tripDraw(e, 0);
+      R.trip(tk, th, 0.45 * tk);
+    } else tripDraw(e, tk);
   }
   tripGhostsStep(tk);
   drawTripGhosts(tk, th);
@@ -1295,7 +1301,7 @@ function render() {
       R.sprite(q[0], q[1], q[2], 0.11 * sc, ey[0], ey[1], ey[2], 1.2 * pu * (1 + tk));
     }
     if (e.state === "wind") {
-      const k = sat(e.t / e.atk.wind),
+      const k = sat(e.t / (e.atk.wind * stageTempo(e))),
         q = f.weapon
           ? R.nodePos(f.weapon)
           : f.sac

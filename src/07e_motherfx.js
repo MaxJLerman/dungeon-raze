@@ -31,7 +31,7 @@ function drawMotherFx() {
 function drawLaneTell(e) {
   if (!e.ln) return;
   const a = e.atk,
-    k = sat(e.t / (a.wind * e.def.stageTm[e.phase - 1])),
+    k = sat(e.t / (a.wind * stageTempo(e))),
     L = e.def.light,
     m = MOSS_COL,
     c = MOTHER_DIRT,
@@ -172,7 +172,7 @@ function drawSwallowRoot(e) {
   if (!e.sw) return;
   const a = e.atk,
     p = G.player,
-    tm = e.def.stageTm[e.phase - 1];
+    tm = stageTempo(e);
   let to = e.sw,
     k = 1,
     fade = 1;
@@ -239,7 +239,7 @@ function drawBurst(e) {
     c = MOTHER_SPORE,
     v = R.nodePos(e.fig.weapon);
   if (e.state === "wind") {
-    const k = sat(e.t / (a.wind * e.def.stageTm[e.phase - 1]));
+    const k = sat(e.t / (a.wind * stageTempo(e)));
     for (let i = 0; i < 8; i++) {
       const ph = (G.t * (1.2 + k * 1.6) + i * 0.13) % 1,
         an = i * 2.4;
@@ -274,7 +274,7 @@ function drawSweep(e) {
     L = e.def.light,
     N = 12;
   if (e.state === "wind") {
-    const k = sat(e.t / (a.wind * e.def.stageTm[e.phase - 1])),
+    const k = sat(e.t / (a.wind * stageTempo(e))),
       out = e.r * 0.8 + (a.reach - e.r * 0.8) * smooth(k);
     for (let i = 0; i < N; i++) {
       const an = (i / N) * TAU + e.ph,

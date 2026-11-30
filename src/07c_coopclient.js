@@ -827,7 +827,7 @@ function coopPuppet(e, dt, rt, drt) {
   // The host's state carried on from the snapshot to the drawn time: a
   // wind-up becomes its swing and a swing its recovery on the table's times.
   const keys = Object.keys(d.atks || {}),
-    tm = e.phase >= 2 ? 0.85 : 1;
+    tm = stageTempo(e);
   let s = A.state,
     t = A.tt + (rt - A.t),
     a = A.atk >= 0 ? d.atks[keys[A.atk]] || null : null;

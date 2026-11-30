@@ -26,7 +26,9 @@
 // of one swallow to the next she may choose (s): 12 in stage 3 and none in
 // stage 4, so it comes more often there.
 // Her root lanes: laneOut how far out from the player's spot they start,
-// laneW how wide each is (m); laneSpeed how fast they race in (m/s), plus
+// laneMin the nearest a lane may start (one pulled in nearer by a wall is
+// not laid: at laneSpeed that is 0.3 s of travel seen), laneW how wide each
+// is (m); laneSpeed how fast they race in (m/s), plus
 // laneGain a second she has been in stage 4, up to laneMax more; lanePad how
 // far past a lane's half width its head reaches the player (m); from lane2At
 // s into stage 4 a second wave follows each, lane2Gap s later.
@@ -53,6 +55,7 @@ const MOTHER = {
   heal: 0.03,
   swallowGap: [0, 0, 0, 12, 0],
   laneOut: 12,
+  laneMin: 3,
   laneW: 1.0,
   laneSpeed: 10,
   laneGain: 0.2,
@@ -99,8 +102,10 @@ EDEF.mother = {
     grow: { kind: "grow", from: 2, wind: 1.2, rec: 1.0, trig: 40 },
     // from stage 3: a root creeps from her to where the player stood as the
     // wind-up began (e.sw); a player near its line as it arrives is seized
-    // and dragged into her; her act hook ends the act at once
-    swallow: { kind: "swallow", from: 3, wind: 1.5, rec: 1.2, reach: 12, trig: 12 },
+    // and dragged into her; her act hook ends the act at once. Its wind-up
+    // is long (about 1.5 s in stage 3 in D, after the rank's and the
+    // stage's timing), so the root is plainly seen coming
+    swallow: { kind: "swallow", from: 3, wind: 2.3, rec: 1.2, reach: 12, trig: 12 },
     // from stage 4: four roots race in over the floor toward where the player
     // stood as the wind-up began (e.ln), from ahead, behind and each side as
     // the camera saw them then (laneWave); her act hook ends the act at once
@@ -170,8 +175,11 @@ function motherWither(e) {
 // right and left, each { x0, z0, dx, dz, len }. Each starts laneOut out
 // from P, or nearer where that is not open floor (a lane starts at the
 // chamber's wall), and runs toward P (dx, dz) for len: as far as P, cut
-// short where w.los from its start fails, so a stalk between stops it.
-// laneWave lays them; the tell draws them (07e_motherfx.js).
+// short where w.los from its start fails, so a stalk between stops it. One
+// whose start comes nearer P than laneMin is left out, so a wall at the
+// player's back never lays a lane that strikes before it is seen: there
+// may be fewer than four. laneWave lays them; the tell draws them
+// (07e_motherfx.js).
 function laneLines(P, yaw, w) {
   const s = Math.sin(yaw),
     c = Math.cos(yaw),
@@ -179,6 +187,7 @@ function laneLines(P, yaw, w) {
   for (const [ux, uz] of [[s, c], [-s, -c], [-c, s], [c, -s]]) {
     let k = MOTHER.laneOut;
     while (k > 0.25 && w.fieldAt(P.x + ux * k, P.z + uz * k) < MOTHER.laneW / 2) k -= 0.25;
+    if (k < MOTHER.laneMin) continue;
     const x0 = P.x + ux * k,
       z0 = P.z + uz * k;
     let len = k;
@@ -187,8 +196,8 @@ function laneLines(P, yaw, w) {
   }
   return out;
 }
-// One wave of her root lanes: four, aimed at P with the camera's yaw, onto
-// G.lanes, faster the longer she has been in stage 4 (e.t4).
+// One wave of her root lanes: up to four (laneLines), aimed at P with the
+// camera's yaw, onto G.lanes, faster the longer she has been in stage 4 (e.t4).
 function lanePush(e, P, yaw) {
   const M = MOTHER,
     s = M.laneSpeed + Math.min(M.laneMax, (e.t4 || 0) * M.laneGain);
@@ -259,7 +268,7 @@ function motherReset(e) {
   G.bossSeen = false;
 }
 // For tests and the dev menu: the living Pale Mother put at the start of
-// stage n (1 to 4). For 2 to 4 her health goes to just under that stage's
+// stage n (1 to 4; any other n is taken to the nearer of them). For 2 to 4 her health goes to just under that stage's
 // mark and the phase change runs as a hit's would (bossRise: the roar, her
 // line, the stage's attacks); 1 is full health in stage 1. She is woken if
 // she was not. Her phase after, or 0 with no living mother.
@@ -267,6 +276,7 @@ function motherStage(n) {
   const e = motherOf();
   if (!e) return 0;
   const d = e.def;
+  n = Math.max(1, Math.min(4, Math.round(n) || 1));
   alertE(e, true);
   if (n > 1) {
     e.phase = n - 1;

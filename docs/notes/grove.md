@@ -312,7 +312,8 @@ it. What can be hit and what hits stays true. The drawing is in
   up to 1.4 times larger, pulsing, with brighter eyes, on screen only; false
   shapes of the Grove's types flicker at the sides of the view, never in its
   middle third. The player, a mate, the HUD and the touch controls are drawn
-  true. Under reduced motion the hue holds still, figures are larger without
+  true. A lurkcap still hidden among its caps is drawn as the caps are (its
+  hue turned, never darker or larger), so the trip does not give it away. Under reduced motion the hue holds still, figures are larger without
   pulsing and there are no false shapes.
 - **Tests** (`tests/t42.mjs`, smoke and `DEVICE=iphone-se`): the base by
   stage (0 out of her chamber), a burst's spike of 0.4 gone after 4 s, two
@@ -321,7 +322,9 @@ it. What can be hit and what hits stays true. The drawing is in
   to 1.4 times `o.sc` at `k` 1 with `o.sc` and its root's `s` unchanged
   after, the Fighter's swing reaching it at its true radius and not at 1.3
   times it, its name tag where it was; the player drawn with `uTrip` 0
-  while the world and the puffer are not; 10 s of real frames at `k` 1 with
+  while the world and the puffer are not; a hidden lurkcap drawn at the
+  world's hue with no dark and at `o.sc`, and once shown darker and larger
+  as the puffer; 10 s of real frames at `k` 1 with
   every false shape out of the middle third, none in `G.enemies`, the lock
   never on one and the minimap's pixels the same with and without them;
   reduced motion (none, a still hue, no pulse); and, with `k` 1 and the

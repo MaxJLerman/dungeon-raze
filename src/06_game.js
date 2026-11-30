@@ -5403,6 +5403,15 @@ function shoot(e, a, dmg, spd) {
   });
   if (NET) NET.onShoot(G.projs[G.projs.length - 1]);
 }
+// The tempo of an enemy's attacks in its phase, by which its wind-ups,
+// recoveries and gaps are multiplied: its table's stageTm for the phase if it
+// has one (the Pale Mother), else 0.85 from phase 2 (the Warden) and 1. Here
+// in 06 so the host copy has it; the drawing reads it too (07_render.js,
+// 07e_motherfx.js), so a wind-up's glow keeps time with the wind-up.
+function stageTempo(e) {
+  const d = e.def;
+  return d.stageTm ? d.stageTm[e.phase - 1] : e.phase >= 2 ? 0.85 : 1;
+}
 function enemyUpdate(e, dt) {
   const p = G.player,
     w = G.world,
@@ -5493,7 +5502,7 @@ function enemyUpdate(e, dt) {
   e.x += e.kx * dt;
   e.z += e.kz * dt;
   const spdMul = e.phase >= 2 ? 1.2 : 1,
-    tm = d.stageTm ? d.stageTm[e.phase - 1] : e.phase >= 2 ? 0.85 : 1;
+    tm = stageTempo(e);
   if (e.alertIn > 0) {
     e.alertIn -= dt;
     if (e.alertIn <= 0 && alive) {

@@ -287,10 +287,11 @@ types (`grove.md`, **Spawns**).
 
 Glowcap Grove's boss, rooted in the middle of the heart glade, which is her
 chamber (`world.boss`, `grove.md`). The design is
-`docs/superpowers/specs/2026-11-30-pale-mother-design.md`. This is stage 1
-of her build: her body, place, stages, spore burst and root sweep, her
-death and the exit, then her growths, the swallow and the root lanes, then
-the bad trip (`grove.md`, "The bad trip").
+`docs/superpowers/specs/2026-11-30-pale-mother-design.md`. She is built
+whole: her body, place, stages, spore burst and root sweep, her death and
+the exit, her growths, the swallow, the root lanes and the bad trip
+(`grove.md`, "The bad trip"), with a stage control in the dev menu
+(`dev-menu.md`). Nobody has fought her by hand.
 
 - **Numbers.** `MOTHER` holds every number of hers, all first guesses:
   `r` 2.2, `top` 4.2, `turn` 0.6 rad/s, `marks` `[0.75, 0.5, 0.25]`,
@@ -303,7 +304,7 @@ the bad trip (`grove.md`, "The bad trip").
   swallow: `swallowW` 1.0 m, `heal` 0.03 (a share of her health a
   second) and `swallowGap` `[0, 0, 0, 12, 0]` (by phase, the least time
   from one swallow's start to the next she may choose). Her root lanes:
-  `laneOut` 12 m, `laneW` 1.0 m, `laneSpeed` 10 m/s plus `laneGain` 0.2 a
+  `laneOut` 12 m, `laneMin` 3 m (the nearest a lane may start), `laneW` 1.0 m, `laneSpeed` 10 m/s plus `laneGain` 0.2 a
   second in stage 4 up to `laneMax` 4 more, `lanePad` 0.4 m, and from
   `lane2At` 15 s into stage 4 a second wave `lane2Gap` 0.8 s after each.
   Her bad trip: `tripBase` `[0, 0.15, 0.35, 0.55, 0.75]` (by phase),
@@ -335,8 +336,12 @@ the bad trip (`grove.md`, "The bad trip").
     `atkOk` picks it only while she has fewer living growths than
     `growCap[phase]`. Its act (on the act's first step, which ends the act:
     neither it nor the swallow has an `act` length) is `motherGrow`.
-  - `swallow` `{ kind: "swallow", from: 3, wind: 1.5, rec: 1.2, reach: 12,
-    trig: 12 }`: her `step` stores the player's spot in `e.sw` on the
+  - `swallow` `{ kind: "swallow", from: 3, wind: 2.3, rec: 1.2, reach: 12,
+    trig: 12 }`: **its wind-up is the design's "about 1.5 s"** after D's
+    0.9 and her stage's tempo: 2.3 × 0.9 × 0.72 = 1.49 s in stage 3 and
+    × 0.61 = 1.26 s in stage 4 (it was 1.5, which gave 0.97 and 0.82 s:
+    too short to read the root coming). The stage tempo stays, so the fight
+    still speeds up; her `step` stores the player's spot in `e.sw` on the
     wind-up's first step (`e.t === 0`, so a test that starts the wind-up
     by hand gets it too). Its act, on the act's first step: a living
     player within `swallowW` of the segment from her middle to `e.sw`
@@ -368,8 +373,14 @@ the bad trip (`grove.md`, "The bad trip").
       distance to P, cut back by 0.25 m steps until `w.los` from its start
       holds, so a stalk between stops it short (its head ends at most
       0.8 m into the stalk, `los`'s step). A start pulled in shortens the
-      lane but never stops it.
-    - **`lanePush(e, P, yaw)`** pushes one wave of four onto `G.lanes`,
+      lane, and **one pulled in nearer P than `laneMin` (3 m) is left out**:
+      with the player's back to a wall a start could otherwise land 0.25 to
+      0.9 m from them, inside the hit, and strike on its first step with no
+      warning (the second wave has no wind-up, and its only warning is the
+      travel). At 10 m/s 3 m is at least 0.3 s of travel seen. So a wave
+      may have fewer than four, and the tell, drawn from `laneLines`, shows
+      the same ones.
+    - **`lanePush(e, P, yaw)`** pushes one wave of up to four (`laneLines`) onto `G.lanes`,
       each `{ x0, z0, dx, dz, s, len, w, t: 0, hit: false, by: e }`, at `s
       = laneSpeed + min(laneMax, e.t4 × laneGain)`. `e.t4` is the seconds
       since she entered stage 4 (her `step` counts it; 0 below stage 4).
@@ -461,8 +472,9 @@ the bad trip (`grove.md`, "The bad trip").
   clears her attack, plan, posture, knock and flash, withers her growths
   and sets `G.bossSeen = false`. Leaving the chamber mid-fight resets her so.
 - **`motherOf()`**: the living mother in `G.enemies`, or `null`.
-- **`motherStage(n)`** (core; tests, and the dev menu later): the living
-  mother put at the start of stage n, 1 to 4. For 2 to 4 her health goes to
+- **`motherStage(n)`** (core; tests and the dev menu's stage control): the
+  living mother put at the start of stage n, 1 to 4 (any other n is rounded
+  and clamped to them). For 2 to 4 her health goes to
   just under that stage's mark and `bossRise(e)` (`06_game.js`, the phase
   change `hitEnemy` runs, factored out) roars her into it with her line; 1
   is full health in stage 1. It wakes her (`alertE`, quiet) and returns her
@@ -695,9 +707,9 @@ D type plays online yet (D is sealed in co-op).
   then fighting where it stands, drawn while hidden); the overgrown husk
   (1 health once, a cloud finishing it, the dummy never clinging, D's
   health); and the nine shots above: look at them. Its arena takes the
-  Grove's heart away (`w.heart = null`), so the empty glade does not open
-  the exit over the shots, and its later shots move the player and the
-  enemies into a glade with nothing tall in the camera's way.
+  heart and her chamber away (`w.heart = null`, `w.boss = null`), so
+  `G.inBoss` stays false in it, and its later shots move the player and
+  the enemies into a glade with nothing tall in the camera's way.
 - Run `tests/t41.mjs` after any change to the Pale Mother or the shared
   boss marks: `SCRIPT=$PWD/tests/t41.mjs node test.mjs smoke`. Beside the
   shared pieces (a boss's own line, stage timing, a hold's press and limit)
@@ -707,6 +719,9 @@ D type plays online yet (D is sealed in co-op).
   the marks (four hits of 5000, plain and as an execution, each waiting out
   the roar: phases 2, 3 and 4 just under each mark, then dead), no damage
   in her roar, her burst's wind-up in each stage (0.9 × `stageTm`), the
+  shared "lands now" flash over her vent read back from a drawn frame on
+  the wind-up's last step and at its very end in each stage (its `k` the
+  wind-up's progress, 1 at the end: `stageTempo`), the
   burst (a hit hurts, blots and spikes the trip; a guard, a dodge in the act
   and a stalk in the way do none of it), the sweep (a hurt at 3 m, none at
   6 m, none through a dodge), her reset on leaving (from stage 3 through
@@ -732,7 +747,9 @@ D type plays online yet (D is sealed in co-op).
   times the swallows a minute in stage 4, and lanes at least half the
   swallow's rate. The root lanes: none in 30 s of each of stages 1 to 3,
   some in 4; four from ahead, behind, right and left of a camera yaw of
-  0.7, each starting 12 m out or nearer and moving toward the spot;
+  0.7, each starting 12 m out or nearer and moving toward the spot; with a
+  wall 0.75 m ahead of the player (Grove 5), that lane neither laid nor in
+  the tell and the other three all starting 3 m or more out;
   standing still hurt once by each lane that reaches the spot (their
   damage exactly), 2 m diagonally off it in the wind-up never hurt; a dodge
   as they arrive hurt by none (a perfect dodge counted); 10 m/s at `t4` 0,
@@ -791,7 +808,7 @@ D type plays online yet (D is sealed in co-op).
   looks the same as one with one.
 - The Pale Mother's growths and swallow are untested by hand. Every number
   (`growCap`, the type weights, the 1 s rise, the 5 to 10 m ring, the
-  swallow's 1.5 s wind-up, 1 m line, 4 a second, 0.175 s a press, 5 s
+  swallow's 2.3 s wind-up (1.49 s in stage 3 in D), 1 m line, 4 a second, 0.175 s a press, 5 s
   limit and 3% a second heal) is a first guess. The root is drawn straight at the player
   from behind them, so with the camera behind the player their own figure
   hides much of it; its teal vein and pale tip show either side. The

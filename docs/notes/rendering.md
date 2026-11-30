@@ -276,14 +276,21 @@
   0.9 under `G.rm`; 0 with no trip):
   - the world: `R.trip(k, hue, 0)`;
   - the player and a mate: `R.trip(0, 0, 0)`, drawn true;
-  - the enemies: `R.trip(k, hue, 0.45 k)`, each through `tripDraw(e, k)`,
+  - the enemies: `R.trip(k, hue, 0.45 k)`, each through `tripDraw(e, k)`
+    (but a hidden one drawn in disguise, the lurkcap among its caps, at
+    `R.trip(k, hue, 0)` through `tripDraw(e, 0)`: as the world's caps, its
+    hue turned, never darker or larger, so the trip does not give it away;
+    shown, it is drawn as the rest),
     which sets its root's `s` to `tripScale(e, k) × o.sc` (`1 + 0.4 k (0.85
     + 0.15 sin(3 t + e.ph))`, `1 + 0.4 k` under `G.rm`) around
     `R.drawNode` and puts the old `s` back. **`o.sc` is never written** (it
     is read by hits, blocks, steps and shots), so a figure drawn up to 1.4
     times larger is hit and hits at its true size, and name tags and bars
     (`def.top`) stay where they were. `R.nodePos` follows the larger figure
-    for that frame, so its eyes, wind-up glow and core sit on it;
+    for that frame, so its eyes, wind-up glow and core sit on it. The
+    wind-up glow's `k` is `e.t / (a.wind × stageTempo(e))` (`enemies.md`,
+    **Boss flags**), so its "lands now" flash (from `k` 0.8) peaks as the
+    wind-up ends in every stage;
   - the false shapes (`drawTripGhosts`) after the enemies, at
     `R.trip(k, hue, 1)`;
   - every other `drawNode` (mines, rifts, rubble): `R.trip(k, hue, 0)`.
