@@ -289,8 +289,8 @@ Glowcap Grove's boss, rooted in the middle of the heart glade, which is her
 chamber (`world.boss`, `grove.md`). The design is
 `docs/superpowers/specs/2026-11-30-pale-mother-design.md`. This is stage 1
 of her build: her body, place, stages, spore burst and root sweep, her
-death and the exit, then her growths and the swallow. The root lanes and
-the bad trip come after.
+death and the exit, then her growths, the swallow and the root lanes. The
+bad trip comes after.
 
 - **Numbers.** `MOTHER` holds every number of hers, all first guesses:
   `r` 2.2, `top` 4.2, `turn` 0.6 rad/s, `marks` `[0.75, 0.5, 0.25]`,
@@ -300,8 +300,12 @@ the bad trip come after.
   weights of their types: puffer 0.45, crawler 0.4, wailcap 0.15), `rise`
   1.0 s, `growNear` 5 and `growFar` 10 m from her, `growClear` 2.5 m from
   the player at least, `growFloor` 1.2 (the `w.fieldAt` a spot needs). Her
-  swallow: `swallowW` 1.0 m and `heal` 0.03 (a share of her health a
-  second).
+  swallow: `swallowW` 1.0 m, `heal` 0.03 (a share of her health a
+  second) and `swallowGap` `[0, 0, 0, 12, 0]` (by phase, the least time
+  from one swallow's start to the next she may choose). Her root lanes:
+  `laneOut` 12 m, `laneW` 1.0 m, `laneSpeed` 10 m/s plus `laneGain` 0.2 a
+  second in stage 4 up to `laneMax` 4 more, `lanePad` 0.4 m, and from
+  `lane2At` 15 s into stage 4 a second wave `lane2Gap` 0.8 s after each.
 - **Her table.** `EDEF.mother` is added at load time as the Grove's types
   are, so `rankDefs` scales it: "The Pale Mother", 900 health (1125 in D),
   posture 160, poise 2, threat 2, `boss` and `arena`, `fell` "THE PALE
@@ -340,6 +344,52 @@ the bad trip come after.
     seized, her state is `"hold"`, else `rec`. Stepping 2 m off the line in
     the wind-up, or a dodge as it arrives, escapes. It deals no hit of its
     own: the hold's `dps` hurts (4 a second, as `dot`).
+    **More often in stage 4.** `atkOk` refuses it within
+    `swallowGap[phase]` s of the last swallow's start (`e.swAt`, set with
+    `e.sw`): 12 s in stage 3, none in stage 4, where it takes an equal
+    share with the burst and the lanes. Over three minutes 7 m from her
+    (t41) that is about 3.7 swallows a minute in stage 3 and 8.3 in stage
+    4, with 9.3 lane waves a minute: more swallows, and the lanes not
+    crowded out. `motherReset` clears `e.swAt`.
+  - `lanes` `{ kind: "lanes", from: 4, wind: 1.0, rec: 1.0, trig: 40, dmg:
+    10 }` (12 in D): her `step` stores, on the wind-up's first step, the
+    player's spot and the camera's yaw (`e.ln = { x, z, yaw }`, `cam.yaw`:
+    as the player sees it, so a lock that turns the camera turns the
+    cross). Its act, on the act's first step, which ends the act, is
+    `laneWave(e, e.ln, e.ln.yaw)`, and plays `SFX.thud(true)`.
+    - **`laneLines(P, yaw, w)`**: the four lines round P, ahead `(sin yaw,
+      cos yaw)`, behind, right `(-cos yaw, sin yaw)` and left, each `{ x0,
+      z0, dx, dz, len }`. Each starts `laneOut` out along its direction,
+      pulled in by 0.25 m steps while `w.fieldAt` there is under half its
+      width (so one whose 12 m lies in rock starts at the chamber's wall),
+      and runs toward P (`dx`, `dz` = minus the direction) for `len`: the
+      distance to P, cut back by 0.25 m steps until `w.los` from its start
+      holds, so a stalk between stops it short (its head ends at most
+      0.8 m into the stalk, `los`'s step). A start pulled in shortens the
+      lane but never stops it.
+    - **`lanePush(e, P, yaw)`** pushes one wave of four onto `G.lanes`,
+      each `{ x0, z0, dx, dz, s, len, w, t: 0, hit: false, by: e }`, at `s
+      = laneSpeed + min(laneMax, e.t4 × laneGain)`. `e.t4` is the seconds
+      since she entered stage 4 (her `step` counts it; 0 below stage 4).
+    - **`laneWave(e, P, yaw)`** is a `lanePush`, and once `e.t4 > lane2At`
+      also arms a second wave (`e.lane2` = `lane2Gap`). Her `step` counts it
+      down and lays it with `lanePush` at the player's spot then, as the
+      camera sees it then. The second never arms a third.
+    - **`lanesUpdate(dt)`** (06h, called in `update` beside
+      `cloudsUpdate`): each lane's head is `s × t` along it, at most `len`.
+      A player within `w / 2 + lanePad` (0.9 m) of a head is hurt once per
+      lane through `hurtPlayer(dmg, null, { dmg, px, pz })` from the head
+      (`hit` is set whatever it returns, so a dodge's invulnerability
+      spends the lane: a dodge as it arrives carries through, and a guard
+      facing it blocks). No snare. A lane goes once its head is past `len`,
+      and every lane whose `by` is dead. Four that reach the player at once
+      hurt four times.
+    - **Stepping out.** The lanes are 1 m wide and the hit 0.9 m from the
+      line's middle, so 2 m diagonally off the spot (1.4 m from each line)
+      in the wind-up escapes all four.
+    - `G.lanes` is declared in `G` and cleared in `resetRun` and `respawn`;
+      `motherLanesClear(e)` (her lanes and an armed second wave) runs in
+      `motherReset` and her `death` hook, beside `motherWither`.
   Later attacks of hers add `from` (their first stage).
 - **Hooks (`EBEH.mother`).**
   - `step`: pins her to her post (`hx`, `hz`) and clears any knock, so
@@ -373,7 +423,8 @@ the bad trip come after.
     it, in the next stage: no hit, however big (an execution's 120, a
     Berserk or backstab multiplier, 5000 in the tests), passes two marks or
     skips a stage. Past the last mark nothing holds, and 0 kills.
-  - `death`: `motherWither(e)`.
+  - `death`: `motherWither(e)` and `motherLanesClear(e)`. A hold of hers
+    ends on the next step (`heldUpdate` lets go when the holder is dead).
 - **Her growths** (`motherGrow(e, c)`, her grow act). Up to
   `growCap[phase]` living growths (`motherGrowths(e)`), the missing ones
   all raised at once. Each type is drawn by `MOTHER.grow`'s weights, each
@@ -445,7 +496,10 @@ the bad trip come after.
   running out over the floor to its reach (dark blobs with her glow in a
   thin ribbon along each) and a ring at the reach; in the act a ring of
   roots breaking up and a pale wave running out to it; a fading ring after.
-- **Her shots** (`tests/t41.mjs`): `t41-mother` (her awake in the heart, the
+- **Her shots** (`tests/t41.mjs`): `t41-lanes-tell` (from above and
+  behind the player: the four teal lines crossing at them) and
+  `t41-lanes-run` (the heads two thirds of the way in, the torn trails behind and the
+  lines ahead); and `t41-mother` (her awake in the heart, the
   boss bar with its three notches), `t41-burst` (the cloud and its ring
   round the player, blots on the screen) and `t41-sweep` (the cracks and
   the ring at its reach). Her veins, core and light are teal.
@@ -457,9 +511,20 @@ the bad trip come after.
   over them, a teal vein along it with a pulse running out, swaying
   slowly, and pale sprites at its tip. It grows with the wind-up, has
   arrived in the act, reaches to the player while she holds them and fades
-  over 0.6 s of the recovery. Her pose shudders her as she raises growths,
-  leans her toward the player in the swallow's wind-up and swells her
-  slowly while she holds them (`poseMother`).
+  over 0.6 s of the recovery. Her pose shudders her as she raises growths
+  or winds up her lanes, leans her toward the player in the swallow's
+  wind-up and swells her slowly while she holds them (`poseMother`).
+- **Her root lanes, drawn.** In the lanes' wind-up (`drawLaneTell`, from
+  `laneLines` at `e.ln` each frame, as `laneWave` will lay them): at each
+  lane's start a furrow of dark blobs grows in toward the player, a moss
+  `R.ribbon` over it and pale clods heaving up, and a thin line of her teal
+  runs the whole lane in to the player's spot with a pulse along it, so
+  the four read as a cross with the player at its heart. Each lane in
+  flight (`drawLane`): its head is the crawler's ripple scaled up (a dark
+  heave, moss lit over it, rings running back, clods thrown up); behind it
+  the floor torn open to its start (dark blobs, a dirt ribbon) with a
+  jagged row of pale root spikes fading back; ahead of it the teal line
+  still runs on to its end.
 - **The swallow's ring** (`#swallow`, `08h_swallow.js`). A full-screen
   `.vig` div between `#blots` and `#hud`, so the HUD and the touch controls
   draw over it. Its CSS draws it all: a radial gradient (`ellipse
@@ -657,9 +722,25 @@ D type plays online yet (D is sealed in co-op).
   after, never healed past `0.5 × def.hp - 0.01` in stage 3; a press every
   0.25 s frees in 2.2 to 3.2 s; never in god mode; and a death while
   swallowed (Review Focus 1: after `respawn` no hold, no growths, her at
-  full health in stage 1, the ring hidden, `G.trip.k` 0). Six shots
-  (above, and `t41-growths`, `t41-swallow-tell` and `t41-swallow-inside`,
-  the last also with `DEVICE=iphone-se`): look at them.
+  full health in stage 1, the ring hidden, `G.trip.k` 0). The swallow by
+  stage: three minutes in each of stages 3 and 4 (god mode, a seeded
+  `Math.random`, so the counts are the same each run) give at least 1.5
+  times the swallows a minute in stage 4, and lanes at least half the
+  swallow's rate. The root lanes: none in 30 s of each of stages 1 to 3,
+  some in 4; four from ahead, behind, right and left of a camera yaw of
+  0.7, each starting 12 m out or nearer and moving toward the spot;
+  standing still hurt once by each lane that reaches the spot (their
+  damage exactly), 2 m diagonally off it in the wind-up never hurt; a dodge
+  as they arrive hurt by none (a perfect dodge counted); 10 m/s at `t4` 0,
+  14 at 20 and a second wave of four 48 steps (0.8 s) on, aimed at where
+  the player went with the camera's yaw then; a stalk between the spot
+  and a 12 m start on open floor stops that lane short of the stalk's
+  near face; her death mid-attack (Review Focus 3: a lane in flight, the
+  player held, a growth rising: no lanes, no hold, no growths, the exit
+  open); and under a lock (Review Focus 4) the lanes follow the turned
+  camera and meet at the player. Eight shots (above, and `t41-growths`,
+  `t41-swallow-tell` and `t41-swallow-inside`, the last also with
+  `DEVICE=iphone-se`): look at them.
 - Run `tests/t24.mjs` after any change to the shared rules for bound types,
   hidden or safe enemies, the held state, or the bloater, eel, siren and
   drain grabber, and after any change to where they are placed:
@@ -707,10 +788,16 @@ D type plays online yet (D is sealed in co-op).
 - The Pale Mother's growths and swallow are untested by hand. Every number
   (`growCap`, the type weights, the 1 s rise, the 5 to 10 m ring, the
   swallow's 1.5 s wind-up, 1 m line, 4 a second, 0.175 s a press, 5 s
-  limit and 3% a second heal) is a first guess. The spec's "the swallow
-  comes more often in stage 4 than in stage 3" is not built: every attack
-  she may use is equally likely. The root is drawn straight at the player
+  limit and 3% a second heal) is a first guess. The root is drawn straight at the player
   from behind them, so with the camera behind the player their own figure
   hides much of it; its teal vein and pale tip show either side. The
   ring's veins are straight rays from the middle (a conic gradient), not
   branching veins.
+- The Pale Mother's root lanes are untested by hand. Every number
+  (`swallowGap`, the lanes' 12 m, 1 m width, 0.4 m pad, 10 to 14 m/s,
+  0.2 m/s a second, the second wave from 15 s and 0.8 s on, their 12
+  damage in D) is a first guess. Lanes that reach the player at once hurt
+  once each, so four together take 48 in D. A lane whose start lies inside
+  a stalk is pulled in past it and runs from the stalk's foot, as from a
+  wall. With the camera behind the player the lane from behind comes from
+  off screen; its line shows under the player.

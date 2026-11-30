@@ -1156,6 +1156,8 @@ window.DF = {
   motherReset,
   motherStage,
   motherWither,
+  laneWave,
+  lanesUpdate,
   tripSpike,
   crocMouthPlan,
   crocChunkSpot,

@@ -77,6 +77,9 @@ const G = {
   // the Pale Mother's bad trip (06h_mother.js): a base by her stage, a spike
   // her spore burst adds, and their sum k, 0 to 1
   trip: { base: 0, spike: 0, k: 0 },
+  // the Pale Mother's root lanes racing in over the floor (laneWave, 06h_mother.js),
+  // { x0, z0, dx, dz, s, len, w, t, hit, by }
+  lanes: [],
   // this run's score and combo (runFresh, 06a_score.js), the run before
   // it, { score, best, mate } when it scored, and the count of the
   // player's attacks, which keys a combo hit
@@ -2407,6 +2410,7 @@ function resetRun() {
   G.blots = [];
   G.shocks = [];
   G.waves = [];
+  G.lanes = [];
   G.chunks = [];
   G.seal = null;
   G.dark = { v: 0, to: 0 };
@@ -2665,6 +2669,7 @@ function respawn() {
   G.blots = [];
   G.shocks = [];
   G.waves = [];
+  G.lanes = [];
   G.chunks = [];
   G.trip = { base: 0, spike: 0, k: 0 };
   // the Warden for two's seal outlives a death: its rock goes back in, and
@@ -6807,6 +6812,7 @@ function update(dt) {
   riftsUpdate(dt);
   holesUpdate(dt);
   cloudsUpdate(dt);
+  lanesUpdate(dt);
   blotsUpdate(dt);
   shocksUpdate(dt);
   wavesUpdate(dt);

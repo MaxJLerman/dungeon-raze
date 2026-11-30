@@ -4,8 +4,9 @@
 // arc to where it lands, a ring warning there, and a cloud of them when it
 // lands) and her root sweep (the floor cracking round her out to its reach,
 // then roots breaking up through it). Effects only (R.sprite, R.ring,
-// R.ribbon, R.blob), as 07d_grovefx.js. Also her swallow's root, and the
-// floor breaking round each growth of hers as it rises.
+// R.ribbon, R.blob), as 07d_grovefx.js. Also her swallow's root, the
+// floor breaking round each growth of hers as it rises, and her root lanes:
+// their tell and the lanes racing in.
 // Her spores, a pale teal near her light's colour.
 const MOTHER_SPORE = [0.55, 0.9, 0.78];
 // Turned earth thrown up round a rising growth; the swallow root's pale tip.
@@ -18,6 +19,131 @@ function drawMotherFx() {
     if (e.atk.kind === "burst") drawBurst(e);
     else if (e.atk.kind === "sweep") drawSweep(e);
     else if (e.atk.kind === "swallow") drawSwallowRoot(e);
+    else if (e.atk.kind === "lanes" && e.state === "wind") drawLaneTell(e);
+  }
+  for (const l of G.lanes) drawLane(l);
+}
+// The lanes' tell, through her wind-up: at each lane's start (laneLines, as
+// laneWave will lay them) a furrow bulges up out of the floor, a dark swell
+// with moss heaving over it and clods pricking up, growing toward the player;
+// a thin line of her glow runs the whole lane in to the player's spot, a
+// pulse running along it, so the four read as a cross with them at its heart.
+function drawLaneTell(e) {
+  if (!e.ln) return;
+  const a = e.atk,
+    k = sat(e.t / (a.wind * e.def.stageTm[e.phase - 1])),
+    L = e.def.light,
+    m = MOSS_COL,
+    c = MOTHER_DIRT,
+    hw = MOTHER.laneW / 2;
+  for (const l of laneLines(e.ln, e.ln.yaw, G.world)) {
+    if (l.len <= 0.05) continue;
+    const yaw = Math.atan2(l.dx, l.dz),
+      // the point d along the lane, side's edge of it at half width h
+      at = (d, side, h) => {
+        const o = side === undefined ? 0 : (side ? 1 : -1) * h;
+        return [l.x0 + l.dx * d - l.dz * o, 0.05, l.z0 + l.dz * d + l.dx * o];
+      },
+      fur = Math.min(l.len, 1.5 + 2.5 * k);
+    // the furrow at the start
+    for (let i = 0; i <= 5; i++) {
+      const d = (i / 5) * fur,
+        q = at(d);
+      R.blob(q[0], q[2], hw * (1.1 - 0.4 * (i / 5)) * (0.6 + 0.4 * k), 0.75 * k, yaw, 1.4);
+    }
+    R.ribbon(8, (t, side) => at(t * fur, side, hw * 0.8), m[0], m[1], m[2], (t) => (0.25 + 0.35 * k) * (1 - 0.6 * t));
+    for (let i = 0; i < 8; i++) {
+      const d = ((i + 0.5) / 8) * fur,
+        o = (i % 2 ? 1 : -1) * hw * 0.55,
+        hh = 0.06 + 0.16 * k * (0.5 + 0.5 * Math.sin(G.t * 9 + i * 2.3)),
+        q = at(d);
+      R.sprite(q[0] - l.dz * o, hh, q[2] + l.dx * o, 0.08 + 0.06 * k, c[0] + 0.2, c[1] + 0.2, c[2] + 0.15, 0.7 * k);
+    }
+    // the line in to the player's spot
+    const pulse = (G.t * 1.6) % 1;
+    R.ribbon(16, (t, side) => at(t * l.len, side, 0.06), L[0], L[1], L[2], (t) => k * (0.3 + 0.6 * Math.max(0, 1 - Math.abs(t - pulse) * 6)));
+  }
+}
+// A lane racing in: its head a swell in the floor, the crawler's ripple
+// scaled up (a dark heave, moss lit over it, rings running back off it and
+// clods thrown up), and behind it the floor broken open to where it began,
+// with pale roots breaking the surface along it, fading back. Ahead of it
+// the tell's line of her glow still runs on to the lane's end.
+function drawLane(l) {
+  const d = Math.min(l.s * l.t, l.len),
+    hx = l.x0 + l.dx * d,
+    hz = l.z0 + l.dz * d,
+    yaw = Math.atan2(l.dx, l.dz),
+    m = MOSS_COL,
+    c = MOTHER_DIRT,
+    tip = MOTHER_TIP,
+    hw = l.w / 2,
+    y = 0.04;
+  if (d > 0.05) {
+    const n = Math.max(1, Math.ceil(d / 0.5));
+    for (let i = 0; i <= n; i++) {
+      const u = i / n,
+        x = l.x0 + l.dx * d * u,
+        z = l.z0 + l.dz * d * u;
+      R.blob(x, z, hw * (0.5 + 0.4 * u), 0.35 + 0.45 * u, yaw, 1.6);
+    }
+    R.ribbon(
+      12,
+      (t, side) => {
+        const o = (side ? 1 : -1) * hw * 0.5 * t;
+        return [l.x0 + l.dx * d * t - l.dz * o, 0.05, l.z0 + l.dz * d * t + l.dx * o];
+      },
+      c[0],
+      c[1],
+      c[2],
+      (t) => 0.15 + 0.4 * t,
+    );
+    // roots breaking the surface behind the head, a jagged row of them,
+    // each a spike of pale sprites narrowing upward
+    const N = Math.min(14, Math.ceil(d / 0.6));
+    for (let i = 0; i < N; i++) {
+      const back = 0.4 + i * 0.6,
+        o = Math.sin(i * 2.7 + l.x0) * hw * 0.6,
+        x = hx - l.dx * back - l.dz * o,
+        z = hz - l.dz * back + l.dx * o,
+        f = 1 - i / N,
+        h = (0.25 + 0.2 * Math.abs(Math.sin(i * 4.3))) * (0.4 + 0.6 * f);
+      if (back > d) break;
+      for (let j = 0; j < 3; j++) R.sprite(x, 0.05 + h * (j / 2), z, 0.13 * (1 - j * 0.3), tip[0], tip[1], tip[2], 0.7 * f);
+      R.sprite(x, 0.05, z, 0.22, c[0], c[1], c[2], 0.45 * f);
+    }
+  }
+  // the line on to its end
+  const L = l.by.def.light,
+    rest = l.len - d;
+  if (rest > 0.05)
+    R.ribbon(
+      8,
+      (t, side) => {
+        const o = (side ? 1 : -1) * 0.06,
+          u = d + rest * t;
+        return [l.x0 + l.dx * u - l.dz * o, 0.05, l.z0 + l.dz * u + l.dx * o];
+      },
+      L[0],
+      L[1],
+      L[2],
+      (t) => 0.55 * (1 - 0.4 * t),
+    );
+  // the head
+  R.blob(hx, hz, hw * 1.3, 0.7, yaw, 1.5);
+  R.flat(hx, y, hz, hw * 1.4, m[0], m[1], m[2], 0.45);
+  for (let i = 0; i < 3; i++) {
+    const ph = (G.t * 3 + i / 3) % 1,
+      bx = hx - l.dx * ph * 1.8,
+      bz = hz - l.dz * ph * 1.8,
+      r = hw * (0.5 + ph * 1.1);
+    R.ring(bx, y, bz, r, r + 0.08, 0.75, 0.72, 0.5, 0.55 * (1 - ph));
+  }
+  for (let i = 0; i < 6; i++) {
+    const ph = (G.t * 2.2 + i / 6) % 1,
+      an = yaw + PI + (i - 2.5) * 0.4,
+      rr = hw * (0.4 + 0.9 * ph);
+    R.sprite(hx + Math.sin(an) * rr, 0.1 + Math.sin(PI * ph) * 0.45, hz + Math.cos(an) * rr, 0.09, c[0] + 0.15, c[1] + 0.15, c[2] + 0.1, 0.8 * (1 - ph));
   }
 }
 // A growth coming up out of the floor (its rise, 06h): the floor darkens and

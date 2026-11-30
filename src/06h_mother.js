@@ -22,7 +22,14 @@
 // it needs round it (w.fieldAt), all in metres.
 // Her swallow: swallowW how near the root's line the player must stand to be
 // seized (m); heal the share of her health she heals a second while she holds
-// the player inside her.
+// the player inside her; swallowGap, by phase, the least time from the start
+// of one swallow to the next she may choose (s): 12 in stage 3 and none in
+// stage 4, so it comes more often there.
+// Her root lanes: laneOut how far out from the player's spot they start,
+// laneW how wide each is (m); laneSpeed how fast they race in (m/s), plus
+// laneGain a second she has been in stage 4, up to laneMax more; lanePad how
+// far past a lane's half width its head reaches the player (m); from lane2At
+// s into stage 4 a second wave follows each, lane2Gap s later.
 const MOTHER = {
   r: 2.2,
   top: 4.2,
@@ -41,6 +48,15 @@ const MOTHER = {
   growFloor: 1.2,
   swallowW: 1.0,
   heal: 0.03,
+  swallowGap: [0, 0, 0, 12, 0],
+  laneOut: 12,
+  laneW: 1.0,
+  laneSpeed: 10,
+  laneGain: 0.2,
+  laneMax: 4,
+  lanePad: 0.4,
+  lane2At: 15,
+  lane2Gap: 0.8,
 };
 EDEF.mother = {
   name: "The Pale Mother",
@@ -79,6 +95,10 @@ EDEF.mother = {
     // wind-up began (e.sw); a player near its line as it arrives is seized
     // and dragged into her; her act hook ends the act at once
     swallow: { kind: "swallow", from: 3, wind: 1.5, rec: 1.2, reach: 12, trig: 12 },
+    // from stage 4: four roots race in over the floor toward where the player
+    // stood as the wind-up began (e.ln), from ahead, behind and each side as
+    // the camera saw them then (laneWave); her act hook ends the act at once
+    lanes: { kind: "lanes", from: 4, wind: 1.0, rec: 1.0, trig: 40, dmg: 10 },
   },
 };
 // The living Pale Mother, or null.
@@ -140,8 +160,70 @@ function motherWither(e) {
   for (const o of G.enemies) if (mine(o)) Object.assign(o, { dead: true, gone: true, state: "dead", hidden: true });
   G.enemies = G.enemies.filter((o) => !mine(o));
 }
+// Her root lanes' four lines round P, with the camera's yaw: ahead, behind,
+// right and left, each { x0, z0, dx, dz, len }. Each starts laneOut out
+// from P, or nearer where that is not open floor (a lane starts at the
+// chamber's wall), and runs toward P (dx, dz) for len: as far as P, cut
+// short where w.los from its start fails, so a stalk between stops it.
+// laneWave lays them; the tell draws them (07e_motherfx.js).
+function laneLines(P, yaw, w) {
+  const s = Math.sin(yaw),
+    c = Math.cos(yaw),
+    out = [];
+  for (const [ux, uz] of [[s, c], [-s, -c], [-c, s], [c, -s]]) {
+    let k = MOTHER.laneOut;
+    while (k > 0.25 && w.fieldAt(P.x + ux * k, P.z + uz * k) < MOTHER.laneW / 2) k -= 0.25;
+    const x0 = P.x + ux * k,
+      z0 = P.z + uz * k;
+    let len = k;
+    while (len > 0 && !w.los(x0, z0, x0 - ux * len, z0 - uz * len)) len -= 0.25;
+    out.push({ x0, z0, dx: -ux, dz: -uz, len: Math.max(0, len) });
+  }
+  return out;
+}
+// One wave of her root lanes: four, aimed at P with the camera's yaw, onto
+// G.lanes, faster the longer she has been in stage 4 (e.t4).
+function lanePush(e, P, yaw) {
+  const M = MOTHER,
+    s = M.laneSpeed + Math.min(M.laneMax, (e.t4 || 0) * M.laneGain);
+  for (const l of laneLines(P, yaw, G.world)) G.lanes.push({ ...l, s, w: M.laneW, t: 0, hit: false, by: e });
+}
+// Her lanes' act: a wave at P with the camera's yaw; from lane2At s into
+// stage 4 a second wave is armed too (e.lane2), which her step lays lane2Gap
+// s later at the player's spot then, as the camera sees it then.
+function laneWave(e, P, yaw) {
+  lanePush(e, P, yaw);
+  if ((e.t4 || 0) > MOTHER.lane2At) e.lane2 = MOTHER.lane2Gap;
+}
+// Each step: each lane's head races in along its line; a player within its
+// half width and lanePad of the head is hurt once (hurtPlayer, from the
+// head, so a dodge's invulnerability or a guard facing it answers it as any
+// hit). A lane goes once its head is past its len, and every lane of a
+// mother who has died. A hit does not snare.
+function lanesUpdate(dt) {
+  if (!G.lanes.length) return;
+  const p = G.player;
+  for (const l of G.lanes) {
+    l.t += dt;
+    const d = Math.min(l.s * l.t, l.len),
+      hx = l.x0 + l.dx * d,
+      hz = l.z0 + l.dz * d;
+    if (!l.hit && Math.hypot(p.x - hx, p.z - hz) <= l.w / 2 + MOTHER.lanePad) {
+      l.hit = true;
+      const dmg = l.by.def.atks.lanes.dmg;
+      hurtPlayer(dmg, null, { dmg, px: hx, pz: hz });
+    }
+  }
+  G.lanes = G.lanes.filter((l) => !l.by.dead && l.s * l.t <= l.len);
+}
+// Every root lane of hers gone at once, and a second wave she had armed.
+function motherLanesClear(e) {
+  G.lanes = G.lanes.filter((l) => l.by !== e);
+  e.lane2 = 0;
+}
 // Back to before the fight: full health, stage 1, idle and unaware at her
-// post, facing the way in. A hold of hers is let go and her growths wither.
+// post, facing the way in. A hold of hers is let go, her growths wither and
+// her root lanes go.
 function motherReset(e) {
   const p = G.player;
   if (p && p.hold && p.hold.by === e) releaseHold();
@@ -163,8 +245,11 @@ function motherReset(e) {
     posture: 0,
     flash: 0,
     hitDone: false,
+    t4: 0,
+    swAt: undefined,
   });
   motherWither(e);
+  motherLanesClear(e);
   G.bossSeen = false;
 }
 // For tests and the dev menu: the living Pale Mother put at the start of
@@ -204,8 +289,17 @@ EBEH.mother = {
     e.kx = e.kz = 0;
     if (!(e.state === "idle" && !e.aware) && (e.state === "return" || !G.inBoss || !c.alive)) motherReset(e);
     motherRise(e, dt);
+    // how long she has been in stage 4; a second wave of lanes she armed
+    e.t4 = e.phase >= 4 ? (e.t4 || 0) + dt : 0;
+    if (e.lane2 > 0 && (e.lane2 -= dt) <= 0) lanePush(e, { x: c.p.x, z: c.p.z }, cam.yaw);
     // the swallow's root starts from where the player stands as it begins
-    if (e.state === "wind" && e.t === 0 && e.atk && e.atk.kind === "swallow") e.sw = { x: c.p.x, z: c.p.z };
+    // (and its start is when the next may come); the lanes are aimed at that
+    // spot as the camera sees it then
+    if (e.state === "wind" && e.t === 0 && e.atk && e.atk.kind === "swallow") {
+      e.sw = { x: c.p.x, z: c.p.z };
+      e.swAt = G.t;
+    } else if (e.state === "wind" && e.t === 0 && e.atk && e.atk.kind === "lanes")
+      e.ln = { x: c.p.x, z: c.p.z, yaw: cam.yaw };
     // the swallow's hold: she keeps it while the player is held by her, and
     // heals while they are inside her, never past her stage's start (so a
     // swallow cannot undo a mark); once it is over, however it ended, she
@@ -247,9 +341,11 @@ EBEH.mother = {
     SFX.tele(!!a.unb);
     return true;
   },
-  // her growths only while she is under her stage's cap
+  // her growths only while she is under her stage's cap; the swallow not
+  // within her stage's swallowGap of the last one's start
   atkOk(e, a, c) {
     if (a.kind === "grow" && motherGrowths(e).length >= (MOTHER.growCap[e.phase] || 0)) return false;
+    if (a.kind === "swallow" && e.swAt !== undefined && G.t - e.swAt < (MOTHER.swallowGap[e.phase] || 0)) return false;
     return !c || c.dist <= a.trig;
   },
   // the burst is aimed as the wind-up ends: the player's spot, no further
@@ -272,15 +368,19 @@ EBEH.mother = {
   // are done on the act's first step, which ends the act (neither has an act
   // length): her growths raised; or a player within swallowW of the root's
   // line from her to e.sw seized (grabPlayer refuses a dodge's
-  // invulnerability, god mode and the rest), dragged into her and held
+  // invulnerability, god mode and the rest), dragged into her and held. So
+  // are the lanes: a wave of them laid at e.ln (laneWave)
   act(e, dt, c) {
     const a = e.atk;
-    if (a.kind === "grow" || a.kind === "swallow") {
+    if (a.kind === "grow" || a.kind === "swallow" || a.kind === "lanes") {
       e.hitDone = true;
       e.state = "rec";
       e.t = 0;
       if (a.kind === "grow") motherGrow(e, c);
-      else if (
+      else if (a.kind === "lanes") {
+        if (e.ln) laneWave(e, e.ln, e.ln.yaw);
+        SFX.thud(true);
+      } else if (
         c.alive &&
         e.sw &&
         segDist(c.p.x, c.p.z, e.x, e.z, e.sw.x, e.sw.z) <= MOTHER.swallowW &&
@@ -317,5 +417,6 @@ EBEH.mother = {
   },
   death(e) {
     motherWither(e);
+    motherLanesClear(e);
   },
 };

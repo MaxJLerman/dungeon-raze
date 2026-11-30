@@ -79,6 +79,27 @@ const brood = `const mine = () => G.enemies.filter((o) => o.mom === e && o.grown
   const ring = () => document.getElementById("swallow");
   const frame = () => new Promise((r) => requestAnimationFrame(() => r()));`;
 
+// Her root lanes, inside mom (after brood): dirs(yaw) forward, back, right and left as the camera
+// at yaw sees them; laneRun(yaw, each) winds her lanes up by hand at the player's spot with the
+// camera at yaw (unless yaw is null) and runs from the wind-up's start until her lanes are all gone,
+// each(i) on every step (false stops it); the lanes it made, in order. head(l) a lane's head now;
+// reach(l, P) whether its head comes within its hit of P; count(secs, at) the wind-ups of each
+// kind over secs of her own fight, god mode on, the player pinned where they stand and her
+// choices drawn from a seeded Math.random (so the counts are the same each run)
+const lanes = `const dirs = (yaw) => { const s = Math.sin(yaw), c = Math.cos(yaw); return [[s, c], [-s, -c], [-c, s], [c, -s]]; };
+  const made = [];
+  const laneRun = (yaw, each) => { keep(); p.state = "free"; p.iframe = 0; p.kx = p.kz = p.vx = p.vz = 0; G.grabGrace = 0; if (yaw !== null) cam.yaw = yaw; e.aware = true; G.lanes = [];
+    e.atk = e.def.atks.lanes; e.state = "wind"; e.t = 0; e.cd = 99; e.hitDone = false; made.length = 0; let went = false;
+    DF.sim(8, (i) => { e.cd = 99; p.stam = p.maxStam; for (const l of G.lanes) if (!made.includes(l)) made.push(l);
+      if (G.lanes.length) went = true; else if (went && !(e.lane2 > 0)) return false; if (each && each(i) === false) return false; });
+    return made.slice(); };
+  const head = (l) => { const d = Math.min(l.s * l.t, l.len); return { x: l.x0 + l.dx * d, z: l.z0 + l.dz * d }; };
+  const reach = (l, P) => Math.hypot(l.x0 + l.dx * l.len - P.x, l.z0 + l.dz * l.len - P.z) <= l.w / 2 + 0.4 + 1e-6;
+  const count = (secs, at) => { const n = {}, rnd = Math.random; let sd = 12345; DF.DEV.god = true;
+    Math.random = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    try { DF.sim(secs, () => { keep(); p.x = at.x; p.z = at.z; p.state = "free"; if (e.state === "wind" && e.t === 0 && e.atk) n[e.atk.kind] = (n[e.atk.kind] || 0) + 1; }); }
+    finally { DF.DEV.god = false; Math.random = rnd; } return n; };`;
+
 export default [
   boss("a boss's own roar line", `
     const roar = (e) => { G.msgs.length = 0; e.hp = e.def.hp * 0.52; DF.hitEnemy(e, e.def.hp * 0.07, 0, { src: "melee" });
@@ -303,6 +324,99 @@ export default [
     const m = DF.motherOf(), c = { hold: p.hold === null && p.state !== "held", growths: !G.enemies.some((o) => o.grown),
       her: !!m && m.hp === m.def.hp && m.phase === 1, ring: ring().hidden, trip: G.trip.k === 0, before: shownBefore && had > 0 };
     return { pass: Object.values(c).every((v) => v === true), ...c, had, hp: m && m.hp, phase: m && m.phase };`, 5, astep),
+  // ---- the swallow by stage, and the root lanes ----
+  mom("the swallow comes more often in stage 4", `${brood} ${lanes}
+    // three minutes of her own fight in each of stages 3 and 4, the player 7 m off (inside the
+    // swallow's and the burst's trigger, outside the sweep's), never seized or hurt (god mode)
+    const at = spot(7); stage(3); spot(7); e.cd = 0; const s3 = count(180, at);
+    stage(4); spot(7); e.cd = 0; const s4 = count(180, at);
+    const per = (n) => (n || 0) / 3, sw3 = per(s3.swallow), sw4 = per(s4.swallow), ln4 = per(s4.lanes);
+    // per minute: stage 4's swallows clearly more than stage 3's, and its lanes not crowded out
+    return { pass: sw4 >= 1.5 * sw3 && sw3 >= 2 && ln4 >= 0.5 * sw4 && ln4 >= 4 && !s3.lanes, sw3, sw4, ln4, s3, s4 };`),
+  mom("lanes come with stage 4 only", `${brood} ${lanes}
+    const at = spot(7), seen = {};
+    for (const n of [1, 2, 3, 4]) { DF.motherStage(n); spot(7); let k = 0;
+      DF.DEV.god = true; try { DF.sim(30, () => { keep(); p.x = at.x; p.z = at.z; if ((e.atk && e.atk.kind === "lanes") || G.lanes.length) k++; }); } finally { DF.DEV.god = false; }
+      seen[n] = k; }
+    return { pass: !seen[1] && !seen[2] && !seen[3] && seen[4] > 0 && e.def.atks.lanes.from === 4 && e.def.atks.lanes.trig === 40, seen };`),
+  mom("four lanes from four sides", `${brood} ${lanes}
+    stage(4); const P = spot(6), D = dirs(0.7), out = laneRun(0.7);
+    const bad = out.map((l, i) => { const [ux, uz] = D[i], k = Math.hypot(l.x0 - P.x, l.z0 - P.z),
+        along = (l.x0 - P.x) * ux + (l.z0 - P.z) * uz, off = Math.abs((l.x0 - P.x) * uz - (l.z0 - P.z) * ux);
+        return { i, k, ok: k <= 12 + 1e-6 && k > 1 && Math.abs(along - k) < 1e-6 && off < 1e-6 && Math.abs(l.dx + ux) < 1e-9 && Math.abs(l.dz + uz) < 1e-9
+          && l.len <= k + 1e-6 && l.w === 1 && l.s >= 10 && l.by === e }; }).filter((r) => !r.ok);
+    return { pass: out.length === 4 && bad.length === 0 && out.filter((l) => Math.hypot(l.x0 - P.x, l.z0 - P.z) > 11.99).length >= 1, n: out.length, bad,
+      ks: out.map((l) => +Math.hypot(l.x0 - P.x, l.z0 - P.z).toFixed(2)), lens: out.map((l) => +l.len.toFixed(2)) };`),
+  mom("standing still is hit, stepping out is not", `${brood} ${lanes}
+    stage(4); const P = spot(6), yaw = Math.atan2(e.x - P.x, e.z - P.z), dmg = e.def.atks.lanes.dmg;
+    // at P all through: hurt once by each lane that reaches it
+    const still = laneRun(yaw, () => { p.x = P.x; p.z = P.z; p.state = "free"; });
+    const lost = p.maxHp - p.hp; const want = still.filter((l) => reach(l, P)).length, hits = still.filter((l) => l.hit).length;
+    // 2 m diagonally off P (between two lanes' lines) through the wind-up: never hurt
+    const D = dirs(yaw); let side = null;
+    for (const [i, j] of [[0, 2], [0, 3], [1, 2], [1, 3]]) { const x = P.x + (D[i][0] + D[j][0]) * Math.SQRT1_2 * 2, z = P.z + (D[i][1] + D[j][1]) * Math.SQRT1_2 * 2;
+      if (!side && w.fieldAt(x, z) >= 1) side = { x, z }; }
+    if (!side) return { pass: false, why: "no floor diagonally off" };
+    p.x = P.x; p.z = P.z; let hurt = false;
+    const out = laneRun(yaw, (i) => { if (i > 0) { p.x = side.x; p.z = side.z; } p.state = "free"; if (p.hp < p.maxHp) hurt = true; });
+    const aimed = out.length === 4 && out.every((l) => Math.abs((l.x0 - P.x) * l.dz - (l.z0 - P.z) * l.dx) < 1e-6);
+    return { pass: want >= 2 && hits === want && Math.abs(lost - want * dmg) < 1e-6 && !hurt && aimed, want, hits, lost, dmg, hurt, aimed };`),
+  mom("a dodge carries through", `${brood} ${lanes}
+    // facing along the camera, so a dodge with no stick goes straight back, along the back lane's line
+    stage(4); const P = spot(6), yaw = Math.atan2(e.x - P.x, e.z - P.z), d0 = G.run.dodge; let dodged = false, hurt = false;
+    const out = laneRun(yaw, () => { if (p.hp < p.maxHp) hurt = true;
+      if (dodged) return; p.x = P.x; p.z = P.z; p.yaw = yaw;
+      if (G.lanes.some((l) => reach(l, P) && Math.hypot(head(l).x - P.x, head(l).z - P.z) <= 1.3)) { DF.taps[DF.BIND.dodge] = true; dodged = true; } });
+    const reached = out.filter((l) => reach(l, P)).length;
+    return { pass: dodged && !hurt && G.run.dodge > d0 && reached >= 2, dodged, hurt, perfect: G.run.dodge - d0, reached };`),
+  mom("faster and two waves later in the stage", `${brood} ${lanes}
+    stage(4); const P = spot(6), yaw = 0.3; G.lanes = []; e.cd = 99;
+    e.t4 = 0; DF.laneWave(e, P, yaw); const early = { n: G.lanes.length, s: G.lanes.map((l) => l.s) };
+    let more = 0; DF.sim(1.5, () => { keep(); e.cd = 99; p.x = P.x; p.z = P.z; more = Math.max(more, G.lanes.length); });
+    // late in the stage: faster, and a second wave 0.8 s on at where the player went, as the camera then sees it
+    G.lanes = []; e.t4 = 20; DF.laneWave(e, P, yaw); const first = G.lanes.slice(), late = first.map((l) => l.s);
+    const Q = spot(6, e.yaw + 1.2), yaw2 = 1.9; cam.yaw = yaw2; let at = -1, second = [];
+    DF.sim(1.5, (i) => { keep(); e.cd = 99; p.x = Q.x; p.z = Q.z; p.kx = p.kz = 0; cam.yaw = yaw2; const nw = G.lanes.filter((l) => !first.includes(l) && !second.includes(l));
+      if (nw.length) { if (at < 0) at = i; second.push(...nw); } });
+    const D = dirs(yaw2), aimed = second.length === 4 && second.every((l, i) => Math.abs(l.dx + D[i][0]) < 1e-9 && Math.abs(l.dz + D[i][1]) < 1e-9
+      && Math.abs((l.x0 - Q.x) * l.dz - (l.z0 - Q.z) * l.dx) < 1e-6);
+    return { pass: early.n === 4 && early.s.every((s) => s === 10) && more === 4 && first.length === 4 && late.every((s) => s === 14)
+      && Math.abs(at - 48) <= 1 && aimed && second.every((l) => l.s === 14) && Math.hypot(Q.x - P.x, Q.z - P.z) > 2, early, more, late, at, n2: second.length, aimed };`),
+  mom("walls stop them", `${brood} ${lanes}
+    // a stalk between the player and a lane's start, with open floor beyond it within 12 m: the
+    // player inside her chamber on open floor 2 to 4 m from the stalk's face
+    let found = null;
+    for (const st of w.stalks) { for (let a = 0; a < 64 && !found; a++) for (const gap of [2, 3, 4]) {
+      const an = (a / 64) * Math.PI * 2, ux = Math.sin(an), uz = Math.cos(an), P = { x: st.x + ux * (st.r + gap), z: st.z + uz * (st.r + gap) };
+      if (Math.hypot(P.x - B.x, P.z - B.z) > B.r - 1.5 || Math.hypot(P.x - e.x, P.z - e.z) < e.r + 2 || w.fieldAt(P.x, P.z) < 1.2) continue;
+      if (w.fieldAt(P.x - ux * 12, P.z - uz * 12) < 1) continue;
+      found = { st, P, yaw: Math.atan2(-ux, -uz), d: st.r + gap }; break; } if (found) break; }
+    if (!found) return { pass: false, why: "no stalk with open floor beyond it" };
+    stage(4); const { st, P, yaw } = found; p.x = P.x; p.z = P.z; let past = false;
+    const out = laneRun(yaw, () => { keep(); p.x = P.x; p.z = P.z; p.state = "free"; const l = made[0]; if (!l) return;
+      const h = head(l); if (Math.hypot(h.x - P.x, h.z - P.z) < found.d - st.r) past = true; });
+    const l = out[0];
+    return { pass: !!l && l.len < 12 && Math.hypot(l.x0 - P.x, l.z0 - P.z) > 11.99 && !past && !l.hit, len: l && l.len, past, hit: l && l.hit, stalk: { x: st.x, z: st.z, r: st.r }, P };`),
+  mom("her death mid-attack", `${brood} ${lanes}
+    // Review Focus 3: a lane in flight, the player held inside her, a growth rising; then she dies
+    stage(3); spot(6); raise(); e.phase = 4; attack("swallow");
+    const held = p.state === "held" && !!p.hold && p.hold.by === e;
+    DF.laneWave(e, { x: p.x, z: p.z }, cam.yaw);
+    const pre = { held, lanes: G.lanes.length, rising: mine().filter((g) => g.rise > 0).length };
+    DF.kill(e); const now = G.lanes.length; DF.sim(1 / 60);
+    const c = { pre: pre.held && pre.lanes === 4 && pre.rising > 0, lanes: now === 0 && G.lanes.length === 0,
+      hold: p.hold === null && p.state !== "held", growths: !G.enemies.some((o) => o.grown), gate: !!G.gate };
+    return { pass: Object.values(c).every((v) => v === true), ...c, b: pre };`),
+  mom("lanes form round the player under a lock", `${brood} ${lanes}
+    // Review Focus 4: locked on her, the camera turns to her; the lanes follow the camera and meet at the player
+    stage(4); const P = spot(8, e.yaw + 0.8); p.lock = e; cam.yaw = Math.atan2(e.x - P.x, e.z - P.z) + 1.4;
+    for (let i = 0; i < 120; i++) DF.camUpdate(1 / 60);
+    const toHer = Math.atan2(e.x - P.x, e.z - P.z), turned = Math.abs(DF.angDiff(cam.yaw, toHer)) < 0.05;
+    let yaw0 = null; const out = laneRun(null, (i) => { keep(); p.x = P.x; p.z = P.z; p.kx = p.kz = 0; p.lock = e; DF.camUpdate(1 / 60); if (i === 0) yaw0 = cam.yaw; });
+    const D = dirs(yaw0), ok = out.length === 4 && out.every((l, i) => Math.abs(l.dx + D[i][0]) < 1e-9 && Math.abs(l.dz + D[i][1]) < 1e-9
+      && Math.abs((l.x0 - P.x) * l.dz - (l.z0 - P.z) * l.dx) < 1e-6 && (l.x0 - P.x) * l.dx + (l.z0 - P.z) * l.dz < 0);
+    p.lock = null;
+    return { pass: turned && ok, turned, ok, yaw0, toHer, n: out.length };`),
   // ---- the look: her awake in the heart, a burst landing, a sweep's cracks. Each from
   // behind the player d m off her, on the first heading with nothing tall in the camera's way ----
   { ...mom("shot: the Pale Mother in her heart", `${view} if (!view(9, 0.05)) return { pass: false, why: "no clear view" };
@@ -330,4 +444,14 @@ export default [
   { ...mom("shot: inside her", `${brood} ${view} if (!view(6, 0.2)) return { pass: false, why: "no clear view" };
     stage(3); view(6, 0.2, true); attack("swallow"); DF.sim(1.2, () => { keep(); e.cd = 99; }); cam.px = p.x; cam.pz = p.z;
     return { pass: p.state === "held" && p.hold.by === e };`), wait: 600, shot: "t41-swallow-inside" },
+  // her root lanes from above and behind the player: the four furrows late in the wind-up, their
+  // lines running in to the player; then the four racing in, about two thirds of the way
+  { ...mom("shot: the root lanes' tell", `${brood} ${view} if (!view(8, 0.95)) return { pass: false, why: "no clear view" };
+    stage(4); view(8, 0.95, true); keep(); p.kx = p.kz = 0; e.atk = e.def.atks.lanes; e.state = "wind"; e.t = 0; e.cd = 99; e.hitDone = false; G.lanes = [];
+    const x = p.x, z = p.z; DF.sim(2, () => { keep(); p.x = x; p.z = z; if (e.t >= e.atk.wind * e.def.stageTm[3] * 0.85) return false; }); view(8, 0.95, true);
+    return { pass: e.state === "wind" && !!e.ln && Math.hypot(e.ln.x - x, e.ln.z - z) < 1e-6 };`), wait: 600, shot: "t41-lanes-tell" },
+  { ...mom("shot: the root lanes racing in", `${brood} ${view} if (!view(8, 0.95)) return { pass: false, why: "no clear view" };
+    stage(4); view(8, 0.95, true); keep(); p.kx = p.kz = 0; e.atk = e.def.atks.lanes; e.state = "wind"; e.t = 0; e.cd = 99; e.hitDone = false; G.lanes = [];
+    const x = p.x, z = p.z; DF.sim(3, () => { keep(); p.x = x; p.z = z; if (G.lanes.length && G.lanes[0].t >= 0.75) return false; }); view(8, 0.95, true);
+    return { pass: G.lanes.length === 4 };`), wait: 600, shot: "t41-lanes-run" },
 ];
