@@ -1058,7 +1058,7 @@ function coopApply(ev, rt) {
       p.kx = ((p.x - e.x) / d) * 16;
       p.kz = ((p.z - e.z) / d) * 16;
     }
-    say(e.def.duo ? WARDEN2.lines[ev[3]] : "The Warden burns hotter", "", 2.5);
+    say(e.def.duo ? WARDEN2.lines[ev[3]] : (e.def.lines && e.def.lines[ev[3]]) || "The Warden burns hotter", "", 2.5);
   } else if (ev[0] === "fed") {
     // a death in the boss's chamber healed it (a dungeon for two); its
     // health follows from the snapshots, so only the line is said

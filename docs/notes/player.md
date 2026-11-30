@@ -24,7 +24,11 @@
   player is there, alive and in the chamber (`coop.md`); its page sets
   `p.hold.sure` once the host has said it holds this player, and lets go
   of a hold that is not sure when the host turns out to hold the other
-  player or has refused the report. The HUD's "Break
+  player or has refused the report. Two more, `press` (what one press adds
+  to the hold's clock while struggling works, default `HOLD.mash`) and
+  `limit` (when the hold ends while it works, default `HOLD.max`), are
+  apart from `mash` and `max` so the Warden's seize above keeps its meaning
+  (`tests/t41.mjs`). The HUD's "Break
   free" prompt shows only while struggling works. Every `tick` (0.5 s) it
   deals `dps * tick` through `hurtPlayer` with
   `atk.dot`. It ends when the time is up or the holder dies or leaves

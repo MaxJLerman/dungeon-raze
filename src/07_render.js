@@ -646,7 +646,7 @@ function buildLights() {
         x: e.x,
         y: 2.4 + e.y,
         z: e.z,
-        c: [1, 0.3, 0.15],
+        c: e.def.light || [1, 0.3, 0.15],
         i: e.phase >= 2 ? 2.2 : 1.2,
         r: 13,
       });

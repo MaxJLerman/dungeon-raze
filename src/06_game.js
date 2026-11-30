@@ -3256,7 +3256,7 @@ function hitEnemy(e, dmg, post, o = {}) {
       p.kx = ((p.x - e.x) / d) * 16;
       p.kz = ((p.z - e.z) / d) * 16;
     }
-    say("The Warden burns hotter", "", 2.5);
+    say((e.def.lines && e.def.lines[ph]) || "The Warden burns hotter", "", 2.5);
     return;
   }
   hitReact(e, o);
@@ -3469,7 +3469,10 @@ const HOLD = { max: 2, mash: 0.35, safe: 0.4, grace: 1.5, tick: 0.5 };
 // fast. mash: whether a dodge press counts toward breaking free, or a
 // function that says whether it does now; max: when the hold ends by itself
 // while it does not (while it does, at HOLD.max). D's grabs pass neither.
-function grabPlayer(e, { dps, tx, tz, speed, max = HOLD.max, mash = true }) {
+// press: what one press adds to the hold's clock while struggling works
+// (default HOLD.mash); limit: when the hold ends while it works (default
+// HOLD.max). They are apart from max and mash, which keep their meaning.
+function grabPlayer(e, { dps, tx, tz, speed, max = HOLD.max, mash = true, press, limit }) {
   const p = G.player;
   if (
     (DEV && DEV.god) ||
@@ -3481,7 +3484,7 @@ function grabPlayer(e, { dps, tx, tz, speed, max = HOLD.max, mash = true }) {
     return false;
   p.state = "held";
   unveil(p);
-  p.hold = { by: e, t: 0, tick: 0, jolt: 0, dps, tx, tz, speed, max, mash };
+  p.hold = { by: e, t: 0, tick: 0, jolt: 0, dps, tx, tz, speed, max, mash, press, limit };
   p.buf = null;
   p.lock = null;
   p.sprint = false;
@@ -3558,7 +3561,7 @@ function heldUpdate(dt) {
   h.jolt = Math.max(0, h.jolt - dt * 6);
   // a press is taken either way, so it cannot dodge once the hold is over
   if (hit("dodge") && can) {
-    h.t += HOLD.mash;
+    h.t += h.press ?? HOLD.mash;
     h.jolt = 1;
     SFX.whoosh(false);
   }
@@ -3586,7 +3589,7 @@ function heldUpdate(dt) {
     if (dmg > 0) hurtPlayer(dmg, by, { dmg, dot: true });
   }
   if (p.state !== "held") return;
-  if (h.t >= (can ? HOLD.max : h.max)) releaseHold();
+  if (h.t >= (can ? (h.limit ?? HOLD.max) : h.max)) releaseHold();
 }
 function playerDie() {
   const p = G.player;
@@ -5486,7 +5489,7 @@ function enemyUpdate(e, dt) {
   e.x += e.kx * dt;
   e.z += e.kz * dt;
   const spdMul = e.phase >= 2 ? 1.2 : 1,
-    tm = e.phase >= 2 ? 0.85 : 1;
+    tm = d.stageTm ? d.stageTm[e.phase - 1] : e.phase >= 2 ? 0.85 : 1;
   if (e.alertIn > 0) {
     e.alertIn -= dt;
     if (e.alertIn <= 0 && alive) {

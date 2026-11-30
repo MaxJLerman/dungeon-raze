@@ -127,6 +127,14 @@
   `fell` is the big message `kill` shows for a boss (the Warden's is
   "THE WARDEN FALLS"; a boss type needs one). `spawnEnemies` leaves out any
   `boss` type once `G.bossDead`. `tests/t25.mjs` covers these and `atkOk`.
+  Three more optional flags, whose defaults are the Warden's behaviour
+  (`tests/t41.mjs`): `lines` is `{ [phase]: string }`, the line the roar says
+  for a phase entered (`hitEnemy`, and a co-op page's `roar` event, where
+  `WARDEN2.lines` still wins for `def.duo`), "The Warden burns hotter" for one
+  it does not list; `stageTm` is an array indexed by `phase - 1` of the tempo
+  `enemyUpdate` multiplies the wind-up, recovery and cooldown by, in place of
+  the 0.85 that `phase >= 2` gives (`spdMul` is unchanged); `light` is the
+  `[r, g, b]` of the boss's point light, `[1, 0.3, 0.15]` when unset.
 - **The boss** has none of the above. It keeps its 38 m and 30 m limits and
   its heal on return, and routes round rock when the line to the player is
   blocked.
