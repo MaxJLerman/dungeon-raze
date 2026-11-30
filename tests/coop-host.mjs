@@ -1347,7 +1347,8 @@ check("the co-op hall is the same with any save", () => {
   const a = fakeClient(h, 1, "fighter");
   // with a D gate built and E cleared the solo hall opens D; the co-op hall
   // does not
-  const g = h.gateDef("grove");
+  const g = h.gateDef("grove"),
+    was = g.live;
   g.live = true;
   try {
     h.clearGate("cave", "fighter");
@@ -1358,7 +1359,7 @@ check("the co-op hall is the same with any save", () => {
     assert.equal(h.G.world.portals.find((q) => q.gate === "grove").open, false);
     assert.equal(h.G.world.mouths.find((q) => q.rank === "D").open, false);
   } finally {
-    g.live = false;
+    g.live = was;
   }
 });
 check("a page's save never opens a co-op arch", () => {

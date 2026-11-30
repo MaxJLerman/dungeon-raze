@@ -196,7 +196,13 @@
   `node tests/touch-all.mjs tests/t14.mjs`. Touch steps send real touches, so
   they wait two animation frames before reading the result, compare positions
   with a tolerance, and read `TOUCH.owners` by iteration because the browser
-  numbers pointers itself.
+  numbers pointers itself. Text from the template is compared with its
+  whitespace collapsed (`replace(/\\s+/g, " ")` inside a step's string),
+  since a formatter wraps the template's lines. The fullscreen step waits
+  for a `fullscreenchange` with nothing left in fullscreen, not a fixed
+  time: on the iPads the change in sometimes came late, after the exit had
+  begun, and the change out after the old 200 ms wait, so the step failed
+  now and then.
 - Run `tests/t33.mjs` on every device after any change to the score box or
   the touch row: `node tests/touch-all.mjs tests/t33.mjs smoke`. Under touch
   its HUD steps check the block against `L.score`: 12,345,678 at ×128 inside
@@ -239,19 +245,6 @@
   the run (t35's slow taps, seen failing then). How Safari and a real
   phone send that click is not known; the press gate drops any pointer's
   click whose press did not begin on the ledger, whatever its timing.
-- `tests/t14.mjs` fails two steps on every device (`node tests/touch-all.mjs
-  tests/t14.mjs`, 12 of 12): "controls screen shows touch settings" (keys
-  `label` and `note` false: the notch label and note text it expects) and
-  "the rotate screen takes a tap" (key `line` false: the line under the
-  rotate message). Seen on 239d320, before the main menu and the co-op
-  lobby, and unchanged by `feat/coop-lobby`. It fails the same two steps on
-  `feat/library` (checked on `pixel-9` in a clean worktree before the Healer
-  branch's last task), so `feat/healer` did not cause it. The cause is not
-  investigated; the page text may have changed and not the test.
 - The tier up's punch (the multiplier at 2.2 times) is larger than the
   22 px row for a moment and reaches past it, up into the gap under the
   vitals and down toward the stick area.
-- `tests/t14.mjs` on ipad-pro-13 fails the step "leaving fullscreen during
-  play pauses" now and then. It fails on `main` before the Warden for two
-  too (3 runs of 4 on ddc360e). The cause is not investigated. It failed
-  once on ipad-pro-11 too, on `feat/score-combo`.

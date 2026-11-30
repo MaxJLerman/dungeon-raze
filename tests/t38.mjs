@@ -1,4 +1,4 @@
-// Glowcap Grove's layout (genGrove) and its exit in the heart glade.
+// Glowcap Grove's layout (genGrove), and its exit where the Pale Mother dies in the heart glade.
 // Run with: SCRIPT=$PWD/tests/t38.mjs node test.mjs smoke
 // Every step returns an object with a boolean `pass`.
 const step = (name, body) => ({ name, eval: `(() => { const { G, cam } = DF; G.manual = true; ${body} })()` });
@@ -61,8 +61,8 @@ export default [
   const reach = n.every((o) => w.route(w.spawn.x, w.spawn.z, o.x, o.z, 0.5) !== null);
   const h = w.path[w.path.length - 1];
   const kinds = n.every((o) => ["start", "glade", "rest", "heart"].includes(o.kind)) && n[0].kind === "start";
-  return { pass: n.length === 25 && reach && w.heart.node === h && n[h].kind === "heart" && w.boss === null && w.grove === true && kinds,
-    n: n.length, reach, heart: w.heart, h, boss: w.boss };`),
+  return { pass: n.length === 25 && reach && w.heart.node === h && n[h].kind === "heart" && w.boss === n[h] && w.grove === true && kinds,
+    n: n.length, reach, heart: w.heart, h, boss: w.boss && w.boss.id };`),
   step("every world has heart, stalks and props", `const ok = (w) => w.heart === null && Array.isArray(w.stalks) && w.stalks.length === 0 && Array.isArray(w.props) && w.props.length === 0;
   DF.newRun(99); const cave = ok(G.world); DF.newRun(99, "cave", true); const big = ok(G.world);
   const sewer = ok(DF.genSewer(5)), hall = ok(DF.genHub()), g = DF.genGrove(5);
@@ -97,22 +97,22 @@ export default [
     const kinds = w.nodes.filter((o) => o.kind === "rest").length === want - 1;
     if (!(w.shrines.length === want && w.shrines[0].lit && w.shrines[0].node === 0 && rest && kinds)) bad.push([s, L, want, w.shrines.length]); }
   return { pass: bad.length === 0, bad };`),
-  step("spawns stand on open floor and the heart holds the biggest pack", `${groves} const bad = [], got = {};
+  step("spawns stand on open floor and the heart holds her alone", `${groves} const bad = [], got = {};
   for (const s of ${SEEDS}) { const w = gen(s), cnt = {};
     for (const q of w.spawns) { cnt[q.node] = (cnt[q.node] || 0) + 1;
       if (!(w.fieldAt(q.x, q.z) > 0.6)) bad.push([s, "floor", q.type, +w.fieldAt(q.x, q.z).toFixed(2)]);
       const k = q.node === -1 ? "tunnel" : w.nodes[q.node] && w.nodes[q.node].kind; if (k !== "glade" && k !== "heart" && k !== "tunnel") bad.push([s, "in a " + k, q.node]);
-      if (!${GROVE_TYPES}.includes(q.type)) bad.push([s, "type", q.type]); }
-    delete cnt[-1]; const h = cnt[w.heart.node] || 0, most = Math.max(...Object.values(cnt));
+      if (![...${GROVE_TYPES}, "mother"].includes(q.type)) bad.push([s, "type", q.type]); }
+    const mine = w.spawns.filter((q) => q.node === w.heart.node);
     const empty = w.nodes.filter((o) => o.kind === "glade" && !cnt[o.id]).length;
-    got[s] = { heart: h, most, n: w.spawns.length };
-    if (!(h >= 3 && h >= most) || empty) bad.push([s, "heart", h, most, empty]); }
+    got[s] = { heart: mine.map((q) => q.type), n: w.spawns.length };
+    if (!(mine.length === 1 && mine[0].type === "mother") || empty) bad.push([s, "heart", mine.map((q) => q.type), empty]); }
   return { pass: bad.length === 0, got, bad: bad.slice(0, 8) };`),
   // Task 6: the Grove's own packs, against the cave's
-  step("every fight glade holds a special, a third a wailcap, and the heart the hardest pack", `${groves} const bad = [], got = {}, D = DF.EDEF, SP = ${SPECIALS};
+  step("every fight glade holds a special and a third a wailcap", `${groves} const bad = [], got = {}, SP = ${SPECIALS};
   let gn = 0, gs = 0, cn = 0, cs = 0, posts = 0, crawlers = 0;
-  for (const s of [1, 7, 99]) { const w = gen(s), fight = w.nodes.filter((o) => o.kind === "glade" || o.kind === "heart"), caps = w.props.filter((q) => q.kind === "cap");
-    const of = (o) => w.spawns.filter((q) => q.node === o.id), sum = (o) => of(o).reduce((t, q) => t + D[q.type].threat + 1, 0);
+  for (const s of [1, 7, 99]) { const w = gen(s), fight = w.nodes.filter((o) => o.kind === "glade"), caps = w.props.filter((q) => q.kind === "cap");
+    const of = (o) => w.spawns.filter((q) => q.node === o.id);
     let wail = 0;
     for (const o of fight) { const pk = of(o); gn++; gs += pk.length;
       if (!pk.some((q) => SP.includes(q.type))) bad.push([s, "no special", o.id]);
@@ -121,9 +121,7 @@ export default [
     for (const q of w.spawns) { if (["husk", "brute", "spit"].includes(q.type)) bad.push([s, "cave type", q.type]);
       if (q.type === "lurkcap" && !caps.some((c) => Math.hypot(c.x - q.x, c.z - q.z) < 2)) bad.push([s, "lurkcap alone", Math.round(q.x), Math.round(q.z)]);
       if (q.node === -1) { posts++; if (q.type === "crawler") crawlers++; } }
-    const hn = w.nodes[w.heart.node], hs = sum(hn), top = Math.max(...fight.filter((o) => o !== hn).map(sum)), seen = of(hn).filter((q) => !D[q.type].ambush).length;
-    if (hs < top || seen < 3) bad.push([s, "heart", hs, top, seen]);
-    got[s] = { glades: fight.length, wail, heart: hs, top, seen };
+    got[s] = { glades: fight.length, wail };
     DF.newRun(s); const cw = G.world;
     for (const o of cw.nodes) if (o.kind === "room") { cn++; cs += cw.spawns.filter((q) => q.node === o.id).length; } }
   const grove = gs / gn, cave = cs / cn;
@@ -164,18 +162,16 @@ export default [
         cam.yaw = p.yaw; cam.pitch = 0.3; cam.px = p.x; cam.pz = p.z; await frame(); await frame();
         const n = DF.R.stats.tris; if (n > most) { most = n; at = [s, k]; } fewest = Math.min(fewest, n); } }
     return { pass: most <= cap && fewest > 0, most, cap, at, fewest, whole };`),
-  grove("the exit opens when the heart's visible pack is dead", `const h = w.heart, n0 = DF.runsAll().length;
+  grove("her death opens the exit", `const B = w.boss, e = DF.motherOf(), n0 = DF.runsAll().length;
   p.hp = p.maxHp = 1e9;
   DF.sim(0.2); const shut = G.gate === null;
-  const mine = G.enemies.filter((e) => e.node === h.node && !e.dead);
-  mine[0].hidden = true; for (const e of mine.slice(1)) DF.kill(e);
-  DF.sim(0.2); const open = !!G.gate && G.gate.x === h.x && G.gate.z === h.z;
-  p.x = h.x; p.z = h.z; p.state = "free";
+  DF.kill(e);
+  DF.sim(0.2); const open = !!G.gate && G.gate.x === B.x && G.gate.z === B.z && e.x === B.x && e.z === B.z;
+  p.x = B.x; p.z = B.z; p.state = "free";
   DF.sim(1.5, () => G.state !== "win");
-  const c = { shut, pack: mine.length, open, win: G.state === "win", noBoss: G.bossDead === false, noRecord: DF.runsAll().length === n0 };
-  return { pass: shut && mine.length >= 3 && open && c.win && c.noBoss && c.noRecord, c };`),
-  step("a Grove run is not a clear and the arch stays sealed", `
-  return { pass: G.gid === "grove" && G.state === "win" && DF.archOpen(DF.gateDef("grove"), false) === false && !DF.gateCleared("grove") };`),
+  const c = { shut, open, win: G.state === "win", boss: G.bossDead === true, record: DF.runsAll().length === n0 + 1 };
+  G.state = "play";
+  return { pass: Object.values(c).every(Boolean), c };`),
   // ---- the dressing (Task 3) ----
   step("props are scenery and plenty", `${groves} const bad = [], got = {}, KINDS = ["cap", "tall", "curtain", "hang"];
   for (const s of ${SEEDS}) { const w = gen(s), n = {}; let mat3 = 0;
@@ -269,7 +265,6 @@ export default [
     const R = DF.R, R0 = window.__R0; Object.assign(R, R0); look(q.P.x, q.P.z, Math.atan2(q.P.x - q.E.x, q.P.z - q.E.z), 0.3);
     R.setCam = () => R0.setCam(q.E.x, q.E.y, q.E.z, q.P.x, 1.0, q.P.z, 1.08); return { pass: true };`), wait: 400, shot })),
   { ...grove("the heart glade, for looking at", `if (window.__R0) Object.assign(DF.R, window.__R0);
-    // the heart's pack stays at its posts; everything else is moved off
-    const h = w.heart, r = look(h.x, h.z - h.r * 0.75, 0, 0.3); for (const e of G.enemies) if (e.node === h.node) e.x -= 500;
-    return { ...r, pack: G.enemies.filter((e) => e.node === h.node).map((e) => e.type) };`), wait: 400, shot: "grove_heart" },
+    // the heart glade itself: she is moved off with everything else
+    const h = w.heart; return look(h.x, h.z - h.r * 0.75, 0, 0.3);`), wait: 400, shot: "grove_heart" },
 ];

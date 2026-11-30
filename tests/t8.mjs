@@ -83,14 +83,15 @@ export default [
   let ok = shut.length === 22 + 5;
   for (const q of shut) { stand(q, 3); DF.keys[DF.BIND.fwd] = true; DF.sim(2.5, () => { cam.yaw = q.yaw + Math.PI; }); DF.keys[DF.BIND.fwd] = false; ok = ok && G.zone === "hub" && !G.trans && !G.ask; }
   return { pass: ok };`),
-  step("D stays sealed with E cleared", `
+  step("D opens with E cleared, and only the Grove's arch in it", `
   const opens = () => G.world.mouths.map((q) => +q.open).join("") + "|" + G.world.portals.filter((q) => q.open).map((q) => q.gate).join();
   DF.resetCleared(); DF.enterHub(); const before = opens();
   DF.clearGate("cave", "fighter"); DF.enterHub(); const after = opens();
-  const c = { before: before === "100000|cave,sewer", after: after === before, d: G.world.mouths[1].rank === "D" && !G.world.mouths[1].open };
-  // every mouth but E's stays sealed with the cave cleared, D's included
+  const c = { before: before === "100000|cave,sewer", after: after === "110000|cave,sewer,grove", d: G.world.mouths[1].rank === "D" && G.world.mouths[1].open,
+    arches: G.world.portals.filter((q) => q.rank === "D").map((q) => +q.open).join("") === "0010" };
+  // every mouth but E's and D's stays sealed with the cave cleared
   c.sealed = true;
-  for (const r of G.world.mouths.slice(1)) { stand(r, 3); DF.keys[DF.BIND.fwd] = true; DF.sim(2.5, () => { cam.yaw = r.yaw + Math.PI; }); DF.keys[DF.BIND.fwd] = false;
+  for (const r of G.world.mouths.slice(2)) { stand(r, 3); DF.keys[DF.BIND.fwd] = true; DF.sim(2.5, () => { cam.yaw = r.yaw + Math.PI; }); DF.keys[DF.BIND.fwd] = false;
     c.sealed = c.sealed && !r.open && G.zone === "hub" && !G.trans && ahead(r) > -0.1; }
   DF.resetCleared(); DF.enterHub();
   return { pass: Object.values(c).every(Boolean), c, before, after };`),
@@ -99,9 +100,10 @@ export default [
   // in front of its arch, looking into its room
   const at = Math.hypot(p.x - f.x, p.z - f.z) < 0.01 && p.yaw === q.yaw;
   DF.sim(2); return { pass: at && G.zone === "hub" && !G.trans && G.checkpoint === null };`),
-  step("return from an unbuilt gate lands at the spawn", `
-  // a gate not built yet (the dev menu's Enter a gate) has its arch behind a
-  // sealed mouth: its arch's front would trap the player there
+  step("return from a gate behind a sealed mouth lands at the spawn", `
+  // a gate whose rank is not open (the dev menu's Enter a gate, with E not yet
+  // cleared) has its arch behind a sealed mouth: its arch's front would trap
+  // the player there
   DF.resetCleared(); DF.enterHub(); const sp = [G.player.x, G.player.z, G.player.yaw];
   DF.newRun(5, "grove"); const g = G.gid; DF.enterHub(G.gid); const p = G.player, q = G.world.portals.find((o) => o.gate === "grove");
   const m = G.world.mouths.find((o) => o.rank === q.rank), f = DF.portalFront(q, 3.5);
@@ -333,12 +335,12 @@ export default [
   DF.sim(1); c.out = circle() > 2 && G.zone === "hub";
   return { pass: Object.values(c).every(Boolean), c };`),
   astep("a D gate asks by its own name, and an answer from a test closes the screen", `
-  const g = DF.gateDef("grove"); g.live = true; const c = {};
+  const g = DF.gateDef("grove"), was = g.live; g.live = true; const c = {};
   try {
     DF.clearGate("cave", "fighter"); DF.enterHub(); DF.show("play"); const q = G.world.portals.find((o) => o.gate === "grove"); c.shown = await asked(q);
     c.d = q.open && q.rank === "D" && G.world.mouths[1].open && document.getElementById("enterQ").textContent === "Enter Glowcap Grove (D-rank)?";
     DF.gateAnswer(false); await draw(); c.closed = !up() && G.state === "play";
-  } finally { g.live = false; DF.resetCleared(); }
+  } finally { g.live = was; DF.resetCleared(); }
   return { pass: Object.values(c).every(Boolean), c };`),
   astep("leaving for the main menu under the question closes it", `
   DF.enterHub(); DF.show("play"); const shown = await asked(); DF.toTitle(); await draw();
@@ -415,7 +417,7 @@ export default [
   return { pass: out.length === 0, out };`),
   step("every open arch's No, played, lands outside its trigger", `
   // with a D gate built and the cave cleared, so a D arch is played too
-  const g = DF.gateDef("grove"); g.live = true; const bad = [], seen = [];
+  const g = DF.gateDef("grove"), was = g.live; g.live = true; const bad = [], seen = [];
   try {
     DF.clearGate("cave", "fighter"); DF.setClass("fighter"); DF.enterHub();
     for (const q of G.world.portals.filter((o) => o.open)) {
@@ -425,7 +427,7 @@ export default [
       seen.push(q.gate);
       if (!asked || !(Math.hypot(p.x - o.x, p.z - o.z) > 1) || !(G.world.fieldAt(p.x, p.z) > 0) || G.zone !== "hub") bad.push([q.gate, asked, +p.x.toFixed(2), +p.z.toFixed(2)]);
     }
-  } finally { g.live = false; DF.resetCleared(); DF.enterHub(); }
+  } finally { g.live = was; DF.resetCleared(); DF.enterHub(); }
   return { pass: bad.length === 0 && seen.join() === "cave,sewer,grove", bad, seen };`),
   step("coming back from a gate lands at its arch", `const res = [];
   for (const g of ["cave", "sewer"]) { DF.newRun(5, g); DF.enterHub(DF.G.gid);

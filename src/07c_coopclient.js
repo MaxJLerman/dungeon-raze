@@ -827,7 +827,7 @@ function coopPuppet(e, dt, rt, drt) {
   // The host's state carried on from the snapshot to the drawn time: a
   // wind-up becomes its swing and a swing its recovery on the table's times.
   const keys = Object.keys(d.atks || {}),
-    tm = e.phase >= 2 ? 0.85 : 1;
+    tm = stageTempo(e);
   let s = A.state,
     t = A.tt + (rt - A.t),
     a = A.atk >= 0 ? d.atks[keys[A.atk]] || null : null;
@@ -1058,7 +1058,7 @@ function coopApply(ev, rt) {
       p.kx = ((p.x - e.x) / d) * 16;
       p.kz = ((p.z - e.z) / d) * 16;
     }
-    say(e.def.duo ? WARDEN2.lines[ev[3]] : "The Warden burns hotter", "", 2.5);
+    say(e.def.duo ? WARDEN2.lines[ev[3]] : (e.def.lines && e.def.lines[ev[3]]) || "The Warden burns hotter", "", 2.5);
   } else if (ev[0] === "fed") {
     // a death in the boss's chamber healed it (a dungeon for two); its
     // health follows from the snapshots, so only the line is said

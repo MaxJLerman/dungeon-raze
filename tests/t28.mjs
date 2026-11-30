@@ -1339,7 +1339,8 @@ export default [
         c8 = window.__c8;
       G.manual = true;
       DF.resetCleared();
-      const g = DF.gateDef("grove");
+      const g = DF.gateDef("grove"),
+        was = g.live;
       g.live = true;
       try {
         DF.clearGate("cave", DF.OPT.cls);
@@ -1353,7 +1354,7 @@ export default [
         const solo = G.state === "play" && DF.net() === null && G.zone === "hub" && rankD().rank === "D" && rankD().open === true && G.world.mouths[1].open === true;
         return { pass: coop && solo, coop, solo };
       } finally {
-        g.live = false;
+        g.live = was;
         DF.resetCleared();
       }
     },

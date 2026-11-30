@@ -32,9 +32,20 @@
   looking at the big cave alone; a Return to base and the cave's gate give the small
   cave again, since only a co-op swap or this button passes `big`.
 - **Jump to a boss** (`[data-dev-boss]`, `devBoss(gid, seed?)`, the list
-  in `DEV_BOSSES`, by gate id: `cave` and `sewer`) starts a fresh run at its last rest point, lit and made
+  in `DEV_BOSSES`, by gate id: `cave`, `sewer` and `grove`, The Pale Mother) starts a fresh run at its last rest point, lit and made
   the checkpoint, facing `world.boss`. Seeds 1 to 12 of the cave and the sewer all have a
   rest point before the boss; a cave with only one would start at arrival.
+- **Pale Mother stage** (`[data-dev-stage="1".."4"]`, `devMotherStage(n)`)
+  sets her at the start of stage n to look at a stage and its trip without
+  fighting down to it. Her `step` resets her at once while the player is
+  outside her chamber (`!G.inBoss`), so it first puts the player 8 m (else 6,
+  else 4) from her on open floor with a line to her, facing her, then calls the core
+  `motherStage(n)` (`d-enemies.md`), and plays. With no living mother (in
+  the hall, or another gate's run) it starts her run first as Jump to a boss
+  does, and it makes whatever run it acts on the dev run (`DEV.run`), so
+  nothing is saved. It returns her phase after, or 0 with no heart glade
+  that has her or no clear spot near her (the player is then not moved). `DF.DEV_BOSSES` and `DF.devMotherStage` are exported
+  (`t43`).
 - **Nothing is saved.** `devGate` and `devBoss` set `DEV.run` to the world
   they built (kept through `respawn`, which keeps the world), and
   `DEV.noSave()` is true for that world or while god mode is on. **A run in
@@ -85,8 +96,9 @@
   and kept through world swaps. `hurtPlayer` still runs the dodge (and
   perfect dodge), parry and block branches, so plates can be parried back;
   a block costs no stamina or chip, and any hit past them returns `"none"`.
-  `grabPlayer`, `rootPlayer` (a root crawler's snare, `player.md`) and
-  `blotPlayer` (the Grove's ink blots, `grove.md`) refuse, and `DEV.tick()`
+  `grabPlayer`, `rootPlayer` (a root crawler's snare, `player.md`),
+  `blotPlayer` (the Grove's ink blots, `grove.md`) and `tripSpike` (the Pale
+  Mother's burst, `d-enemies.md`) refuse, and `DEV.tick()`
   at the end of `update` keeps health, stamina, flasks (3), tool charges and
   focus (100) full. `#devBadge` ("GOD") shows at the top of the screen while
   it is on. A new way of hurting, holding, rooting or blotting the player

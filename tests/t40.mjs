@@ -5,9 +5,9 @@ const step = (name, body) => ({ name, eval: `(() => { const { G, cam } = DF; G.m
 const astep = (name, body) => ({ name, eval: `(async () => { const { G, cam } = DF; G.manual = true; ${body} })()` });
 // Grove 5, the Fighter, every enemy gone, one enemy of the given type `dist` m in front of
 // the player and facing them; no blots, no clouds, keys up
-// (the heart is taken away, so the empty glade does not open the exit over the shots)
+// (the heart and her chamber are taken away, so G.inBoss stays false in its arenas)
 const arenaOf = (type, dist, name, body, mk = step) => mk(name, `DF.setClass("fighter"); DF.newRun(5, "grove"); DF.show("play"); G.state = "play";
-  const p = G.player, w = G.world; w.heart = null; G.blots = []; G.clouds = []; G.projs = []; p.lock = null;
+  const p = G.player, w = G.world; w.heart = null; w.boss = null; G.blots = []; G.clouds = []; G.projs = []; p.lock = null;
   for (const k in DF.keys) DF.keys[k] = false;
   G.enemies = []; const e = DF.makeEnemy({ type: "${type}", x: p.x, z: p.z + ${dist}, yaw: Math.PI, node: -1 }); w.resolve(e, e.r); G.enemies.push(e);
   // straight ahead if that is floor, else the first heading round the player with floor and a clear line

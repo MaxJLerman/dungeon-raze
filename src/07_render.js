@@ -646,7 +646,7 @@ function buildLights() {
         x: e.x,
         y: 2.4 + e.y,
         z: e.z,
-        c: [1, 0.3, 0.15],
+        c: e.def.light || [1, 0.3, 0.15],
         i: e.phase >= 2 ? 2.2 : 1.2,
         r: 13,
       });
@@ -1207,8 +1207,14 @@ function render() {
   buildLights();
   // a prop between the camera and the player is thinned out (rendering.md)
   R.setSee(R.cam, { x: p.x, y: 1.1, z: p.z });
+  // the bad trip (07f_trip.js): the world and the rest warped by it, the
+  // player and a mate drawn true, the enemies darker and larger on screen
+  const tk = tripAmount(),
+    th = tk > 0 ? tripHue(G.t) : 0;
   R.begin();
+  R.trip(tk, th, 0);
   R.drawWorld(visiblePieces(w, R.cam.x, R.cam.z, p.x, p.z));
+  R.trip(0, 0, 0);
   posePlayer(p);
   // the Healer's Stillness: the solid figure until it is half faded, then only
   // its shimmer (drawVeil), for which its matrices are still worked out
@@ -1243,13 +1249,23 @@ function render() {
   const cx = R.cam.x,
     cz = R.cam.z;
   // a hidden enemy is not drawn, unless it hides in plain sight (def.disguise:
-  // the lurkcap, drawn as a cap), and then with no eyes, glow or shadow below
+  // the lurkcap, drawn as a cap), and then with no eyes, glow or shadow below.
+  // One so hidden is drawn as the world's caps are under the trip: its hue
+  // turned, never darker or larger, so the trip does not give it away.
+  R.trip(tk, th, 0.45 * tk);
   for (const e of G.enemies) {
     e.vis = (!e.hidden || !!e.def.disguise) && Math.hypot(e.x - cx, e.z - cz) < 66;
     if (!e.vis) continue;
     poseEnemy(e);
-    R.drawNode(e.fig.root, e.fig.rim);
+    if (e.hidden && tk > 0) {
+      R.trip(tk, th, 0);
+      tripDraw(e, 0);
+      R.trip(tk, th, 0.45 * tk);
+    } else tripDraw(e, tk);
   }
+  tripGhostsStep(tk);
+  drawTripGhosts(tk, th);
+  R.trip(tk, th, 0);
   drawCaveIns();
   drawChunks();
   drawMines();
@@ -1260,6 +1276,7 @@ function render() {
   drawSongs();
   drawWakes();
   drawGroveFx();
+  drawMotherFx();
   drawMouths();
   drawDust();
   // ---- fx ----
@@ -1281,10 +1298,10 @@ function render() {
       pu = e.aware ? 1 : 0.45;
     for (const s of e.def.dummy ? [] : [-1, 1]) {
       const q = R.nodePos(f.headN, s * 0.075, 0.03, 0.15);
-      R.sprite(q[0], q[1], q[2], 0.11 * sc, ey[0], ey[1], ey[2], 1.2 * pu);
+      R.sprite(q[0], q[1], q[2], 0.11 * sc, ey[0], ey[1], ey[2], 1.2 * pu * (1 + tk));
     }
     if (e.state === "wind") {
-      const k = sat(e.t / e.atk.wind),
+      const k = sat(e.t / (e.atk.wind * stageTempo(e))),
         q = f.weapon
           ? R.nodePos(f.weapon)
           : f.sac
@@ -1312,8 +1329,10 @@ function render() {
       R.ring(e.x, 0.15, e.z, e.r + 0.5, e.r + 0.9, 1, 0.6, 0.15, 0.9 * pu2);
     }
     if (f.core) {
-      const q = R.nodePos(f.core);
-      R.sprite(q[0], q[1], q[2], e.phase >= 2 ? 1.5 : 0.9, 1, 0.25, 0.1, 0.7);
+      // in the boss's own light's colour, if it has one
+      const q = R.nodePos(f.core),
+        lc = e.def.light || [1, 0.25, 0.1];
+      R.sprite(q[0], q[1], q[2], e.phase >= 2 ? 1.5 : 0.9, lc[0], lc[1], lc[2], 0.7);
     }
   }
   if (p.lock && !p.lock.dead) {

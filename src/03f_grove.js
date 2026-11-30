@@ -128,12 +128,13 @@ function groveLine(Rn, A, B) {
 
 // Glowcap Grove from a seed: glades on its rank's plan joined by twisting
 // root tunnels, alcoves off the glades' rims, solid stalks, rest points every
-// third glade along the path and the heart glade at its end, where the exit
-// opens (heartUpdate in 06_game.js). It returns the shape every generator
-// does (world.md), with boss null: a boss would make G.inBoss quiet the heart
-// glade's pack. The layout and the spawns draw from Rn alone; the dressing
-// (dressGrove in 03g_grovedress.js) draws from a stream of its own,
-// rng((seed * 7919 + 17) >>> 0) as the sewer's Rd, so it never moves them.
+// third glade along the path and the heart glade at its end, the Pale
+// Mother's chamber (06h_mother.js), where the exit opens when she dies. It
+// returns the shape every generator does (world.md), with boss the heart's
+// node (its kind still "heart"). The layout and the spawns draw from Rn
+// alone; the dressing (dressGrove in 03g_grovedress.js) draws from a stream
+// of its own, rng((seed * 7919 + 17) >>> 0) as the sewer's Rd, so it never
+// moves them.
 function genGrove(seed) {
   const S = GROVE,
     rs = rankScale(gateDef("grove").rank),
@@ -287,7 +288,7 @@ function genGrove(seed) {
   // they block movement, sight, routes, shots and the camera. Each keeps
   // GROVE.walk to the wall and to other stalks, out of the lanes into its
   // glade from each tunnel mouth and alcove, and 3 m from shrines, where the
-  // player lands and the middle of the heart, where the exit opens.
+  // player lands and the middle of the heart, where she stands.
   const stalks = [];
   // the distance from (x, z) to the segment a..b
   const segD = (x, z, a, b) => {
@@ -342,40 +343,35 @@ function genGrove(seed) {
   }
 
   // ---- spawns: the Grove's own packs ----
-  // Each fight glade (every glade but the start and the rest glades, and
-  // the heart) takes one of the cave's packs, picked by its depth as a share
+  // Each fight glade (every glade but the start, the rest glades and the
+  // heart) takes one of the cave's packs, picked by its depth as a share
   // of the deepest glade's, its size the pack's times the rank's pack scale,
   // rounded up. Its members are the overgrown types of the pack's (in
   // order, repeated) but for its specials at the front: a wailcap in every
   // third fight glade in node order, and one of the puffer, the crawler and
   // the lurkcap in every other glade and in a wailcap's glade of four or
-  // more. The heart takes the longest pack at least 5 strong, its specials a
-  // wailcap and a puffer and the rest overgrown brutes, and as many more
-  // brutes as it needs to outweigh every other glade (threat + 1 a member).
-  // A member stands on open floor, 1.5 m clear of every stalk and 2 m of
-  // every shrine, or is left out after 30 tries. Half the tunnels have a
-  // post at their middle, a crawler or an overgrown husk (node -1).
+  // more. A member stands on open floor, 1.5 m clear of every stalk and 2 m
+  // of every shrine, or is left out after 30 tries. Half the tunnels have a
+  // post at their middle, a crawler or an overgrown husk (node -1). The
+  // heart holds the Pale Mother alone, in its middle facing the way in,
+  // pushed last as the cave's Warden is.
   const spawns = [],
     // a cave type's overgrown type, and the specials drawn for a glade
     // besides the wailcap
     OVER = { husk: "ohusk", brute: "obrute", spit: "ospit" },
     LONE = ["puffer", "crawler", "lurkcap"],
-    weight = (pk) => pk.reduce((t, type) => t + EDEF[type].threat + 1, 0),
     // a cave pack's overgrown types, its length scaled and rounded up (the
     // 1e-9 keeps a whole product, 5 * 1.2, from rounding up past itself)
-    sized = (pk, least = 0) => {
+    sized = (pk) => {
       const out = [],
-        k = Math.max(least, Math.ceil(pk.length * rs.pack - 1e-9));
+        k = Math.ceil(pk.length * rs.pack - 1e-9);
       for (let i = 0; i < k; i++) out.push(OVER[pk[i % pk.length]]);
       return out;
     };
-  let deepest = 1,
-    largest = CAVE_PACKS[0];
+  let deepest = 1;
   for (const n of nodes) if (n.kind === "glade") deepest = Math.max(deepest, n.depth);
-  for (const pk of CAVE_PACKS) if (pk.length > largest.length) largest = pk;
   const packs = new Map();
-  let fights = 0,
-    heaviest = 0;
+  let fights = 0;
   for (const n of nodes) {
     if (n.kind !== "glade") continue;
     const pk = sized(
@@ -392,11 +388,7 @@ function genGrove(seed) {
     if (!sp.length || pk.length >= 4) sp.push(LONE[(Rn() * LONE.length) | 0]);
     const out = [...sp, ...pk.slice(0, Math.max(0, pk.length - sp.length))];
     packs.set(n, out);
-    heaviest = Math.max(heaviest, weight(out));
   }
-  const heart = ["wailcap", "puffer", ...sized(largest, 5).slice(2).map(() => "obrute")];
-  while (weight(heart) < heaviest) heart.push("obrute");
-  packs.set(hn, heart);
   const place = (type, x, z, node) => {
     const o = { x, z };
     resolve(o, 1.2);
@@ -421,6 +413,15 @@ function genGrove(seed) {
     const q = e.pts[(e.pts.length / 2) | 0];
     place(Rn() < 0.5 ? "crawler" : "ohusk", q.x, q.z, -1);
   }
+  const prev = nodes[path[path.length - 2]];
+  spawns.push({
+    type: "mother",
+    x: hn.x,
+    z: hn.z,
+    yaw: Math.atan2(prev.x - hn.x, prev.z - hn.z),
+    node: hn.id,
+    kind: "boss",
+  });
 
   // ---- mesh: a plain floor, walls and ceiling in moss and soil; the
   // stalks are walls of their own colour. No draws. ----
@@ -555,7 +556,7 @@ function genGrove(seed) {
     nodes,
     edges,
     start,
-    boss: null,
+    boss: hn,
     path,
     minX,
     minZ,

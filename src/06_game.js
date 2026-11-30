@@ -74,6 +74,12 @@ const G = {
   ward: null,
   // how dark the cave is, { v, to }: both 0 to 1, v moving toward to (darkUpdate)
   dark: { v: 0, to: 0 },
+  // the Pale Mother's bad trip (06h_mother.js): a base by her stage, a spike
+  // her spore burst adds, and their sum k, 0 to 1
+  trip: { base: 0, spike: 0, k: 0 },
+  // the Pale Mother's root lanes racing in over the floor (laneWave, 06h_mother.js),
+  // { x0, z0, dx, dz, s, len, w, t, hit, by }
+  lanes: [],
   // this run's score and combo (runFresh, 06a_score.js), the run before
   // it, { score, best, mate } when it scored, and the count of the
   // player's attacks, which keys a combo hit
@@ -2404,9 +2410,11 @@ function resetRun() {
   G.blots = [];
   G.shocks = [];
   G.waves = [];
+  G.lanes = [];
   G.chunks = [];
   G.seal = null;
   G.dark = { v: 0, to: 0 };
+  G.trip = { base: 0, spike: 0, k: 0 };
   G.insp = null;
   G.grabGrace = 0;
   // the Healer's counter, force field and Mend do not outlive the run they were won in
@@ -2661,7 +2669,9 @@ function respawn() {
   G.blots = [];
   G.shocks = [];
   G.waves = [];
+  G.lanes = [];
   G.chunks = [];
+  G.trip = { base: 0, spike: 0, k: 0 };
   // the Warden for two's seal outlives a death: its rock goes back in, and
   // the player gets up at the door spot inside it
   if (G.seal) {
@@ -3076,23 +3086,9 @@ function bossFell(e, quiet = false) {
   SFX.win();
 }
 // The gate out of a run, over the boss's chamber once its boss is dead, or
-// at another spot (the Grove's heart glade, heartUpdate).
+// at another spot.
 function openGate(at = G.world.boss) {
   G.gate = { x: at.x, z: at.z, t: 0 };
-}
-// The Grove's way out, for this branch only (the next puts its boss in the
-// heart glade). Each play step of a world with a heart and no exit yet: once
-// no enemy of the heart glade that can be hit is left, the exit opens in its
-// middle. A hidden one (under the floor, not yet revealed) does not count,
-// so a player is never left hunting what they cannot find. It is not a
-// clear: G.bossDead stays false, so the exit writes no record.
-function heartUpdate() {
-  const h = G.world.heart;
-  for (const e of G.enemies)
-    if (e.node === h.node && !e.dead && !e.hidden && !e.def.dummy) return;
-  openGate(h);
-  say("The way out opens. Step through to leave.", "good", 4);
-  SFX.shrine();
 }
 // What any hit does to the one it lands on, before damage and knock: it
 // flashes, hunts (past the leash), learns where the player is and fills
@@ -3227,39 +3223,44 @@ function hitEnemy(e, dmg, post, o = {}) {
     kill(e);
     return;
   }
-  // A boss's phase is 1 plus the marks (shares of its full health, by
-  // default half) its health is below. Entering a later one roars, once a
-  // hit however many marks it crossed; a phase never falls here.
+  if (bossRise(e)) return;
+  hitReact(e, o);
+}
+// A boss's phase is 1 plus the marks (shares of its full health, by default
+// half) its health is below. Entering a later one roars, once a hit however
+// many marks it crossed; a phase never falls here. True when it rose. After
+// a hit (hitEnemy) and from motherStage, which puts the Pale Mother at a
+// stage as a hit would.
+function bossRise(e) {
+  const p = G.player;
   const ph =
     e.def.boss && !e.def.ownPhases
       ? 1 + (e.def.marks || [0.5]).filter((m) => e.hp < e.def.hp * m).length
       : 0;
-  if (ph > e.phase) {
-    e.phase = ph;
-    e.state = "roar";
-    e.t = 0;
-    e.posture = 0;
-    e.y = 0;
-    SFX.roar();
-    G.shake = 1;
-    G.rings.push({
-      x: e.x,
-      z: e.z,
-      r: 9,
-      t: 0,
-      dur: 0.6,
-      kind: "shock",
-      c: RED,
-    });
-    const d = Math.hypot(e.x - p.x, e.z - p.z) || 1;
-    if (d < 9) {
-      p.kx = ((p.x - e.x) / d) * 16;
-      p.kz = ((p.z - e.z) / d) * 16;
-    }
-    say("The Warden burns hotter", "", 2.5);
-    return;
+  if (ph <= e.phase) return false;
+  e.phase = ph;
+  e.state = "roar";
+  e.t = 0;
+  e.posture = 0;
+  e.y = 0;
+  SFX.roar();
+  G.shake = 1;
+  G.rings.push({
+    x: e.x,
+    z: e.z,
+    r: 9,
+    t: 0,
+    dur: 0.6,
+    kind: "shock",
+    c: RED,
+  });
+  const d = Math.hypot(e.x - p.x, e.z - p.z) || 1;
+  if (d < 9) {
+    p.kx = ((p.x - e.x) / d) * 16;
+    p.kz = ((p.z - e.z) / d) * 16;
   }
-  hitReact(e, o);
+  say((e.def.lines && e.def.lines[ph]) || "The Warden burns hotter", "", 2.5);
+  return true;
 }
 // What a hit shows and gives the player as it lands on e: sparks on the side
 // it came from (amber when a multiplier made it a crit), and unless it is
@@ -3469,7 +3470,10 @@ const HOLD = { max: 2, mash: 0.35, safe: 0.4, grace: 1.5, tick: 0.5 };
 // fast. mash: whether a dodge press counts toward breaking free, or a
 // function that says whether it does now; max: when the hold ends by itself
 // while it does not (while it does, at HOLD.max). D's grabs pass neither.
-function grabPlayer(e, { dps, tx, tz, speed, max = HOLD.max, mash = true }) {
+// press: what one press adds to the hold's clock while struggling works
+// (default HOLD.mash); limit: when the hold ends while it works (default
+// HOLD.max). They are apart from max and mash, which keep their meaning.
+function grabPlayer(e, { dps, tx, tz, speed, max = HOLD.max, mash = true, press, limit }) {
   const p = G.player;
   if (
     (DEV && DEV.god) ||
@@ -3481,7 +3485,7 @@ function grabPlayer(e, { dps, tx, tz, speed, max = HOLD.max, mash = true }) {
     return false;
   p.state = "held";
   unveil(p);
-  p.hold = { by: e, t: 0, tick: 0, jolt: 0, dps, tx, tz, speed, max, mash };
+  p.hold = { by: e, t: 0, tick: 0, jolt: 0, dps, tx, tz, speed, max, mash, press, limit };
   p.buf = null;
   p.lock = null;
   p.sprint = false;
@@ -3558,7 +3562,7 @@ function heldUpdate(dt) {
   h.jolt = Math.max(0, h.jolt - dt * 6);
   // a press is taken either way, so it cannot dodge once the hold is over
   if (hit("dodge") && can) {
-    h.t += HOLD.mash;
+    h.t += h.press ?? HOLD.mash;
     h.jolt = 1;
     SFX.whoosh(false);
   }
@@ -3586,7 +3590,7 @@ function heldUpdate(dt) {
     if (dmg > 0) hurtPlayer(dmg, by, { dmg, dot: true });
   }
   if (p.state !== "held") return;
-  if (h.t >= (can ? HOLD.max : h.max)) releaseHold();
+  if (h.t >= (can ? (h.limit ?? HOLD.max) : h.max)) releaseHold();
 }
 function playerDie() {
   const p = G.player;
@@ -5399,6 +5403,15 @@ function shoot(e, a, dmg, spd) {
   });
   if (NET) NET.onShoot(G.projs[G.projs.length - 1]);
 }
+// The tempo of an enemy's attacks in its phase, by which its wind-ups,
+// recoveries and gaps are multiplied: its table's stageTm for the phase if it
+// has one (the Pale Mother), else 0.85 from phase 2 (the Warden) and 1. Here
+// in 06 so the host copy has it; the drawing reads it too (07_render.js,
+// 07e_motherfx.js), so a wind-up's glow keeps time with the wind-up.
+function stageTempo(e) {
+  const d = e.def;
+  return d.stageTm ? d.stageTm[e.phase - 1] : e.phase >= 2 ? 0.85 : 1;
+}
 function enemyUpdate(e, dt) {
   const p = G.player,
     w = G.world,
@@ -5446,6 +5459,9 @@ function enemyUpdate(e, dt) {
     if (e.y <= 0) landEnemy(e);
     return;
   }
+  // a growth of the Pale Mother's coming up out of the floor: out of the
+  // fight till it is up (her step counts its rise down, 06h_mother.js)
+  if (e.rise > 0) return;
   if (e.yank) {
     // reeled in by the Enforcer's grapple, then reeling from it
     const y = e.yank,
@@ -5486,7 +5502,7 @@ function enemyUpdate(e, dt) {
   e.x += e.kx * dt;
   e.z += e.kz * dt;
   const spdMul = e.phase >= 2 ? 1.2 : 1,
-    tm = e.phase >= 2 ? 0.85 : 1;
+    tm = stageTempo(e);
   if (e.alertIn > 0) {
     e.alertIn -= dt;
     if (e.alertIn <= 0 && alive) {
@@ -6805,11 +6821,12 @@ function update(dt) {
   riftsUpdate(dt);
   holesUpdate(dt);
   cloudsUpdate(dt);
+  lanesUpdate(dt);
+  tripUpdate(dt);
   blotsUpdate(dt);
   shocksUpdate(dt);
   wavesUpdate(dt);
   if (G.seal) sealUpdate(dt);
-  if (G.world.heart && !G.gate) heartUpdate();
   darkUpdate(dt);
   for (const q of G.pending) {
     q.t -= dt;

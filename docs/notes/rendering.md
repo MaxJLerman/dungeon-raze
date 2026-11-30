@@ -253,6 +253,65 @@
   inside a prop, all of it near the eye is in the tube, so the whole view
   wears a fine haze of the prop's colour; the scene and the player read
   through it).
+- **The bad trip** (the Pale Mother's, `grove.md`; `07f_trip.js`). One amount
+  `k` (0 to 1, `tripAmount()`, `G.trip.k` from `tripUpdate` in
+  `06h_mother.js`) warps what is drawn, inside the lit shader: no new pass,
+  no CSS filter, no third program. `FS_LIT` has three uniforms, so `litPlain`
+  and `litSee` both have them: `uTrip`, `uTripHue` (radians) and `uTripDark`.
+  After the rim and before the tone map, while `uTrip > 0`, `c` is turned
+  round the grey axis by `uTripHue × uTrip` (Rodrigues' rotation about
+  `(1,1,1)/√3`) and its saturation raised by `0.5 × uTrip` about its
+  luminance (clamped at 0); then, while `uTripDark > 0`, it is multiplied by
+  `1 - 0.6 × uTripDark`. Both are uniform branches, so at 0 every pixel is
+  what it was bit for bit: hashes of whole frames of the hall, cave 99, a
+  cave with posed enemies, sewer 3 and Grove 5 with no trip were the same
+  before and after the change. **Phones:** at 0 the cost is three uniform
+  uploads per `R.trip` call (five or six a frame) and two branches not taken;
+  the warp itself is a few multiplies per pixel and runs only in her fight.
+  `R.trip(k, hue, dark)` sets the three on the program `begin()` bound,
+  valid between `begin()` and `end()`; `begin()` sets all three to 0.
+  `R.tripV` holds the last values set, for tests (t42 wraps `R.drawNode` and
+  `R.drawWorld` to read it at each draw). **The order in `render()`**, with
+  `k = tripAmount()` and the hue `tripHue(G.t)` (`0.9 + 0.35 sin(0.3 t)`,
+  0.9 under `G.rm`; 0 with no trip):
+  - the world: `R.trip(k, hue, 0)`;
+  - the player and a mate: `R.trip(0, 0, 0)`, drawn true;
+  - the enemies: `R.trip(k, hue, 0.45 k)`, each through `tripDraw(e, k)`
+    (but a hidden one drawn in disguise, the lurkcap among its caps, at
+    `R.trip(k, hue, 0)` through `tripDraw(e, 0)`: as the world's caps, its
+    hue turned, never darker or larger, so the trip does not give it away;
+    shown, it is drawn as the rest),
+    which sets its root's `s` to `tripScale(e, k) × o.sc` (`1 + 0.4 k (0.85
+    + 0.15 sin(3 t + e.ph))`, `1 + 0.4 k` under `G.rm`) around
+    `R.drawNode` and puts the old `s` back. **`o.sc` is never written** (it
+    is read by hits, blocks, steps and shots), so a figure drawn up to 1.4
+    times larger is hit and hits at its true size, and name tags and bars
+    (`def.top`) stay where they were. `R.nodePos` follows the larger figure
+    for that frame, so its eyes, wind-up glow and core sit on it. The
+    wind-up glow's `k` is `e.t / (a.wind × stageTempo(e))` (`enemies.md`,
+    **Boss flags**), so its "lands now" flash (from `k` 0.8) peaks as the
+    wind-up ends in every stage;
+  - the false shapes (`drawTripGhosts`) after the enemies, at
+    `R.trip(k, hue, 1)`;
+  - every other `drawNode` (mines, rifts, rubble): `R.trip(k, hue, 0)`.
+  - Eye sprites (the effects pass) are drawn at alpha × `(1 + k)`.
+  **False shapes** (`tripGhosts`, `{ type, x, z, yaw, t }`, `TRIP_GHOST`).
+  `tripGhostsStep(k)`, once a frame in `render()` after the camera is set,
+  ages them by the game's clock (`G.t`, so a pause holds them), drops one at
+  `life` (1.2 s) or once the camera brings it into the middle third, and,
+  while `k > 0.3` and not `G.rm`, adds one after a random gap of 0.3 to
+  0.9 s, at most 3: on open floor (`fieldAt` ≥ 0.8) in sight of the player,
+  6 to 14 m from the camera, 0.35 to 0.95 rad off its yaw, its point 1 m up
+  on screen (`R.toScreen`) inside the screen's sides and, with the points
+  1 m to each side of it across the view (`R.cam.rx`, `rz`), all on one side
+  of the middle third (`|x - 0.5| > 1/6` of the width), so no part of a
+  broad body such as a brute's reaches in (`tripSide`). The same test drops
+  one the camera has turned toward. With no trip or under `G.rm` there are none. Each is
+  drawn from one cached `makeEnemyFig` of its type (a puffer, crawler,
+  wailcap or overgrown husk, brute or spitter; not the lurkcap), with no rim,
+  shrinking out over its last 0.4 s. They are never in `G.enemies`, so no
+  lock, hit, minimap or sound ever finds them. Looks: `shots/t42-stage1`
+  to `t42-stage4`, `t42-spike`, `t42-rm` and `iphone-se-t42-phone`.
 - `R.setWorld(pos, col, mat, pieces)` uploads the world and frees the one it
   replaces. A cave or the sewer uploads `G.world`'s own arrays (`newRun`).
   **The hall uploads more than its world:** `enterHub` calls it after

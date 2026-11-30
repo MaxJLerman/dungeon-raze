@@ -35,6 +35,7 @@ function devBigCave(seed) {
 const DEV_BOSSES = [
   ["cave", "The Warden"],
   ["sewer", "Old Sluicejaw"],
+  ["grove", "The Pale Mother"],
 ];
 // A fresh run of the gate gid that starts at its last rest point, the one
 // nearest the boss, lit and made the checkpoint so a death wakes there too.
@@ -53,6 +54,38 @@ function devBoss(gid, seed) {
   if (w.boss) p.yaw = Math.atan2(w.boss.x - p.x, w.boss.z - p.z);
   snapCam();
   play();
+}
+// The Pale Mother put at the start of stage n (1 to 4), to look at a stage and
+// its trip without fighting down to it. Her step resets her while the player
+// is outside her chamber, so the player is put in it first: 8 m from her (else
+// 6, else 4) on open floor with a line to her, facing her. With no living mother here (in
+// the hall, or another gate's run) it starts her run first, as devBoss does.
+// The run is made the dev run, so nothing it does is saved. Returns her
+// phase after, or 0 when no heart glade has her or no spot near her is clear.
+function devMotherStage(n) {
+  if (!motherOf()) devBoss("grove");
+  const e = motherOf();
+  if (!e) return 0;
+  DEV.run = G.world;
+  const w = G.world,
+    p = G.player;
+  let placed = false;
+  for (const d of [8, 6, 4]) {
+    for (let k = 0; k < 64 && !placed; k++) {
+      const a = e.yaw + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.1,
+        x = e.x + Math.sin(a) * d,
+        z = e.z + Math.cos(a) * d;
+      if (w.fieldAt(x, z) >= 1.2 && w.los(e.x, e.z, x, z)) {
+        Object.assign(p, { x, z, vx: 0, vz: 0, state: "free", iframe: 0 });
+        placed = true;
+      }
+    }
+  }
+  if (!placed) return 0;
+  p.yaw = Math.atan2(e.x - p.x, e.z - p.z);
+  snapCam();
+  play();
+  return motherStage(n);
 }
 // The Warden for two, fought alone: a co-op run over the fake link (coopSolo)
 // in a cave for two, with the scripted second player fighting. This player
@@ -176,7 +209,11 @@ function devBuild() {
         '<button type="button" data-dev-boss="' + g + '">' + name + "</button>",
     ).join("") +
     "</div>" +
-    '<p class="sub">Warden for two</p><div class="row">' +
+    '<p class="sub">Pale Mother stage</p><div class="row">' +
+    [1, 2, 3, 4]
+      .map((n) => '<button type="button" data-dev-stage="' + n + '">Stage ' + n + "</button>")
+      .join("") +
+    '</div><p class="sub">Warden for two</p><div class="row">' +
     '<button type="button" data-dev-w2="1">Fight</button>' +
     [2, 3, 4]
       .map((n) => '<button type="button" data-dev-w2p="' + n + '">Phase ' + n + "</button>")
@@ -215,6 +252,8 @@ function devBuild() {
   scr.querySelector("[data-dev-big]").addEventListener("click", () => devBigCave());
   for (const b of scr.querySelectorAll("[data-dev-boss]"))
     b.addEventListener("click", () => devBoss(b.dataset.devBoss));
+  for (const b of scr.querySelectorAll("[data-dev-stage]"))
+    b.addEventListener("click", () => devMotherStage(+b.dataset.devStage));
   scr.querySelector("[data-dev-w2]").addEventListener("click", () => devWardenTwo());
   for (const b of scr.querySelectorAll("[data-dev-w2p]"))
     b.addEventListener("click", () => {
@@ -251,7 +290,7 @@ if (devHost(location)) {
     // is not recorded
     noSave: () => DEV.god || (!!G.world && DEV.run === G.world) || (!!DEV.runR && DEV.runR === G.run),
   };
-  Object.assign(DF, { DEV, devUnlockAll, devGate, devBigCave, devBoss, devGod, devWardenTwo, devWardenPhase, devWardenRun: devWardenLive });
+  Object.assign(DF, { DEV, devUnlockAll, devGate, devBigCave, devBoss, DEV_BOSSES, devMotherStage, devGod, devWardenTwo, devWardenPhase, devWardenRun: devWardenLive });
   devBuild();
 }
 DF.devHost = devHost;

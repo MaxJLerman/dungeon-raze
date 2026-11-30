@@ -17,7 +17,7 @@ subagent, name the notes files it must read.
 | Cave generation, the field, collision, sight, routes, rock, water (`03`) | `world.md` | t5, t12, t20, t22 |
 | The big cave (`genWorld` with `big`) | `world.md` | t31, t22 |
 | The sewer: layout, water, pillars, pieces, dressing, spawns (`03c` to `03e`) | `sewer.md`, `world.md` | t22, t23, t24 |
-| Hall, its corridors and rank rooms, gates, run and reset, game state, main menu, screens, the leaving question (`03b`, `06`, `09`); **recipe: add a gate** | `zones.md` | t8, t9, t22, t30, t34, t35 |
+| Hall, its corridors and rank rooms, gates, run and reset, game state, main menu, screens, the leaving question (`03b`, `06`, `09`); **recipe: add a gate** | `zones.md` | t8, t9, t22, t30, t34, t35, t43 |
 | Dev menu, god mode (`src/dev/10_dev.js`) | `dev-menu.md` | t26, t26-build |
 | Actions, bindings | `input.md` | t16, t18 |
 | Touch layout and controls (`08b`, `08c`) | `touch.md` | t13, t14, t15, t19 |
@@ -27,7 +27,7 @@ subagent, name the notes files it must read.
 | Plaques, codes, unlocks, Enforcer, Sapper, Riftwalker | `hidden-classes.md` | t6, t18, t19, t20, t21 |
 | Enemy AI, bound, hidden, safe and aloft enemies, name tags, the dummy; **recipe: add an enemy** | `enemies.md` | t10, t11, t12, t24 |
 | Behaviour hooks, rat, drowned, brood mother, bloater, eel, siren, grabber (`05b`, `06b`, `07b`) | `d-enemies.md`, `enemies.md` | t23, t24 |
-| Glowcap Grove: its layout, dressing, blots and enemies (`03f`, `03g`, `05c`, `06f`, `06g`, `07d`, `08g`) | `grove.md`, `d-enemies.md`, `enemies.md` | t22, t37, t38, t39, t40 |
+| Glowcap Grove: its layout, dressing, blots and enemies, the Pale Mother and the bad trip (`03f`, `03g`, `05c`, `05d`, `06f`, `06g`, `06h`, `07d`, `07e`, `07f`, `08g`, `08h`) | `grove.md`, `d-enemies.md`, `enemies.md`, `rendering.md` | t22, t37, t38, t39, t40, t41, t42, t43 |
 | The crocodile boss and its cavern | `crocodile.md`, `d-enemies.md`, `enemies.md` | t25 |
 | Co-op, the host copy, the wire, the room screen, `relay/` (`06c`, `06d`, `07c`, `08e`) | `coop.md`; `relay/README.md` for the relay | coop-\*, t27, t28, t29 |
 | The Warden for two (`WARDEN2`, its phases, attention, aftershock, grab, seal) | `coop.md`, `enemies.md` | coop-warden, t32 |
@@ -49,16 +49,16 @@ notes file and a row above.
 - The shadow-necromancer class (raising killed enemies) was dropped by the
   owner. Do not reintroduce it unless asked.
 - Built: the hall with six corridors, E to S, each to a room of four arches,
-  one for each gate of the rank (24 gates in `GATES`, two built), and a
+  one for each gate of the rank (24 gates in `GATES`, three built), and a
   library off it. E's room holds the cave (the Warden) and the sewer (seven
   enemy types, Old Sluicejaw), both E gates. A higher rank's corridor opens
   once any gate of the rank below is cleared and the rank has a built gate,
   so D stays sealed until a D gate is live. Glowcap Grove, the first D gate,
-  is built (`feat/glowcap-grove`: 25 glades of glowing caps, ink blots, seven
-  enemy types of its own and an exit in its heart glade in place of a boss)
-  but reachable from the dev menu only (`live: false`); its boss, the mother
-  fungus, is next and opens D, then the twist layer, then the rest of the
-  roster. Six base classes (the Healer too,
+  is built and live (`feat/glowcap-grove`, `feat/pale-mother`: 25 glades of
+  glowing caps, ink blots, seven enemy types of its own and, in its heart
+  glade, the Pale Mother, a boss of four stages whose spores give a bad
+  trip). Clearing any E gate opens D's corridor to it, and it is solo only.
+  The twist layer is next, then the rest of the roster. Six base classes (the Healer too,
   solo and in co-op) and three hidden ones, touch, controller, dev menu, main
   menu and two-player co-op. A co-op room meets in the hall, the two travel
   through the cave's arch together and back, and a cave entered by two is a

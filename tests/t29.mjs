@@ -360,8 +360,13 @@ export default [
   c.open = DF.G.state === "coop";
   const vw = document.documentElement.clientWidth;
   const ctl = [...scr.querySelectorAll("button, input")].filter((e) => c9.shown(e));
-  const wide = ctl.filter((e) => { const r = e.getBoundingClientRect(); return r.left < -0.5 || r.right > vw + 0.5; }).map((e) => e.id || e.textContent);
-  c.inside = wide.length === 0 && scr.scrollWidth <= scr.clientWidth + 1;
+  // a card in the class line may sit past the edge: on a phone on its side
+  // the line scrolls sideways and the sixth card shows at the edge
+  // (zones.md). The line itself must stay on the screen.
+  const out = (e) => { const r = e.getBoundingClientRect(); return r.left < -0.5 || r.right > vw + 0.5; };
+  const wide = ctl.filter((e) => !e.closest(".cards") && out(e)).map((e) => e.id || e.textContent);
+  const lines = [...scr.querySelectorAll(".cards")].filter((e) => c9.shown(e) && out(e));
+  c.inside = wide.length === 0 && lines.length === 0 && scr.scrollWidth <= scr.clientWidth + 1;
   const touch = document.body.classList.contains("touch");
   c.touchOnPhone = touch === navigator.maxTouchPoints > 0;
   const small = ctl.filter((e) => e.getBoundingClientRect().height < 44).map((e) => e.id || e.textContent);

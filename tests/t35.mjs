@@ -281,9 +281,9 @@ export default [
       if (Math.abs(u) > q.r || w < -q.r || w > 1.05) return false; } return true; }); };
   const solo = DF.genHub(), co = DF.genHub(true), co2 = DF.genHub(true);
   // with a D gate built and the cave cleared, the solo hall opens D's mouth and that gate's arch
-  const grove = DF.gateDef("grove"); grove.live = true;
+  const grove = DF.gateDef("grove"), was = grove.live; grove.live = true;
   let open;
-  try { DF.clearGate("cave", "fighter"); open = DF.genHub(); } finally { DF.resetCleared(); grove.live = false; }
+  try { DF.clearGate("cave", "fighter"); open = DF.genHub(); } finally { DF.resetCleared(); grove.live = was; }
   const a = odd(solo, co), fa = flips(solo, co), b = odd(open, co), fb = flips(open, co);
   const c = { twice: same(co.pos, co2.pos), sewer: fa.map((q) => q.gate).join() === "sewer" && a.length > 0 && a.every((k) => at(k, fa)),
     grove: fb.map((q) => q.gate || q.rank).join() === "sewer,grove,D" && b.length > 0 && b.every((k) => at(k, fb)),
@@ -354,11 +354,11 @@ export default [
     for (const yaw of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) { look(x, z, yaw); const n = shown().length; if (n > most) { most = n; where = [x, z, yaw]; } } }
   c.pool = document.querySelectorAll("#plabels .pl").length === 16 && most > 4 && most <= 16;
   // a cleared E opens D once D has a gate built, and D's letter with it
-  const grove = DF.gateDef("grove"); grove.live = true;
+  const grove = DF.gateDef("grove"), was = grove.live; grove.live = true;
   try {
     DF.clearGate("cave", "fighter"); DF.enterHub(); G.manual = true; look(0, -31, -Math.PI / 2); const dl = label("D");
     c.dOpen = !!dl && !dl.classList.contains("sealed");
-  } finally { grove.live = false; DF.resetCleared(); }
+  } finally { grove.live = was; DF.resetCleared(); }
   // only the hall has losHigh: a world with labels and without it is read
   // with its own los, and nothing throws
   const lh = G.world.losHigh; let noHigh = null;
@@ -419,13 +419,13 @@ export default [
   return { pass: bad.length === 0 && Object.keys(done).length === 12 && Object.values(done).every((n) => n === 4), bad: bad.slice(0, 6), done };`),
   step("the co-op hall's arches ignore the save, in the rooms too", `
   DF.resetCleared(); DF.clearGate("cave", "fighter"); DF.clearGate("sewer", "fighter");
-  const g = DF.gateDef("grove"); g.live = true; let w;
-  try { w = DF.genHub(true); } finally { g.live = false; DF.resetCleared(); }
+  const g = DF.gateDef("grove"), was = g.live; g.live = true; let w;
+  try { w = DF.genHub(true); } finally { g.live = was; DF.resetCleared(); }
   const c = { arches: w.portals.filter((q) => q.open).map((q) => q.gate).join() === "cave", mouths: w.mouths.filter((q) => q.open).map((q) => q.rank).join() === "E" };
   return { pass: Object.values(c).every(Boolean), c };`),
   step("the library's lights leave the hall its own", `
-  ${look} DF.resetCleared(); const grove = DF.gateDef("grove"); grove.live = true;
-  try { DF.clearGate("cave", "fighter"); DF.setClass("fighter"); DF.enterHub(); G.manual = true; } finally { grove.live = false; }
+  ${look} DF.resetCleared(); const grove = DF.gateDef("grove"), gwas = grove.live; grove.live = true;
+  try { DF.clearGate("cave", "fighter"); DF.setClass("fighter"); DF.enterHub(); G.manual = true; } finally { grove.live = gwas; }
   const w = G.world, got = [], was = DF.R.setLights;
   DF.R.setLights = (L) => { got.push(L.slice()); return was(L); };
   try {
