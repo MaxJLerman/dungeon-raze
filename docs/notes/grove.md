@@ -4,8 +4,8 @@ The first D gate: glades joined by twisting root tunnels, with giant stalks.
 The design is `docs/superpowers/specs/2026-11-29-glowcap-grove-design.md`,
 and its boss's `docs/superpowers/specs/2026-11-30-pale-mother-design.md`;
 the shared builders, the field and the shape every generator returns are in
-`world.md`. Its `GATES` entry stays `live: false`, so only the dev menu's
-Enter a gate reaches it, and a release build cannot.
+`world.md`. Its `GATES` entry is `live: true` (not `two`), so D's corridor opens once an
+E gate is cleared (`zones.md`, **D opens**) and it can be cleared and recorded.
 
 ## Layout (`genGrove` in `03f_grove.js`, numbers in `GROVE`)
 

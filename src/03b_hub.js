@@ -35,7 +35,7 @@ const GATES = [
   ["E", "station", "Drowned Station"],
   ["D", "flats", "Salt Flats"],
   ["D", "quarry", "The Quarry"],
-  ["D", "grove", "Glowcap Grove"],
+  ["D", "grove", "Glowcap Grove", true],
   ["D", "monastery", "The Monastery"],
   ["C", "rime", "Rime Hollow"],
   ["C", "hive", "The Wax Hive"],

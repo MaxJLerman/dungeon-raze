@@ -27,8 +27,9 @@
 - `enterHub(fromGate, coop = false)` builds the hall and puts the player at
   the start, or 3.5 m in front of the arch whose `gate` is `fromGate`
   (`portalFront(q, 3.5)`), facing the way the arch does: into its room, but
-  only when that arch's rank mouth is open in this hall: a gate not built yet
-  (the dev menu's Enter a gate) has its arch behind a sealed mouth, and the
+  only when that arch's rank mouth is open in this hall: a gate whose rank is
+  sealed (the dev menu's Enter a gate before E is cleared) has its arch behind
+  a sealed mouth, and the
   player is put at the start instead (t8). It uploads the hall's mesh after `resetRun`, with a book for
   every record appended (**The books**, below). With `coop` true it builds
   the co-op hall (`genHub(true)`) and
@@ -512,8 +513,8 @@
   the gate being run (`G.gid`, `"cave"` when there is none) when a boss
   dies (`bossFell`), and says "A new gate has opened in the base." when
   that takes the next rank from closed to open (not in a co-op run, whose
-  hall keeps every rank above E sealed). Today no rank above E has a live
-  gate, so the line is never said.
+  hall keeps every rank above E sealed). The line is said once, the first
+  time an E gate is cleared, since D has a live gate.
 - **Which gates are open.** A gate's `live` says its content is finished.
   `rankOpen(rank, coop = false)`: E is always open; a higher rank is open
   when it has a `live` gate and any gate of the rank below is cleared, by
@@ -523,10 +524,15 @@
   from `rankOpen`. With `coop` (the co-op hall's) the
   save is not read: only gates built for two open, so E alone, with the
   cave, and a co-op host with no save and both pages build the same mesh
-  whatever the pages' saves hold. Today D has no `live` gate, so D stays
-  sealed with E cleared and a Warden kill opens nothing (C to S stay
-  sealed too). A test that sets a gate `live` (t8, t22, t35 use
-  `gateDef("grove")`) puts it back before it ends.
+  whatever the pages' saves hold. **D opens.** Glowcap Grove is `live` (not
+  `two`), so with an E gate cleared D's mouth opens and the Grove's arch with
+  it (the other three of D, not built, stay sealed behind an open mouth); with
+  nothing cleared, and in co-op always, D is sealed. C to S have no live gate,
+  so they stay sealed. The Grove's clear is recorded as the cave's is
+  (`bossFell`, `runEnd`): a book on D's board 2 of the library and a chip in
+  the ledger (`t43`). A test that sets a gate `live` puts it back to the
+  value it had before the step, not to `false` (t8, t35, t28, coop-host use
+  `gateDef("grove")`, now live, to be sure of the state either way).
 
 - A button style that outranks `.scr button:hover` and sets a background sets
   the text colour too, or the hover's dark text shows on it.
@@ -720,14 +726,14 @@
    point its spawn packs at them. Until then a live gate runs on the cave's
    types (the sewer has its own types throughout, the crocodile in the
    cavern).
-5. Extend `tests/t8.mjs` and `tests/t22.mjs`: t8's "D stays sealed with E
-   cleared" step expects which mouths and arches are open with E cleared,
+5. Extend `tests/t8.mjs` and `tests/t22.mjs`: t8's "D opens with E cleared"
+   step expects which mouths and arches are open with E cleared,
    "sealed arches and mouths are solid" walks into the sealed ones only,
    and t35's "a room's own lights are picked in it" checks that each of
    the 24 slots' lights, as it would be when open, reaches no other rank's
    floor, and t22's table and rank steps
    (`DF.GATES`, `rankOpen`, `archOpen`) say which gates are live. A test
-   that sets a gate `live` puts it back.
+   that sets a gate `live` puts it back to what it was.
 
 ## Tests
 
@@ -745,8 +751,9 @@
   as well). Look at `shots/t8-enter.png` and `shots/iphone-se-t8-enter.png`.
   Every walk into a gate starts in front of its arch and faces into it
   (`stand(q, d)`, `toGate`). t8 also holds the arches (24, in `GATES`'
-  order) and the mouths (six, 5 m apart, E at +X), which are open, D's
-  mouth sealed with the cave cleared, every sealed arch and mouth doing
+  order) and the mouths (six, 5 m apart, E at +X), which are open (E's
+  with nothing cleared, D's too once the cave is cleared, with only the Grove's
+  arch in it), every sealed arch and mouth doing
   nothing and solid, every arch's No landing on floor (from the entry and
   played, for every open arch, Glowcap Grove's too), coming back from the
   cave and the sewer in front of each one's own arch looking into the
@@ -754,7 +761,7 @@
   through E's mouth and corridor to the cave's arch asking "Enter The Cave
   (E-rank)?", the room's own arch names and none of a neighbour's through
   its walls (`hall HUD`), the question's text for
-  The Cave and, with Glowcap Grove set `live` for the step, for a D gate;
+  The Cave and for a D gate;
   t22 holds `GATES` (24, four a rank, which are live and built for two),
   the rank rule, an old save's `E` and `D` read as the cave and the sewer,
   and that `newRun` throws on an id that is not a gate.
@@ -784,9 +791,8 @@
   to end past the braziers and the table with no stop and no push off
   the line; the solo and
   co-op halls the same mesh but where an arch or a mouth is open in one and
-  sealed in the other (the sewer's arch with nothing cleared; with Glowcap
-  Grove set `live` for the step and put back, as D has no live gate, and
-  the cave cleared, the sewer's arch, D's mouth and Glowcap Grove's arch);
+  sealed in the other (the sewer's arch with nothing cleared; with the cave
+  cleared, the sewer's arch, D's mouth and Glowcap Grove's arch);
   the labels (the door
   from the arrival point and no letter in the hall facing south, each
   mouth's letter once from the hall's middle facing north, E's lit and the
@@ -797,7 +803,7 @@
   Sewer, Hollow Wood and Drowned Station with " · Sealed", and with
   `HUB_OPT.sealedNames` false "Sealed", put back in a `finally`), the pool
   of 16 slots and never more on show from any point of the hall on a 2 m
-  grid facing four ways, D's opening with it (Glowcap Grove `live` again), a world with labels and no
+  grid facing four ways, D's opening with it, a world with labels and no
   `losHigh` read with its `los`, none in a cave); the camera under the
   lintels through both doors at every pitch, always 0.3 m under the
   ceiling, with at most 11 views off the door's middle let stand closer

@@ -21,7 +21,8 @@
   of four arches, one for each gate of the rank (`GATES`, 24 gates, two
   built). E's room holds the cave and the sewer. A higher rank's corridor
   opens once any gate of the rank below has had its boss killed and while the
-  rank has a built gate, so D stays sealed until a D gate is built. Ranks
+  rank has a built gate: D opens with Glowcap Grove, which is live, and C to
+  S stay sealed until a gate of theirs is built. Ranks
   carry no difficulty or rewards yet; the owner wants enemy difficulty and
   kill rewards to scale by rank, with S the hardest.
 - Controller support was added on branch `feat/controller-support`, tested
@@ -687,7 +688,42 @@
     which are all first guesses.
   - Next: the second branch, the mother fungus in the heart glade and the
     bad trip, which makes the Grove a gate that can be cleared, sets its
-    entry live and so opens D.
+    entry live and so opens D. That is the next record.
+
+- Branch `feat/pale-mother` (off `feat/glowcap-grove`) is the second of the
+  two, the Pale Mother, the Grove's boss. The design is
+  `docs/superpowers/specs/2026-11-30-pale-mother-design.md` and the plan
+  `docs/superpowers/plans/2026-11-30-pale-mother.md`; the detail is in
+  `d-enemies.md` (**The Pale Mother**), `grove.md`, `rendering.md` (**The bad
+  trip**), `zones.md` and `dev-menu.md`. What it built, in six tasks:
+  - Shared boss pieces: a boss's own roar line, per-stage timing and light,
+    and a hold's `press` and `limit`, with the Warden's numbers unchanged.
+  - Her: she stands in the heart glade (the first branch's heart pack and
+    exit are gone), never moves, and has four stages at every 25% of her
+    health, each adding an attack and a shorter wind-up: a spore burst, a
+    root sweep, growths (fighters that rise from the floor), a swallow and
+    root lanes. `motherStage(n)` sets a stage for tests and the dev menu.
+  - The bad trip: her spores and her stage warp the world's colour and
+    darkness and draw figures larger, with false shapes at the screen's
+    edges. It never changes what can be hit, never hides the player's own
+    figure, the HUD or the touch controls, and fades on her death, a death
+    and leaving.
+  - **D opens.** The Grove's `GATES` entry is `live: true`. Clearing the cave
+    or the sewer opens D's corridor, and the Grove's arch in it (the other
+    three of D are not built); in co-op D stays shut. Her death clears the
+    gate and records a run of rank D, which the library shelves and the
+    ledger lists.
+  - The dev menu lists The Pale Mother under Jump to a boss and has four
+    stage buttons.
+  - Tests: `t41` (her fight), `t42` (the trip), `t43` (D opens, the record,
+    the dev menu); t8, t22, t28, t35 and `coop-host` were changed where they
+    pinned D sealed, and the ones that set the Grove `live` put it back to
+    its value from before.
+  - Not seen by hand: all of it. Every number of her fight and the trip is
+    a first guess.
+  - Next: the owner's playtest of the Grove and of her, then the twist layer
+    (rare, 1 run in 10, with dev-menu switches), then the other 20 gates of
+    the roster.
 
 ## Backlog, roughly in the order discussed
 
@@ -695,9 +731,9 @@
 2. Build the roster's gates, one project each, and give ranks meaning (enemy
    difficulty and kill rewards per rank). The sewer (`feat/sewer`,
    `feat/d-enemies`, `feat/d-enemies-water`, `feat/crocodile`,
-   `feat/crocodile-2`) is an E gate now. Glowcap Grove, a D gate, is built but
-   for its boss (`feat/glowcap-grove`); its next branch, the mother fungus and
-   the bad trip, opens D's corridor; then the twist layer (rare, 1 run in 10, with dev-menu
+   `feat/crocodile-2`) is an E gate now. Glowcap Grove, a D gate, is built and
+   live (`feat/glowcap-grove`, `feat/pale-mother`: the Pale Mother and the bad
+   trip), and D's corridor is open; next the owner's playtest of it, then the twist layer (rare, 1 run in 10, with dev-menu
    switches); then the other 20 gates of the roster in
    `docs/superpowers/specs/2026-11-29-gate-rooms-design.md`. Revisit whether dying should send the player back
    to the base once there are rewards to lose.

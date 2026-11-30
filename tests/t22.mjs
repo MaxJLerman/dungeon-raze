@@ -62,33 +62,26 @@ export default [
     return { pass: p.state === "attack" && p.move === p.cls.dash && sp < run * 0.8 && ds > run * 0.8, move: p.move, state: p.state, sp, ds, run };`),
   step("gates are a table of 24, four a rank", `const T = DF.GATES;
   return { pass: T.length === 24 && DF.GRADE_IDS.every(r => DF.rankGates(r).length === 4)
-    && T.filter(g => g.live).map(g => g.id).join() === "cave,sewer"
+    && T.filter(g => g.live).map(g => g.id).join() === "cave,sewer,grove"
     && T.filter(g => g.two).map(g => g.id).join() === "cave"
     && DF.gateDef("sewer").rank === "E" && DF.gateDef("__proto__") === null };`),
-  step("D stays sealed with E cleared while D has no live gate", `DF.resetCleared();
+  step("D is sealed until an E gate is cleared, then opens with the Grove live", `DF.resetCleared();
   const before = DF.rankOpen("D"); DF.clearGate("cave", "fighter");
   const after = DF.rankOpen("D"); DF.resetCleared();
-  return { pass: DF.rankOpen("E") && !before && !after };`),
+  return { pass: DF.rankOpen("E") && !before && after };`),
   step("any one gate of the rank below opens the next", `DF.resetCleared();
-  const d = DF.gateDef("grove"); d.live = true; let shut, open;
+  const d = DF.gateDef("grove"); let shut, open;
   try {
     shut = DF.rankOpen("D"); DF.clearGate("sewer", "fighter");
     open = DF.rankOpen("D") && DF.archOpen(d) && !DF.archOpen(DF.gateDef("flats"));
-  } finally { d.live = false; DF.resetCleared(); }
+  } finally { DF.resetCleared(); }
   return { pass: !shut && open };`),
-  step("killing the cave's boss records the cave and says nothing while D has no live gate", `DF.resetCleared(); DF.newRun(99); DF.show("play"); G.state = "play";
+  step("killing the cave's boss records the cave and says a new gate has opened", `DF.resetCleared(); DF.newRun(99); DF.show("play"); G.state = "play";
   const b = G.enemies.find((e) => e.def.boss); b.hp = 0; DF.kill(b);
-  const said = G.msgs.some((m) => /new gate has opened/.test(m.text || m.t || ""));
-  const c = { cleared: DF.gateCleared("cave"), rank: DF.rankCleared("E"), quiet: !said, saved: Object.values(JSON.parse(localStorage.getItem("dungeon-raze.v2")).c).some((l) => l.includes("cave")) };
+  const said = G.msgs.filter((m) => /new gate has opened/.test(m.text || m.t || "")).length;
+  const c = { cleared: DF.gateCleared("cave"), rank: DF.rankCleared("E"), said: said === 1, saved: Object.values(JSON.parse(localStorage.getItem("dungeon-raze.v2")).c).some((l) => l.includes("cave")) };
   DF.resetCleared();
-  return { pass: Object.values(c).every(Boolean), c };`),
-  step("killing the cave's boss says a new gate has opened once D has one", `DF.resetCleared(); const d = DF.gateDef("grove"); d.live = true; let said;
-  try {
-    DF.newRun(99); DF.show("play"); G.state = "play";
-    const b = G.enemies.find((e) => e.def.boss); b.hp = 0; DF.kill(b);
-    said = G.msgs.filter((m) => /new gate has opened/.test(m.text || m.t || "")).length;
-  } finally { d.live = false; DF.resetCleared(); }
-  return { pass: said === 1, said };`),
+  return { pass: Object.values(c).every(Boolean), c, said };`),
   step("an old save's E and D become the cave and the sewer", `DF.resetCleared(); localStorage.setItem("dungeon-raze.v2",
   JSON.stringify({ c: { fighter: ["E", "D", "C", 7, "cave"] } })); DF.loadOpt();
   const c = JSON.stringify(DF.CLEARED.fighter); DF.resetCleared();
