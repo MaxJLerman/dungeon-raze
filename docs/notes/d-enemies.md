@@ -152,7 +152,7 @@ puts these in), so for now only tests and the dev menu meet them.
   trig 4), is a swell through the wind-up (`posePuffer` scales the chest up
   to 1.38, the gills light) and a cone of spores in the act. Its `act` hook
   reaches a player within `reach` and within `arc` radians of its facing
-  (centre to centre, no wall test), once an attack, on any step of the act,
+  (centre to centre) with a clear line (`w.los`, so a stalk gives cover), once an attack, on any step of the act,
   through `hurtPlayer`; only a `"hit"` result also calls `blotPlayer(2)`, so a
   block, a parry or a dodge's invulnerability gives no blot (a guard facing
   it takes the chip and no blot). Poise 0, so any hit in the wind-up stops
@@ -330,7 +330,7 @@ D type plays online yet (D is sealed in co-op).
 - Run `tests/t40.mjs` after any change to the spore puffer, the root
   crawler, the spore cloud or the root:
   `SCRIPT=$PWD/tests/t40.mjs node test.mjs smoke`. It checks their tables, the
-  swell and a spray that blots (not through a guard or a dodge), the spore
+  swell and a spray that blots (not through a guard, a dodge or a stalk), the spore
   cloud (blots, hurts nobody) beside the bloater's (unchanged), the crawler
   hidden while it comes, its tell before the snare, the root (`player.md`)
   and the four shots above: look at them.
@@ -365,8 +365,9 @@ D type plays online yet (D is sealed in co-op).
   room is too hard with rats and bloaters in it, are the questions.
 - The spore puffer, the spore cloud, the root crawler and the root are
   untested by hand. Every number (`SPORE`, `ROOT`, both types' stats and
-  attacks, the crawler's 4 s between snares) is a first guess. The spray
-  passes through a stalk (no wall test), and the snare's reach is centre to
+  attacks, the crawler's 4 s between snares) is a first guess. The spray's
+  line is one ray, centre to centre, so a player half behind a stalk is
+  covered or not by where their centre is; the snare's reach is centre to
   centre, so a crawler that holds 1.2 m off can snare a player standing at
   the very edge.
 - A hidden grabber is invisible until it strikes, and its grate is the only

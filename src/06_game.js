@@ -6745,9 +6745,11 @@ function separate() {
         d = Math.hypot(dx, dz),
         m = a.r + p.r;
       if (d < m && d > 1e-4) {
-        // a rooted player is not shoved: the enemy gives way
+        // a rooted player is not shoved: an ordinary enemy gives way. The
+        // dummy, a boss and a bound body never yield, rooted or not
         const k = (m - d) / d,
-          wp = p.root > 0 ? 0 : a.def.poise || bound(a) ? 1 : 0.6;
+          firm = a.def.dummy || a.def.boss || bound(a),
+          wp = p.root > 0 && !firm ? 0 : a.def.poise || bound(a) ? 1 : 0.6;
         p.x += dx * k * wp;
         p.z += dz * k * wp;
         a.x -= dx * k * (1 - wp);

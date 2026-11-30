@@ -153,6 +153,44 @@ export default [
     } finally { if (DF.DEV) DF.DEV.god = false; DF.setClass("fighter"); }
     return { pass: Object.values(c).every((v) => v === true), ...c };`),
 
+  crawler("rooted, only an ordinary enemy gives way", `
+    // Ruling R4: the dummy, a boss and a bound body never yield; an ordinary enemy gives way to rooted feet
+    const by = DF.makeEnemy({ type: "crawler", x: p.x + 3, z: p.z, yaw: 0, node: -1 }), c = {};
+    const press = (type) => { const o = DF.makeEnemy({ type, x: p.x + 0.5, z: p.z, yaw: 0, node: -1 }); G.enemies = [o];
+      p.state = "free"; p.iframe = 0; const r = DF.rootPlayer(by, DF.ROOT.max);
+      const px = p.x, pz = p.z, ox = o.x, oz = o.z; DF.separate();
+      return { r, pm: Math.hypot(p.x - px, p.z - pz), om: Math.hypot(o.x - ox, o.z - oz) }; };
+    const d = press("dummy"); c.dummy = d.r && d.om < 1e-9 && d.pm > 0.3;
+    const h = press("husk"); c.husk = h.r && h.pm < 1e-9 && h.om > 0.3;
+    DF.releaseRoot();
+    return { pass: Object.values(c).every((v) => v === true), ...c, d, h };`),
+  step("a stalk gives cover from the spray", `
+    // either side of a thin stalk, 3.95 m apart: the spray is wound up by hand and lands, or not
+    DF.setClass("fighter"); let at = null;
+    for (const seed of [5, 1, 7, 99, 2, 9, 3, 4, 6, 8, 11, 12]) {
+      DF.newRun(seed, "grove"); DF.show("play"); G.state = "play"; const w = G.world;
+      for (const st of w.stalks) {
+        if (st.r > 1.35) continue; const off = (3.95 - 2 * st.r) / 2;
+        for (let a = 0; a < 6.28 && !at; a += 0.3) {
+          const ux = Math.sin(a), uz = Math.cos(a), ex = st.x + ux * (st.r + off), ez = st.z + uz * (st.r + off), px = st.x - ux * (st.r + off), pz = st.z - uz * (st.r + off);
+          if (w.fieldAt(ex, ez) < 0.6 || w.fieldAt(px, pz) < 0.5 || w.los(ex, ez, px, pz)) continue;
+          // a clear spot for the control, as far from the puffer
+          for (let b = 0.6; b < 3.2 && !at; b += 0.2) for (const sg of [1, -1]) { const q = a + Math.PI + sg * b, cx = ex + Math.sin(q) * 3.6, cz = ez + Math.cos(q) * 3.6;
+            if (!at && w.fieldAt(cx, cz) >= 0.9 && w.los(ex, ez, cx, cz)) at = { ex, ez, px, pz, cx, cz }; }
+        }
+        if (at) break;
+      }
+      if (at) break;
+    }
+    if (!at) return { pass: false, why: "no thin stalk with floor both sides" };
+    const p = G.player;
+    const spray = (x, z) => { G.enemies = []; G.blots = []; G.projs = []; p.x = x; p.z = z; p.state = "free"; p.iframe = 0; p.hp = p.maxHp; p.lock = null;
+      const e = DF.makeEnemy({ type: "puffer", x: at.ex, z: at.ez, yaw: 0, node: -1 }); G.enemies.push(e);
+      e.yaw = Math.atan2(x - e.x, z - e.z); e.aware = true; e.atk = e.def.atks.spray; e.state = "wind"; e.t = e.atk.wind;
+      DF.sim(0.6, () => { p.stam = p.maxStam; p.x = x; p.z = z; });
+      return { hurt: p.hp < p.maxHp, blots: G.blots.length, d: Math.hypot(x - e.x, z - e.z) }; };
+    const behind = spray(at.px, at.pz), clear = spray(at.cx, at.cz);
+    return { pass: !behind.hurt && behind.blots === 0 && clear.hurt && clear.blots >= 1, behind, clear };`),
   step("the dev menu's gate still enters the Grove", `
     if (!DF.devGate) return { pass: true, skipped: "release build" };
     DF.devGate("grove"); G.manual = true;

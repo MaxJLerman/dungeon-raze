@@ -28,12 +28,14 @@ EDEF.puffer = {
 // tick how often it blots a player inside it (cloudsUpdate). It hurts nobody.
 const SPORE = { r: 1.2, life: 3, tick: 0.5 };
 EBEH.puffer = {
-  // the spray reaches a player within reach and arc of its facing, once an
-  // attack, any step of the act; a block, a parry or a dodge takes it whole
+  // the spray reaches a player within reach and arc of its facing with a
+  // clear line (a stalk gives cover), once an attack, any step of the act; a
+  // block, a parry or a dodge takes it whole
   act(e, dt, c) {
     const a = e.atk;
     if (a.kind !== "spray" || e.hitDone) return;
     if (c.dist > a.reach || Math.abs(angDiff(e.yaw, c.toP)) > a.arc) return;
+    if (!c.w.los(e.x, e.z, c.p.x, c.p.z)) return;
     e.hitDone = true;
     if (hurtPlayer(a.dmg, e, a) === "hit") blotPlayer(2);
   },

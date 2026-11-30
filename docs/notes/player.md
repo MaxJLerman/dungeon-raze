@@ -97,7 +97,11 @@ hold and not a state: the player keeps fighting.
   - the final movement: `mvx`, `mvz`, `vx`, `vz`, `kx` and `kz` are zeroed
     before the knockback is damped and the step integrated, so a swing's
     lunge and a hit's knock move nothing; and in `separate` a rooted player
-    is not shoved: the enemy gives way the whole overlap.
+    is not shoved by an ordinary enemy, which gives way the whole overlap.
+    The training dummy, a boss (`def.boss`) and a bound body (`bound(e)`)
+    never yield, rooted or not: against them the old rule stands and the
+    rooted player is pushed out as ever (the dummy never moves, a bound body
+    never leaves its footing).
   Attacks, the heavy, the guard and parry, a flask, tools that do not dash,
   the ability (but blink and grapple) and the lock all work. An execution
   still moves the player to the staggered enemy.
