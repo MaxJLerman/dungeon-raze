@@ -49,7 +49,7 @@ notes file and a row above.
 - The shadow-necromancer class (raising killed enemies) was dropped by the
   owner. Do not reintroduce it unless asked.
 - Built: the hall with six corridors, E to S, each to a room of four arches,
-  one for each gate of the rank (24 gates in `GATES`, two built), and a
+  one for each gate of the rank (24 gates in `GATES`, three built), and a
   library off it. E's room holds the cave (the Warden) and the sewer (seven
   enemy types, Old Sluicejaw), both E gates. A higher rank's corridor opens
   once any gate of the rank below is cleared and the rank has a built gate,

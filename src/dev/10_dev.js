@@ -57,11 +57,11 @@ function devBoss(gid, seed) {
 }
 // The Pale Mother put at the start of stage n (1 to 4), to look at a stage and
 // its trip without fighting down to it. Her step resets her while the player
-// is outside her chamber, so the player is put in it first: 8 m from her on
-// open floor with a line to her, facing her. With no living mother here (in
+// is outside her chamber, so the player is put in it first: 8 m from her (else
+// 6, else 4) on open floor with a line to her, facing her. With no living mother here (in
 // the hall, or another gate's run) it starts her run first, as devBoss does.
 // The run is made the dev run, so nothing it does is saved. Returns her
-// phase after, or 0 when no heart glade has her.
+// phase after, or 0 when no heart glade has her or no spot near her is clear.
 function devMotherStage(n) {
   if (!motherOf()) devBoss("grove");
   const e = motherOf();
@@ -69,15 +69,19 @@ function devMotherStage(n) {
   DEV.run = G.world;
   const w = G.world,
     p = G.player;
-  for (let k = 0; k < 64; k++) {
-    const a = e.yaw + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.1,
-      x = e.x + Math.sin(a) * 8,
-      z = e.z + Math.cos(a) * 8;
-    if (w.fieldAt(x, z) >= 1.2 && w.los(e.x, e.z, x, z)) {
-      Object.assign(p, { x, z, vx: 0, vz: 0, state: "free", iframe: 0 });
-      break;
+  let placed = false;
+  for (const d of [8, 6, 4]) {
+    for (let k = 0; k < 64 && !placed; k++) {
+      const a = e.yaw + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.1,
+        x = e.x + Math.sin(a) * d,
+        z = e.z + Math.cos(a) * d;
+      if (w.fieldAt(x, z) >= 1.2 && w.los(e.x, e.z, x, z)) {
+        Object.assign(p, { x, z, vx: 0, vz: 0, state: "free", iframe: 0 });
+        placed = true;
+      }
     }
   }
+  if (!placed) return 0;
   p.yaw = Math.atan2(e.x - p.x, e.z - p.z);
   snapCam();
   play();

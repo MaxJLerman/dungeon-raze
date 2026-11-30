@@ -8,7 +8,8 @@ to a room with four arches, one for each gate of that rank. In E's room the
 cave and the sewer are open. In the cave you kill the boss in the deepest
 chamber and return to the hall through the gate it opens. The sewer has its own
 enemies and its own boss. Killing the boss of any gate opens the next rank's
-corridor, but no D gate is built yet, so D stays sealed.
+corridor, and D has one gate built, Glowcap Grove, so D opens once any E gate is
+cleared; C to S stay sealed.
 
 This is a spike: it exists to find out whether the combat feels good. It is not
 a finished game, and nothing in it is balanced by hand yet.
@@ -440,7 +441,7 @@ Screenshots go to `shots/`.
 | `tests/t5.mjs`  | Forty generated caves for blocked tunnels and bad spawn points                          |
 | `tests/t6.mjs`  | Every class: chain, heavy, tool, ability, rebinding, bot run per class                  |
 | `tests/t7.mjs`  | Screenshots of the menus and each class                                                 |
-| `tests/t8.mjs`  | The hall, its six mouths and the 24 arches in the rank rooms, the gate's question (Enter, Stay out and the throw out of the arch, landing on floor from every arch), which mouths and arches are open and D staying sealed while it has no live gate, sealed ones solid, the walk from the start into E's room to the cave's arch, coming back in front of a gate's own arch, transition, training dummy and return to base (answering the leaving question). Run in `hub` mode |
+| `tests/t8.mjs`  | The hall, its six mouths and the 24 arches in the rank rooms, the gate's question (Enter, Stay out and the throw out of the arch, landing on floor from every arch), which mouths and arches are open and D opening with E cleared (only the Grove's arch in it), sealed ones solid, the walk from the start into E's room to the cave's arch, coming back in front of a gate's own arch, transition, training dummy and return to base (answering the leaving question). Run in `hub` mode |
 | `tests/t9.mjs`  | Screenshots of the hall, its mouths, an open and a sealed arch, each rank room, the whole hall from above, the dummy, the library and the arrival in the cave. Run in `hub` mode, also with `DEVICE=iphone-se` |
 | `tests/t10.mjs` | Enemy name tags, threat colours, look zone, How to play screen                          |
 | `tests/t11.mjs` | Screenshots of the name tags and the How to play screen                                 |
@@ -454,7 +455,7 @@ Screenshots go to `shots/`.
 | `tests/t19.mjs` | The plaques by touch on every device. Run in `hub` mode with `touch-all.mjs` |
 | `tests/t20.mjs` | Rock in the walkable field and the cave-in that uses it. Run in `smoke` mode |
 | `tests/t21.mjs` | The Riftwalker's rift ends, crossing and Drop. Run in `smoke` mode |
-| `tests/t22.mjs` | The sewer: water, the table of gates, ranks opening and the save (old grade letters carried over), the layout over many seeds, brick and water drawing, only drawing what is seen, screenshots. Run in `smoke` mode |
+| `tests/t22.mjs` | The sewer: water, the table of gates (the cave, the sewer and the Grove live), ranks opening (D with the Grove) and the save (old grade letters carried over), the layout over many seeds, brick and water drawing, only drawing what is seen, screenshots. Run in `smoke` mode |
 | `tests/t23.mjs` | The D enemies: behaviour hooks, the rat, the drowned and the brood mother, their bodies, and where the sewer places them, with screenshots. Run in `smoke` mode |
 | `tests/t24.mjs` | The siren, eel, bloater and drain grabber: rules for enemies bound to water or a wall, the held player, each type, and where the sewer places them, with screenshots. Run in `smoke` mode |
 | `tests/t25.mjs` | Old Sluicejaw, the D boss: its body, place, modes, death roll, health marks, a whole D run from the hall, the tunnel phase and its plates, the falling ceiling, the bloaters down the falls and its shadow, the Healer's guardian striking its wind-up on land without cancelling it, with screenshots. Run in `smoke` mode |

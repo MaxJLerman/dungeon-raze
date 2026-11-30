@@ -38,13 +38,13 @@
 - **Pale Mother stage** (`[data-dev-stage="1".."4"]`, `devMotherStage(n)`)
   sets her at the start of stage n to look at a stage and its trip without
   fighting down to it. Her `step` resets her at once while the player is
-  outside her chamber (`!G.inBoss`), so it first puts the player 8 m from
-  her on open floor with a line to her, facing her, then calls the core
+  outside her chamber (`!G.inBoss`), so it first puts the player 8 m (else 6,
+  else 4) from her on open floor with a line to her, facing her, then calls the core
   `motherStage(n)` (`d-enemies.md`), and plays. With no living mother (in
   the hall, or another gate's run) it starts her run first as Jump to a boss
   does, and it makes whatever run it acts on the dev run (`DEV.run`), so
   nothing is saved. It returns her phase after, or 0 with no heart glade
-  that has her. `DF.DEV_BOSSES` and `DF.devMotherStage` are exported
+  that has her or no clear spot near her (the player is then not moved). `DF.DEV_BOSSES` and `DF.devMotherStage` are exported
   (`t43`).
 - **Nothing is saved.** `devGate` and `devBoss` set `DEV.run` to the world
   they built (kept through `respawn`, which keeps the world), and

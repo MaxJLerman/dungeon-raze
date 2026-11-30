@@ -18,8 +18,8 @@
   phone has been played on yet.
 - The game starts in a base of operations: a built hall with six corridors,
   one for each rank, E to S, and a training dummy. A corridor leads to a room
-  of four arches, one for each gate of the rank (`GATES`, 24 gates, two
-  built). E's room holds the cave and the sewer. A higher rank's corridor
+  of four arches, one for each gate of the rank (`GATES`, 24 gates, three
+  built). E's room holds the cave and the sewer, D's the Grove. A higher rank's corridor
   opens once any gate of the rank below has had its boss killed and while the
   rank has a built gate: D opens with Glowcap Grove, which is live, and C to
   S stay sealed until a gate of theirs is built. Ranks
