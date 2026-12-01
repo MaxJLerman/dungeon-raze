@@ -30,6 +30,19 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   made from a Blob of `"(function(localStorage,document,window,navigator){"
   - COOP_HOST_SRC + "})().worker(self);"`, so there is still one HTML file.
 `tests/lib/coop.mjs` loads it in Node the same way.
+  Every build also writes the same source as an ES module, `host.mjs`,
+  beside the page (`dist/host.mjs`, or beside `--out`'s file): `export const
+  build` (the stamp) and `export function makeHost(localStorage, document,
+  window, navigator)`, whose body is the host source. Called with no
+  arguments it returns what `coopMakeHost()` returns, with the same four
+  names undefined. A Node server and a Durable Object import this, as neither
+  can evaluate a string. The page still embeds `COOP_HOST_SRC`. A dev and a
+  release build write the same module (`t26-build`). The source already
+  starts with `'use strict'`, so the module changes no behaviour.
+  `node --expose-gc tools/host-bench.mjs [--steps 3600] [--rooms 10]` (after
+  a build) times a host step for a solo small cave and a big cave for two,
+  prints the bytes a second each player is sent, and the memory of `--rooms`
+  more big-cave rooms.
 - **`NET`.** `let NET = null` beside `DEV` in `06_game.js`. It is set only
   for the length of a co-op run, by the host copy (`NET.host`) or by the
   client's join (`NET.client`, with `live` false until `coopEnter()`, and

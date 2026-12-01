@@ -74,6 +74,17 @@ fs.writeFileSync(
   out,
   tpl.replace("/*__JS__*/", () => js),
 );
+// The same host copy as an ES module, beside the page, for the Node server
+// and the Durable Object, which cannot evaluate a string. makeHost() is what
+// coopMakeHost() is: the four browser names are parameters passed nothing.
+fs.writeFileSync(
+  new URL("./host.mjs", out),
+  "export const build = " +
+    JSON.stringify(stamp) +
+    ";\nexport function makeHost(localStorage, document, window, navigator) {\n" +
+    hostSrc +
+    "\n}\n",
+);
 console.log(
   "built",
   files.length,

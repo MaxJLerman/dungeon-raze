@@ -97,7 +97,8 @@ notes file and a row above.
   declared there; core code reads `DEV` alone, which stays `null` in a
   release build. `node tests/t26-build.mjs` checks both builds.
 - Every build, release included, also embeds the co-op host copy, the files
-  matching `^0[1-6]` as the string `COOP_HOST_SRC` (see `docs/notes/coop.md`). Those files
+  matching `^0[1-6]` as the string `COOP_HOST_SRC` (see `docs/notes/coop.md`),
+  and writes it as the ES module `dist/host.mjs`. Those files
   must load in Node and in a Worker: no DOM, no `window`, nothing at top
   level that touches the screen. Co-op is core, not dev: only the lag dial
   is in `src/dev/`. A name from a file of `07` on that the host copy holds
