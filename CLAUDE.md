@@ -95,7 +95,8 @@ notes file and a row above.
 - `src/dev/*.js` (the dev menu) is appended after `src/*.js`, and only when
   `--release` is not passed. **Every published copy of the page, on GitHub
   Pages or the hosted single page, is built with `--release`;** a plain
-  build is for this machine only. Nothing outside `src/dev/` may name anything
+  build is for this machine, and for the owner's
+  own phone on the home network (the dev menu's frame test). Nothing outside `src/dev/` may name anything
   declared there; core code reads `DEV` alone, which stays `null` in a
   release build. `node tests/t26-build.mjs` checks both builds.
 - Every build, release included, also embeds the co-op host copy, the files

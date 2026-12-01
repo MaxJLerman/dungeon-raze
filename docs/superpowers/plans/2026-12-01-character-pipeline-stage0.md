@@ -123,6 +123,8 @@ git commit -m "refactor: an enemy's scale and eye colour live in the enemy table
 
 ### Task 2: A figure is built when it is first read
 
+Superseded in part by commit 83d5f02: `lazyFig` made the host step about three times slower, and `fig` is a plain property set by `figFor`. See `docs/notes/characters.md`.
+
 **Files:**
 - Modify: `src/02_gl.js` (beside `Nd`), `src/05_figures.js` (last line), `src/06_game.js` (`makePlayer` near 2222, `setClass` near 2268, `makeEnemy` near 2318, and beside `let DEV = null`), `src/06d_coophost.js:759-772`, `src/07c_coopclient.js:1443`, `src/09_main.js` (the `DF` exports)
 - Modify: `tests/t45.mjs`, `docs/notes/characters.md`

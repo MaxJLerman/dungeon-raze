@@ -340,10 +340,13 @@ little: its machinery is the block figure's.
 
 ### 5. The room server builds no figure
 
-`makePlayer`, `setClass` and `makeEnemy` stop building figures. The two
-values gameplay reads from a figure (`fig.o.sc`, `fig.eye`) move into the
-class and enemy tables. The page builds a figure for an entity the first time
-it draws it. After this no figure builder or pose function runs in the host
+The two values gameplay reads from a figure (`fig.o.sc`, `fig.eye`) move into
+the class and enemy tables. `makePlayer`, `setClass` and `makeEnemy` ask
+`figFor`, which builds a figure through `FIGS` on a page and returns `null` on
+the host, whose copy leaves the `05*` files out; a figure is built when its
+entity is made, as before. (A lazy accessor, a figure built on its first read,
+was tried and made the host's step about three times slower:
+`docs/notes/characters.md`.) After this no figure builder or pose function runs in the host
 copy, `tests/t26-build.mjs` checks that, and its `HOST_MAY_NAME` list
 shrinks. `tools/host-bench.mjs` records a room's memory before and after
 (about 45 MB before, measured).
