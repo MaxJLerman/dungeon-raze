@@ -29,7 +29,7 @@ subagent, name the notes files it must read.
 | Behaviour hooks, rat, drowned, brood mother, bloater, eel, siren, grabber (`05b`, `06b`, `07b`) | `d-enemies.md`, `enemies.md` | t23, t24 |
 | Glowcap Grove: its layout, dressing, blots and enemies, the Pale Mother and the bad trip (`03f`, `03g`, `05c`, `05d`, `06f`, `06g`, `06h`, `07d`, `07e`, `07f`, `08g`, `08h`) | `grove.md`, `d-enemies.md`, `enemies.md`, `rendering.md` | t22, t37, t38, t39, t40, t41, t42, t43 |
 | The crocodile boss and its cavern | `crocodile.md`, `d-enemies.md`, `enemies.md` | t25 |
-| Co-op, the host copy, the wire, the room screen, `relay/` (`06c`, `06d`, `07c`, `08e`) | `coop.md`; `relay/README.md` for the relay | coop-\*, t27, t28, t29 |
+| Co-op, the host copy, the wire, the room screen, `relay/` (`06c`, `06d`, `07c`, `08e`) | `coop.md`; `relay/README.md` for the relay | coop-\*, t27, t28, t29, t44 |
 | The Warden for two (`WARDEN2`, its phases, attention, aftershock, grab, seal) | `coop.md`, `enemies.md` | coop-warden, t32 |
 | Online play: the link log, the host module, the room spike, Phase 0 sessions (`07g`, `tools/`, `spike/`) | `online-play.md`, `coop.md` | coop-\*, t26-build, t27, t28, t29, t44 |
 | The backend (not built yet): Neon, Hyperdrive, the API Worker, deploys and backups; **runbook: set it up** | `backend.md` | |
@@ -114,12 +114,14 @@ notes file and a row above.
 - All `src/*.js` files are concatenated into one function scope. There are no
   imports or exports. Declare a name once across the whole of `src/`.
 - No dependencies, no network requests at run time except Google Fonts and
-  the co-op relay, which is opened only when a player hosts or joins, until
-  the full build, which retires this rule and the single hosted page (see
-  Online play below). The game is also published as a single hosted HTML
-  page whose content policy blocks loading models, images or data from other
-  sites, so keep everything generated in code or inlined. That page cannot
-  play co-op: the room screen tells it to play on the Pages site.
+  the co-op relay, which is opened only when a player hosts or joins. The
+  game is also published as a single hosted HTML page whose content policy
+  blocks loading models, images or data from other sites, so keep everything
+  generated in code or inlined. That page cannot play co-op: the room screen
+  tells it to play on the Pages site. On 2026-12-01 the owner retired the
+  single hosted page and the no-dependency rule for the full build (see
+  Online play below); both still hold for the page as it is published today,
+  until that build replaces it.
 - Pointer lock, fullscreen and audio must start from a click or key handler,
   and a refusal must be caught. `G.noLock` is the fallback when lock is denied.
 

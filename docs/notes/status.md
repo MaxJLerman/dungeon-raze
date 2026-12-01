@@ -745,7 +745,10 @@
   - The snapshot echoes the page's state stamp (wire version 8), and a link
     log on every co-op page keeps 10 s windows of round trip, snapshot gaps,
     holds and frame time. **Copy connection log** on the pause screen and
-    **Copy last connection log** on the room screen copy it as JSON.
+    **Copy last connection log** on the room screen (the last three runs)
+    copy it as JSON. The two buttons are diagnostic and show to every co-op
+    player on the public page; once Phase 0 is decided they come out or go
+    behind a switch.
   - Every build also writes the host copy as a module, `dist/host.mjs`, and
     `tools/host-bench.mjs` times it: a big cave for two steps in 1.8 ms at
     p99 and weighs 44.8 MB of heap on this Mac.

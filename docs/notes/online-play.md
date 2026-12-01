@@ -84,6 +84,12 @@ both players into the big cave for two.
 
 ### Every session: writing it down
 
+Everything below goes in `reports/online-sessions/`, a folder in the
+repository that git ignores: the files stay on your machine and are never
+committed, as they describe a second person's device, browser and network.
+What gets committed is the **Results** tables at the end of this file, which
+the assistant fills in from them.
+
 Before you start, make a text file
 `reports/online-sessions/<date>-<n>-notes.txt` (the date as `2026-12-05`,
 `<n>` the session's number below) and put in it:
@@ -105,8 +111,12 @@ skip it.
 ### Every session: copying the logs
 
 **Both players copy their own log**, the host's and the friend's. The
-friend's log is the one that measures the network: the host's page talks to
-its own dungeon without the network, so its round trip is near zero.
+friend's log is the one that carries the round trip: the host's page talks
+to its own dungeon without the network, so its round trip reads empty
+(`null`) or a stray small number, which is expected. (The round trip reads up
+to one step of the host's, about 17 ms, short, 8 on average: the host counts
+how long it held a state in whole steps. On the host's own page that leaves
+nothing; on the friend's it is small against a network's.)
 
 - **During the run** (best, as it holds everything): open the pause screen
   (Esc on a computer, the Pause button at the top right on a phone, Menu or
@@ -114,18 +124,24 @@ its own dungeon without the network, so its round trip is near zero.
   Co-op does not pause the dungeon, so do it back in the hall or once a
   fight is over.
 - **After leaving the room**: on the main menu press **Play online**; the
-  last button on that screen is **Copy last connection log**. This is the
-  copy saved at the last 10-second mark, so it can miss the last few
-  seconds. It stays until that browser starts or joins another room, which
-  replaces it. A private window may not keep it at all, so copy from the
-  pause screen there.
+  last button on that screen is **Copy last connection log**. It copies the
+  last **three** rooms that browser played in, oldest first. Each is saved
+  every 10 seconds and again when the room ends (left, lost or ended by the
+  host), so a room that ended holds everything; only a tab closed in the
+  middle of a room loses up to its last 10 seconds. A room that ends before
+  anything arrived from the dungeon (a mistyped code, a full room, Host a
+  room and then Back at once) is not saved and pushes nothing out; a fourth room
+  that played pushes out the oldest. A private window may not keep it at
+  all, so copy from the pause screen there.
 - If a button reads "Copy failed", the browser refused the clipboard. Try
   once more; if it still fails, write that down.
 
-**Where to paste it.** The log is one long line of JSON. Paste it into
-`reports/online-sessions/<date>-<n>-<host|friend>.json`, for example
-`reports/online-sessions/2026-12-05-2-friend.json`. From a phone, paste it
-into an email or message to yourself and save it on the computer. A session
+**Where to paste it.** The log is one long line of JSON (from the room
+screen, a list of up to three logs; paste it as it is, and the assistant
+picks the session's by its start time and your notes' clock times). Paste
+it into `reports/online-sessions/<date>-<n>-<host|friend>.json`, for
+example `reports/online-sessions/2026-12-05-2-friend.json`. From a phone,
+paste it into an email or message to yourself and save it on the computer. A session
 done in several parts (a second browser, a second try) adds a letter:
 `2026-12-05-3b-host.json`. The log holds timings, the build and the
 browser's own description of itself (its user agent), nothing else.
@@ -150,6 +166,12 @@ session decides the transport gate.**
 
 - Host: on a computer on home Wi-Fi. Friend: on a phone with **Wi-Fi
   turned off**, on mobile data.
+- If the phone, on joining or on entering the cave, shows "This browser
+  built a different cave from the host's", that is a finding in itself (the
+  design asks for the cave's check to be tried on a real phone): write down
+  the phone's model and its browser, with the version if you can find it,
+  and the clock time. The room cannot go on from there; try the session
+  again on another phone or browser if there is one.
 - Play for 20 minutes. Spend some of it moving about (walking, on a bus) or
   where the signal is weak, and write down when.
 - Both copy their logs at the end. The friend's is the one that counts.
@@ -189,13 +211,17 @@ What a network change does today, which sets the target for resume (notes 7,
 session 6).
 
 - Host: on a computer. Friend: on a phone, on Wi-Fi, with mobile data on.
+- As in session 2: if the phone shows "This browser built a different cave
+  from the host's", write down its model and browser; that is a finding.
 - In a fight in the cave, the friend turns Wi-Fi off. Write down the clock
   time, how long until the phone showed anything, and what it showed.
 - Expected today: the friend's room ends ("lost") after about 10 seconds
   (`COOP.GONE`) and the friend has to join again as a new player.
 - **Before joining again**, the friend copies **Copy last connection log**
-  from the Play online screen: joining a room starts a new log and replaces
-  the saved one. Paste it as `<date>-4-friend.json`.
+  from the Play online screen and pastes it as `<date>-4-friend.json`. The
+  phone keeps the last three rooms, so a copy made after the next join
+  still holds this one, but copying first is the simplest way not to lose
+  it.
 - If there is time, the same again as 4b, 4c and so on, each with its log
   copied before the next join: aeroplane mode for 5 seconds, then the screen
   locked for 5 seconds and for 30 seconds.
@@ -206,16 +232,21 @@ session 6).
 The spike's room in a Cloudflare Durable Object, run by the owner against
 Cloudflare for real. Local `wrangler dev` (as in `spike/README.md`) only
 proves the code loads: it advances its clock freely and enforces no limits.
-This run is the hosting gate's main evidence. Allow about two hours.
+This run is the hosting gate's main evidence. Allow about two hours and a
+half.
 
 **Before you start.**
 
+- The deployed spike has no origin check and no rate limit: anyone who
+  finds its address can open rooms on it, and every room draws on the same
+  account's daily free allowance as the live relay. So it is deleted the
+  same day (step 7), as the tunnel is stopped on the home box day.
 - Do it on a day with no co-op session. The Free plan's daily allowance is
   per account, so this run shares it with the relay, and it resets at 00:00
   UTC (`relay/README.md`, What it costs). By that page's counting (incoming
   messages billed 20 to 1), a room of two scripted players sends 60 frames a
   second, about 5,400 Durable Object requests in 30 minutes; the whole run
-  below is about 30,000 of the Free plan's 100,000 a day.
+  below is about 32,000 of the Free plan's 100,000 a day.
 - A computer that stays awake: on a Mac, put `caffeinate -i` in front of each
   `node spike/load.mjs` command below.
 - From the repository root, on `main` after the merge:
@@ -231,7 +262,7 @@ This run is the hosting gate's main evidence. Allow about two hours.
 
     cd spike/do
     npx wrangler login
-    npx wrangler deploy
+    npx wrangler deploy --name dr-room-spike
     cd ../..
 
 `wrangler login` opens a browser to sign in to Cloudflare, as for the relay;
@@ -244,6 +275,18 @@ and copy any message about the plan or about Durable Objects word for word.
 Make a folder for the output: `mkdir -p reports/online-sessions`. Below,
 `ADDR` stands for the address the deploy printed.
 
+**Watch its log during every run below.** In a second terminal, at the
+repository root:
+
+    npx wrangler tail dr-room-spike | tee reports/online-sessions/<date>-do-tail.txt
+
+It streams each request and any error the Worker throws, live, until you
+stop it with Ctrl+C (the spike stores no logs; `tail` still streams). Leave
+it running through steps 2 to 6. Check this on the day: that it starts (it
+needs the login of step 1), and whether Cloudflare counts it against
+anything. Anything it shows in red, or any line with "exception", is worth
+keeping; the file keeps it.
+
 **2. One room for 10 minutes** (for the memory of one room on the
 dashboard):
 
@@ -253,34 +296,73 @@ dashboard):
 
     node spike/load.mjs --url ADDR --rooms 2 --minutes 30 | tee reports/online-sessions/<date>-do-2rooms.txt
 
-It prints a line per room every 10 seconds, then the four marks and a last
+It prints a line per room every 10 seconds, then the four marks and a
 line, `load valid: PASS` or `FAIL`. A `FAIL` there means the load was not the
 one meant, so the marks above it do not count; keep the output either way.
+A poll that gets no answer within 5 seconds (Wi-Fi drops one now and then)
+is counted, not taken as a reset: the `load valid` line ends with `failed
+polls N of M`, and the run still stands unless more than a quarter of a
+room's polls failed.
 
-**4. Three rooms for 30 minutes**, the same with `--rooms 3` into
+Last come lines headed **By the load's own clock (not marks of the
+gate)**: for each scripted player the time between snapshots arriving
+(p50, p99, max), and for each room the ticks a second between polls, both
+timed by your computer, not by Cloudflare. **Read the third mark first**,
+`ticks that found no time passed` (the `zero` of the lines). If it is not
+0, the room found its own clock standing still, so the tick
+interval marks above (`gap`) measure Cloudflare's clock, not the timer, and
+these lines are the ones to trust: ticks a second near 60 (Node gives about
+58, local `wrangler dev` about 53) means the timer ran, and snapshot gaps
+near 50 to 55 ms with no max far above means nothing stalled. Write both
+down either way. The snapshot gaps include the network's own delays, so they
+are an upper bound on the timer's.
+
+**4. A real page in the room.** As on the home box day (its step 5), on a
+computer with Chrome, so that the link log goes once through a real Durable
+Object. About 1,800 Durable Object requests (a scripted leader and a page,
+each sending 30 frames a second, for 10 minutes).
+
+1. In a terminal at the repository root:
+   `node spike/load.mjs --url ADDR --rooms 1 --minutes 10 --leader-only | tee reports/online-sessions/<date>-do-page-leader.txt`.
+   It prints `room 1: code XXXXXX`.
+2. Open https://maxjlerman.github.io/dungeon-raze/, open Chrome's developer
+   console (View, then Developer, then JavaScript Console), and type
+   `DF.coopRelay("wss://dr-room-spike.<subdomain>.workers.dev")` with the
+   deploy's address, `wss://` in place of `https://`. Press Enter.
+3. **Play online**, type the code, **Join with a code**, choose a class and
+   enter. The scripted leader takes you into the big cave; play there for
+   5 minutes.
+4. Copy the log from the pause screen into
+   `reports/online-sessions/<date>-do-page-friend.json`, then reload the
+   page (which puts the relay back).
+
+**5. Three rooms for 30 minutes**, the same as step 3 with `--rooms 3` into
 `<date>-do-3rooms.txt`. Three busy rooms may not fit one isolate's 128 MB
 (spec, Open risks); if so, rooms vanish and the "no room reset" mark fails,
 which is the answer.
 
-**5. A deploy during a run.** Start one room for 5 minutes:
+**6. A deploy during a run.** Start one room for 5 minutes:
 
     node spike/load.mjs --url ADDR --rooms 1 --minutes 5 | tee reports/online-sessions/<date>-do-deploy.txt
 
-About 2 minutes in, in a second terminal at the repository root, run
-`cd spike/do && npx wrangler deploy`. Check this on the day: if Wrangler
-says there was nothing to deploy, add a blank line to the end of
+About 2 minutes in, in a third terminal at the repository root, run
+`cd spike/do && npx wrangler deploy --name dr-room-spike`. Check this on
+the day: if Wrangler says there was nothing to deploy, add a blank line to the end of
 `spike/do/worker.js`, deploy again, and undo the blank line afterwards.
 Write down the clock time of the deploy. The load's output will show what
 happened to the live room: sockets closed early (with their close codes), the
 room "gone from the server", or nothing.
 
-**6. Take it down.**
+**7. Take it down.** Stop the `tail` of step 1 with Ctrl+C, then, at the
+repository root:
 
-    cd spike/do
-    npx wrangler delete
+    npx wrangler delete dr-room-spike
 
-Check this on the day that it asks you to confirm, and that `dr-room-spike`
-is gone from the dashboard afterwards.
+The Worker's name is spelled out so that the command cannot act on another
+Worker, such as the live relay, if it is run from the wrong folder. Check
+this on the day that it asks you to confirm and names `dr-room-spike` in
+the question (answer no if it names anything else), and that
+`dr-room-spike` is gone from the dashboard afterwards.
 
 **What cannot be read from inside, and where to look instead.**
 
@@ -288,7 +370,7 @@ is gone from the dashboard afterwards.
   (`step` in the load's lines), but on Cloudflare that clock only moves
   after I/O (notes 3.3), so expect `step` to read 0 there; even under local
   `wrangler dev` it moves in whole milliseconds. The real figure is the CPU
-  time Cloudflare records for the Worker. Before step 6, open the Cloudflare
+  time Cloudflare records for the Worker. Before step 7, open the Cloudflare
   dashboard, Workers & Pages, then `dr-room-spike`, and screenshot every
   graph of CPU time you can find (check on the day where they are, and
   whether the Durable Object has its own). Save them in
@@ -297,7 +379,7 @@ is gone from the dashboard afterwards.
   "the server reports no memory". Look in the same place for any memory
   figure (check on the day whether there is one). If there is none, the
   memory answer is indirect: rooms that run 30 minutes without vanishing fit.
-- **Whether it ran on the Free plan.** The answer is whether steps 1 to 4
+- **Whether it ran on the Free plan.** The answer is whether steps 1 to 5
   ran. The Free plan's CPU limit for a Durable Object is not settled in
   Cloudflare's own pages (notes 3.3), and building the big cave takes about
   110 ms in one message, so a failure on Free is possible. **If it does not
@@ -331,7 +413,9 @@ the merge), so that a real page joining the box has the same build stamp.
     free -h >> reports/online-sessions/<date>-homebox-bench.txt
 
 **2. The room server**, in its own terminal on the box (it listens on port
-8790 on every interface until you stop it with Ctrl+C):
+8790 on the box itself only, 127.0.0.1, not on the home network, until you
+stop it with Ctrl+C; the tunnel below runs on the same box, so that is all
+it needs):
 
     node spike/node-server.mjs
 
@@ -339,7 +423,7 @@ the merge), so that a real page joining the box has the same build stamp.
 first (check on the day how Cloudflare says to install it on your Linux).
 Then:
 
-    cloudflared tunnel --url http://localhost:8790
+    cloudflared tunnel --url http://127.0.0.1:8790
 
 It prints a throwaway `https://<random words>.trycloudflare.com` address. It
 needs no domain and no Cloudflare account, and the address changes every
@@ -416,9 +500,12 @@ The assistant fills these in from the files in `reports/online-sessions/`.
 | No room reset | none | | | |
 | CPU per tick | far inside the limit | | | |
 | Memory | no reset for memory | | | |
-| `load valid` | PASS | | | |
+| `load valid` (and failed polls) | PASS | | | |
+| Snapshot arrival gap p99, max (the load's clock) | (read when `zero` is not 0) | | | |
+| Ticks a second between polls (the load's clock) | (read when `zero` is not 0) | | | |
 | Ran on the Free plan | (a finding) | | (n/a) | (n/a) |
 | A deploy during a run | (a finding) | | (n/a) | (n/a) |
+| A real page as the friend: round trip p50, p95; holds a minute | (a finding) | (DO step 4) | (n/a) | (home box step 5) |
 
 **First data, not the gate's.** Both runs were on this Mac (Apple M4 Pro,
 Node 22.13.1, build `d78cbdb8`) for 2 minutes, not 30; the full output is in
@@ -457,6 +544,15 @@ Node 22.13.1, build `d78cbdb8`) for 2 minutes, not 30; the full output is in
 | 2 again, with the adaptive delay (if built) | | | | | | | |
 | 3, host's tab hidden | | | | | | | |
 | 4, Wi-Fi to mobile data | | | | | | | |
+
+**The phone's cave.** Whether a phone built the same cave as the host
+(the spec's open risk; "This browser built a different cave from the
+host's" if not).
+
+| Session | Phone model | Browser and version | Same cave as the host? |
+| --- | --- | --- | --- |
+| 2 | | | |
+| 4 | | | |
 
 ### The home box
 
