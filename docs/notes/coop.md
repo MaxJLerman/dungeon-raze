@@ -607,10 +607,22 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   refused); it then builds the world (`coopBuild`) and refuses it
   if `coopWorldSum` (FNV-1a over the mesh positions) differs; it never reads
   its own spawn list, only the host's. All numbers are in `COOP`. `COOP_V`
-  is 7 (1 before `world`, `travel` and `at`; 2 until a world for two
+  is 8 (1 before `world`, `travel` and `at`; 2 until a world for two
   meant the big cave; 3 until the Warden for two's four phases; 4 until
   the players' scores; 5 until the Healer; 6 until gates had ids, when
-  `travel`, the world description and `from` carried a grade letter). An
+  `travel`, the world description and `from` carried a grade letter; 7 until
+  the round trip, below). **The round trip** (`COOP_V` 8): a state is 25
+  bytes, its last two a `stamp` u16 (offset 23), the page's wall clock in ms,
+  low 16 bits (`coopStateEncode(p, stamp = 0)`; the page sends 0 until it
+  times a round trip). A snapshot's header is 13 bytes (`COOP_SNAP_HEAD`),
+  the old 10 then `echo` u16 (offset 10) and `held` u8 (offset 12), records
+  from 13 (`coopSnapEncode(t, ack, players, enemies, echo = 0, held = 255)`).
+  `echo` is the stamp of the last state the host took from that page, `held`
+  the ms between taking it and sending this snapshot, held at 255, which
+  also means no state yet (or none for 255 ms); the page takes `held` off its
+  round trip. The host's proxy keeps `echo` and `echoStep` (the host step of
+  that state, -1 before the first; `recv` sets both, `snap` reads them).
+  Both decoders give the fields (`stamp`; `echo` and `held`). An
   enemy's record carries its flags in byte 17: 1 aware, 4 dead, 8 and 16
   the pin, and the phase less one in 32 and 64 (bit 2 is no longer set), so
   `coopSnapDecode` gives `phase` 1 to 4. **The players' scores** (`COOP_V`
@@ -1012,7 +1024,8 @@ relay: "open" | "error" | "closed" }`; a closed relay leaves the run going
   `06d` or anything the host copy runs; each prints `ok` or `FAIL` lines and
   ends `all passed`:
   - `node tests/coop-host.mjs`: the host copy in Node with scripted fake
-    clients (targets and the swap, proposals, parries, executions, kill
+    clients (the echo of a state's stamp and the held time in a snapshot,
+    targets and the swap, proposals, parries, executions, kill
     credit, the boss chamber, wipes, joining mid-run; a room that starts in
     the hall, `travel` and its refusals, the epoch and `at` (an `at` for
     another epoch is not acknowledged), back to the hall, the gate back to
@@ -1090,10 +1103,10 @@ relay: "open" | "error" | "closed" }`; a closed relay leaves the run going
     page whose `at` came after the fall told it stands
     (`host.seal`, for tests: `{ table, ring, door, now }`).
   - `node tests/coop-wire.mjs`: the wire formats and the fake link, the
-    phases 1 to 4 beside the other flags and `COOP_V` 6, the score and the
+    phases 1 to 4 beside the other flags and `COOP_V` 8, the stamp, the echo and the held time, the score and the
     tier in a state and in a snapshot's player (4,000,000,000 and 15 beside
     sprint and away, 0 and 0 for a literal without them or with `NaN`, a
-    score past a u32 held to its largest; 23 and 19 bytes), the veil and the
+    score past a u32 held to its largest; 25 and 19 bytes, a snapshot header of 13), the veil and the
     guardian bits in both and `"mend"` last in `COOP_PS`, a
     `world` event's round trip and the size of the joins of big cave 99 and
     of the seed of 1 to 20 with the most enemies, built for two, against

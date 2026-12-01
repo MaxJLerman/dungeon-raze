@@ -26,7 +26,8 @@ export function loadHost() {
 //   world   the latest world description (the join's, then each world event's)
 //   snap    the latest decoded snapshot, nsnap how many have arrived
 //   events  every decoded host event
-//   at(x, z, extra)   sends a STATE frame for a player standing there
+//   at(x, z, extra)   sends a STATE frame for a player standing there; extra.stamp
+//                     is the state's round-trip stamp (0 when not given)
 //   ev(name, ...args) sends the numbered event [name, seq, ...args]; returns seq
 //   arrive()          sends ["at", seq, world.e]: this player is in that world
 // With at true (the default) it arrives at once on its join and on every
@@ -88,7 +89,7 @@ export function fakeClient(host, pid, cls, { at = true } = {}) {
         sprint: false,
         ...extra,
       };
-      host.recv(pid, wire.stateEncode(p));
+      host.recv(pid, wire.stateEncode(p, extra.stamp));
     },
     ev(name, ...args) {
       // (a world event this one causes restarts seq before recv returns)
