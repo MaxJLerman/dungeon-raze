@@ -311,11 +311,15 @@ timed by your computer, not by Cloudflare. **Read the third mark first**,
 `ticks that found no time passed` (the `zero` of the lines). If it is not
 0, the room found its own clock standing still, so the tick
 interval marks above (`gap`) measure Cloudflare's clock, not the timer, and
-these lines are the ones to trust: ticks a second near 60 (Node gives about
-58, local `wrangler dev` about 53) means the timer ran, and snapshot gaps
-near 50 to 55 ms with no max far above means nothing stalled. Write both
-down either way. The snapshot gaps include the network's own delays, so they
-are an upper bound on the timer's.
+these lines are the ones to trust. Ticks a second steady between polls
+and near this Mac's figures (Node about 58, local `wrangler dev` about 53)
+mean the timer ran. Snapshot gaps are the second check: on this Mac their
+p50 and p99 were 52 and 54 ms in Node and 55 and 60 ms under local
+`wrangler dev`, while their max reached 130 to 200 ms now and then in both,
+with the ticks steady, so a single max of that size is not a stall; a p99
+well above 60 ms, or ticks a second that drop, is. Write both down either
+way. The snapshot gaps include the network's own delays, so they are an
+upper bound on the timer's.
 
 **4. A real page in the room.** As on the home box day (its step 5), on a
 computer with Chrome, so that the link log goes once through a real Durable

@@ -151,7 +151,11 @@ its timer.
   The host sends a snapshot every 3 steps, about every 50 ms (52 in Node,
   55 under local `wrangler dev`, where the timer is slower), so a stall of
   the room's timer shows as a long gap. So do the network's own delays and
-  this process's, so these are an upper bound on the timer's.
+  this process's, so these are an upper bound on the timer's. On this Mac
+  (2026-12-01, 1-minute runs) p50 and p99 were 51.8 and 54 ms in Node and
+  54.9 and 60 ms under local `wrangler dev`, and the max now and then
+  reached 130 to 200 ms in both while the server's tick intervals and the
+  ticks a second stayed steady: a single long gap is not by itself a stall.
 - Per room, `ticks a second between polls min, p50, max`: the room's `ticks`
   risen between two polls that answered, over the seconds between them by
   this clock. The timer asks for 60; Node gives about 57.7 and local
