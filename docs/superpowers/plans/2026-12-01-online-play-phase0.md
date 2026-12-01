@@ -220,7 +220,7 @@ If `DF` has no `coopEnd`, add it beside `DF.net`. If the dial's `solo` options a
 
 - [ ] **Step 3: Implement** as the list above says.
 
-- [ ] **Step 4: Run** `node build.mjs && SCRIPT=$PWD/tests/t44.mjs node test.mjs smoke`, then the co-op page tests: `for t in t27 t28 t29; do SCRIPT=$PWD/tests/$t.mjs node test.mjs smoke || break; done`, then `node tests/coop-e2e.mjs`.
+- [ ] **Step 4: Run** `node build.mjs && SCRIPT=$PWD/tests/t44.mjs node test.mjs smoke`, then the co-op page tests: `for t in t27 t28; do SCRIPT=$PWD/tests/$t.mjs node test.mjs smoke || break; done && SCRIPT=$PWD/tests/t29.mjs node test.mjs title`, then `node tests/coop-e2e.mjs`.
 Expected: all pass.
 
 - [ ] **Step 5: Notes and commit.**
@@ -401,7 +401,7 @@ Expected: stats lines and the four marks printed. Local `wrangler dev` advances 
 
 - [ ] **Step 5: Run the whole co-op and build suite once more**
 
-Run: `node build.mjs && for t in coop-wire coop-host coop-warden coop-caves coop-healer coop-relay coop-e2e t26-build; do node tests/$t.mjs || break; done && for t in t27 t28 t29 t44; do SCRIPT=$PWD/tests/$t.mjs node test.mjs smoke || break; done`
+Run: `node build.mjs && for t in coop-wire coop-host coop-warden coop-caves coop-healer coop-relay coop-e2e t26-build; do node tests/$t.mjs || break; done && for t in t27 t28 t44; do SCRIPT=$PWD/tests/$t.mjs node test.mjs smoke || break; done && SCRIPT=$PWD/tests/t29.mjs node test.mjs title`
 Expected: all pass.
 
 - [ ] **Step 6: Commit.**
