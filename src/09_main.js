@@ -1042,6 +1042,7 @@ window.DF = {
   rankScale,
   rankDefs,
   coopTwoDefs,
+  makeEnemyFig,
   turnLimit,
   takeToken,
   threatOf,

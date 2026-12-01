@@ -32,6 +32,7 @@ subagent, name the notes files it must read.
 | Co-op, the host copy, the wire, the room screen, `relay/` (`06c`, `06d`, `07c`, `08e`) | `coop.md`; `relay/README.md` for the relay | coop-\*, t27, t28, t29, t44 |
 | The Warden for two (`WARDEN2`, its phases, attention, aftershock, grab, seal) | `coop.md`, `enemies.md` | coop-warden, t32 |
 | Online play: the link log, the host module, the room spike, Phase 0 sessions (`07g`, `tools/`, `spike/`) | `online-play.md`, `coop.md` | coop-\*, t26-build, t27, t28, t29, t44 |
+| Figures as the simulation sees them, the `FIGS` seam, the frame test | `characters.md` | t45, t26, t26-build |
 | The backend (not built yet): Neon, Hyperdrive, the API Worker, deploys and backups; **runbook: set it up** | `backend.md` | |
 | Planning: project history, per-branch record, backlog | `status.md` | |
 

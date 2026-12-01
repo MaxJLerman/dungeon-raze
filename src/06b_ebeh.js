@@ -184,7 +184,7 @@ EBEH.brood = {
     alertE(r, true);
     e.birthAt = G.t;
     SFX.tele(false);
-    sparks(r.x, 0.3, r.z, 10, e.fig.eye, 4);
+    sparks(r.x, 0.3, r.z, 10, e.def.eye, 4);
     return false;
   },
   // she bites only when the player is on her, so she takes no token (one of

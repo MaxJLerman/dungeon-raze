@@ -830,7 +830,7 @@ function coopPuppet(e, dt, rt, drt) {
   e.y = B ? lerp(A.y, B.y, k) : A.y;
   e.yaw = B ? A.yaw + angDiff(A.yaw, B.yaw) * k : A.yaw;
   e.speed = dt > 0 ? mv / dt : 0;
-  e.walk += (mv * 2.0) / e.fig.o.sc;
+  e.walk += (mv * 2.0) / e.def.sc;
   // the host's health and posture, less this player's hits it has not had
   if (A.ack > CC.ackR) CC.ackR = A.ack;
   let pd = 0,
@@ -1031,7 +1031,7 @@ function coopDie(e, loud = true) {
   e.gd = 0;
   if (loud && Math.hypot(e.x - p.x, e.z - p.z) < COOP_HEAR) {
     SFX.kill();
-    sparks(e.x, e.def.top * 0.5, e.z, 26, e.fig.eye, 7, 0.7, 0.14);
+    sparks(e.x, e.def.top * 0.5, e.z, 26, e.def.eye, 7, 0.7, 0.14);
   }
   if (p.lock === e) p.lock = null;
 }

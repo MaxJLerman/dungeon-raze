@@ -346,6 +346,9 @@ wailcap's scream's wind-up), `ROOT.max` (how long a snare holds), `SPORE`
    `unb: true` makes it unblockable and shows the red warning.
 2. Add a figure in `makeEnemyFig`, with `f.rim` and `f.eye`. A D type puts
    its figure in `EFIG` and its pose in `EPOSE` (`05b_dbodies.js`) instead.
+   Set `sc` and `eye` in its `EDEF` entry, equal to its figure's `o.sc` and
+   `eye`: the simulation reads them there, and `tests/t45.mjs` holds the two
+   together (`characters.md`).
 3. Reference the type name in `CAVE_PACKS` in `03_world.js`, or, for the sewer, in
    the spawn block at the end of `genSewer`.
 4. An attack with special movement needs a `kind` and handling in the `wind`
