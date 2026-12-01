@@ -1,7 +1,13 @@
 # Dev menu (`src/dev/10_dev.js`)
 
 - Local builds only (see Rules of the build in `CLAUDE.md`). `devHost(loc)` is true for
-  `file:` and for `localhost`, `127.0.0.1` and `[::1]`; only then does the
+  `file:`, for `localhost`, `127.0.0.1` and `[::1]`, and for `http:` on a private
+  IPv4 address (`10.x.x.x`, `172.16.x.x` to `172.31.x.x`, `192.168.x.x`: four
+  numeric parts and nothing else, so `10.evil.com` and `192.168.1.5.example.com`
+  are refused, as is `https:`). The home-network case is for a phone on the
+  same network as a plain build served from this machine. It is safe because
+  every published page is a release build with no dev file: only a plain build
+  served on a home network gains the menu. Only then does the
   dev file set `DEV` (`{ god, unlocked, tick }`) and `DF.DEV`.
 - `let DEV = null` sits beside `UNLOCKED` in `06_game.js`. Core code reads it
   only as `DEV && ...`, so a release build behaves as if it were never there.
@@ -46,6 +52,27 @@
   nothing is saved. It returns her phase after, or 0 with no heart glade
   that has her or no clear spot near her (the player is then not moved). `DF.DEV_BOSSES` and `DF.devMotherStage` are exported
   (`t43`).
+- **Frame test** (`#devFrame` "Frame test (about 100 s)", `devFrameTest(opts)`,
+  `devFrameScene(name)`, `frameStats(ms)`, `DEV_FRAME_SCENES`, all on `DF`; the
+  button and the table `#devFrames` are under Unlock hidden classes and God mode) times frames in three
+  fixed scenes to take a baseline on a phone: `hall` (`enterHub`), `cave`
+  (`enterCave("cave", 99)`) and `big` (the same seed, `big`). In a cave
+  `devFrameScene` sets `DEV.run`, turns god mode on and stands the player on the
+  node of `world.path` with the most living enemies (neither `dead` nor `gone`)
+  within 25 m, facing their mean position. `devFrameTest({ secs = 30, settle = 3,
+  scenes })` plays each scene, waits `settle` seconds, then collects the gaps
+  between the timestamps of its own `requestAnimationFrame` chain for `secs`
+  seconds (it does not hook the core frame loop, and `G.manual` does not stop
+  it). A row is `{ scene, enemies, near, tris, draws, hidden, n, med, p95, max }`
+  (`frameStats`: median and 95th percentile from a sorted copy, to 0.1 ms; an
+  empty list reads `null`, shown as a dash). `tris` and `draws` come from `R.stats` on the last
+  frame. A hidden tab gets no frames, so a timer ends the run after a second of
+  silence while the tab is hidden, and the row says `hidden: true`. It ends in
+  the hall with god mode off, keeps `{ rows, dpr, w, h, ua, build }` in
+  `DEV.frames` (build is `COOP_BUILD`), fills the table, and opens the dev
+  screen over pause. A second call while one runs returns `null`. Nothing is
+  saved (god mode and `DEV.run`). Run `t26` for it; the phone baseline is in
+  `characters.md`.
 - **Nothing is saved.** `devGate` and `devBoss` set `DEV.run` to the world
   they built (kept through `respawn`, which keeps the world), and
   `DEV.noSave()` is true for that world or while god mode is on. **A run in

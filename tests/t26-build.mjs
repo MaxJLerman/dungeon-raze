@@ -85,6 +85,8 @@ try {
   check("the release build has no lag dial", !rel.includes("lagDial") && !rel.includes("devCoop"));
   check("the dev build has the big cave button", dev.includes("devBigCave") && dev.includes("Big cave (co-op size)"));
   check("the release build has no big cave button", !rel.includes("devBigCave") && !rel.includes("Big cave (co-op size)"));
+  check("the dev build has the frame test", dev.includes("devFrameTest"));
+  check("the release build has no frame test", !rel.includes("devFrameTest"));
   check("the dev build has the Warden for two row", dev.includes("devWardenTwo") && dev.includes("data-dev-w2"));
   check("the release build has no Warden for two row", !rel.includes("devWarden") && !rel.includes("data-dev-w2"));
   check("the release build keeps the inert seam", rel.includes("let DEV = null"));
@@ -117,7 +119,7 @@ try {
     "a dev and a release build write the same host module",
     fs.readFileSync(path.join(devDir, "host.mjs"), "utf8") === fs.readFileSync(path.join(relDir, "host.mjs"), "utf8"),
   );
-  // the host copy holds no figure file, and a room's enemies have no figure
+  // the host copy holds no figure file, and a room's enemies and players have no figure
   const hostText = fs.readFileSync(path.join(relDir, "host.mjs"), "utf8");
   check("the host copy holds no figure file", !hostText.includes("function makeFigure") && !hostText.includes("EPOSE"));
   const { fakeClient } = await import("./lib/coop.mjs");
@@ -126,8 +128,10 @@ try {
   fakeClient(room, 1, "fighter").ev("travel", "cave", 99);
   for (let i = 0; i < 120; i++) room.tick(1 / 60);
   check(
-    "a room's enemies have no figure",
-    room.G.enemies.length > 0 && room.G.enemies.every((e) => e.fig === null && e.def.sc > 0),
+    "a room's enemies and players have no figure",
+    room.G.enemies.length > 0 &&
+      room.G.enemies.every((e) => e.fig === null && e.def.sc > 0) &&
+      [...room.S.px.values()].every((p) => p.fig === null),
   );
   // a scratch copy of the sources outside the repository, built as they are
   // and then with one byte of a core file changed, and with a dev file changed

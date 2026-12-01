@@ -12,10 +12,29 @@ const step = (name, body) => ({
 export default [
   step("devHost allows only local pages", `
   const h = (protocol, hostname) => DF.devHost({ protocol, hostname });
-  const yes = [h("file:", ""), h("http:", "localhost"), h("http:", "127.0.0.1"), h("http:", "[::1]")];
-  const no = [h("https:", "maxjlerman.github.io"), h("http:", "192.168.1.5")];
+  const yes = [h("file:", ""), h("http:", "localhost"), h("http:", "127.0.0.1"), h("http:", "[::1]"),
+    h("http:", "192.168.1.5"), h("http:", "10.0.0.7"), h("http:", "172.16.0.1"), h("http:", "172.31.255.2")];
+  const no = [h("https:", "maxjlerman.github.io"), h("http:", "8.8.8.8"), h("http:", "172.32.0.1"),
+    h("http:", "172.15.0.1"), h("http:", "192.169.0.1"), h("http:", "10.evil.com"),
+    h("http:", "192.168.1.5.example.com"), h("https:", "192.168.1.5")];
   const dev = !!DF.DEV && DF.DEV.god === false;
   return { pass: yes.every(Boolean) && !no.some(Boolean) && dev, yes, no, dev };`),
+  step("frameStats reads a list of frame gaps", `
+  const s = DF.frameStats(Array.from({ length: 100 }, (_, i) => 100 - i));
+  const none = DF.frameStats([]);
+  return { pass: s.n === 100 && s.med === 51 && s.p95 === 96 && s.max === 100 &&
+    none.n === 0 && none.med === null && none.p95 === null && none.max === null, s, none };`),
+  step("a frame scene stands the player among the cave's enemies", `
+  const a = DF.devFrameScene("cave"), big0 = G.world;
+  const b = DF.devFrameScene("big");
+  const god = DF.DEV.god, more = G.enemies.length > a.enemies;
+  DF.devGod(false); DF.enterHub();
+  return { pass: a.scene === "cave" && a.enemies > 0 && a.near > 0 && b.near > 0 && more && god && G.world !== big0, a, b };`),
+  step("a frame test returns a row a scene and shows it", `
+  const r = await DF.devFrameTest({ secs: 0.2, settle: 0, scenes: ["hall"] });
+  const row = r.rows[0], cells = $("#devFrames").textContent;
+  return { pass: r.rows.length === 1 && row.scene === "hall" && row.n >= 1 && row.med > 0 &&
+    !/NaN|undefined/.test(cells) && DF.DEV.god === false && typeof r.build === "string", row };`),
   step("the Dev button opens it from the title and Back returns", `
   DF.show("title"); await draw();
   $("#btnDev").click(); await draw();

@@ -1,12 +1,19 @@
 // ---------- dev menu: local builds only ----------
 // `node build.mjs --release` (the published page) leaves this folder out.
 // Even when it is built in, it turns on only for a page opened from this
-// machine.
+// machine, or from a phone on the home network: http: on a private IPv4
+// address (10.x.x.x, 172.16.x.x to 172.31.x.x, 192.168.x.x), four numbers and
+// nothing else. A published page is a release build with no dev file, so only
+// a plain build served on a home network gains the menu this way.
 function devHost(loc) {
-  return (
-    loc.protocol === "file:" ||
-    ["localhost", "127.0.0.1", "[::1]"].includes(loc.hostname)
-  );
+  if (loc.protocol === "file:") return true;
+  if (["localhost", "127.0.0.1", "[::1]"].includes(loc.hostname)) return true;
+  if (loc.protocol !== "http:") return false;
+  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(loc.hostname);
+  if (!m) return false;
+  const [a, b, c, d] = m.slice(1).map(Number);
+  if (a > 255 || b > 255 || c > 255 || d > 255) return false;
+  return a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168);
 }
 // Opens every hidden class for this session. They go in DEV.unlocked, never
 // in UNLOCKED, so the save does not learn of them. Returns the ids added.
@@ -30,6 +37,165 @@ function devBigCave(seed) {
   enterCave("cave", seed, true);
   DEV.run = G.world;
   play();
+}
+// ---------- the frame test ----------
+// Times frames in three fixed scenes, to take a baseline on a phone. Its own
+// requestAnimationFrame chain and the timestamps it is given; the core frame
+// loop is not touched, and G.manual (which stops the simulation, not the
+// drawing) does not stop it.
+const DEV_FRAME_SCENES = ["hall", "cave", "big"];
+// The median, 95th percentile and longest of a list of frame gaps (ms), from
+// a sorted copy, each to 0.1. An empty list reads null throughout.
+function frameStats(ms) {
+  const s = [...ms].sort((a, b) => a - b),
+    n = s.length,
+    r = (v) => Math.round(v * 10) / 10;
+  if (!n) return { n: 0, med: null, p95: null, max: null };
+  return { n, med: r(s[Math.floor(n * 0.5)]), p95: r(s[Math.min(n - 1, Math.floor(n * 0.95))]), max: r(s[n - 1]) };
+}
+const devLiving = () => G.enemies.filter((e) => !e.dead && !e.gone);
+// Enters a scene of the frame test and plays: hall is the hall, cave is
+// cave seed 99, big the same seed as a co-op pair's 36-room cave. In a cave it
+// makes the dev run, turns god mode on and stands the player on the node of
+// the route with the most living enemies within 25 m (the first on a tie),
+// facing their mean position. Returns { scene, enemies, near }.
+function devFrameScene(name) {
+  if (name === "hall") enterHub();
+  else {
+    enterCave("cave", 99, name === "big");
+    DEV.run = G.world;
+    devGod(true);
+  }
+  const live = devLiving();
+  let near = 0;
+  if (name !== "hall") {
+    const w = G.world,
+      p = G.player;
+    let best = null,
+      pack = [];
+    for (const id of w.path) {
+      const n = w.nodes[id],
+        c = live.filter((e) => Math.hypot(e.x - n.x, e.z - n.z) <= 25);
+      if (!best || c.length > pack.length) {
+        best = n;
+        pack = c;
+      }
+    }
+    near = pack.length;
+    Object.assign(p, { x: best.x, z: best.z, vx: 0, vz: 0, state: "free", iframe: 0 });
+    w.resolve(p, 0.6);
+    if (near) {
+      const mx = pack.reduce((a, e) => a + e.x, 0) / near,
+        mz = pack.reduce((a, e) => a + e.z, 0) / near;
+      p.yaw = Math.atan2(mx - p.x, mz - p.z);
+    }
+    snapCam();
+  }
+  play();
+  return { scene: name, enemies: live.length, near };
+}
+let frameBusy = false;
+// Runs secs of real frames: resolves with the gaps between the timestamps of
+// consecutive frames, and whether the tab was ever hidden. A hidden tab gets
+// no frames, so a timer ends the run once nothing has come for a second and
+// the tab is hidden.
+function devFrameRun(secs) {
+  return new Promise((done) => {
+    const gaps = [];
+    let t0 = null,
+      prev = null,
+      hid = document.hidden,
+      wall = performance.now(),
+      over = false;
+    const onVis = () => {
+      if (document.hidden) hid = true;
+    };
+    const end = () => {
+      if (over) return;
+      over = true;
+      document.removeEventListener("visibilitychange", onVis);
+      clearInterval(timer);
+      done({ gaps, hidden: hid, tris: R.stats.tris, draws: R.stats.draws });
+    };
+    document.addEventListener("visibilitychange", onVis);
+    const timer = setInterval(() => {
+      if (document.hidden) hid = true;
+      if (document.hidden && performance.now() - wall > 1000) end();
+    }, 250);
+    const tick = (t) => {
+      if (over) return;
+      wall = performance.now();
+      if (document.hidden) hid = true;
+      if (t0 === null) t0 = t;
+      else {
+        gaps.push(t - prev);
+        if (t - t0 >= secs * 1000) return end();
+      }
+      prev = t;
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+}
+// Each scene in turn: enter, settle seconds, then secs of timed frames. Ends in
+// the hall with god mode off and shows the table on the dev screen.
+async function devFrameTest({ secs = 30, settle = 3, scenes = DEV_FRAME_SCENES } = {}) {
+  if (frameBusy) return null;
+  frameBusy = true;
+  const rows = [];
+  try {
+    for (const name of scenes) {
+      devFrameSay("Running " + name + " ...");
+      const sc = devFrameScene(name);
+      if (settle > 0) await devFrameRun(settle);
+      const r = await devFrameRun(secs);
+      rows.push({ ...sc, tris: r.tris, draws: r.draws, hidden: r.hidden, ...frameStats(r.gaps) });
+    }
+  } finally {
+    frameBusy = false;
+    devGod(false);
+    enterHub();
+    devFrameSay("");
+  }
+  DEV.frames = {
+    rows,
+    dpr: window.devicePixelRatio || 1,
+    w: canvas.width,
+    h: canvas.height,
+    ua: navigator.userAgent,
+    build: COOP_BUILD,
+  };
+  devFrameShow();
+  show("pause");
+  openMenu("dev");
+  return DEV.frames;
+}
+function devFrameSay(text) {
+  const m = $("devFrameMsg");
+  if (m) {
+    m.textContent = text;
+    m.hidden = !text;
+  }
+  const b = $("devFrame");
+  if (b) b.disabled = frameBusy;
+}
+// Fills #devFrames from DEV.frames; a null reads as a dash.
+function devFrameShow() {
+  const t = $("devFrames"),
+    f = DEV.frames;
+  if (!t || !f) return;
+  const c = (v) => (v === null || v === undefined ? "\u2013" : v);
+  t.innerHTML =
+    "<tr><th>Scene</th><th>Median ms</th><th>95th ms</th><th>Frames</th><th>Triangles</th><th>Draws</th><th>Enemies</th></tr>" +
+    f.rows
+      .map(
+        (r) =>
+          "<tr><td>" + r.scene + (r.hidden ? " (tab hidden)" : "") + "</td><td>" + c(r.med) + "</td><td>" + c(r.p95) +
+          "</td><td>" + c(r.n) + "</td><td>" + c(r.tris) + "</td><td>" + c(r.draws) + "</td><td>" + c(r.enemies) + "</td></tr>",
+      )
+      .join("") +
+    '<tr><td colspan="7">pixel ratio ' + f.dpr + ", canvas " + f.w + "x" + f.h + ", build " + f.build + "</td></tr>";
+  t.hidden = false;
 }
 // The bosses there are to jump to, by gate.
 const DEV_BOSSES = [
@@ -192,6 +358,10 @@ function devBuild() {
     '<p class="sub">Local builds only. Nothing here is saved.</p>' +
     '<div class="row"><button type="button" id="devUnlock"></button>' +
     '<button type="button" id="devGod"></button></div>' +
+    '<div class="row">' +
+    '<button type="button" id="devFrame">Frame test (about 100 s)</button></div>' +
+    '<p class="sub" id="devFrameMsg" hidden></p>' +
+    '<table id="devFrames" hidden style="border-collapse:collapse;font:16px/1.5 monospace;color:var(--bone)"></table>' +
     // every gate, a row to a rank, with the big cave last in E's
     '<p class="sub">Enter a gate</p>' +
     GRADE_IDS.map(
@@ -259,6 +429,10 @@ function devBuild() {
     b.addEventListener("click", () => {
       if (devWardenPhase(+b.dataset.devW2p)) play();
     });
+  $("devFrame").addEventListener("click", () => devFrameTest());
+  const st = document.createElement("style");
+  st.textContent = "#devFrames td,#devFrames th{padding:2px 10px 2px 0;text-align:left}";
+  document.head.append(st);
   SCREENS.push("dev");
   MENUS.push("dev");
   addEventListener("keydown", (e) => {
@@ -290,7 +464,7 @@ if (devHost(location)) {
     // is not recorded
     noSave: () => DEV.god || (!!G.world && DEV.run === G.world) || (!!DEV.runR && DEV.runR === G.run),
   };
-  Object.assign(DF, { DEV, devUnlockAll, devGate, devBigCave, devBoss, DEV_BOSSES, devMotherStage, devGod, devWardenTwo, devWardenPhase, devWardenRun: devWardenLive });
+  Object.assign(DF, { DEV, devUnlockAll, devGate, devBigCave, devBoss, DEV_BOSSES, devMotherStage, devGod, devFrameScene, devFrameTest, frameStats, DEV_FRAME_SCENES, devWardenTwo, devWardenPhase, devWardenRun: devWardenLive });
   devBuild();
 }
 DF.devHost = devHost;

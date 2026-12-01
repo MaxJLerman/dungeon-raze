@@ -67,3 +67,33 @@ A first version made `fig` a getter built on the first read (`lazyFig`, an
 hidden class and made the host step about three times slower (solo p50 0.024 to
 0.073 ms, two 0.327 to 1.145 ms), on the page as well. The host builds no figure
 without it, so do not try it again.
+
+## The phone baseline
+
+Stage 1 changes what a figure costs to draw, so the phone's frame times are taken
+before it. The dev menu's frame test (`dev-menu.md`) does it: three scenes of
+30 s each after 3 s to settle (the hall, the small cave and the big cave, each
+cave from seed 99 with the player on the route node with the most enemies near
+it), about 100 s in all.
+
+To run it:
+
+1. `node build.mjs && npm run dev`, on a machine on the same network as the phone.
+2. Open `http://<this machine's address>:8000` on the phone (a private address,
+   which `devHost` accepts), in landscape.
+3. Dev menu, Frame test. Keep the screen on and the tab in front for the whole
+   run: a hidden tab gets no frames and its row says so.
+4. Copy the table and the pixel ratio, canvas size and build under it.
+
+A build that holds the screen's refresh reads one refresh period (16.7 ms at
+60 Hz) for every frame, so spare capacity does not show: a median at the refresh
+period means "at least this fast", not "just this fast". Read the 95th
+percentile and the triangles to see how near the limit it is.
+
+Fill in (one row a scene, on the phone, before Stage 1):
+
+| Scene | Median ms | 95th percentile ms | Triangles | Enemies | Phone | Date |
+| --- | --- | --- | --- | --- | --- | --- |
+| hall | | | | | | |
+| cave | | | | | | |
+| big | | | | | | |
