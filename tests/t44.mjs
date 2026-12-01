@@ -1,7 +1,7 @@
 // The link log (docs/notes/coop.md "The link log"): the gaps and percentiles,
 // a hidden tab's long gap, the round trip from the echo, holds, the ten-second
 // windows and the cap on them, a frame's slow count and waiting time, jumps, the buffer,
-// the event cap, and the saved copy, calling DF.linkLog directly; then the
+// the event cap, and the saved copy of the last three runs, calling DF.linkLog directly; then the
 // co-op client feeding it in a run over the fake link, and the buttons that
 // copy it out (docs/notes/coop.md).
 // Run with: node build.mjs && SCRIPT=$PWD/tests/t44.mjs node test.mjs smoke
@@ -42,19 +42,40 @@ export default [
       for (let i = 0; i < 250; i++) L.event(1000 + i * 10, "e" + i, "why" + i);
       const e = L.export().events;
       return { pass: e.length === 200 && e[0].kind === "e50" && e[199].why === "why249" && e[0].t === 0.5 && e[199].t === 2.49, first: e[0], last: e[199] }; } },
-  { name: "save and last round trip, and last is null on any error", eval: () => { const L = DF.linkLog; L.reset("fake");
-      try { localStorage.removeItem("dr.linklog"); } catch (e) {}
+  // The saved copy (key dungeon-raze.linklog.v1): the last three runs that saw
+  // a snapshot, an array oldest first.
+  { name: "a run with no snapshot does not touch the saved copy", eval: () => { const L = DF.linkLog, K = "dungeon-raze.linklog.v1";
+      localStorage.setItem(K, "kept as it was"); L.reset("socket");
+      for (let i = 0; i < 3; i++) { L.frame(i * 10000, 16, false, true); L.event(i * 10000 + 5, "e" + i); }  // two closes, each tries to save
+      L.save(); const after = localStorage.getItem(K); localStorage.removeItem(K);
+      return { pass: after === "kept as it was" && L.export().windows.length === 2, after }; } },
+  { name: "save and last round trip, a bad store started again, and last is null on any error", eval: () => { const L = DF.linkLog, K = "dungeon-raze.linklog.v1"; L.reset("fake");
+      try { localStorage.removeItem(K); } catch (e) {}
       const none = L.last();
       for (let w = 0; w < 3; w++) L.snap(w * 10000, 0, 255);  // two closes, each saves
       const got = L.last();
-      localStorage.setItem("dr.linklog", "{not json");
+      localStorage.setItem(K, "{not json");
       const bad = L.last();
+      L.save(); const again = L.last();
+      localStorage.setItem(K, JSON.stringify({ v: 1 }));
+      const notArray = L.last(); localStorage.setItem(K, "[]"); const empty = L.last();
       const real = localStorage.setItem;
       Storage.prototype.setItem = () => { throw new Error("full"); };
       let threw = false; try { L.save(); } catch (e) { threw = true; }
       Storage.prototype.setItem = real;
-      localStorage.removeItem("dr.linklog");
-      return { pass: none === null && got && got.v === 1 && got.windows.length === 2 && bad === null && !threw, none, got, bad, threw }; } },
+      localStorage.removeItem(K);
+      return { pass: none === null && Array.isArray(got) && got.length === 1 && got[0].v === 1 && got[0].windows.length === 2 && bad === null
+          && again && again.length === 1 && again[0].began === L.export().began && notArray === null && empty === null && !threw, none, got, bad, again, notArray, empty, threw }; } },
+  { name: "a second run keeps the first, a run saved again is replaced, and a fourth drops the oldest", eval: () => { const L = DF.linkLog, K = "dungeon-raze.linklog.v1";
+      localStorage.removeItem(K); const began = [];
+      let two = null;
+      for (let k = 0; k < 4; k++) { L.reset("fake"); began.push(L.export().began); L.snap(0, 0, 255); L.save(); L.snap(50, 0, 255); L.save(); if (k === 1) two = L.last(); }
+      const runs = L.last(); localStorage.removeItem(K);
+      // the four resets fall in a millisecond or so: each still has its own began
+      const distinct = new Set(began).size === 4;
+      return { pass: distinct && two.length === 2 && two[0].began === began[0] && two[1].began === began[1]
+          && runs.length === 3 && runs.map((r) => r.began).join() === began.slice(1).join() && runs.every((r) => r.open.snaps === 2),
+        began, two: two.map((r) => r.began), got: runs.map((r) => [r.began, r.open.snaps]) }; } },
   // The client feeds the log in a co-op run over the lag dial's fake link
   // (DF.coopSolo, as t27 drives it). Its ping is a round trip, half each way,
   // and its loss is in percent: a lost frame arrives ping + 60 ms late, and
@@ -78,6 +99,12 @@ export default [
       let threw = false; try { DF.coopEnd("left"); } catch (e) { threw = true; }
       Storage.prototype.setItem = set;
       const ev = DF.linkLog.export().events; return { pass: !threw && DF.net() === null && ev[ev.length - 1].kind === "end" && ev[ev.length - 1].why === "left", threw, ev }; } },
+  { name: "a normal end leaves a readable saved copy whose last run ends with the end", eval: () => { const co = window.__co, K = "dungeon-raze.linklog.v1"; DF.G.manual = true;
+      localStorage.removeItem(K);
+      co.solo({ ping: 50 }); co.run(4); const began = DF.linkLog.export().began; DF.coopEnd("left");
+      const runs = DF.linkLog.last(), r = runs && runs[runs.length - 1], ev = r ? r.events : [], e = ev[ev.length - 1];
+      // the end's save holds the window still open (a 4 s run closes none)
+      return { pass: !!r && r.began === began && e.kind === "end" && e.why === "left" && r.windows.length === 0 && r.open.snaps > 0, n: runs && runs.length, e, open: r && r.open }; } },
   { name: "hiding the page is logged", eval: () => { const co = window.__co; DF.G.manual = true; co.solo({ ping: 50 }); co.run(1);
       Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true }); document.dispatchEvent(new Event("visibilitychange"));
       Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true }); document.dispatchEvent(new Event("visibilitychange"));
@@ -109,7 +136,12 @@ export default [
   { name: "the room screen offers the last saved log", shot: "t44-room-log", eval: () => { DF.coopEnd("left"); DF.show("title"); DF.openMenu("coop");
       const b = document.getElementById("roomLog"), r = b.getBoundingClientRect(), vw = document.documentElement.clientWidth;
       return { pass: b.hidden === false && r.width > 0 && r.left >= 0 && r.right <= vw && DF.PAD.focusables().includes(b), r: [r.left, r.right, vw] }; } },
-  { name: "the room screen offers none when there is no saved log", eval: () => { localStorage.removeItem("dr.linklog");
+  { name: "the room screen's button copies the saved runs as an array", eval: async () => { let got = null;
+      navigator.clipboard.writeText = async (t) => { got = t; };
+      const b = document.getElementById("roomLog"); b.click(); await new Promise((r) => setTimeout(r, 50));
+      const x = JSON.parse(got), last = x[x.length - 1];
+      return { pass: Array.isArray(x) && x.length >= 1 && x.length <= 3 && last.v === 1 && Array.isArray(last.events) && b.textContent === "Copied", n: x.length, text: b.textContent }; } },
+  { name: "the room screen offers none when there is no saved log", eval: () => { localStorage.removeItem("dungeon-raze.linklog.v1");
       DF.show("title"); DF.openMenu("coop"); const none = document.getElementById("roomLog").hidden === true;
       DF.show("title"); return { pass: none }; } },
 ];

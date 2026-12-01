@@ -626,8 +626,9 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   `travel`, the world description and `from` carried a grade letter; 7 until
   the round trip, below). **The round trip** (`COOP_V` 8): a state is 25
   bytes, its last two a `stamp` u16 (offset 23), the page's wall clock in ms,
-  low 16 bits (`coopStateEncode(p, stamp = 0)`; the page sends 0 until it
-  times a round trip). A snapshot's header is 13 bytes (`COOP_SNAP_HEAD`),
+  low 16 bits (`coopStateEncode(p, stamp = 0)`; `coopFrame` stamps every
+  state it sends, and only a sender that passes none, as the Node tests'
+  fake clients may, sends 0). A snapshot's header is 13 bytes (`COOP_SNAP_HEAD`),
   the old 10 then `echo` u16 (offset 10) and `held` u8 (offset 12), records
   from 13 (`coopSnapEncode(t, ack, players, enemies, echo = 0, held = 255)`).
   `echo` is the stamp of the last state the host took from that page, `held`
@@ -1047,7 +1048,9 @@ echo, held)`, `linkLogFrame(ms, dtMs, holding, waiting)`, `linkLogJump(ms)`,
 buttons copy it out (below).
 
 - `linkLogReset(kind)` starts a log; `kind` is `"socket"`, `"worker"` or
-  `"fake"`. `began` in the export is `Date.now()` then. The log's zero, from
+  `"fake"`. `began` in the export is `Date.now()` then, or one more than the
+  last reset's `began` when that is not past it, so that two resets in one
+  millisecond still give two runs (the saved copy knows a run by `began`). The log's zero, from
   which every `t` counts (in seconds), is the `ms` of the first call after
   the reset, whichever function it is.
 - `linkLogExport()` is `{ v: 1, build, kind, ua, began, windows, open,
@@ -1076,10 +1079,21 @@ buttons copy it out (below).
 - A hold counts in the window where it began, and each frame's `dtMs` adds
   to `holdMs` of the window that frame falls in, so a hold across a close
   splits its time between two windows and its `holdMax` is the whole run.
-- `linkLogSave()` writes the export to `localStorage` under `dr.linklog` and
-  `linkLogLast()` reads it back; both swallow every error, and `linkLogLast`
-  returns `null` on any. The saved copy is the last window close's, so its
-  `open` is blank.
+- **The saved copy** is the last `LINKLOG.RUNS` (3) runs, in
+  `localStorage` under `dungeon-raze.linklog.v1` as a JSON array of exports,
+  oldest first. `linkLogSave()` does nothing while the log has seen no
+  snapshot (`LLG.lastSnap` `null`), so a refused join or a room left before
+  its first snapshot (hosted and left from the room screen, say) pushes out
+  no earlier run.
+  Otherwise it replaces the array's entry with this run's `began`, or adds
+  one and drops the oldest past three; a stored value that does not read as
+  an array is started again. `linkLogLast()` returns the array, or `null`
+  when it is empty or does not read. Both swallow every error. A save at a
+  window close holds a blank `open` (the call that closed it has not opened
+  the next yet); the save at a run's end (`coopLogEnd`) holds the window
+  still open, so a run that ends with the page open misses nothing. A tab
+  closed in a run keeps the last window close's copy, up to 10 s short. Two
+  tabs of one browser share the array, so both their runs land in it.
 - **What the client feeds it** (`07c`). Its clock is `coopWall()`:
   `performance.now()`, or `CC.now * 1000` when a test steps the simulation
   by hand (`G.manual`), so a test's log does not depend on the machine.
@@ -1111,8 +1125,8 @@ buttons copy it out (below).
   `coopHud` shows its row in any co-op run (`NET.client` set, the lag dial's
   fake link too), for the friend as well as the host. `#roomLog` ("Copy last
   connection log", last on the room screen, after the class cards) copies
-  `linkLogLast()` and `coopRoomOpen` shows it when that is not `null`, so it
-  is there only while the saved log is in `localStorage`. A pad reaches both
+  `linkLogLast()`, the whole array of up to three runs, and `coopRoomOpen` shows it when that is not `null`, so it
+  is there only while a saved run is in `localStorage`. A pad reaches both
   (`focusables` takes any visible button); on the pause screen `#btnResume`
   still carries `data-padfirst`.
 - **The fake link reads a round trip about two frames short.** A frame on
@@ -1120,14 +1134,27 @@ buttons copy it out (below).
   a frame behind both the page's send (in `coopFrame`, before the drive)
   and the host's snapshot (in `host.tick`, before `pair.step`), so a
   100 ms ping logs 67 ms. A real link has no such offset.
-- Test: t44 (`DF.linkLog` called directly, no co-op run; then four steps
-  of a run over the fake link: a clean link's round trip, gaps and no
-  holds; a lossy link's holds; an end saved, with a full store; hiding the
-  page; then the buttons: the pause screen's in a run only, on screen and
-  reachable by a pad, copying the JSON, saying "Copy failed" when the
-  clipboard and `execCommand` refuse, and the room screen's with a saved log
-  and without; shots `t44-pause-log` and `t44-room-log`). Its last step
-  removes `dr.linklog`.
+- **Every round trip reads up to one host step short.** The host's `held`
+  counts whole steps from the step a state arrived in (`echoStep`, the step
+  count as of its arrival, which falls between two steps), so it overstates
+  how long the state sat there by 0 to 17 ms, about 8 on average, and the
+  round trip comes out that much short. On the host's own page the true round
+  trip (to its Worker and back) is a few ms, so nearly every sample comes out
+  negative and is dropped, and the host's `rtt` reads `null` or a stray small
+  number. The friend's log is the one that carries the round trip.
+- Test: t44 (`DF.linkLog` called directly, no co-op run, with the saved
+  copy: a run with no snapshot leaves the store as it was, the round trip of
+  save and last with a bad store started again, a second run kept beside the
+  first, a run saved again replaced and a fourth dropping the oldest; then
+  five steps of a run over the fake link: a clean link's round trip, gaps
+  and no holds; a lossy link's holds; an end saved, with a full store; a
+  normal end leaving a readable copy whose last run ends with the `"end"`
+  and holds the open window; hiding the page; then the buttons: the pause
+  screen's in a run only, on screen and reachable by a pad, copying the
+  JSON, saying "Copy failed" when the clipboard and `execCommand` refuse,
+  and the room screen's with a saved log, copying the array, and without;
+  shots `t44-pause-log` and `t44-room-log`). Its last step removes
+  `dungeon-raze.linklog.v1`.
 
 ## Tests
 

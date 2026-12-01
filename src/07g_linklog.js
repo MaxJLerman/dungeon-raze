@@ -4,13 +4,17 @@
 // Plain functions of wall-clock milliseconds the caller passes in: this file
 // reads no clock of its own except Date.now() at a reset. Nothing here throws.
 //
-// LLG is the log: kind, began (Date.now() at the reset), zero (the ms of the
-// first call after it, from which every t counts; null before one), win (the
-// open window's raw samples), windows (the closed ones, as exported), events,
-// lastSnap (ms of the last snapshot; null before one) and the hold being run.
+// LLG is the log: kind, began (Date.now() at the reset, and the run's name in
+// the saved copy), zero (the ms of the first call after it, from which every t
+// counts; null before one), win (the open window's raw samples), windows (the
+// closed ones, as exported), events, lastSnap (ms of the last snapshot; null
+// before one) and the hold being run.
+//
+// The saved copy keeps the last LINKLOG.RUNS runs that saw a snapshot, as an
+// array of exports, oldest first.
 
-const LINKLOG = { WIN: 10000, KEEP: 360, EVENTS: 200 };
-const LINKLOG_KEY = "dr.linklog";
+const LINKLOG = { WIN: 10000, KEEP: 360, EVENTS: 200, RUNS: 3 };
+const LINKLOG_KEY = "dungeon-raze.linklog.v1";
 // what the open window reads as before any call has opened one
 const LINKLOG_BLANK = { start: null, snaps: 0, rtt: [], gap: [], holds: 0, holdMs: 0, holdMax: 0, jumps: 0, frame: [], slow: 0, waitMs: 0, buf: 0 };
 const LLG = {
@@ -35,7 +39,9 @@ function linkLogSecs(ms) {
 
 function linkLogReset(kind) {
   LLG.kind = kind || "fake";
-  LLG.began = Date.now();
+  // a run is known in the saved copy by began, so two resets in one
+  // millisecond still make two runs
+  LLG.began = Math.max(Date.now(), LLG.began + 1);
   LLG.zero = null;
   LLG.win = null;
   LLG.windows = [];
@@ -160,15 +166,33 @@ function linkLogExport() {
   };
 }
 
+// Puts this run in the saved copy: its entry (the one with its began)
+// replaced, or added and the oldest past LINKLOG.RUNS dropped. A run that has
+// seen no snapshot (a room left at once, a refused join) is not saved, so it
+// pushes out nothing. A stored value that does not read as an array is
+// started again.
 function linkLogSave() {
+  if (LLG.lastSnap === null) return;
   try {
-    localStorage.setItem(LINKLOG_KEY, JSON.stringify(linkLogExport()));
+    let runs = null;
+    try {
+      runs = JSON.parse(localStorage.getItem(LINKLOG_KEY));
+    } catch (e) {}
+    if (!Array.isArray(runs)) runs = [];
+    const x = linkLogExport(),
+      i = runs.findIndex((r) => r && r.began === x.began);
+    if (i >= 0) runs[i] = x;
+    else runs.push(x);
+    while (runs.length > LINKLOG.RUNS) runs.shift();
+    localStorage.setItem(LINKLOG_KEY, JSON.stringify(runs));
   } catch (e) {}
 }
 
+// The saved runs, oldest first, or null when there are none or on any error.
 function linkLogLast() {
   try {
-    return JSON.parse(localStorage.getItem(LINKLOG_KEY) || "null");
+    const runs = JSON.parse(localStorage.getItem(LINKLOG_KEY));
+    return Array.isArray(runs) && runs.length ? runs : null;
   } catch (e) {
     return null;
   }

@@ -283,8 +283,9 @@ function coopCopyOld(text) {
   return ok;
 }
 // The connection log's buttons (#pauseLog, #roomLog): the log as JSON to the
-// clipboard, from the click. A refusal reads "Copy failed" (there is no code
-// on screen to select), and no log (null) does nothing.
+// clipboard, from the click (the pause screen's the live log, the room
+// screen's the saved runs, an array). A refusal reads "Copy failed" (there is
+// no code on screen to select), and no log (null) does nothing.
 function coopLogCopy(b, log) {
   coopCopy(b, log ? JSON.stringify(log) : "", null, "Copy failed");
 }
