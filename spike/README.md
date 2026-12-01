@@ -37,7 +37,9 @@ Nothing here ships to players or is tested: nothing in `src/`, `tests/` or
   `{ build, rooms: { CODE: stats }, mem }`. Binary frames only (1003) of at
   most 16,384 bytes (4009), as the relay has them, and a frame that makes the
   host throw closes its socket 1011; no origin check and no rate limits. It
-  listens on every interface while it runs.
+  listens on 127.0.0.1 only, so nothing else on the network reaches it; a
+  tunnel on the same machine needs nothing more. `--host 0.0.0.0` would open
+  it to every interface (`--port` changes the port).
 - `do/worker.js` and `do/wrangler.toml`: the room server as a Cloudflare
   Worker (`dr-room-spike`) with one Durable Object (`SpikeRoom`, binding
   `SPIKE`) per room, named by its code. The same routes and close codes as
@@ -46,10 +48,11 @@ Nothing here ships to players or is tested: nothing in `src/`, `tests/` or
   sockFull }` (below).
 - `sock-client.mjs`: `sockClient(url, cls)`, the tests' `fakeClient` over a
   WebSocket: it says hello, resolves on the join, and has `at`, `ev`,
-  `arrive`, `close()` and `closed`.
+  `arrive`, `close()` and `closed`, and `gaps`, the time between one
+  snapshot's arrival and the next by the load's own `performance.now()`.
 - `load.mjs`: the load and the gate's marks (below). Where `/stats` answers
   404 it asks `/stats/CODE` for each room it made, and where the server
-  reports no memory it says so once.
+  reports no memory it says so once. Every request gives up after 5 s.
 - `page-join.mjs`: a real page (headless Chromium, `dist/` served on
   localhost:8791) joins a waiting room by its code as a player would.
 
@@ -81,7 +84,7 @@ has joined it, then travels, and in the cave it stands in the fifth room so
 that the fight it draws reaches the page at the start (a snapshot carries
 every enemy that is awake, wherever it is). By hand instead of
 `page-join.mjs`: serve `dist/` on localhost, open it, run
-`DF.coopRelay("ws://localhost:8790")` in the console, then Play online, the
+`DF.coopRelay("ws://127.0.0.1:8790")` in the console, then Play online, the
 code, Join and Start.
 
 The Durable Object, locally (no Cloudflare account; this only proves that
@@ -107,8 +110,15 @@ Printed at the end of `load.mjs`, each PASS or FAIL, from the server's stats
 - the longest tick interval under 250 ms (`COOP.TICK_MAX`), the longest any
   poll saw;
 - `zero` is 0: no tick found the elapsed time zero;
-- no room reset: no player's socket closed before the end, every room still
-  on the server at every poll with the `born` it started with.
+- no room reset: no player's socket closed before the end, and every poll
+  that answered found each room on the server with the `born` it started
+  with.
+
+A poll that fails (no answer in 5 s, or an answer other than 200) says
+nothing of the room: it is counted, its line says so (`poll failed (...);
+failed polls 1 of 2`), and the next poll asks again. A room is gone only when
+a 200 answer lacks it. (The Durable Object shell answers a room it no longer
+holds with 200 and `rooms: {}`, so a non-200 there is never a reset.)
 
 After the four, a line of its own that is not a mark of the gate says
 whether the marks were taken under the load meant, `load valid: PASS` or
@@ -123,8 +133,31 @@ wrong load never reads as a pass:
   to the hall), its last snapshot must carry enemies, and its `held` must be
   under 255 ms (its states were still reaching the host; the states carry a
   stamp for this);
-- every poll after the first must find the room's `sent` and each player's
-  snapshot count risen.
+- every poll that answered, after the first, must find the room's `sent` and
+  each player's snapshot count risen;
+- no more than a quarter of each room's polls may have failed. The line ends
+  with the count either way, `failed polls 0 of 14`.
+
+Last come lines measured by the load's own clock, not the server's, headed
+`By the load's own clock (not marks of the gate)`. They are for a server
+whose clock is in question: a Durable Object's moves only after I/O
+(research notes 3.3), so its `gap` and `zero` may describe its clock and not
+its timer.
+
+- Per scripted player, `snapshot arrival gap ms p50, p99, max`: the time
+  between one snapshot's arrival and the next over the run (from the moment
+  every room was in the cave), and the time from the last snapshot to the
+  end, which counts in the max, so a stall still running at the end shows.
+  The host sends a snapshot every 3 steps, about every 50 ms (52 in Node,
+  55 under local `wrangler dev`, where the timer is slower), so a stall of
+  the room's timer shows as a long gap. So do the network's own delays and
+  this process's, so these are an upper bound on the timer's.
+- Per room, `ticks a second between polls min, p50, max`: the room's `ticks`
+  risen between two polls that answered, over the seconds between them by
+  this clock. The timer asks for 60; Node gives about 57.7 and local
+  `wrangler dev` about 53.4. A timer that stalls, or a room that stops
+  ticking, reads lower here whatever the server's clock says. Each poll's
+  line shows it too, as `ticks 594 (+57.6/s)`.
 
 The spec's other questions (CPU per tick, memory per room) are in the lines:
 `step` is the CPU a tick takes, and the server's `rss` and `heapUsed`.
@@ -168,7 +201,10 @@ The spec's other questions (CPU per tick, memory per room) are in the lines:
 - A room lives in the object's memory only; nothing is stored. A code whose
   object Cloudflare evicts before its first socket answers 4004 (the Node
   shell keeps a code 10 minutes). `/new` builds the room as the Node shell
-  does, and a code already holding a room is not issued again.
+  does, and a code already holding a room is not issued again: its object
+  answers `/init` with 409 and another code is drawn, up to eight times.
+  Any other answer from the object is passed on as it is, so a failure
+  there is not retried eight times.
 - Sockets are accepted with `accept()`, not the hibernation API, since a
   ticking room never hibernates. The timer is `setInterval`, passed to
   `makeRoom` as it is, with `performance.now()` for the clock. A send that

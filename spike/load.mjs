@@ -15,10 +15,16 @@
 //
 // Every 10 s it prints a line per room from the server's /stats (or each
 // room's /stats/CODE where /stats answers 404), and the server's memory where
-// it reports one. At the end
-// it prints the gate's marks, from the server's stats, each PASS or FAIL,
-// and exits 1 if any failed.
-import { pathToFileURL } from "node:url";
+// it reports one. At the end it prints the gate's marks, from the server's
+// stats, each PASS or FAIL, and exits 1 if any failed; then whether the load
+// was the one meant (load valid), and, by this process's own clock rather
+// than the server's, each player's snapshot arrivals and each room's ticks a
+// second between polls.
+//
+// A poll that fails (no answer in 5 s, or an answer other than 200) is
+// counted and says nothing of the room. A room is gone only when a 200
+// answer lacks it, when its born changes, or when a player's socket closes
+// before the end.
 import { sockClient } from "./sock-client.mjs";
 
 const argv = process.argv;
@@ -40,7 +46,7 @@ const P99_MAX = 25, // ms, at or under
 
 // Where the players stand: the hall's start, and the cave's start and fifth
 // room for two from seed 99, as the room will build them.
-const { makeHost } = await import(pathToFileURL(new URL("../dist/host.mjs", import.meta.url).pathname).href);
+const { makeHost } = await import(new URL("../dist/host.mjs", import.meta.url).href);
 const ref = makeHost();
 ref.start({ hub: true });
 const HALL = [ref.G.world.spawn.x, ref.G.world.spawn.z];
@@ -53,23 +59,39 @@ const w = ref.G.world,
   CAVE_WAIT = 15000; // ms for both players to be in it after the travel
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// every request gives up after 5 s
+const get = (path, init = {}) => fetch(URL_ + path, { ...init, signal: AbortSignal.timeout(5000) });
+const why = (e) => (e.name === "TimeoutError" ? "no answer in 5 s" : e.cause ? e.cause.code || e.message : e.message);
 // The server's /stats, or, where that answers 404 (the Durable Object shell,
 // whose rooms are each their own object), /stats/CODE for each room made
-// here, merged into the same shape. A room whose /stats/CODE does not answer
-// 200 is left out, and so counts as gone.
+// here. For each room, { st, at }: its stats (null when a 200 answer lacked
+// it) and performance.now() when they came; or, in failed, why its poll
+// failed.
 const getStats = async () => {
-  const r = await fetch(URL_ + "/stats");
-  if (r.status !== 404) return r.json();
-  const out = { build: null, rooms: {}, mem: null };
-  for (const R of rooms) {
-    const q = await fetch(URL_ + "/stats/" + R.code);
-    if (!q.ok) {
-      console.log(`[${secs()}s] /stats/${R.code} answered ${q.status}`);
-      continue;
+  const out = { got: new Map(), failed: new Map(), mem: null };
+  try {
+    const r = await get("/stats");
+    if (r.status !== 404) {
+      if (!r.ok) throw new Error("/stats answered " + r.status);
+      const s = await r.json(),
+        at = performance.now();
+      out.mem = s.mem;
+      for (const R of rooms) out.got.set(R.code, { st: s.rooms[R.code] || null, at });
+      return out;
     }
-    const s = await q.json();
-    out.build = s.build;
-    Object.assign(out.rooms, s.rooms);
+  } catch (e) {
+    for (const R of rooms) out.failed.set(R.code, why(e));
+    return out;
+  }
+  for (const R of rooms) {
+    try {
+      const q = await get("/stats/" + R.code);
+      if (!q.ok) throw new Error(`/stats/${R.code} answered ${q.status}`);
+      const s = await q.json();
+      out.got.set(R.code, { st: s.rooms[R.code] || null, at: performance.now() });
+    } catch (e) {
+      out.failed.set(R.code, why(e));
+    }
   }
   return out;
 };
@@ -81,7 +103,7 @@ const inCave = (d) => !!d && d.kind === "cave" && d.gate === "cave" && d.seed ==
 
 // One room: its code, its players and what was seen of it.
 async function room(n) {
-  const r = await fetch(URL_ + "/new", { method: "POST" });
+  const r = await get("/new", { method: "POST" });
   if (!r.ok) throw new Error("POST /new: " + r.status);
   const { code } = await r.json();
   const url = WS_URL + "/room/" + code;
@@ -99,7 +121,11 @@ async function room(n) {
     reset: false,
     gone: false,
     epoch: 0, // the cave's epoch, once both are in it
-    polls: 0,
+    polls: 0, // polls that answered
+    tried: 0, // polls tried, failed ones too
+    failed: 0, // polls that failed (no answer in 5 s, or not 200)
+    prev: null, // { at, sent, ticks } of the last poll that answered
+    tps: [], // ticks a second between polls that answered, by this process's clock
     flat: [], // polls (seconds) at which sent or a player's snapshots did not rise
     nsnap: players.map(() => 0),
   };
@@ -143,6 +169,8 @@ try {
   console.log("load valid: FAIL " + e.message);
   process.exit(1);
 }
+// the snapshot arrivals are counted from here, the run's start
+for (const R of rooms) for (const c of R.players) c.gaps.length = 0;
 console.log(
   rooms.length +
     " room(s) travelled to big cave 99; running " +
@@ -159,24 +187,20 @@ console.log(
 const FULL = 36000;
 const worst = new Map(rooms.map((R) => [R.code, { p99Full: -1, p99Last: 0, max: 0, zero: 0 }]));
 const kB = (b) => (b / 1024).toFixed(1);
-const lastPoll = { t: Date.now(), sent: new Map() };
 let memSaid = false;
 
 async function poll() {
-  let s;
-  try {
-    s = await getStats();
-  } catch (e) {
-    // a server that does not answer has lost its rooms
-    console.log(`[${secs()}s] /stats did not answer (${e.cause ? e.cause.code : e.message})`);
-    for (const R of rooms) R.gone = true;
-    return;
-  }
-  const t = Date.now(),
-    span = (t - lastPoll.t) / 1000,
+  const s = await getStats(),
     mem = s.mem;
   for (const R of rooms) {
-    const st = s.rooms[R.code];
+    R.tried++;
+    if (s.failed.has(R.code)) {
+      // says nothing of the room: the next poll asks again
+      R.failed++;
+      console.log(`[${secs()}s] ${R.code} poll failed (${s.failed.get(R.code)}); failed polls ${R.failed} of ${R.tried}`);
+      continue;
+    }
+    const { st, at } = s.got.get(R.code);
     if (!st) {
       R.gone = true;
       console.log(`[${secs()}s] ${R.code} gone from the server`);
@@ -189,18 +213,24 @@ async function poll() {
     W.p99Last = st.gap[1];
     W.max = Math.max(W.max, st.gap[2]);
     W.zero = st.zero;
-    const prev = lastPoll.sent.get(R.code) ?? st.sent,
+    const P = R.prev || { at, sent: st.sent, ticks: st.ticks },
+      span = Math.max(at - P.at, 1) / 1000,
       en = R.players.map((c) => (c.snap ? c.snap.en.length : 0)).join("/");
-    lastPoll.sent.set(R.code, st.sent);
+    // the ticks a second since the last poll that answered, by this clock
+    const tps = R.prev ? (st.ticks - P.ticks) / span : null;
+    if (tps !== null) R.tps.push(tps);
+    R.prev = { at, sent: st.sent, ticks: st.ticks };
     // after the first poll, every poll must find more sent, and more
     // snapshots at every player (polls are at least a second apart)
-    if (R.polls++ > 0 && (st.sent <= prev || R.players.some((c, k) => c.nsnap <= R.nsnap[k]))) R.flat.push(secs());
+    if (R.polls++ > 0 && (st.sent <= P.sent || R.players.some((c, k) => c.nsnap <= R.nsnap[k]))) R.flat.push(secs());
     R.players.forEach((c, k) => (R.nsnap[k] = c.nsnap));
     console.log(
-      `[${secs()}s] ${R.code} seats ${st.seats.join(",")} ticks ${st.ticks} zero ${st.zero}` +
+      `[${secs()}s] ${R.code} seats ${st.seats.join(",")} ticks ${st.ticks}` +
+        (tps !== null ? ` (+${tps.toFixed(1)}/s)` : "") +
+        ` zero ${st.zero}` +
         ` | gap ms p50 ${st.gap[0]} p99 ${st.gap[1]} max ${st.gap[2]}` +
         ` | step ms p50 ${st.step[0]} p99 ${st.step[1]} max ${st.step[2]}` +
-        ` | sent ${kB(st.sent)} kB (+${kB((st.sent - prev) / span)} kB/s) | enemies in snaps ${en}` +
+        ` | sent ${kB(st.sent)} kB (+${kB((st.sent - P.sent) / span)} kB/s) | enemies in snaps ${en}` +
         (st.bad ? ` | bad frames ${st.bad}` : ""),
     );
   }
@@ -208,11 +238,10 @@ async function poll() {
     console.log(
       `[${secs()}s] server rss ${(mem.rss / 1048576).toFixed(0)} MB heapUsed ${(mem.heapUsed / 1048576).toFixed(0)} MB`,
     );
-  else if (!memSaid) {
+  else if (!memSaid && s.got.size) {
     memSaid = true;
     console.log(`[${secs()}s] the server reports no memory (a Durable Object cannot read its own)`);
   }
-  lastPoll.t = t;
 }
 
 const end = t0 + MINUTES * 60000;
@@ -223,6 +252,7 @@ while (end - Date.now() >= 1000) {
   await poll();
 }
 const closedEarly = rooms.flatMap((R) => R.early);
+const endAt = performance.now();
 
 for (const R of rooms) clearInterval(R.timer);
 for (const R of rooms) for (const c of R.players) c.close();
@@ -251,19 +281,57 @@ for (const m of marks) console.log("  " + m);
 // the one meant. Each player this script owns must still be in the big cave
 // it travelled to, its last snapshot must carry enemies and say its states
 // were arriving (held under 255 ms), and sent and the snapshots must have
-// risen at every poll after the first.
-const why = [];
+// risen at every poll after the first that answered. A quarter or fewer of a
+// room's polls may fail; more and the marks rest on too few.
+const notMeant = [];
 for (const R of rooms) {
   R.players.forEach((c) => {
     const who = `${R.code} ${c === R.leader ? "leader" : "friend"}`;
-    if (!inCave(c.world) || c.world.e !== R.epoch) why.push(`${who} is no longer in big cave 99`);
-    if (!c.snap || !c.snap.en.length) why.push(`${who}'s last snapshot carried no enemies`);
-    if (!c.snap || c.snap.held >= 255) why.push(`${who}'s states had stopped reaching the host`);
+    if (!inCave(c.world) || c.world.e !== R.epoch) notMeant.push(`${who} is no longer in big cave 99`);
+    if (!c.snap || !c.snap.en.length) notMeant.push(`${who}'s last snapshot carried no enemies`);
+    if (!c.snap || c.snap.held >= 255) notMeant.push(`${who}'s states had stopped reaching the host`);
   });
-  if (R.flat.length) why.push(`${R.code}: sent or snapshots did not rise by the polls at ${R.flat.join(", ")} s`);
+  if (R.flat.length) notMeant.push(`${R.code}: sent or snapshots did not rise by the polls at ${R.flat.join(", ")} s`);
+  if (R.failed * 4 > R.tried) notMeant.push(`${R.code}: ${R.failed} of ${R.tried} polls failed, more than a quarter`);
 }
+const failed = rooms.reduce((a, R) => a + R.failed, 0),
+  tried = rooms.reduce((a, R) => a + R.tried, 0),
+  failedSay = `failed polls ${failed} of ${tried}`;
 console.log(
   "  load valid: " +
-    (why.length ? "FAIL " + why.join("; ") : "PASS (big cave 99 for two, players playing, snapshots flowing)"),
+    (notMeant.length
+      ? "FAIL " + notMeant.join("; ") + "; " + failedSay
+      : `PASS (big cave 99 for two, players playing, snapshots flowing; ${failedSay}` +
+        (failed ? ", a quarter or fewer of each room's, so the run stands)" : ")")),
 );
-process.exitCode = marks.some((m) => m.startsWith("FAIL")) || why.length ? 1 : 0;
+
+// Not marks of the gate either: the same run by this process's own clock, not
+// the server's, for a server whose clock is in question (a Durable Object's
+// moves only after I/O). A snapshot is sent every 3 host steps (about 50 ms),
+// so a stall of the room's timer shows as a long arrival gap, along with the
+// network's own; the last gap is the time from the last snapshot to the end,
+// so a stall still running at the end shows too.
+const ms = (v) => v.toFixed(1);
+const pctOf = (a, p) => a[Math.min(a.length - 1, Math.floor(a.length * p))];
+console.log("\nBy the load's own clock (not marks of the gate):");
+for (const R of rooms) {
+  for (const c of R.players) {
+    const who = `${R.code} ${c === R.leader ? "leader" : "friend"}`,
+      last = c.lastAt === null ? null : endAt - c.lastAt,
+      g = Float64Array.from(last === null ? c.gaps : [...c.gaps, last]).sort();
+    console.log(
+      g.length
+        ? `  ${who}: snapshot arrival gap ms p50 ${ms(pctOf(g, 0.5))} p99 ${ms(pctOf(g, 0.99))} max ${ms(g[g.length - 1])}` +
+            ` over ${c.gaps.length} gaps; the last snapshot ${ms(last)} ms before the end`
+        : `  ${who}: no snapshot arrived in the run`,
+    );
+  }
+  const t = Float64Array.from(R.tps).sort();
+  console.log(
+    t.length
+      ? `  ${R.code}: ticks a second between polls min ${ms(t[0])} p50 ${ms(pctOf(t, 0.5))} max ${ms(t[t.length - 1])}` +
+          ` over ${t.length} spans (the timer asks for 60)`
+      : `  ${R.code}: too few polls answered to count ticks a second`,
+  );
+}
+process.exitCode = marks.some((m) => m.startsWith("FAIL")) || notMeant.length ? 1 : 0;

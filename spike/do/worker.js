@@ -75,10 +75,14 @@ export default {
     if (url.pathname === "/new") {
       if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(origin) });
       if (req.method !== "POST") return new Response("POST only", { status: 405 });
+      // a code whose object already holds a room (409) is drawn again; any
+      // other answer than 200 is the object's own failure and passed on
       for (let i = 0; i < 8; i++) {
         const code = makeCode();
         const r = await roomOf(env, code).fetch("https://room/init", { method: "POST" });
         if (r.status === 200) return json({ code }, cors(origin));
+        if (r.status !== 409)
+          return new Response(await r.text(), { status: r.status, headers: { ...cors(origin), "Content-Type": "text/plain" } });
       }
       return new Response("no free code", { status: 503, headers: cors(origin) });
     }

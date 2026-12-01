@@ -1,5 +1,9 @@
 // A room server in Node around the host module. Throwaway (spike/README.md).
-// Run with: node build.mjs && node spike/node-server.mjs [--port 8790]
+// Run with: node build.mjs && node spike/node-server.mjs [--port 8790] [--host 127.0.0.1]
+//
+// It listens on 127.0.0.1 (this machine only) unless --host says otherwise:
+// a tunnel on the same machine needs nothing more, and --host 0.0.0.0 would
+// open it to the whole network.
 //
 //   POST /new        -> { "code": "XXXXXX" }, a new room (the relay's alphabet)
 //   GET  /room/CODE  -> WebSocket. The first socket in is seat 1, the next
@@ -15,14 +19,17 @@
 // (room.mjs). A room ends when its last seat closes, or when no socket has
 // taken it within 10 minutes of its code.
 import http from "node:http";
-import { pathToFileURL } from "node:url";
 import { WebSocketServer } from "ws";
 import { makeRoom } from "./room.mjs";
 
-const { makeHost, build } = await import(pathToFileURL(new URL("../dist/host.mjs", import.meta.url).pathname).href);
+const { makeHost, build } = await import(new URL("../dist/host.mjs", import.meta.url).href);
 
-const i = process.argv.indexOf("--port");
-const PORT = i >= 0 ? Number(process.argv[i + 1]) : 8790;
+const opt = (name, dflt) => {
+  const i = process.argv.indexOf("--" + name);
+  return i >= 0 ? process.argv[i + 1] : dflt;
+};
+const PORT = Number(opt("port", 8790)),
+  HOST = String(opt("host", "127.0.0.1"));
 const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const CODE_RE = /^[A-HJKMNP-Z2-9]{6}$/;
 const MAX_FRAME = 16384;
@@ -148,7 +155,7 @@ server.on("upgrade", (req, sock, head) => {
   });
 });
 
-server.listen(PORT, () => console.log("room server on port " + PORT + ", build " + build));
+server.listen(PORT, HOST, () => console.log("room server on " + HOST + " port " + PORT + ", build " + build));
 
 const stop = () => {
   for (const ws of wss.clients) ws.terminate();

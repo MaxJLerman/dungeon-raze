@@ -5,6 +5,10 @@
 // sockClient(url, cls) opens url (ws://…/room/CODE), says hello as class cls
 // and resolves, once the join has arrived, to:
 //   pid, join, world, snap, nsnap, events   as fakeClient's
+//   gaps              ms between one snapshot's arrival and the next, by this
+//                     process's own clock (performance.now), not the server's;
+//                     the caller may empty it to start counting afresh
+//   lastAt            performance.now() at the last snapshot's arrival
 //   at(x, z, extra)   sends a STATE frame for a player standing there
 //   ev(name, ...args) sends the numbered event [name, seq, ...args]; returns seq
 //   arrive()          sends ["at", seq, world.e]
@@ -13,10 +17,9 @@
 // It arrives on its join and on every world event, as a page does, and its
 // event numbers start again at 1 after each world event. A refusal (["no",
 // …], or the socket closing first) rejects.
-import { pathToFileURL } from "node:url";
 import WebSocket from "ws";
 
-const { makeHost } = await import(pathToFileURL(new URL("../dist/host.mjs", import.meta.url).pathname).href);
+const { makeHost } = await import(new URL("../dist/host.mjs", import.meta.url).href);
 // the codecs, the wire version and the build stamp, from a host never started
 const ref = makeHost(),
   wire = ref.wire;
@@ -37,6 +40,8 @@ export function sockClient(url, cls) {
     world: null,
     snap: null,
     nsnap: 0,
+    gaps: [],
+    lastAt: null,
     events: [],
     closed: new Promise((res) => ws.on("close", (code) => res(code))),
     arrive() {
@@ -75,6 +80,9 @@ export function sockClient(url, cls) {
     if (!(buf instanceof ArrayBuffer) || buf.byteLength < 1) return;
     const k = wire.type(buf);
     if (k === 1) {
+      const at = performance.now();
+      if (c.lastAt !== null) c.gaps.push(at - c.lastAt);
+      c.lastAt = at;
       c.snap = wire.snapDecode(buf);
       c.nsnap++;
     } else if (k === 3) {

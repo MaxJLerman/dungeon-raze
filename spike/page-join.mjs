@@ -2,7 +2,7 @@
 // (spike/README.md).
 // Run, with the server up and a room waiting (load.mjs --leader-only prints
 // its code):
-//   node spike/page-join.mjs --code CODE [--relay ws://localhost:8790] [--port 8791] [--shot out.png]
+//   node spike/page-join.mjs --code CODE [--relay ws://127.0.0.1:8790] [--port 8791] [--shot out.png]
 // It serves dist/ on localhost:PORT, as tests/coop-e2e.mjs does, opens the
 // page in headless Chromium, points co-op at the room server
 // (DF.coopRelay), joins by the code from the room screen as a player would
@@ -21,7 +21,7 @@ const opt = (name, dflt) => {
   return i >= 0 ? process.argv[i + 1] : dflt;
 };
 const CODE = opt("code", ""),
-  RELAY = opt("relay", "ws://localhost:8790"),
+  RELAY = opt("relay", "ws://127.0.0.1:8790"),
   PORT = Number(opt("port", 8791)),
   SHOT = opt("shot", "");
 if (!/^[A-HJKMNP-Z2-9]{6}$/.test(CODE)) throw new Error("--code wants a room code");

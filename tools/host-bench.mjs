@@ -2,7 +2,6 @@
 // Run with: node --expose-gc tools/host-bench.mjs [--steps 3600] [--rooms 10]
 // It imports the host copy as the module build.mjs writes (dist/host.mjs), so
 // run `node build.mjs` first. Without --expose-gc the memory line is left out.
-import { pathToFileURL } from "node:url";
 import { fakeClient } from "../tests/lib/coop.mjs";
 
 const arg = (name, dflt) => {
@@ -13,7 +12,7 @@ const arg = (name, dflt) => {
 };
 const steps = arg("steps", 3600),
   rooms = arg("rooms", 10);
-const { makeHost } = await import(pathToFileURL(new URL("../dist/host.mjs", import.meta.url).pathname).href);
+const { makeHost } = await import(new URL("../dist/host.mjs", import.meta.url).href);
 
 const f = (n, d = 3) => n.toFixed(d);
 const stats = (times) => {
