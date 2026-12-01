@@ -24,15 +24,14 @@ const check = (name, ok) => {
   if (!ok) failed++;
 };
 
-// The host copy is files 01 to 06d. Anything it calls from a later file
-// (07 on: the client, drawing, the HUD, input, the screens) is not there
-// in a Worker or in Node, so a call that can run on the host throws. These
-// are the names it may hold all the same, each with why it never runs there.
+// The host copy is files 01 to 04 and 06 (not 05, the figures). Anything it
+// calls from a later file (05, or 07 on: the figures, the client, drawing, the
+// HUD, input, the screens) is not there in a Worker or in Node, so a call that
+// can run on the host throws. These are the names it may hold all the same,
+// each with why it never runs there.
 // A new one fails the test until it is guarded and listed.
 const HOST_MAY_NAME = {
   coopEnd: "enterHub calls it only when NET.client, never true on the host",
-  setEm: "only the EPOSE pose functions call it, and the host draws nothing",
-  sinkInWater: "only the EPOSE pose functions call it, and the host draws nothing",
 };
 // Source with comments, strings, regular expressions and object keys taken
 // out, so only code is searched.
@@ -118,6 +117,18 @@ try {
     "a dev and a release build write the same host module",
     fs.readFileSync(path.join(devDir, "host.mjs"), "utf8") === fs.readFileSync(path.join(relDir, "host.mjs"), "utf8"),
   );
+  // the host copy holds no figure file, and a room's enemies have no figure
+  const hostText = fs.readFileSync(path.join(relDir, "host.mjs"), "utf8");
+  check("the host copy holds no figure file", !hostText.includes("function makeFigure") && !hostText.includes("EPOSE"));
+  const { fakeClient } = await import("./lib/coop.mjs");
+  const room = mod.makeHost();
+  room.start({ hub: true });
+  fakeClient(room, 1, "fighter").ev("travel", "cave", 99);
+  for (let i = 0; i < 120; i++) room.tick(1 / 60);
+  check(
+    "a room's enemies have no figure",
+    room.G.enemies.length > 0 && room.G.enemies.every((e) => e.fig === null && e.def.sc > 0),
+  );
   // a scratch copy of the sources outside the repository, built as they are
   // and then with one byte of a core file changed, and with a dev file changed
   const copy = path.join(tmp, "copy");
@@ -145,7 +156,7 @@ try {
   // those listed, unless it declares that name itself (a local, or a stub)
   const hostCode = codeOnly(JSON.parse(rel.match(/^const COOP_HOST_SRC = (".*");$/m)[1]));
   const later = new Set();
-  for (const f of fs.readdirSync(path.join(ROOT, "src")).filter((f) => /^0[7-9].*\.js$/.test(f))) {
+  for (const f of fs.readdirSync(path.join(ROOT, "src")).filter((f) => /^0[57-9].*\.js$/.test(f))) {
     const t = fs.readFileSync(path.join(ROOT, "src", f), "utf8");
     for (const m of t.matchAll(/^(?:async\s+)?function\s+([A-Za-z_$][\w$]*)|^(?:const|let|var)\s+([A-Za-z_$][\w$]*)/gm))
       later.add(m[1] || m[2]);

@@ -34,8 +34,9 @@ const stamp = crypto
   .digest("hex")
   .slice(0, 8);
 const BUILD = "const COOP_BUILD = " + JSON.stringify(stamp) + ";\n";
-// The co-op host is a second copy of the simulation: files 01 to 06d, which
-// need no browser, a few stand-ins for what later files declare, and the
+// The co-op host is a second copy of the simulation: files 01 to 04 and 06
+// (not 05, the figures, which only the page draws), which need no browser, a
+// few stand-ins for what later files declare, and the
 // source ends by returning COOP_HOST. Every build carries it as a string,
 // COOP_HOST_SRC, which a Worker or a Node test evaluates. COOP_HEADLESS comes
 // first because 06c reads it with typeof, which a const declared later would
@@ -52,7 +53,7 @@ const hostSrc =
   "'use strict';\n" +
   HOST_HEAD +
   files
-    .filter((f) => /^0[1-6]/.test(base(f)))
+    .filter((f) => /^0[1-46]/.test(base(f)))
     .map(read)
     .join("\n") +
   HOST_STUBS +

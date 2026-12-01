@@ -5,7 +5,7 @@
 // (docs/notes/d-enemies.md, the Grove's enemies).
 
 // ---- the spore puffer ----
-// Slow and bulbous. It swells through a wind-up (EPOSE) and sprays a cone of
+// Slow and bulbous. It swells through a wind-up (its pose) and sprays a cone of
 // spores ahead of it: a hit blots the screen as well as hurting. It dies into
 // a spore cloud that blots and hurts nobody.
 EDEF.puffer = {
