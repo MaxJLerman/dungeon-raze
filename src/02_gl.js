@@ -1,6 +1,6 @@
 // ---------- tiny WebGL2 renderer ----------
 // The figure builders by kind ({ player, enemy }), set by 05_figures.js. It stays
-// null where that file is not loaded (the co-op host copy); only lazyFig reads it.
+// null where that file is not loaded (the co-op host copy); only figFor reads it.
 let FIGS = null;
 class Nd {
   constructor(prim, col) {

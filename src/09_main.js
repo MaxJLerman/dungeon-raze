@@ -1044,7 +1044,7 @@ window.DF = {
   coopTwoDefs,
   makeEnemyFig,
   FIGS,
-  lazyFig,
+  figFor,
   turnLimit,
   takeToken,
   threatOf,

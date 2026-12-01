@@ -14,13 +14,15 @@ export default [
       for (const d of tables) if (!d[t] || d[t].sc !== f.o.sc || !same(d[t].eye, f.eye)) bad.push(t);
     }
     return { pass: Object.keys(DF.EDEF).length === 21 && bad.length === 0, bad };`),
-  step("an enemy's figure is built on the first read and kept", `
+  step("an enemy is made with its figure, built once", `
     const made = [], f0 = DF.FIGS.enemy;
     DF.FIGS.enemy = (t) => (made.push(t), f0(t));
     const e = DF.makeEnemy({ type: "husk", node: 0, x: 0, z: 0, yaw: 0 });
-    const before = made.length, a = e.fig, b = e.fig, copy = { ...e };
+    const a = e.fig, b = e.fig, copy = { ...e };
     DF.FIGS.enemy = f0;
-    return { pass: before === 0 && made.length === 1 && a === b && !!a.root && copy.fig === a, before, made };`),
+    const d = Object.getOwnPropertyDescriptor(e, "fig");
+    return { pass: made.length === 1 && made[0] === "husk" && a === b && !!a.root && copy.fig === a &&
+      "value" in d && d.writable && d.enumerable, made };`),
   step("a changed class gets a new figure of that class", `
     const p = G.player, was = p.clsId, f1 = p.fig;
     const other = was === "mage" ? "fighter" : "mage";
