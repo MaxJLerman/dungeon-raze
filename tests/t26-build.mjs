@@ -73,6 +73,44 @@ function codeOnly(src) {
   return out.replace(/([{,]\s*)[A-Za-z_$][\w$]*\s*:/g, "$1K:");
 }
 
+// The names a source's top-level statements declare: each function, and every
+// declarator of each const, let or var statement (`const A = 1,\n  B = 2;`
+// declares B too), taken from code only so strings and comments cannot
+// confuse it. A statement ends at the first `;` outside any bracket; its
+// declarators are split on the commas outside any bracket. A destructuring
+// declarator gives every name inside its pattern.
+function topNames(src) {
+  const code = codeOnly(src),
+    names = [];
+  for (const m of code.matchAll(/^(?:async\s+)?function\s*\*?\s*([A-Za-z_$][\w$]*)/gm)) names.push(m[1]);
+  for (const m of code.matchAll(/^(?:const|let|var)\s+/gm)) {
+    let depth = 0,
+      from = m.index + m[0].length;
+    const parts = [];
+    for (let i = from; i < code.length; i++) {
+      const c = code[i];
+      if ("([{".includes(c)) depth++;
+      else if (")]}".includes(c)) depth--;
+      else if (depth === 0 && (c === "," || c === ";")) {
+        parts.push(code.slice(from, i));
+        from = i + 1;
+        if (c === ";") break;
+      }
+    }
+    for (const part of parts) {
+      const d = part.trim();
+      if (/^[{[]/.test(d)) {
+        const pat = d.slice(0, d.search(/[}\]]\s*=/) + 1 || d.length);
+        for (const n of pat.matchAll(/(?:^|[{,[]\s*)(?:[\w$]+\s*:\s*)?([A-Za-z_$][\w$]*)/g)) names.push(n[1]);
+      } else {
+        const n = d.match(/^[A-Za-z_$][\w$]*/);
+        if (n) names.push(n[0]);
+      }
+    }
+  }
+  return names;
+}
+
 try {
   build("--out", devOut);
   build("--release", "--out", relOut);
@@ -120,8 +158,14 @@ try {
     fs.readFileSync(path.join(devDir, "host.mjs"), "utf8") === fs.readFileSync(path.join(relDir, "host.mjs"), "utf8"),
   );
   // the host copy holds no figure file, and a room's enemies and players have no figure
-  const hostText = fs.readFileSync(path.join(relDir, "host.mjs"), "utf8");
-  check("the host copy holds no figure file", !hostText.includes("function makeFigure") && !hostText.includes("EPOSE"));
+  // (read as code: a comment that names EPOSE cannot fail it, a use of it does)
+  const hostMod = codeOnly(fs.readFileSync(path.join(relDir, "host.mjs"), "utf8"));
+  const names = (code) => !/function\s+makeFigure\b/.test(code) && !/(^|[^\w$.])EPOSE(?![\w$])/.test(code);
+  check("the host copy holds no figure file", names(hostMod));
+  check(
+    "that check reads code, not comments",
+    names(codeOnly(hostMod + "\n// EPOSE, function makeFigure\n/* EPOSE */")) && !names(codeOnly(hostMod + "\nEPOSE.x;")),
+  );
   const { fakeClient } = await import("./lib/coop.mjs");
   const room = mod.makeHost();
   room.start({ hub: true });
@@ -161,16 +205,22 @@ try {
   const hostCode = codeOnly(JSON.parse(rel.match(/^const COOP_HOST_SRC = (".*");$/m)[1]));
   const later = new Set();
   for (const f of fs.readdirSync(path.join(ROOT, "src")).filter((f) => /^0[57-9].*\.js$/.test(f))) {
-    const t = fs.readFileSync(path.join(ROOT, "src", f), "utf8");
-    for (const m of t.matchAll(/^(?:async\s+)?function\s+([A-Za-z_$][\w$]*)|^(?:const|let|var)\s+([A-Za-z_$][\w$]*)/gm))
-      later.add(m[1] || m[2]);
+    for (const n of topNames(fs.readFileSync(path.join(ROOT, "src", f), "utf8"))) later.add(n);
   }
   const esc = (n) => n.replace(/\$/g, "\\$");
   const declared = (n) => new RegExp("(?:const|let|var|function|,)\\s*" + esc(n) + "\\s*[=(,;]|[(,]\\s*" + esc(n) + "\\s*[,)]").test(hostCode);
   const used = [...later].filter((n) => new RegExp("(^|[^\\w$.])" + esc(n) + "(?![\\w$])").test(hostCode) && !declared(n));
   const unlisted = used.filter((n) => !Object.hasOwn(HOST_MAY_NAME, n)),
     stale = Object.keys(HOST_MAY_NAME).filter((n) => !used.includes(n));
-  check("the scan found the later files' names (" + later.size + ")", later.size > 50 && later.has("coopEnd") && later.has("show"));
+  check(
+    "the scan found the later files' names (" + later.size + ")",
+    later.size > 300 && later.has("coopEnd") && later.has("show"),
+  );
+  // a second declarator of one statement is found: CROC_LIP and EEL_STEP
+  // are the second and later of a const in 05b, and a probe says why
+  const two = topNames("const A = 1,\n  B = [2, 3],\n  C = () => { x; y; };\nlet D = 4;\nfunction F() { const Z = 1, Y = 2; }\n");
+  check("the scan finds CROC_LIP and EEL_STEP", later.has("CROC_LIP") && later.has("EEL_STEP"));
+  check("the scan takes every declarator of a statement", ["A", "B", "C", "D", "F"].every((n) => two.includes(n)) && !two.includes("Z") && !two.includes("Y"));
   check("the host copy names nothing of the later files but its list" + (unlisted.length ? ": " + unlisted.join(", ") : ""), unlisted.length === 0);
   check("every name on the list is still named" + (stale.length ? " (stale: " + stale.join(", ") + ")" : ""), stale.length === 0);
   // the scan itself: an unguarded call put into a copy of 06_game.js is found

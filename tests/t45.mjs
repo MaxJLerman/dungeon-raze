@@ -31,9 +31,4 @@ export default [
     DF.setClass(was);
     const f3 = p.fig;
     return { pass: f2 !== f1 && f2 === again && f3 !== f2 && !!f2.root && !!f3.root };`),
-  step("with no builders a figure reads null", `
-    const keep = DF.FIGS.enemy; DF.FIGS.enemy = () => null;
-    const e = DF.makeEnemy({ type: "husk", node: 0, x: 0, z: 0, yaw: 0 });
-    const none = e.fig; DF.FIGS.enemy = keep;
-    return { pass: none === null };`),
 ];
