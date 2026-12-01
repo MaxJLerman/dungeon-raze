@@ -1208,6 +1208,17 @@ window.DF = {
   coopSay,
   coopWorldSum,
   coopBuild: COOP_BUILD,
+  linkLog: {
+    reset: linkLogReset,
+    snap: linkLogSnap,
+    frame: linkLogFrame,
+    jump: linkLogJump,
+    buf: linkLogBuf,
+    event: linkLogEvent,
+    export: linkLogExport,
+    save: linkLogSave,
+    last: linkLogLast,
+  },
   // tests: the relay's address, a stand-in for location, the next hosted seed
   coopRelay: (url) => (COOP_RELAY = url || ""),
   coopLoc: (loc) => (CR.loc = loc || null),

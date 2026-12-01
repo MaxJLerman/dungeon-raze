@@ -1018,6 +1018,55 @@ relay: "open" | "error" | "closed" }`; a closed relay leaves the run going
   attacks, and when) are not seeded, so a test step must not rest on when
   a hit lands or which frame a loss falls on.
 
+## The link log
+
+`src/07g_linklog.js` (core, after the host copy's files, so the host never
+runs it) keeps what the connection did, so the owner can copy it out after a
+session. It is plain functions of wall-clock milliseconds the caller passes
+in; it reads no clock of its own but `Date.now()` at a reset, and nothing in
+it throws. `DF.linkLog` maps `reset`, `snap`, `frame`, `jump`, `buf`,
+`event`, `export`, `save` and `last` to `linkLogReset`, `linkLogSnap(ms,
+echo, held)`, `linkLogFrame(ms, dtMs, holding, waiting)`, `linkLogJump(ms)`,
+`linkLogBuf(n)`, `linkLogEvent(ms, kind, why)`, `linkLogExport`,
+`linkLogSave` and `linkLogLast`. It is not wired to the client or the HUD
+yet (see the Phase 0 plan).
+
+- `linkLogReset(kind)` starts a log; `kind` is `"socket"`, `"worker"` or
+  `"fake"`. `began` in the export is `Date.now()` then. The log's zero, from
+  which every `t` counts (in seconds), is the `ms` of the first call after
+  the reset, whichever function it is.
+- `linkLogExport()` is `{ v: 1, build, kind, ua, began, windows, open,
+  events }`: `build` is `COOP_BUILD`, `ua` is `navigator.userAgent`. An event
+  is `{ t, kind, why }`; the last `LINKLOG.EVENTS` (200) are kept.
+- A window is `{ t, snaps, rtt, gap, holds, holdMs, holdMax, jumps, frame,
+  slow, waitMs, buf }`: `t` its start; `snaps` snapshots that arrived;
+  `rtt` `[p50, p95]` of round-trip samples, `null` with none; `gap` `[p50,
+  p95, p99, max]` of the time between one snapshot and the last (a hidden tab
+  shows as one long gap, and the first snapshot has none); `holds` runs of
+  frames drawn past the newest snapshot, `holdMs` the drawn time in them,
+  `holdMax` the longest run; `jumps` the clock jumps; `frame` `[p50, p99]` of
+  the frame times, `null` with no frame (a hidden tab draws none); `slow`
+  frames over 25 ms; `waitMs` the time "Waiting for the host" showed; `buf`
+  the largest `linkLogBuf(n)` seen. All times are whole ms. `open` is the
+  window still being filled, blank (`t` 0) before the first call.
+- Windows are `LINKLOG.WIN` (10 000 ms) long. One closes on the first call,
+  of any kind, whose `ms` is that far or more past its start; that call
+  goes into the next window, which starts at its `ms`, and `linkLogSave()`
+  runs. `LINKLOG.KEEP` (360, an hour) closed windows are kept.
+- A round-trip sample is `((ms - echo) & 0xffff) - held`, taken only when
+  `held < 255` (255 is stale or none) and the result is from 0 to 10 000.
+  The `& 0xffff` is the wrap of the u16 stamp in the snapshot's `echo`.
+- Percentiles are nearest-rank on the window's sorted samples:
+  `a[Math.min(n - 1, Math.ceil(p * n) - 1)]`.
+- A hold counts in the window where it began, and each frame's `dtMs` adds
+  to `holdMs` of the window that frame falls in, so a hold across a close
+  splits its time between two windows and its `holdMax` is the whole run.
+- `linkLogSave()` writes the export to `localStorage` under `dr.linklog` and
+  `linkLogLast()` reads it back; both swallow every error, and `linkLogLast`
+  returns `null` on any. The saved copy is the last window close's, so its
+  `open` is blank.
+- Test: t44 (`DF.linkLog` called directly, no co-op run).
+
 ## Tests
 
 - Co-op has its own tests. Run the Node ones after any change to `06c`,
