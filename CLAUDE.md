@@ -29,8 +29,9 @@ subagent, name the notes files it must read.
 | Behaviour hooks, rat, drowned, brood mother, bloater, eel, siren, grabber (`05b`, `06b`, `07b`) | `d-enemies.md`, `enemies.md` | t23, t24 |
 | Glowcap Grove: its layout, dressing, blots and enemies, the Pale Mother and the bad trip (`03f`, `03g`, `05c`, `05d`, `06f`, `06g`, `06h`, `07d`, `07e`, `07f`, `08g`, `08h`) | `grove.md`, `d-enemies.md`, `enemies.md`, `rendering.md` | t22, t37, t38, t39, t40, t41, t42, t43 |
 | The crocodile boss and its cavern | `crocodile.md`, `d-enemies.md`, `enemies.md` | t25 |
-| Co-op, the host copy, the wire, the room screen, `relay/` (`06c`, `06d`, `07c`, `08e`) | `coop.md`; `relay/README.md` for the relay | coop-\*, t27, t28, t29 |
+| Co-op, the host copy, the wire, the room screen, `relay/` (`06c`, `06d`, `07c`, `08e`) | `coop.md`; `relay/README.md` for the relay | coop-\*, t27, t28, t29, t44 |
 | The Warden for two (`WARDEN2`, its phases, attention, aftershock, grab, seal) | `coop.md`, `enemies.md` | coop-warden, t32 |
+| Online play: the link log, the host module, the room spike, Phase 0 sessions (`07g`, `tools/`, `spike/`) | `online-play.md`, `coop.md` | coop-\*, t26-build, t27, t28, t29, t44 |
 | The backend (not built yet): Neon, Hyperdrive, the API Worker, deploys and backups; **runbook: set it up** | `backend.md` | |
 | Planning: project history, per-branch record, backlog | `status.md` | |
 
@@ -97,7 +98,8 @@ notes file and a row above.
   declared there; core code reads `DEV` alone, which stays `null` in a
   release build. `node tests/t26-build.mjs` checks both builds.
 - Every build, release included, also embeds the co-op host copy, the files
-  matching `^0[1-6]` as the string `COOP_HOST_SRC` (see `docs/notes/coop.md`). Those files
+  matching `^0[1-6]` as the string `COOP_HOST_SRC` (see `docs/notes/coop.md`),
+  and writes it as the ES module `dist/host.mjs`. Those files
   must load in Node and in a Worker: no DOM, no `window`, nothing at top
   level that touches the screen. Co-op is core, not dev: only the lag dial
   is in `src/dev/`. A name from a file of `07` on that the host copy holds
@@ -116,7 +118,10 @@ notes file and a row above.
   game is also published as a single hosted HTML page whose content policy
   blocks loading models, images or data from other sites, so keep everything
   generated in code or inlined. That page cannot play co-op: the room screen
-  tells it to play on the Pages site.
+  tells it to play on the Pages site. On 2026-12-01 the owner retired the
+  single hosted page and the no-dependency rule for the full build (see
+  Online play below); both still hold for the page as it is published today,
+  until that build replaces it.
 - Pointer lock, fullscreen and audio must start from a click or key handler,
   and a refusal must be caught. `G.noLock` is the fallback when lock is denied.
 
@@ -213,6 +218,16 @@ being `smoke` (enters a cave), `hub` (the hall) or `title` (the main menu).
   grade letter. The design, with the roster, the twist layer and the order the
   projects are built in, is
   `docs/superpowers/specs/2026-11-29-gate-rooms-design.md`.
+- **Online play** (the owner, 2026-12-01). Rooms are capped at two players
+  and stay co-op: no strangers, matchmaking or public lobbies. Co-op rooms
+  move from the host's page to a server: a Cloudflare Durable Object first,
+  with the owner's home Linux box as staging and fallback, the two swapping
+  if Phase 0's measurements say so. Solo stays simulated on the player's own
+  page, so its enemies have no network delay, and is supervised by the
+  server. The single hosted page and the no-dependency rule are retired for
+  the full build, so a module build and server packages are allowed. The
+  design is `docs/superpowers/specs/2026-12-01-online-play-design.md`; Phase
+  0's sheet and results are in `online-play.md`.
 
 ## Commit conventions
 

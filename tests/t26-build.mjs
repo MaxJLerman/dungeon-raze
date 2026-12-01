@@ -6,12 +6,15 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "raze-build-"));
-const devOut = path.join(tmp, "dev.html"),
-  relOut = path.join(tmp, "release.html");
+// each build in a folder of its own: it writes host.mjs beside its page
+const devDir = path.join(tmp, "dev"),
+  relDir = path.join(tmp, "release");
+const devOut = path.join(devDir, "dev.html"),
+  relOut = path.join(relDir, "release.html");
 const build = (...args) =>
   execFileSync("node", ["build.mjs", ...args], { cwd: ROOT, stdio: "pipe" });
 
@@ -106,6 +109,15 @@ try {
     sr = stamp(rel);
   check("both builds carry one co-op build stamp, in the page and its host copy", !!sd && !!sr);
   check("the dev and release builds carry the same stamp", !!sd && sd === sr);
+  // the host copy as a module, written beside the page: the Node server and
+  // the Durable Object cannot evaluate a string, so they import this
+  const mod = await import(pathToFileURL(path.join(relDir, "host.mjs")).href + "?" + Date.now()).catch(() => ({}));
+  check("the build writes the host module", typeof mod.makeHost === "function");
+  check("the module's stamp is the page's", !!sd && mod.build === sd && mod.makeHost().build === sd);
+  check(
+    "a dev and a release build write the same host module",
+    fs.readFileSync(path.join(devDir, "host.mjs"), "utf8") === fs.readFileSync(path.join(relDir, "host.mjs"), "utf8"),
+  );
   // a scratch copy of the sources outside the repository, built as they are
   // and then with one byte of a core file changed, and with a dev file changed
   const copy = path.join(tmp, "copy");
@@ -151,6 +163,7 @@ try {
   check("the scan finds a call it is not told of", new RegExp("(^|[^\\w$.])coopHud(?![\\w$])").test(probe) && !/coopHud/.test(hostCode));
   const start = Date.now() - 1000;
   build();
+  check("a plain build also writes dist/host.mjs", fs.statSync(path.join(ROOT, "dist/host.mjs")).mtimeMs >= start);
   check(
     "a plain build still writes dist/index.html",
     fs.statSync(path.join(ROOT, "dist/index.html")).mtimeMs >= start,

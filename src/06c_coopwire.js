@@ -5,7 +5,8 @@
 // changes. Pages on different builds are told apart by COOP_BUILD, which
 // build.mjs declares before the sources (a hash of them), so neither needs
 // remembering when MOVES or EDEF are tuned.
-const COOP_V = 7; // 6 until gates had ids: travel and the world carry a gate id, not a grade
+const COOP_V = 8; // 7 until the round trip: a state carries a stamp, a snapshot its echo and held time
+// (7 was gates with ids: travel and the world carry a gate id, not a grade)
 const COOP = {
   SNAP: 1, // message kinds
   STATE: 2,
@@ -175,7 +176,10 @@ function coopType(buf) {
 }
 
 // Snapshot, host to client, 20 a second.
-//   header 10 bytes: 0 type (1), 1 t u32 ms, 5 ack u16, 7 players u8, 8 enemies u16
+//   header 13 bytes: 0 type (1), 1 t u32 ms, 5 ack u16, 7 players u8, 8 enemies u16,
+//     10 echo u16 (the stamp of the last state the host took from this page),
+//     12 held u8 (ms between taking that state and sending this snapshot, held
+//     at 255, which also means no state yet)
 //   player 19 bytes: 0 pid u8, 1 x i16, 3 z i16, 5 yaw u16, 7 state u8,
 //     8 time in state u16 ms, 10 move u8 (0 none, else MOVES index + 1),
 //     11 hp u8 (of 255), 12 speed u8 (1/8 m/s), 13 guardT u8 (1/100 s),
@@ -187,10 +191,10 @@ function coopType(buf) {
 //     Object.keys(def.atks) + 1), 13 an u8, 14 hp u16 (1/8), 16 posture u8
 //     (of 255 of def.posture), 17 flags u8 (1 aware, 4 dead, 8 and 16 pin,
 //     the pid executing it, 32 and 64 the phase less one), 18 dur u8 (1/32 s)
-const COOP_SNAP_HEAD = 10,
+const COOP_SNAP_HEAD = 13,
   COOP_SNAP_PL = 19,
   COOP_SNAP_EN = 19;
-function coopSnapEncode(t, ack, players, enemies) {
+function coopSnapEncode(t, ack, players, enemies, echo = 0, held = 255) {
   const b = new ArrayBuffer(
       COOP_SNAP_HEAD + players.length * COOP_SNAP_PL + enemies.length * COOP_SNAP_EN,
     ),
@@ -200,6 +204,8 @@ function coopSnapEncode(t, ack, players, enemies) {
   v.setUint16(5, ack & 65535);
   v.setUint8(7, players.length);
   v.setUint16(8, enemies.length);
+  v.setUint16(10, echo & 65535);
+  v.setUint8(12, coopU8(held));
   let o = COOP_SNAP_HEAD;
   for (const p of players) {
     v.setUint8(o, p.pid);
@@ -250,6 +256,8 @@ function coopSnapDecode(buf) {
     out = {
       t: v.getUint32(1) / 1000,
       ack: v.getUint16(5),
+      echo: v.getUint16(10),
+      held: v.getUint8(12),
       players: [],
       en: [],
     };
@@ -302,15 +310,17 @@ function coopSnapDecode(buf) {
   return out;
 }
 
-// Client state, client to host, 30 a second. 23 bytes:
+// Client state, client to host, 30 a second. 25 bytes:
 //   0 type (2), 1 x i16, 3 z i16, 5 yaw u16, 7 vx i16 (1/64 m/s),
 //   9 vz i16 (1/64 m/s), 11 state u8, 12 time in state u16 ms,
 //   14 move u8 (0 none, else MOVES index + 1), 15 hp u8 (of 255),
 //   16 speed u8 (1/8 m/s), 17 guardT u8 (1/100 s), 18 flags u8 (1 sprint,
 //   bits 1 to 4 the combo tier, 32 the veil, 64 the guardian out),
-//   19 score u32 (the whole score, so a frame lost loses nothing)
-function coopStateEncode(p) {
-  const b = new ArrayBuffer(23),
+//   19 score u32 (the whole score, so a frame lost loses nothing),
+//   23 stamp u16 (the page's wall clock in ms, low 16 bits; the host's next
+//     snapshots echo it, so the page can time a round trip; 0 when not set)
+function coopStateEncode(p, stamp = 0) {
+  const b = new ArrayBuffer(25),
     v = new DataView(b);
   v.setUint8(0, COOP.STATE);
   v.setInt16(1, coopQ(p.x));
@@ -326,6 +336,7 @@ function coopStateEncode(p) {
   v.setUint8(17, coopU8(p.guardT * 100));
   v.setUint8(18, (p.sprint ? 1 : 0) | (coopTier(p) << 1) | (p.veil ? 32 : 0) | (p.wardOut ? 64 : 0));
   v.setUint32(19, coopScore(p));
+  v.setUint16(23, stamp & 65535);
   return b;
 }
 function coopStateDecode(buf) {
@@ -348,6 +359,7 @@ function coopStateDecode(buf) {
     veil: !!(v.getUint8(18) & 32),
     ward: !!(v.getUint8(18) & 64),
     score: v.getUint32(19),
+    stamp: v.getUint16(23),
   };
 }
 

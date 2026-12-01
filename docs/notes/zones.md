@@ -666,7 +666,10 @@
   run, gets the classes co-op plays only (`classOnline`: not hidden). An
   address with `?room=CODE` opens the room screen at boot
   (`coopInvite`, `coop.md`). Open the class screen through `openMenu`,
-  never `show("class")`, or `classFor` is stale.
+  never `show("class")`, or `classFor` is stale. Two buttons copy the
+  connection log out: `#pauseLog` on the pause screen in a co-op run and
+  `#roomLog` on the room screen when a saved run exists (it copies the last
+  three; `coop.md`, "The link log").
 - **The line of class cards.** `.cards` is a grid of five to a row, so the
   six base classes are five and the Healer alone on a second row (it reads
   well and `.cards` was left as it was; the hidden classes then make rows

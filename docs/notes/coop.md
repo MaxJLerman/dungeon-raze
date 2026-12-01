@@ -30,6 +30,19 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   made from a Blob of `"(function(localStorage,document,window,navigator){"
   - COOP_HOST_SRC + "})().worker(self);"`, so there is still one HTML file.
 `tests/lib/coop.mjs` loads it in Node the same way.
+  Every build also writes the same source as an ES module, `host.mjs`,
+  beside the page (`dist/host.mjs`, or beside `--out`'s file): `export const
+  build` (the stamp) and `export function makeHost(localStorage, document,
+  window, navigator)`, whose body is the host source. Called with no
+  arguments it returns what `coopMakeHost()` returns, with the same four
+  names undefined. A Node server and a Durable Object import this, as neither
+  can evaluate a string. The page still embeds `COOP_HOST_SRC`. A dev and a
+  release build write the same module (`t26-build`). The source already
+  starts with `'use strict'`, so the module changes no behaviour.
+  `node --expose-gc tools/host-bench.mjs [--steps 3600] [--rooms 10]` (after
+  a build) times a host step for a solo small cave and a big cave for two,
+  prints the bytes a second each player is sent, and the memory of `--rooms`
+  more big-cave rooms.
 - **`NET`.** `let NET = null` beside `DEV` in `06_game.js`. It is set only
   for the length of a co-op run, by the host copy (`NET.host`) or by the
   client's join (`NET.client`, with `live` false until `coopEnter()`, and
@@ -607,10 +620,23 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   refused); it then builds the world (`coopBuild`) and refuses it
   if `coopWorldSum` (FNV-1a over the mesh positions) differs; it never reads
   its own spawn list, only the host's. All numbers are in `COOP`. `COOP_V`
-  is 7 (1 before `world`, `travel` and `at`; 2 until a world for two
+  is 8 (1 before `world`, `travel` and `at`; 2 until a world for two
   meant the big cave; 3 until the Warden for two's four phases; 4 until
   the players' scores; 5 until the Healer; 6 until gates had ids, when
-  `travel`, the world description and `from` carried a grade letter). An
+  `travel`, the world description and `from` carried a grade letter; 7 until
+  the round trip, below). **The round trip** (`COOP_V` 8): a state is 25
+  bytes, its last two a `stamp` u16 (offset 23), the page's wall clock in ms,
+  low 16 bits (`coopStateEncode(p, stamp = 0)`; `coopFrame` stamps every
+  state it sends, and only a sender that passes none, as the Node tests'
+  fake clients may, sends 0). A snapshot's header is 13 bytes (`COOP_SNAP_HEAD`),
+  the old 10 then `echo` u16 (offset 10) and `held` u8 (offset 12), records
+  from 13 (`coopSnapEncode(t, ack, players, enemies, echo = 0, held = 255)`).
+  `echo` is the stamp of the last state the host took from that page, `held`
+  the ms between taking it and sending this snapshot, held at 255, which
+  also means no state yet (or none for 255 ms); the page takes `held` off its
+  round trip. The host's proxy keeps `echo` and `echoStep` (the host step of
+  that state, -1 before the first; `recv` sets both, `snap` reads them).
+  Both decoders give the fields (`stamp`; `echo` and `held`). An
   enemy's record carries its flags in byte 17: 1 aware, 4 dead, 8 and 16
   the pin, and the phase less one in 32 and 64 (bit 2 is no longer set), so
   `coopSnapDecode` gives `phase` 1 to 4. **The players' scores** (`COOP_V`
@@ -709,8 +735,9 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   (a world that differs mid-run), `"bad"` with the `bad` line (a world this
   page cannot read); any other reason leaves the screen as it is). A refusal
   (`coopRefuse`) ends co-op leaving the screen as it is and hands the reason
-  to `onRefuse`. A link is `{ send(buf), onmessage, onclose(why), close() }`; a
-  close before the join is applied goes to `onRefuse` with the link's reason
+  to `onRefuse`. `coopBegin` starts the link log, and the frame, snapshot,
+  jump, end and refusal all feed it (see "The link log"). A link is
+  `{ send(buf), onmessage, onclose(why), close() }`; a close before the join is applied goes to `onRefuse` with the link's reason
   (`"hostleft"` reads as `"relay"` there). After it: `"worker"` is
   `"stopped"`; on the friend's link (`link.viaRelay`) only `"hostleft"` is
   `"host"`, and every other close, the friend's own drop included, is
@@ -948,7 +975,8 @@ relay: "open" | "error" | "closed" }`; a closed relay leaves the run going
   `coopCopy(button, text, shown)` is every copy button's click:
   `navigator.clipboard`, else the older `execCommand("copy")` through a
   textarea (`coopCopyOld`), else the button reads "Could not copy" and the
-  code on screen is selected; the button reads "Copied" for 1.5 s. `#coopJoin` tidies `#coopCode` (upper case, no spaces or dashes) and
+  code on screen is selected; the button reads "Copied" for 1.5 s (the log's
+  buttons are the same, see "The link log"). `#coopJoin` tidies `#coopCode` (upper case, no spaces or dashes) and
   opens the socket; `#coopEnter` reads "Waiting for the host to start",
   disabled, until the join has arrived and the host has started, then
   names where it leads: "Enter the hall" (`CC.kind` `"hub"`) or "Enter the
@@ -1006,13 +1034,144 @@ relay: "open" | "error" | "closed" }`; a closed relay leaves the run going
   attacks, and when) are not seeded, so a test step must not rest on when
   a hit lands or which frame a loss falls on.
 
+## The link log
+
+`src/07g_linklog.js` (core, after the host copy's files, so the host never
+runs it) keeps what the connection did, so the owner can copy it out after a
+session. It is plain functions of wall-clock milliseconds the caller passes
+in; it reads no clock of its own but `Date.now()` at a reset, and nothing in
+it throws. `DF.linkLog` maps `reset`, `snap`, `frame`, `jump`, `buf`,
+`event`, `export`, `save` and `last` to `linkLogReset`, `linkLogSnap(ms,
+echo, held)`, `linkLogFrame(ms, dtMs, holding, waiting)`, `linkLogJump(ms)`,
+`linkLogBuf(n)`, `linkLogEvent(ms, kind, why)`, `linkLogExport`,
+`linkLogSave` and `linkLogLast`. The client feeds it (below) and two
+buttons copy it out (below).
+
+- `linkLogReset(kind)` starts a log; `kind` is `"socket"`, `"worker"` or
+  `"fake"`. `began` in the export is `Date.now()` then, or one more than the
+  last reset's `began` when that is not past it, so that two resets in one
+  millisecond still give two runs (the saved copy knows a run by `began`). The log's zero, from
+  which every `t` counts (in seconds), is the `ms` of the first call after
+  the reset, whichever function it is.
+- `linkLogExport()` is `{ v: 1, build, kind, ua, began, windows, open,
+  events }`: `build` is `COOP_BUILD`, `ua` is `navigator.userAgent`. An event
+  is `{ t, kind, why }`; the last `LINKLOG.EVENTS` (200) are kept.
+- A window is `{ t, snaps, rtt, gap, holds, holdMs, holdMax, jumps, frame,
+  slow, waitMs, buf }`: `t` its start; `snaps` snapshots that arrived;
+  `rtt` `[p50, p95]` of round-trip samples, `null` with none; `gap` `[p50,
+  p95, p99, max]` of the time between one snapshot and the last (a hidden tab
+  shows as one long gap, and the first snapshot has none); `holds` runs of
+  frames drawn past the newest snapshot, `holdMs` the drawn time in them,
+  `holdMax` the longest run; `jumps` the clock jumps; `frame` `[p50, p99]` of
+  the frame times, `null` with no frame (a hidden tab draws none); `slow`
+  frames over 25 ms; `waitMs` the time "Waiting for the host" showed; `buf`
+  the largest `linkLogBuf(n)` seen. All times are whole ms. `open` is the
+  window still being filled, blank (`t` 0) before the first call.
+- Windows are `LINKLOG.WIN` (10 000 ms) long. One closes on the first call,
+  of any kind, whose `ms` is that far or more past its start; that call
+  goes into the next window, which starts at its `ms`, and `linkLogSave()`
+  runs. `LINKLOG.KEEP` (360, an hour) closed windows are kept.
+- A round-trip sample is `((ms - echo) & 0xffff) - held`, taken only when
+  `held < 255` (255 is stale or none) and the result is from 0 to 10 000.
+  The `& 0xffff` is the wrap of the u16 stamp in the snapshot's `echo`.
+- Percentiles are nearest-rank on the window's sorted samples:
+  `a[Math.min(n - 1, Math.ceil(p * n) - 1)]`.
+- A hold counts in the window where it began, and each frame's `dtMs` adds
+  to `holdMs` of the window that frame falls in, so a hold across a close
+  splits its time between two windows and its `holdMax` is the whole run.
+- **The saved copy** is the last `LINKLOG.RUNS` (3) runs, in
+  `localStorage` under `dungeon-raze.linklog.v1` as a JSON array of exports,
+  oldest first. `linkLogSave()` does nothing while the log has seen no
+  snapshot (`LLG.lastSnap` `null`), so a refused join or a room left before
+  its first snapshot (hosted and left from the room screen, say) pushes out
+  no earlier run.
+  Otherwise it replaces the array's entry with this run's `began`, or adds
+  one and drops the oldest past three; a stored value that does not read as
+  an array is started again. `linkLogLast()` returns the array, or `null`
+  when it is empty or does not read. Both swallow every error. A save runs
+  on the frame path at every window close, so it turns only its own run to
+  JSON: `LLG_KEPT` holds the stored string as this page last read or wrote
+  it and each run's JSON, and `linkLogKeep(began)` fills it, at a reset (a
+  join, so no frame of the run pays for the read) and again in a save only
+  when the store is not what the page left there (another tab's save, a
+  cleared store, a write that failed). With three full runs stored (186 kB)
+  a save took 0.2 ms in headless Chromium on the owner's Mac against 0.4 ms
+  for reading and writing all three; no phone has been timed. A save at a
+  window close holds a blank `open` (the call that closed it has not opened
+  the next yet); the save at a run's end (`coopLogEnd`) holds the window
+  still open, so a run that ends with the page open misses nothing. A tab
+  closed in a run keeps the last window close's copy, up to 10 s short. Two
+  tabs of one browser share the array, so both their runs land in it.
+- **What the client feeds it** (`07c`). Its clock is `coopWall()`:
+  `performance.now()`, or `CC.now * 1000` when a test steps the simulation
+  by hand (`G.manual`), so a test's log does not depend on the machine.
+  `coopBegin` resets the log with the link's kind (`link.viaRelay`
+  `"socket"`, `link.solo` (the lag dial's) `"fake"`, else `"worker"`) and
+  logs `"begin"`. `coopFrame` stamps each state it sends with
+  `Math.floor(coopWall()) & 0xffff` and gives the log every frame after
+  the join: its time is the difference of `coopWall()` from the last frame
+  (`CC.wallAt`; `dt * 1000` on the first), not the frame loop's `dt`, which
+  is clamped at 50 ms and would hide a hitch; holding is `NET.live` with
+  the drawn time `CC.rt` past the newest snapshot's host time (`CC.snapT`,
+  set by `coopSnap`, `-1` after `coopClear`); waiting is `coopHud`'s
+  condition for `#coopWait`. `coopSnap` logs each snapshot with its `echo`
+  and `held`, and `coopEnemies` a jump of the drawn time (not its first
+  fix). `coopEnd(why)` logs `"end"` with `why` and `coopRefuse(why)`
+  `"refuse"` (its `coopEnd("refused")` then logs nothing more), each
+  followed by `linkLogSave()`, while the link is still there; with no link
+  neither logs. The friend's socket link gives `linkLogBuf` the
+  `bufferedAmount` each send finds once open. A `visibilitychange` listener
+  (in `boot`, `09_main.js`) logs `"hidden"` or `"visible"` while `CC.link` is
+  set.
+- **Copying it out** (`08e`). `coopLogCopy(button, log)` is the click of
+  both buttons: `coopCopy` with `JSON.stringify(log)`, no code on screen to
+  select and `"Copy failed"` where the other buttons say "Could not copy"
+  (`coopCopy`'s fourth parameter); `null` copies nothing. So the older
+  `execCommand` copy is tried first, and the button reads "Copied" or "Copy
+  failed" for 1.5 s. `#pauseLog` ("Copy connection log", in `#pauseLogRow`
+  after `#pauseInvite` on the pause screen) copies `linkLogExport()` and
+  `coopHud` shows its row in any co-op run (`NET.client` set, the lag dial's
+  fake link too), for the friend as well as the host. `#roomLog` ("Copy last
+  connection log", last on the room screen, after the class cards) copies
+  `linkLogLast()`, the whole array of up to three runs, and `coopRoomOpen` shows it when that is not `null`, so it
+  is there only while a saved run is in `localStorage`. A pad reaches both
+  (`focusables` takes any visible button); on the pause screen `#btnResume`
+  still carries `data-padfirst`.
+- **The fake link reads a round trip about two frames short.** A frame on
+  it is due `ping / 2` after the link's clock as of its last step, which is
+  a frame behind both the page's send (in `coopFrame`, before the drive)
+  and the host's snapshot (in `host.tick`, before `pair.step`), so a
+  100 ms ping logs 67 ms. A real link has no such offset.
+- **Every round trip reads up to one host step short.** The host's `held`
+  counts whole steps from the step a state arrived in (`echoStep`, the step
+  count as of its arrival, which falls between two steps), so it overstates
+  how long the state sat there by 0 to 17 ms, about 8 on average, and the
+  round trip comes out that much short. On the host's own page the true round
+  trip (to its Worker and back) is a few ms, so nearly every sample comes out
+  negative and is dropped, and the host's `rtt` reads `null` or a stray small
+  number. The friend's log is the one that carries the round trip.
+- Test: t44 (`DF.linkLog` called directly, no co-op run, with the saved
+  copy: a run with no snapshot leaves the store as it was, the round trip of
+  save and last with a bad store started again, a second run kept beside the
+  first, a run saved again replaced and a fourth dropping the oldest; then
+  five steps of a run over the fake link: a clean link's round trip, gaps
+  and no holds; a lossy link's holds; an end saved, with a full store; a
+  normal end leaving a readable copy whose last run ends with the `"end"`
+  and holds the open window; hiding the page; then the buttons: the pause
+  screen's in a run only, on screen and reachable by a pad, copying the
+  JSON, saying "Copy failed" when the clipboard and `execCommand` refuse,
+  and the room screen's with a saved log, copying the array, and without;
+  shots `t44-pause-log` and `t44-room-log`). Its last step removes
+  `dungeon-raze.linklog.v1`.
+
 ## Tests
 
 - Co-op has its own tests. Run the Node ones after any change to `06c`,
   `06d` or anything the host copy runs; each prints `ok` or `FAIL` lines and
   ends `all passed`:
   - `node tests/coop-host.mjs`: the host copy in Node with scripted fake
-    clients (targets and the swap, proposals, parries, executions, kill
+    clients (the echo of a state's stamp and the held time in a snapshot,
+    targets and the swap, proposals, parries, executions, kill
     credit, the boss chamber, wipes, joining mid-run; a room that starts in
     the hall, `travel` and its refusals, the epoch and `at` (an `at` for
     another epoch is not acknowledged), back to the hall, the gate back to
@@ -1090,10 +1249,10 @@ relay: "open" | "error" | "closed" }`; a closed relay leaves the run going
     page whose `at` came after the fall told it stands
     (`host.seal`, for tests: `{ table, ring, door, now }`).
   - `node tests/coop-wire.mjs`: the wire formats and the fake link, the
-    phases 1 to 4 beside the other flags and `COOP_V` 6, the score and the
+    phases 1 to 4 beside the other flags and `COOP_V` 8, the stamp, the echo and the held time, the score and the
     tier in a state and in a snapshot's player (4,000,000,000 and 15 beside
     sprint and away, 0 and 0 for a literal without them or with `NaN`, a
-    score past a u32 held to its largest; 23 and 19 bytes), the veil and the
+    score past a u32 held to its largest; 25 and 19 bytes, a snapshot header of 13), the veil and the
     guardian bits in both and `"mend"` last in `COOP_PS`, a
     `world` event's round trip and the size of the joins of big cave 99 and
     of the seed of 1 to 20 with the most enemies, built for two, against

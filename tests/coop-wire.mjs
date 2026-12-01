@@ -91,7 +91,7 @@ check("a snapshot survives the round trip", () => {
 });
 
 check("phases 1 to 4 survive the round trip beside aware, dead and pin", () => {
-  assert.equal(host.v, 7);
+  assert.equal(host.v, 8);
   for (const phase of [1, 2, 3, 4])
     for (const aware of [false, true])
       for (const dead of [false, true])
@@ -163,12 +163,39 @@ check("state and event round trips", () => {
   assert.equal(W.stateDecode(W.stateEncode({ ...p, move: null, sprint: false })).move, null);
 });
 
+check("a state carries its stamp", () => {
+  const p = { x: 1, z: 2, yaw: 0, vx: 0, vz: 0, state: "free", t: 0, move: null, hp: 1, maxHp: 1,
+    speed: 0, guardT: 0, sprint: false };
+  const b = W.stateEncode(p, 54321);
+  assert.equal(b.byteLength, 25);
+  assert.equal(W.stateDecode(b).stamp, 54321);
+  assert.equal(W.stateDecode(W.stateEncode(p)).stamp, 0);
+  assert.equal(W.stateDecode(W.stateEncode(p, 65535)).stamp, 65535);
+});
+
+check("a snapshot carries the echo and the held time", () => {
+  const ps = [player()], es = [enemy()];
+  const s = W.snapDecode(W.snapEncode(1.5, 7, ps, es, 54321, 33));
+  const d = W.snapDecode(W.snapEncode(1.5, 7, ps, es));
+  assert.equal(s.echo, 54321);
+  assert.equal(s.held, 33);
+  assert.equal(d.echo, 0);
+  assert.equal(d.held, 255);
+  assert.equal(s.players.length, ps.length);
+  assert.equal(s.en.length, es.length);
+  assert.equal(W.snapEncode(0, 0, [], []).byteLength, 13);
+});
+
+check("the wire version is 8", () => {
+  assert.equal(host.v, 8);
+});
+
 check("a state and a snapshot carry the whole score and the tier", () => {
   const p = { x: 1, z: 2, yaw: 0, vx: 0, vz: 0, state: "free", t: 0, move: null, hp: 1, maxHp: 1,
     speed: 0, guardT: 0, sprint: true };
   const st = (o) => W.stateDecode(W.stateEncode({ ...p, ...o }));
   const buf = W.stateEncode({ ...p, score: 4000000000, tier: 15 });
-  assert.equal(buf.byteLength, 23);
+  assert.equal(buf.byteLength, 25);
   const d = W.stateDecode(buf);
   assert.equal(d.score, 4000000000);
   assert.equal(d.tier, 15);

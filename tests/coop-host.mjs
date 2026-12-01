@@ -121,7 +121,7 @@ check("joining sends the cave and every enemy", () => {
   const a = fakeClient(h, 1, "fighter");
   const j = a.join;
   assert.ok(j, "no join event");
-  assert.equal(j.v, 7);
+  assert.equal(j.v, 8);
   assert.equal(j.e, 1);
   assert.equal(j.kind, "cave");
   assert.equal(j.n, 1);
@@ -190,7 +190,7 @@ check("a hello joins a matching version and build, and refuses another or none",
   assert.deepEqual(got.get(2), [["no", "version"]]);
   // the wire is version 6 since the Healer: a page of version 5
   // is refused
-  assert.equal(h.v, 7);
+  assert.equal(h.v, 8);
   hello(8, 5, "mage", h.build);
   assert.ok(!h.S.px.has(8), "a version 5 hello joined");
   assert.deepEqual(got.get(8), [["no", "version"]]);
@@ -1317,7 +1317,7 @@ check("a room starts in the hall", () => {
   assert.equal(h.S.byId.get(0), h.G.enemies[0]);
   const a = fakeClient(h, 1, "fighter");
   const j = a.join;
-  assert.equal(j.v, 7);
+  assert.equal(j.v, 8);
   assert.equal(j.e, 1);
   assert.equal(j.kind, "hub");
   assert.equal(j.gate, null);
@@ -2542,4 +2542,34 @@ check("stop closes the socket, stops the timer and hears nothing more; the gate 
   assert.equal(b.sc.live(), true, "the timer stopped");
   assert.equal(b.h.S.step, s0 + 1);
 });
+check("a snapshot echoes the last state's stamp, and how long it was held", () => {
+  const h = cave();
+  const a = fakeClient(h, 1, "fighter");
+  const w = h.G.world.spawn;
+  // the first snapshot after a state (one every 3 steps) holds it 50 ms or less
+  a.at(w.x, w.z, { stamp: 1234 });
+  const n0 = a.nsnap;
+  run(h, 3 / 60);
+  assert.equal(a.nsnap, n0 + 1);
+  assert.equal(a.snap.echo, 1234);
+  assert.ok(a.snap.held <= 50, "held " + a.snap.held);
+  // with no newer state, the next snapshot says it was held longer
+  run(h, 3 / 60);
+  assert.equal(a.snap.echo, 1234);
+  assert.ok(a.snap.held > 50 && a.snap.held <= 100, "held " + a.snap.held);
+  // a newer state replaces the echo
+  a.at(w.x, w.z, { stamp: 4321 });
+  run(h, 0.1);
+  assert.equal(a.snap.echo, 4321);
+  // a page silent for a second: the echo is marked stale
+  run(h, 1);
+  assert.equal(a.snap.held, 255);
+  // a page that has arrived but sent no state has nothing to echo
+  const b = fakeClient(h, 2, "mage");
+  run(h, 0.1);
+  assert.ok(b.snap, "it gets snapshots");
+  assert.equal(b.snap.echo, 0);
+  assert.equal(b.snap.held, 255);
+});
+
 done();

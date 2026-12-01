@@ -380,7 +380,11 @@ const COOP_HOST = COOP_HEADLESS_HERE
           const s = px.seen.get(e.id);
           if (s !== undefined && t - s <= 1) list.push(e);
         }
-        send(px.pid, coopSnapEncode(t, px.ack, players, list));
+        // the held time: how long this page's last state sat here, so its
+        // page can take it off the round trip; 255 is a state not yet taken
+        const held =
+          px.echoStep < 0 ? 255 : Math.min(255, Math.round((S.step - px.echoStep) * COOP.STEP * 1000));
+        send(px.pid, coopSnapEncode(t, px.ack, players, list, px.echo, held));
       }
 
       // Builds a world and takes every proxy there: the hall with
@@ -506,6 +510,8 @@ const COOP_HOST = COOP_HEADLESS_HERE
           away: true,
           inBoss: false,
           ack: 0,
+          echo: 0, // the stamp of the last state taken from this page
+          echoStep: -1, // the host step it was taken at; -1 until the first
           here: false, // until its at for this epoch
           was: px.state, // its state at the last tick, for the boss's feed
           ver,
@@ -836,6 +842,8 @@ const COOP_HOST = COOP_HEADLESS_HERE
             if (!s.veil) px.found = false;
             px.veil = s.veil && !px.found;
             px.wardOut = s.ward;
+            px.echo = s.stamp;
+            px.echoStep = S.step;
             px.heard = now();
             // the host's page has started: a friend waiting to enter is told
             if (pid === 1 && !S.started) {

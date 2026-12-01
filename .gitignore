@@ -10,5 +10,9 @@ tests/codes.local.*
 
 TODO
 relay/.wrangler/
+spike/do/.wrangler/
 .claude/worktrees/
 .DS_Store
+
+# Phase 0 session files: a second person's device, browser and network (docs/notes/online-play.md)
+reports/online-sessions/

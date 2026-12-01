@@ -3,7 +3,8 @@
 // as a thin bar under this player's vitals (#mateBar), "Waiting for the host"
 // over the game while snapshots have stopped (#coopWait), the pause screen's
 // note that the dungeon runs on (#pauseCoop) and, for the host, its room code
-// (#pauseCode) with its copy buttons (#pauseInvite), the room screen
+// (#pauseCode) with its copy buttons (#pauseInvite), the connection log's copy
+// button (#pauseLog; #roomLog on the room screen), the room screen
 // (#scr-coop) and its line of news (#coopMsg). All but the last two are
 // hidden whenever NET is null. The room screen is reached from the main
 // menu's Play online button (09_main.js), or at once from an invite link
@@ -86,6 +87,7 @@ function coopRoomClear() {
 // Host a room is where a pad starts (an invite moves that to Join).
 function coopRoomOpen() {
   coopSay("");
+  $("roomLog").hidden = !linkLogLast();
   coopPadFirst(false);
   coopRoomRender();
 }
@@ -239,8 +241,9 @@ function coopEnterRoom() {
 // A copy button's click: text goes to the clipboard and the button says so
 // for a moment. Where the browser refuses the clipboard the older copy
 // command is tried, and where that fails too the button says so and the
-// code shown beside it (shown) is selected, for a copy by hand.
-function coopCopy(b, text, shown) {
+// code shown beside it (shown) is selected, for a copy by hand (none when
+// shown is null). failed is what the button says when the copy fails.
+function coopCopy(b, text, shown, failed = "Could not copy") {
   if (!text) return;
   const label = b.dataset.label || (b.dataset.label = b.textContent);
   const say = (t) => {
@@ -250,7 +253,7 @@ function coopCopy(b, text, shown) {
   };
   const miss = () => {
     if (coopCopyOld(text)) return say("Copied");
-    say("Could not copy");
+    say(failed);
     coopSelect(shown);
   };
   try {
@@ -278,6 +281,13 @@ function coopCopyOld(text) {
   t.remove();
   if (was && was.focus) was.focus();
   return ok;
+}
+// The connection log's buttons (#pauseLog, #roomLog): the log as JSON to the
+// clipboard, from the click (the pause screen's the live log, the room
+// screen's the saved runs, an array). A refusal reads "Copy failed" (there is
+// no code on screen to select), and no log (null) does nothing.
+function coopLogCopy(b, log) {
+  coopCopy(b, log ? JSON.stringify(log) : "", null, "Copy failed");
 }
 // selects a code on screen, for a copy by hand
 function coopSelect(el) {
@@ -351,6 +361,9 @@ function coopUiInit() {
       coopCopy(e.currentTarget, CR.code && coopInviteUrl(CR.code), $(shown)),
     );
   }
+  // the connection log (07g_linklog.js): the live one in a run, the last saved one on the room screen
+  $("pauseLog").addEventListener("click", (e) => coopLogCopy(e.currentTarget, linkLogExport()));
+  $("roomLog").addEventListener("click", (e) => coopLogCopy(e.currentTarget, linkLogLast()));
 }
 
 // Called from HUD.update every frame: the other player's bar and, in a
@@ -384,6 +397,7 @@ function coopHud() {
   }
   $("coopWait").hidden = !(run && CC.heard >= 0 && CC.now - CC.heard > COOP.WAIT);
   $("pauseCoop").hidden = !run;
+  $("pauseLogRow").hidden = !run;
   // the host's room code on the pause screen, while its relay socket is up
   const code = run && CR.role === "host" && CR.relay && coopRoomLive() && CC.link === CR.link ? CR.code : "";
   $("pauseCode").hidden = !code;
