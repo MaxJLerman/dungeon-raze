@@ -63,16 +63,26 @@
   scenes })` plays each scene, waits `settle` seconds, then collects the gaps
   between the timestamps of its own `requestAnimationFrame` chain for `secs`
   seconds (it does not hook the core frame loop, and `G.manual` does not stop
-  it). A row is `{ scene, enemies, near, tris, draws, hidden, n, med, p95, max }`
-  (`frameStats`: median and 95th percentile from a sorted copy, to 0.1 ms; an
-  empty list reads `null`, shown as a dash). `tris` and `draws` come from `R.stats` on the last
-  frame. A hidden tab gets no frames, so a timer ends the run after a second of
-  silence while the tab is hidden, and the row says `hidden: true`. It ends in
-  the hall with god mode off, keeps `{ rows, dpr, w, h, ua, build }` in
-  `DEV.frames` (build is `COOP_BUILD`), fills the table, and opens the dev
-  screen over pause. A second call while one runs returns `null`. Nothing is
-  saved (god mode and `DEV.run`). Run `t26` for it; the phone baseline is in
-  `characters.md`.
+  it). A row is `{ scene, enemies, near, tris, draws, hidden, paused, n, med,
+  p95, min, max }` (`frameStats`: shortest, median and 95th percentile from a
+  sorted copy, to 0.1 ms; an empty list reads `null`, shown as a dash). The
+  table has a column for each but `max`: the shortest gap shows which refresh
+  cap was in force, and `near` shows that two runs stood in the same crowd.
+  `tris` and `draws` come from `R.stats` on the last frame measured, not an
+  average. A hidden tab gets no frames, so a timer ends the run after a second
+  of silence while the tab is hidden, and the row says `hidden: true` and
+  "(tab hidden)". A row with `paused: true` ("(paused)") had `G.state` other
+  than `"play"` on a measured frame: a phone pauses on portrait, blur, leaving
+  fullscreen, Back and the pause button, `play()` returns silently in portrait,
+  and a paused frame skips `update`, so such a row reads faster than the
+  truth. Throw it away and run again. The test remembers `DEV.god` when it
+  starts and restores it at the end on every path (a cave scene turns it on
+  itself). It ends in the hall, keeps `{ rows, dpr, w, h, ua, build }` in
+  `DEV.frames` (build is `COOP_BUILD`), fills the table (`devFrameShow`, on
+  `DF`), and opens the dev screen over pause. A frame test started from inside
+  a real run abandons that run, as any dev jump does. A second call while one
+  runs returns `null`. Nothing is saved (god mode and `DEV.run`). Run `t26`
+  for it; the phone baseline is in `characters.md`.
 - **Nothing is saved.** `devGate` and `devBoss` set `DEV.run` to the world
   they built (kept through `respawn`, which keeps the world), and
   `DEV.noSave()` is true for that world or while god mode is on. **A run in

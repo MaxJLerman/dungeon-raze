@@ -44,14 +44,14 @@ function devBigCave(seed) {
 // loop is not touched, and G.manual (which stops the simulation, not the
 // drawing) does not stop it.
 const DEV_FRAME_SCENES = ["hall", "cave", "big"];
-// The median, 95th percentile and longest of a list of frame gaps (ms), from
-// a sorted copy, each to 0.1. An empty list reads null throughout.
+// The shortest, median, 95th percentile and longest of a list of frame gaps
+// (ms), from a sorted copy, each to 0.1. An empty list reads null throughout.
 function frameStats(ms) {
   const s = [...ms].sort((a, b) => a - b),
     n = s.length,
     r = (v) => Math.round(v * 10) / 10;
-  if (!n) return { n: 0, med: null, p95: null, max: null };
-  return { n, med: r(s[Math.floor(n * 0.5)]), p95: r(s[Math.min(n - 1, Math.floor(n * 0.95))]), max: r(s[n - 1]) };
+  if (!n) return { n: 0, med: null, p95: null, min: null, max: null };
+  return { n, med: r(s[Math.floor(n * 0.5)]), p95: r(s[Math.min(n - 1, Math.floor(n * 0.95))]), min: r(s[0]), max: r(s[n - 1]) };
 }
 const devLiving = () => G.enemies.filter((e) => !e.dead && !e.gone);
 // Enters a scene of the frame test and plays: hall is the hall, cave is
@@ -96,15 +96,17 @@ function devFrameScene(name) {
 }
 let frameBusy = false;
 // Runs secs of real frames: resolves with the gaps between the timestamps of
-// consecutive frames, and whether the tab was ever hidden. A hidden tab gets
-// no frames, so a timer ends the run once nothing has come for a second and
-// the tab is hidden.
+// consecutive frames, whether the tab was ever hidden, and whether the game
+// was ever not in play on a measured frame (a pause skips the update, so such
+// a row would read faster than the truth). A hidden tab gets no frames, so a
+// timer ends the run once nothing has come for a second and the tab is hidden.
 function devFrameRun(secs) {
   return new Promise((done) => {
     const gaps = [];
     let t0 = null,
       prev = null,
       hid = document.hidden,
+      paused = false,
       wall = performance.now(),
       over = false;
     const onVis = () => {
@@ -115,7 +117,7 @@ function devFrameRun(secs) {
       over = true;
       document.removeEventListener("visibilitychange", onVis);
       clearInterval(timer);
-      done({ gaps, hidden: hid, tris: R.stats.tris, draws: R.stats.draws });
+      done({ gaps, hidden: hid, paused, tris: R.stats.tris, draws: R.stats.draws });
     };
     document.addEventListener("visibilitychange", onVis);
     const timer = setInterval(() => {
@@ -129,6 +131,7 @@ function devFrameRun(secs) {
       if (t0 === null) t0 = t;
       else {
         gaps.push(t - prev);
+        if (G.state !== "play") paused = true;
         if (t - t0 >= secs * 1000) return end();
       }
       prev = t;
@@ -138,22 +141,23 @@ function devFrameRun(secs) {
   });
 }
 // Each scene in turn: enter, settle seconds, then secs of timed frames. Ends in
-// the hall with god mode off and shows the table on the dev screen.
+// the hall with god mode as it was found and shows the table on the dev screen.
 async function devFrameTest({ secs = 30, settle = 3, scenes = DEV_FRAME_SCENES } = {}) {
   if (frameBusy) return null;
   frameBusy = true;
-  const rows = [];
+  const rows = [],
+    god = DEV.god;
   try {
     for (const name of scenes) {
       devFrameSay("Running " + name + " ...");
       const sc = devFrameScene(name);
       if (settle > 0) await devFrameRun(settle);
       const r = await devFrameRun(secs);
-      rows.push({ ...sc, tris: r.tris, draws: r.draws, hidden: r.hidden, ...frameStats(r.gaps) });
+      rows.push({ ...sc, tris: r.tris, draws: r.draws, hidden: r.hidden, paused: r.paused, ...frameStats(r.gaps) });
     }
   } finally {
     frameBusy = false;
-    devGod(false);
+    devGod(god);
     enterHub();
     devFrameSay("");
   }
@@ -186,15 +190,16 @@ function devFrameShow() {
   if (!t || !f) return;
   const c = (v) => (v === null || v === undefined ? "\u2013" : v);
   t.innerHTML =
-    "<tr><th>Scene</th><th>Median ms</th><th>95th ms</th><th>Frames</th><th>Triangles</th><th>Draws</th><th>Enemies</th></tr>" +
+    "<tr><th>Scene</th><th>Median ms</th><th>95th ms</th><th>Shortest ms</th><th>Frames</th><th>Triangles</th><th>Draws</th><th>Enemies</th><th>Near</th></tr>" +
     f.rows
       .map(
         (r) =>
-          "<tr><td>" + r.scene + (r.hidden ? " (tab hidden)" : "") + "</td><td>" + c(r.med) + "</td><td>" + c(r.p95) +
-          "</td><td>" + c(r.n) + "</td><td>" + c(r.tris) + "</td><td>" + c(r.draws) + "</td><td>" + c(r.enemies) + "</td></tr>",
+          "<tr><td>" + r.scene + (r.hidden ? " (tab hidden)" : "") + (r.paused ? " (paused)" : "") + "</td><td>" + c(r.med) + "</td><td>" + c(r.p95) +
+          "</td><td>" + c(r.min) + "</td><td>" + c(r.n) + "</td><td>" + c(r.tris) + "</td><td>" + c(r.draws) + "</td><td>" + c(r.enemies) +
+          "</td><td>" + c(r.near) + "</td></tr>",
       )
       .join("") +
-    '<tr><td colspan="7">pixel ratio ' + f.dpr + ", canvas " + f.w + "x" + f.h + ", build " + f.build + "</td></tr>";
+    '<tr><td colspan="9">pixel ratio ' + f.dpr + ", canvas " + f.w + "x" + f.h + ", build " + f.build + "</td></tr>";
   t.hidden = false;
 }
 // The bosses there are to jump to, by gate.
@@ -464,7 +469,7 @@ if (devHost(location)) {
     // is not recorded
     noSave: () => DEV.god || (!!G.world && DEV.run === G.world) || (!!DEV.runR && DEV.runR === G.run),
   };
-  Object.assign(DF, { DEV, devUnlockAll, devGate, devBigCave, devBoss, DEV_BOSSES, devMotherStage, devGod, devFrameScene, devFrameTest, frameStats, DEV_FRAME_SCENES, devWardenTwo, devWardenPhase, devWardenRun: devWardenLive });
+  Object.assign(DF, { DEV, devUnlockAll, devGate, devBigCave, devBoss, DEV_BOSSES, devMotherStage, devGod, devFrameScene, devFrameTest, devFrameShow, frameStats, DEV_FRAME_SCENES, devWardenTwo, devWardenPhase, devWardenRun: devWardenLive });
   devBuild();
 }
 DF.devHost = devHost;

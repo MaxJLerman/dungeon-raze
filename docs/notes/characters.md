@@ -2,10 +2,10 @@
 
 ## The room server holds no figure
 
-Today the co-op host copy builds a drawn figure for every enemy (`makeEnemyFig`)
-and the simulation reads two values off it: its scale and its eye colour. Stage 0
-of the character pipeline takes the figure off the host. These are what the room
-weighs before anything changes (`node --expose-gc tools/host-bench.mjs`), main at 43a1e24:
+Before this branch the co-op host copy built a drawn figure for every enemy (`makeEnemyFig`)
+and the simulation read two values off it: its scale and its eye colour. Stage 0
+of the character pipeline took the figure off the host. These are what the room
+weighed before anything changed (`node --expose-gc tools/host-bench.mjs`), main at 43a1e24:
 
 ```
 solo, small cave, at start       | enemies 47 | build 77 ms | step ms mean 0.028 p50 0.024 p99 0.101 max 1.836 | to each: 1045 B/s
@@ -58,7 +58,8 @@ The other two runs gave solo p50 0.024 and 0.024 ms, two p50 0.334 and 0.346 ms,
 - The simulation never reads `fig` (it reads `e.def.sc` and `e.def.eye`, above).
   Only the drawing code does, and that runs only on a page.
 - `tests/t45.mjs` checks that an enemy is made with its figure and built once
-  and the property is plain data, a class change and a null `FIGS`.
+  and that the property is plain data, and a class change. `tests/t26-build.mjs`
+  checks the null `FIGS` (a room's enemies and players have no figure).
 
 ## Why `fig` is not an accessor
 
@@ -85,15 +86,36 @@ To run it:
    run: a hidden tab gets no frames and its row says so.
 4. Copy the table and the pixel ratio, canvas size and build under it.
 
+Conditions that change the numbers, so set them the same each time:
+
+- The phone's auto-lock set to Never for the run. The test takes about 100 s
+  and touching the screen to keep it awake steers the camera.
+- Low power mode or battery saver off.
+- Landscape, with hands off the screen.
+- The same browser each time, with the tab in front.
+
+Run it twice and write down both: enemies' timers are random, so the spread
+between two runs is part of the baseline. A row marked "(paused)" or "(tab
+hidden)" is thrown away and the test run again.
+
 A build that holds the screen's refresh reads one refresh period (16.7 ms at
 60 Hz) for every frame, so spare capacity does not show: a median at the refresh
 period means "at least this fast", not "just this fast". Read the 95th
-percentile and the triangles to see how near the limit it is.
+percentile and the triangles to see how near the limit it is; the shortest gap
+shows which refresh cap was in force.
 
-Fill in (one row a scene, on the phone, before Stage 1):
+The cave scenes stand where the most enemies are within 25 m (walls ignored), a
+spot fixed by the seed. The design named cave 99's heaviest view (81,835
+triangles) and the cave row happens to read that number, but the Triangles
+column is to be read against the spot, not against that figure.
 
-| Scene | Median ms | 95th percentile ms | Triangles | Enemies | Phone | Date |
-| --- | --- | --- | --- | --- | --- | --- |
-| hall | | | | | | |
-| cave | | | | | | |
-| big | | | | | | |
+Fill in (one row a scene, on the phone, before Stage 1; run it twice and add a
+second table):
+
+| Scene | Median ms | 95th percentile ms | Shortest ms | Frames | Triangles | Draws | Enemies | Near |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| hall | | | | | | | | |
+| cave | | | | | | | | |
+| big | | | | | | | | |
+
+Phone, browser, pixel ratio, canvas, build and date:
