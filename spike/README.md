@@ -82,6 +82,22 @@ Printed at the end of `load.mjs`, each PASS or FAIL, from the server's stats
 - no room reset: no player's socket closed before the end, every room still
   on the server at every poll with the `born` it started with.
 
+After the four, a line of its own that is not a mark of the gate says
+whether the marks were taken under the load meant, `load valid: PASS` or
+`FAIL` with the reasons; a FAIL there also exits 1, so a gate result from the
+wrong load never reads as a pass:
+
+- after the travel, every player the script owns (both, or the leader alone
+  with `--leader-only`) must be told it is in big cave 99 for two (the world
+  description's kind, gate, seed, `n` 2 and its sum equal to the cave a local
+  host builds) within 15 s, or the run stops there with the FAIL and no marks;
+- at the end each must still be in that cave (the same epoch: no trip back
+  to the hall), its last snapshot must carry enemies, and its `held` must be
+  under 255 ms (its states were still reaching the host; the states carry a
+  stamp for this);
+- every poll after the first must find the room's `sent` and each player's
+  snapshot count risen.
+
 The spec's other questions (CPU per tick, memory per room) are in the lines:
 `step` is the CPU a tick takes, and the server's `rss` and `heapUsed`.
 
@@ -185,7 +201,9 @@ The hosting gate, 2 min, 2 room(s):
 
 Reading it:
 
-- Four PASS marks. This is two minutes, not the gate's thirty.
+- Four PASS marks. This is two minutes, not the gate's thirty. (This run
+  predates the `load valid` line; a one-minute run after it was added printed
+  the same four PASS marks and `load valid: PASS`.)
 - The longest interval (110 and 114 ms) is in the first second: building the
   big cave for two on `travel`, which runs inside `host.recv` and holds the
   room's next tick. In Node every room shares one thread, so one room's

@@ -45,12 +45,18 @@ const HALL = [ref.G.world.spawn.x, ref.G.world.spawn.z];
 ref.start({ seed: 99, gate: "cave", two: true });
 const w = ref.G.world,
   START = [w.spawn.x, w.spawn.z],
-  ALONG = [w.nodes[w.path[5]].x, w.nodes[w.path[5]].z];
+  ALONG = [w.nodes[w.path[5]].x, w.nodes[w.path[5]].z],
+  // the cave the room must build: for two (n 2, the big cave), this sum
+  CAVE_SUM = ref.sum(w),
+  CAVE_WAIT = 15000; // ms for both players to be in it after the travel
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const getStats = async () => (await fetch(URL_ + "/stats")).json();
 const t0 = Date.now();
 const secs = () => Math.round((Date.now() - t0) / 1000);
+
+// A world description is the big cave for two from seed 99, as built here.
+const inCave = (d) => !!d && d.kind === "cave" && d.gate === "cave" && d.seed === 99 && d.n === 2 && d.sum === CAVE_SUM;
 
 // One room: its code, its players and what was seen of it.
 async function room(n) {
@@ -62,14 +68,29 @@ async function room(n) {
   const leader = await sockClient(url, "fighter");
   const friend = LEADER_ONLY ? null : await sockClient(url, "mage");
   const players = [leader, friend].filter(Boolean);
-  const R = { code, leader, friend, players, early: [], born: null, reset: false, gone: false };
+  const R = {
+    code,
+    leader,
+    friend,
+    players,
+    early: [],
+    born: null,
+    reset: false,
+    gone: false,
+    epoch: 0, // the cave's epoch, once both are in it
+    polls: 0,
+    flat: [], // polls (seconds) at which sent or a player's snapshots did not rise
+    nsnap: players.map(() => 0),
+  };
   for (const c of players) c.closed.then((code) => R.early.push(code));
   // the leader stands in the hall from the start, so the room is started
   R.timer = setInterval(() => {
     for (const c of players) {
       const cave = c.world && c.world.kind === "cave";
-      if (!cave) c.at(...HALL);
-      else c.at(...(c === leader && !LEADER_ONLY ? START : ALONG));
+      // the stamp lets the host's held say whether these states keep arriving
+      const extra = { stamp: Date.now() & 0xffff };
+      if (!cave) c.at(...HALL, extra);
+      else c.at(...(c === leader && !LEADER_ONLY ? START : ALONG), extra);
     }
   }, 1000 / 30);
   // into the cave once seat 2 has joined (the leader hears its peer event)
@@ -77,11 +98,30 @@ async function room(n) {
   if (LEADER_ONLY) console.log("room " + n + ": waiting in the hall for seat 2");
   while (!in2()) await sleep(100);
   leader.ev("travel", "cave", 99);
+  // the load is the big cave for two, or nothing: wait for every player this
+  // script owns to be told it
+  const t1 = Date.now();
+  while (!players.every((c) => inCave(c.world))) {
+    if (Date.now() - t1 > CAVE_WAIT) {
+      const saw = players.map((c) => (c.world ? `${c.world.kind} n ${c.world.n} seed ${c.world.seed}` : "none"));
+      throw new Error(
+        `room ${code}: not in big cave 99 ${CAVE_WAIT / 1000} s after the travel (worlds: ${saw.join("; ")})`,
+      );
+    }
+    await sleep(50);
+  }
+  R.epoch = leader.world.e;
   return R;
 }
 
 const rooms = [];
-for (let n = 1; n <= ROOMS; n++) rooms.push(await room(n));
+try {
+  for (let n = 1; n <= ROOMS; n++) rooms.push(await room(n));
+} catch (e) {
+  // no load to measure: no marks, and the run fails
+  console.log("load valid: FAIL " + e.message);
+  process.exit(1);
+}
 console.log(
   rooms.length +
     " room(s) travelled to big cave 99; running " +
@@ -130,6 +170,10 @@ async function poll() {
     const prev = lastPoll.sent.get(R.code) ?? st.sent,
       en = R.players.map((c) => (c.snap ? c.snap.en.length : 0)).join("/");
     lastPoll.sent.set(R.code, st.sent);
+    // after the first poll, every poll must find more sent, and more
+    // snapshots at every player (polls are at least a second apart)
+    if (R.polls++ > 0 && (st.sent <= prev || R.players.some((c, k) => c.nsnap <= R.nsnap[k]))) R.flat.push(secs());
+    R.players.forEach((c, k) => (R.nsnap[k] = c.nsnap));
     console.log(
       `[${secs()}s] ${R.code} seats ${st.seats.join(",")} ticks ${st.ticks} zero ${st.zero}` +
         ` | gap ms p50 ${st.gap[0]} p99 ${st.gap[1]} max ${st.gap[2]}` +
@@ -145,7 +189,8 @@ async function poll() {
 
 const end = t0 + MINUTES * 60000;
 await poll();
-while (Date.now() < end) {
+// polls at least a second apart: the last is within a second of the end
+while (end - Date.now() >= 1000) {
   await sleep(Math.min(10000, end - Date.now()));
   await poll();
 }
@@ -173,4 +218,24 @@ mark(
 );
 console.log("\nThe hosting gate, " + MINUTES + " min, " + rooms.length + " room(s):");
 for (const m of marks) console.log("  " + m);
-process.exitCode = marks.some((m) => m.startsWith("FAIL")) ? 1 : 0;
+
+// Not a mark of the gate: whether the load the marks were taken under was
+// the one meant. Each player this script owns must still be in the big cave
+// it travelled to, its last snapshot must carry enemies and say its states
+// were arriving (held under 255 ms), and sent and the snapshots must have
+// risen at every poll after the first.
+const why = [];
+for (const R of rooms) {
+  R.players.forEach((c) => {
+    const who = `${R.code} ${c === R.leader ? "leader" : "friend"}`;
+    if (!inCave(c.world) || c.world.e !== R.epoch) why.push(`${who} is no longer in big cave 99`);
+    if (!c.snap || !c.snap.en.length) why.push(`${who}'s last snapshot carried no enemies`);
+    if (!c.snap || c.snap.held >= 255) why.push(`${who}'s states had stopped reaching the host`);
+  });
+  if (R.flat.length) why.push(`${R.code}: sent or snapshots did not rise by the polls at ${R.flat.join(", ")} s`);
+}
+console.log(
+  "  load valid: " +
+    (why.length ? "FAIL " + why.join("; ") : "PASS (big cave 99 for two, players playing, snapshots flowing)"),
+);
+process.exitCode = marks.some((m) => m.startsWith("FAIL")) || why.length ? 1 : 0;
