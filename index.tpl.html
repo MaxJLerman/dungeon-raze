@@ -837,12 +837,20 @@
       #pauseCoop[hidden],
       #pauseCode[hidden],
       #pauseInvite[hidden],
+      #pauseLogRow[hidden],
+      #roomLog[hidden],
       #coopMsg[hidden] {
         display: none;
       }
       /* the host's copy buttons: laid out as a .row, but not one, so the
          pause screen's .row is still its menu */
       #pauseInvite {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px;
+      }
+      /* the connection log's button, in a row of its own like the copy buttons */
+      #pauseLogRow {
         display: flex;
         flex-wrap: wrap;
         gap: 14px;
@@ -2330,7 +2338,8 @@
           padding: 6px 20px;
         }
         .row,
-        #pauseInvite {
+        #pauseInvite,
+        #pauseLogRow {
           gap: 8px;
         }
         .picker {
@@ -2564,6 +2573,9 @@
         <button id="pauseCopy" type="button">Copy code</button
         ><button id="pauseCopyLink" type="button">Copy invite link</button>
       </div>
+      <div id="pauseLogRow" hidden>
+        <button id="pauseLog" type="button">Copy connection log</button>
+      </div>
       <div class="row">
         <button id="btnResume" type="button" data-padfirst>Resume</button
         ><button type="button" data-open="class">Change class</button
@@ -2774,6 +2786,7 @@
         Choose your class. You can change it later from the pause screen.
       </p>
       <div id="coopCls" class="picker" hidden></div>
+      <div><button id="roomLog" type="button" hidden>Copy last connection log</button></div>
     </div>
     <div id="scr-dead" class="scr">
       <h1 class="red">You fell</h1>

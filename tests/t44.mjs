@@ -2,7 +2,8 @@
 // a hidden tab's long gap, the round trip from the echo, holds, the ten-second
 // windows and the cap on them, a frame's slow count and waiting time, jumps, the buffer,
 // the event cap, and the saved copy, calling DF.linkLog directly; then the
-// co-op client feeding it in a run over the fake link (docs/notes/coop.md).
+// co-op client feeding it in a run over the fake link, and the buttons that
+// copy it out (docs/notes/coop.md).
 // Run with: node build.mjs && SCRIPT=$PWD/tests/t44.mjs node test.mjs smoke
 // Every step returns an object with a boolean `pass`.
 export default [
@@ -83,4 +84,32 @@ export default [
       delete document.visibilityState;
       const k = DF.linkLog.export().events.map((e) => e.kind); DF.coopEnd("left");
       return { pass: k.includes("hidden") && k.indexOf("visible") > k.indexOf("hidden"), k }; } },
+  // The buttons that copy it out (docs/notes/coop.md "The link log"): the
+  // pause screen's in a co-op run, the room screen's for the last saved log.
+  { name: "the pause screen offers the log in a co-op run only", eval: () => { const co = window.__co; DF.G.manual = true;
+      if (DF.net()) DF.coopEnd("left"); DF.HUD.update();
+      const before = document.getElementById("pauseLogRow").hidden;
+      co.solo({ ping: 50 }); co.run(1); DF.HUD.update();
+      return { pass: before === true && document.getElementById("pauseLogRow").hidden === false, before }; } },
+  { name: "on the pause screen the button shows inside the screen", shot: "t44-pause-log", eval: () => { DF.show("pause");
+      const b = document.getElementById("pauseLog"), r = b.getBoundingClientRect(), vw = document.documentElement.clientWidth;
+      const pad = DF.PAD ? DF.PAD.focusables().includes(b) : true;
+      return { pass: r.width > 0 && r.left >= 0 && r.right <= vw && pad, r: [r.left, r.right, vw], pad }; } },
+  { name: "copying puts the log's JSON on the clipboard", eval: async () => { let got = null;
+      navigator.clipboard.writeText = async (t) => { got = t; };
+      const b = document.getElementById("pauseLog"); b.click(); await new Promise((r) => setTimeout(r, 50));
+      const x = JSON.parse(got); return { pass: x.v === 1 && Array.isArray(x.windows) && x.kind === "fake" && b.textContent === "Copied", text: b.textContent }; } },
+  { name: "a refused clipboard says so and does not throw", eval: async () => {
+      navigator.clipboard.writeText = async () => { throw new Error("denied"); };
+      document.execCommand = () => false;
+      const b = document.getElementById("pauseLog"); let threw = false; try { b.click(); } catch (e) { threw = true; }
+      await new Promise((r) => setTimeout(r, 50)); const t = b.textContent;
+      await new Promise((r) => setTimeout(r, 1600));
+      return { pass: !threw && t === "Copy failed" && b.textContent === "Copy connection log", t, back: b.textContent }; } },
+  { name: "the room screen offers the last saved log", shot: "t44-room-log", eval: () => { DF.coopEnd("left"); DF.show("title"); DF.openMenu("coop");
+      const b = document.getElementById("roomLog"), r = b.getBoundingClientRect(), vw = document.documentElement.clientWidth;
+      return { pass: b.hidden === false && r.width > 0 && r.left >= 0 && r.right <= vw && DF.PAD.focusables().includes(b), r: [r.left, r.right, vw] }; } },
+  { name: "the room screen offers none when there is no saved log", eval: () => { localStorage.removeItem("dr.linklog");
+      DF.show("title"); DF.openMenu("coop"); const none = document.getElementById("roomLog").hidden === true;
+      DF.show("title"); return { pass: none }; } },
 ];

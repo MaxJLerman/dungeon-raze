@@ -961,7 +961,8 @@ relay: "open" | "error" | "closed" }`; a closed relay leaves the run going
   `coopCopy(button, text, shown)` is every copy button's click:
   `navigator.clipboard`, else the older `execCommand("copy")` through a
   textarea (`coopCopyOld`), else the button reads "Could not copy" and the
-  code on screen is selected; the button reads "Copied" for 1.5 s. `#coopJoin` tidies `#coopCode` (upper case, no spaces or dashes) and
+  code on screen is selected; the button reads "Copied" for 1.5 s (the log's
+  buttons are the same, see "The link log"). `#coopJoin` tidies `#coopCode` (upper case, no spaces or dashes) and
   opens the socket; `#coopEnter` reads "Waiting for the host to start",
   disabled, until the join has arrived and the host has started, then
   names where it leads: "Enter the hall" (`CC.kind` `"hub"`) or "Enter the
@@ -1029,8 +1030,8 @@ it throws. `DF.linkLog` maps `reset`, `snap`, `frame`, `jump`, `buf`,
 `event`, `export`, `save` and `last` to `linkLogReset`, `linkLogSnap(ms,
 echo, held)`, `linkLogFrame(ms, dtMs, holding, waiting)`, `linkLogJump(ms)`,
 `linkLogBuf(n)`, `linkLogEvent(ms, kind, why)`, `linkLogExport`,
-`linkLogSave` and `linkLogLast`. The client feeds it (below); it has no
-buttons yet (see the Phase 0 plan).
+`linkLogSave` and `linkLogLast`. The client feeds it (below) and two
+buttons copy it out (below).
 
 - `linkLogReset(kind)` starts a log; `kind` is `"socket"`, `"worker"` or
   `"fake"`. `began` in the export is `Date.now()` then. The log's zero, from
@@ -1087,6 +1088,20 @@ buttons yet (see the Phase 0 plan).
   `bufferedAmount` each send finds once open. A `visibilitychange` listener
   (in `boot`, `09_main.js`) logs `"hidden"` or `"visible"` while `CC.link` is
   set.
+- **Copying it out** (`08e`). `coopLogCopy(button, log)` is the click of
+  both buttons: `coopCopy` with `JSON.stringify(log)`, no code on screen to
+  select and `"Copy failed"` where the other buttons say "Could not copy"
+  (`coopCopy`'s fourth parameter); `null` copies nothing. So the older
+  `execCommand` copy is tried first, and the button reads "Copied" or "Copy
+  failed" for 1.5 s. `#pauseLog` ("Copy connection log", in `#pauseLogRow`
+  after `#pauseInvite` on the pause screen) copies `linkLogExport()` and
+  `coopHud` shows its row in any co-op run (`NET.client` set, the lag dial's
+  fake link too), for the friend as well as the host. `#roomLog` ("Copy last
+  connection log", last on the room screen, after the class cards) copies
+  `linkLogLast()` and `coopRoomOpen` shows it when that is not `null`, so it
+  is there only while the saved log is in `localStorage`. A pad reaches both
+  (`focusables` takes any visible button); on the pause screen `#btnResume`
+  still carries `data-padfirst`.
 - **The fake link reads a round trip about two frames short.** A frame on
   it is due `ping / 2` after the link's clock as of its last step, which is
   a frame behind both the page's send (in `coopFrame`, before the drive)
@@ -1095,7 +1110,11 @@ buttons yet (see the Phase 0 plan).
 - Test: t44 (`DF.linkLog` called directly, no co-op run; then four steps
   of a run over the fake link: a clean link's round trip, gaps and no
   holds; a lossy link's holds; an end saved, with a full store; hiding the
-  page).
+  page; then the buttons: the pause screen's in a run only, on screen and
+  reachable by a pad, copying the JSON, saying "Copy failed" when the
+  clipboard and `execCommand` refuse, and the room screen's with a saved log
+  and without; shots `t44-pause-log` and `t44-room-log`). Its last step
+  removes `dr.linklog`.
 
 ## Tests
 
