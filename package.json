@@ -17,6 +17,7 @@
   "type": "commonjs",
   "devDependencies": {
     "playwright": "^1.65.1",
-    "wrangler": "^4.168.0"
+    "wrangler": "^4.168.0",
+    "ws": "^8.21.0"
   }
 }
