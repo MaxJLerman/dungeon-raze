@@ -733,6 +733,33 @@
   - Next: the owner's playtest of the Grove and of her, then the twist layer
     (rare, 1 run in 10, with dev-menu switches), then the other 20 gates of
     the roster.
+- Branch `feat/online-phase0` is Phase 0 of online play, the first of four
+  projects the owner asked for on 2026-12-01 (the others: a Three.js
+  renderer with rigged characters, class looks and outfits, environment
+  detail). The owner decided that rooms stay at two players, that co-op
+  rooms move to a server (a Durable Object first, the home Linux box as
+  staging and fallback) and that solo stays on the page, supervised by the
+  server. The design is
+  `docs/superpowers/specs/2026-12-01-online-play-design.md`; the detail is in
+  `online-play.md` and `coop.md`. Phase 0 measures before building:
+  - The snapshot echoes the page's state stamp (wire version 8), and a link
+    log on every co-op page keeps 10 s windows of round trip, snapshot gaps,
+    holds and frame time. **Copy connection log** on the pause screen and
+    **Copy last connection log** on the room screen copy it as JSON.
+  - Every build also writes the host copy as a module, `dist/host.mjs`, and
+    `tools/host-bench.mjs` times it: a big cave for two steps in 1.8 ms at
+    p99 and weighs 44.8 MB of heap on this Mac.
+  - A throwaway room spike (`spike/`): one room driver with a Node shell and
+    a Durable Object shell, scripted players and a load script that prints
+    the hosting gate's marks. On this Mac, 2 minutes with two big-cave
+    rooms, both shells passed all four marks (Node: tick p99 18.9 ms,
+    longest 114 ms, the cave's build); a real page joined each as the
+    friend. These are not the gate's 30 minutes on real hosts.
+  - Not done yet, and the owner's to do: the four play sessions, the
+    Durable Object run on Cloudflare and the home box day, all in
+    `online-play.md`. The sessions need this branch merged, which publishes
+    the link log. Their results decide the two gates, and Phase 1's plan is
+    written from them.
 
 ## Backlog, roughly in the order discussed
 
@@ -808,3 +835,8 @@
     above): judge the class's feel alone and with two people, then tune
     `HEALER`. Open items are the partner's guardian dash and block flash
     (not drawn), and the two known gaps in `feat/healer-coop`'s record.
+16. Online play (`feat/online-phase0`, recorded above): the owner's Phase 0
+    sessions and runs from `online-play.md`; then, as their results decide,
+    the adaptive draw delay, and Phases 1 to 4 of the design (the room module
+    and Node shell, the Durable Object shell with its spending ceiling, both
+    pages as clients with reconnecting, and smoothness).

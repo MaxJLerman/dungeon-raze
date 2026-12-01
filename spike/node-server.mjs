@@ -11,7 +11,8 @@
 // and no notices of the relay's own. A friend's page (coopSocketLink) reads
 // that unchanged. Frames are binary only (1003) and at most 16,384 bytes
 // (4009), as the relay has them; the relay's origin check and rate limits
-// are left out. A room ends when its last seat closes, or when no socket has
+// are left out. A frame that makes the host throw closes its socket 1011
+// (room.mjs). A room ends when its last seat closes, or when no socket has
 // taken it within 10 minutes of its code.
 import http from "node:http";
 import { pathToFileURL } from "node:url";
@@ -136,7 +137,11 @@ server.on("upgrade", (req, sock, head) => {
         return leave();
       }
       if (data.byteLength === 0) return;
-      r.room.message(pid, data);
+      // a frame that made the host throw: the room has freed the seat
+      if (r.room.message(pid, data) === false) {
+        ws.close(1011, "bad frame");
+        return leave();
+      }
     });
     ws.on("close", leave);
     ws.on("error", leave);

@@ -1,0 +1,21 @@
+# The room spike in a Durable Object (throwaway, spike/README.md). It is
+# deployed only by the owner, for the Phase 0 run in
+# docs/notes/online-play.md, and deleted after. Nothing here names an account.
+# worker.js imports ../../dist/host.mjs, so run `node build.mjs` first.
+name = "dr-room-spike"
+main = "worker.js"
+compatibility_date = "2025-09-01"
+
+# No request logs, no traces, as the relay has it.
+[observability]
+enabled = false
+
+[[durable_objects.bindings]]
+name = "SPIKE"
+class_name = "SpikeRoom"
+
+# The free plan only offers SQLite-backed Durable Objects. The room stores
+# nothing; this only makes the class allowed there.
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["SpikeRoom"]

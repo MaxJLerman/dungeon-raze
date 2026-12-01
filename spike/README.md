@@ -7,8 +7,9 @@ through the relay. Phase 0 of the online-play design
 simulation can run on a server instead, and sets a **hosting gate** for it.
 This folder holds a minimal room server in Node around the host module
 (`dist/host.mjs`), scripted players to load it, and a script that prints the
-gate's marks. Task 7 wraps the same room driver (`room.mjs`) in a Cloudflare
-Durable Object.
+gate's marks, and `do/` wraps the same room driver (`room.mjs`) in a
+Cloudflare Durable Object. The owner's runs of both against real networks
+are in `docs/notes/online-play.md`.
 
 Nothing here ships to players or is tested: nothing in `src/`, `tests/` or
 `relay/` imports from it, and it can be deleted once Phase 0 is decided.
@@ -20,20 +21,35 @@ Nothing here ships to players or is tested: nothing in `src/`, `tests/` or
   stats() }`. It knows nothing of sockets or Node. A seat joins by its own
   hello, as a page does; the host is ticked 60 times a second with real
   elapsed time (held to 0.25 s) while a seat is open. `stats()` is
-  `{ born, ticks, zero, gap, step, sent, seats }`: `gap` the tick interval and
-  `step` the time `host.tick` took, each `[p50, p99, max]` in ms over the
-  last 36,000 ticks (10 minutes), `zero` the ticks that found no time passed,
-  `sent` bytes handed to the seats, `born` the wall clock the room was made at.
+  `{ born, ticks, zero, gap, step, sent, bad, seats }`: `gap` the tick
+  interval and `step` the time `host.tick` took, each `[p50, p99, max]` in ms
+  over the last 36,000 ticks (10 minutes), `zero` the ticks that found no
+  time passed, `sent` bytes handed to the seats, `bad` the frames that made
+  `host.recv` throw, `born` the wall clock the room was made at. Such a frame
+  costs only its seat: `message` frees the seat and returns `false`, and the
+  shell closes that socket 1011. (`host.recv` already drops a frame that does
+  not decode inside its own `try`, so this is for anything that gets past
+  it; unguarded, it would end every room of a Node process.) `host.tick` is
+  not guarded.
 - `node-server.mjs`: the room server on port 8790. `POST /new` gives
   `{ code }`, `GET /room/CODE` upgrades (seat 1, then seat 2, a third is
   closed 4001, an unknown code 4004), `GET /stats` gives
   `{ build, rooms: { CODE: stats }, mem }`. Binary frames only (1003) of at
-  most 16,384 bytes (4009), as the relay has them; no origin check and no
-  rate limits. It listens on every interface while it runs.
+  most 16,384 bytes (4009), as the relay has them, and a frame that makes the
+  host throw closes its socket 1011; no origin check and no rate limits. It
+  listens on every interface while it runs.
+- `do/worker.js` and `do/wrangler.toml`: the room server as a Cloudflare
+  Worker (`dr-room-spike`) with one Durable Object (`SpikeRoom`, binding
+  `SPIKE`) per room, named by its code. The same routes and close codes as
+  the Node shell, but `GET /stats` answers 404 and each room answers
+  `GET /stats/CODE` with `{ build, rooms: { CODE: stats }, mem: null,
+  sockFull }` (below).
 - `sock-client.mjs`: `sockClient(url, cls)`, the tests' `fakeClient` over a
   WebSocket: it says hello, resolves on the join, and has `at`, `ev`,
   `arrive`, `close()` and `closed`.
-- `load.mjs`: the load and the gate's marks (below).
+- `load.mjs`: the load and the gate's marks (below). Where `/stats` answers
+  404 it asks `/stats/CODE` for each room it made, and where the server
+  reports no memory it says so once.
 - `page-join.mjs`: a real page (headless Chromium, `dist/` served on
   localhost:8791) joins a waiting room by its code as a player would.
 
@@ -67,6 +83,18 @@ every enemy that is awake, wherever it is). By hand instead of
 `page-join.mjs`: serve `dist/` on localhost, open it, run
 `DF.coopRelay("ws://localhost:8790")` in the console, then Play online, the
 code, Join and Start.
+
+The Durable Object, locally (no Cloudflare account; this only proves that
+the code loads and runs in workerd, as its clock runs freely and nothing is
+limited):
+
+    node build.mjs
+    cd spike/do && WRANGLER_SEND_METRICS=false npx wrangler dev --port 8791 --ip 127.0.0.1
+    node spike/load.mjs --url http://127.0.0.1:8791 --rooms 2 --minutes 2     # in a second terminal, at the root
+
+A real page against it: `page-join.mjs` serves `dist/` on 8791 by default,
+so give it another port, `--relay ws://127.0.0.1:8791 --port 8792`.
+Deploying it is the owner's step, in `docs/notes/online-play.md`.
 
 ## The gate's marks
 
@@ -122,9 +150,32 @@ The spec's other questions (CPU per tick, memory per room) are in the lines:
   from memory match `relay/worker.js`.
 - A seat's snapshots are dropped while its socket has more than 8,192 bytes
   queued (`COOP.SOCK_FULL`), as the Worker driver drops them for the friend.
+  In the Durable Object this needs the socket's `bufferedAmount`; `sockFull`
+  in `/stats/CODE` says whether the last socket accepted had a number there
+  (it did under local `wrangler dev`).
 - Node's `setInterval(fn, 1000 / 60)` fires about every 17.4 ms, not 16.7
   (about 57.5 ticks a second). The host steps by real elapsed time, so its
   world still runs 60 steps a second; a tick now and then takes two steps.
+
+## Where the Durable Object shell differs from the Node shell
+
+- `GET /stats` answers 404, since each room is its own object and nothing
+  lists them (the design's coordinator object is Phase 2). `load.mjs` asks
+  each of its rooms instead.
+- `mem` is `null`: a Worker cannot read its isolate's memory. The memory and
+  CPU questions are answered from the Cloudflare dashboard
+  (`docs/notes/online-play.md`).
+- A room lives in the object's memory only; nothing is stored. A code whose
+  object Cloudflare evicts before its first socket answers 4004 (the Node
+  shell keeps a code 10 minutes). `/new` builds the room as the Node shell
+  does, and a code already holding a room is not issued again.
+- Sockets are accepted with `accept()`, not the hibernation API, since a
+  ticking room never hibernates. The timer is `setInterval`, passed to
+  `makeRoom` as it is, with `performance.now()` for the clock. A send that
+  throws counts as dropped.
+- The host module needed no change: Wrangler's bundler took
+  `../../dist/host.mjs` and `../room.mjs` as they are, and workerd ran the
+  host, the hall's build and the big cave's build with no error.
 
 ## What a real page did (2026-12-01)
 
@@ -216,3 +267,67 @@ Reading it:
   fight has settled; the 7 to 8 ms max is the first ticks after the build.
 - The server with two big-cave rooms holds about 240 MB resident and
   110 MB of heap; the first poll's 325 MB is the builds' garbage.
+
+## The Durable Object under local `wrangler dev` (this Mac), 2026-12-01
+
+**These marks only prove the code runs in the Workers runtime. They are not
+the gate's:** local `wrangler dev` advances its clock freely and enforces no
+limits, so `zero`, the CPU limit and memory are not tested here. The gate's
+run is on Cloudflare (`docs/notes/online-play.md`).
+
+Wrangler 4.168.0, the same machine and build (`d78cbdb8`) as above.
+`wrangler dev` was started as `tests/lib/relay.mjs` starts the relay (its own
+process group, a clean `--persist-to` directory, metrics off) and stopped
+with its group after.
+
+    cd spike/do && npx wrangler dev --port 8791 --ip 127.0.0.1 --persist-to SCRATCH/do-state
+    node spike/load.mjs --url http://127.0.0.1:8791 --rooms 2 --minutes 2
+
+```
+2 room(s) travelled to big cave 99; running 2 min
+[1s] ZJ7K92 seats 1,2 ticks 13 zero 0 | gap ms p50 20 p99 110 max 110 | step ms p50 2 p99 6 max 6 | sent 14.3 kB (+0.0 kB/s) | enemies in snaps 6/15
+[1s] HBB2MN seats 1,2 ticks 6 zero 0 | gap ms p50 20 p99 111 max 111 | step ms p50 0 p99 5 max 5 | sent 12.1 kB (+0.0 kB/s) | enemies in snaps 1/1
+[1s] the server reports no memory (a Durable Object cannot read its own)
+[11s] ZJ7K92 seats 1,2 ticks 542 zero 0 | gap ms p50 19 p99 22 max 110 | step ms p50 1 p99 3 max 6 | sent 134.6 kB (+12.0 kB/s) | enemies in snaps 15/15
+[11s] HBB2MN seats 1,2 ticks 535 zero 0 | gap ms p50 19 p99 22 max 111 | step ms p50 0 p99 3 max 5 | sent 130.8 kB (+11.9 kB/s) | enemies in snaps 15/15
+[21s] ZJ7K92 seats 1,2 ticks 1077 zero 0 | gap ms p50 19 p99 21 max 110 | step ms p50 0 p99 3 max 6 | sent 259.1 kB (+12.4 kB/s) | enemies in snaps 15/15
+[21s] HBB2MN seats 1,2 ticks 1070 zero 0 | gap ms p50 19 p99 21 max 111 | step ms p50 0 p99 2 max 5 | sent 255.7 kB (+12.5 kB/s) | enemies in snaps 15/15
+...
+[111s] ZJ7K92 seats 1,2 ticks 5896 zero 0 | gap ms p50 19 p99 21 max 110 | step ms p50 0 p99 1 max 6 | sent 1353.0 kB (+11.7 kB/s) | enemies in snaps 13/15
+[111s] HBB2MN seats 1,2 ticks 5890 zero 0 | gap ms p50 19 p99 21 max 111 | step ms p50 0 p99 1 max 5 | sent 1359.9 kB (+12.1 kB/s) | enemies in snaps 14/15
+[120s] ZJ7K92 seats 1,2 ticks 6400 zero 0 | gap ms p50 19 p99 21 max 110 | step ms p50 0 p99 1 max 6 | sent 1464.1 kB (+11.8 kB/s) | enemies in snaps 13/15
+[120s] HBB2MN seats 1,2 ticks 6393 zero 0 | gap ms p50 19 p99 20 max 111 | step ms p50 0 p99 1 max 5 | sent 1473.7 kB (+12.1 kB/s) | enemies in snaps 14/15
+
+The hosting gate, 2 min, 2 room(s):
+  PASS tick interval p99 21 ms (at or under 25)
+  PASS longest tick interval 111 ms (under 250)
+  PASS ticks that found no time passed: 0 (0)
+  PASS no room reset
+  load valid: PASS (big cave 99 for two, players playing, snapshots flowing)
+```
+
+(The lines from 31 s to 101 s are left out; they read as those around them.)
+
+Reading it:
+
+- It runs: the host module loads in workerd, `POST /new` builds the hall
+  (35 ms for the request), the travel builds the big cave for two in the
+  object, and both rooms send about 12 kB a second, as in Node.
+- Every time is a whole number of milliseconds: workerd's
+  `performance.now()` moves in 1 ms steps even locally. So `step` reads 0
+  or 1 ms once the fight settles and cannot measure a tick's CPU here; on
+  Cloudflare the clock moves only after I/O (research notes 3.3), so expect
+  it to read 0 there.
+- `setInterval(fn, 1000 / 60)` fired about every 19 ms (6,400 ticks in 2
+  minutes, about 53 a second; Node fires about every 17.4 ms). The host steps
+  by real elapsed time, so the world still runs 60 steps a second.
+- The longest interval (110 and 111 ms) is the big cave's build on `travel`,
+  as in Node.
+
+A real page against it, the same day: a `--leader-only` room for one minute
+on the local object, and `page-join.mjs --relay ws://127.0.0.1:8791 --port
+8792`. The page joined by code as player 2, entered the big cave (seed 99,
+188 enemies, the mate the leader's fighter, not away), saw 10 enemies move in
+3 seconds and never showed "Waiting for the host"; its screenshot showed the
+mage in the cave with a husk ahead. The leader's own marks were four PASS and
+`load valid: PASS`, and `/stats/CODE` gave `sockFull: true`.

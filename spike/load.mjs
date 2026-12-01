@@ -13,7 +13,9 @@
 // leader stands in the fifth room, so the fight it draws reaches the page
 // standing at the start (a snapshot carries every enemy that is awake).
 //
-// Every 10 s it prints a line per room from the server's /stats. At the end
+// Every 10 s it prints a line per room from the server's /stats (or each
+// room's /stats/CODE where /stats answers 404), and the server's memory where
+// it reports one. At the end
 // it prints the gate's marks, from the server's stats, each PASS or FAIL,
 // and exits 1 if any failed.
 import { pathToFileURL } from "node:url";
@@ -51,7 +53,26 @@ const w = ref.G.world,
   CAVE_WAIT = 15000; // ms for both players to be in it after the travel
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const getStats = async () => (await fetch(URL_ + "/stats")).json();
+// The server's /stats, or, where that answers 404 (the Durable Object shell,
+// whose rooms are each their own object), /stats/CODE for each room made
+// here, merged into the same shape. A room whose /stats/CODE does not answer
+// 200 is left out, and so counts as gone.
+const getStats = async () => {
+  const r = await fetch(URL_ + "/stats");
+  if (r.status !== 404) return r.json();
+  const out = { build: null, rooms: {}, mem: null };
+  for (const R of rooms) {
+    const q = await fetch(URL_ + "/stats/" + R.code);
+    if (!q.ok) {
+      console.log(`[${secs()}s] /stats/${R.code} answered ${q.status}`);
+      continue;
+    }
+    const s = await q.json();
+    out.build = s.build;
+    Object.assign(out.rooms, s.rooms);
+  }
+  return out;
+};
 const t0 = Date.now();
 const secs = () => Math.round((Date.now() - t0) / 1000);
 
@@ -139,6 +160,7 @@ const FULL = 36000;
 const worst = new Map(rooms.map((R) => [R.code, { p99Full: -1, p99Last: 0, max: 0, zero: 0 }]));
 const kB = (b) => (b / 1024).toFixed(1);
 const lastPoll = { t: Date.now(), sent: new Map() };
+let memSaid = false;
 
 async function poll() {
   let s;
@@ -178,12 +200,18 @@ async function poll() {
       `[${secs()}s] ${R.code} seats ${st.seats.join(",")} ticks ${st.ticks} zero ${st.zero}` +
         ` | gap ms p50 ${st.gap[0]} p99 ${st.gap[1]} max ${st.gap[2]}` +
         ` | step ms p50 ${st.step[0]} p99 ${st.step[1]} max ${st.step[2]}` +
-        ` | sent ${kB(st.sent)} kB (+${kB((st.sent - prev) / span)} kB/s) | enemies in snaps ${en}`,
+        ` | sent ${kB(st.sent)} kB (+${kB((st.sent - prev) / span)} kB/s) | enemies in snaps ${en}` +
+        (st.bad ? ` | bad frames ${st.bad}` : ""),
     );
   }
-  console.log(
-    `[${secs()}s] server rss ${(mem.rss / 1048576).toFixed(0)} MB heapUsed ${(mem.heapUsed / 1048576).toFixed(0)} MB`,
-  );
+  if (mem)
+    console.log(
+      `[${secs()}s] server rss ${(mem.rss / 1048576).toFixed(0)} MB heapUsed ${(mem.heapUsed / 1048576).toFixed(0)} MB`,
+    );
+  else if (!memSaid) {
+    memSaid = true;
+    console.log(`[${secs()}s] the server reports no memory (a Durable Object cannot read its own)`);
+  }
   lastPoll.t = t;
 }
 
