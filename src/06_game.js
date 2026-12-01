@@ -272,6 +272,24 @@ const UNLOCKED = new Set();
 // it. A release build leaves that folder out, so this stays null and every
 // `DEV &&` check is inert.
 let DEV = null;
+// Gives o a `fig`, built by FIGS[kind](id) on the first read and kept after. Where
+// FIGS is null (the co-op host copy draws nothing) it reads null. The setter
+// replaces the kept figure. Simulation code never reads `fig`.
+function lazyFig(o, kind, id) {
+  let f = null;
+  Object.defineProperty(o, "fig", {
+    configurable: true,
+    enumerable: true,
+    get() {
+      if (!f && FIGS) f = FIGS[kind](id);
+      return f || null;
+    },
+    set(v) {
+      f = v;
+    },
+  });
+  return o;
+}
 // Co-op (06d_coophost.js and the client): null except during a co-op run, so
 // every `NET` check is inert in single player. Its hooks are always all there.
 let NET = null;
@@ -2210,7 +2228,7 @@ function threatOf(e) {
 function makePlayer(id) {
   const w = G.world,
     c = CLASSES[id];
-  return {
+  return lazyFig({
     cls: c,
     clsId: id,
     x: w.spawn.x,
@@ -2245,7 +2263,6 @@ function makePlayer(id) {
     walk: 0,
     stride: 0,
     sprint: false,
-    fig: makePlayerFig(id),
     flash: 0,
     toolCD: 0,
     restCD: 0,
@@ -2269,7 +2286,7 @@ function makePlayer(id) {
     // a root crawler's snare (rootPlayer): seconds left, and the crawler
     root: 0,
     rootBy: null,
-  };
+  }, "player", id);
 }
 function setClass(id) {
   if (!CLASSES[id]) return;
@@ -2291,7 +2308,6 @@ function setClass(id) {
     maxStam: c.stam,
     stam: c.stam,
     tool: c.tool.max,
-    fig: makePlayerFig(id),
     state: dead ? "dead" : "free",
     buff: null,
     buffT: 0,
@@ -2306,12 +2322,13 @@ function setClass(id) {
     root: 0,
     rootBy: null,
   });
+  lazyFig(p, "player", id);
   unveil(p);
   G.ward = null;
 }
 function makeEnemy(s) {
   const d = (G.edef || EDEF)[s.type];
-  return {
+  return lazyFig({
     type: s.type,
     node: s.node,
     def: d,
@@ -2341,7 +2358,6 @@ function makeEnemy(s) {
     ph: Math.random() * 6,
     strafe: Math.random() < 0.5 ? 1 : -1,
     strafeT: 0,
-    fig: makeEnemyFig(s.type),
     dead: false,
     gone: false,
     phase: 1,
@@ -2385,7 +2401,7 @@ function makeEnemy(s) {
     okz: s.z,
     // an ambush type starts out of sight
     hidden: !!d.ambush,
-  };
+  }, "enemy", s.type);
 }
 function spawnEnemies() {
   G.enemies = [];

@@ -768,8 +768,8 @@ const COOP_HOST = COOP_HEADLESS_HERE
             stam: n.stam,
             tool: n.tool,
             parryWin: n.parryWin,
-            fig: n.fig,
           });
+          lazyFig(px, "player", n.clsId);
           others(px.pid, ["cls", px.pid, px.clsId]);
         },
       };

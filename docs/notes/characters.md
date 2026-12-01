@@ -22,3 +22,24 @@ two, big cave, start + 5 rooms   | enemies 188 | build 122 ms | step ms mean 0.3
   `coopTwoDefs()`.
 - The derived tables are `Object.create` on the entry and `overgrow` spreads it,
   so they inherit both fields. Do not set them there.
+
+## A figure is built when it is first read
+
+- `fig` on a player or an enemy is an accessor, not a field. `lazyFig(o, kind,
+  id)` (`06_game.js`) defines it and returns `o`: `makePlayer` and `makeEnemy`
+  return `lazyFig({ ... }, "player" | "enemy", id)`, and `setClass` and the two
+  `cls` handlers (`06d_coophost.js`, `coopMateCls` in `07c_coopclient.js`) call
+  it again on the object they changed, with the new class id. The getter builds
+  `FIGS[kind](id)` on the first read and returns the same figure after; the
+  setter replaces it. It is enumerable, so `{ ...e }` reads (and so builds) it.
+- `FIGS` (`let FIGS = null;` in `02_gl.js`, so it is declared before any user)
+  holds the builders. `05_figures.js` sets it as its last line, `{ player:
+  makePlayerFig, enemy: makeEnemyFig }`. Where that file is not loaded `FIGS`
+  stays `null` and `fig` reads `null`. Only `lazyFig` reads `FIGS`, and no file
+  of `01` to `04` or `06` names a `05*` function: add a figure kind by adding a
+  key to `FIGS`, not by naming a builder in the simulation.
+- The simulation never reads `fig` (it reads `e.def.sc` and `e.def.eye`, above).
+  A class change in a handler never reads `n.fig` off the throwaway player it
+  made, which would build a figure the host has no use for.
+- `tests/t45.mjs` checks the lazy build (none before the first read, one after,
+  the same figure kept), a class change and a null `FIGS`.

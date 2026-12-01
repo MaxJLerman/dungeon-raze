@@ -1440,9 +1440,9 @@ function coopMateCls(pid, cls) {
     maxHp: n.maxHp,
     hp: n.maxHp * fr,
     parryWin: n.parryWin,
-    fig: n.fig,
     ddur: n.cls.dodge.dur,
   });
+  lazyFig(m, "player", n.clsId);
 }
 // The other player at the drawn time rt: where it was, what it was doing and
 // how long it had been at it, so posePlayer animates it; a flash when its
