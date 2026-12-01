@@ -1088,7 +1088,15 @@ buttons copy it out (below).
   Otherwise it replaces the array's entry with this run's `began`, or adds
   one and drops the oldest past three; a stored value that does not read as
   an array is started again. `linkLogLast()` returns the array, or `null`
-  when it is empty or does not read. Both swallow every error. A save at a
+  when it is empty or does not read. Both swallow every error. A save runs
+  on the frame path at every window close, so it turns only its own run to
+  JSON: `LLG_KEPT` holds the stored string as this page last read or wrote
+  it and each run's JSON, and `linkLogKeep(began)` fills it, at a reset (a
+  join, so no frame of the run pays for the read) and again in a save only
+  when the store is not what the page left there (another tab's save, a
+  cleared store, a write that failed). With three full runs stored (186 kB)
+  a save took 0.2 ms in headless Chromium on the owner's Mac against 0.4 ms
+  for reading and writing all three; no phone has been timed. A save at a
   window close holds a blank `open` (the call that closed it has not opened
   the next yet); the save at a run's end (`coopLogEnd`) holds the window
   still open, so a run that ends with the page open misses nothing. A tab

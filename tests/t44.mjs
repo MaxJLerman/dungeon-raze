@@ -76,6 +76,22 @@ export default [
       return { pass: distinct && two.length === 2 && two[0].began === began[0] && two[1].began === began[1]
           && runs.length === 3 && runs.map((r) => r.began).join() === began.slice(1).join() && runs.every((r) => r.open.snaps === 2),
         began, two: two.map((r) => r.began), got: runs.map((r) => [r.began, r.open.snaps]) }; } },
+  { name: "a save reads the other runs back only when the store changed under it", eval: () => { const L = DF.linkLog, K = "dungeon-raze.linklog.v1";
+      localStorage.removeItem(K);
+      L.reset("fake"); L.snap(0, 0, 255); L.save();  // an earlier run
+      L.reset("fake"); L.snap(0, 0, 255); L.save();  // this one
+      const parse = JSON.parse; let n = 0; const counting = function (...a) { n++; return parse.apply(this, a); };
+      let quiet = -1, reread = -1, plain = false;
+      try {
+        JSON.parse = counting; L.snap(50, 0, 255); L.save(); L.snap(100, 0, 255); L.save(); quiet = n; JSON.parse = parse;
+        plain = localStorage.getItem(K) === JSON.stringify(L.last());
+        // another tab saves a run of its own
+        const other = parse(localStorage.getItem(K)); other.push({ v: 1, began: 5, windows: [], open: { snaps: 9 }, events: [] }); localStorage.setItem(K, JSON.stringify(other));
+        n = 0; JSON.parse = counting; L.snap(150, 0, 255); L.save(); reread = n; L.snap(200, 0, 255); L.save();
+      } finally { JSON.parse = parse; }
+      const again = n - reread, runs = L.last(), mine = L.export().began; localStorage.removeItem(K);
+      return { pass: quiet === 0 && plain && reread === 1 && again === 0 && runs.length === 3 && runs[1].began === mine && runs[1].open.snaps === 5 && runs[2].began === 5 && runs[2].open.snaps === 9 && runs[0].open.snaps === 1,
+        quiet, plain, reread, again, got: runs.map((r) => [r.began, r.open.snaps]) }; } },
   // The client feeds the log in a co-op run over the lag dial's fake link
   // (DF.coopSolo, as t27 drives it). Its ping is a round trip, half each way,
   // and its loss is in percent: a lost frame arrives ping + 60 ms late, and

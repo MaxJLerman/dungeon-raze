@@ -11,7 +11,8 @@
 // before one) and the hold being run.
 //
 // The saved copy keeps the last LINKLOG.RUNS runs that saw a snapshot, as an
-// array of exports, oldest first.
+// array of exports, oldest first. LLG_KEPT is what the store held at the last
+// read or write, so a save turns only its own run to JSON.
 
 const LINKLOG = { WIN: 10000, KEEP: 360, EVENTS: 200, RUNS: 3 };
 const LINKLOG_KEY = "dungeon-raze.linklog.v1";
@@ -48,6 +49,11 @@ function linkLogReset(kind) {
   LLG.events = [];
   LLG.lastSnap = null;
   LLG.hold = null;
+  // the other runs are read here, at a join, so that no frame of the run pays
+  // for it
+  try {
+    linkLogKeep(LLG.began);
+  } catch (e) {}
 }
 
 // the window a call at ms falls in: opens the first one (which also sets the
@@ -166,25 +172,55 @@ function linkLogExport() {
   };
 }
 
+// What the store held when this file last read or wrote it, so a save need not
+// read the other runs back: text (the stored string), began (the run it was
+// read for), runs (each run's JSON, oldest first), at (this run's place in
+// runs, -1 before it has one) and ok (false once a write has failed).
+const LLG_KEPT = { text: null, began: 0, runs: [], at: -1, ok: false };
+
+// reads the store into LLG_KEPT for the run that began at began
+function linkLogKeep(began) {
+  const k = LLG_KEPT;
+  k.ok = false;
+  const text = localStorage.getItem(LINKLOG_KEY);
+  let runs = null;
+  try {
+    runs = JSON.parse(text);
+  } catch (e) {}
+  if (!Array.isArray(runs)) runs = [];
+  k.at = runs.findIndex((r) => r && r.began === began);
+  k.runs = runs.map((r) => JSON.stringify(r));
+  k.began = began;
+  k.text = text;
+  k.ok = true;
+}
+
 // Puts this run in the saved copy: its entry (the one with its began)
 // replaced, or added and the oldest past LINKLOG.RUNS dropped. A run that has
 // seen no snapshot (a room left at once, a refused join) is not saved, so it
 // pushes out nothing. A stored value that does not read as an array is
-// started again.
+// started again. It runs on the frame path at every window close, so only
+// this run is turned to JSON: the others are kept as text from the last read,
+// and read again only when the store is not what this file left there
+// (another tab's save, a cleared store).
 function linkLogSave() {
   if (LLG.lastSnap === null) return;
   try {
-    let runs = null;
-    try {
-      runs = JSON.parse(localStorage.getItem(LINKLOG_KEY));
-    } catch (e) {}
-    if (!Array.isArray(runs)) runs = [];
-    const x = linkLogExport(),
-      i = runs.findIndex((r) => r && r.began === x.began);
-    if (i >= 0) runs[i] = x;
-    else runs.push(x);
-    while (runs.length > LINKLOG.RUNS) runs.shift();
-    localStorage.setItem(LINKLOG_KEY, JSON.stringify(runs));
+    const k = LLG_KEPT,
+      x = linkLogExport();
+    if (!k.ok || k.began !== x.began || localStorage.getItem(LINKLOG_KEY) !== k.text) linkLogKeep(x.began);
+    const mine = JSON.stringify(x);
+    if (k.at >= 0) k.runs[k.at] = mine;
+    else {
+      k.runs.push(mine);
+      while (k.runs.length > LINKLOG.RUNS) k.runs.shift();
+      k.at = k.runs.length - 1;
+    }
+    const text = "[" + k.runs.join(",") + "]";
+    k.ok = false;
+    localStorage.setItem(LINKLOG_KEY, text);
+    k.text = text;
+    k.ok = true;
   } catch (e) {}
 }
 
