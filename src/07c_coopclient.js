@@ -51,6 +51,9 @@
 //   portT    G.t when a gate this player may not open last turned it away
 //   started  the host's player has pressed Start (from the join, or the
 //            started event); until then a friend cannot enter
+//   snapT    the newest snapshot's host time; -1 before one
+//   wallAt   coopWall() at the last frame the link log was given; -1 before
+//            one
 //
 // The other player is in NET.mates: a player from makePlayer, flagged remote,
 // never stepped by playerUpdate, moved from its snapshot records (nb) as the
@@ -92,9 +95,24 @@ function coopClear() {
     seed: null,
     portT: -Infinity,
     started: false,
+    snapT: -1,
+    wallAt: -1,
   });
 }
 coopClear();
+// The wall clock the link log and the state's stamp read, in ms: real time,
+// or CC.now when a test steps the simulation by hand (G.manual), so the
+// round trip and the frame times it logs do not depend on the machine.
+function coopWall() {
+  return G.manual ? CC.now * 1000 : performance.now();
+}
+// Logs a run ending (kind "end" or "refuse") and saves the log, while the
+// run's clock is still there to time it. Nothing without a link.
+function coopLogEnd(kind, why) {
+  if (!CC.link) return;
+  linkLogEvent(coopWall(), kind, why);
+  linkLogSave();
+}
 // A puppet glides back to where it should be no faster than this many times
 // its type's speed, unless the host's enemy itself was moving faster. Further
 // off than COOP_SNAP_D it is put there at once.
@@ -209,12 +227,15 @@ function coopSocketLink(url) {
       const ev = coopType(buf) === COOP.EVENT;
       if (ws.readyState === 0) {
         if (ev) early.push(buf);
-      } else if (ws.readyState === 1 && (ev || ws.bufferedAmount <= COOP.SOCK_FULL)) {
-        try {
-          ws.send(buf);
-        } catch (e) {
-          /* closing */
-        }
+      } else if (ws.readyState === 1) {
+        // the backlog this send found, for the link log
+        linkLogBuf(ws.bufferedAmount);
+        if (ev || ws.bufferedAmount <= COOP.SOCK_FULL)
+          try {
+            ws.send(buf);
+          } catch (e) {
+            /* closing */
+          }
       }
     },
     joined: false,
@@ -275,6 +296,8 @@ function coopBegin(link, { cls, seed = null, drive = null, onRefuse = null } = {
   if (NET || CC.link) coopEnd("restart");
   coopClear();
   coopSay("");
+  linkLogReset(link.viaRelay ? "socket" : link.solo ? "fake" : "worker");
+  linkLogEvent(coopWall(), "begin");
   CC.link = link;
   CC.cls = cls;
   CC.seed = coopNum(seed) ? seed : null;
@@ -310,6 +333,8 @@ function coopEnter() {
 function coopEnd(why) {
   const L = CC.link,
     inRun = !!CC.world && G.world === CC.world;
+  // a refusal has logged its own reason
+  if (why !== "refused") coopLogEnd("end", why);
   if (NET && NET.client) {
     NET.mates.length = 0;
     NET = null;
@@ -336,6 +361,7 @@ function coopEnd(why) {
 function coopRefuse(why) {
   const f = CC.onRefuse,
     inRun = !!CC.world;
+  coopLogEnd("refuse", why);
   coopEnd("refused");
   CC.why = why;
   // the world a join or a world event built here (the co-op hall or a
@@ -620,6 +646,8 @@ function coopAdopt(e, id) {
 function coopSnap(s) {
   CC.heard = CC.now;
   CC.snap = s;
+  CC.snapT = s.t;
+  linkLogSnap(coopWall(), s.echo, s.held);
   CC.offs.push({ at: CC.now, off: s.t - CC.now });
   for (const r of s.en) {
     const e = CC.byId.get(r.id);
@@ -667,11 +695,22 @@ function coopFrame(dt) {
     if (CC.sendAcc >= per - 1e-6) {
       CC.sendAcc = Math.max(0, CC.sendAcc - per) % per;
       G.player.wardOut = !!G.ward;
-      if (CC.link) CC.link.send(coopStateEncode(G.player));
+      if (CC.link) CC.link.send(coopStateEncode(G.player, Math.floor(coopWall()) & 0xffff));
     }
   }
   if (CC.drive) CC.drive(dt);
   if (!NET) return;
+  // the frame for the link log: its time is the wall clock's, not dt, which
+  // the frame loop clamps; holding is the drawn time past the newest
+  // snapshot, and waiting is when coopHud shows "Waiting for the host"
+  const wall = coopWall();
+  linkLogFrame(
+    wall,
+    CC.wallAt >= 0 ? wall - CC.wallAt : dt * 1000,
+    NET.live && CC.rt >= 0 && CC.snapT >= 0 && CC.rt > CC.snapT,
+    CC.heard >= 0 && CC.now - CC.heard > COOP.WAIT,
+  );
+  CC.wallAt = wall;
   // a host not heard from for COOP.GONE seconds of real time has gone; on
   // the friend's link the room may still be there, so it says so
   if (CC.now - CC.heard > COOP.GONE) return coopEnd(CC.link && CC.link.viaRelay ? "lost" : "host");
@@ -700,8 +739,11 @@ function coopEnemies(dt) {
   if (CC.est >= 0) {
     const target = CC.est - COOP.DELAY,
       behind = target - CC.rt;
-    if (CC.rt < 0 || Math.abs(behind) > 0.6) CC.rt = target;
-    else CC.rt += dt * clamp(1 + (behind - dt) * 4, 0.5, 2);
+    if (CC.rt < 0) CC.rt = target;
+    else if (Math.abs(behind) > 0.6) {
+      CC.rt = target;
+      linkLogJump(coopWall());
+    } else CC.rt += dt * clamp(1 + (behind - dt) * 4, 0.5, 2);
   }
   const rt = CC.rt,
     drt = Math.abs(rt - rt0);

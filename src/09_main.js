@@ -808,6 +808,10 @@ function boot() {
   document.addEventListener("pointerlockerror", () => {
     G.noLock = true;
   });
+  // a co-op run's link log notes when the page is hidden and shown again
+  document.addEventListener("visibilitychange", () => {
+    if (CC.link) linkLogEvent(coopWall(), document.visibilityState === "hidden" ? "hidden" : "visible");
+  });
   // menus
   $("btnSolo").addEventListener("click", () => openMenu("class", "solo"));
   $("btnCoop").addEventListener("click", playOnline);

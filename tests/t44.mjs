@@ -1,7 +1,8 @@
 // The link log (docs/notes/coop.md "The link log"): the gaps and percentiles,
 // a hidden tab's long gap, the round trip from the echo, holds, the ten-second
 // windows and the cap on them, a frame's slow count and waiting time, jumps, the buffer,
-// the event cap, and the saved copy. It calls DF.linkLog directly: no co-op run.
+// the event cap, and the saved copy, calling DF.linkLog directly; then the
+// co-op client feeding it in a run over the fake link (docs/notes/coop.md).
 // Run with: node build.mjs && SCRIPT=$PWD/tests/t44.mjs node test.mjs smoke
 // Every step returns an object with a boolean `pass`.
 export default [
@@ -53,4 +54,33 @@ export default [
       Storage.prototype.setItem = real;
       localStorage.removeItem("dr.linklog");
       return { pass: none === null && got && got.v === 1 && got.windows.length === 2 && bad === null && !threw, none, got, bad, threw }; } },
+  // The client feeds the log in a co-op run over the lag dial's fake link
+  // (DF.coopSolo, as t27 drives it). Its ping is a round trip, half each way,
+  // and its loss is in percent: a lost frame arrives ping + 60 ms late, and
+  // every frame behind it waits. The runs pass here false: t27's helper
+  // sends the host this player's state directly, unstamped, which would echo 0.
+  // The fake link reads a round trip about two frames short: a frame is due
+  // ping / 2 after the link's clock as of the last step, which runs a frame
+  // behind both the page's send (before the drive) and the host's snapshot
+  // (sent in host.tick, before pair.step), so 100 ms reads as 67.
+  { name: "a clean fake link logs its round trip and no holds", eval: () => { const { G } = DF; G.manual = true;
+      const co = (window.__co = { r: null, solo(o) { co.r = DF.coopSolo(o); return co.r; }, run: (sec) => co.r.step(sec) });
+      co.solo({ ping: 100, jit: 0, loss: 0 }); co.run(25);
+      const x = DF.linkLog.export(), w = x.windows[1];
+      return { pass: x.kind === "fake" && x.windows.length >= 2 && w.rtt[0] >= 60 && w.rtt[0] <= 150 && w.gap[0] >= 40 && w.gap[0] <= 60 && w.holds === 0 && x.events[0].kind === "begin", kind: x.kind, n: x.windows.length, w, ev: x.events[0] }; } },
+  { name: "a lossy link logs holds", eval: () => { const co = window.__co; DF.G.manual = true;
+      co.solo({ ping: 200, jit: 20, loss: 5 }); co.run(25);
+      const w = DF.linkLog.export().windows; return { pass: w[0].holds + w[1].holds > 0 && w[1].gap[3] > w[1].gap[0], w0: w[0], w1: w[1] }; } },
+  { name: "ending a run saves the log, and a full store does not throw", eval: () => { const co = window.__co; DF.G.manual = true;
+      co.solo({ ping: 50 }); co.run(2);
+      const set = Storage.prototype.setItem; Storage.prototype.setItem = () => { throw new Error("full"); };
+      let threw = false; try { DF.coopEnd("left"); } catch (e) { threw = true; }
+      Storage.prototype.setItem = set;
+      const ev = DF.linkLog.export().events; return { pass: !threw && DF.net() === null && ev[ev.length - 1].kind === "end" && ev[ev.length - 1].why === "left", threw, ev }; } },
+  { name: "hiding the page is logged", eval: () => { const co = window.__co; DF.G.manual = true; co.solo({ ping: 50 }); co.run(1);
+      Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true }); document.dispatchEvent(new Event("visibilitychange"));
+      Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true }); document.dispatchEvent(new Event("visibilitychange"));
+      delete document.visibilityState;
+      const k = DF.linkLog.export().events.map((e) => e.kind); DF.coopEnd("left");
+      return { pass: k.includes("hidden") && k.indexOf("visible") > k.indexOf("hidden"), k }; } },
 ];

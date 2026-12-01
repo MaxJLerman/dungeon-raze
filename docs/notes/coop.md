@@ -721,8 +721,9 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   (a world that differs mid-run), `"bad"` with the `bad` line (a world this
   page cannot read); any other reason leaves the screen as it is). A refusal
   (`coopRefuse`) ends co-op leaving the screen as it is and hands the reason
-  to `onRefuse`. A link is `{ send(buf), onmessage, onclose(why), close() }`; a
-  close before the join is applied goes to `onRefuse` with the link's reason
+  to `onRefuse`. `coopBegin` starts the link log, and the frame, snapshot,
+  jump, end and refusal all feed it (see "The link log"). A link is
+  `{ send(buf), onmessage, onclose(why), close() }`; a close before the join is applied goes to `onRefuse` with the link's reason
   (`"hostleft"` reads as `"relay"` there). After it: `"worker"` is
   `"stopped"`; on the friend's link (`link.viaRelay`) only `"hostleft"` is
   `"host"`, and every other close, the friend's own drop included, is
@@ -1028,8 +1029,8 @@ it throws. `DF.linkLog` maps `reset`, `snap`, `frame`, `jump`, `buf`,
 `event`, `export`, `save` and `last` to `linkLogReset`, `linkLogSnap(ms,
 echo, held)`, `linkLogFrame(ms, dtMs, holding, waiting)`, `linkLogJump(ms)`,
 `linkLogBuf(n)`, `linkLogEvent(ms, kind, why)`, `linkLogExport`,
-`linkLogSave` and `linkLogLast`. It is not wired to the client or the HUD
-yet (see the Phase 0 plan).
+`linkLogSave` and `linkLogLast`. The client feeds it (below); it has no
+buttons yet (see the Phase 0 plan).
 
 - `linkLogReset(kind)` starts a log; `kind` is `"socket"`, `"worker"` or
   `"fake"`. `began` in the export is `Date.now()` then. The log's zero, from
@@ -1065,7 +1066,36 @@ yet (see the Phase 0 plan).
   `linkLogLast()` reads it back; both swallow every error, and `linkLogLast`
   returns `null` on any. The saved copy is the last window close's, so its
   `open` is blank.
-- Test: t44 (`DF.linkLog` called directly, no co-op run).
+- **What the client feeds it** (`07c`). Its clock is `coopWall()`:
+  `performance.now()`, or `CC.now * 1000` when a test steps the simulation
+  by hand (`G.manual`), so a test's log does not depend on the machine.
+  `coopBegin` resets the log with the link's kind (`link.viaRelay`
+  `"socket"`, `link.solo` (the lag dial's) `"fake"`, else `"worker"`) and
+  logs `"begin"`. `coopFrame` stamps each state it sends with
+  `Math.floor(coopWall()) & 0xffff` and gives the log every frame after
+  the join: its time is the difference of `coopWall()` from the last frame
+  (`CC.wallAt`; `dt * 1000` on the first), not the frame loop's `dt`, which
+  is clamped at 50 ms and would hide a hitch; holding is `NET.live` with
+  the drawn time `CC.rt` past the newest snapshot's host time (`CC.snapT`,
+  set by `coopSnap`, `-1` after `coopClear`); waiting is `coopHud`'s
+  condition for `#coopWait`. `coopSnap` logs each snapshot with its `echo`
+  and `held`, and `coopEnemies` a jump of the drawn time (not its first
+  fix). `coopEnd(why)` logs `"end"` with `why` and `coopRefuse(why)`
+  `"refuse"` (its `coopEnd("refused")` then logs nothing more), each
+  followed by `linkLogSave()`, while the link is still there; with no link
+  neither logs. The friend's socket link gives `linkLogBuf` the
+  `bufferedAmount` each send finds once open. A `visibilitychange` listener
+  (in `boot`, `09_main.js`) logs `"hidden"` or `"visible"` while `CC.link` is
+  set.
+- **The fake link reads a round trip about two frames short.** A frame on
+  it is due `ping / 2` after the link's clock as of its last step, which is
+  a frame behind both the page's send (in `coopFrame`, before the drive)
+  and the host's snapshot (in `host.tick`, before `pair.step`), so a
+  100 ms ping logs 67 ms. A real link has no such offset.
+- Test: t44 (`DF.linkLog` called directly, no co-op run; then four steps
+  of a run over the fake link: a clean link's round trip, gaps and no
+  holds; a lossy link's holds; an end saved, with a full store; hiding the
+  page).
 
 ## Tests
 
