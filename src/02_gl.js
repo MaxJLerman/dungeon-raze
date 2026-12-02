@@ -77,8 +77,9 @@ const R = (() => {
     // what the ambient light is multiplied by
     ambK: 1,
   };
-  // figTris and skinDraws are the skinned draws' share of tris and draws
-  const stats = { draws: 0, tris: 0, figTris: 0, skinDraws: 0 };
+  // figTris and skinDraws are the skinned draws' share of tris and draws; js
+  // is the milliseconds the last whole frame() took (09_main.js), never reset
+  const stats = { draws: 0, tris: 0, figTris: 0, skinDraws: 0, js: 0 };
   // the see-through segment (setSee), and how near it a prop is thinned out
   const SEE_R = 1.1,
     seeA = new Float32Array(3),

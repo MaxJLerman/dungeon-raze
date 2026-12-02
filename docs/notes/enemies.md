@@ -290,6 +290,16 @@
   and `riftBodies` and `holesUpdate` (never crosses a rift, never falls).
   Any new way of killing or moving an enemy must respect it. The score
   (`scoreHit`, `scoreKill`, `scoreFighting`) skips it too (`score.md`).
+- **The stand-in crowd** (a dev switch, `dev-menu.md`; `characters.md`, "The
+  stand-in crowd"). With it on and figures rigged, `render` draws each upright
+  enemy (`RIG_UPRIGHT`: husk, brute, spitter, drowned, the three overgrown and
+  the Warden) as one stand-in body walking a zombie clip on its placed block
+  root, in place of `tripDraw`'s block figure. It replaces that draw and nothing
+  else: `e.vis`, `poseEnemy`, the hidden and disguised rules, the trip's scale,
+  falling and aloft (all on the root), the dummy (never a stand-in), name tags,
+  eyes, glows and every read of `e.fig` nodes are as with the switch off. It is
+  a measuring rig for Stage 1; Stage 3 of the character pipeline gives the
+  enemies real rigged bodies and clips of their own.
 - `e.slot` is an enemy's index in `G.world.spawns` (`spawnEnemies`), which
   the score is paid by; an enemy made any other way has none (`score.md`).
 

@@ -570,6 +570,9 @@ function coopStill() {
 }
 let last = 0;
 function frame(now) {
+  // the wall time of this whole call, simulation, render and HUD, kept in
+  // R.stats.js for the frame test (dev-menu.md)
+  const js0 = performance.now();
   requestAnimationFrame(frame);
   let dt = Math.min((now - last) / 1000, 0.05);
   last = now;
@@ -619,6 +622,7 @@ function frame(now) {
   else if (G.state === "play" && reading) show("play");
   // the leaving question goes with a world that went under it (resetRun)
   if (G.state === "play" && $("scr-abandon").classList.contains("show")) show("play");
+  R.stats.js = performance.now() - js0;
 }
 function boot() {
   if (!R.init(canvas)) {
@@ -1219,6 +1223,11 @@ window.DF = {
   rigDraw,
   rigPose,
   rigFallback,
+  RIG_UPRIGHT,
+  RIG_NEAR,
+  RIG_STAT,
+  rigCrowd,
+  rigCrowdPick,
   render,
   ASSETS,
   SKIN,

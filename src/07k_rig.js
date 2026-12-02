@@ -314,7 +314,9 @@ const RIG_CLIPS = {
   tanker: {
     loco: { idle: "idle", walk: "walk", jog: "jog", sprint: "sprint", strafeL: "strafe_l", strafeR: "strafe_r", back: "back" },
     states: {
-      dodge: { clip: "roll", len: (c) => c.dodge.dur },
+      // the dodge's own length, as the simulation and posePlayer read it,
+      // else the class's
+      dodge: { clip: "roll", len: (c, ent) => (ent && typeof ent.ddur === "number" && ent.ddur > 0 ? ent.ddur : c.dodge.dur) },
       guard: { clip: "shield_idle", upper: true },
       parry: { clip: "shield_idle", upper: true },
       // the lengths playerUpdate gives hit, gbreak and heal (literals there)
@@ -344,9 +346,13 @@ const RIG_FALLBACK = {
 // in seconds of G.t (a guess). A change blends only from a pose drawn on an
 // earlier clock and no more than RIG_STALE before: a figure that was hidden,
 // off screen or just made, or a clock that stood still, takes its new pose
-// at once.
+// at once. RIG_STALE is 0.25 s, not 0.05: frame() caps a frame at 0.05 s of
+// clock, run as two steps, so below about 20 fps the pose drawn a frame
+// before was 0.05 s old, and the two steps' sum rounded past it on about two
+// frames in five, so many blends went off on a slow phone. A quarter of a second
+// is still far shorter than a figure spends hidden or off screen.
 const RIG_FADE = 0.08;
-const RIG_STALE = 0.05;
+const RIG_STALE = 0.25;
 
 // The rig's pose for this frame: the move's clip, the state's clip (over
 // locomotion's legs if `upper`), locomotion, or the fallback; blended from the
@@ -455,7 +461,7 @@ const rigPose = (() => {
       if (e) {
         const r = rig.cl[e.clip],
           m = mv ? MOVES[mv] : null,
-          ln = typeof e.len === "function" ? (cls ? e.len(cls) : 0) : rigNum(e.len),
+          ln = typeof e.len === "function" ? (cls ? e.len(cls, ent) : 0) : rigNum(e.len),
           ct = m ? clipTime(e.marks, m.wind, m.act, m.rec, t) : ln > 0 ? (t / ln) * r.c.dur : t;
         if (e.upper) {
           rigSample(r, ct, rig.pA, rig.hA);
@@ -470,7 +476,8 @@ const rigPose = (() => {
       sinkInWater(sinkNd, rp.p[0], rp.p[2]);
       M4.trs(rig.rootM, rp.p[0], sinkNd.root.p[1], rp.p[2], 0, rp.r[1], 0, rp.s[0] * sc, rp.s[1] * sc, rp.s[2] * sc);
     }
-    const k = (now - rig.fadeT) / RIG_FADE;
+    // held in [0, 1]: a clock that went back never blends past the old pose
+    const k = clamp((now - rig.fadeT) / RIG_FADE, 0, 1);
     if (k < 1) {
       poseBlend(rig.rot, rig.from, rig.rot, k);
       for (let c = 0; c < 3; c++) rig.hip[c] = rig.fromHip[c] + (rig.hip[c] - rig.fromHip[c]) * k;
@@ -525,3 +532,132 @@ function rigDraw(f, ent, rim, draw) {
   for (let i = 0; i < sk.length; i++) if (sk[i].gear) R.drawNode(sk[i].gear, rim, sk[i].node.m);
   return true;
 }
+
+// ---------- the stand-in crowd ----------
+// A measuring instrument for Stage 1 (docs/notes/characters.md, "The stand-in
+// crowd"): behind the dev menu's switch (render reads DEV.crowd), every upright
+// enemy is drawn as the stand-in body walking z_walk, at its own place and
+// scale. Only the draw changes: poseEnemy still poses the block figure, whose
+// placed nodes the eyes, tags and effects read back.
+
+// The enemy types drawn as the stand-in: the ones that stand on two legs.
+const RIG_UPRIGHT = new Set(["husk", "brute", "spit", "drowned", "ohusk", "obrute", "ospit", "warden"]);
+// How many of them, nearest the camera, take the near level (a budget guess,
+// design section 9); the rest take the far one.
+const RIG_NEAR = 12;
+// This frame's counts, for tests and the frame test: figures queued at each
+// level, and those whose joints were worked out this frame. rigCrowdPick
+// sets them to 0, once a frame.
+const RIG_STAT = { near: 0, far: 0, posed: 0 };
+
+// Once a frame, before the enemies are drawn: the counts to 0, the frame
+// counted, and (list given) the RIG_NEAR drawn upright enemies nearest the
+// camera marked near (f.crowdN is this frame's number). A null list, the
+// crowd off, only resets. Returns the frame's number. Allocates nothing.
+const rigCrowdPick = (() => {
+  const nd = new Float64Array(RIG_NEAR),
+    ne = new Array(RIG_NEAR).fill(null);
+  let fno = 0;
+  return function (list, cam) {
+    RIG_STAT.near = RIG_STAT.far = RIG_STAT.posed = 0;
+    fno++;
+    if (!list) return fno;
+    let n = 0;
+    for (let i = 0; i < list.length; i++) {
+      const e = list[i];
+      if (!e.vis || e.hidden || e.def.dummy || !RIG_UPRIGHT.has(e.type) || !e.fig) continue;
+      const d = (e.x - cam.x) * (e.x - cam.x) + (e.z - cam.z) * (e.z - cam.z);
+      if (n === RIG_NEAR && d >= nd[n - 1]) continue;
+      // insert, nearest first, dropping the furthest when full
+      let k = n < RIG_NEAR ? n++ : n - 1;
+      while (k > 0 && nd[k - 1] > d) {
+        nd[k] = nd[k - 1];
+        ne[k] = ne[k - 1];
+        k--;
+      }
+      nd[k] = d;
+      ne[k] = e;
+    }
+    for (let k = 0; k < n; k++) {
+      ne[k].fig.crowdN = fno;
+      ne[k] = null;
+    }
+    return fno;
+  };
+})();
+
+// Draws enemy e as the stand-in: body standin at level near or far, clip
+// z_walk of set zombie at G.t plus a phase fixed by i, on the root e.fig.root.m
+// (placed by the caller, so the enemy's own scale, place and water sink
+// apply), rim e.fig.rim and the torso's emissive (the hit flash). A near
+// figure is posed every frame; a far one when (frameNo + i) % 2 === 0, or
+// when its joints are older than the last frame, and otherwise queues the
+// joints it has on the root as it is now. False, with nothing drawn or
+// counted, until the files are "ready", for a hidden root, or when SKIN.queue
+// is full: the caller then draws the block figure.
+//
+// What a figure owns, made the first time it is drawn as the stand-in and
+// kept on the block figure (f.crowd), so it goes with the enemy and nothing
+// clears it: its joints' skin matrices with the root left out (loc: root x
+// loc is what is queued, so moving the root moves a far figure whose joints
+// are a frame old), the phase and parity (i as it was then, so an enemy
+// keeps both when the list shifts), and the frame it was last posed. The
+// pose, the chain and the queued matrices are scratch shared by every figure.
+const rigCrowd = (() => {
+  const ID = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
+    hip = [0, 0, 0];
+  let rot = null,
+    world = null,
+    out = null;
+  return function (e, near, frameNo, i) {
+    const f = e.fig;
+    if (!f || !f.root.vis) return false;
+    if (ASSETS.want("body", "standin") !== "ready" || ASSETS.want("clips", "zombie") !== "ready") return false;
+    const body = ASSETS.body("standin"),
+      cs = ASSETS.clips("zombie"),
+      clip = cs.z_walk,
+      meshes = body.lods[near ? "near" : "far"],
+      nJ = body.nJ;
+    if (!clip || !meshes) return false;
+    if (!rot || rot.length < clip.rot.length / clip.frames) rot = new Float32Array(clip.rot.length / clip.frames);
+    if (!world || world.length < nJ * 16) {
+      world = new Float32Array(nJ * 16);
+      out = new Float32Array(nJ * 16);
+    }
+    let st = f.crowd;
+    if (!st || st.body !== body)
+      st = f.crowd = { body, loc: new Float32Array(nJ * 16), i, ph: ((i * 0.618034) % 1) * clip.dur, poseF: -Infinity };
+    const pose = near || (frameNo + st.i) % 2 === 0 || st.poseF < frameNo - 1;
+    if (pose) {
+      clipSample(clip, G.t + st.ph, true, rot, hip);
+      const sh = cs[ASSETS.HIP],
+        k = sh > 0 ? body.hip / sh : 1;
+      hip[0] *= k;
+      hip[1] *= k;
+      hip[2] *= k;
+      poseMats(body, rot, hip, ID, world, st.loc);
+      st.poseF = frameNo;
+    }
+    // root x loc, joint by joint
+    const m = f.root.m,
+      L = st.loc;
+    for (let j = 0; j < nJ; j++) {
+      const o = j * 16;
+      for (let c = 0; c < 4; c++) {
+        const b0 = L[o + c * 4],
+          b1 = L[o + c * 4 + 1],
+          b2 = L[o + c * 4 + 2],
+          b3 = L[o + c * 4 + 3];
+        out[o + c * 4] = m[0] * b0 + m[4] * b1 + m[8] * b2 + m[12] * b3;
+        out[o + c * 4 + 1] = m[1] * b0 + m[5] * b1 + m[9] * b2 + m[13] * b3;
+        out[o + c * 4 + 2] = m[2] * b0 + m[6] * b1 + m[10] * b2 + m[14] * b3;
+        out[o + c * 4 + 3] = m[3] * b0 + m[7] * b1 + m[11] * b2 + m[15] * b3;
+      }
+    }
+    if (!SKIN.queue(meshes, out, nJ, f.rim, f.torso ? f.torso.em : null)) return false;
+    if (near) RIG_STAT.near++;
+    else RIG_STAT.far++;
+    if (pose) RIG_STAT.posed++;
+    return true;
+  };
+})();

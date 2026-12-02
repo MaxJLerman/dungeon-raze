@@ -102,7 +102,9 @@ let frameBusy = false;
 // timer ends the run once nothing has come for a second and the tab is hidden.
 function devFrameRun(secs) {
   return new Promise((done) => {
-    const gaps = [];
+    // the gaps, and R.stats.js (the last whole frame() call's time) at each
+    const gaps = [],
+      js = [];
     let t0 = null,
       prev = null,
       hid = document.hidden,
@@ -117,7 +119,8 @@ function devFrameRun(secs) {
       over = true;
       document.removeEventListener("visibilitychange", onVis);
       clearInterval(timer);
-      done({ gaps, hidden: hid, paused, tris: R.stats.tris, draws: R.stats.draws });
+      const S = R.stats;
+      done({ gaps, js, hidden: hid, paused, tris: S.tris, draws: S.draws, figTris: S.figTris, skinDraws: S.skinDraws });
     };
     document.addEventListener("visibilitychange", onVis);
     const timer = setInterval(() => {
@@ -131,6 +134,7 @@ function devFrameRun(secs) {
       if (t0 === null) t0 = t;
       else {
         gaps.push(t - prev);
+        js.push(R.stats.js);
         if (G.state !== "play") paused = true;
         if (t - t0 >= secs * 1000) return end();
       }
@@ -140,20 +144,47 @@ function devFrameRun(secs) {
     requestAnimationFrame(tick);
   });
 }
-// Each scene in turn: enter, settle seconds, then secs of timed frames. Ends in
-// the hall with god mode as it was found and shows the table on the dev screen.
+// Waits while the files a scene of rigged figures asks for come: the core loop
+// draws on, and drawing asks for them, until ASSETS.pending() is 0, for at
+// most secs. True when nothing is still coming.
+async function devFrameFiles(secs) {
+  const t0 = performance.now(),
+    nap = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  // a few frames first, so the scene's figures have asked
+  await nap(100);
+  while (ASSETS.pending() > 0) {
+    if (performance.now() - t0 >= secs * 1000) return false;
+    await nap(50);
+  }
+  return true;
+}
+// Each scene in turn: enter, wait for its files when figures are rigged (at
+// most 10 s; a scene whose files did not come is not timed, its row says so),
+// settle seconds, then secs of timed frames. Ends in the hall with god mode as
+// it was found and shows the table on the dev screen.
 async function devFrameTest({ secs = 30, settle = 3, scenes = DEV_FRAME_SCENES } = {}) {
   if (frameBusy) return null;
   frameBusy = true;
+  // the figures setting and the crowd the rows are timed under
   const rows = [],
-    god = DEV.god;
+    god = DEV.god,
+    figs = figsOn() ? "rigged" : "blocks",
+    crowd = !!DEV.crowd;
   try {
     for (const name of scenes) {
       devFrameSay("Running " + name + " ...");
       const sc = devFrameScene(name);
+      if (figs === "rigged" && !(await devFrameFiles(10))) {
+        const none = frameStats([]);
+        rows.push({ ...sc, tris: null, draws: null, figTris: null, skinDraws: null, hidden: false, paused: false, late: true,
+          ...none, jsMed: null, jsP95: null });
+        continue;
+      }
       if (settle > 0) await devFrameRun(settle);
-      const r = await devFrameRun(secs);
-      rows.push({ ...sc, tris: r.tris, draws: r.draws, hidden: r.hidden, paused: r.paused, ...frameStats(r.gaps) });
+      const r = await devFrameRun(secs),
+        js = frameStats(r.js);
+      rows.push({ ...sc, tris: r.tris, draws: r.draws, figTris: r.figTris, skinDraws: r.skinDraws, hidden: r.hidden,
+        paused: r.paused, ...frameStats(r.gaps), jsMed: js.med, jsP95: js.p95 });
     }
   } finally {
     frameBusy = false;
@@ -168,6 +199,8 @@ async function devFrameTest({ secs = 30, settle = 3, scenes = DEV_FRAME_SCENES }
     h: canvas.height,
     ua: navigator.userAgent,
     build: COOP_BUILD,
+    figs,
+    crowd,
   };
   devFrameShow();
   show("pause");
@@ -183,23 +216,32 @@ function devFrameSay(text) {
   const b = $("devFrame");
   if (b) b.disabled = frameBusy;
 }
-// Fills #devFrames from DEV.frames; a null reads as a dash.
+// Fills #devFrames from DEV.frames; a null reads as a dash, and so do the
+// last frame's counts (triangles, figure triangles, draws) of a row that saw
+// no frames. Script ms is the median and 95th percentile of R.stats.js.
 function devFrameShow() {
   const t = $("devFrames"),
     f = DEV.frames;
   if (!t || !f) return;
   const c = (v) => (v === null || v === undefined ? "\u2013" : v);
   t.innerHTML =
-    "<tr><th>Scene</th><th>Median ms</th><th>95th ms</th><th>Shortest ms</th><th>Frames</th><th>Triangles</th><th>Draws</th><th>Enemies</th><th>Near</th></tr>" +
+    "<tr><th>Scene</th><th>Median ms</th><th>95th ms</th><th>Shortest ms</th><th>Frames</th><th>Script ms</th><th>Triangles</th>" +
+    "<th>Figure tris</th><th>Draws</th><th>Enemies</th><th>Near</th></tr>" +
     f.rows
-      .map(
-        (r) =>
-          "<tr><td>" + r.scene + (r.hidden ? " (tab hidden)" : "") + (r.paused ? " (paused)" : "") + "</td><td>" + c(r.med) + "</td><td>" + c(r.p95) +
-          "</td><td>" + c(r.min) + "</td><td>" + c(r.n) + "</td><td>" + c(r.tris) + "</td><td>" + c(r.draws) + "</td><td>" + c(r.enemies) +
-          "</td><td>" + c(r.near) + "</td></tr>",
-      )
+      .map((r) => {
+        const seen = r.n > 0,
+          d = (v) => (seen ? c(v) : "\u2013"),
+          js = seen && r.jsMed !== null && r.jsMed !== undefined ? r.jsMed + " / " + c(r.jsP95) : "\u2013";
+        return (
+          "<tr><td>" + r.scene + (r.hidden ? " (tab hidden)" : "") + (r.paused ? " (paused)" : "") + (r.late ? " (files not ready)" : "") +
+          "</td><td>" + c(r.med) + "</td><td>" + c(r.p95) + "</td><td>" + c(r.min) + "</td><td>" + c(r.n) + "</td><td>" + js +
+          "</td><td>" + d(r.tris) + "</td><td>" + d(r.figTris) + "</td><td>" + d(r.draws) + "</td><td>" + c(r.enemies) +
+          "</td><td>" + c(r.near) + "</td></tr>"
+        );
+      })
       .join("") +
-    '<tr><td colspan="9">pixel ratio ' + f.dpr + ", canvas " + f.w + "x" + f.h + ", build " + f.build + "</td></tr>";
+    '<tr><td colspan="11">pixel ratio ' + f.dpr + ", canvas " + f.w + "x" + f.h + ", build " + f.build +
+    ", figures " + c(f.figs) + ", crowd " + (typeof f.crowd === "boolean" ? (f.crowd ? "on" : "off") : "\u2013") + "</td></tr>";
   t.hidden = false;
 }
 // The bosses there are to jump to, by gate.
@@ -321,6 +363,14 @@ function devGod(on = !DEV.god) {
   devRender();
   return DEV.god;
 }
+// The stand-in crowd (characters.md): every upright enemy drawn as the
+// stand-in body, for the frame test to measure. render reads DEV.crowd, and
+// only while figures are rigged. Off on each load. Returns the new setting.
+function devCrowd(on = !DEV.crowd) {
+  DEV.crowd = !!on;
+  devRender();
+  return DEV.crowd;
+}
 function devTick() {
   const p = G.player;
   if (DEV.god) DEV.runR = G.run;
@@ -341,6 +391,8 @@ function devRender() {
   }
   const g = $("devGod");
   if (g) g.textContent = "God mode: " + (DEV.god ? "on" : "off");
+  const cr = $("devCrowd");
+  if (cr) cr.textContent = "Stand-in crowd: " + (DEV.crowd ? "on" : "off");
   const b = $("devBadge");
   if (b) b.hidden = !DEV.god;
 }
@@ -364,7 +416,8 @@ function devBuild() {
     '<div class="row"><button type="button" id="devUnlock"></button>' +
     '<button type="button" id="devGod"></button></div>' +
     '<div class="row">' +
-    '<button type="button" id="devFrame">Frame test (about 100 s)</button></div>' +
+    '<button type="button" id="devFrame">Frame test (about 100 s)</button>' +
+    '<button type="button" id="devCrowd"></button></div>' +
     '<p class="sub" id="devFrameMsg" hidden></p>' +
     '<table id="devFrames" hidden style="border-collapse:collapse;font:16px/1.5 monospace;color:var(--bone)"></table>' +
     // every gate, a row to a rank, with the big cave last in E's
@@ -435,6 +488,7 @@ function devBuild() {
       if (devWardenPhase(+b.dataset.devW2p)) play();
     });
   $("devFrame").addEventListener("click", () => devFrameTest());
+  $("devCrowd").addEventListener("click", () => devCrowd());
   const st = document.createElement("style");
   st.textContent = "#devFrames td,#devFrames th{padding:2px 10px 2px 0;text-align:left}";
   document.head.append(st);
@@ -454,6 +508,8 @@ if (devHost(location)) {
   // that run then.
   DEV = {
     god: false,
+    // the stand-in crowd, read by render (devCrowd)
+    crowd: false,
     unlocked: new Set(),
     runW: null,
     runR: null,
@@ -469,7 +525,7 @@ if (devHost(location)) {
     // is not recorded
     noSave: () => DEV.god || (!!G.world && DEV.run === G.world) || (!!DEV.runR && DEV.runR === G.run),
   };
-  Object.assign(DF, { DEV, devUnlockAll, devGate, devBigCave, devBoss, DEV_BOSSES, devMotherStage, devGod, devFrameScene, devFrameTest, devFrameShow, frameStats, DEV_FRAME_SCENES, devWardenTwo, devWardenPhase, devWardenRun: devWardenLive });
+  Object.assign(DF, { DEV, devUnlockAll, devGate, devBigCave, devBoss, DEV_BOSSES, devMotherStage, devGod, devFrameScene, devFrameTest, devFrameShow, frameStats, devCrowd, DEV_FRAME_SCENES, devWardenTwo, devWardenPhase, devWardenRun: devWardenLive });
   devBuild();
 }
 DF.devHost = devHost;

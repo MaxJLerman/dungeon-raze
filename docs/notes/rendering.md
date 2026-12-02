@@ -326,8 +326,9 @@
   stays what `genHub` returned. Code that needs the drawn mesh reads the
   books from `hubBooks` again; nothing does today. `R.drawWorld(ids)` draws the whole world when `ids` is `null` or
   the world has no pieces, otherwise only those pieces (ranges of the
-  vertices). `R.stats` is `{ draws, tris, figTris, skinDraws }`, reset in `begin` each
-  frame, so `R.stats.tris` after a frame is the world triangles that frame drew
+  vertices). `R.stats` is `{ draws, tris, figTris, skinDraws, js }`, the first four reset in `begin` each
+  frame (`js` is the milliseconds the last whole `frame()` call took, set at its end in
+  `09_main.js` and never reset, for the frame test, `dev-menu.md`), so `R.stats.tris` after a frame is the world triangles that frame drew
   and the skinned figures' (block figures count toward `draws` only, effects
   toward neither). `figTris` and `skinDraws` are the skinned share of `tris`
   and `draws`, so the frame test's Triangles and Draws stay whole-frame counts. `R.boxVisible(box)`

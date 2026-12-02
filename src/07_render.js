@@ -1253,10 +1253,31 @@ function render() {
   // One so hidden is drawn as the world's caps are under the trip: its hue
   // turned, never darker or larger, so the trip does not give it away.
   R.trip(tk, th, 0.45 * tk);
-  for (const e of G.enemies) {
-    e.vis = (!e.hidden || !!e.def.disguise) && Math.hypot(e.x - cx, e.z - cz) < 66;
+  // the stand-in crowd, a dev measuring switch (07k_rig.js): an upright
+  // enemy, posed as ever, drawn as the stand-in body on its placed block root
+  // (under the trip at the trip's scale, as tripDraw draws it), else as its
+  // block figure. rigCrowdPick zeroes RIG_STAT every frame, the crowd on or off.
+  const crowd = !!(DEV && DEV.crowd) && figsOn(),
+    ens = G.enemies;
+  for (const e of ens) e.vis = (!e.hidden || !!e.def.disguise) && Math.hypot(e.x - cx, e.z - cz) < 66;
+  const cf = rigCrowdPick(crowd ? ens : null, R.cam);
+  for (let i = 0; i < ens.length; i++) {
+    const e = ens[i];
     if (!e.vis) continue;
     poseEnemy(e);
+    if (crowd && !e.hidden && !e.def.dummy && RIG_UPRIGHT.has(e.type)) {
+      const s = e.fig.root.s,
+        s0 = s[0],
+        s1 = s[1],
+        s2 = s[2];
+      if (tk > 0) s[0] = s[1] = s[2] = tripScale(e, tk) * e.fig.o.sc;
+      R.placeNode(e.fig.root);
+      const drawn = rigCrowd(e, e.fig.crowdN === cf, cf, i);
+      s[0] = s0;
+      s[1] = s1;
+      s[2] = s2;
+      if (drawn) continue;
+    }
     if (e.hidden && tk > 0) {
       R.trip(tk, th, 0);
       tripDraw(e, 0);

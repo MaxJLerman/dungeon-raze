@@ -1,0 +1,126 @@
+// The stand-in crowd (docs/notes/characters.md, "The stand-in crowd"): behind the dev switch
+// (devCrowd), every upright enemy drawn as the stand-in body walking z_walk, the RIG_NEAR nearest the
+// camera at the near level and the rest at the far one, a far figure posed every other frame and
+// following its enemy between. RIG_STAT counts what was drawn; the extra figures past the joint
+// texture's rows are drawn as block figures (Review Focus 3); with the switch off only the player is
+// skinned. Takes shots/crowd-cave.png and shots/crowd-big.png.
+// Run with: node build.mjs && FIGS=rigged SCRIPT=$PWD/tests/t52.mjs node test.mjs smoke
+// Every step returns an object with a boolean `pass`.
+const step = (name, body, extra = {}) => ({
+  name,
+  eval: `(async () => { const { G, R, ASSETS, SKIN, SKIN_MAX, RIG_STAT, RIG_UPRIGHT, RIG_NEAR } = DF; G.manual = true;
+    const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
+    // the upright enemies drawn this frame, as render decides it
+    const upright = () => G.enemies.filter((e) => e.vis && RIG_UPRIGHT.has(e.type) && !e.def.dummy);
+    // one render, with what it drew: RIG_STAT, R.stats, the upright enemies drawn as block figures,
+    // and the times SKIN.queue said no
+    const frame = () => {
+      const d0 = R.drawNode, q0 = SKIN.queue, roots = new Set();
+      let refused = 0;
+      R.drawNode = (n, ...a) => (roots.add(n), d0(n, ...a));
+      SKIN.queue = (...a) => { const ok = q0(...a); if (!ok) refused++; return ok; };
+      try { DF.render(); } finally { R.drawNode = d0; SKIN.queue = q0; }
+      const up = upright();
+      return { ...RIG_STAT, figTris: R.stats.figTris, draws: R.stats.draws, skinDraws: R.stats.skinDraws, up: up.length,
+        blocks: up.filter((e) => roots.has(e.fig.root)).length, refused };
+    };
+    // the files the scene needs, for at most 15 s
+    const files = async () => {
+      const ready = () => ASSETS.want("body", "tanker") === "ready" && ASSETS.want("body", "standin") === "ready" &&
+        ["core", "tankerclips", "zombie"].every((s) => ASSETS.want("clips", s) === "ready");
+      for (let i = 0; i < 300 && !(ready() && ASSETS.pending() === 0); i++) { DF.render(); await sleep(50); }
+      return ready() && ASSETS.pending() === 0;
+    };
+    // a scene's checks: near at most RIG_NEAR, near and far the upright enemies drawn, two frames
+    // posing every near figure twice and every far one once, the figure triangles in budget, fewer
+    // draws than the block figures', and with the switch off only the player skinned
+    const scene = () => {
+      DF.render();
+      const a = frame(), b = frame();
+      DF.devCrowd(false);
+      const off = frame();
+      DF.devCrowd(true);
+      const on = frame(), tanker = ASSETS.body("tanker").lods.main.length;
+      const posed = a.posed + b.posed, want = 2 * b.near + b.far;
+      const ok = b.near <= RIG_NEAR && b.near > 0 && b.near + b.far === b.up &&
+        Math.abs(posed - want) <= 1 && b.figTris <= 16000 + RIG_NEAR * 3000 + b.far * 800 &&
+        on.draws < off.draws && b.blocks === 0 && b.refused === 0 && a.refused === 0 &&
+        off.skinDraws === tanker && off.near + off.far + off.posed === 0 && off.blocks === off.up;
+      return { ok, near: b.near, far: b.far, up: b.up, posed: [a.posed, b.posed], want, figTris: b.figTris,
+        draws: { on: on.draws, off: off.draws }, skinDraws: { on: on.skinDraws, off: off.skinDraws }, blocks: b.blocks,
+        refused: a.refused + b.refused };
+    };
+    ${body} })()`,
+  ...extra,
+});
+
+export default [
+  step("cave 99 as the Tanker, the crowd on, its files in", `
+    DF.setClass("tanker");
+    DF.devCrowd(true);
+    const sc = DF.devFrameScene("cave");
+    G.manual = true;
+    const ready = await files(), label = document.querySelector("#devCrowd").textContent;
+    return { pass: ready && DF.DEV.crowd === true && label === "Stand-in crowd: on", ready, label, scene: sc };`),
+  step("the cave's crowd: near, far, posed, triangles and draws", `
+    const r = scene();
+    return { pass: r.ok, ...r };`),
+  step("a far figure follows its enemy on a frame it is not posed", `
+    DF.render();
+    const e = upright().find((o) => o.fig.crowd && !o.dead), st = e.fig.crowd, nJ = st.body.nJ;
+    const q0 = SKIN.queue, got = [];
+    SKIN.queue = (m, mats, ...a) => (got.push(Float32Array.from(mats.subarray(0, nJ * 16))), q0(m, mats, ...a));
+    // a frame number on which this figure is posed, (F + i) % 2 === 0, and the next, on which it is not
+    const F = 1e6 + (st.i % 2);
+    try {
+      DF.poseEnemy(e);
+      R.placeNode(e.fig.root);
+      const r0 = Float32Array.from(e.fig.root.m), a = DF.rigCrowd(e, false, F, st.i), pa = st.poseF;
+      e.x += 1;
+      DF.poseEnemy(e);
+      R.placeNode(e.fig.root);
+      const r1 = Float32Array.from(e.fig.root.m), b = DF.rigCrowd(e, false, F + 1, st.i), pb = st.poseF;
+      e.x -= 1;
+      // every joint moved exactly as the root did, its turn unchanged
+      let worst = 0;
+      for (let j = 0; j < nJ; j++)
+        for (let c = 0; c < 16; c++) {
+          const d = got[1][j * 16 + c] - got[0][j * 16 + c], want = c >= 12 && c < 15 ? r1[c] - r0[c] : 0;
+          worst = Math.max(worst, Math.abs(d - want));
+        }
+      return { pass: a === true && b === true && pa === F && pb === F && got.length === 2 && worst < 1e-4 &&
+          got[1].every(Number.isFinite) && Math.abs(r1[12] - r0[12] - 1) < 1e-6,
+        a, b, posedAt: pa, after: pb, worst, type: e.type };
+    } finally { SKIN.queue = q0; st.poseF = -Infinity; DF.render(); }`),
+  step("a full joint texture: the figures past it drawn as block figures (Review Focus 3)", `
+    const far = ASSETS.body("standin").lods.far, zero = new Float32Array(23 * 16);
+    // every row but the player's and five taken before the frame: zero matrices draw nothing
+    for (let i = 0; i < SKIN_MAX - 1 - 5; i++) SKIN.queue(far, zero, 23, null, null);
+    const r = frame();
+    return { pass: r.near + r.far === 5 && r.blocks === r.up - 5 && r.up > 5 && r.refused === r.up - 5, ...r };`),
+  step("the cave's crowd, for the screenshot", `
+    DF.render();
+    return { pass: true };`, { wait: 1500, shot: "crowd-cave" }),
+  step("the big cave's crowd: the same, and the queue never full", `
+    DF.devFrameScene("big");
+    G.manual = true;
+    const ready = await files(), r = scene();
+    return { pass: ready && r.ok && r.far > 0 && r.refused === 0 && r.blocks === 0, ready, ...r };`, { wait: 1500, shot: "crowd-big" }),
+  step("the frame test times a rigged scene with the crowd, after its files", `
+    const r = await DF.devFrameTest({ secs: 0.3, settle: 0, scenes: ["cave"] }), row = r.rows[0];
+    const rows = document.querySelectorAll("#devFrames tr"), last = rows[rows.length - 1].textContent;
+    return { pass: row.n >= 1 && !row.late && row.figTris > 15999 && row.skinDraws > 5 && Number.isFinite(row.jsMed) &&
+        Number.isFinite(row.jsP95) && r.figs === "rigged" && r.crowd === true && last.includes("figures rigged, crowd on"),
+      n: row.n, figTris: row.figTris, skinDraws: row.skinDraws, jsMed: row.jsMed, jsP95: row.jsP95, last };`),
+  step("a scene whose files are still coming after 10 s is not timed, and its row says so", `
+    const p0 = ASSETS.pending;
+    ASSETS.pending = () => 1;
+    let r;
+    try { r = await DF.devFrameTest({ secs: 0.3, settle: 0, scenes: ["cave"] }); } finally { ASSETS.pending = p0; }
+    const row = r.rows[0], cells = document.querySelector("#devFrames").textContent;
+    return { pass: row.late === true && row.n === 0 && row.med === null && row.jsMed === null && /cave \\(files not ready\\)/.test(cells) &&
+        !/null|NaN|undefined/.test(cells), late: row.late, n: row.n };`),
+  step("put back", `
+    DF.devCrowd(false); DF.devGod(false); DF.enterHub(); DF.render();
+    return { pass: DF.DEV.crowd === false && RIG_STAT.near + RIG_STAT.far + RIG_STAT.posed === 0 };`),
+];

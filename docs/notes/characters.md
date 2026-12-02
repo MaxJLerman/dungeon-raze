@@ -79,7 +79,7 @@ figure is drawn as. Its three values are `null` (not chosen), `"rigged"` and
 - `figsOn()` is `(OPT.figs || figsDefault(DEV)) === "rigged"`. So a choice wins,
   and with none a dev build (`DEV` set, `dev-menu.md`) draws rigged figures and a
   release build blocks. **`figsOn` is the one place core reads `DEV` for this**
-  and the later crowd branch of `render` is the other; nothing else asks.
+  and the crowd branch of `render` ("The stand-in crowd") is the other; nothing else asks.
 - `figsFromUrl(search)` sets `OPT.figs` and saves when `search` holds `figs=rigged`
   or `figs=blocks`, and ignores any other value, an empty one included. `boot`
   calls it with `location.search` right after `loadOpt()`, so an address beats a
@@ -183,7 +183,7 @@ How to read it:
 - To learn the spare capacity, Stage 1's frame test should also report the
   time spent inside each frame's own work (script time), which is not capped
   by the refresh. Time on the graphics chip cannot be read from a page on
-  most phones.
+  most phones. It now does: the Script ms column ("The stand-in crowd").
 
 A second run the same day. The owner paused once in the hall on purpose, the
 row was marked "(paused)" as it should be, and it is left out:
@@ -893,7 +893,7 @@ the move, the wind-up's (`hit - start` over `wind`) and then the act's and recov
 | State | Clip | Layer | Length it is stretched onto |
 | --- | --- | --- | --- |
 | `free` | locomotion: `idle`, `walk`, `jog`, `sprint`, `strafe_l`, `strafe_r`, `back` | whole body | the walk phase (below) |
-| `dodge` | `roll` | whole body | `cls.dodge.dur` (0.44 s: 3.33 times the clip's speed) |
+| `dodge` | `roll` | whole body | the dodge's own `ddur`, else `cls.dodge.dur` (0.44 s: 3.33 times the clip's speed) |
 | `guard` | `shield_idle` (a loop) | upper, over locomotion | none: the guard's time, `guardT` |
 | `parry` | `shield_idle` | upper | none |
 | `hit` | `hit` | upper | 0.34 s |
@@ -902,8 +902,10 @@ the move, the wind-up's (`hit - start` over `wind`) and then the act's and recov
 | `dead` | `death` | whole body | none: its own 2.4 s, then its last frame |
 
 The lengths of `hit`, `gbreak` and `heal` are literals in `playerUpdate`, so the table
-copies them with a comment; the dodge's is read from the class. A `len` is a number or
-a function of the class.
+copies them with a comment. The dodge's is the entity's own `ddur` when it is a
+positive number (the simulation and `posePlayer` time the dodge by it; a mate carries
+its class's), else the class's `dodge.dur`. A `len` is a number or a function of the
+class and the entity.
 
 **The fallback list** (`RIG_FALLBACK.tanker`): `held` (no free clip: being seized, the
 arms thrown up against the grip, and the Warden's seize lifts the block root to its
@@ -971,11 +973,16 @@ move of a class that is in neither table (a plaque's `inspect`, another class's
 - **The blend at a change.** The pose last drawn (`rig.rot` and `rig.hip`) is copied
   and the new pose is blended from it over `RIG_FADE` (0.08 s, a guess) of `G.t`,
   counted from that last draw, so the first frame after a change is already a fifth of
-  the way. **The rule for a stale pose:** a change blends only when the last draw was
-  on an earlier clock and no more than `RIG_STALE` (0.05 s, three steps at 60) before.
-  A figure that was hidden, off screen or just made, a pause, or a change with the
-  clock standing still (a test that sets a state and draws) takes its new pose at once.
-  The blend is on `G.t` only, never wall time. The root is not blended.
+  the way. The blend's factor is held in `[0, 1]`, so a clock that went back never
+  carries the pose past the old one. **The rule for a stale pose:** a change blends only
+  when the last draw was on an earlier clock and no more than `RIG_STALE` (0.25 s)
+  before. It was 0.05 s, and that turned blends off on a slow phone: `frame()` caps a
+  frame at 0.05 s of clock, run as two steps, so below about 20 fps the last draw was
+  exactly 0.05 s back, and the two steps' sum rounds past 0.05 on about two frames in
+  five. A figure that was hidden, off screen or just made for longer, a pause, or a
+  change with the clock standing still (a test that sets a state and draws) takes its
+  new pose at once. The blend is on `G.t` only, never wall time. The root is not
+  blended.
 - Nothing is allocated per frame: the scratch poses (`pA`, `pB`, `from`) and the key
   are the rig's, the clips are found by name once in `rigMake` (`rig.cl`, each with its
   set's pelvis-travel scale, `body.hip / set hip`).
@@ -1066,3 +1073,102 @@ sunk nor floating. Nothing clips through the shield arm.
 6. A state is the same with `states[<state>] = { clip, upper, len }`: `upper` for a
    state the legs keep walking through, `len` when the state has a fixed length in
    the simulation (read it from the class where the code keeps it there).
+
+## The stand-in crowd
+
+Stage 1 ends with a measurement on the owner's phone (design, sections 7 and 9): can
+it hold its frame time with the rigged Tanker and a crowd of rigged enemies on
+screen? Real rigged enemies are Stage 3's, so a dev switch draws a stand-in crowd:
+the dev menu's Stand-in crowd (`devCrowd`, `DEV.crowd`, `dev-menu.md`). It is a
+measuring instrument, so what it counts is what was drawn. The code is the end of
+`src/07k_rig.js`; the switch and its button are dev.
+
+- **Which enemies.** `RIG_UPRIGHT` (on `DF`): `husk`, `brute`, `spit`, `drowned`,
+  `ohusk`, `obrute`, `ospit` and `warden`, the types that stand on two legs. In
+  `render`'s enemy loop, with `DEV && DEV.crowd` and `figsOn()`, an enemy that is
+  drawn (`e.vis`), not hidden, not the dummy and of one of those types is drawn as
+  the stand-in; everything else in the loop is as it was. `e.vis` is worked out for
+  every enemy first, by the same rule, so the nearest can be picked before drawing.
+- **What is drawn.** The body `standin` (23 joints, one material, one image), level
+  `near` (2,776 triangles) or `far` (800), playing `z_walk` of the set `zombie`, a
+  loop, at `G.t` plus a phase from the enemy's index (`i x 0.618` of a cycle), its
+  pelvis travel scaled by `body.hip / set hip`. Its root is the block root's placed
+  matrix, `e.fig.root.m`: `poseEnemy` still poses the block figure, then
+  `R.placeNode(e.fig.root)` places it (under the bad trip with the trip's scale, as
+  `tripDraw` would), and the stand-in is drawn on that root. So the enemy's place,
+  yaw, scale (a brute bigger than a husk, the Warden bigger still), water sink, fall
+  through a hole, height aloft and death tilt all carry over, and every node the eyes,
+  tags, glows and effects read back is placed as the block figure's would be. Its rim
+  is `e.fig.rim` and its emissive the block torso's (the hit flash and the wind-up
+  glow). It walks whatever the enemy does: it stands in for a cost, not a look.
+- **Near and far.** `rigCrowdPick(list, cam)` runs once a frame before the loop. It
+  sets `RIG_STAT` to 0 (with the crowd off too, when `render` passes no list) and
+  counts the frame; with a list it marks the `RIG_NEAR` (12) drawn upright enemies
+  nearest the camera (on the ground plane) by writing this frame's number in
+  `e.fig.crowdN`, with no allocation (a fixed insertion list). It returns the frame's
+  number. `rigCrowd(e, near, frameNo, i)` draws one: a near figure is posed every
+  frame; a far one when `(frameNo + i) % 2 === 0`, or when its joints are older than
+  the last frame (just made, or not drawn last frame), and otherwise queues the joints
+  it has.
+- **A far figure follows its enemy.** What a figure keeps is its joints' skin matrices
+  with the root left out (`loc`: `poseMats` run with an identity root), and every
+  frame, posed or not, the queued matrices are the root now times `loc`, joint by
+  joint. So between posings its joints are a frame old but its place, turn and scale
+  are this frame's; the skin matrices with the root in would have left it a step
+  behind. `t52` moves an enemy 1 m between a posed and an unposed frame and every
+  joint moves exactly 1 m.
+- **What a figure owns.** `e.fig.crowd`, made the first time the enemy is drawn as
+  the stand-in: `{ body, loc /* nJ x 16 */, i, ph, poseF }`, 1.5 KB. `i` is the index
+  it was first drawn at, so its phase and parity stay when the list shifts (enemies
+  that are gone are filtered out of `G.enemies`). It lives on the block figure, which
+  lives on the enemy: a dead enemy filtered out, a world swapped by `resetRun` or a
+  new run takes it with them, and nothing has to clear it. The pose, the joint chain
+  and the matrices queued are scratch shared by every figure (`SKIN.queue` copies
+  them at once). Nothing is allocated per frame.
+- **`RIG_STAT`** `{ near, far, posed }` (on `DF`): the figures queued at each level
+  this frame, and those whose joints were worked out this frame. A figure counts only
+  when `SKIN.queue` took it.
+- **The fallback.** `rigCrowd` returns `false`, drawing and counting nothing, until
+  the body and the set are `"ready"` (it calls `ASSETS.want` for both, so the first
+  frame with the crowd on fetches them), for a figure whose root is hidden, and when
+  `SKIN.queue` is full (`SKIN_MAX`, 256 rows): the loop then draws the block figure
+  as before, so a figure past the last row is never drawn with another's joints
+  (Review Focus 3).
+- **The frame test** (`dev-menu.md`) gains Script ms (`R.stats.js`, the wall time of
+  the whole `frame()` call: the page's own work, which the refresh does not cap) and
+  Figure tris, waits for a rigged scene's files before timing it, and names the
+  figures setting and the crowd on its last line. Run it with the crowd on for Stage
+  1's measurement; the pass mark is in "The phone baseline".
+
+What `t52` printed in headless SwiftShader (the cave at `devFrameScene("cave")`, the
+big cave at `devFrameScene("big")`; one frame each, so the counts move with the fight,
+and the frame times mean nothing there):
+
+| Scene | Near | Far | Posed, two frames | Figure tris | Draws, crowd on / off | Skinned draws, on / off |
+| --- | --- | --- | --- | --- | --- | --- |
+| cave | 11 | 0 | 11 + 11 | 46,535 | 25 / 113 | 16 / 5 |
+| big | 12 | 3 | 14 + 13 | 51,711 | 42 / 159 | 20 / 5 |
+
+**Seen** (`shots/crowd-cave.png`, `shots/crowd-big.png`, and a probe lining a husk, a
+brute, a spitter and the Warden up side by side, and one in the sewer): every upright
+enemy is a stand-in walking hunched with its arms forward, none in its rest pose, at
+its own scale (the brute larger than the husk, the spitter a little smaller, the
+Warden far larger), feet on the floor; the sewer's rats, brood mothers, bloater and
+siren stay block figures and its drowned are stand-ins. **Known problem:** the eyes
+are sprites at the block head (`f.headN`), which stands upright where the zombie walk
+hunches its head forward, so the eyes float a little above and behind the stand-in's
+head. A measuring rig only; Stage 3's enemies bring their own heads.
+
+**Tests.** `tests/t52.mjs` (`FIGS=rigged`, `smoke`): cave 99 as the Tanker with the
+crowd on, standing where `devFrameScene("cave")` stands, once the files are in: near
+at most 12; near and far the upright enemies with `e.vis`; two renders posing
+`2 near + far` within 1; figure triangles within `16000 + 12 x 3000 + far x 800`;
+fewer draws with the crowd on than off; no upright enemy drawn as blocks; with the
+crowd off, only the player's five skinned draws. A far figure moved 1 m between a
+posed and an unposed frame moves every joint 1 m. A joint texture filled to five
+rows from the end draws five stand-ins and the rest as block figures, each refused
+once. The same in the big cave, the queue never refusing. The frame test on a rigged
+cave with the crowd (figure triangles and skinned draws in the row, the last line
+`figures rigged, crowd on`), and a cave whose files are still coming after 10 s
+(`ASSETS.pending` held at 1) not timed and marked "(files not ready)". Shots
+`crowd-cave` and `crowd-big`.
