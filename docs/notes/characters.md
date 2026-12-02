@@ -194,3 +194,45 @@ row was marked "(paused)" as it should be, and it is left out:
 | big   | 16.6      | 16.7               | 16.4        | 1809   | 14809     | 239   | 142     | 7    |
 
 The two runs agree to the frame: there is no spread to speak of at this load.
+
+## The model reader
+
+`gltfParse(buf)` (`src/07i_gltf.js`, page code only, not in the host copy) reads a glTF
+binary (`.glb`) from an `ArrayBuffer`. It uses no DOM and no WebGL, so a Node test evaluates
+it with `src/01_math.js` before it, as `tests/t48-gltf.mjs` does. It returns:
+
+```js
+{ joints: [{ name, parent /* index or -1 */, t, r, s }],   // the skin's joints, in the skin's order
+  ibm: Float32Array /* joints x 16 */ | null,
+  meshes: [{ name, tris, attrs: { POSITION, TEXCOORD_0, JOINTS_0, WEIGHTS_0 }, index, image }],
+  clips: { [name]: { fps, frames, dur, rot, hip } } }
+```
+
+- An attribute is `{ data, size, type, norm }`: a typed array of the accessor's own component
+  type (`type` is the WebGL enum, `5126` for float), never converted. `data` is a view onto the
+  file's buffer where its offset suits the type and a copy where it does not. A buffer view
+  with a `byteStride` throws. `index` is `Uint16Array` or `Uint32Array`. `image` is
+  `{ bytes, mime }` (the bytes a view of the file) or `null` when the material has no
+  base-colour texture. A mesh with several primitives gives one entry for each, with the
+  mesh's name.
+- The subset: one skin (a second throws; with none, every node is a joint, in file order),
+  triangle primitives with those four attributes, one base-colour image in a buffer view per
+  material (`texture.source`, else the `EXT_texture_webp` source), and animations of joint
+  rotations (`FLOAT`, or normalised `SHORT` or `BYTE`) plus a translation on at most one
+  joint, all channels on one shared, evenly spaced input, `LINEAR` or `STEP`. Anything else
+  throws an `Error` that names it, as do a bad magic number, an extension in
+  `extensionsRequired` other than `KHR_mesh_quantization` and `EXT_texture_webp`, and any
+  length that runs past the buffer. Extra attributes are ignored.
+- A clip's `rot` is `Float32Array` of frames, then joints, then x y z w, whatever the output
+  type. A joint the clip does not drive holds its rest rotation (its node's `rotation`) in
+  every frame. Samples are returned as stored, never resampled.
+- **A clip of one frame** has no spacing to read a rate from, so it reads `fps` 30, `frames`
+  1 and `dur` 0. The asset step always writes 30, so this is wrong only if another rate is
+  ever written. Otherwise `fps` is `1 / spacing`, rounded when it is within 0.001 of a whole
+  number, and `dur` is `(frames - 1) / fps`.
+- **`hip` is travel, not position.** A file holds the translation track as glTF does, the
+  joint's absolute local translation. `hip` is `Float32Array` of frames x 3: that track minus
+  the rest translation of the joint it drives (its node's `translation`), so it is how far
+  the joint has moved from rest. The reader takes whichever joint has a translation channel
+  (it is `pelvis` in the real files) and does not look at its name; two joints with one
+  throw. A clip with no translation channel has `hip` null.
