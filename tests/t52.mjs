@@ -149,14 +149,28 @@ export default [
         r.asked.figs === "blocks" && r.asked.crowd === true && last.includes("figures blocks, crowd off (on was asked for") &&
         !/rigged was asked/.test(last),
       last };`),
-  step("a scene whose files are still coming after 10 s is not timed, and its row says so", `
+  step("a Tanker whose files failed: the row is timed and marked, and the line says figures blocks with its note", `
+    const w0 = ASSETS.want;
+    ASSETS.want = (k, n) => (k === "body" && n === "tanker" ? "failed" : w0(k, n));
+    let r;
+    try { r = await DF.devFrameTest({ secs: 0.3, settle: 0, scenes: ["cave"] }); } finally { ASSETS.want = w0; }
+    const row = r.rows[0], rows = document.querySelectorAll("#devFrames tr"), last = rows[rows.length - 1].textContent;
+    const body = [...rows[1].children].map((c) => c.textContent);
+    return { pass: row.n >= 1 && row.failed === true && body[0] === "cave (files failed)" && row.skinned === false &&
+        r.figs === "blocks" && r.asked.figs === "rigged" && last.includes("figures blocks (rigged was asked for: files failed"),
+      scene: body[0], skinned: row.skinned, last };`),
+  step("scenes whose files are still coming after the wait are not timed, their rows and the last line say so", `
     const p0 = ASSETS.pending;
+    // pending held above 0 past a wait of half a second, put back however the test ends
     ASSETS.pending = () => 1;
     let r;
-    try { r = await DF.devFrameTest({ secs: 0.3, settle: 0, scenes: ["cave"] }); } finally { ASSETS.pending = p0; }
-    const row = r.rows[0], cells = document.querySelector("#devFrames").textContent;
-    return { pass: row.late === true && row.n === 0 && row.med === null && row.jsMed === null && /cave \\(files not ready\\)/.test(cells) &&
-        !/null|NaN|undefined/.test(cells), late: row.late, n: row.n };`),
+    try { r = await DF.devFrameTest({ secs: 0.3, settle: 0, scenes: ["cave", "big"], files: 0.5 }); } finally { ASSETS.pending = p0; }
+    const cells = document.querySelector("#devFrames").textContent, rows = document.querySelectorAll("#devFrames tr"),
+      last = rows[rows.length - 1].textContent;
+    return { pass: r.rows.length === 2 && r.rows.every((row) => row.late === true && row.n === 0 && row.med === null && row.jsMed === null) &&
+        /cave \\(files not ready\\)/.test(cells) && /big \\(files not ready\\)/.test(cells) && !/null|NaN|undefined/.test(cells) &&
+        last.includes("files not ready in cave, big") && !/no upright enemy in view/.test(last),
+      late: r.rows.map((row) => row.late), last };`),
   step("put back", `
     DF.devCrowd(false); DF.devGod(false); DF.enterHub(); DF.render();
     return { pass: DF.DEV.crowd === false && RIG_STAT.near + RIG_STAT.far + RIG_STAT.posed === 0 };`),

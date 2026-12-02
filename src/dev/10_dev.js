@@ -177,8 +177,14 @@ function devFrameRun(secs) {
 async function devFrameFiles(secs) {
   const t0 = performance.now(),
     nap = (ms) => new Promise((ok) => setTimeout(ok, ms));
-  // a few frames first, so the scene's figures have asked
-  await nap(100);
+  // the scene drawn at least once first, so its figures have asked for their
+  // files before pending() is read: two animation frames after the scene was
+  // set (the core loop's own frame runs before the second), or the time
+  // limit, since a hidden tab gets no frames
+  await new Promise((ok) => {
+    requestAnimationFrame(() => requestAnimationFrame(ok));
+    setTimeout(ok, secs * 1000);
+  });
   while (ASSETS.pending() > 0) {
     if (performance.now() - t0 >= secs * 1000) return false;
     await nap(50);
@@ -200,26 +206,31 @@ function devFrameFailed(crowd) {
 // of every row that saw frames; the crowd on only if every row with upright
 // enemies in view drew a stand-in in each of those frames. A row with none in
 // view (the hall) says nothing about the crowd. Null when no row can say; a
-// note when the drawing was not what was asked for.
+// note when the drawing was not what was asked for. A row whose files had not
+// come (late, not timed) is named at the end, so a crowd that could not be
+// measured never reads as "no upright enemy in view".
 function devFrameSum(rows, asked) {
   const seen = rows.filter((r) => r.n > 0),
     crowdRows = seen.filter((r) => r.upMax > 0),
+    late = rows.filter((r) => r.late).map((r) => r.scene),
     figs = seen.length ? (seen.every((r) => r.skinned === true) ? "rigged" : "blocks") : null,
     crowd = crowdRows.length ? crowdRows.every((r) => r.bare === 0 && r.standMax > 0) : null;
   let text = "figures " + (figs || "\u2013");
-  if (asked && asked.figs === "rigged" && figs === "blocks") text += " (rigged was asked for: files failed or no look for this class)";
+  if (asked && asked.figs === "rigged" && figs === "blocks")
+    text += " (rigged was asked for: files failed, late, or no look for this class, or the skinned draw failed)";
   text += ", crowd " + (crowd === null ? "\u2013" : crowd ? "on" : "off");
   if (asked && asked.crowd && crowd === false)
-    text += " (on was asked for: no stand-in was drawn: files failed or figures blocks)";
-  else if (asked && asked.crowd && crowd === null) text += " (on was asked for: no upright enemy in view)";
+    text += " (on was asked for: no stand-in was drawn: files failed, late, or figures blocks)";
+  else if (asked && asked.crowd && crowd === null && !late.length) text += " (on was asked for: no upright enemy in view)";
+  if (late.length) text += "; files not ready in " + late.join(", ") + ", not timed";
   return { figs, crowd, text };
 }
 // Each scene in turn: enter, wait for its files when figures are rigged (at
-// most 10 s; a scene whose files did not come is not timed, its row says so;
-// one whose files failed is timed and marked), settle seconds, then secs of
-// timed frames. Ends in the hall with god mode as it was found and shows the
-// table on the dev screen.
-async function devFrameTest({ secs = 30, settle = 3, scenes = DEV_FRAME_SCENES } = {}) {
+// most `files` seconds, 10; a scene whose files did not come is not timed, its
+// row and the last line say so; one whose files failed is timed and marked),
+// settle seconds, then secs of timed frames. Ends in the hall with god mode as
+// it was found and shows the table on the dev screen.
+async function devFrameTest({ secs = 30, settle = 3, scenes = DEV_FRAME_SCENES, files = 10 } = {}) {
   if (frameBusy) return null;
   frameBusy = true;
   // the figures setting and the crowd asked for; the last line says what was drawn
@@ -230,7 +241,7 @@ async function devFrameTest({ secs = 30, settle = 3, scenes = DEV_FRAME_SCENES }
     for (const name of scenes) {
       devFrameSay("Running " + name + " ...");
       const sc = devFrameScene(name);
-      if (asked.figs === "rigged" && !(await devFrameFiles(10))) {
+      if (asked.figs === "rigged" && !(await devFrameFiles(files))) {
         const none = frameStats([]);
         rows.push({ ...sc, tris: null, draws: null, figTris: null, skinDraws: null, hidden: false, paused: false, late: true,
           failed: false, ...none, jsMed: null, jsP95: null, standMin: null, standMax: null, sNear: null, sFar: null,

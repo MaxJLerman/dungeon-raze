@@ -71,7 +71,7 @@
   `devFrameScene` sets `DEV.run`, turns god mode on and stands the player on the
   node of `world.path` with the most living enemies (neither `dead` nor `gone`)
   within 25 m, facing their mean position. `devFrameTest({ secs = 30, settle = 3,
-  scenes })` plays each scene, waits `settle` seconds, then collects the gaps
+  scenes, files = 10 })` plays each scene, waits `settle` seconds, then collects the gaps
   between the timestamps of its own `requestAnimationFrame` chain for `secs`
   seconds (it does not hook the core frame loop, and `G.manual` does not stop
   it). A row is `{ scene, enemies, near, tris, draws, figTris, skinDraws, hidden,
@@ -97,9 +97,11 @@
   **Stand-ins** column is `near+far` (`12+3`) when every timed frame drew as many,
   `min-max` when they varied, a dash when none. **With rigged figures**
   (`figsOn()`) a scene is timed only once its files are in: after entering it the
-  test waits while `ASSETS.pending()` is above 0, at most 10 s; a scene whose
-  files are still coming then is not timed, its row has `late: true`, no frames,
-  and "(files not ready)". A row a file of which failed (`ASSETS.want` reads
+  test waits for the scene to be drawn once (two animation frames, so its figures
+  have asked for their files, or the time limit if the tab gets no frames), then
+  while `ASSETS.pending()` is above 0, at most `files` seconds (10; tests shorten
+  it); a scene whose files are still coming then is not timed, its row has
+  `late: true`, no frames, and "(files not ready)". A row a file of which failed (`ASSETS.want` reads
   `"failed"` for the look's body or clips, or for the stand-in's where an upright
   enemy was in view: `devFrameFailed`) is timed, since its block numbers are true
   numbers, and marked `failed: true`, "(files failed)". **The last line is derived
@@ -109,9 +111,12 @@
   in view drew a stand-in in each such frame (`bare` 0), else `crowd off`; a dash
   when no row can say (the hall has no upright enemy and says nothing of the
   crowd). When the drawing was not what was asked for it says so: `figures blocks
-  (rigged was asked for: files failed or no look for this class)`, `crowd off (on
-  was asked for: no stand-in was drawn: files failed or figures blocks)`, or `crowd
-  – (on was asked for: no upright enemy in view)`. `DEV.frames` keeps the
+  (rigged was asked for: files failed, late, or no look for this class, or the
+  skinned draw failed)`, `crowd off (on was asked for: no stand-in was drawn: files
+  failed, late, or figures blocks)`, or `crowd – (on was asked for: no upright enemy
+  in view)`. **A late row is named at the end** (`; files not ready in cave, big,
+  not timed`), and then the crowd's dash never says "no upright enemy in view":
+  a crowd that could not be measured is not a crowd that was absent. `DEV.frames` keeps the
   settings asked for in `asked` (`{ figs, crowd }`) and the derived ones in `figs`
   (`"rigged"`, `"blocks"` or `null`) and `crowd` (`true`, `false` or `null`). A hidden tab gets no frames, so a timer ends the run after a second
   of silence while the tab is hidden, and the row says `hidden: true` and

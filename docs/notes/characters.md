@@ -1271,12 +1271,16 @@ measuring instrument, so what it counts is what was drawn. The code is the end o
 - **The frame test** (`dev-menu.md`) gains Script ms (`R.stats.js`, the wall time of
   the whole `frame()` call: the page's own work, which the refresh does not cap),
   Figure tris and Stand-ins (the stand-ins its timed frames drew, `12+3`), waits for a
-  rigged scene's files before timing it, marks a row whose files failed "(files
-  failed)", and says on its last line what the rows drew, not what was asked: `figures
-  rigged` only if the player was skinned in every timed frame, `crowd on` only if
-  every row with upright enemies in view drew stand-ins, with a note when the drawing
-  differs from the settings. So a failed stand-in file can never be read as a crowd. Run it with the crowd on for Stage
-  1's measurement; the pass mark is in "The phone baseline".
+  rigged scene's files before timing it (after the scene has been drawn once, so its
+  figures have asked), marks a row whose files failed "(files failed)" and one whose
+  files did not come "(files not ready)", and says on its last line what the rows
+  drew, not what was asked: `figures rigged` only if the player was skinned in every
+  timed frame, `crowd on` only if every row with upright enemies in view drew
+  stand-ins, with a note when the drawing differs from the settings, and the scenes
+  whose files were not ready named at the end. So a failed stand-in file can never
+  be read as a crowd, nor a late one as a scene with no upright enemy. Run it with
+  the crowd on for Stage 1's measurement; the pass mark is in "The phone
+  measurement".
 
 What `t52` printed in headless SwiftShader (the cave at `devFrameScene("cave")`, the
 big cave at `devFrameScene("big")`; one frame each, so the counts move with the fight,
@@ -1311,10 +1315,15 @@ cave with the crowd (figure triangles and skinned draws in the row, the last lin
 its figure triangles the Tanker's plus `sNear` near and `sFar` far stand-ins', read
 from the bodies); the stand-in body held at `"failed"` (the row timed, marked
 "(files failed)", no stand-ins, the line `crowd off` with its note); figures at
-blocks with the switch on (the line `figures blocks, crowd off` with the note); and
-a cave whose files are still coming after 10 s (`ASSETS.pending` held at 1) not
-timed and marked "(files not ready)". Shots
-`crowd-cave` and `crowd-big`.
+blocks with the switch on (the line `figures blocks, crowd off` with the note); the
+Tanker's body held at `"failed"` (the row timed and marked "(files failed)", the line
+`figures blocks (rigged was asked for: files failed ...`); and the cave and the big
+cave whose files are still coming after a wait shortened to 0.5 s (`ASSETS.pending`
+held at 1, put back in a `finally`; `devFrameTest`'s `files` option) not timed, each
+marked "(files not ready)", and the last line ending `files not ready in cave, big,
+not timed`, never "no upright enemy in view". Its full joint texture fills the rows
+from a wrapped `SKIN.queue` inside the frame, since a frame begins with the queue
+empty. Shots `crowd-cave` and `crowd-big`.
 
 ## Budgets, measured
 

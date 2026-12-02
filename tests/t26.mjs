@@ -39,14 +39,17 @@ export default [
   const r = await DF.devFrameTest({ secs: 0.3, settle: 0, scenes: ["hall"] });
   const row = r.rows[0], head = [...$("#devFrames tr").children].map((c) => c.textContent);
   const rows = $("#devFrames").querySelectorAll("tr"), last = rows[rows.length - 1].textContent;
-  const fig = DF.figsOn() ? "rigged" : "blocks", body = [...rows[1].children].map((c) => c.textContent);
+  // what was asked (the setting), and what is drawn: rigged only for a class with a look
+  const asked = DF.figsOn() ? "rigged" : "blocks", fig = asked === "rigged" && DF.RIG_LOOKS[DF.G.player.clsId] ? "rigged" : "blocks",
+    body = [...rows[1].children].map((c) => c.textContent);
   // the hall has no upright enemy: its Stand-ins is a dash and the line says nothing of the crowd
   return { pass: Number.isFinite(row.jsMed) && Number.isFinite(row.jsP95) && row.jsP95 >= row.jsMed &&
       typeof row.figTris === "number" && typeof row.skinDraws === "number" && Number.isFinite(DF.R.stats.js) &&
       head.includes("Script ms") && head.includes("Figure tris") && head.includes("Stand-ins") &&
       body[head.indexOf("Stand-ins")] === "\u2013" && row.standMax === 0 && row.upMax === 0 && row.skinned === (fig === "rigged") &&
-      r.asked.figs === fig && r.asked.crowd === DF.DEV.crowd && r.figs === fig && r.crowd === null &&
-      last.includes("figures " + fig + ", crowd \u2013") && !/asked/.test(last),
+      r.asked.figs === asked && r.asked.crowd === DF.DEV.crowd && r.figs === fig && r.crowd === null &&
+      last.includes("figures " + fig) && last.includes(", crowd \u2013") &&
+      (asked === fig ? !/asked/.test(last) : last.includes("(rigged was asked for: files failed, late, or no look")),
     jsMed: row.jsMed, jsP95: row.jsP95, figTris: row.figTris, skinDraws: row.skinDraws, body, last };`),
   step("the crowd switch: off at load, its button says so, and it turns on and off", `
   const b = $("#devCrowd"), was = DF.DEV.crowd, l0 = b.textContent;
