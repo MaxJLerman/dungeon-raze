@@ -69,6 +69,50 @@ hidden class and made the host step about three times slower (solo p50 0.024 to
 0.073 ms, two 0.327 to 1.145 ms), on the page as well. The host builds no figure
 without it, so do not try it again.
 
+## The `figures` setting
+
+`OPT.figs` (`06_game.js`, saved whole with the other options) chooses what a
+figure is drawn as. Its three values are `null` (not chosen), `"rigged"` and
+`"blocks"`. The three functions live in `07k_rig.js`, page code only, and are on `DF`:
+
+- `figsDefault(dev)` is `"rigged"` when `dev` is truthy and `"blocks"` otherwise.
+- `figsOn()` is `(OPT.figs || figsDefault(DEV)) === "rigged"`. So a choice wins,
+  and with none a dev build (`DEV` set, `dev-menu.md`) draws rigged figures and a
+  release build blocks. **`figsOn` is the one place core reads `DEV` for this**
+  and the later crowd branch of `render` is the other; nothing else asks.
+- `figsFromUrl(search)` sets `OPT.figs` and saves when `search` holds `figs=rigged`
+  or `figs=blocks`, and ignores any other value, an empty one included. `boot`
+  calls it with `location.search` right after `loadOpt()`, so an address beats a
+  saved choice and is saved in its turn.
+- No menu control exists yet, and `loadOpt` does not read `figs` back: only the
+  address sets it, and it holds for that page load. `OPT.figs` is written to the
+  save, but the next load starts `null` until the address names it again. A
+  control, with the read, comes with the stage that lets a player choose.
+- With `blocks` the page requests nothing from `assets/`; `t46` holds that with
+  `window.__assetHits()`.
+
+## How tests open the page
+
+`test.mjs` serves `dist/` with `node:http` on a free port of `127.0.0.1` (port 0,
+so it never meets another server) and opens `/index.html?figs=<FIGS>`, because a
+page on `file:` cannot fetch the model files of `assets/`. `build.mjs` copies
+`assets/` to `dist/assets/` when the folder exists (and removes a stale
+`dist/assets/` when it does not), so `npm run dev` and Pages serve it too.
+
+- `FIGS` is `blocks` unless set: `FIGS=rigged` asks for rigged figures and
+  `FIGS=default` adds no parameter, so `figsOn` follows `figsDefault`. Every
+  existing script runs under `blocks` and is not edited.
+- `FILE=1` opens `file://.../dist/index.html` as the harness did before. `t29` and `t30` assert
+  what a page on `file:` does (co-op refused, the room screen's message), so they
+  run with `FILE=1`; `t30-nogl.mjs` opens `file://` by its own code.
+- The route lets through `file:` and the server's own origin and aborts the
+  rest. `window.__assetHits()` is async in the page (a Playwright binding):
+  `await` it. It counts the requests the server saw for a path under `/assets/`
+  (a 404 too), which is how a script shows that nothing was asked for.
+- The page now has an `http:` origin, so `devHost` and the co-op room screen see
+  `127.0.0.1` and not a file. `tests/t26-build.mjs` checks that
+  `dist/assets/manifest.json` is there exactly when `assets/manifest.json` is.
+
 ## The phone baseline
 
 Stage 1 changes what a figure costs to draw, so the phone's frame times are taken

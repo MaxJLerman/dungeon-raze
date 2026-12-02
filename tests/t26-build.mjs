@@ -226,9 +226,21 @@ try {
   // the scan itself: an unguarded call put into a copy of 06_game.js is found
   const probe = codeOnly(JSON.parse(rel.match(/^const COOP_HOST_SRC = (".*");$/m)[1]) + "\nfunction zz() { coopHud(); }\n");
   check("the scan finds a call it is not told of", new RegExp("(^|[^\\w$.])coopHud(?![\\w$])").test(probe) && !/coopHud/.test(hostCode));
+  // assets/ is copied beside the page: dist/assets/manifest.json is there
+  // exactly when assets/manifest.json is, after either build
+  const haveManifest = fs.existsSync(path.join(ROOT, "assets/manifest.json"));
+  for (const [what, dir] of [["dev", devDir], ["release", relDir]])
+    check(
+      "the " + what + " build copies assets/manifest.json exactly when it exists",
+      fs.existsSync(path.join(dir, "assets/manifest.json")) === haveManifest,
+    );
   const start = Date.now() - 1000;
   build();
   check("a plain build also writes dist/host.mjs", fs.statSync(path.join(ROOT, "dist/host.mjs")).mtimeMs >= start);
+  check(
+    "a plain build copies assets/manifest.json to dist/ exactly when it exists",
+    fs.existsSync(path.join(ROOT, "dist/assets/manifest.json")) === haveManifest,
+  );
   check(
     "a plain build still writes dist/index.html",
     fs.statSync(path.join(ROOT, "dist/index.html")).mtimeMs >= start,

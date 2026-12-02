@@ -633,6 +633,8 @@ function boot() {
     return;
   }
   loadOpt();
+  // an address may choose the figures (07k_rig.js), over the saved choice
+  figsFromUrl(location.search);
   // the saved sound setting, before audio can start
   SFX.set(OPT.sound);
   soundShow();
@@ -1206,6 +1208,9 @@ window.DF = {
   classFor: () => classFor,
   loadOpt,
   saveOpt,
+  figsDefault,
+  figsOn,
+  figsFromUrl,
   net: () => NET,
   CC,
   coopBegin,

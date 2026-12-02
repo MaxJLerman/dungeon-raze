@@ -11,6 +11,9 @@
   dev file set `DEV` (`{ god, unlocked, tick }`) and `DF.DEV`.
 - `let DEV = null` sits beside `UNLOCKED` in `06_game.js`. Core code reads it
   only as `DEV && ...`, so a release build behaves as if it were never there.
+  Besides the places below, `figsOn` (`07k_rig.js`) reads it: with no figure
+  choice made, a dev build draws rigged figures and a release build blocks
+  (`characters.md`, "The `figures` setting").
 - The dev file runs after `boot()`, so it builds `#scr-dev` in JS (the
   template carries nothing), binds its own clicks, and pushes `"dev"` onto
   `SCREENS` and `MENUS`. `#btnDev` ("Dev menu") is appended to

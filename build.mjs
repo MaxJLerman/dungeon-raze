@@ -86,6 +86,13 @@ fs.writeFileSync(
     hostSrc +
     "\n}\n",
 );
+// The model files, when there are any: assets/ is copied beside the page, so
+// that a dev server and Pages serve it. A build with no assets/ leaves none
+// in the output folder either, so a stale copy is never served.
+const assetsFrom = new URL("./assets/", import.meta.url),
+  assetsTo = new URL("./assets/", out);
+fs.rmSync(assetsTo, { recursive: true, force: true });
+if (fs.existsSync(assetsFrom)) fs.cpSync(assetsFrom, assetsTo, { recursive: true });
 console.log(
   "built",
   files.length,
