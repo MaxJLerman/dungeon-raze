@@ -93,7 +93,7 @@ const SKINNED = [
     return { pass: hits === 2, hits };`),
   step("a manifest entry whose file is not there fails once and is never asked for again", `
     SKIN.flush = window.__flush0;
-    ASSETS.manifest.bodies.ghost = { file: "ghost.00000000.glb" };
+    ASSETS.manifest.bodies.ghost = { file: "ghost.00000000.glb", hip: 0.9491 };
     const a = ASSETS.want("body", "ghost"), b = await settle("body", "ghost"), h1 = await window.__assetHits();
     const c = ASSETS.want("body", "ghost");
     await sleep(300);
@@ -101,14 +101,18 @@ const SKINNED = [
     return { pass: a === "loading" && b === "failed" && c === "failed" && h1 === 3 && h2 === 3 &&
         ASSETS.body("ghost") === null && ASSETS.pending() === 0, a, b, c, h1, h2 };`),
   step("a file that does not parse fails, and an entry with no file fails asking nothing", `
-    ASSETS.manifest.bodies.notglb = { file: "CREDITS.md" };
+    ASSETS.manifest.bodies.notglb = { file: "CREDITS.md", hip: 0.9491 };
     ASSETS.manifest.bodies.nofile = {};
+    // an entry whose hip is not a positive number fails asking nothing, as one with no file does
+    ASSETS.manifest.bodies.nohip = { file: "nohip.00000000.glb" };
+    ASSETS.manifest.clips.badhip = { file: "badhip.00000000.glb", hip: "0.9" };
     const a = await settle("body", "notglb"), h1 = await window.__assetHits();
-    const b = ASSETS.want("body", "nofile"), c = ASSETS.want("clips", "nosuchset"), d = ASSETS.want("body", "notglb");
+    const b = ASSETS.want("body", "nofile"), c = ASSETS.want("clips", "nosuchset"), d = ASSETS.want("body", "notglb"),
+      e = ASSETS.want("body", "nohip"), g = ASSETS.want("clips", "badhip");
     await sleep(300);
     const h2 = await window.__assetHits();
-    return { pass: a === "failed" && b === "failed" && c === "failed" && d === "failed" && h1 === 4 && h2 === 4 &&
-        ASSETS.clips("nosuchset") === null, a, b, c, d, h1, h2 };`),
+    return { pass: a === "failed" && b === "failed" && c === "failed" && d === "failed" && e === "failed" && g === "failed" &&
+        h1 === 4 && h2 === 4 && ASSETS.clips("nosuchset") === null, a, b, c, d, e, g, h1, h2 };`),
   step("a clip set arrives with each clip's loop and the set's hip under ASSETS.HIP", `
     const s = await settle("clips", "core"), c = ASSETS.clips("core"), names = Object.keys(c);
     return { pass: s === "ready" && names.length === 13 && c.idle.loop === true && c.roll.loop === false &&
@@ -458,6 +462,26 @@ const RIGGED = [
       return { pass: a.skin === 0 && !a.rig && t.skin === ASSETS.body("tanker").lods.main.length && t.rig && h1 === h0 &&
           Object.values(n).every((v) => v === 0), a, t, h0, h1, made: n };
     } finally { for (const k in saved) gl[k] = saved[k]; }`),
+  // C1: a look whose files do not hold what it names draws blocks for the page's life, warned of once
+  step("a look whose level of detail is not in its body draws blocks, with one warning and no error", `${RIG}
+    const warns = [], errs = [], cw = console.warn, ce = console.error, rej = (ev) => errs.push("unhandled " + ev.reason);
+    console.warn = (...a) => (warns.push(a.join(" ")), cw(...a));
+    console.error = (...a) => (errs.push(a.join(" ")), ce(...a));
+    window.addEventListener("unhandledrejection", rej);
+    const unwatch = () => { console.warn = cw; console.error = ce; window.removeEventListener("unhandledrejection", rej); };
+    const looks = DF.RIG_LOOKS.tanker, good = looks[0], bad = { ...good, lod: "nosuchlod" }, f = G.player.fig;
+    try {
+      looks[0] = bad;
+      const r1 = drawn(() => DF.render()), s1 = R.stats.skinDraws, r2 = drawn(() => DF.render()), s2 = R.stats.skinDraws;
+      const why = DF.rigCheck(bad, "tanker");
+      looks[0] = good;
+      DF.render();
+      const back = R.stats.skinDraws;
+      return { pass: s1 === 0 && s2 === 0 && r1.includes(f.root) && r2.includes(f.root) && /nosuchlod/.test(why) &&
+          warns.length === 1 && /nosuchlod/.test(warns[0]) && errs.length === 0 && back === ASSETS.body("tanker").lods.main.length &&
+          DF.rigCheck(good, "tanker") === "",
+        s1, s2, why, warns, errs, back };
+    } finally { looks[0] = good; unwatch(); }`),
   // screenshots at the game's distance in the hall, three quarters toward the camera
   step("idle", pose("free", 0), { wait: 600, shot: "rig-tanker-idle" }),
   step("guard", pose("guard", 0.5), { wait: 600, shot: "rig-tanker-guard" }),

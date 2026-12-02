@@ -1268,7 +1268,7 @@ function render() {
     const e = ens[i];
     if (!e.vis) continue;
     poseEnemy(e);
-    if (crowd && !e.hidden && !e.def.dummy && RIG_UPRIGHT.has(e.type)) {
+    if (crowd && rigStandIn(e)) {
       const s = e.fig.root.s,
         s0 = s[0],
         s1 = s[1],

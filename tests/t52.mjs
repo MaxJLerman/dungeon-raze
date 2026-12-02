@@ -10,8 +10,8 @@ const step = (name, body, extra = {}) => ({
   name,
   eval: `(async () => { const { G, R, ASSETS, SKIN, SKIN_MAX, RIG_STAT, RIG_UPRIGHT, RIG_NEAR } = DF; G.manual = true;
     const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
-    // the upright enemies drawn this frame, as render decides it
-    const upright = () => G.enemies.filter((e) => e.vis && RIG_UPRIGHT.has(e.type) && !e.def.dummy);
+    // the upright enemies drawn this frame, by the one test render, rigCrowdPick and the frame test use
+    const upright = () => G.enemies.filter((e) => DF.rigStandIn(e));
     // one render, with what it drew: RIG_STAT, R.stats, the upright enemies drawn as block figures,
     // and the times SKIN.queue said no
     const frame = () => {

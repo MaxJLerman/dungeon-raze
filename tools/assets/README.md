@@ -12,6 +12,11 @@ npm run assets -- --raw <dir>  # reads the packs from <dir> instead of vendor/pa
 node tools/assets/marks.mjs <set> <clip>   # the hands' speed in a committed clip, frame by frame
 ```
 
+A raw file that is missing stops the step with its path and a pointer to
+"Filling `vendor/packs` on a fresh machine" below. Dotfiles in `assets/` (a
+Finder `.DS_Store`) are not the step's: it never counts them as stale or
+deletes them, `t47` ignores them and `build.mjs` does not copy them.
+
 The raw packs are data. The step parses their JSON and copies numbers and
 pixels out of their files; it never runs anything in them. It reads only files
 listed in `sources.json` and stops on any other.
@@ -45,6 +50,9 @@ source and the matrix code are each used by three of the others.
   which `gltfParse` then refused. The reader now reads a stride, but the step
   keeps its own reader and writer: about 200 lines, with every byte (layout,
   key order, padding) under the step's control, which keeps it deterministic.
+  That has been checked on one machine and one Node version only (macOS,
+  Node 22.13.1): a second `--check` after a write exits 0 there. Another
+  platform's `sharp` or libwebp may encode an image differently.
 - **Positions are normalised `UNSIGNED_SHORT`, padded to 8 bytes a vertex**
   (`byteStride: 8`), over the box of every vertex in the file, one box for all
   of a file's meshes because a skin has one set of inverse bind matrices. The

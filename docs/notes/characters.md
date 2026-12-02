@@ -372,7 +372,12 @@ files of `assets/` and holds them for the page's life.
   or no `file`** in the manifest is `"failed"` for the page's life, with one
   `console.warn` naming it (a warning, not an error: the harness fails a run on
   a logged error), and is never asked for again. A manifest that fails fails
-  everything wanted, now and later. On `file:` `want` returns `"failed"` at
+  everything wanted, now and later. **What is checked of the manifest:** it must
+  be `v` 1 with `bodies` and `clips` objects, else it fails; an entry must have
+  a `file` and a `hip` that is a positive finite number (a ratio of two hips
+  scales pelvis travel), else it fails asking nothing. A body that fails because
+  the skinned program would not build ("The skinned draw") fails without a
+  warning of its own: `SKIN` has warned once for all of them. On `file:` `want` returns `"failed"` at
   once and fetches nothing, so a page opened from a file draws block figures.
 - **A body that fails while loading frees what it made.** Every image decode is
   waited for together (`Promise.allSettled`), so a bad image never leaves a
@@ -444,7 +449,9 @@ draw per mesh and 15,999 figure triangles; two requests (manifest and body); a
 missing file, a file that is not a glTF binary and an entry with no file each
 `"failed"` and asked for once (or never); a clip set with its loops and `HIP`;
 each queued figure drawn under the trip it was queued under, the frame's trip
-put back; the 257th `queue` refused with the frame still drawn; and two
+put back; the 257th `queue` refused with the frame still drawn; rows left in
+the queue outside a frame not drawn by the next; an entry with no `hip`, or a
+`hip` that is not a number, `"failed"` asking nothing; and two
 bodies that fail while loading, served by a stand-in `fetch` from the Tanker's
 own bytes (`badimg`, its images after the first zeroed past 16 bytes, so the
 file parses and they do not decode; `meshfail`, the file whole with
@@ -531,16 +538,24 @@ every frame, its pose drives the rig, and it is what is drawn whenever the rig c
 - **`rigDraw(f, ent, rim, draw)`** is the one call that replaces `R.drawNode(f.root,
   rim)` (`draw` true) and `R.placeNode(f.root)` (`draw` false) for a player or a mate,
   after `posePlayer`; `render` calls it at its three places. With `figsOn()` false, the
-  figure hidden (`f.root.vis`), no look for `ent.clsId`, or the look's body or any clip
+  figure hidden (`f.root.vis`), no look for `ent.clsId`, the look's body or any clip
   set not `"ready"` (it calls `ASSETS.want` for each, every frame, so the files are
-  fetched the first time the class is drawn) it does exactly what the old call did and
-  returns `false`. Else: `R.placeNode(f.root)`; the rig's root is `f.root.m` times
+  fetched the first time the class is drawn), or a look that fails `rigCheck`, it does
+  exactly what the old call did and returns `false`. Else: `R.placeNode(f.root)`; the rig's root is `f.root.m` times
   `sc`; `rigPose` fills the pose; `poseMats` the matrices; each socket's world matrix is
   written into the block node of its name; and, drawing, `SKIN.queue` takes the body with
   `rim` and the block torso's emissive (`f.torso.em`: the hit flash, the guard's parry
   glow and Fortress carry over; the gear's parts get the same added to their own) and
   each socket's gear is drawn with `R.drawNode(gear, rim, socketMatrix)`. If the queue
   is full it draws the block figure and returns `false`; else `true`.
+- **A look is checked against its files** (`rigCheck(look, clsId)`, on `DF`) once,
+  the first time its files are all `"ready"`: its level of detail must be in its
+  body and hold a mesh, `stand` must be in one of its sets, and every clip the
+  class's `RIG_CLIPS` table names must be in one of them (`rigClipOf`, by own key).
+  A look that fails is drawn as blocks for the page's life, with one warning naming
+  why (`RIG_CHECKED` keeps each look's answer). So `rigMake` trusts the files: a
+  file made by another version of the asset step draws blocks, never a frame that
+  throws.
 - **What a figure owns**: `f.rig`, made the first time it is drawn rigged (`rigMake`):
   `{ look, body, meshes, rot, hip, world, skin, gear, sock, ... }`, its arrays and its
   gear nodes. The body, its meshes and textures and the clips are `ASSETS`'s and shared,
@@ -613,7 +628,13 @@ every frame, its pose drives the rig, and it is what is drawn whenever the rig c
   class change (Review Focus 2: the Assassin draws blocks, the Tanker again is rigged at
   once with no request, texture, vertex array or buffer made); and the shots
   `rig-tanker-idle`, `rig-tanker-guard`, `rig-tanker-t1-hit`, `rig-tanker-dead` and
-  `rig-tanker-face`. Run it again with `MISSING=1` for Review Focus 1 in a fresh page: the
+  `rig-tanker-face`; a look whose `lod` is not in its body (a copy of the Tanker's
+  look put in its place) drawing blocks with one warning naming the level and no
+  error, and the real look rigged again at once; and, last, since it ends the
+  skinned draw for the page, a `drawElements` that throws inside the flush: no
+  throw out of `render`, one warning, the trip put back, and ten frames of the
+  Tanker as blocks (`shots/rig-tanker-flushfail.png`). Run it again with
+  `MISSING=1` for Review Focus 1 in a fresh page: the
   manifest's Tanker file pointed at one that is not there, the Tanker drawn as blocks,
   one warning, no error, the file asked for once (`shots/rig-tanker-missing.png`).
   `tests/t51.mjs` (`FILE=1`, `hub`): on `file:` with `figs` rigged the Tanker is drawn
@@ -1101,7 +1122,9 @@ move of a class that is in neither table (a plaque's `inspect`, another class's
   and the new pose is blended from it over `RIG_FADE` (0.08 s, a guess) of `G.t`,
   counted from that last draw, so the first frame after a change is already a fifth of
   the way. The blend's factor is held in `[0, 1]`, so a clock that went back never
-  carries the pose past the old one. **The rule for a stale pose:** a change blends only
+  carries the pose past the old one, and a clock that went back before the fade's
+  start ends the fade (its start is set to `-Infinity`): else the old pose would be
+  held until the clock caught up. **The rule for a stale pose:** a change blends only
   when the last draw was on an earlier clock and no more than `RIG_STALE` (0.25 s)
   before. It was 0.05 s, and that turned blends off on a slow phone: `frame()` caps a
   frame at 0.05 s of clock, run as two steps, so below about 20 fps the last draw was
@@ -1220,13 +1243,15 @@ measuring instrument, so what it counts is what was drawn. The code is the end o
 - **Which enemies.** `RIG_UPRIGHT` (on `DF`): `husk`, `brute`, `spit`, `drowned`,
   `ohusk`, `obrute`, `ospit` and `warden`, the types that stand on two legs. In
   `render`'s enemy loop, with `DEV && DEV.crowd` and `figsOn()`, an enemy that is
-  drawn (`e.vis`), not hidden, not the dummy and of one of those types is drawn as
-  the stand-in; everything else in the loop is as it was. `e.vis` is worked out for
+  drawn (`e.vis`), not hidden, not the dummy, of one of those types and with a
+  figure is drawn as the stand-in; everything else in the loop is as it was. That
+  test is one function, `rigStandIn(e)` (on `DF`): `render`, `rigCrowdPick`, the
+  frame test's count and `t52` all call it. `e.vis` is worked out for
   every enemy first, by the same rule, so the nearest can be picked before drawing.
 - **What is drawn.** The body `standin` (23 joints, one material, one image), level
   `near` (2,776 triangles) or `far` (800), playing `z_walk` of the set `zombie`, a
   loop, at `G.t` plus a phase from the enemy's index (`i x 0.618` of a cycle), its
-  pelvis travel scaled by `body.hip / set hip`. Its root is the block root's placed
+  pelvis travel scaled by `body.hip / set hip` (`rigHipK`, which `rigMake` uses too). Its root is the block root's placed
   matrix, `e.fig.root.m`: `poseEnemy` still poses the block figure, then
   `R.placeNode(e.fig.root)` places it (under the bad trip with the trip's scale, as
   `tripDraw` would), and the stand-in is drawn on that root. So the enemy's place,

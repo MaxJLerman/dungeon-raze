@@ -116,7 +116,9 @@
   failed, late, or figures blocks)`, or `crowd – (on was asked for: no upright enemy
   in view)`. **A late row is named at the end** (`; files not ready in cave, big,
   not timed`), and then the crowd's dash never says "no upright enemy in view":
-  a crowd that could not be measured is not a crowd that was absent. `DEV.frames` keeps the
+  a crowd that could not be measured is not a crowd that was absent. The upright
+  enemies counted are `rigStandIn`'s (`07k_rig.js`), the same test `render` draws
+  stand-ins by. `DEV.frames` keeps the
   settings asked for in `asked` (`{ figs, crowd }`) and the derived ones in `figs`
   (`"rigged"`, `"blocks"` or `null`) and `crowd` (`true`, `false` or `null`). A hidden tab gets no frames, so a timer ends the run after a second
   of silence while the tab is hidden, and the row says `hidden: true` and

@@ -289,7 +289,9 @@ const ASSETS = (() => {
         return r.json();
       })
       .then((m) => {
-        if (!m || !m.bodies || !m.clips) throw new Error("not a manifest");
+        // version 1 only (tools/assets/build.mjs writes it), with both tables
+        if (!m || m.v !== 1 || !m.bodies || typeof m.bodies !== "object" || !m.clips || typeof m.clips !== "object")
+          throw new Error("not a manifest of version 1");
         man = m;
       })
       .then(
@@ -311,6 +313,13 @@ const ASSETS = (() => {
     if (!e || typeof e.file !== "string" || !e.file) {
       st[kind][name] = "failed";
       warn(KEY[kind] + "." + name + ": the manifest names no file");
+      return;
+    }
+    // the pelvis height a body or a set's clips were made at: a ratio of two
+    // of them scales pelvis travel, so it must be a positive number
+    if (!(typeof e.hip === "number" && Number.isFinite(e.hip) && e.hip > 0)) {
+      st[kind][name] = "failed";
+      warn(KEY[kind] + "." + name + ": the manifest gives no hip");
       return;
     }
     const file = "assets/" + e.file;

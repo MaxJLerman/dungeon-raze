@@ -1224,6 +1224,8 @@ window.DF = {
   rigPose,
   rigFallback,
   RIG_UPRIGHT,
+  rigStandIn,
+  rigCheck,
   RIG_NEAR,
   RIG_STAT,
   rigCrowd,

@@ -21,7 +21,12 @@ const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const OUT = ROOT + "assets/";
 const args = process.argv.slice(2);
 const CHECK = args.includes("--check");
-const RAW = path.resolve(args.includes("--raw") ? args[args.indexOf("--raw") + 1] : ROOT + "vendor/packs");
+const rawAt = args.indexOf("--raw");
+if (rawAt >= 0 && (!args[rawAt + 1] || args[rawAt + 1].startsWith("--"))) {
+  console.error("asset step: --raw needs a folder: node tools/assets/build.mjs --raw <dir> (tools/assets/README.md)");
+  process.exit(2);
+}
+const RAW = path.resolve(rawAt >= 0 ? args[rawAt + 1] : ROOT + "vendor/packs");
 // The simplifier (README, "Choices"): the first pass stops at 5% of the body's
 // size; UVs weigh in so the texture does not slide.
 const SIMPLIFY = { error: 0.05, uvWeight: 0.5 };
@@ -30,7 +35,10 @@ const sources = JSON.parse(fs.readFileSync(ROOT + "tools/assets/sources.json", "
 const listed = new Set(sources.map((s) => s.path));
 const open = (rel) => {
   if (!listed.has(rel)) throw new Error("asset step: " + rel + " is not listed in tools/assets/sources.json");
-  return fs.readFileSync(path.join(RAW, rel));
+  const at = path.join(RAW, rel);
+  if (!fs.existsSync(at))
+    throw new Error("asset step: " + at + " is missing: download the raw packs as tools/assets/README.md says, or pass --raw <dir>");
+  return fs.readFileSync(at);
 };
 const docs = {};
 // a source by its file name without the extension: a .gltf (with its .bin) or a .glb
@@ -262,7 +270,8 @@ const out = new Map([["manifest.json", Buffer.from(JSON.stringify(manifest, null
 for (const m of [...made, ...madeClips]) out.set(m.file, Buffer.from(m.bytes));
 
 for (const l of log) console.log(l);
-const have = fs.existsSync(OUT) ? fs.readdirSync(OUT) : [];
+// dotfiles (a Finder .DS_Store, git-ignored) are not the step's: never stale, never deleted
+const have = fs.existsSync(OUT) ? fs.readdirSync(OUT).filter((f) => !f.startsWith(".")) : [];
 const stale = have.filter((f) => !out.has(f));
 if (CHECK) {
   const changed = [...out.keys()].filter((f) => !have.includes(f) || !fs.readFileSync(OUT + f).equals(out.get(f)));

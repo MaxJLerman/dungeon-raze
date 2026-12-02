@@ -37,7 +37,8 @@ check("manifest v is 1", man.v === 1);
 const named = new Map(); // file -> what names it
 for (const [k, b] of Object.entries(man.bodies || {})) named.set(b.file, b);
 for (const [k, c] of Object.entries(man.clips || {})) named.set(c.file, c);
-const onDisk = fs.readdirSync(ASSETS).filter((f) => f !== "manifest.json" && f !== "CREDITS.md");
+// dotfiles (a Finder .DS_Store, git-ignored) are not the step's, and are left out everywhere
+const onDisk = fs.readdirSync(ASSETS).filter((f) => !f.startsWith(".") && f !== "manifest.json" && f !== "CREDITS.md");
 check(
   "every file in assets/ is named by the manifest (" + onDisk.length + " files)",
   onDisk.every((f) => named.has(f)),
@@ -353,7 +354,7 @@ const packs = [...new Set(sources.map((s) => s.pack))];
 check("CREDITS.md names every pack (" + packs.length + ")", packs.every((p) => credits.includes(p)));
 
 // ---- size ----
-const total = fs.readdirSync(ASSETS).reduce((s, f) => s + fs.statSync(ASSETS + f).size, 0);
+const total = fs.readdirSync(ASSETS).filter((f) => !f.startsWith(".")).reduce((s, f) => s + fs.statSync(ASSETS + f).size, 0);
 check("all of assets/ is " + (total / 1048576).toFixed(2) + " MB, at most 12 MB", total <= 12 * 1048576);
 
 finish();

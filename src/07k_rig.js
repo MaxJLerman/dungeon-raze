@@ -1,6 +1,10 @@
-// Rigged figures (docs/notes/characters.md): the `figures` setting, and a
-// player's figure drawn rigged (below). Page code only, not part of the host
-// copy (it sorts after 06).
+// Rigged figures (docs/notes/characters.md). In order: the `figures` setting
+// (figsOn); a player's or a mate's figure drawn as a rigged body (RIG_LOOKS,
+// the check of a look against its files, rigMake, rigFallback); what it plays
+// (RIG_CLIPS, RIG_FALLBACK, rigPose); rigDraw, the one call render makes for
+// it; and the dev menu's stand-in crowd of rigged enemies (rigStandIn,
+// rigCrowdPick, rigCrowd). Page code only, not part of the host copy (it
+// sorts after 06).
 
 // What the setting is when nothing is chosen: rigged figures for a dev build
 // (the dev menu is there, `DEV` is set), block figures for everyone else.
@@ -108,11 +112,57 @@ const RIG_LOOKS = {
   ],
 };
 
+// A clip by name from the first of the look's sets that holds it (its own
+// key: a set is a plain object), or null.
+function rigClipOf(look, name) {
+  for (let i = 0; i < look.clips.length; i++) {
+    const cs = ASSETS.clips(look.clips[i]);
+    if (cs && Object.prototype.hasOwnProperty.call(cs, name)) return cs[name];
+  }
+  return null;
+}
+// How far a set's pelvis travel is scaled for a body: body hip over the hip
+// the set's clips were made at.
+function rigHipK(body, cs) {
+  const sh = cs[ASSETS.HIP];
+  return sh > 0 ? body.hip / sh : 1;
+}
+// Each look checked against its files once they are ready: "" when it can be
+// drawn, else why not. A look that fails is drawn as blocks for the page's
+// life, with one warning.
+const RIG_CHECKED = new Map();
+// Why the look cannot be drawn with the files it has, or "": its level of
+// detail missing or empty, no `stand` in its sets, or a clip the class's
+// table (RIG_CLIPS) names in none of them. Run once a look, by rigDraw, when
+// the look's body and sets are "ready", so rigMake can trust them.
+function rigCheck(look, clsId) {
+  if (RIG_CHECKED.has(look)) return RIG_CHECKED.get(look);
+  const body = ASSETS.body(look.body),
+    lod = body && body.lods[look.lod],
+    tab = RIG_CLIPS[clsId] || null;
+  let why = "";
+  if (!Array.isArray(lod) || !lod.length) why = "its body " + look.body + " has no level " + look.lod;
+  else if (!rigClipOf(look, "stand")) why = "no set of " + look.clips.join(", ") + " holds stand";
+  else if (tab) {
+    const names = [
+      ...Object.values(tab.loco || {}),
+      ...Object.values(tab.states || {}).map((e) => e.clip),
+      ...Object.values(tab.moves || {}).map((e) => e.clip),
+    ];
+    const miss = names.filter((n) => !rigClipOf(look, n));
+    if (miss.length) why = "no set of " + look.clips.join(", ") + " holds " + miss.join(", ");
+  }
+  RIG_CHECKED.set(look, why);
+  if (why) console.warn("rig: the " + clsId + " look cannot be drawn (" + why + "), so it is drawn as blocks");
+  return why;
+}
+
 // A figure's rig, made the first time it is drawn rigged: its own arrays and
 // gear. The body, its meshes and textures and the clips belong to ASSETS.
+// rigDraw calls it only for a look rigCheck passed.
 function rigMake(f, look) {
   const body = ASSETS.body(look.body),
-    stand = ASSETS.clips("core").stand,
+    stand = rigClipOf(look, "stand"),
     nJ = body.nJ,
     nH = (stand.rot.length / (stand.frames * 4)) | 0,
     q = () => [0, 0, 0, 1];
@@ -162,9 +212,8 @@ function rigMake(f, look) {
   rig.scM[15] = 1;
   clipSample(stand, 0, false, rig.rot, rig.standHip);
   for (const set of look.clips) {
-    const cs = ASSETS.clips(set),
-      sh = cs[ASSETS.HIP];
-    for (const name in cs) if (!rig.cl[name]) rig.cl[name] = { c: cs[name], k: sh > 0 ? body.hip / sh : 1 };
+    const cs = ASSETS.clips(set);
+    for (const name in cs) if (!rig.cl[name]) rig.cl[name] = { c: cs[name], k: rigHipK(body, cs) };
   }
   // spine_01 and every joint below it, found by name and parents
   const s1 = body.joints.indexOf("spine_01");
@@ -476,7 +525,10 @@ const rigPose = (() => {
       sinkInWater(sinkNd, rp.p[0], rp.p[2]);
       M4.trs(rig.rootM, rp.p[0], sinkNd.root.p[1], rp.p[2], 0, rp.r[1], 0, rp.s[0] * sc, rp.s[1] * sc, rp.s[2] * sc);
     }
-    // held in [0, 1]: a clock that went back never blends past the old pose
+    // held in [0, 1]: a clock that went back never blends past the old pose,
+    // and one that went back before the fade began ends the fade (else the
+    // old pose would be held until the clock caught up)
+    if (now < rig.fadeT) rig.fadeT = -Infinity;
     const k = clamp((now - rig.fadeT) / RIG_FADE, 0, 1);
     if (k < 1) {
       poseBlend(rig.rot, rig.from, rig.rot, k);
@@ -489,7 +541,8 @@ const rigPose = (() => {
 // The one call that draws (draw true) or only places (draw false) a player's
 // or a mate's figure, after posePlayer. It does what R.drawNode(f.root, rim)
 // or R.placeNode(f.root) did, and returns false, with rigged figures off, no
-// look for the class, its files not ready or the figure hidden. Else the
+// look for the class, its files not ready, a look that fails rigCheck, or the
+// figure hidden. Else the
 // rig's root is the block root's matrix scaled by the look's sc (rigPose
 // leaves out its tilt and lift on a clip), the pose is rigPose's, each socket's
 // world matrix is written into the block node of its name (so R.nodePos and
@@ -501,6 +554,7 @@ function rigDraw(f, ent, rim, draw) {
     look = looks ? looks[0] : null;
   let ok = !!look && ASSETS.want("body", look.body) === "ready";
   if (look) for (let i = 0; i < look.clips.length; i++) if (ASSETS.want("clips", look.clips[i]) !== "ready") ok = false;
+  if (ok && rigCheck(look, ent.clsId)) ok = false;
   if (!ok) {
     if (draw) R.drawNode(f.root, rim);
     else R.placeNode(f.root);
@@ -545,6 +599,12 @@ const RIG_UPRIGHT = new Set(["husk", "brute", "spit", "drowned", "ohusk", "obrut
 // How many of them, nearest the camera, take the near level (a budget guess,
 // design section 9); the rest take the far one.
 const RIG_NEAR = 12;
+// Whether enemy e is one the crowd draws as a stand-in: drawn this frame
+// (e.vis), not hidden, not the training dummy, upright, with a figure. The one
+// test for it: render's loop, rigCrowdPick, the frame test and t52 all ask it.
+function rigStandIn(e) {
+  return !!e.vis && !e.hidden && !e.def.dummy && RIG_UPRIGHT.has(e.type) && !!e.fig;
+}
 // This frame's counts, for tests and the frame test: figures queued at each
 // level, and those whose joints were worked out this frame. rigCrowdPick
 // sets them to 0, once a frame.
@@ -565,7 +625,7 @@ const rigCrowdPick = (() => {
     let n = 0;
     for (let i = 0; i < list.length; i++) {
       const e = list[i];
-      if (!e.vis || e.hidden || e.def.dummy || !RIG_UPRIGHT.has(e.type) || !e.fig) continue;
+      if (!rigStandIn(e)) continue;
       const d = (e.x - cam.x) * (e.x - cam.x) + (e.z - cam.z) * (e.z - cam.z);
       if (n === RIG_NEAR && d >= nd[n - 1]) continue;
       // insert, nearest first, dropping the furthest when full
@@ -618,7 +678,7 @@ const rigCrowd = (() => {
       clip = cs.z_walk,
       meshes = body.lods[near ? "near" : "far"],
       nJ = body.nJ;
-    if (!clip || !meshes) return false;
+    if (!clip || !Array.isArray(meshes) || !meshes.length) return false;
     if (!rot || rot.length < clip.rot.length / clip.frames) rot = new Float32Array(clip.rot.length / clip.frames);
     if (!world || world.length < nJ * 16) {
       world = new Float32Array(nJ * 16);
@@ -630,8 +690,7 @@ const rigCrowd = (() => {
     const pose = near || (frameNo + st.i) % 2 === 0 || st.poseF < frameNo - 1;
     if (pose) {
       clipSample(clip, G.t + st.ph, true, rot, hip);
-      const sh = cs[ASSETS.HIP],
-        k = sh > 0 ? body.hip / sh : 1;
+      const k = rigHipK(body, cs);
       hip[0] *= k;
       hip[1] *= k;
       hip[2] *= k;

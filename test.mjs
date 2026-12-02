@@ -33,7 +33,15 @@ const server = useFile
   : http.createServer((req, res) => {
       const url = new URL(req.url, "http://127.0.0.1");
       if (url.pathname.startsWith("/assets/")) assetHits++;
-      const rel = path.normalize(decodeURIComponent(url.pathname)).replace(/^[/\\]+/, "");
+      // a path that will not decode (a stray %) is a bad request, never a throw in the handler
+      let rel;
+      try {
+        rel = path.normalize(decodeURIComponent(url.pathname)).replace(/^[/\\]+/, "");
+      } catch {
+        res.writeHead(400, { "content-type": "text/plain" });
+        res.end("bad request");
+        return;
+      }
       const file = path.join(ROOT, "dist", rel || "index.html");
       if (!file.startsWith(path.join(ROOT, "dist") + path.sep) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
         res.writeHead(404, { "content-type": "text/plain" });

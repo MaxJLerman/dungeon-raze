@@ -102,7 +102,7 @@ let frameBusy = false;
 // level): any beyond the stand-ins' are the player's.
 function devFrameDrew() {
   let up = 0;
-  for (const e of G.enemies) if (e.vis && !e.hidden && !e.def.dummy && RIG_UPRIGHT.has(e.type)) up++;
+  for (const e of G.enemies) if (rigStandIn(e)) up++;
   const b = ASSETS.body("standin"),
     nN = b && b.lods.near ? b.lods.near.length : 0,
     nF = b && b.lods.far ? b.lods.far.length : 0;
