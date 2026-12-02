@@ -1,5 +1,7 @@
 import fs from "node:fs";
 import crypto from "node:crypto";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 // node build.mjs [--release] [--out <file>]
 // --release leaves out src/dev/ (the dev menu), as the published page must.
 const argv = process.argv.slice(2),
@@ -70,6 +72,25 @@ const tpl = fs.readFileSync(
   new URL("./index.tpl.html", import.meta.url),
   "utf8",
 );
+// The model files' folders: assets/ is copied beside the page (below). An
+// assets beside the page that is not a folder stops the build here, before
+// anything is written.
+// (no trailing slash: stat of "file/" fails, and a file must be seen as one)
+const assetsFrom = path.join(fileURLToPath(new URL(".", import.meta.url)), "assets"),
+  assetsTo = path.join(fileURLToPath(new URL(".", out)), "assets");
+const statOf = (p) => {
+  try {
+    return fs.statSync(p, { bigint: true });
+  } catch {
+    return null;
+  }
+};
+const toSt = statOf(assetsTo),
+  fromSt = statOf(assetsFrom);
+if (toSt && !toSt.isDirectory()) {
+  console.error("build: " + assetsTo + " is not a folder, so the model files cannot be copied there; nothing was written");
+  process.exit(1);
+}
 fs.mkdirSync(new URL(".", out), { recursive: true });
 fs.writeFileSync(
   out,
@@ -92,19 +113,23 @@ fs.writeFileSync(
 // names, the manifest and CREDITS.md), so stale hashed files go and anything
 // else in the folder stays. A build with no assets/ leaves no manifest there,
 // so a stale copy is never served. When the target's assets/ is the source
-// itself (--out at the repository's root), nothing is removed or copied.
+// itself (--out at the repository's root, however it is spelt: another case,
+// a link, a firmlink), nothing is removed or copied: the two are compared by
+// device and inode, and by real path when the target is not there yet.
 // Dotfiles (a Finder .DS_Store) are never copied.
-const assetsFrom = new URL("./assets/", import.meta.url),
-  assetsTo = new URL("./assets/", out);
-const realOf = (u) => {
+const realOf = (p) => {
   try {
-    return fs.realpathSync(u);
+    return fs.realpathSync(p);
   } catch {
     return null;
   }
 };
-if (realOf(assetsTo) === null || realOf(assetsTo) !== realOf(assetsFrom)) {
-  const was = new URL("manifest.json", assetsTo);
+const sameAssets =
+  toSt && fromSt
+    ? toSt.dev === fromSt.dev && toSt.ino === fromSt.ino
+    : realOf(assetsTo) !== null && realOf(assetsTo) === realOf(assetsFrom);
+if (!sameAssets) {
+  const was = path.join(assetsTo, "manifest.json");
   if (fs.existsSync(was)) {
     let named = [];
     try {
@@ -113,14 +138,26 @@ if (realOf(assetsTo) === null || realOf(assetsTo) !== realOf(assetsFrom)) {
     } catch {
       /* a manifest that will not parse names nothing */
     }
-    // plain names only, so a manifest cannot point outside the folder
-    for (const f of [...named, "manifest.json", "CREDITS.md"])
-      if (typeof f === "string" && /^[^/\\.][^/\\]*$/.test(f)) fs.rmSync(new URL(f, assetsTo), { force: true });
+    // Only a regular file directly inside the target's assets/ is ever removed:
+    // a name with a slash, a backslash or a percent sign, or "." or "..", is
+    // skipped, and so is anything there that is not a regular file (a folder,
+    // a link), quietly.
+    for (const f of [...named, "manifest.json", "CREDITS.md"]) {
+      if (typeof f !== "string" || !f || /[/\\%]/.test(f) || f === "." || f === "..") continue;
+      const at = path.join(assetsTo, f);
+      let st = null;
+      try {
+        st = fs.lstatSync(at);
+      } catch {
+        continue;
+      }
+      if (st.isFile()) fs.rmSync(at);
+    }
   }
-  if (fs.existsSync(assetsFrom)) {
+  if (fromSt) {
     fs.mkdirSync(assetsTo, { recursive: true });
     for (const f of fs.readdirSync(assetsFrom))
-      if (!f.startsWith(".")) fs.cpSync(new URL(f, assetsFrom), new URL(f, assetsTo), { recursive: true });
+      if (!f.startsWith(".")) fs.cpSync(path.join(assetsFrom, f), path.join(assetsTo, f), { recursive: true });
   }
 }
 console.log(

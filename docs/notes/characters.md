@@ -100,11 +100,16 @@ page on `file:` cannot fetch the model files of `assets/`. `build.mjs` copies
 `assets/` to `dist/assets/` when the folder exists, so `npm run dev` and Pages
 serve it too. **It never removes a folder.** Before copying it removes only
 what a previous copy put in the target's `assets/`: the files that copy's
-`manifest.json` names (plain names only), the manifest and `CREDITS.md`. So
-stale hashed files go and anything else there stays, and a build with no
-`assets/` leaves no manifest to serve. When the target's `assets/` is the
-source itself (`--out index.html` at the repository's root, by real path) it
-removes and copies nothing. Dotfiles are never copied. `tests/t26-build.mjs`
+`manifest.json` names, the manifest and `CREDITS.md`, and of those only a
+regular file directly inside the folder (a name with a slash, a backslash or a
+`%`, or `.` or `..`, is skipped, and so is a folder or a link). So stale hashed
+files go and anything else there stays, and a build with no `assets/` leaves no
+manifest to serve. When the target's `assets/` is the source itself (`--out
+index.html` at the repository's root, however it is spelt: another case or a
+firmlink on macOS) it removes and copies nothing; the two folders are compared
+by device and inode, since a real path keeps the case it was given. A target
+`assets` that is not a folder stops the build before anything is written.
+Dotfiles are never copied. `tests/t26-build.mjs`
 holds all of this in temporary folders: never try it on the repository.
 
 - `FIGS` is `blocks` unless set: `FIGS=rigged` asks for rigged figures and
@@ -226,8 +231,9 @@ mark changes the budgets it would spend.
    sets the choice and saves it, so it is certain.
 3. Play, pick the Tanker. Open the dev menu (the Dev button on the pause screen). Press
    Stand-in crowd until it reads "on". Then Frame test. The switch is off on every page
-   load and never saved, so after a reload it must be switched on again; if it was
-   forgotten, the last line says `crowd off` with its note.
+   load and never saved, so after a reload it must be switched on again. The last line
+   tells the two apart: `crowd off` with no note means the switch was off; `crowd off`
+   with a note in brackets means it was on and no stand-in was drawn.
 4. Plug the phone in, set auto-lock to Never and battery saver off, and take your hands off the
    screen for about 100 s (30 s a scene, 3 s to settle, and the scene's files first). The
    table appears on the dev screen. Copy it, with the line under it, or take a screenshot.
@@ -260,9 +266,10 @@ the script, is the limit. Triangles and Draws are the last frame's and move with
 
 **What a healthy run looks like**, so a bad one is not mistaken for a good one:
 
-- The line under the table ends `figures rigged, crowd on`. If it says `blocks` or `crowd off`
-  (it then says why, in brackets), the run does not count: write the note down beside the
-  table and run again.
+- The line under the table ends `figures rigged, crowd on`. If it says `blocks` or `crowd off`,
+  the run does not count: write the line down beside the table and run again. A note in
+  brackets says why when rigged figures or the crowd were asked for and not drawn; `crowd off`
+  with no note means the switch was off (step 3).
 - No row is marked `(files failed)`, `(files not ready)`, `(paused)` or `(tab hidden)`. A
   failed file would show block numbers under a rigged name; a paused or hidden row reads faster
   than the truth.

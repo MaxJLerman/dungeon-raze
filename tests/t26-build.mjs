@@ -274,6 +274,61 @@ try {
       fs.existsSync(path.join(tmp, "fromcopy", "assets", "manifest.json")) &&
         !fs.existsSync(path.join(tmp, "fromcopy", "assets", ".DS_Store")),
     );
+    // the same folder spelt in another case is still the source (a case-insensitive disk, as
+    // macOS's is by default): the build knows it by its device and inode, not its spelling
+    const probe = path.join(tmp, "caseprobe");
+    fs.writeFileSync(probe, "");
+    if (fs.existsSync(path.join(tmp, "CASEPROBE"))) {
+      execFileSync("node", ["build.mjs", "--out", path.join(tmp, "REPO", "index.html")], { cwd: repo, stdio: "pipe" });
+      check(
+        "--out at the copy's root spelt in another case leaves that copy's assets/ whole",
+        JSON.stringify(list(path.join(repo, "assets"))) === JSON.stringify(before),
+      );
+    } else console.log("skipped: case-sensitive filesystem");
+    // a previous manifest that names a path, a parent, an encoded parent or a folder removes
+    // nothing of them: only a regular file directly inside the target's assets/ is removed
+    const odd = path.join(tmp, "odd"),
+      oda = path.join(odd, "assets");
+    fs.mkdirSync(path.join(oda, "sub"), { recursive: true });
+    fs.mkdirSync(path.join(oda, "a"));
+    fs.writeFileSync(path.join(oda, "a", "b"), "keep");
+    fs.writeFileSync(path.join(oda, "sub", "x"), "keep");
+    fs.writeFileSync(path.join(odd, "keep.txt"), "keep");
+    const names = ["%2e%2e", "..", ".", "a/b", "sub", "a\\b", "%2e%2e/keep.txt"];
+    fs.writeFileSync(
+      path.join(oda, "manifest.json"),
+      JSON.stringify({ v: 1, bodies: Object.fromEntries(names.map((f, i) => ["b" + i, { file: f }])), clips: {} }),
+    );
+    let oddOk = true;
+    try {
+      build("--out", path.join(odd, "page.html"));
+    } catch {
+      oddOk = false;
+    }
+    check(
+      "a previous manifest naming %2e%2e, .., a/b or a folder removes none of them and the build exits 0",
+      oddOk &&
+        fs.readFileSync(path.join(oda, "a", "b"), "utf8") === "keep" &&
+        fs.readFileSync(path.join(oda, "sub", "x"), "utf8") === "keep" &&
+        fs.readFileSync(path.join(odd, "keep.txt"), "utf8") === "keep" &&
+        fs.existsSync(path.join(oda, "manifest.json")) &&
+        fs.existsSync(path.join(odd, "page.html")),
+    );
+    // an assets beside --out that is a file, not a folder: the build stops before it writes the page
+    const flat = path.join(tmp, "flat");
+    fs.mkdirSync(flat);
+    fs.writeFileSync(path.join(flat, "assets"), "a file");
+    let flatErr = "";
+    try {
+      build("--out", path.join(flat, "page.html"));
+    } catch (e) {
+      flatErr = String(e.stderr || "");
+    }
+    check(
+      "an assets beside --out that is not a folder stops the build, with a message, before the page is written",
+      /is not a folder/.test(flatErr) && !fs.existsSync(path.join(flat, "page.html")) &&
+        fs.readFileSync(path.join(flat, "assets"), "utf8") === "a file",
+    );
   }
   const start = Date.now() - 1000;
   build();

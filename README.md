@@ -202,8 +202,9 @@ the published page has no dev menu. `--out <file>` writes somewhere other than
 Every build also copies `assets/` to `dist/assets/` (or to `assets/` beside
 `--out`), since the page fetches its model files from beside it. It removes
 only what a previous copy put there (the files its manifest names, the manifest
-and `CREDITS.md`), never a folder, and does nothing when the target's `assets/`
-is the source itself. `assets/` is committed and is made by `npm run
+and `CREDITS.md`, each only if it is a regular file directly in that folder),
+never a folder, and does nothing when the target's `assets/` is the source
+itself, however the path to it is spelt. `assets/` is committed and is made by `npm run
 assets` (`tools/assets/`, with its own README), which reads raw packs from the
 git-ignored `vendor/packs/`; `npm run assets -- --check` says whether the
 committed files are as that step would make them. The raw packs are never
