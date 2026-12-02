@@ -111,9 +111,10 @@ column is to be read against the spot, not against that figure.
 
 ### The baseline, 2026-12-02
 
-The owner's phone, the third attempt of the day (the first two were not
-written down), build `3a37f7c6`, pixel ratio 4, canvas 1188x540 (the page
-caps its own ratio at 1.5). Phone model and browser: not recorded yet.
+The owner's OnePlus 13 (browser not recorded), build `3a37f7c6`, pixel ratio
+4, canvas 1188x540 (the page caps its own ratio at 1.5). The first table is
+the day's third attempt; an earlier one had the hall and cave rows marked
+"(paused)" and was thrown away.
 
 | Scene | Median ms | 95th percentile ms | Shortest ms | Frames | Triangles | Draws | Enemies | Near |
 | ----- | --------- | ------------------ | ----------- | ------ | --------- | ----- | ------- | ---- |
@@ -139,5 +140,12 @@ How to read it:
   by the refresh. Time on the graphics chip cannot be read from a page on
   most phones.
 
-A second run on another day, with the phone and browser named, would show the
-spread.
+A second run the same day. The owner paused once in the hall on purpose, the
+row was marked "(paused)" as it should be, and it is left out:
+
+| Scene | Median ms | 95th percentile ms | Shortest ms | Frames | Triangles | Draws | Enemies | Near |
+| ----- | --------- | ------------------ | ----------- | ------ | --------- | ----- | ------- | ---- |
+| cave  | 16.6      | 16.7               | 16.4        | 1808   | 81835     | 113   | 47      | 4    |
+| big   | 16.6      | 16.7               | 16.4        | 1809   | 14809     | 239   | 142     | 7    |
+
+The two runs agree to the frame: there is no spread to speak of at this load.
