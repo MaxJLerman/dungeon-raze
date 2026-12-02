@@ -328,7 +328,8 @@ const ASSETS = (() => {
         },
         (err) => {
           st[kind][name] = "failed";
-          warn(file, err);
+          // quiet: the skinned draw has already warned, once, for every body
+          if (!(err && err.quiet)) warn(file, err);
         },
       )
       .finally(() => pending--);
@@ -341,6 +342,9 @@ const ASSETS = (() => {
   // throws, every bitmap is closed and every texture and mesh this body made
   // is deleted before the throw marks it failed.
   async function makeBody(p, e) {
+    // the skinned program first, before anything is uploaded: if it will not
+    // build, every body fails, and SKIN has warned once for all of them
+    if (!SKIN.ready()) throw Object.assign(new Error("no skinned program"), { quiet: true });
     if (!p.ibm) throw new Error("no inverse bind matrices");
     // each joint's place in the manifest's joint list, which clips are written on
     // (a body may hold only some of them); a joint the list lacks fails the body

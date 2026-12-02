@@ -5,6 +5,9 @@
 // figures are queued and drawn together by flush(), which render() calls just
 // before R.end(). The fragment shader is the lit one with TEX, so a skinned
 // body is lit, tooned, rimmed, fogged and tripped as a block figure is.
+// The program is built before the first body is uploaded (ready()); if that
+// or a flush fails, the skinned draw is dead for the page's life, with one
+// warning, and every figure is drawn as blocks.
 
 // rows of the joint texture: the most skinned figures one frame can draw
 const SKIN_MAX = 256;
@@ -29,7 +32,9 @@ const SKIN = (() => {
     jtex = null,
     white = null,
     rows = null,
-    n = 0;
+    n = 0,
+    // the program would not build, or a flush threw: nothing is queued again
+    skinDead = false;
   // the queue, reused frame to frame: { meshes, rim, em, k, hue, dark }
   const items = [],
     used = [];
@@ -113,11 +118,56 @@ const SKIN = (() => {
     o[1] = v ? v[1] : 0;
     o[2] = v ? v[2] : 0;
   };
+  // Empties the queue, keeping its reused items.
+  function skinDrop() {
+    for (let i = 0; i < n; i++) items[i].meshes = null;
+    n = 0;
+    used.length = 0;
+  }
+  // The skinned draw gone for the page's life: the queue emptied, one warning
+  // (never an error: a fallback is not one), and every later queue refused.
+  function skinDie(e) {
+    skinDrop();
+    if (skinDead) return;
+    skinDead = true;
+    console.warn("skin: the skinned draw failed, so figures are drawn as blocks (" + ((e && e.message) || e) + ")");
+  }
+  // The program and the joint texture, built once, before the first body is
+  // uploaded (makeBody calls this). True when they are there; false once they
+  // would not build (a shader a phone's driver refuses), with one warning, and
+  // then for the page's life, so every body fails to load and draws blocks.
+  // Throws, and stays alive, only when there is no WebGL context yet.
+  function skinReady() {
+    if (skinDead) return false;
+    if (prog) return true;
+    const gl = R.gl;
+    if (!gl) throw new Error("no WebGL context yet");
+    try {
+      const built = R.litProg(VS_SKIN, ["TEX"]);
+      jtex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, jtex);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, TW, SKIN_MAX);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.bindTexture(gl.TEXTURE_2D, null);
+      prog = built;
+    } catch (e) {
+      skinDie(e);
+      return false;
+    }
+    return true;
+  }
+  // render() calls this at the start of a frame: rows queued in a frame that
+  // threw before its flush are not carried into this one.
+  function skinBegin() {
+    if (n) skinDrop();
+  }
   // Queues meshes (a body's level of detail) for this frame's flush with mats,
   // nJ x 16 floats, and the trip values current now. False, and nothing
-  // queued, once every row is taken (the caller draws its block figure).
+  // queued, once every row is taken or the skinned draw is dead (the caller
+  // draws its block figure).
   function queue(meshes, mats, nJ, rim, em) {
-    if (n >= SKIN_MAX || nJ * 4 > TW) return false;
+    if (skinDead || n >= SKIN_MAX || nJ * 4 > TW) return false;
     if (!rows) rows = new Float32Array(SKIN_MAX * ROW);
     rows.set(mats.subarray(0, nJ * 16), n * ROW);
     const it =
@@ -132,19 +182,33 @@ const SKIN = (() => {
     return true;
   }
   // Draws the queue, grouped by mesh, and empties it. Ends with the world's
-  // lit program bound and the frame's trip values as they were.
+  // lit program bound and the frame's trip values as they were. Never throws
+  // out of a frame: on a throw the queue is emptied, the program and the trip
+  // put back, and the skinned draw dies (one warning).
   function flush() {
     if (!n) return;
+    if (skinDead || !prog) return skinDrop();
     const gl = R.gl,
-      S = R.stats;
-    if (!prog) {
-      prog = R.litProg(VS_SKIN, ["TEX"]);
-      jtex = gl.createTexture();
-      gl.bindTexture(gl.TEXTURE_2D, jtex);
-      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, TW, SKIN_MAX);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      k0 = R.tripV.k,
+      h0 = R.tripV.hue,
+      d0 = R.tripV.dark;
+    try {
+      skinDraw(gl);
+    } catch (e) {
+      try {
+        gl.bindVertexArray(null);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, null);
+        R.trip(k0, h0, d0);
+        R.useProg(null);
+      } catch (e2) {
+        /* a context that will not answer: the warning below says enough */
+      }
+      skinDie(e);
     }
+  }
+  function skinDraw(gl) {
+    const S = R.stats;
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, jtex);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, TW, n, gl.RGBA, gl.FLOAT, rows, 0);
@@ -179,11 +243,9 @@ const SKIN = (() => {
     }
     gl.bindVertexArray(null);
     gl.bindTexture(gl.TEXTURE_2D, null);
-    for (let i = 0; i < n; i++) items[i].meshes = null;
-    n = 0;
-    used.length = 0;
+    skinDrop();
     R.trip(k0, h0, d0);
     R.useProg(null);
   }
-  return { mesh, tex, free, queue, flush };
+  return { mesh, tex, free, ready: skinReady, begin: skinBegin, queue, flush, dead: () => skinDead };
 })();

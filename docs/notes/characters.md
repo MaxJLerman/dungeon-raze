@@ -418,12 +418,22 @@ the program and the joint texture are in `rendering.md`, "The skinned program".
 - `SKIN.tex(bitmap)` returns an `SRGB8_ALPHA8` texture, mipmapped.
 - `SKIN.free(meshes, texs)` deletes meshes (vertex array and `bufs`) and
   textures made by the two above, never the shared white one.
+- `SKIN.ready()` builds the skinned program and the joint texture, once;
+  `makeBody` calls it before it uploads anything. If they will not build the
+  skinned draw is dead for the page's life (`SKIN.dead()`), with one warning,
+  and every body fails ("When the program will not build" in `rendering.md`).
 - `SKIN.queue(meshes, mats, nJ, rim, em)` queues a figure for this frame:
   `mats` is `nJ x 16` floats, each joint's world x joint x inverse bind. There
   is **no bind pose with identity joint matrices**: the positions are
   quantised to the file's box and only the inverse bind matrices undo that.
-  Returns `false`, queuing nothing, once `SKIN_MAX` (256) figures are queued.
-- `SKIN.flush()` draws and empties the queue; `render()` calls it.
+  Returns `false`, queuing nothing, once `SKIN_MAX` (256) figures are queued,
+  or while the skinned draw is dead.
+- `SKIN.begin()` empties the queue as a frame begins (`render()` calls it after
+  `R.begin()`), so a frame that threw before its flush carries nothing over. A
+  test that queues does it inside the frame, from a wrapped `SKIN.flush`.
+- `SKIN.flush()` draws and empties the queue; `render()` calls it. It never
+  throws out of a frame: a throw inside empties the queue, puts the program
+  and the trip back and kills the skinned draw, with one warning.
 
 `tests/t50.mjs` (run with `FIGS=rigged` in `hub` mode) holds `ASSETS` and
 `SKIN`: nothing asked of `assets/` before a body is wanted; the Tanker
@@ -443,7 +453,11 @@ no logged error or unhandled rejection, `pending()` back to 0, and every
 texture, vertex array and buffer made deleted (none made for `badimg`; 5, 2
 and 10 made and deleted for `meshfail`). The count of `main` meshes is read
 from the committed file by the test. Look at
-`shots/rig-rest.png`.
+`shots/rig-rest.png`. Run it again with `BADSHADER=1` (a fresh page whose
+`R.litProg` throws for the skinned program only): the Tanker's body
+`"failed"`, its clip sets `"ready"`, `SKIN.dead()`, the Tanker drawn as blocks
+in ten frames each with draws, exactly one warning and no logged error
+(`shots/rig-tanker-badshader.png`).
 
 ## The clip player
 

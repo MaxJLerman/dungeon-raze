@@ -7,6 +7,8 @@
 // Run with: node build.mjs && FIGS=rigged SCRIPT=$PWD/tests/t50.mjs node test.mjs hub
 // and again in a fresh page with the Tanker's file missing (Review Focus 1):
 //   MISSING=1 FIGS=rigged SCRIPT=$PWD/tests/t50.mjs node test.mjs hub
+// and in a fresh page whose skinned program will not build (blocks, one warning, no error):
+//   BADSHADER=1 FIGS=rigged SCRIPT=$PWD/tests/t50.mjs node test.mjs hub
 // Every step returns an object with a boolean `pass`.
 import fs from "node:fs";
 
@@ -115,13 +117,15 @@ const SKINNED = [
   step("each item is drawn under the trip it was queued under, and the frame's trip is put back", `
     const b = ASSETS.body("tanker"), mats = window.__restMats, t0 = R.trip, f0 = SKIN.flush, log = [];
     let before = null, after = null;
-    R.trip(0, 0, 0);
-    SKIN.queue(b.lods.main, mats, b.nJ, null, null);
-    R.trip(0.5, 1, 0.25);
-    SKIN.queue(b.lods.main, mats, b.nJ, null, null);
-    R.trip(0, 0, 0);
     R.trip = (k, h, d) => { log.push([k, h, d]); return t0(k, h, d); };
-    SKIN.flush = () => { before = { ...R.tripV }; log.length = 0; f0(); after = { ...R.tripV }; };
+    // queued inside the frame (render empties the queue as a frame begins), under two trips
+    SKIN.flush = () => {
+      R.trip(0, 0, 0);
+      SKIN.queue(b.lods.main, mats, b.nJ, null, null);
+      R.trip(0.5, 1, 0.25);
+      SKIN.queue(b.lods.main, mats, b.nJ, null, null);
+      R.trip(0, 0, 0);
+      before = { ...R.tripV }; log.length = 0; f0(); after = { ...R.tripV }; };
     DF.render();
     R.trip = t0;
     SKIN.flush = f0;
@@ -129,16 +133,25 @@ const SKINNED = [
     return { pass: warped && R.stats.skinDraws === 2 * b.lods.main.length &&
         JSON.stringify(before) === JSON.stringify(after), log, before, after };`),
   step("with every row taken the next queue is refused and the frame still draws", `
-    const b = ASSETS.body("tanker"), mats = window.__restMats;
-    let ok = 0;
-    for (let i = 0; i < SKIN_MAX; i++) if (SKIN.queue(b.lods.main, mats, b.nJ, null, null) === true) ok++;
-    const extra = SKIN.queue(b.lods.main, mats, b.nJ, null, null);
-    DF.render();
+    const b = ASSETS.body("tanker"), mats = window.__restMats, f0 = SKIN.flush;
+    let ok = 0, extra = null;
+    // queued inside the frame, before its flush
+    SKIN.flush = () => {
+      for (let i = 0; i < SKIN_MAX; i++) if (SKIN.queue(b.lods.main, mats, b.nJ, null, null) === true) ok++;
+      extra = SKIN.queue(b.lods.main, mats, b.nJ, null, null);
+      f0(); };
+    try { DF.render(); } finally { SKIN.flush = f0; }
     const full = R.stats.skinDraws, draws = R.stats.draws;
     DF.render();
     const next = R.stats.skinDraws;
     return { pass: SKIN_MAX === 256 && ok === 256 && extra === false && full === 256 * b.lods.main.length &&
         draws > full && next === 0, ok, extra, full, next };`),
+  step("rows queued in a frame that ended before its flush are not drawn in the next", `
+    const b = ASSETS.body("tanker"), mats = window.__restMats;
+    // as if a render had thrown after queueing: three rows left in the queue
+    for (let i = 0; i < 3; i++) SKIN.queue(b.lods.main, mats, b.nJ, null, null);
+    DF.render();
+    return { pass: R.stats.skinDraws === 0 && R.stats.draws > 0, skin: R.stats.skinDraws };`),
   // The real loading path with the network stood in for: fetch answers the two test-only names with
   // the Tanker's own bytes, as they are (meshfail) or with every image but the first overwritten
   // with zeros past its first 16 bytes (badimg), so the file parses and its images do not decode.
@@ -459,6 +472,58 @@ const RIGGED = [
   step("put back", `const p = G.player, g = p.fig.rig.gear;
     DF.cam.dist = 5.6; DF.cam.pitch = 0.3; g.headN.vis = g.armL.vis = true; p.state = "free";
     return { pass: true };`, { wait: 300 }),
+  // B1, last: it ends the skinned draw for this page. A draw that throws inside the flush never
+  // throws out of the frame: the queue is emptied, the program and the trip put back, one warning,
+  // and every later frame draws the Tanker as blocks
+  step("a flush that throws ends the skinned draw quietly: blocks from then on, one warning, no error", `${RIG}
+    const warns = [], errs = [], cw = console.warn, ce = console.error, rej = (ev) => errs.push("unhandled " + ev.reason);
+    console.warn = (...a) => (warns.push(a.join(" ")), cw(...a));
+    console.error = (...a) => (errs.push(a.join(" ")), ce(...a));
+    window.addEventListener("unhandledrejection", rej);
+    const unwatch = () => { console.warn = cw; console.error = ce; window.removeEventListener("unhandledrejection", rej); };
+    const gl = R.gl, d0 = gl.drawElements, f = G.player.fig, frames = [];
+    let threw = null, trip = null;
+    try {
+      gl.drawElements = () => { throw new Error("test: a draw that fails"); };
+      try { DF.render(); } catch (e) { threw = e.message; }
+      gl.drawElements = d0;
+      trip = { ...R.tripV };
+      for (let i = 0; i < 10; i++) {
+        const roots = drawn(() => DF.render());
+        frames.push({ draws: R.stats.draws, skin: R.stats.skinDraws, blocks: roots.includes(f.root) });
+      }
+      return { pass: threw === null && SKIN.dead() === true && warns.length === 1 && /skin/.test(warns[0]) && errs.length === 0 &&
+          trip.k === 0 && trip.hue === 0 && trip.dark === 0 && frames.every((x) => x.draws > 0 && x.skin === 0 && x.blocks),
+        threw, warns, errs, frames: frames.slice(0, 2) };
+    } finally { gl.drawElements = d0; unwatch(); }`, { wait: 300, shot: "rig-tanker-flushfail" }),
+];
+
+// B1 in a fresh page: the skinned program will not build (as a phone's driver might refuse it), so
+// every body fails, one warning, no logged error, and frames go on drawing the Tanker as blocks
+const BADSHADER = [
+  step("a skinned program that will not build: the Tanker is drawn as blocks, warned of once, with no error", `${RIG}
+    const warns = [], errs = [], cw = console.warn, ce = console.error, rej = (ev) => errs.push("unhandled " + ev.reason);
+    console.warn = (...a) => (warns.push(a.join(" ")), cw(...a));
+    console.error = (...a) => (errs.push(a.join(" ")), ce(...a));
+    window.addEventListener("unhandledrejection", rej);
+    const unwatch = () => { console.warn = cw; console.error = ce; window.removeEventListener("unhandledrejection", rej); };
+    const l0 = R.litProg;
+    R.litProg = (vs, defs) => { if (/uJoints/.test(vs)) throw new Error("test: the skinned shader does not compile"); return l0(vs, defs); };
+    try {
+      DF.setClass("tanker");
+      DF.render();
+      const s = await settle("body", "tanker"), c = [await settle("clips", "core"), await settle("clips", "tankerclips")];
+      await sleep(300);
+      const f = G.player.fig, frames = [];
+      for (let i = 0; i < 10; i++) {
+        const roots = drawn(() => DF.render());
+        frames.push({ draws: R.stats.draws, skin: R.stats.skinDraws, blocks: roots.includes(f.root) });
+      }
+      return { pass: s === "failed" && ASSETS.want("body", "tanker") === "failed" && c.every((v) => v === "ready") && SKIN.dead() === true &&
+          SKIN.queue([], new Float32Array(16), 1, null, null) === false && !f.rig && warns.length === 1 && /skin/.test(warns[0]) &&
+          errs.length === 0 && ASSETS.pending() === 0 && frames.length === 10 && frames.every((x) => x.draws > 0 && x.skin === 0 && x.blocks),
+        s, c, warns, errs, frames: frames.slice(0, 2) };
+    } finally { R.litProg = l0; unwatch(); }`, { wait: 300, shot: "rig-tanker-badshader" }),
 ];
 
 // Review Focus 1 in a fresh page: the manifest names a Tanker file that is not there
@@ -488,4 +553,4 @@ const MISSING = [
     }`, { wait: 300, shot: "rig-tanker-missing" }),
 ];
 
-export default process.env.MISSING ? MISSING : [...SKINNED, ...RIGGED];
+export default process.env.MISSING ? MISSING : process.env.BADSHADER ? BADSHADER : [...SKINNED, ...RIGGED];

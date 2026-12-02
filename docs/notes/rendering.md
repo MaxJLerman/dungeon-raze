@@ -398,9 +398,13 @@ the image's top left), so the shader reads them in linear light as it works.
 `SKIN.queue(meshes, mats, nJ, rim, em)` copies `mats` into the frame's next row
 and notes `rim`, `em` and `R.tripV`; past `SKIN_MAX` rows it returns `false`
 and queues nothing, and the caller draws its block figure (never with another
-figure's joints). `render()` calls `SKIN.flush()` just before `R.end()`, after
+figure's joints). `render()` calls `SKIN.begin()` right after `R.begin()`,
+which empties a queue a frame left behind (a `render` that threw before its
+flush), so rows are never carried into the next frame; a test that queues
+must queue inside the frame (wrap `SKIN.flush` and queue before calling the
+real one). `render()` calls `SKIN.flush()` just before `R.end()`, after
 every solid draw: it uploads the rows used in one `texSubImage2D`, binds the
-skinned program (`R.litProg(VS_SKIN, ["TEX"])`, built on the first flush) with
+skinned program (`R.litProg(VS_SKIN, ["TEX"])`) with
 `R.useProg`, sets `uToon` 1, and draws the queue grouped by mesh (one VAO and
 texture bind per mesh, then a draw per item that holds it, with that item's
 row, rim, emissive and trip: `R.trip` is called only when the item's values
@@ -408,6 +412,29 @@ differ from those set). Each draw adds to `draws`, `tris`, `skinDraws` and
 `figTris`. It ends by putting back the trip values it found, calling
 `R.useProg(null)` and emptying the queue, so every draw after it behaves as
 before. An empty queue does nothing at all.
+
+**When the program will not build, or a flush throws.** Every run before the
+phone was SwiftShader, so a real driver may refuse `VS_SKIN`. The program and
+the joint texture are built by `SKIN.ready()`, which `makeBody` (`07i_gltf.js`)
+calls before it uploads anything of the first body, inside a `try`. If it
+throws, the skinned draw is dead for the page's life: one `console.warn`
+(`skin: the skinned draw failed ...`, never an error), every body then fails
+to load without a second warning (the library's error is marked `quiet`),
+`SKIN.queue` returns `false`, and `rigDraw` and `rigCrowd` draw block figures
+through their usual paths. `flush()` never throws out of a frame: if anything
+in it throws it empties the queue, unbinds the vertex array and texture, puts
+back the trip values and `R.useProg(null)`, and dies the same way.
+`SKIN.dead()` says which. `ready()` throws (and stays alive) only when there is
+no context yet. `t50` holds both: `BADSHADER=1` (the build refused: the Tanker
+in blocks, one warning, no error, ten frames drawn) and its last step (a draw
+that throws inside the flush).
+
+**Nothing may call `R.drawWorld` or `R.drawNode` while the skinned program is
+bound.** Both write their uniforms to `lit.u`, the world's lit program, not to
+the program bound now, so a call between `R.useProg(prog)` and
+`R.useProg(null)` would draw with the skinned program and the world's uniform
+locations. `flush()` draws only its own meshes, and `R.drawNode` for the gear
+runs before it.
 
 **A frame with no skinned draw is what it was, byte for byte.** Hashes of
 whole frames (hall and cave 99, `G.t` 5, the camera pinned, `toDataURL` read in

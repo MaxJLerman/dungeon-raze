@@ -1212,6 +1212,9 @@ function render() {
   const tk = tripAmount(),
     th = tk > 0 ? tripHue(G.t) : 0;
   R.begin();
+  // the skinned queue starts the frame empty (07j_skin.js), even after a frame
+  // that threw before its flush
+  SKIN.begin();
   R.trip(tk, th, 0);
   R.drawWorld(visiblePieces(w, R.cam.x, R.cam.z, p.x, p.z));
   R.trip(0, 0, 0);

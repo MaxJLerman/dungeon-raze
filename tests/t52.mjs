@@ -93,10 +93,14 @@ export default [
         a, b, posedAt: pa, after: pb, worst, type: e.type };
     } finally { SKIN.queue = q0; st.poseF = -Infinity; DF.render(); }`),
   step("a full joint texture: the figures past it drawn as block figures (Review Focus 3)", `
-    const far = ASSETS.body("standin").lods.far, zero = new Float32Array(23 * 16);
-    // every row but the player's and five taken before the frame: zero matrices draw nothing
-    for (let i = 0; i < SKIN_MAX - 1 - 5; i++) SKIN.queue(far, zero, 23, null, null);
-    const r = frame();
+    const far = ASSETS.body("standin").lods.far, zero = new Float32Array(23 * 16), q1 = SKIN.queue;
+    // every row but the player's and five taken inside the frame (render empties the queue as a
+    // frame begins), just before its first figure is queued: zero matrices draw nothing
+    let filled = false, r;
+    SKIN.queue = (...a) => {
+      if (!filled) { filled = true; for (let i = 0; i < SKIN_MAX - 1 - 5; i++) q1(far, zero, 23, null, null); }
+      return q1(...a); };
+    try { r = frame(); } finally { SKIN.queue = q1; }
     return { pass: r.near + r.far === 5 && r.blocks === r.up - 5 && r.up > 5 && r.refused === r.up - 5, ...r };`),
   step("the cave's crowd, for the screenshot", `
     DF.render();
