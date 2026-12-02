@@ -472,6 +472,7 @@ function loadOpt() {
       if (num(d.o.topac, 0.2, 1)) OPT.topac = d.o.topac;
       if (typeof d.o.tnotch === "boolean") OPT.tnotch = d.o.tnotch;
       OPT.sound = typeof d.o.sound === "boolean" ? d.o.sound : true;
+      if (d.o.figs === "rigged" || d.o.figs === "blocks") OPT.figs = d.o.figs;
     }
   } catch (e) {
     /* ignore */

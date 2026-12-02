@@ -28,7 +28,25 @@ export default [
     const back = OPT.figs, off = DF.figsOn(), saved2 = JSON.parse(localStorage.getItem("dungeon-raze.v2")).o.figs;
     return { pass: saved === "rigged" && on === true && back === "blocks" && off === false && saved2 === "blocks",
       saved, on, back, off, saved2 };`),
-  step("figsOn follows the default when nothing is chosen", `
+  step("a saved choice is restored by loadOpt, a bad one is not", `
+    DF.figsFromUrl("?figs=rigged");
+    OPT.figs = null;
+    DF.loadOpt();
+    const a = OPT.figs;
+    const d = JSON.parse(localStorage.getItem("dungeon-raze.v2"));
+    d.o.figs = "xyz";
+    localStorage.setItem("dungeon-raze.v2", JSON.stringify(d));
+    OPT.figs = null;
+    DF.loadOpt();
+    const b = OPT.figs;
+    OPT.figs = "blocks";
+    DF.loadOpt();
+    const c = OPT.figs;
+    OPT.figs = "blocks";
+    DF.saveOpt();
+    const saved = JSON.parse(localStorage.getItem("dungeon-raze.v2")).o.figs;
+    return { pass: a === "rigged" && b === null && c === "blocks" && saved === "blocks", a, b, c, saved };`),
+    step("figsOn follows the default when nothing is chosen", `
     const was = OPT.figs;
     OPT.figs = null;
     const a = DF.figsOn();

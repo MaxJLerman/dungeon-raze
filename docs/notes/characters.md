@@ -84,10 +84,11 @@ figure is drawn as. Its three values are `null` (not chosen), `"rigged"` and
   or `figs=blocks`, and ignores any other value, an empty one included. `boot`
   calls it with `location.search` right after `loadOpt()`, so an address beats a
   saved choice and is saved in its turn.
-- No menu control exists yet, and `loadOpt` does not read `figs` back: only the
-  address sets it, and it holds for that page load. `OPT.figs` is written to the
-  save, but the next load starts `null` until the address names it again. A
-  control, with the read, comes with the stage that lets a player choose.
+- No menu control exists yet: only the address sets the choice. `loadOpt` reads
+  `figs` back, accepting only `"rigged"` and `"blocks"` (any other saved value
+  leaves `OPT.figs` as it was), so a choice made by an address is remembered by
+  the page. Boot loads the saved options first and then the address, so the
+  address wins over the saved value.
 - With `blocks` the page requests nothing from `assets/`; `t46` holds that with
   `window.__assetHits()`.
 
