@@ -9,6 +9,7 @@ the packs. What it makes and how the game reads it is in
 npm run assets                 # writes assets/ (and deletes a file the manifest no longer names)
 npm run assets -- --check      # builds in memory; exits 1 naming each committed file that would change
 npm run assets -- --raw <dir>  # reads the packs from <dir> instead of vendor/packs/
+node tools/assets/marks.mjs <set> <clip>   # the hands' speed in a committed clip, frame by frame
 ```
 
 The raw packs are data. The step parses their JSON and copies numbers and
@@ -19,15 +20,17 @@ listed in `sources.json` and stops on any other.
 
 | File | What it does |
 | --- | --- |
-| `build.mjs` | The command: reads the sources, makes each body of `recipes.mjs`, checks what it wrote, writes `assets/` or compares with it. Prints the measured numbers. |
-| `recipes.mjs` | `BODIES`: what each body is made of and its budgets. |
+| `build.mjs` | The command: reads the sources, makes each body and each clip set of `recipes.mjs`, checks what it wrote and the carry, writes `assets/` or compares with it. Prints the measured numbers. |
+| `recipes.mjs` | `BODIES`: what each body is made of and its budgets. `CLIPS`: each clip, its set and its source. |
+| `marks.mjs` | The hands' speed through a committed clip, for setting hit marks. Reads only `assets/`. |
 | `sources.json` | Every raw file read, its pack, licence and where it came from. `assets/CREDITS.md` is written from it. |
-| `lib/gltf.mjs` | Reads a source `.gltf` with its `.bin`, and a `.glb` in memory (to read back what was written). |
+| `lib/gltf.mjs` | Reads a source `.gltf` with its `.bin`, or a `.glb` (a source, or what was written, read back), decoding `EXT_meshopt_compression`. |
 | `lib/mat.mjs` | 4x4 matrices and quaternions. |
 | `lib/skeleton.mjs` | The house skeleton, the rebind and its check, the stand-in's fist. |
 | `lib/body.mjs` | Merging parts onto one skeleton, cutting a head or hands by joint weight, folding the fingers, welding, simplifying, counting boundary edges. |
 | `lib/texture.mjs` | Decoding, cutting an image to the part its UVs use, the hue, resizing, packing an atlas, WebP. |
-| `lib/write.mjs` | The glTF binary, with the quantisation. |
+| `lib/clips.mjs` | The carry onto the house skeleton, the joiner, the mirror, closing a loop, and `stand`. |
+| `lib/write.mjs` | The glTF binary of a body, with the quantisation, and of a clip set. |
 
 `lib/gltf.mjs` and `lib/mat.mjs` are not in the plan's list of files: reading a
 source and the matrix code are each used by three of the others.
@@ -90,14 +93,32 @@ source and the matrix code are each used by three of the others.
 - **WebP at quality 85, effort 6**, sharp on one thread with its cache off, so
   the same pixels give the same bytes.
 
+- **Clip sets keep one rotation channel per joint, fingers included**, though
+  the fingers hold one pose: `gltfParse` needs every channel of a clip on one
+  input, and a finger held by its node's rest instead would make the file's
+  nodes differ from its bind. Rotations are normalised `SHORT`, which halves
+  them (under 0.01 degrees off); all of it in `FLOAT` would still fit the
+  budget. The pelvis's translation is `FLOAT`. The clip writer is in
+  `lib/write.mjs`, beside the body's, sharing the container code.
+- **Mesh2Motion's clips are read through meshoptimizer's decoder** (the package
+  already pinned for the simplifier): each compressed buffer view is decoded
+  into its fallback buffer and then read as any other.
+- **A loop is closed by spreading** the gap between its last and first frame
+  over the last six frames. Mesh2Motion's loops are open by about half a frame
+  (5 to 7 degrees at the calf); the libraries' by under 1.3 degrees or not at
+  all. The numbers are printed every run and in `characters.md`, "Clips".
+
 ## Filling `vendor/packs` on a fresh machine
 
 The packs need a person to download them (itch.io), so they are not fetched by
-script. Download the two Quaternius packs named in `sources.json` (Modular
-Character Outfits - Fantasy and Universal Base Characters, Standard, the free
-versions) from quaternius.com, unzip each into
-`vendor/packs/quaternius-inbox/` under the folder names the paths in
-`sources.json` use, and run `npm run assets -- --check`. On the owner's machine
+script. Download the four Quaternius packs named in `sources.json` (Modular
+Character Outfits - Fantasy, Universal Base Characters, Universal Animation
+Library and Universal Animation Library 2, Standard, the free versions) from
+quaternius.com, unzip each into `vendor/packs/quaternius-inbox/` under the
+folder names the paths in `sources.json` use, put the three Mesh2Motion clips
+it names (from github.com/Mesh2Motion/mesh2motion-app, CC0, its licence file
+`LICENSE-CC0.MD`) under `vendor/packs/mesh2motion/human/animations/`, and run
+`npm run assets -- --check`. On the owner's machine
 `vendor/packs` is a link to the model gallery's folder:
 
 ```bash

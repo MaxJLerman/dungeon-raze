@@ -1,10 +1,10 @@
-// A body as a glTF binary in the subset gltfParse reads (docs/notes/characters.md,
+// A body, or a clip set, as a glTF binary in the subset gltfParse reads (docs/notes/characters.md,
 // "The model reader"): one skin, one primitive per mesh, positions strided to 8 bytes,
 // quantised attributes (KHR_mesh_quantization), WebP images in the file
 // (EXT_texture_webp). The same input gives the same bytes.
 import { mul, trs } from "./mat.mjs";
 
-const F32 = 5126, U8 = 5121, U16 = 5123, U32 = 5125;
+const F32 = 5126, U8 = 5121, I16 = 5122, U16 = 5123, U32 = 5125;
 
 // body: { sk: { names, parent, local, ibm }, meshes: [{ name, material, verts, index }],
 //   materials: [{ name, image }], images: [Uint8Array] }. A vertex is { p, uv, joints, weights }.
@@ -106,6 +106,12 @@ export function writeGlb(body) {
     bufferViews: views,
     buffers: [{ byteLength: 0 }],
   };
+  return { bytes: container(json, chunks, at), step: ext.map((e) => e / 65535) };
+}
+
+// The binary container: the JSON (padded with spaces) and the chunks, which
+// run `at` bytes, as one binary chunk padded to 4.
+function container(json, chunks, at) {
   const padTo4 = (n) => (n + 3) & ~3;
   const binLen = padTo4(at);
   json.buffers[0].byteLength = binLen;
@@ -121,7 +127,65 @@ export function writeGlb(body) {
   dv.setUint32(p, binLen, true), dv.setUint32(p + 4, 0x004e4942, true);
   p += 8;
   for (const c of chunks) out.set(c, p), (p += c.byteLength);
-  return { bytes: out, step: ext.map((e) => e / 65535) };
+  return out;
+}
+
+// A clip set: the house joints as nodes at their bind (the body's locals), one
+// skin of them in house order with their inverse bind matrices and no mesh,
+// and one animation per clip. Every channel of a clip shares one input (frames
+// at 1/30 s). The pelvis's translation is FLOAT; every joint but the root has
+// a rotation channel, normalised SHORT, all of a clip's in one buffer view.
+// sk: { names, parent, local, ibm }; clips: [{ name, frames, rot, hip }].
+export function writeClips(sk, clips) {
+  const chunks = [], views = [], accessors = [];
+  let at = 0;
+  const view = (bytes) => {
+    const pad = (4 - (at % 4)) % 4;
+    if (pad) chunks.push(new Uint8Array(pad)), (at += pad);
+    views.push({ buffer: 0, byteOffset: at, byteLength: bytes.byteLength });
+    chunks.push(new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength));
+    at += bytes.byteLength;
+    return views.length - 1;
+  };
+  const nJ = sk.names.length, pelvis = sk.names.indexOf("pelvis");
+  const ibm = new Float32Array(nJ * 16);
+  sk.ibm.forEach((m, h) => ibm.set(m, h * 16));
+  accessors.push({ bufferView: view(ibm), componentType: F32, count: nJ, type: "MAT4" });
+  const animations = clips.map((c) => {
+    const times = Float32Array.from({ length: c.frames }, (_, f) => f / 30);
+    const input = accessors.push({ bufferView: view(times), componentType: F32, count: c.frames, type: "SCALAR", min: [0], max: [times[c.frames - 1]] }) - 1;
+    const hip = accessors.push({ bufferView: view(Float32Array.from(c.hip)), componentType: F32, count: c.frames, type: "VEC3" }) - 1;
+    // rotations, joint after joint, each joint's frames together
+    const q = new Int16Array((nJ - 1) * c.frames * 4);
+    for (let h = 1; h < nJ; h++)
+      for (let f = 0; f < c.frames; f++)
+        for (let k = 0; k < 4; k++) q[((h - 1) * c.frames + f) * 4 + k] = Math.round(c.rot[(f * nJ + h) * 4 + k] * 32767);
+    const rv = view(q);
+    const samplers = [{ input, output: hip }], channels = [{ sampler: 0, target: { node: pelvis, path: "translation" } }];
+    for (let h = 1; h < nJ; h++) {
+      const output = accessors.push({ bufferView: rv, byteOffset: (h - 1) * c.frames * 8, componentType: I16, normalized: true, count: c.frames, type: "VEC4" }) - 1;
+      channels.push({ sampler: samplers.push({ input, output }) - 1, target: { node: h, path: "rotation" } });
+    }
+    return { name: c.name, channels, samplers };
+  });
+  const nodes = sk.names.map((name, h) => {
+    const n = { name, rotation: sk.local[h].r.map(f32), translation: sk.local[h].t.map(f32) };
+    const kids = sk.parent.map((p, c) => (p === h ? c : -1)).filter((c) => c >= 0);
+    if (kids.length) n.children = kids;
+    return n;
+  });
+  const json = {
+    asset: { version: "2.0", generator: "DungeonRaze asset step" },
+    scene: 0,
+    scenes: [{ nodes: [0] }],
+    nodes,
+    skins: [{ inverseBindMatrices: 0, joints: sk.names.map((_, h) => h), skeleton: 0 }],
+    animations,
+    accessors,
+    bufferViews: views,
+    buffers: [{ byteLength: 0 }],
+  };
+  return container(json, chunks, at);
 }
 
 const f32 = (x) => Math.fround(x);

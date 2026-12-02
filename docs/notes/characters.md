@@ -262,19 +262,28 @@ Both print the numbers below every run. The output is deterministic: a second
 its pack, its licence, `CC0-1.0`, and where it came from); it stops on any other.
 Today: `Male_Ranger.gltf` (the outfit and the house skeleton) and
 `Superhero_Male_FullBody.gltf` (the head), their `.bin`, and five base-colour
-PNGs. The packs are data: the step parses their JSON and copies numbers and
-pixels out, and runs nothing in them.
+PNGs; for clips, `UAL1_Standard.glb` and `UAL2_Standard.glb` (the animation
+libraries, the files without root motion), Mesh2Motion's `strafe-left.glb`,
+`strafe-right.glb` and `walk-backwards.glb`, and `Female_Ranger.gltf` with its
+`.bin`, read only for the carry's check ("Clips"). A source is named by its file
+name without the extension, `.gltf` or `.glb`. The packs are data: the step
+parses their JSON and copies numbers and pixels out, and runs nothing in them.
 
 **What it writes.** `assets/manifest.json`, `assets/CREDITS.md` (from
-`sources.json`) and one glTF binary per body of `BODIES` (`tools/assets/recipes.mjs`),
-named `<body>.<first 8 hex of the sha256 of its bytes>.glb`:
+`sources.json`), one glTF binary per body of `BODIES` and one per clip set of
+`CLIPS` (`tools/assets/recipes.mjs`), each named `<name>.<first 8 hex of the
+sha256 of its bytes>.glb`:
 
 ```js
 { v: 1, joints: [/* the 53 house names */],
   bodies: { tanker:  { file, bytes, joints: 53, hip, lods: { main: tris } },
             standin: { file, bytes, joints: 23, hip, lods: { near: tris, far: tris } } },
-  clips: {} }
+  clips: { core: { file, bytes, hip, clips: { idle: { dur, frames, loop }, /* ... */ } },
+           tankerclips: { /* ... */ }, zombie: { /* ... */ } } }
 ```
+
+A clip set's `hip` is the pelvis rest height its clips were written for (the
+Tanker's, 0.9491 m); see "Clips".
 
 A body file is in `gltfParse`'s subset: one skin of the house joints in house
 order; one mesh of one primitive per level of detail and material, named
@@ -390,12 +399,179 @@ metal do not change. The eyebrows come out pale grey: the pack's hair image is
 grey, made to be tinted by its own shader, and the step does not tint it.
 
 **On a fresh machine**, `vendor/packs` is the folder holding
-`quaternius-inbox/<pack folder>/...` as the paths in `sources.json` name them.
-Download the two Quaternius packs (free, Standard, from quaternius.com) and
-unzip them there, or on the owner's machine link the gallery's copy:
+`quaternius-inbox/<pack folder>/...` and `mesh2motion/...` as the paths in
+`sources.json` name them. Download the four Quaternius packs (free, Standard,
+from quaternius.com: the outfits, the base characters and Universal Animation
+Library 1 and 2) and unzip them there, and put the three Mesh2Motion clips from
+its public GitHub repository (github.com/Mesh2Motion/mesh2motion-app, CC0) under
+`mesh2motion/human/animations/`, or on the owner's machine link the gallery's copy:
 `mkdir -p vendor && ln -s ../.superpowers/model-gallery/assets vendor/packs`.
 Then `npm run assets -- --check` exits 0. `npm run assets -- --raw <dir>`
 reads them from anywhere else.
 
 `tests/t47-assets.mjs` checks the committed output and needs no packs:
 `node tests/t47-assets.mjs`.
+
+## Clips
+
+`CLIPS` (`tools/assets/recipes.mjs`) names each output clip, its set (the file
+it goes in) and its source: `parts` played one after another (`file` is the
+source's file name without the extension, `clip` the animation in it, `from`
+and `to` cut it in seconds), `mirror` to swap left and right, `loop` for a
+cycle. The code is `tools/assets/lib/clips.mjs`.
+
+**The carry** (`carry(source, clip, house)`). A source's bind pose comes from
+its skin's inverse bind matrices, never its nodes. For each frame and each house
+joint, parents first: the source joint's rotation in the skeleton's own space
+(the product of joint locals from the root joint down; nothing above the root
+joint may carry a transform, and the step throws if one does) times the inverse
+of the source's bind rotation for that joint times the house bind rotation is
+the joint's world rotation; its local rotation is that with the parent's taken
+out. So a source standing in its bind pose puts the house in its bind pose, and
+a joint the source turns by some rotation in the world turns by the same one on
+the house. Joints match by name without regard to case (Mesh2Motion spells
+`Head` as `head`); a source joint with no house joint is dropped (the tips,
+`head_leaf`); the `root` keeps its bind (its track is dropped; a turn of the
+source's root still reaches the pelvis through the product); the 30 finger
+joints hold the stand-in's fist (`fistPose`, `lib/skeleton.mjs`) in every
+frame of every clip. **The pelvis** travels from its bind position by the
+source's travel times `house hip / source hip` (0.9491 / 0.9167 for both
+libraries), and the file holds its absolute local translation, so `gltfParse`'s
+`hip` is that travel. Scale channels are not read (the libraries key scales of
+1).
+
+**Resampling.** Every source is sampled at 30 fps over its length, `frames =
+round(dur x 30) + 1`, with the frames spread over the whole source length so
+the first and last frames are the source's own: the animation libraries are
+already 30 fps and come through key for key; Mesh2Motion's 24 fps clips of
+0.9583 s become 30 frames, 0.9667 s, 0.9% slower. `LINEAR` keys blend
+(rotations by slerp) and a `STEP` key is held. Mesh2Motion's files key each
+track sparsely, each on its own input; that is read as written.
+
+**Joining, cutting, mirroring, loops.** Joined parts share a frame when the
+next starts where the last ended (every joint within a degree, the pelvis
+within 1 cm), otherwise they follow a frame apart. `from` and `to` cut the
+sampled span. `mirror` gives each joint its twin's turn from bind reflected in
+X = 0 (a quaternion's y and z negated) and reflects the pelvis's travel;
+checked by hand on the walk, every joint lands within 0.0 mm of its twin's
+reflected position and mirroring twice returns the walk within 4e-6 degrees (the
+house bind is symmetric to 0.00 mm). No clip of the first table is mirrored. A
+**loop** is closed: the difference between its last frame and its first (per
+joint, and the pelvis's) is spread over the last six frames, growing to all of
+it at the last, which is then made the first exactly. A clip's rotations are
+kept on one side of the sphere frame to frame (q and -q are the same turn), so a
+`LINEAR` blend goes the short way; the test compares a loop's ends up to sign.
+
+**`stand`** is made, not read: the house bind pose with each upper arm turned by
+the shortest rotation that lays upperarm to lowerarm along -Y, each thigh along
+thigh to calf, the fingers in the fist. One frame (`dur` 0, read at 30 fps). On
+the Tanker's body the hands hang 0.000 m from the shoulders in X and 0.015 m in
+Z: the forearm in the bind pose is all but in line with the upper arm.
+
+**A clip file** holds the 53 house joints as nodes at the Tanker's bind locals,
+one skin of them in house order with their inverse bind matrices (the plain
+inverses, no quantisation; no mesh), and one animation per clip, named as the
+game calls it. Every channel of a clip shares one input (frames 1/30 s apart).
+The pelvis has a `FLOAT` translation channel; every joint but the root has a
+rotation channel, the fingers included, as normalised `SHORT` (1/32767 a
+component, under 0.01 degrees), one buffer view per clip holding them all,
+joint after joint. `SHORT` halves the rotations; all in `FLOAT` would still fit
+the budget. The JSON is 41% of `core` (one accessor, sampler and channel per
+joint and clip); Pages serves it compressed.
+
+### The clips, 2026-12-02
+
+| Set | Clip | Source | Frames | Seconds | Loop |
+| --- | --- | --- | --- | --- | --- |
+| `core` | `stand` | made | 1 | 0 | |
+| `core` | `idle` | UAL1 `Idle_Loop` | 76 | 2.5 | yes |
+| `core` | `walk` | UAL1 `Walk_Loop` | 41 | 1.3333 | yes |
+| `core` | `jog` | UAL1 `Jog_Fwd_Loop` | 29 | 0.9333 | yes |
+| `core` | `sprint` | UAL1 `Sprint_Loop` | 21 | 0.6667 | yes |
+| `core` | `strafe_l` | Mesh2Motion `strafe-left` | 30 | 0.9667 | yes |
+| `core` | `strafe_r` | Mesh2Motion `strafe-right` | 30 | 0.9667 | yes |
+| `core` | `back` | Mesh2Motion `walk-backwards` | 30 | 0.9667 | yes |
+| `core` | `roll` | UAL1 `Roll` | 45 | 1.4667 | |
+| `core` | `hit` | UAL1 `Hit_Chest` | 11 | 0.3333 | |
+| `core` | `knock` | UAL2 `Hit_Knockback` | 26 | 0.8333 | |
+| `core` | `death` | UAL1 `Death01` | 73 | 2.4 | |
+| `core` | `consume` | UAL2 `Consume` | 41 | 1.3333 | |
+| `tankerclips` | `sword_a` | UAL2 `Sword_Regular_A` (14 frames) then `_Rec` (30), on a shared frame | 43 | 1.4 | |
+| `tankerclips` | `sword_b` | UAL2 `Sword_Regular_B` (17) then `_Rec` (32), on a shared frame | 48 | 1.5667 | |
+| `tankerclips` | `sword_c` | UAL2 `Sword_Regular_C` | 61 | 2.0 | |
+| `tankerclips` | `shield_idle` | UAL2 `Idle_Shield_Loop` | 76 | 2.5 | yes |
+| `tankerclips` | `shield_block` | UAL2 `Sword_Block` | 38 | 1.2333 | |
+| `tankerclips` | `shield_bash` | UAL2 `Shield_OneShot` | 26 | 0.8333 | |
+| `tankerclips` | `shield_dash` | UAL2 `Shield_Dash` | 34 | 1.1 | |
+| `tankerclips` | `shield_break` | UAL2 `Idle_Shield_Break` | 33 | 1.0667 | |
+| `zombie` | `z_idle` | UAL2 `Zombie_Idle_Loop` | 41 | 1.3333 | yes |
+| `zombie` | `z_walk` | UAL2 `Zombie_Walk_Fwd_Loop` | 41 | 1.3333 | yes |
+
+`shield_idle` is marked a loop although the plan's table did not say so: its
+source is one. The seams of the two joined strikes differ by 0.16 and 0.49
+degrees.
+
+| File | Bytes |
+| --- | --- |
+| `core.<hash>.glb` | 337,776 (13 clips, 14.7 s) |
+| `tankerclips.<hash>.glb` | 247,748 (8 clips, 11.7 s) |
+| `zombie.<hash>.glb` | 69,024 (2 clips, 2.67 s) |
+
+The Tanker's first download (`tanker`, `core`, `tankerclips`) is 1,126,668
+bytes, 1.07 MB of its 3 MB; all of `assets/` is 1.32 MB.
+
+**Loops closed**, the gap between last and first frame before closing: `walk`,
+`z_walk` none; `idle` 0.39 degrees (`Head`), `shield_idle` 0.39 (`Head`), `jog`
+and `sprint` 0.65 (`lowerarm_l`), `z_idle` 1.27 (`clavicle_l`); the pelvis
+0.12 mm at most. Mesh2Motion's are open: `strafe_l` and `strafe_r` 5.1 degrees
+(the calf) and 2.0 mm, `back` 6.8 degrees and 1.5 mm, about half a frame's
+travel (their neighbouring keys differ by 10 to 13 degrees there), spread over
+the last 0.2 s. Every loop passed the test's 1e-3 only because it was closed.
+
+**Step 4, the carry's proof, run every time** (`npm run assets` prints it and
+throws past 0.01 degrees). A made-up clip holds each source in its own bind pose,
+built from its inverse bind matrices, and is carried. Fingers are left out: they
+hold the fist whatever the source does.
+
+| Source | With the bind correction, local and world | Without it, local | Without it, world | Source hip |
+| --- | --- | --- | --- | --- |
+| UAL1 and UAL2 | 3.0e-6 and 2.4e-6 degrees | 17.07 (`neck_01`) | 11.12 (`spine_03`) | 0.9167 m |
+| Mesh2Motion (all three files) | 3.0e-6 and 2.4e-6 | 12.70 (`upperarm_r`) | 12.38 (`clavicle_l`) | 0.9167 m |
+| `Female_Ranger` | 2.4e-6 and 3.0e-6 | 8.44 (`Head`) | 7.82 (`neck_01`) | 0.9318 m |
+
+The pelvis lands on the house's rest within 1e-27 mm. Set the correction off in
+`carry` and the step stops on the first source. The "without, in the world"
+column is each file's bind difference from `Male_Ranger`, which the design's
+table measured: its neck 6.0, foot 4.1, spine 3.1 for the libraries agree, but
+it missed `spine_03` at 11.1 degrees (and the thumbs at 6.6); Mesh2Motion's
+clavicle 12.4 and neck 11.6 and the female neck 7.8 agree (Mesh2Motion's
+second and third index joints are 14.1 off, the fingers that are not carried).
+A local error is larger than the world one where a joint and its parent are off
+in different directions. **A real track agrees:** the libraries' `A_TPose`
+clip, frame 0, carried, lands every joint within 0.00 degrees of the house
+bind in the world, and 11.12 degrees off without the correction (checked by
+hand).
+
+**Checked by hand on the Tanker's body** (joint positions from its rest
+offsets, the committed clips read with `gltfParse`), and drawn as stick figures
+from the front, the side and above:
+
+- `walk`: the balls of the feet stay 0.02 to 0.04 m up on the planted foot and
+  rise to 0.18 m in the swing, alternating, 0.4 m ahead and behind; the pelvis
+  bobs 0.90 to 0.95 m; the arms swing against the legs. It reads as a walk.
+- `sword_a`: `hand_r` peaks at 17.0 m/s at 0.23 s (the source's own figure,
+  with longer arms, at 18.9), above 13 m/s from 0.20 to 0.27 s, then the
+  recovery settles to rest by 1.4 s. The left hand moves 6 to 9 m/s in the
+  first 0.13 s: a deep lunge.
+- `strafe_l`: the feet cross and uncross in X between -0.21 and 0.13 m in a
+  staggered stance (left foot 0.24 m ahead, right 0.25 m behind), as the source
+  stands; the head stays at least 0.65 m above the pelvis.
+- In every clip but `roll` (head below the pelvis mid-roll), `knock` and
+  `death` (lying down) the head stays at least 0.33 m above the pelvis. Feet
+  dip under Y 0 only where the source's own do: `strafe_r` 0.014 m,
+  `sword_c` 0.006, and in `knock` the left hand's fingers go 0.10 m down (the
+  source's 0.10).
+
+**Hit marks.** `node tools/assets/marks.mjs <set> <clip>` prints each frame's
+speed of `hand_r` and `hand_l` in m/s on the Tanker's body, from committed
+files only.

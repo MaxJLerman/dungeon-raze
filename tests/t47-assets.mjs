@@ -1,12 +1,14 @@
 // The asset step's committed output (assets/, written by tools/assets/build.mjs):
 // the manifest and the files agree, each file is what its name's hash says, and
 // each body reads with gltfParse on the house skeleton, inside its budgets, with
-// whole weights and WebP images, standing as the game expects. Reads only
-// committed files, so it needs no raw packs. Run with: node tests/t47-assets.mjs
+// whole weights and WebP images, standing as the game expects; each clip set
+// reads on the house joints with every clip whole, unit rotations, closed loops,
+// and `stand` with its arms hanging. Reads only committed files, so it needs no
+// raw packs. Run with: node tests/t47-assets.mjs
 import fs from "node:fs";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { BODIES } from "../tools/assets/recipes.mjs";
+import { BODIES, CLIPS } from "../tools/assets/recipes.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const ASSETS = ROOT + "assets/";
@@ -247,6 +249,99 @@ for (const [name, body] of Object.entries(man.bodies || {})) {
   check(what + ": it faces +Z (toes ahead of ankles)", at("ball_l")[2] > at("foot_l")[2] + 0.05 && at("ball_r")[2] > at("foot_r")[2] + 0.05);
   check(what + ": its right hand is at negative X", at("hand_r")[0] < -0.3 && at("hand_l")[0] > 0.3);
   check(what + ": its root joint is at the top (no node above it)", g.joints[0].parent === -1 && g.joints.slice(1).every((j) => j.parent >= 0));
+}
+
+// ---- each clip set ----
+const sets = {};
+for (const c of CLIPS || []) (sets[c.set] ||= []).push(c.name);
+check(
+  "the manifest's clip sets are the recipes' (" + Object.keys(man.clips || {}).join(", ") + ")",
+  Object.keys(sets).length > 0 && JSON.stringify(Object.keys(man.clips || {}).sort()) === JSON.stringify(Object.keys(sets).sort()),
+);
+// joint positions on the Tanker's body: its rest offsets, a clip's rotations, the pelvis moved by `hip`
+let tanker = null;
+if (man.bodies && man.bodies.tanker && fs.existsSync(ASSETS + man.bodies.tanker.file)) {
+  const b = fs.readFileSync(ASSETS + man.bodies.tanker.file);
+  tanker = gltfParse(b.buffer.slice(b.byteOffset, b.byteOffset + b.length));
+}
+const pose = (clip, f) => {
+  const nj = tanker.joints.length, w = [];
+  tanker.joints.forEach((j, i) => {
+    const t = j.name === "pelvis" && clip.hip ? j.t.map((x, k) => x + clip.hip[f * 3 + k]) : j.t;
+    const l = trs(t, Array.from(clip.rot.subarray((f * nj + i) * 4, (f * nj + i) * 4 + 4)), [1, 1, 1]);
+    w[i] = j.parent < 0 ? l : mul(w[j.parent], l);
+  });
+  const at = (n) => {
+    const m = w[tanker.joints.findIndex((j) => j.name === n)];
+    return [m[12], m[13], m[14]];
+  };
+  return at;
+};
+for (const [setName, set] of Object.entries(man.clips || {})) {
+  const what = "clip set " + setName;
+  if (!fs.existsSync(ASSETS + set.file)) continue;
+  const bytes = fs.readFileSync(ASSETS + set.file);
+  let g = null;
+  try {
+    g = gltfParse(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length));
+  } catch (e) {
+    check(what + ": gltfParse reads it (" + e.message + ")", false);
+    continue;
+  }
+  check(what + ": gltfParse reads it", true);
+  const bad = alignment(bytes);
+  check(what + ": obeys glTF's alignment rules" + (bad.length ? " (" + bad.slice(0, 3).join("; ") + ")" : ""), !bad.length);
+  check(what + ": its 53 joints are the manifest's in order", JSON.stringify(g.joints.map((j) => j.name)) === JSON.stringify(man.joints));
+  check(what + ": holds no mesh", g.meshes.length === 0);
+  check(what + ": hip is the Tanker's (" + set.hip + ")", !!man.bodies.tanker && set.hip === man.bodies.tanker.hip);
+  const names = Object.keys(set.clips || {});
+  check(
+    what + ": its clips are the recipes' and the file's (" + names.length + ")",
+    JSON.stringify(names.slice().sort()) === JSON.stringify((sets[setName] || []).slice().sort()) &&
+      JSON.stringify(Object.keys(g.clips).sort()) === JSON.stringify(names.slice().sort()),
+  );
+  for (const [name, c] of Object.entries(set.clips || {})) {
+    const clip = g.clips[name], w = what + " " + name;
+    if (!clip) continue;
+    check(
+      w + ": " + c.frames + " frames is round(dur x 30) + 1 (dur " + c.dur + "), as read at " + clip.fps + " fps",
+      c.frames === Math.round(c.dur * 30) + 1 && clip.frames === c.frames && clip.fps === 30 && Math.abs(clip.dur - c.dur) < 1e-4,
+    );
+    let worst = 0;
+    for (let i = 0; i < clip.rot.length; i += 4) worst = Math.max(worst, Math.abs(Math.hypot(clip.rot[i], clip.rot[i + 1], clip.rot[i + 2], clip.rot[i + 3]) - 1));
+    check(w + ": every rotation has length 1 within 1e-3 (worst " + worst.toExponential(1) + ")", worst <= 1e-3);
+    check(w + ": a translation on the pelvis", !!clip.hip);
+    if (c.loop) {
+      // q and -q are the same turn
+      const nj = g.joints.length, last = (clip.frames - 1) * nj * 4;
+      let gap = 0;
+      for (let j = 0; j < nj; j++) {
+        let same = 0, flip = 0;
+        for (let k = 0; k < 4; k++) {
+          same = Math.max(same, Math.abs(clip.rot[j * 4 + k] - clip.rot[last + j * 4 + k]));
+          flip = Math.max(flip, Math.abs(clip.rot[j * 4 + k] + clip.rot[last + j * 4 + k]));
+        }
+        gap = Math.max(gap, Math.min(same, flip));
+      }
+      check(w + ": a loop, its last frame is its first within 1e-3 (" + gap.toExponential(1) + ")", gap <= 1e-3);
+    }
+  }
+  if (setName === "core") check("core holds stand, and the Tanker's body to pose it on", !!g.clips.stand && !!tanker);
+  if (setName === "core" && g.clips.stand && tanker) {
+    const at = pose(g.clips.stand, 0);
+    for (const s of ["r", "l"]) {
+      const sh = at("upperarm_" + s), hand = at("hand_" + s);
+      check(
+        "stand: hand_" + s + " hangs below upperarm_" + s + " (off by " + (hand[0] - sh[0]).toFixed(3) + " in X, " + (hand[2] - sh[2]).toFixed(3) + " in Z)",
+        Math.abs(hand[0] - sh[0]) <= 0.03 && Math.abs(hand[2] - sh[2]) <= 0.03 && hand[1] < sh[1] - 0.3,
+      );
+    }
+  }
+}
+{
+  const first = ["tanker"].map((n) => (man.bodies || {})[n]).concat(["core", "tankerclips"].map((n) => (man.clips || {})[n]));
+  const bytes = first.reduce((s, e) => s + (e ? e.bytes : Infinity), 0);
+  check("the Tanker's first download (tanker, core, tankerclips) is " + (bytes / 1048576).toFixed(2) + " MB, at most 3 MB", bytes <= 3 * 1048576);
 }
 
 // ---- sources and credits ----

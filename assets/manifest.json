@@ -76,5 +76,142 @@
       }
     }
   },
-  "clips": {}
+  "clips": {
+    "core": {
+      "file": "core.86505da3.glb",
+      "bytes": 337776,
+      "hip": 0.9491,
+      "clips": {
+        "stand": {
+          "dur": 0,
+          "frames": 1,
+          "loop": false
+        },
+        "idle": {
+          "dur": 2.5,
+          "frames": 76,
+          "loop": true
+        },
+        "walk": {
+          "dur": 1.3333,
+          "frames": 41,
+          "loop": true
+        },
+        "jog": {
+          "dur": 0.9333,
+          "frames": 29,
+          "loop": true
+        },
+        "sprint": {
+          "dur": 0.6667,
+          "frames": 21,
+          "loop": true
+        },
+        "strafe_l": {
+          "dur": 0.9667,
+          "frames": 30,
+          "loop": true
+        },
+        "strafe_r": {
+          "dur": 0.9667,
+          "frames": 30,
+          "loop": true
+        },
+        "back": {
+          "dur": 0.9667,
+          "frames": 30,
+          "loop": true
+        },
+        "roll": {
+          "dur": 1.4667,
+          "frames": 45,
+          "loop": false
+        },
+        "hit": {
+          "dur": 0.3333,
+          "frames": 11,
+          "loop": false
+        },
+        "knock": {
+          "dur": 0.8333,
+          "frames": 26,
+          "loop": false
+        },
+        "death": {
+          "dur": 2.4,
+          "frames": 73,
+          "loop": false
+        },
+        "consume": {
+          "dur": 1.3333,
+          "frames": 41,
+          "loop": false
+        }
+      }
+    },
+    "tankerclips": {
+      "file": "tankerclips.1a76ac78.glb",
+      "bytes": 247748,
+      "hip": 0.9491,
+      "clips": {
+        "sword_a": {
+          "dur": 1.4,
+          "frames": 43,
+          "loop": false
+        },
+        "sword_b": {
+          "dur": 1.5667,
+          "frames": 48,
+          "loop": false
+        },
+        "sword_c": {
+          "dur": 2,
+          "frames": 61,
+          "loop": false
+        },
+        "shield_idle": {
+          "dur": 2.5,
+          "frames": 76,
+          "loop": true
+        },
+        "shield_block": {
+          "dur": 1.2333,
+          "frames": 38,
+          "loop": false
+        },
+        "shield_bash": {
+          "dur": 0.8333,
+          "frames": 26,
+          "loop": false
+        },
+        "shield_dash": {
+          "dur": 1.1,
+          "frames": 34,
+          "loop": false
+        },
+        "shield_break": {
+          "dur": 1.0667,
+          "frames": 33,
+          "loop": false
+        }
+      }
+    },
+    "zombie": {
+      "file": "zombie.128547f9.glb",
+      "bytes": 69024,
+      "hip": 0.9491,
+      "clips": {
+        "z_idle": {
+          "dur": 1.3333,
+          "frames": 41,
+          "loop": true
+        },
+        "z_walk": {
+          "dur": 1.3333,
+          "frames": 41,
+          "loop": true
+        }
+      }
+    }
+  }
 }

@@ -7,5 +7,12 @@
   {"path":"quaternius-inbox/Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.bin","pack":"Quaternius Universal Base Characters (Standard, free)","licence":"CC0-1.0","from":"https://quaternius.com"},
   {"path":"quaternius-inbox/Universal Base Characters[Standard]/Base Characters/Godot - UE/T_Superhero_Male_Dark.png","pack":"Quaternius Universal Base Characters (Standard, free)","licence":"CC0-1.0","from":"https://quaternius.com"},
   {"path":"quaternius-inbox/Universal Base Characters[Standard]/Base Characters/Godot - UE/T_Hair_1_BaseColor.png","pack":"Quaternius Universal Base Characters (Standard, free)","licence":"CC0-1.0","from":"https://quaternius.com"},
-  {"path":"quaternius-inbox/Universal Base Characters[Standard]/Base Characters/Godot - UE/T_Eye_Brown.png","pack":"Quaternius Universal Base Characters (Standard, free)","licence":"CC0-1.0","from":"https://quaternius.com"}
+  {"path":"quaternius-inbox/Universal Base Characters[Standard]/Base Characters/Godot - UE/T_Eye_Brown.png","pack":"Quaternius Universal Base Characters (Standard, free)","licence":"CC0-1.0","from":"https://quaternius.com"},
+  {"path":"quaternius-inbox/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Outfits/Female_Ranger.gltf","pack":"Quaternius Modular Character Outfits - Fantasy (Standard, free)","licence":"CC0-1.0","from":"https://quaternius.com"},
+  {"path":"quaternius-inbox/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Outfits/Female_Ranger.bin","pack":"Quaternius Modular Character Outfits - Fantasy (Standard, free)","licence":"CC0-1.0","from":"https://quaternius.com"},
+  {"path":"quaternius-inbox/Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb","pack":"Quaternius Universal Animation Library (Standard, free)","licence":"CC0-1.0","from":"https://quaternius.com"},
+  {"path":"quaternius-inbox/Universal Animation Library 2[Standard]/Unreal-Godot/UAL2_Standard.glb","pack":"Quaternius Universal Animation Library 2 (Standard, free)","licence":"CC0-1.0","from":"https://quaternius.com"},
+  {"path":"mesh2motion/human/animations/strafe-left.glb","pack":"Mesh2Motion, human animations","licence":"CC0-1.0","from":"https://github.com/Mesh2Motion/mesh2motion-app"},
+  {"path":"mesh2motion/human/animations/strafe-right.glb","pack":"Mesh2Motion, human animations","licence":"CC0-1.0","from":"https://github.com/Mesh2Motion/mesh2motion-app"},
+  {"path":"mesh2motion/human/animations/walk-backwards.glb","pack":"Mesh2Motion, human animations","licence":"CC0-1.0","from":"https://github.com/Mesh2Motion/mesh2motion-app"}
 ]

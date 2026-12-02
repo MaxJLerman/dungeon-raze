@@ -1,20 +1,21 @@
 // The asset step (tools/assets/README.md, docs/notes/characters.md "The asset step").
 //   node tools/assets/build.mjs [--raw <dir>] [--check]
 // Reads the raw packs (default vendor/packs/), only the files sources.json
-// lists, and writes assets/: one glTF binary per body, manifest.json and
-// CREDITS.md. With --check it builds in memory, writes nothing, and exits 1
-// naming each committed file that would change.
+// lists, and writes assets/: one glTF binary per body and per clip set,
+// manifest.json and CREDITS.md. With --check it builds in memory, writes
+// nothing, and exits 1 naming each committed file that would change.
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { BODIES } from "./recipes.mjs";
+import { BODIES, CLIPS } from "./recipes.mjs";
 import { gltfDoc, glbDoc } from "./lib/gltf.mjs";
 import { FINGER, houseSkeleton, rebind, rebindError, fistPose, restWorld } from "./lib/skeleton.mjs";
 import { readParts, mergeBody, foldFingers, weld, boundary, simplify } from "./lib/body.mjs";
 import { decode, uvBox, cut, recolour, fit, pack, webp } from "./lib/texture.mjs";
-import { writeGlb } from "./lib/write.mjs";
-import { mul, xform, rotOf, qangle } from "./lib/mat.mjs";
+import { writeGlb, writeClips } from "./lib/write.mjs";
+import { mul, xform, rotOf, qangle, qmul, qconj, qrot, sub } from "./lib/mat.mjs";
+import { FPS, sourceRig, houseRig, carry, join, mirror, closeLoop, stand } from "./lib/clips.mjs";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const OUT = ROOT + "assets/";
@@ -32,12 +33,13 @@ const open = (rel) => {
   return fs.readFileSync(path.join(RAW, rel));
 };
 const docs = {};
+// a source by its file name without the extension: a .gltf (with its .bin) or a .glb
 const doc = (name) => {
   if (docs[name]) return docs[name];
-  const rel = sources.find((s) => path.basename(s.path) === name + ".gltf");
-  if (!rel) throw new Error("asset step: no source " + name + ".gltf in sources.json");
+  const rel = sources.find((s) => path.basename(s.path) === name + ".gltf" || path.basename(s.path) === name + ".glb");
+  if (!rel) throw new Error("asset step: no source " + name + ".gltf or .glb in sources.json");
   const dir = path.posix.dirname(rel.path);
-  const d = gltfDoc(name, JSON.parse(open(rel.path)), (uri) => open(dir + "/" + uri));
+  const d = rel.path.endsWith(".glb") ? glbDoc(name, open(rel.path)) : gltfDoc(name, JSON.parse(open(rel.path)), (uri) => open(dir + "/" + uri));
   d.dir = dir;
   return (docs[name] = d);
 };
@@ -134,7 +136,7 @@ async function makeBody(name) {
   if (err.worst > Math.hypot(...step)) throw new Error("asset step: " + name + " moved more than a quantisation step");
   if (err.turn > 0.01) throw new Error("asset step: " + name + " has a joint off the house orientation");
   const file = name + "." + crypto.createHash("sha256").update(bytes).digest("hex").slice(0, 8) + ".glb";
-  return { file, bytes, entry: { file, bytes: bytes.length, joints: body.sk.names.length, hip: +pelvis.toFixed(4), lods } };
+  return { file, bytes, sk: body.sk, entry: { file, bytes: bytes.length, joints: body.sk.names.length, hip: +pelvis.toFixed(4), lods } };
 }
 
 // The written file read back: each vertex skinned at rest with the file's own
@@ -170,13 +172,86 @@ function quantError(bytes, meshes, house) {
 
 const made = [];
 for (const name of Object.keys(BODIES)) made.push(await makeBody(name));
-const manifest = { v: 1, joints: house.names, bodies: Object.fromEntries(Object.keys(BODIES).map((n, i) => [n, made[i].entry])), clips: {} };
+
+// ---- clips, carried onto the Tanker's skeleton (docs/notes/characters.md, "Clips") ----
+const tankerSk = made[Object.keys(BODIES).indexOf("tanker")].sk;
+const target = houseRig(house, tankerSk, fistPose(tankerSk));
+const rigs = {};
+const rig = (name) => (rigs[name] ||= sourceRig(doc(name)));
+
+// Step 4's check, run every time: a made-up clip holding each source in its own
+// bind pose (from its inverse bind matrices) carries to the house bind pose. Left
+// without the bind correction, the same clip is off by the sources' differences.
+const CHECKED = [...new Set([...CLIPS.flatMap((c) => c.parts.map((p) => p.file)), "Female_Ranger"])];
+for (const name of CHECKED) {
+  const r = rig(name);
+  r.clips.set("(bind)", {
+    dur: 0,
+    at: () => r.bind.map((b, i) => {
+      const p = r.parent[i];
+      if (p < 0) return { r: b.r, t: b.t };
+      return { r: qmul(qconj(r.bind[p].r), b.r), t: qrot(qconj(r.bind[p].r), sub(b.t, r.bind[p].t)) };
+    }),
+  });
+  // the worst joint's local rotation against the house's bind, and its world rotation
+  const off = (c) => {
+    const local = ["-", 0], world = ["-", 0], W = [];
+    target.names.forEach((n, h) => {
+      const q = Array.from(c.rot.subarray(h * 4, h * 4 + 4)), p = target.parent[h];
+      W[h] = p < 0 ? q : qmul(W[p], q);
+      if (FINGER.test(n)) return; // fingers hold the fist, whatever the source
+      const a = qangle(q, target.local[h].r), b = qangle(W[h], target.bindWorld[h].r);
+      if (a > local[1]) (local[0] = n), (local[1] = a);
+      if (b > world[1]) (world[0] = n), (world[1] = b);
+    });
+    return { local, world };
+  };
+  const right = carry(r, "(bind)", target), ok = off(right), wrong = off(carry(r, "(bind)", target, { bind: false }));
+  const travel = Math.hypot(...sub(Array.from(right.hip), target.local[target.pelvis].t));
+  r.clips.delete("(bind)");
+  const deg = (w, d) => (d ? w[1].toFixed(2) : w[1].toExponential(1)) + " deg (" + w[0] + ")";
+  say(`carry ${name}: its bind pose lands within ${deg(ok.local)} of the house's locally, ${deg(ok.world)} in the world, the pelvis within ` +
+    `${(travel * 1000).toExponential(1)} mm; without the bind correction, ${deg(wrong.local, 1)} locally, ${deg(wrong.world, 1)} in the world; hip ${r.hip.toFixed(4)} m`);
+  if (ok.local[1] > 0.01 || ok.world[1] > 0.01 || travel > 1e-6) throw new Error("asset step: the carry of " + name + "'s bind pose is off");
+}
+
+const clipSets = {};
+for (const c of CLIPS) {
+  let clip;
+  if (c.made === "stand") clip = stand(target);
+  else {
+    const parts = c.parts.map((p) => {
+      const r = rig(p.file);
+      return carry(r, p.clip, target, { from: p.from, to: p.to });
+    });
+    clip = parts.length > 1 ? join(parts) : parts[0];
+    if (clip.seams) say(`clip ${c.set}/${c.name}: parts joined ${clip.seams.slice(1).map((k) => (k ? "on a shared frame" : "a frame apart")).join(", ")}`);
+  }
+  if (c.mirror) clip = mirror(clip, target);
+  if (c.loop) {
+    const g = closeLoop(clip, target.names.length);
+    say(`clip ${c.set}/${c.name}: loop closed, its last frame was ${g.turn.toFixed(3)} deg${g.turn >= 0.001 ? " (" + target.names[g.worst] + ")" : ""} ` +
+      `and ${(g.move * 1000).toFixed(2)} mm from its first, spread over ${g.over} frames`);
+  }
+  (clipSets[c.set] ||= []).push({ name: c.name, loop: !!c.loop, ...clip });
+}
+const madeClips = Object.entries(clipSets).map(([set, clips]) => {
+  const bytes = writeClips(tankerSk, clips);
+  const file = set + "." + crypto.createHash("sha256").update(bytes).digest("hex").slice(0, 8) + ".glb";
+  const dur = clips.reduce((s, c) => s + (c.frames - 1) / FPS, 0);
+  say(`${set}: ${bytes.length} bytes, ${clips.length} clips, ${dur.toFixed(2)} s`);
+  return { set, file, bytes, entry: { file, bytes: bytes.length, hip: +target.hip.toFixed(4),
+    clips: Object.fromEntries(clips.map((c) => [c.name, { dur: +((c.frames - 1) / FPS).toFixed(4), frames: c.frames, loop: c.loop }])) } };
+});
+
+const manifest = { v: 1, joints: house.names, bodies: Object.fromEntries(Object.keys(BODIES).map((n, i) => [n, made[i].entry])),
+  clips: Object.fromEntries(madeClips.map((m) => [m.set, m.entry])) };
 const packs = [...new Map(sources.map((s) => [s.pack, s])).values()];
 const credits = "# Credits\n\nThe models and textures in this folder are made by `tools/assets/build.mjs` from these packs. " +
   "Each is CC0 1.0 (public domain): no credit is required, and their authors ask for one.\n\n" +
   packs.map((s) => `- ${s.pack}, ${s.licence}, ${s.from}`).join("\n") + "\n";
 const out = new Map([["manifest.json", Buffer.from(JSON.stringify(manifest, null, 2) + "\n")], ["CREDITS.md", Buffer.from(credits)]]);
-for (const m of made) out.set(m.file, Buffer.from(m.bytes));
+for (const m of [...made, ...madeClips]) out.set(m.file, Buffer.from(m.bytes));
 
 for (const l of log) console.log(l);
 const have = fs.existsSync(OUT) ? fs.readdirSync(OUT) : [];
