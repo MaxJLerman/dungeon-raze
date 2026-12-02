@@ -111,7 +111,7 @@ column is to be read against the spot, not against that figure.
 
 ### The baseline, 2026-12-02
 
-The owner's OnePlus 13 (browser not recorded), build `3a37f7c6`, pixel ratio
+The owner's OnePlus 13 in Brave, build `3a37f7c6`, pixel ratio
 4, canvas 1188x540 (the page caps its own ratio at 1.5). The first table is
 the day's third attempt; an earlier one had the hall and cave rows marked
 "(paused)" and was thrown away.
