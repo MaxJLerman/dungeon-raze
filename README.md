@@ -174,10 +174,13 @@ Play online says so on the main menu and goes no further.
 | Tests          | Playwright driving headless Chromium with software WebGL                    |
 | Fonts          | Two Google Fonts, with system fallbacks when offline                        |
 
-There is no game engine and no 3D library. All art is generated in code:
+There is no game engine and no 3D library. Most art is generated in code:
 characters are assembled from boxes, cones, cylinders and spheres, and the cave
-mesh is built from a mathematical field at load time. There are no image, model
-or audio files in the repository.
+mesh is built from a mathematical field at load time. There are no image or
+audio files in the repository. The one exception is `assets/`, the rigged
+models of the character pipeline (the Tanker and a stand-in enemy, with their
+clips), made from free packs by `tools/assets/` and drawn only when the
+`figures` setting is `rigged`; the page without them draws block figures.
 
 ## Build
 
@@ -195,6 +198,13 @@ The files in `src/dev/` (the dev menu) come after the rest. `node build.mjs
 --release` leaves them out, and the GitHub Pages workflow builds that way, so
 the published page has no dev menu. `--out <file>` writes somewhere other than
 `dist/index.html`.
+
+Every build also copies `assets/` to `dist/assets/`, since the page fetches its
+model files from beside it. `assets/` is committed and is made by `npm run
+assets` (`tools/assets/`, with its own README), which reads raw packs from the
+git-ignored `vendor/packs/`; `npm run assets -- --check` says whether the
+committed files are as that step would make them. The raw packs are never
+committed.
 
 ### Dev menu
 
@@ -337,9 +347,12 @@ with what to check in a first session with a friend.
 | `src/06c_coopwire.js`, `src/06d_coophost.js` | Co-op: the wire format, the fake link, the host and its Worker driver (built into the host copy) |
 | `src/07c_coopclient.js` | Co-op: the client, its puppets, and the Worker and relay links                           |
 | `src/08e_coopui.js`  | Co-op: the room screen and the co-op HUD                                                     |
+| `src/07h_clip.js`, `src/07i_gltf.js`, `src/07j_skin.js`, `src/07k_rig.js` | The character pipeline, page only: the clip player, the glTF reader and the files' loader `ASSETS`, the skinned draw `SKIN`, and the rigged Tanker, its clips and the stand-in crowd |
 | `src/09_main.js`     | Input events, menus, camera, main loop, test hook `window.DF`                               |
 | `src/dev/10_dev.js`  | The dev menu, left out of release builds                                                    |
 | `src/dev/20_lagdial.js` | The co-op lag dial: a co-op run alone over a fake link with ping, jitter and loss        |
+| `assets/`            | The model files the page fetches (bodies, clip sets, `manifest.json`, `CREDITS.md`), committed, made only by `tools/assets/` |
+| `tools/assets/`      | The asset step: raw packs in, `assets/` out (`npm run assets`); the only code that may use npm packages |
 | `relay/`             | The co-op relay, a Cloudflare Worker, not part of the page build                            |
 | `build.mjs`          | The build script                                                                            |
 | `test.mjs`, `tests/` | Headless test runner and scenario scripts                                                   |

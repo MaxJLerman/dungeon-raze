@@ -175,8 +175,11 @@ How to read it:
 - So this baseline says "at least 60", not how much is spare. A missed frame
   will show as a 95th percentile of 33.3 ms, never as 17 or 18, since a gap
   is a whole number of refreshes.
-- Stage 1's pass mark against it (design, section 9) comes to: still 16.6 and
-  16.7 in all three scenes with the stand-in crowd on.
+- Stage 1's pass mark against it (design, section 9) comes to a median of at
+  most 19.1 ms (16.6 times 1.15) and a 95th percentile under 33 ms in all three
+  scenes with the stand-in crowd on. Since the baseline sat at the refresh cap,
+  a median of 16.6 passes and says only "at least 60"; see "The phone
+  measurement".
 - Triangles and draws are the last frame's and move with the fight: `big` read
   13,974 triangles and 238 draws in a headless run of the same scene. Do not
   compare those two columns between runs.
@@ -194,6 +197,109 @@ row was marked "(paused)" as it should be, and it is left out:
 | big   | 16.6      | 16.7               | 16.4        | 1809   | 14809     | 239   | 142     | 7    |
 
 The two runs agree to the frame: there is no spread to speak of at this load.
+
+### The phone measurement
+
+Stage 1 ends here, and the owner makes it. It is the baseline's three scenes again with the
+Tanker rigged and the stand-in crowd on, on the same phone, and its numbers go into the empty
+tables below. **Stage 2's plan is written after them** (design, section 9), because a failed
+mark changes the budgets it would spend.
+
+**To run it** (the OnePlus 13 in Brave, as the baseline):
+
+1. On this machine: `node build.mjs && npm run dev`. A plain build is needed: a
+   `--release` build has no dev menu and draws blocks. The server is Python's, on port 8000,
+   serving `dist/`, so `assets/` comes with it.
+2. On the phone, on the same network and in landscape, open
+   `http://<this machine's address>:8000/?figs=rigged`. A plain build draws rigged figures
+   without the `?figs=rigged`, unless an earlier run of the page saved `blocks`; the address
+   sets the choice and saves it, so it is certain.
+3. Play, pick the Tanker. Open the dev menu (the Dev button on the pause screen). Press
+   Stand-in crowd until it reads "on". Then Frame test.
+4. Plug the phone in, set auto-lock to Never and battery saver off, and take your hands off the
+   screen for about 100 s (30 s a scene, 3 s to settle, and the scene's files first). The
+   table appears on the dev screen. Copy it, with the line under it, or take a screenshot.
+5. Do it twice, the second time with the page still open (its files are then already in).
+   Write both down: enemies' timers are random.
+
+**The pass mark** (from the baseline of 2026-12-02, whose three scenes all read 16.6 and
+16.7): in each of the three scenes a **median of at most 19.1 ms** (16.6 times 1.15) and a
+**95th percentile under 33 ms**. Both are guesses and the owner may change them.
+
+**Read Script ms for headroom.** The display caps a frame at 16.6 ms, so the median and
+shortest gaps cannot show spare capacity: a median of 16.6 says "at least 60 frames a second",
+not how much is to spare. Script ms is the median and 95th percentile of the time the page's
+own work took each frame (simulation, drawing calls and HUD), which the refresh does not cap,
+so read the headroom there: 16.6 less the median. It leaves out time on the graphics chip,
+which a page cannot read, so a small Script ms alongside a missed frame means the chip, not
+the script, is the limit. Triangles and Draws are the last frame's and move with the fight.
+
+**What a healthy run looks like**, so a bad one is not mistaken for a good one:
+
+- The line under the table ends `figures rigged, crowd on`. If it says `blocks` or `crowd off`
+  (it then says why, in brackets), the run does not count: write the note down beside the
+  table and run again.
+- No row is marked `(files failed)`, `(files not ready)`, `(paused)` or `(tab hidden)`. A
+  failed file would show block numbers under a rigged name; a paused or hidden row reads faster
+  than the truth.
+- The hall row shows no stand-ins (a dash) and 1 enemy (the training dummy), with Figure tris
+  15,999 (the Tanker alone).
+- The cave and big rows show stand-ins. The headless run on the build of 2026-12-02
+  (`b226c1bd`) read `11+0` in the cave and `12+10` in the big cave (12 near and 10 far, each
+  `near+far`); the phone's view may differ a little, since the enemies move. Figure tris is
+  then 15,999 + 2,776 for each near stand-in + 800 for each far one (46,535 and 57,311 in
+  that run), so the column can be checked against the Stand-ins one.
+- The cave row's Enemies read 47 and the big row's 142, with Near 4 and 7, as in the
+  baseline: the same crowd is being measured. Triangles read higher than the baseline's, since
+  the rigged figures are more triangles than blocks (the headless cave drew 46,535 of figure
+  triangles): that is the cost being measured.
+
+| Scene | Median ms | 95th ms | Shortest ms | Frames | Script ms | Triangles | Figure tris | Stand-ins | Draws | Enemies | Near |
+| ----- | --------- | ------- | ----------- | ------ | --------- | --------- | ----------- | --------- | ----- | ------- | ---- |
+| hall  |           |         |             |        |           |           |             |           |       |         |      |
+| cave  |           |         |             |        |           |           |             |           |       |         |      |
+| big   |           |         |             |        |           |           |             |           |       |         |      |
+
+Run 1, the last line: pixel ratio ____, canvas ____, build ____, figures ____, crowd ____.
+Notes: ____
+
+| Scene | Median ms | 95th ms | Shortest ms | Frames | Script ms | Triangles | Figure tris | Stand-ins | Draws | Enemies | Near |
+| ----- | --------- | ------- | ----------- | ------ | --------- | --------- | ----------- | --------- | ----- | ------- | ---- |
+| hall  |           |         |             |        |           |           |             |           |       |         |      |
+| cave  |           |         |             |        |           |           |             |           |       |         |      |
+| big   |           |         |             |        |           |           |             |           |       |         |      |
+
+Run 2, the last line: pixel ratio ____, canvas ____, build ____, figures ____, crowd ____.
+Notes: ____
+
+**What to look at and say in words**, since no test can. While the frame test runs, watch the
+cave and big scenes (the player stands still), and say whether:
+
+- the stand-ins read as a crowd of walking figures, and how the far ones (800 triangles, with
+  part of their texture smeared) look beside the near;
+- the stand-ins' eyes float a little above and behind their heads (known: the eyes are sprites
+  at the block head, which stands upright where the walk hunches the head forward);
+- the Tanker, from behind in the game's camera, reads as gold: the jacket is mostly hidden
+  behind the shield, which is block-sized, so whether it "reads as the gold Tanker" is the
+  owner's call; and whether the cape, which shows as a dark rectangle, is acceptable.
+
+Then play the Tanker for a few minutes in the hall and a cave, and say how each move reads
+against how it hits (the clips are fitted to the timings, not the other way round):
+
+- `t1` (the chain's first strike): the mace stands overhead at mid-active and for most of the
+  recovery, since the clip is for a sword;
+- `t2` holds the mace out to the right and then snaps to idle;
+- `tbash` and `trush`: the wind-ups barely move, and `trush` carries the shield flat ahead like
+  a slab;
+- `t3`: the wind-up roofs the shield over the helm;
+- the roll: it always rolls forward, whatever the direction of the dodge;
+- the feet slide in the lunges (`tbash`'s 2.6 m, `trush`'s 8 m) and at full run;
+- the guard while strafing: it is not on the contact sheet, so how it looks is unseen;
+- the dead pose: the mace stands upright beside the body;
+- whether the figure's feel in a fight is as good as the blocks': the clips are new and the
+  timing is the simulation's, so a hit may land at a moment that looks wrong.
+
+The eyebrows are untinted grey (Stage 2's carry); the helm hides them in play.
 
 ## The model reader
 
@@ -632,7 +738,7 @@ on the far stand-in.
 | `tanker.<hash>.glb` | 542,956 | 53 | five: cloth 1024 x 1024, arm skin 411 x 699, brows 285 x 1024, eyes 288 x 199, head 1024 x 748 |
 | `standin.<hash>.glb` | 185,888 | 23 | one atlas, 1755 x 512 |
 
-All of `assets/` is 0.69 MB. The Tanker stands as the game expects: Y up, feet
+The two bodies together are 0.69 MB (all of `assets/` is 1.32 MB with the clips, "Clips"). The Tanker stands as the game expects: Y up, feet
 at Y 0 (its lowest point, the boot soles, at -0.004 m), facing +Z, right arm at
 negative X, in metres, with nothing above the root joint. It is 1.865 m tall
 to the top of the hood, and its box is X -0.899 to 0.899 (the arms out),
@@ -1016,7 +1122,14 @@ Fighter's move (the fallback), `dodge`, `hit`, `dead` and `held`.
   gives it, so the feet slide a little.
 - The swing clips are made for a sword, so the mace's head ends where a blade's tip
   would: in `t1`'s follow-through the mace stands overhead (its tip 2 m up) for most
-  of the recovery.
+  of the recovery, and in the dead pose it stands upright beside the body.
+- `t2` ends holding the mace out to the right, where `t3` starts, and the free state then
+  blends it back to idle over `RIG_FADE`, so after a lone `t2` it reads as held out and
+  then snapped back. The wind-ups of `tbash` and `trush` barely move (the clips are
+  short punches). A guard while strafing is not on the contact sheet.
+- The jacket's gold is mostly hidden at the game's distance: the helm, the block-sized
+  shield and the cape cover it, so whether the Tanker "reads as gold" is the owner's
+  call. The cape shows as a dark rectangle. The eyebrows are untinted grey.
 
 **Tests.** `tests/t50.mjs` (`FIGS=rigged`, `hub`), after the finite-matrices step:
 the table (every move the Tanker can start, its chain from `cls.chain` along `next`,
@@ -1181,3 +1294,36 @@ blocks with the switch on (the line `figures blocks, crowd off` with the note); 
 a cave whose files are still coming after 10 s (`ASSETS.pending` held at 1) not
 timed and marked "(files not ready)". Shots
 `crowd-cave` and `crowd-big`.
+
+## Budgets, measured
+
+The design's budgets (section 9, all guesses) against what the committed files hold, on
+2026-12-02, build `b226c1bd`. Bytes are file sizes (`wc -c`, `ls -l`) and MB are 2^20 bytes.
+Triangles are the manifest's, which `t47-assets` holds against the files and which an
+independent count of each file's index accessors agreed with (15,999 across the Tanker's
+five meshes, 2,776 and 800 in the stand-in's two). Image sizes were read from each file's
+WebP images.
+
+| Thing | Budget | Measured | Inside or over |
+| --- | --- | --- | --- |
+| The Tanker's triangles | 16,000 | 15,999 (`main`: cloth 14,180, arm skin 486, brows 119, eyes 174, head 1,040) | inside |
+| The Tanker's joints | 53 | 53 | inside |
+| The Tanker's textures | two or three, at most 1024 px | five images, none past 1024 on a side: cloth 1024 x 1024, arm skin 411 x 699, brows 285 x 1024, eyes 288 x 199, head 1024 x 748 | the size inside; **the count over**: 5 materials, so 5 draws a Tanker. The design's "two or three" was a guess; 5 draws is under the 13 to 22 of a block player. Stage 2 decides whether to pack the small ones |
+| The stand-in near, triangles | 3,000 | 2,776 | inside |
+| The stand-in far, triangles | 800 | 800 | inside, at the budget |
+| The stand-in's joints | 23 | 23 | inside |
+| The stand-in's texture | one 512 px image | one image, an atlas of the cut images, 1755 x 512 (48,244 bytes as WebP), shared by both levels | the count inside; **the width over** (1755 against 512, 3.4 times the pixels of 512 x 512). Accepted for a measuring rig; Stage 3 makes the real enemy bodies |
+| Near enemies drawn at once | 12 | `RIG_NEAR` is 12; `t52` reads at most 12 in both caves | inside. Off-screen upright enemies may take near slots, so a measurement is slightly pessimistic |
+| The Tanker's first download | 3 MB | manifest 4,066 + `tanker` 542,956 + `core` 339,024 + `tankerclips` 247,748 = 1,133,794 bytes, 1.08 MB. A local run (`dist/` over http, the harness's server, which does not compress) transferred 1,134,994 bytes for the same four files, 300 bytes each more for headers | inside, at about a third of the budget |
+| Everything in `assets/` | 12 MB | 1,389,360 bytes, 1.32 MB (the two bodies 728,844, the three clip sets 655,796, the manifest and credits 4,720) | inside, at about a ninth |
+
+The bytes of each file: `tanker` 542,956, `standin` 185,888, `core` 339,024, `tankerclips`
+247,748, `zombie` 69,024, `manifest.json` 4,066, `CREDITS.md` 654. Gzip at its default level
+(`gzip -c`, not a transfer: Pages serves its own compression) takes `tanker` to 304,504,
+`core` to 71,118, `tankerclips` to 60,809 and the manifest to 775, so a compressed
+first download would be about 437,000 bytes; the budget is met on file size alone. The
+crowd's two extra files (`standin` and `zombie`) were transferred only when the crowd was on:
+the whole of `assets/` as a page fetched it with the crowd on was 1,390,506 bytes.
+
+The numbers that decide Stage 1 (frame times on a phone) are not here: see "The phone
+measurement".

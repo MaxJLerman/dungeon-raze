@@ -1356,9 +1356,10 @@ buttons copy it out (below).
     answers, a Start that `play()` refuses, a Worker that fails) with
     `title`, on
     the desktop page and on a phone:
-    `DEVICE=oneplus-13 SCRIPT=$PWD/tests/t29.mjs node test.mjs title`, or on
-    every phone with `node tests/touch-all.mjs tests/t29.mjs title` (the
-    `title` is needed: the default mode is `smoke`). Look
+    `FILE=1 DEVICE=oneplus-13 SCRIPT=$PWD/tests/t29.mjs node test.mjs title`, or on
+    every phone with `FILE=1 node tests/touch-all.mjs tests/t29.mjs title` (the
+    `title` is needed: the default mode is `smoke`; `FILE=1` opens the page from
+    `file:`, which the test asserts, since the harness serves over http by default). Look
     at `shots/t29-room.png`, `shots/t29-room-class.png` (the cards and
     the copy buttons) and the two `shots/oneplus-13-t29-*.png`.
   - `node tests/coop-e2e.mjs`: end to end. It serves `dist/` on port 8123,
@@ -1530,7 +1531,7 @@ buttons copy it out (below).
 - The dev lag dial's panel swallows a mouse release over it in the
   no-pointer-lock fallback.
 - `tests/t29.mjs` fails one step on the short phones pixel-9, pixel-5,
-  fold-7-cover and moto-g4 (`node tests/touch-all.mjs tests/t29.mjs title`,
+  fold-7-cover and moto-g4 (`FILE=1 node tests/touch-all.mjs tests/t29.mjs title`,
   4 of 12; the other eight pass): "the host chooses a class in the room, and
   the code and the invite link are copied", key `startInView`. That key
   checks that the bottom of Start and Back (`#coopEnter`) is inside the

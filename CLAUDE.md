@@ -33,6 +33,7 @@ subagent, name the notes files it must read.
 | The Warden for two (`WARDEN2`, its phases, attention, aftershock, grab, seal) | `coop.md`, `enemies.md` | coop-warden, t32 |
 | Online play: the link log, the host module, the room spike, Phase 0 sessions (`07g`, `tools/`, `spike/`) | `online-play.md`, `coop.md` | coop-\*, t26-build, t27, t28, t29, t44 |
 | Figures as the simulation sees them, the `FIGS` seam, the frame test | `characters.md` | t45, t26, t26-build |
+| The `figures` setting, the model files and the asset step (`tools/assets/`, `assets/`), the reader, the skinned draw, clips, the rigged Tanker and the stand-in crowd (`07h_clip.js` to `07k_rig.js`); **recipe: add a clip for a move** | `characters.md`, `rendering.md`, `dev-menu.md`, `tools/assets/README.md`, and `coop.md` for the host copy | t46, t47-assets, t48-gltf, t49-clip, t50, t50-sheet, t51, t52, t26-build |
 | The backend (not built yet): Neon, Hyperdrive, the API Worker, deploys and backups; **runbook: set it up** | `backend.md` | |
 | Planning: project history, per-branch record, backlog | `status.md` | |
 
@@ -81,9 +82,17 @@ notes file and a row above.
   a cleared run is saved when it is left, and leaving a run with the boss
   alive asks first. A library off the hall holds a book on its gate's shelves
   for every recorded run, and its lectern opens the ledger.
-- Next: the owner's verdict on the combat and a playtest of co-op with two
-  people (every number of the Warden for two, `WARDEN2`, is a first guess),
-  then widening the game with several agents in parallel. The detail and the
+- The character pipeline's Stage 1 is built (`feat/rigged-tanker`): an asset
+  step that makes model files from free packs, a reader, a skinned draw and a
+  clip player, the Tanker drawn as a rigged body with its gear on sockets and
+  clips fitted to its moves, and a dev switch that draws the upright enemies as
+  a stand-in crowd. The `figures` setting picks rigged or block figures: a plain
+  build draws rigged and the published page still draws blocks.
+- Next: the owner runs the frame test on the phone with the Tanker rigged and
+  the crowd on (`characters.md`, "The phone measurement"), and Stage 2's plan
+  waits for the numbers. Then the owner's verdict on the combat and a playtest
+  of co-op with two people (every number of the Warden for two, `WARDEN2`, is a
+  first guess), then widening the game with several agents in parallel. The detail and the
   backlog are in `docs/notes/status.md`.
 
 ## Rules of the build
@@ -107,7 +116,18 @@ notes file and a row above.
   level that touches the screen. Co-op is core, not dev: only the lag dial
   is in `src/dev/`. A name from a file of `05` or of `07` on that the host
   copy holds must never run there; `tests/t26-build.mjs` fails on any such name not on
-  its `HOST_MAY_NAME` list, which says why each one cannot run.
+  its `HOST_MAY_NAME` list, which says why each one cannot run. The reader, the
+  skinned draw, the clip player and the rig (`07h` to `07k`) are page code and
+  never run there.
+- `assets/` (the model files) is committed. It is written only by `npm run
+  assets` (`tools/assets/`), from raw packs that never enter the repo
+  (`vendor/packs/`, git-ignored), and every raw file it reads is CC0 and listed
+  in `tools/assets/sources.json`. Never edit a file in it by hand:
+  `npm run assets -- --check` exits 0 when it is as the step makes it. Every
+  build, release included, copies it to `dist/assets/` beside the page, and the
+  page fetches it only when figures are rigged (`characters.md`). The game's
+  run-time code still has no dependency. Only `tools/assets/` may import npm
+  packages, each pinned to an exact version.
 - Every build also stamps `COOP_BUILD`, 8 hex characters of a hash of the
   core sources (`src/*.js` in order, not `src/dev/`), declared before the
   sources in the page and in the host copy. A dev and a release build of the
@@ -116,8 +136,9 @@ notes file and a row above.
   page of another build. `COOP_V` is only the wire's own version.
 - All `src/*.js` files are concatenated into one function scope. There are no
   imports or exports. Declare a name once across the whole of `src/`.
-- No dependencies, no network requests at run time except Google Fonts and
-  the co-op relay, which is opened only when a player hosts or joins. The
+- No dependencies, no network requests at run time except Google Fonts, the
+  model files of `assets/` from the page's own site (only when figures are
+  rigged) and the co-op relay, which is opened only when a player hosts or joins. The
   game is also published as a single hosted HTML page whose content policy
   blocks loading models, images or data from other sites, so keep everything
   generated in code or inlined. That page cannot play co-op: the room screen
@@ -180,6 +201,10 @@ what it checks and which screenshots to look at are in the notes file. The
 README's test table says in a line what each script checks. The usual form is
 `node build.mjs && SCRIPT=$PWD/tests/t6.mjs node test.mjs <mode>`, the mode
 being `smoke` (enters a cave), `hub` (the hall) or `title` (the main menu).
+The harness serves `dist/` over http, since a page on `file:` cannot fetch
+`assets/`. `FIGS=rigged` draws rigged figures (blocks if not given) and
+`FILE=1` opens the page from `file:` as it once always was; `t29`, `t30` and
+`t51` run with `FILE=1`.
 
 - `window.DF` exposes the internals to tests. Set `DF.G.manual = true` to stop
   the frame loop from advancing the simulation, then call
