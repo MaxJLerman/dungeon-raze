@@ -39,12 +39,15 @@ export default [
   const r = await DF.devFrameTest({ secs: 0.3, settle: 0, scenes: ["hall"] });
   const row = r.rows[0], head = [...$("#devFrames tr").children].map((c) => c.textContent);
   const rows = $("#devFrames").querySelectorAll("tr"), last = rows[rows.length - 1].textContent;
-  const fig = DF.figsOn() ? "rigged" : "blocks", crowd = DF.DEV.crowd ? "on" : "off";
+  const fig = DF.figsOn() ? "rigged" : "blocks", body = [...rows[1].children].map((c) => c.textContent);
+  // the hall has no upright enemy: its Stand-ins is a dash and the line says nothing of the crowd
   return { pass: Number.isFinite(row.jsMed) && Number.isFinite(row.jsP95) && row.jsP95 >= row.jsMed &&
       typeof row.figTris === "number" && typeof row.skinDraws === "number" && Number.isFinite(DF.R.stats.js) &&
-      head.includes("Script ms") && head.includes("Figure tris") && r.figs === fig && r.crowd === DF.DEV.crowd &&
-      last.includes("figures " + fig + ", crowd " + crowd),
-    jsMed: row.jsMed, jsP95: row.jsP95, figTris: row.figTris, skinDraws: row.skinDraws, last };`),
+      head.includes("Script ms") && head.includes("Figure tris") && head.includes("Stand-ins") &&
+      body[head.indexOf("Stand-ins")] === "\u2013" && row.standMax === 0 && row.upMax === 0 && row.skinned === (fig === "rigged") &&
+      r.asked.figs === fig && r.asked.crowd === DF.DEV.crowd && r.figs === fig && r.crowd === null &&
+      last.includes("figures " + fig + ", crowd \u2013") && !/asked/.test(last),
+    jsMed: row.jsMed, jsP95: row.jsP95, figTris: row.figTris, skinDraws: row.skinDraws, body, last };`),
   step("the crowd switch: off at load, its button says so, and it turns on and off", `
   const b = $("#devCrowd"), was = DF.DEV.crowd, l0 = b.textContent;
   const on = DF.devCrowd(true), l1 = b.textContent, off = DF.devCrowd(), l2 = b.textContent;
@@ -78,8 +81,9 @@ export default [
   const head = [...$("#devFrames tr").children].map((c) => c.textContent);
   const body = [...$("#devFrames tr:nth-child(2)").children].map((c) => c.textContent);
   const at = (h) => body[head.indexOf(h)], cells = $("#devFrames").textContent;
-  const dash = ["Triangles", "Draws", "Figure tris", "Script ms"].every((h) => at(h) === "\u2013");
-  return { pass: dash && !/null|NaN|undefined/.test(cells) && /figures blocks, crowd off/.test(cells), head, body };`),
+  const dash = ["Triangles", "Draws", "Figure tris", "Script ms", "Stand-ins"].every((h) => at(h) === "\u2013");
+  // no row saw a frame, so the last line can say neither
+  return { pass: dash && !/null|NaN|undefined/.test(cells) && /figures \u2013, crowd \u2013$/.test(cells), head, body };`),
   step("the Dev button opens it from the title and Back returns", `
   DF.show("title"); await draw();
   $("#btnDev").click(); await draw();

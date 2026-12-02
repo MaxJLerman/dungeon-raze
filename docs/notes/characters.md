@@ -1135,9 +1135,13 @@ measuring instrument, so what it counts is what was drawn. The code is the end o
   as before, so a figure past the last row is never drawn with another's joints
   (Review Focus 3).
 - **The frame test** (`dev-menu.md`) gains Script ms (`R.stats.js`, the wall time of
-  the whole `frame()` call: the page's own work, which the refresh does not cap) and
-  Figure tris, waits for a rigged scene's files before timing it, and names the
-  figures setting and the crowd on its last line. Run it with the crowd on for Stage
+  the whole `frame()` call: the page's own work, which the refresh does not cap),
+  Figure tris and Stand-ins (the stand-ins its timed frames drew, `12+3`), waits for a
+  rigged scene's files before timing it, marks a row whose files failed "(files
+  failed)", and says on its last line what the rows drew, not what was asked: `figures
+  rigged` only if the player was skinned in every timed frame, `crowd on` only if
+  every row with upright enemies in view drew stand-ins, with a note when the drawing
+  differs from the settings. So a failed stand-in file can never be read as a crowd. Run it with the crowd on for Stage
   1's measurement; the pass mark is in "The phone baseline".
 
 What `t52` printed in headless SwiftShader (the cave at `devFrameScene("cave")`, the
@@ -1169,6 +1173,11 @@ posed and an unposed frame moves every joint 1 m. A joint texture filled to five
 rows from the end draws five stand-ins and the rest as block figures, each refused
 once. The same in the big cave, the queue never refusing. The frame test on a rigged
 cave with the crowd (figure triangles and skinned draws in the row, the last line
-`figures rigged, crowd on`), and a cave whose files are still coming after 10 s
-(`ASSETS.pending` held at 1) not timed and marked "(files not ready)". Shots
+`figures rigged, crowd on`; its Stand-ins what `RIG_STAT` shows for the scene, and
+its figure triangles the Tanker's plus `sNear` near and `sFar` far stand-ins', read
+from the bodies); the stand-in body held at `"failed"` (the row timed, marked
+"(files failed)", no stand-ins, the line `crowd off` with its note); figures at
+blocks with the switch on (the line `figures blocks, crowd off` with the note); and
+a cave whose files are still coming after 10 s (`ASSETS.pending` held at 1) not
+timed and marked "(files not ready)". Shots
 `crowd-cave` and `crowd-big`.

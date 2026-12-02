@@ -106,12 +106,45 @@ export default [
     G.manual = true;
     const ready = await files(), r = scene();
     return { pass: ready && r.ok && r.far > 0 && r.refused === 0 && r.blocks === 0, ready, ...r };`, { wait: 1500, shot: "crowd-big" }),
-  step("the frame test times a rigged scene with the crowd, after its files", `
+  step("the frame test times a rigged scene with the crowd, after its files, and its row says what it drew", `
+    // what RIG_STAT shows for the scene, and the bodies' triangles
+    // (two real frames: the frame loop moves the camera to the scene, a bare render would not)
+    DF.devFrameScene("cave");
+    G.manual = true;
+    await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+    const want = RIG_STAT.near + RIG_STAT.far, tris = (l) => l.reduce((t, m) => t + m.tris, 0);
+    const tk = tris(ASSETS.body("tanker").lods.main), sb = ASSETS.body("standin"), nt = tris(sb.lods.near), ft = tris(sb.lods.far);
     const r = await DF.devFrameTest({ secs: 0.3, settle: 0, scenes: ["cave"] }), row = r.rows[0];
     const rows = document.querySelectorAll("#devFrames tr"), last = rows[rows.length - 1].textContent;
-    return { pass: row.n >= 1 && !row.late && row.figTris > 15999 && row.skinDraws > 5 && Number.isFinite(row.jsMed) &&
-        Number.isFinite(row.jsP95) && r.figs === "rigged" && r.crowd === true && last.includes("figures rigged, crowd on"),
-      n: row.n, figTris: row.figTris, skinDraws: row.skinDraws, jsMed: row.jsMed, jsP95: row.jsP95, last };`),
+    const head = [...rows[0].children].map((c) => c.textContent), body = [...rows[1].children].map((c) => c.textContent);
+    const cell = body[head.indexOf("Stand-ins")];
+    return { pass: row.n >= 1 && !row.late && !row.failed && row.skinned === true && row.bare === 0 &&
+        row.figTris >= tk + row.sNear * nt && row.figTris === tk + row.sNear * nt + row.sFar * ft &&
+        row.standMin === want && row.standMax === want && row.sNear + row.sFar === want && cell === row.sNear + "+" + row.sFar &&
+        row.skinDraws > 5 && Number.isFinite(row.jsMed) && Number.isFinite(row.jsP95) && r.figs === "rigged" && r.crowd === true &&
+        last.includes("figures rigged, crowd on") && !/asked/.test(last),
+      n: row.n, want, standIns: cell, figTris: row.figTris, skinDraws: row.skinDraws, jsMed: row.jsMed, jsP95: row.jsP95, last };`),
+  step("a stand-in whose file failed: the row is timed, marked, shows no stand-ins, and the line does not say crowd on", `
+    const w0 = ASSETS.want;
+    ASSETS.want = (k, n) => (k === "body" && n === "standin" ? "failed" : w0(k, n));
+    let r;
+    try { r = await DF.devFrameTest({ secs: 0.3, settle: 0, scenes: ["cave"] }); } finally { ASSETS.want = w0; }
+    const row = r.rows[0], rows = document.querySelectorAll("#devFrames tr"), last = rows[rows.length - 1].textContent;
+    const head = [...rows[0].children].map((c) => c.textContent), body = [...rows[1].children].map((c) => c.textContent);
+    return { pass: row.n >= 1 && row.failed === true && body[0] === "cave (files failed)" && row.standMax === 0 && row.upMax > 0 &&
+        body[head.indexOf("Stand-ins")] === "\u2013" && r.crowd === false && r.figs === "rigged" && !last.includes("crowd on") &&
+        last.includes("figures rigged, crowd off (on was asked for"),
+      scene: body[0], standIns: body[head.indexOf("Stand-ins")], last };`),
+  step("figures at blocks with the crowd switched on: the line says blocks and crowd off, with the note", `
+    const f0 = DF.OPT.figs;
+    DF.OPT.figs = "blocks";
+    let r;
+    try { r = await DF.devFrameTest({ secs: 0.3, settle: 0, scenes: ["cave"] }); } finally { DF.OPT.figs = f0; }
+    const row = r.rows[0], rows = document.querySelectorAll("#devFrames tr"), last = rows[rows.length - 1].textContent;
+    return { pass: row.n >= 1 && !row.failed && row.skinned === false && row.standMax === 0 && r.figs === "blocks" && r.crowd === false &&
+        r.asked.figs === "blocks" && r.asked.crowd === true && last.includes("figures blocks, crowd off (on was asked for") &&
+        !/rigged was asked/.test(last),
+      last };`),
   step("a scene whose files are still coming after 10 s is not timed, and its row says so", `
     const p0 = ASSETS.pending;
     ASSETS.pending = () => 1;

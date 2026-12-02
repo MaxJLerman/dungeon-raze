@@ -75,7 +75,8 @@
   between the timestamps of its own `requestAnimationFrame` chain for `secs`
   seconds (it does not hook the core frame loop, and `G.manual` does not stop
   it). A row is `{ scene, enemies, near, tris, draws, figTris, skinDraws, hidden,
-  paused, late, n, med, p95, min, max, jsMed, jsP95 }` (`frameStats`: shortest,
+  paused, late, failed, n, med, p95, min, max, jsMed, jsP95, standMin, standMax,
+  sNear, sFar, upMax, bare, skinned }` (`frameStats`: shortest,
   median and 95th percentile from a sorted copy, to 0.1 ms; an empty list reads
   `null`, shown as a dash). The table has a column for each but `max`,
   `skinDraws` and the flags: the shortest gap shows which refresh cap was in
@@ -86,14 +87,33 @@
   and 95th percentile of `R.stats.js` read at each timed frame: the wall time of
   the core loop's whole `frame()` call (simulation, render and HUD), which is not
   capped by the refresh, so it shows how much of the frame the page's own work
-  takes where the gaps read only the refresh period. **With rigged figures**
+  takes where the gaps read only the refresh period. **What each row drew**, kept
+  over its timed frames (`devFrameDrew`, read after each frame): the stand-ins
+  queued (`RIG_STAT.near + far`; `standMin` and `standMax`, and the last frame's
+  `sNear` and `sFar`), the most upright enemies in view (`upMax`, counted as
+  `render` picks them), the frames with some in view and no stand-in (`bare`), and
+  whether the player was skinned in every one (`skinned`: the frame test is solo,
+  so skinned draws beyond the stand-ins' one a mesh are the player's). The
+  **Stand-ins** column is `near+far` (`12+3`) when every timed frame drew as many,
+  `min-max` when they varied, a dash when none. **With rigged figures**
   (`figsOn()`) a scene is timed only once its files are in: after entering it the
   test waits while `ASSETS.pending()` is above 0, at most 10 s; a scene whose
   files are still coming then is not timed, its row has `late: true`, no frames,
-  and "(files not ready)", so a scene of block figures is never timed under a
-  rigged label. The last line names the figures setting and the crowd the rows
-  were timed under (`figures rigged|blocks, crowd on|off`, taken as the test
-  starts and kept in `DEV.frames.figs` and `.crowd`). A hidden tab gets no frames, so a timer ends the run after a second
+  and "(files not ready)". A row a file of which failed (`ASSETS.want` reads
+  `"failed"` for the look's body or clips, or for the stand-in's where an upright
+  enemy was in view: `devFrameFailed`) is timed, since its block numbers are true
+  numbers, and marked `failed: true`, "(files failed)". **The last line is derived
+  from the rows** (`devFrameSum`, on `DF`), never from the settings: `figures
+  rigged` only if the player was skinned in every timed frame of every row that saw
+  frames, else `figures blocks`; `crowd on` only if every row with upright enemies
+  in view drew a stand-in in each such frame (`bare` 0), else `crowd off`; a dash
+  when no row can say (the hall has no upright enemy and says nothing of the
+  crowd). When the drawing was not what was asked for it says so: `figures blocks
+  (rigged was asked for: files failed or no look for this class)`, `crowd off (on
+  was asked for: no stand-in was drawn: files failed or figures blocks)`, or `crowd
+  – (on was asked for: no upright enemy in view)`. `DEV.frames` keeps the
+  settings asked for in `asked` (`{ figs, crowd }`) and the derived ones in `figs`
+  (`"rigged"`, `"blocks"` or `null`) and `crowd` (`true`, `false` or `null`). A hidden tab gets no frames, so a timer ends the run after a second
   of silence while the tab is hidden, and the row says `hidden: true` and
   "(tab hidden)". A row with `paused: true` ("(paused)") had `G.state` other
   than `"play"` on a measured frame: a phone pauses on portrait, blur, leaving

@@ -95,16 +95,34 @@ function devFrameScene(name) {
   return { scene: name, enemies: live.length, near };
 }
 let frameBusy = false;
+// What the frame just drawn drew, read after the core loop's frame: the
+// stand-ins queued (RIG_STAT), the upright enemies in view (as render picks
+// them), and whether the player was skinned. The frame test is solo, so its
+// skinned draws are the player's and the stand-ins' (one draw a mesh of their
+// level): any beyond the stand-ins' are the player's.
+function devFrameDrew() {
+  let up = 0;
+  for (const e of G.enemies) if (e.vis && !e.hidden && !e.def.dummy && RIG_UPRIGHT.has(e.type)) up++;
+  const b = ASSETS.body("standin"),
+    nN = b && b.lods.near ? b.lods.near.length : 0,
+    nF = b && b.lods.far ? b.lods.far.length : 0;
+  return { near: RIG_STAT.near, far: RIG_STAT.far, up, skinned: R.stats.skinDraws - RIG_STAT.near * nN - RIG_STAT.far * nF > 0 };
+}
 // Runs secs of real frames: resolves with the gaps between the timestamps of
 // consecutive frames, whether the tab was ever hidden, and whether the game
 // was ever not in play on a measured frame (a pause skips the update, so such
 // a row would read faster than the truth). A hidden tab gets no frames, so a
 // timer ends the run once nothing has come for a second and the tab is hidden.
+// Over the timed frames it also keeps what was drawn (devFrameDrew): the
+// fewest and most stand-ins, the last frame's near and far, the frames with
+// upright enemies in view and none drawn as a stand-in, and whether the player
+// was skinned in every one.
 function devFrameRun(secs) {
   return new Promise((done) => {
     // the gaps, and R.stats.js (the last whole frame() call's time) at each
     const gaps = [],
-      js = [];
+      js = [],
+      drew = { standMin: null, standMax: null, sNear: null, sFar: null, upMax: 0, bare: 0, skinned: null };
     let t0 = null,
       prev = null,
       hid = document.hidden,
@@ -120,7 +138,7 @@ function devFrameRun(secs) {
       document.removeEventListener("visibilitychange", onVis);
       clearInterval(timer);
       const S = R.stats;
-      done({ gaps, js, hidden: hid, paused, tris: S.tris, draws: S.draws, figTris: S.figTris, skinDraws: S.skinDraws });
+      done({ gaps, js, drew, hidden: hid, paused, tris: S.tris, draws: S.draws, figTris: S.figTris, skinDraws: S.skinDraws });
     };
     document.addEventListener("visibilitychange", onVis);
     const timer = setInterval(() => {
@@ -135,6 +153,15 @@ function devFrameRun(secs) {
       else {
         gaps.push(t - prev);
         js.push(R.stats.js);
+        const w = devFrameDrew(),
+          n = w.near + w.far;
+        drew.standMin = drew.standMin === null ? n : Math.min(drew.standMin, n);
+        drew.standMax = drew.standMax === null ? n : Math.max(drew.standMax, n);
+        drew.sNear = w.near;
+        drew.sFar = w.far;
+        drew.upMax = Math.max(drew.upMax, w.up);
+        if (w.up > 0 && n === 0) drew.bare++;
+        drew.skinned = drew.skinned !== false && w.skinned;
         if (G.state !== "play") paused = true;
         if (t - t0 >= secs * 1000) return end();
       }
@@ -158,33 +185,66 @@ async function devFrameFiles(secs) {
   }
   return true;
 }
+// Whether a file a rigged scene drew from is "failed": the player's look's
+// body and clip sets, and with crowd true the stand-in and its clips.
+function devFrameFailed(crowd) {
+  const looks = RIG_LOOKS[G.player.clsId],
+    look = looks ? looks[0] : null,
+    want = [];
+  if (look) want.push(["body", look.body], ...look.clips.map((c) => ["clips", c]));
+  if (crowd) want.push(["body", "standin"], ["clips", "zombie"]);
+  return want.some(([k, n]) => ASSETS.want(k, n) === "failed");
+}
+// The last line's figures and crowd, from what the rows drew, not from the
+// settings: figures rigged only if the player was skinned in every timed frame
+// of every row that saw frames; the crowd on only if every row with upright
+// enemies in view drew a stand-in in each of those frames. A row with none in
+// view (the hall) says nothing about the crowd. Null when no row can say; a
+// note when the drawing was not what was asked for.
+function devFrameSum(rows, asked) {
+  const seen = rows.filter((r) => r.n > 0),
+    crowdRows = seen.filter((r) => r.upMax > 0),
+    figs = seen.length ? (seen.every((r) => r.skinned === true) ? "rigged" : "blocks") : null,
+    crowd = crowdRows.length ? crowdRows.every((r) => r.bare === 0 && r.standMax > 0) : null;
+  let text = "figures " + (figs || "\u2013");
+  if (asked && asked.figs === "rigged" && figs === "blocks") text += " (rigged was asked for: files failed or no look for this class)";
+  text += ", crowd " + (crowd === null ? "\u2013" : crowd ? "on" : "off");
+  if (asked && asked.crowd && crowd === false)
+    text += " (on was asked for: no stand-in was drawn: files failed or figures blocks)";
+  else if (asked && asked.crowd && crowd === null) text += " (on was asked for: no upright enemy in view)";
+  return { figs, crowd, text };
+}
 // Each scene in turn: enter, wait for its files when figures are rigged (at
-// most 10 s; a scene whose files did not come is not timed, its row says so),
-// settle seconds, then secs of timed frames. Ends in the hall with god mode as
-// it was found and shows the table on the dev screen.
+// most 10 s; a scene whose files did not come is not timed, its row says so;
+// one whose files failed is timed and marked), settle seconds, then secs of
+// timed frames. Ends in the hall with god mode as it was found and shows the
+// table on the dev screen.
 async function devFrameTest({ secs = 30, settle = 3, scenes = DEV_FRAME_SCENES } = {}) {
   if (frameBusy) return null;
   frameBusy = true;
-  // the figures setting and the crowd the rows are timed under
+  // the figures setting and the crowd asked for; the last line says what was drawn
   const rows = [],
     god = DEV.god,
-    figs = figsOn() ? "rigged" : "blocks",
-    crowd = !!DEV.crowd;
+    asked = { figs: figsOn() ? "rigged" : "blocks", crowd: !!DEV.crowd };
   try {
     for (const name of scenes) {
       devFrameSay("Running " + name + " ...");
       const sc = devFrameScene(name);
-      if (figs === "rigged" && !(await devFrameFiles(10))) {
+      if (asked.figs === "rigged" && !(await devFrameFiles(10))) {
         const none = frameStats([]);
         rows.push({ ...sc, tris: null, draws: null, figTris: null, skinDraws: null, hidden: false, paused: false, late: true,
-          ...none, jsMed: null, jsP95: null });
+          failed: false, ...none, jsMed: null, jsP95: null, standMin: null, standMax: null, sNear: null, sFar: null,
+          upMax: 0, bare: 0, skinned: null });
         continue;
       }
       if (settle > 0) await devFrameRun(settle);
+      // a file the row needed failed: the look's, and the crowd's only where
+      // an upright enemy was in view (the hall draws no stand-in)
       const r = await devFrameRun(secs),
-        js = frameStats(r.js);
+        js = frameStats(r.js),
+        failed = asked.figs === "rigged" && devFrameFailed(asked.crowd && r.drew.upMax > 0);
       rows.push({ ...sc, tris: r.tris, draws: r.draws, figTris: r.figTris, skinDraws: r.skinDraws, hidden: r.hidden,
-        paused: r.paused, ...frameStats(r.gaps), jsMed: js.med, jsP95: js.p95 });
+        paused: r.paused, failed, ...frameStats(r.gaps), jsMed: js.med, jsP95: js.p95, ...r.drew });
     }
   } finally {
     frameBusy = false;
@@ -199,9 +259,11 @@ async function devFrameTest({ secs = 30, settle = 3, scenes = DEV_FRAME_SCENES }
     h: canvas.height,
     ua: navigator.userAgent,
     build: COOP_BUILD,
-    figs,
-    crowd,
+    asked,
   };
+  const sum = devFrameSum(rows, asked);
+  DEV.frames.figs = sum.figs;
+  DEV.frames.crowd = sum.crowd;
   devFrameShow();
   show("pause");
   openMenu("dev");
@@ -219,6 +281,9 @@ function devFrameSay(text) {
 // Fills #devFrames from DEV.frames; a null reads as a dash, and so do the
 // last frame's counts (triangles, figure triangles, draws) of a row that saw
 // no frames. Script ms is the median and 95th percentile of R.stats.js.
+// Stand-ins is near+far when every timed frame drew as many, the fewest and
+// most (min-max) when they varied, a dash when none. The last line is
+// devFrameSum's, from the rows.
 function devFrameShow() {
   const t = $("devFrames"),
     f = DEV.frames;
@@ -226,22 +291,24 @@ function devFrameShow() {
   const c = (v) => (v === null || v === undefined ? "\u2013" : v);
   t.innerHTML =
     "<tr><th>Scene</th><th>Median ms</th><th>95th ms</th><th>Shortest ms</th><th>Frames</th><th>Script ms</th><th>Triangles</th>" +
-    "<th>Figure tris</th><th>Draws</th><th>Enemies</th><th>Near</th></tr>" +
+    "<th>Figure tris</th><th>Stand-ins</th><th>Draws</th><th>Enemies</th><th>Near</th></tr>" +
     f.rows
       .map((r) => {
         const seen = r.n > 0,
           d = (v) => (seen ? c(v) : "\u2013"),
-          js = seen && r.jsMed !== null && r.jsMed !== undefined ? r.jsMed + " / " + c(r.jsP95) : "\u2013";
+          js = seen && r.jsMed !== null && r.jsMed !== undefined ? r.jsMed + " / " + c(r.jsP95) : "\u2013",
+          st = !seen || !(r.standMax > 0) ? "\u2013" : r.standMin === r.standMax ? r.sNear + "+" + r.sFar : r.standMin + "-" + r.standMax;
         return (
           "<tr><td>" + r.scene + (r.hidden ? " (tab hidden)" : "") + (r.paused ? " (paused)" : "") + (r.late ? " (files not ready)" : "") +
+          (r.failed ? " (files failed)" : "") +
           "</td><td>" + c(r.med) + "</td><td>" + c(r.p95) + "</td><td>" + c(r.min) + "</td><td>" + c(r.n) + "</td><td>" + js +
-          "</td><td>" + d(r.tris) + "</td><td>" + d(r.figTris) + "</td><td>" + d(r.draws) + "</td><td>" + c(r.enemies) +
+          "</td><td>" + d(r.tris) + "</td><td>" + d(r.figTris) + "</td><td>" + st + "</td><td>" + d(r.draws) + "</td><td>" + c(r.enemies) +
           "</td><td>" + c(r.near) + "</td></tr>"
         );
       })
       .join("") +
-    '<tr><td colspan="11">pixel ratio ' + f.dpr + ", canvas " + f.w + "x" + f.h + ", build " + f.build +
-    ", figures " + c(f.figs) + ", crowd " + (typeof f.crowd === "boolean" ? (f.crowd ? "on" : "off") : "\u2013") + "</td></tr>";
+    '<tr><td colspan="12">pixel ratio ' + f.dpr + ", canvas " + f.w + "x" + f.h + ", build " + f.build +
+    ", " + devFrameSum(f.rows, f.asked).text + "</td></tr>";
   t.hidden = false;
 }
 // The bosses there are to jump to, by gate.
@@ -525,7 +592,7 @@ if (devHost(location)) {
     // is not recorded
     noSave: () => DEV.god || (!!G.world && DEV.run === G.world) || (!!DEV.runR && DEV.runR === G.run),
   };
-  Object.assign(DF, { DEV, devUnlockAll, devGate, devBigCave, devBoss, DEV_BOSSES, devMotherStage, devGod, devFrameScene, devFrameTest, devFrameShow, frameStats, devCrowd, DEV_FRAME_SCENES, devWardenTwo, devWardenPhase, devWardenRun: devWardenLive });
+  Object.assign(DF, { DEV, devUnlockAll, devGate, devBigCave, devBoss, DEV_BOSSES, devMotherStage, devGod, devFrameScene, devFrameTest, devFrameShow, devFrameSum, frameStats, devCrowd, DEV_FRAME_SCENES, devWardenTwo, devWardenPhase, devWardenRun: devWardenLive });
   devBuild();
 }
 DF.devHost = devHost;
