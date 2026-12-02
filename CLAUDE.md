@@ -89,12 +89,13 @@ notes file and a row above.
   a stand-in crowd. The `figures` setting picks rigged or block figures: a plain
   build (which carries the dev menu) draws rigged and the published page still
   draws blocks.
-- Next: the owner runs the frame test on the phone with the Tanker rigged and
-  the crowd on (`characters.md`, "The phone measurement"), and Stage 2's plan
-  waits for the numbers. Then the owner's verdict on the combat and a playtest
-  of co-op with two people (every number of the Warden for two, `WARDEN2`, is a
-  first guess), then widening the game with several agents in parallel. The
-  detail and the backlog are in `docs/notes/status.md`.
+- Next: Stage 2 of the character pipeline (the other eight classes). Stage 1's
+  phone measurement passed on 2026-12-02 with the Tanker rigged and the crowd
+  on (`characters.md`, "The phone measurement"), and the owner's verdict on the
+  Tanker's looks is still to come. Then the owner's verdict on the combat and a
+  playtest of co-op with two people (every number of the Warden for two,
+  `WARDEN2`, is a first guess), then widening the game with several agents in
+  parallel. The detail and the backlog are in `docs/notes/status.md`.
 
 ## Rules of the build
 
