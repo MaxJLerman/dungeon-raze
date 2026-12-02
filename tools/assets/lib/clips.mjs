@@ -24,12 +24,21 @@ const ID = [0, 0, 0, 1];
 const lerp3 = (a, b, u) => a.map((x, k) => x + (b[k] - x) * u);
 
 // One channel's value at time t: held before the first key and after the last;
-// STEP holds the key before t, LINEAR blends to the next.
+// STEP holds the key before t, LINEAR blends to the next. Given a period P, the
+// first key comes again at times[0] + P, so after the last key the channel
+// runs on to it (a loop that wraps).
 function sampler(times, out, n, interp, rot) {
   const key = (k) => Array.from(out.subarray(k * n, k * n + n));
-  return (t) => {
+  return (t, P) => {
     const last = times.length - 1;
     if (t <= times[0]) return key(0);
+    if (P && t > times[last]) {
+      const again = times[0] + P;
+      if (t >= again) return key(0);
+      if (interp === "STEP") return key(last);
+      const u = (t - times[last]) / (again - times[last]);
+      return rot ? slerp(key(last), key(0), u) : lerp3(key(last), key(0), u);
+    }
     if (t >= times[last]) return key(last);
     let k = 0;
     while (times[k + 1] <= t) k++;
@@ -41,8 +50,10 @@ function sampler(times, out, n, interp, rot) {
 
 // A source file's skeleton and clips. `bind` is each skin joint's bind rotation
 // and position (from the inverse bind matrices); `rest` its node's; `clips` maps
-// an animation's name to { dur, at(t) }, where at(t) gives every joint's local
-// { r, t } (its node's where no channel drives it). Scale channels are not read.
+// an animation's name to { dur, step, at(t, P), wrapGap(P) }: at(t, P) gives every
+// joint's local { r, t } (its node's where no channel drives it), wrapping with
+// period P when given; `step` is the source's frame (its closest keys). Scale
+// channels are not read.
 export function sourceRig(doc) {
   const { json } = doc, sj = skinJoints(doc);
   const parentNode = new Map();
@@ -70,14 +81,36 @@ export function sourceRig(doc) {
         throw new Error(doc.name + " " + an.name + ": " + s.interpolation + " interpolation");
       const times = doc.acc(s.input).data, out = doc.acc(s.output);
       (start = Math.min(start, times[0])), (end = Math.max(end, times[times.length - 1]));
-      ch.push({ j, path, at: sampler(times, out.data, out.size, s.interpolation || "LINEAR", path === "rotation") });
+      ch.push({ j, path, times, out, at: sampler(times, out.data, out.size, s.interpolation || "LINEAR", path === "rotation") });
     }
+    let step = Infinity;
+    for (const c of ch) for (let k = 1; k < c.times.length; k++) if (c.times[k] - c.times[k - 1] > 1e-6) step = Math.min(step, c.times[k] - c.times[k - 1]);
     clips.set(an.name, {
-      start, dur: end - start,
-      at(t) {
+      start, dur: end - start, step,
+      at(t, P) {
         const l = rest.map((x) => ({ r: x.r, t: x.t }));
-        for (const c of ch) l[c.j][c.path === "rotation" ? "r" : "t"] = c.at(start + t);
+        for (const c of ch) l[c.j][c.path === "rotation" ? "r" : "t"] = c.at(start + t, P);
         return l;
+      },
+      // Is the way from the last key round to the first, a period P on, one
+      // ordinary step? For each channel, the gap's rate (degrees, or mm, a
+      // second) against the steps either side of it; the worst channel's
+      // ratio to the nearer bound, where 0.25 to 1.25 of the slower and faster
+      // neighbour is ordinary (within 0.01 degree or mm).
+      wrapGap(P) {
+        let worst = { ratio: 0, what: "-" };
+        for (const c of ch) {
+          const n = c.times.length, z = c.out.size;
+          if (n < 2) continue;
+          const v = (k) => Array.from(c.out.data.subarray(k * z, k * z + z));
+          const d = c.path === "rotation" ? (a, b) => qangle(qn(a), qn(b)) : (a, b) => Math.hypot(...a.map((x, k) => (x - b[k]) * 1000));
+          const dt = c.times[0] + P - c.times[n - 1], gap = d(v(n - 1), v(0));
+          const rates = [d(v(n - 2), v(n - 1)) / (c.times[n - 1] - c.times[n - 2]), d(v(0), v(1)) / (c.times[1] - c.times[0])];
+          const lo = 0.25 * Math.min(...rates) * dt - 0.01, hi = 1.25 * Math.max(...rates) * dt + 0.01;
+          const ratio = gap > hi ? gap / hi : gap < lo ? lo / Math.max(gap, 1e-9) : 0;
+          if (ratio > worst.ratio) worst = { ratio, what: names[c.j] + " " + c.path + ": " + gap.toFixed(3) + " outside " + Math.max(0, lo).toFixed(3) + " to " + hi.toFixed(3) };
+        }
+        return worst;
       },
     });
   }
@@ -109,18 +142,20 @@ function sourceWorld(src, local) {
 }
 
 // The carry: a source clip as { fps, frames, rot, hip } on the house joints,
-// sampled at 30 fps over [from, to] (default the whole clip). rot is frames x
+// sampled at 30 fps over [from, to] (default the whole clip; with `wrap`, the
+// clip and one source step more, which ends on its first key again). rot is frames x
 // joints x 4, local rotations; hip is frames x 3, the pelvis node's local
 // translation (rest plus the source's travel, scaled to the house's hip).
 // For each joint, parents first: world = source world x inverse(source bind) x
 // house bind; local = inverse(parent's world) x world. The root keeps its bind
 // and fingers hold the fist; a house joint the source lacks keeps its bind
 // local. `bind: false` leaves the correction out (Step 4's proof that it fails).
-export function carry(src, clipName, house, { from = 0, to, bind = true } = {}) {
+export function carry(src, clipName, house, { from = 0, to, bind = true, wrap = false } = {}) {
   const clip = src.clips.get(clipName);
   if (!clip) throw new Error(src.name + ": no clip " + clipName);
-  if (to === undefined) to = clip.dur;
-  if (!(from >= 0 && to <= clip.dur + 1e-6 && to >= from)) throw new Error(src.name + " " + clipName + ": a cut outside the clip");
+  const period = wrap ? clip.dur + clip.step : 0, len = wrap ? period : clip.dur;
+  if (to === undefined) to = len;
+  if (!(from >= 0 && to <= len + 1e-6 && to >= from)) throw new Error(src.name + " " + clipName + ": a cut outside the clip");
   const frames = Math.round((to - from) * FPS) + 1, nh = house.names.length;
   const lower = new Map(src.names.map((n, i) => [n.toLowerCase(), i]));
   const match = house.names.map((n) => lower.get(n.toLowerCase()));
@@ -128,7 +163,7 @@ export function carry(src, clipName, house, { from = 0, to, bind = true } = {}) 
   const rot = new Float64Array(frames * nh * 4), hip = new Float64Array(frames * 3);
   for (let f = 0; f < frames; f++) {
     const t = frames > 1 ? from + ((to - from) * f) / (frames - 1) : from;
-    const sw = sourceWorld(src, clip.at(t));
+    const sw = sourceWorld(src, clip.at(t, period));
     const W = [];
     house.names.forEach((n, h) => {
       const p = house.parent[h], s = match[h];
@@ -223,13 +258,17 @@ export function mirror(clip, house) {
 
 // A loop's last frame made its first: the difference (per joint, and the
 // pelvis's) is spread over the last few frames, growing to all of it at the
-// last, which is then set to the first exactly. Returns the gap it closed.
+// last, which is then set to the first exactly. Returns the gap it closed: the
+// worst joint's angle (`turn`, degrees), the largest quaternion component apart
+// (`comp`) and the pelvis's distance (`move`, m).
 export function closeLoop(clip, nh) {
   const F = clip.frames, n = Math.min(F - 1, 6);
-  let turn = 0, worst = "";
+  let turn = 0, worst = "", comp = 0;
   for (let h = 0; h < nh; h++) {
     const a = frameQ(clip, F - 1, h, nh), b = frameQ(clip, 0, h, nh), g = qangle(a, b);
     if (g > turn) (turn = g), (worst = h);
+    // as the test measures it: the largest component apart, q and -q the same
+    comp = Math.max(comp, Math.min(...[1, -1].map((sg) => Math.max(...a.map((x, k) => Math.abs(x - sg * b[k]))))));
     const delta = qmul(qconj(a), b);
     for (let i = 1; i <= n; i++) {
       const f = F - 1 - n + i;
@@ -241,7 +280,7 @@ export function closeLoop(clip, nh) {
   clip.rot.set(clip.rot.subarray(0, nh * 4), (F - 1) * nh * 4);
   clip.hip.set(clip.hip.subarray(0, 3), (F - 1) * 3);
   steady(clip);
-  return { turn, worst, move: Math.hypot(...gap), over: n };
+  return { turn, worst, comp, move: Math.hypot(...gap), over: n };
 }
 
 // `stand`: the house bind pose with each upper arm turned by the shortest

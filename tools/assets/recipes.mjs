@@ -14,7 +14,9 @@ export const BODIES = {
 // play one after another (a strike, then its recovery): `file` is the source
 // file (its name without the extension), `clip` the animation in it, `from` and
 // `to` cut it (seconds). `mirror` swaps left and right; `loop` marks a cycle,
-// whose last frame is made its first. `made: "stand"` is made, not read: one
+// whose last frame is made its first. `wrap` marks a loop whose source stops
+// one step short of its first key (Mesh2Motion's): it is sampled over that
+// step too, so it ends on its first key and needs no closing. `made: "stand"` is made, not read: one
 // frame, the house bind pose with the arms and legs hanging straight down.
 const UAL1 = "UAL1_Standard", UAL2 = "UAL2_Standard";
 const one = (set, name, file, clip, more = {}) => ({ set, name, parts: [{ file, clip }], ...more });
@@ -24,9 +26,9 @@ export const CLIPS = [
   one("core", "walk", UAL1, "Walk_Loop", { loop: true }),
   one("core", "jog", UAL1, "Jog_Fwd_Loop", { loop: true }),
   one("core", "sprint", UAL1, "Sprint_Loop", { loop: true }),
-  one("core", "strafe_l", "strafe-left", "Strafe_left", { loop: true }),
-  one("core", "strafe_r", "strafe-right", "Strafe_right", { loop: true }),
-  one("core", "back", "walk-backwards", "Walk_Backwards", { loop: true }),
+  one("core", "strafe_l", "strafe-left", "Strafe_left", { loop: true, wrap: true }),
+  one("core", "strafe_r", "strafe-right", "Strafe_right", { loop: true, wrap: true }),
+  one("core", "back", "walk-backwards", "Walk_Backwards", { loop: true, wrap: true }),
   one("core", "roll", UAL1, "Roll"),
   one("core", "hit", UAL1, "Hit_Chest"),
   one("core", "knock", UAL2, "Hit_Knockback"),

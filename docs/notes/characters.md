@@ -443,8 +443,10 @@ libraries), and the file holds its absolute local translation, so `gltfParse`'s
 **Resampling.** Every source is sampled at 30 fps over its length, `frames =
 round(dur x 30) + 1`, with the frames spread over the whole source length so
 the first and last frames are the source's own: the animation libraries are
-already 30 fps and come through key for key; Mesh2Motion's 24 fps clips of
-0.9583 s become 30 frames, 0.9667 s, 0.9% slower. `LINEAR` keys blend
+already 30 fps and come through key for key. A clip marked `wrap` is sampled
+over its length and one source step more (below): Mesh2Motion's 24 fps loops,
+keyed from 0 to 0.9583 s, are a 1.0 s cycle and become 31 frames over exactly
+1.0 s, at the source's own speed. `LINEAR` keys blend
 (rotations by slerp) and a `STEP` key is held. Mesh2Motion's files key each
 track sparsely, each on its own input; that is read as written.
 
@@ -455,10 +457,30 @@ sampled span. `mirror` gives each joint its twin's turn from bind reflected in
 X = 0 (a quaternion's y and z negated) and reflects the pelvis's travel;
 checked by hand on the walk, every joint lands within 0.0 mm of its twin's
 reflected position and mirroring twice returns the walk within 4e-6 degrees (the
-house bind is symmetric to 0.00 mm). No clip of the first table is mirrored. A
-**loop** is closed: the difference between its last frame and its first (per
-joint, and the pelvis's) is spread over the last six frames, growing to all of
-it at the last, which is then made the first exactly. A clip's rotations are
+house bind is symmetric to 0.00 mm). No clip of the first table is mirrored.
+
+**Loops come in three kinds**, told apart by comparing each channel's wrap gap
+(its last key to its first) with the key steps either side of it:
+
+- *Closed*: the last key is a copy of the first (gap 0). Nothing to do.
+- *Wrapping*: the last key is one ordinary step short of the first, which comes
+  again a step later; the gap decelerates or accelerates smoothly between the
+  steps either side. Mesh2Motion's three are this kind. The recipe marks them
+  `wrap: true`; each channel then runs on from its last key to its first one
+  source step later (each channel on its own input, so a sparse track blends
+  over its own last span), the clip is sampled over that whole period and its
+  last frame is its first. The step checks the flag both ways: it stops if any
+  channel's wrap gap (degrees or mm a second) is outside 0.25 to 1.25 of its
+  slower and faster neighbouring step's (within 0.01), and if a `wrap` clip
+  would still need more than 1e-3 (a quaternion component, or a metre of the
+  pelvis) of the spreading below. Both stops were tried: marking `idle` wrap
+  stops on the head, and breaking the wrap sampling stops on `strafe_l`.
+- *Discontinuous*: the last key is not where the first is, nor one ordinary
+  step from it. The difference (per joint, and the pelvis's) is spread over the
+  last six frames, growing to all of it at the last, which is then made the
+  first exactly.
+
+A clip's rotations are
 kept on one side of the sphere frame to frame (q and -q are the same turn), so a
 `LINEAR` blend goes the short way; the test compares a loop's ends up to sign.
 
@@ -488,9 +510,9 @@ joint and clip); Pages serves it compressed.
 | `core` | `walk` | UAL1 `Walk_Loop` | 41 | 1.3333 | yes |
 | `core` | `jog` | UAL1 `Jog_Fwd_Loop` | 29 | 0.9333 | yes |
 | `core` | `sprint` | UAL1 `Sprint_Loop` | 21 | 0.6667 | yes |
-| `core` | `strafe_l` | Mesh2Motion `strafe-left` | 30 | 0.9667 | yes |
-| `core` | `strafe_r` | Mesh2Motion `strafe-right` | 30 | 0.9667 | yes |
-| `core` | `back` | Mesh2Motion `walk-backwards` | 30 | 0.9667 | yes |
+| `core` | `strafe_l` | Mesh2Motion `strafe-left`, wrapped | 31 | 1.0 | yes |
+| `core` | `strafe_r` | Mesh2Motion `strafe-right`, wrapped | 31 | 1.0 | yes |
+| `core` | `back` | Mesh2Motion `walk-backwards`, wrapped | 31 | 1.0 | yes |
 | `core` | `roll` | UAL1 `Roll` | 45 | 1.4667 | |
 | `core` | `hit` | UAL1 `Hit_Chest` | 11 | 0.3333 | |
 | `core` | `knock` | UAL2 `Hit_Knockback` | 26 | 0.8333 | |
@@ -513,20 +535,30 @@ degrees.
 
 | File | Bytes |
 | --- | --- |
-| `core.<hash>.glb` | 337,776 (13 clips, 14.7 s) |
+| `core.<hash>.glb` | 339,024 (13 clips, 14.8 s) |
 | `tankerclips.<hash>.glb` | 247,748 (8 clips, 11.7 s) |
 | `zombie.<hash>.glb` | 69,024 (2 clips, 2.67 s) |
 
-The Tanker's first download (`tanker`, `core`, `tankerclips`) is 1,126,668
-bytes, 1.07 MB of its 3 MB; all of `assets/` is 1.32 MB.
+The Tanker's first download (`tanker`, `core`, `tankerclips`) is 1,127,916
+bytes, 1.08 MB of its 3 MB; all of `assets/` is 1.32 MB.
 
-**Loops closed**, the gap between last and first frame before closing: `walk`,
-`z_walk` none; `idle` 0.39 degrees (`Head`), `shield_idle` 0.39 (`Head`), `jog`
-and `sprint` 0.65 (`lowerarm_l`), `z_idle` 1.27 (`clavicle_l`); the pelvis
-0.12 mm at most. Mesh2Motion's are open: `strafe_l` and `strafe_r` 5.1 degrees
-(the calf) and 2.0 mm, `back` 6.8 degrees and 1.5 mm, about half a frame's
-travel (their neighbouring keys differ by 10 to 13 degrees there), spread over
-the last 0.2 s. Every loop passed the test's 1e-3 only because it was closed.
+**The loops, sorted** (the wrap gap in the source's keys, against the steps
+before and after it):
+
+| Clip | Kind | Wrap gap, and the steps either side |
+| --- | --- | --- |
+| `walk`, `z_walk` | closed | 0 |
+| `strafe_l`, `strafe_r` | wrapping | calf 5.11 degrees between steps of 10.14 and 1.67; thigh 2.73 between 5.69 and 1.46; pelvis rotation 0.385 between 1.07 and 0.385; pelvis translation 1.95 mm between 4.40 and 4.50 |
+| `back` | wrapping | calf 6.84 between 13.00 and 0.70; thigh 3.95 between 8.01 and 1.05; pelvis rotation 0.471 between 1.30 and 0.471; pelvis translation 1.47 mm between 4.40 and 1.47 |
+| `idle`, `shield_idle` | discontinuous | head 0.39 against steps of 0.03 to 0.14 (their arms and spine close on an ordinary step, their pelvis translation too) |
+| `jog`, `sprint` | discontinuous | the left upper and lower arm 0.50 and 0.65, the rest (the pelvis included) closed; in `jog` that is one step's size, but a wrap would stall every closed joint for a step |
+| `z_idle` | discontinuous | `clavicle_l` 1.27 against 0.29, `upperarm_l` 1.26 against 0.56 and 0.58; the rest closed |
+
+Before this was seen, Mesh2Motion's three were spread like the rest: a 0.9667 s
+cycle with one source step cut out (3.3% fast), and the last six frames of the
+calf bent by up to 6.9 degrees. Now they close with no spreading. The most
+spreading any clip takes is `z_idle`'s 1.27 degrees over its last 0.2 s; every
+other loop with a gap passed the test's 1e-3 only because it was spread.
 
 **Step 4, the carry's proof, run every time** (`npm run assets` prints it and
 throws past 0.01 degrees). A made-up clip holds each source in its own bind pose,
@@ -568,7 +600,7 @@ from the front, the side and above:
   stands; the head stays at least 0.65 m above the pelvis.
 - In every clip but `roll` (head below the pelvis mid-roll), `knock` and
   `death` (lying down) the head stays at least 0.33 m above the pelvis. Feet
-  dip under Y 0 only where the source's own do: `strafe_r` 0.014 m,
+  dip under Y 0 only where the source's own do: `strafe_r` 0.016 m,
   `sword_c` 0.006, and in `knock` the left hand's fingers go 0.10 m down (the
   source's 0.10).
 

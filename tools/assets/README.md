@@ -103,10 +103,15 @@ source and the matrix code are each used by three of the others.
 - **Mesh2Motion's clips are read through meshoptimizer's decoder** (the package
   already pinned for the simplifier): each compressed buffer view is decoded
   into its fallback buffer and then read as any other.
-- **A loop is closed by spreading** the gap between its last and first frame
-  over the last six frames. Mesh2Motion's loops are open by about half a frame
-  (5 to 7 degrees at the calf); the libraries' by under 1.3 degrees or not at
-  all. The numbers are printed every run and in `characters.md`, "Clips".
+- **Loops.** Mesh2Motion's three loops stop one ordinary 1/24 s step short of
+  their first key (their wrap gap of 5 to 7 degrees at the calf sits between
+  the steps either side), so their recipes say `wrap: true`: they are sampled
+  over that step too, 31 frames over exactly 1.0 s, and end on their first key.
+  The step stops if a `wrap` clip's gap is not an ordinary step, or if it would
+  still need spreading. The libraries' loops are closed, or (`idle`,
+  `shield_idle`, `jog`, `sprint`, `z_idle`) have a real gap of under 1.3
+  degrees, which is spread over the last six frames. The numbers are printed
+  every run and in `characters.md`, "Clips".
 
 ## Filling `vendor/packs` on a fresh machine
 

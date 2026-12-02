@@ -78,8 +78,8 @@
   },
   "clips": {
     "core": {
-      "file": "core.86505da3.glb",
-      "bytes": 337776,
+      "file": "core.514f6f9d.glb",
+      "bytes": 339024,
       "hip": 0.9491,
       "clips": {
         "stand": {
@@ -108,18 +108,18 @@
           "loop": true
         },
         "strafe_l": {
-          "dur": 0.9667,
-          "frames": 30,
+          "dur": 1,
+          "frames": 31,
           "loop": true
         },
         "strafe_r": {
-          "dur": 0.9667,
-          "frames": 30,
+          "dur": 1,
+          "frames": 31,
           "loop": true
         },
         "back": {
-          "dur": 0.9667,
-          "frames": 30,
+          "dur": 1,
+          "frames": 31,
           "loop": true
         },
         "roll": {

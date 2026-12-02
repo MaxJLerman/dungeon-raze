@@ -220,9 +220,16 @@ for (const c of CLIPS) {
   let clip;
   if (c.made === "stand") clip = stand(target);
   else {
+    if (c.wrap && (!c.loop || c.parts.length !== 1)) throw new Error("asset step: " + c.name + " wraps but is not a loop of one part");
     const parts = c.parts.map((p) => {
       const r = rig(p.file);
-      return carry(r, p.clip, target, { from: p.from, to: p.to });
+      if (c.wrap) {
+        // the last key must be one ordinary step before the first comes again
+        const src = r.clips.get(p.clip), w = src.wrapGap(src.dur + src.step);
+        say(`clip ${c.set}/${c.name}: wraps, ${p.clip} sampled over ${src.dur.toFixed(4)} s and one ${src.step.toFixed(4)} s step more`);
+        if (w.ratio > 1) throw new Error("asset step: " + c.name + " is marked wrap, but " + w.what + " is not one ordinary step");
+      }
+      return carry(r, p.clip, target, { from: p.from, to: p.to, wrap: !!c.wrap });
     });
     clip = parts.length > 1 ? join(parts) : parts[0];
     if (clip.seams) say(`clip ${c.set}/${c.name}: parts joined ${clip.seams.slice(1).map((k) => (k ? "on a shared frame" : "a frame apart")).join(", ")}`);
@@ -231,7 +238,8 @@ for (const c of CLIPS) {
   if (c.loop) {
     const g = closeLoop(clip, target.names.length);
     say(`clip ${c.set}/${c.name}: loop closed, its last frame was ${g.turn.toFixed(3)} deg${g.turn >= 0.001 ? " (" + target.names[g.worst] + ")" : ""} ` +
-      `and ${(g.move * 1000).toFixed(2)} mm from its first, spread over ${g.over} frames`);
+      `(${g.comp.toExponential(1)} in a component) and ${(g.move * 1000).toFixed(2)} mm from its first, spread over ${g.over} frames`);
+    if (c.wrap && (g.comp > 1e-3 || g.move > 1e-3)) throw new Error("asset step: " + c.name + " wraps but still needed spreading to close");
   }
   (clipSets[c.set] ||= []).push({ name: c.name, loop: !!c.loop, ...clip });
 }
