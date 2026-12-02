@@ -69,6 +69,8 @@ const MOTHER = {
 };
 EDEF.mother = {
   name: "The Pale Mother",
+  sc: 2,
+  eye: [0.65, 1, 0.88],
   boss: true,
   // her fight holds while the player is in her chamber, and no further
   arena: true,

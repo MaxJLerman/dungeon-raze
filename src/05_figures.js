@@ -587,3 +587,4 @@ function atkPose(f, style, ph, k, hunch) {
     }
   }
 }
+FIGS = { player: makePlayerFig, enemy: makeEnemyFig };

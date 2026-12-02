@@ -764,6 +764,31 @@
     the link log. Their results decide the two gates, and Phase 1's plan is
     written from them.
 
+- Branch `feat/figures-off-host` is Stage 0 of the character pipeline
+  (`docs/superpowers/specs/2026-12-01-character-pipeline-design.md`), which
+  takes the drawn figure off the co-op room server and takes a baseline for
+  the phone (`characters.md`):
+  - An enemy's scale and eye colour live in `EDEF` (`sc`, `eye`), and the
+    simulation reads `e.def.sc` and `e.def.eye`, never a figure. `t45` holds
+    them equal to the figure builders' in `EDEF`, `rankDefs("D")` and
+    `coopTwoDefs()`.
+  - `figFor(kind, id)` builds a figure through `FIGS` on a page and returns
+    `null` on the host. `fig` is a plain property. A lazy accessor was tried
+    first and made the host's step about three times slower, so it was
+    dropped.
+  - The host copy leaves the `05*` files out. A room is 2.9 MB of heap
+    lighter (44.6 to 41.7 MB, `tools/host-bench.mjs`), the host copy 102 KiB
+    of source smaller, and the step time is unchanged. `t26-build` checks
+    that the copy holds no figure file and that a room's enemies and players
+    have no figure, and its scan of names now reads every declarator of a
+    statement.
+  - The dev menu has a Frame test (about 100 s: the hall, the small cave and
+    the big cave) for taking frame times on a phone, which the dev menu now
+    turns on for a private IPv4 address; a plain build is served to the
+    phone from this machine. A row measured paused or in a hidden tab is
+    marked.
+  - Not done, and the owner's: run the frame test on the phone.
+
 ## Backlog, roughly in the order discussed
 
 1. Tune feel from the owner's playtest: timing windows, sensitivity, difficulty.
@@ -843,3 +868,7 @@
     the adaptive draw delay, and Phases 1 to 4 of the design (the room module
     and Node shell, the Durable Object shell with its spending ceiling, both
     pages as clients with reconnecting, and smoothness).
+17. The character pipeline's phone baseline (`feat/figures-off-host`, recorded
+    above): the owner runs the frame test on the phone, twice, and fills the
+    table in `characters.md`. Stage 1 of the character pipeline is judged
+    against it.

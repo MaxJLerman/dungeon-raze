@@ -272,6 +272,12 @@ const UNLOCKED = new Set();
 // it. A release build leaves that folder out, so this stays null and every
 // `DEV &&` check is inert.
 let DEV = null;
+// The figure of a player (kind "player", a class id) or an enemy (kind
+// "enemy", a type). The page's builders make it; the host copy holds no
+// figure file, FIGS is null there and so is every fig. Only this reads FIGS.
+function figFor(kind, id) {
+  return FIGS ? FIGS[kind](id) : null;
+}
 // Co-op (06d_coophost.js and the client): null except during a co-op run, so
 // every `NET` check is inert in single player. Its hooks are always all there.
 let NET = null;
@@ -1570,6 +1576,8 @@ const GRAB = { r: 2.5, arc: 1.2, show: 2.5, back: 15, rearm: 4, dps: 6, speed: 4
 const EDEF = {
   husk: {
     name: "Husk",
+    sc: 1,
+    eye: [1, 0.75, 0.2],
     threat: 0,
     hp: 42,
     posture: 50,
@@ -1611,6 +1619,8 @@ const EDEF = {
   // bite while swimming (EBEH.rat.canAttack).
   rat: {
     name: "Rat",
+    sc: 1.2,
+    eye: [1, 0.3, 0.2],
     threat: 0,
     hp: 18,
     posture: 20,
@@ -1653,6 +1663,8 @@ const EDEF = {
   // (EBEH.brood, BROOD); a rat of hers gives little back when it dies.
   brood: {
     name: "Brood Mother",
+    sc: 1.9,
+    eye: [1, 0.55, 0.3],
     threat: 1,
     hp: 110,
     posture: 90,
@@ -1684,6 +1696,8 @@ const EDEF = {
   // posture in full and break it open; the sides and back are bare.
   drowned: {
     name: "Drowned",
+    sc: 1.1,
+    eye: [0.5, 0.9, 0.8],
     threat: 1,
     hp: 90,
     posture: 80,
@@ -1728,6 +1742,8 @@ const EDEF = {
   // poison cloud (CLOUD) that hurts whoever stands in it, enemies too.
   bloater: {
     name: "Bloater",
+    sc: 1,
+    eye: [0.7, 1, 0.35],
     threat: 0,
     hp: 20,
     posture: 20,
@@ -1759,6 +1775,8 @@ const EDEF = {
   // shocks its whole pool (EBEH.eel); it can be hit only while surfaced.
   eel: {
     name: "Eel",
+    sc: 1,
+    eye: [0.5, 0.95, 0.95],
     threat: 1,
     hp: 70,
     posture: 60,
@@ -1792,6 +1810,8 @@ const EDEF = {
   // 1 right, -1 left), a plain melee hit that can be blocked and parried.
   siren: {
     name: "Siren",
+    sc: 1.3,
+    eye: [0.55, 1, 0.9],
     threat: 2,
     hp: 150,
     posture: 110,
@@ -1859,6 +1879,8 @@ const EDEF = {
   // strikes and never moves, chases or takes a token (EBEH.grabber, GRAB).
   grabber: {
     name: "Drain Grabber",
+    sc: 1,
+    eye: [0.95, 1, 0.45],
     threat: 1,
     hp: 45,
     posture: 40,
@@ -1888,6 +1910,8 @@ const EDEF = {
   },
   brute: {
     name: "Brute",
+    sc: 1.45,
+    eye: [1, 0.4, 0.15],
     threat: 1,
     hp: 120,
     posture: 100,
@@ -1939,6 +1963,8 @@ const EDEF = {
   },
   spit: {
     name: "Spitter",
+    sc: 0.95,
+    eye: [1, 0.35, 0.6],
     threat: 0,
     hp: 30,
     posture: 36,
@@ -1965,6 +1991,8 @@ const EDEF = {
   },
   warden: {
     name: "The Ossuary Warden",
+    sc: 2.15,
+    eye: [1, 0.2, 0.1],
     boss: true,
     fell: "THE WARDEN FALLS",
     threat: 2,
@@ -2056,6 +2084,8 @@ const EDEF = {
   // value for the playtest.
   croc: {
     name: "Old Sluicejaw",
+    sc: 1.4,
+    eye: [1, 0.8, 0.25],
     boss: true,
     arena: true,
     ownPhases: true,
@@ -2149,6 +2179,8 @@ const EDEF = {
   // case. It has no speed, senses or attacks because it never uses them.
   dummy: {
     name: "Training dummy",
+    sc: 1,
+    eye: [0, 0, 0],
     threat: 0,
     dummy: true,
     hp: 100,
@@ -2219,7 +2251,7 @@ function makePlayer(id) {
     walk: 0,
     stride: 0,
     sprint: false,
-    fig: makePlayerFig(id),
+    fig: figFor("player", id),
     flash: 0,
     toolCD: 0,
     restCD: 0,
@@ -2265,7 +2297,7 @@ function setClass(id) {
     maxStam: c.stam,
     stam: c.stam,
     tool: c.tool.max,
-    fig: makePlayerFig(id),
+    fig: figFor("player", id),
     state: dead ? "dead" : "free",
     buff: null,
     buffT: 0,
@@ -2315,7 +2347,7 @@ function makeEnemy(s) {
     ph: Math.random() * 6,
     strafe: Math.random() < 0.5 ? 1 : -1,
     strafeT: 0,
-    fig: makeEnemyFig(s.type),
+    fig: figFor("enemy", s.type),
     dead: false,
     gone: false,
     phase: 1,
@@ -3038,7 +3070,7 @@ function kill(e, quiet = false) {
   if (Math.random() < 0.4 && !e.born && fed) p.tool = Math.min(p.cls.tool.max, p.tool + 1);
   if (!quiet) {
     SFX.kill();
-    sparks(e.x, e.def.top * 0.5, e.z, 26, e.fig.eye, 7, 0.7, 0.14);
+    sparks(e.x, e.def.top * 0.5, e.z, 26, e.def.eye, 7, 0.7, 0.14);
   }
   if (p.lastHit === e) p.lastHit = null;
   if (p.lock === e) {
@@ -3123,7 +3155,7 @@ function noticeHit(e, post, o = {}) {
 // no focus. It still counts as an attack on the enemy.
 function blockHit(e, post, o) {
   noticeHit(e, post, o);
-  sparks(e.x, 1.0 * e.fig.o.sc + 0.2, e.z, 7, WHITE, 5, 0.25);
+  sparks(e.x, 1.0 * e.def.sc + 0.2, e.z, 7, WHITE, 5, 0.25);
   SFX.block();
   if (e.state !== "stagger" && e.state !== "roar" && e.posture >= e.def.posture)
     stagger(e);
@@ -3280,7 +3312,7 @@ function hitShow(e, o, mult) {
   dz /= dl;
   sparks(
     e.x - dx * e.r * 0.6,
-    1.0 * e.fig.o.sc + 0.2,
+    1.0 * e.def.sc + 0.2,
     e.z - dz * e.r * 0.6,
     o.dot ? 3 : o.heavy ? 16 : 9,
     mult > 1 ? AMBER : o.ward ? wardPale(c.col) : close ? WHITE : c.col,
@@ -5079,7 +5111,7 @@ function playerUpdate(dt) {
           c: sniper ? c.col : AMBER,
           wd: sniper ? 0.1 : undefined,
         });
-        sparks(e.x, 1.2 * e.fig.o.sc, e.z, 30, AMBER, 10, 0.6, 0.15);
+        sparks(e.x, 1.2 * e.def.sc, e.z, 30, AMBER, 10, 0.6, 0.15);
         // the Sapper jams a charge in and kicks: the body flies on and the
         // charge goes off where it lands. The boss and the dummy are too
         // heavy to kick, so it goes off on them.
@@ -5115,7 +5147,7 @@ function playerUpdate(dt) {
         }
         if (rift && (e.def.boss || e.def.dummy || bound(e)))
           // too heavy to drop: a tear snaps on it where it stands
-          sparks(e.x, 1.2 * e.fig.o.sc, e.z, 26, c.col, 8, 0.5);
+          sparks(e.x, 1.2 * e.def.sc, e.z, 26, c.col, 8, 0.5);
         if (e.def.boss) {
           e.state = "recoil";
           e.t = 0;
@@ -5327,13 +5359,13 @@ function eStep(e, dx, dz, spd, dt) {
     e.z += sz;
     const moved = Math.hypot(sx, sz);
     e.speed = dt > 0 ? moved / dt : 0;
-    e.walk += (moved * 2.0) / e.fig.o.sc;
+    e.walk += (moved * 2.0) / e.def.sc;
     return;
   }
   e.x += dx * spd * dt;
   e.z += dz * spd * dt;
   e.speed = spd;
-  e.walk += (spd * dt * 2.0) / e.fig.o.sc;
+  e.walk += (spd * dt * 2.0) / e.def.sc;
 }
 // Gives e a route to (x, z). A point nothing can route to becomes a straight
 // walk, so an enemy never stands still for want of a route. At most two
@@ -5390,7 +5422,7 @@ function walkRoute(e, spd, dt) {
 function shoot(e, a, dmg, spd) {
   G.projs.push({
     x: e.x + Math.sin(a) * (e.r + 0.3),
-    y: 1.25 * e.fig.o.sc,
+    y: 1.25 * e.def.sc,
     z: e.z + Math.cos(a) * (e.r + 0.3),
     vx: Math.sin(a) * spd,
     vz: Math.cos(a) * spd,

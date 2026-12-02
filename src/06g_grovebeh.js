@@ -5,11 +5,13 @@
 // (docs/notes/d-enemies.md, the Grove's enemies).
 
 // ---- the spore puffer ----
-// Slow and bulbous. It swells through a wind-up (EPOSE) and sprays a cone of
+// Slow and bulbous. It swells through a wind-up (its pose) and sprays a cone of
 // spores ahead of it: a hit blots the screen as well as hurting. It dies into
 // a spore cloud that blots and hurts nobody.
 EDEF.puffer = {
   name: "Spore Puffer",
+  sc: 1,
+  eye: [0.85, 0.95, 0.3],
   threat: 1,
   hp: 40,
   posture: 30,
@@ -59,6 +61,8 @@ EBEH.puffer = {
 //            for the drawing
 EDEF.crawler = {
   name: "Root Crawler",
+  sc: 1,
+  eye: [0.95, 0.9, 0.55],
   threat: 1,
   hp: 34,
   posture: 30,
@@ -178,6 +182,8 @@ EBEH.crawler = {
 //   e.wailAt when (G.t) it last screamed, for the drawing
 EDEF.wailcap = {
   name: "Wailcap",
+  sc: 1,
+  eye: [1, 0.45, 0.85],
   threat: 0,
   hp: 20,
   posture: 10,
@@ -272,6 +278,8 @@ EBEH.wailcap = {
 //   e.lashN how many strikes of the lash have begun
 EDEF.lurkcap = {
   name: "Lurkcap",
+  sc: 1,
+  eye: [0.85, 1, 0.9],
   threat: 1,
   hp: 45,
   posture: 40,

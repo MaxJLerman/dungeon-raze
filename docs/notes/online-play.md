@@ -523,7 +523,7 @@ Node 22.13.1, build `d78cbdb8`) for 2 minutes, not 30; the full output is in
 | No room reset | none | none |
 | Sent per room | about 12 kB/s | about 12 kB/s |
 | Host step | p99 about 1 ms in the run; 1.8 ms p99 in `tools/host-bench.mjs` | whole ms only: p99 1 to 3 ms |
-| Memory | 44.8 MB of heap per big-cave room (`tools/host-bench.mjs`); the server about 240 MB resident with two | not readable from inside |
+| Memory | 44.8 MB of heap per big-cave room (`tools/host-bench.mjs`; after `feat/figures-off-host` a room measured 41.7 MB); the server about 240 MB resident with two | not readable from inside |
 | `load valid` | PASS | PASS |
 
 **Found on the way, for Phase 1:**

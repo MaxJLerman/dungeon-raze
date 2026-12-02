@@ -17,13 +17,15 @@ lobby).
   health, stamina, flasks, focus, tool charges, rest points, death); the
   host owns every enemy, enemy shots as they are fired, kills, the boss's
   death and resets. Player ids are 1 (the host's page) and 2 (the friend).
-- **The host copy.** `build.mjs` joins the files matching `^0[1-6]`
-  (through `06d`) with `const COOP_HEADLESS = true` in front, a few stubs
+- **The host copy.** `build.mjs` joins the files matching `^0[1-46]`
+  (`01` to `04` and `06`, through `06d`; not `05`, the figures, which only the
+  page draws: `characters.md`) with `const COOP_HEADLESS = true` in front, a few stubs
   (`PAD`, `TOUCH`, `RM`, `padName`, `R.setWorld`) behind, and `return
 COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   build, release included. So anything the host needs lives in `06c` or
   `06d`, and those files load in Node and in a Worker: no DOM, no `window`,
-  nothing at top level that touches the screen. In the page `COOP_HOST` is
+  nothing at top level that touches the screen. A name from `05` or from `07`
+  on must never run there (`fig` reads `null` on the host, as `FIGS` is `null`). In the page `COOP_HOST` is
   `null` (`COOP_HEADLESS_HERE` is false). `coopMakeHost()` evaluates the
   source on the page with `localStorage`, `document`, `window` and
   `navigator` passed as nothing; `coopWorkerLink()` runs it in a Worker

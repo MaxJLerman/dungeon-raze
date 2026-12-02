@@ -32,6 +32,7 @@ subagent, name the notes files it must read.
 | Co-op, the host copy, the wire, the room screen, `relay/` (`06c`, `06d`, `07c`, `08e`) | `coop.md`; `relay/README.md` for the relay | coop-\*, t27, t28, t29, t44 |
 | The Warden for two (`WARDEN2`, its phases, attention, aftershock, grab, seal) | `coop.md`, `enemies.md` | coop-warden, t32 |
 | Online play: the link log, the host module, the room spike, Phase 0 sessions (`07g`, `tools/`, `spike/`) | `online-play.md`, `coop.md` | coop-\*, t26-build, t27, t28, t29, t44 |
+| Figures as the simulation sees them, the `FIGS` seam, the frame test | `characters.md` | t45, t26, t26-build |
 | The backend (not built yet): Neon, Hyperdrive, the API Worker, deploys and backups; **runbook: set it up** | `backend.md` | |
 | Planning: project history, per-branch record, backlog | `status.md` | |
 
@@ -94,16 +95,18 @@ notes file and a row above.
 - `src/dev/*.js` (the dev menu) is appended after `src/*.js`, and only when
   `--release` is not passed. **Every published copy of the page, on GitHub
   Pages or the hosted single page, is built with `--release`;** a plain
-  build is for this machine only. Nothing outside `src/dev/` may name anything
+  build is for this machine, and for the owner's
+  own phone on the home network (the dev menu's frame test). Nothing outside `src/dev/` may name anything
   declared there; core code reads `DEV` alone, which stays `null` in a
   release build. `node tests/t26-build.mjs` checks both builds.
 - Every build, release included, also embeds the co-op host copy, the files
-  matching `^0[1-6]` as the string `COOP_HOST_SRC` (see `docs/notes/coop.md`),
+  matching `^0[1-46]` (`01` to `04` and `06`, not `05`, the figures) as the
+  string `COOP_HOST_SRC` (see `docs/notes/coop.md`),
   and writes it as the ES module `dist/host.mjs`. Those files
   must load in Node and in a Worker: no DOM, no `window`, nothing at top
   level that touches the screen. Co-op is core, not dev: only the lag dial
-  is in `src/dev/`. A name from a file of `07` on that the host copy holds
-  must never run there; `tests/t26-build.mjs` fails on any such name not on
+  is in `src/dev/`. A name from a file of `05` or of `07` on that the host
+  copy holds must never run there; `tests/t26-build.mjs` fails on any such name not on
   its `HOST_MAY_NAME` list, which says why each one cannot run.
 - Every build also stamps `COOP_BUILD`, 8 hex characters of a hash of the
   core sources (`src/*.js` in order, not `src/dev/`), declared before the
