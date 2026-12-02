@@ -27,8 +27,8 @@ const throws = (name, fn, re) => {
 };
 
 // ---- a file in memory ----
-// opts.skew shifts the whole binary chunk by that many bytes inside it, so a
-// view of a Float32 lands off its alignment. opts.edit(json) changes the JSON.
+// opts.skew puts every view that many bytes past a multiple of 4 in the binary
+// chunk, so a view of a Float32 lands off its alignment. opts.edit(json) changes the JSON.
 function makeGlb(opts = {}) {
   const parts = [],
     views = [],
@@ -36,7 +36,7 @@ function makeGlb(opts = {}) {
   let at = opts.skew || 0;
   if (at) parts.push(new Uint8Array(at));
   const add = (bytes, acc) => {
-    while (at % 4) {
+    while (at % 4 !== (opts.skew || 0) % 4) {
       parts.push(new Uint8Array(1));
       at++;
     }
@@ -258,24 +258,35 @@ check(
   one.fps === 30 && one.frames === 1 && one.dur === 0 && one.rot.length === 8 && one.hip.length === 3,
 );
 
-const sk = gltfParse(makeGlb({ skew: 2 }));
+const skewBuf = makeGlb({ skew: 2 });
+const sk = gltfParse(skewBuf);
 check(
-  "off alignment, a Float32 view is copied and reads the same",
+  "off alignment, a Float32 attribute and the ibm are copies and read the same",
   sk.meshes[0].attrs.POSITION.data instanceof Float32Array &&
+    sk.meshes[0].attrs.POSITION.data.buffer !== skewBuf &&
+    sk.ibm.buffer !== skewBuf &&
     nears(Array.from(sk.meshes[0].attrs.POSITION.data), [0, 0, 0, 1, 0, 0, 0, 1, 0], 0) &&
     sk.ibm.length === 32 &&
     sk.ibm[29] === -1,
 );
 check(
-  "off alignment, a Uint16 index and a clip still read",
-  nears(Array.from(sk.meshes[0].index), [0, 1, 2], 0) && sk.clips.turn.frames === 3,
+  "off alignment, bytes and a Uint16 index (aligned to 2) are still views, and a clip reads",
+  sk.meshes[0].attrs.JOINTS_0.data.buffer === skewBuf &&
+    nears(Array.from(sk.meshes[0].index), [0, 1, 2], 0) &&
+    sk.clips.turn.frames === 3,
 );
 check(
   "on alignment, an attribute is a view of the file, not a copy",
   (() => {
     const buf = makeGlb();
-    const m = gltfParse(buf).meshes[0];
-    return m.attrs.POSITION.data.buffer === buf && m.attrs.JOINTS_0.data.buffer === buf;
+    const g2 = gltfParse(buf),
+      m = g2.meshes[0];
+    return (
+      m.attrs.POSITION.data.buffer === buf &&
+      m.attrs.JOINTS_0.data.buffer === buf &&
+      g2.ibm.buffer === buf &&
+      nears(Array.from(m.attrs.POSITION.data), [0, 0, 0, 1, 0, 0, 0, 1, 0], 0)
+    );
   })(),
 );
 
