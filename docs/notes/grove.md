@@ -390,6 +390,17 @@ Its boss, the Pale Mother, rooted in the heart glade, is in `d-enemies.md`
   round the eye is thinned out over the whole view, a fine haze of its
   colour over a scene that reads through it), and their `iphone-se-`
   copies (`DEVICE=iphone-se`, the whole of t38, which passes there too).
+- `tests/t53.mjs` (`FIGS=rigged`, smoke): the rigged Tanker (`characters.md`,
+  "A rigged figure") in Grove 5, whose world draws with the see-through
+  program, drawn rigged with every joint matrix finite and no error, and
+  under a trip of 0.75 with the frame's trip put back round the skinned
+  flush and the body itself drawn true, as the block player is. Seen on
+  2026-12-02 (`shots/rig-grove.png`, `rig-grove-trip.png`): the body is lit
+  by the glade's lights as the floor round it is (its front in shade
+  against the warm light behind it, its boots lit), not black and not full
+  bright; under the trip the walls, floor and caps turn
+  in hue and a false shape flickers at the side, while the Tanker, its helm,
+  shield and mace keep their colours, as the player must.
 - `tests/t22.mjs` holds `GOLD` hashes of Groves 1, 7 and 99 (mesh, colours,
   materials, spawns, pieces, lights and halos): "Grove layouts keep their
   hashes". Change them only for a change meant to alter the Grove, and say

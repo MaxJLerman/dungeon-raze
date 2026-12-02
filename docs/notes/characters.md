@@ -639,6 +639,9 @@ every frame, its pose drives the rig, and it is what is drawn whenever the rig c
   one warning, no error, the file asked for once (`shots/rig-tanker-missing.png`).
   `tests/t51.mjs` (`FILE=1`, `hub`): on `file:` with `figs` rigged the Tanker is drawn
   as blocks with no rig, nothing queued and no error (`shots/rig-file-blocks.png`).
+  `tests/t53.mjs` (`FIGS=rigged`, `smoke`): the rigged Tanker in Glowcap Grove, whose
+  world draws with the see-through program, and under the bad trip, where the player
+  is drawn true; what the shots showed is in `grove.md`, "Tests".
 
 ## The asset step
 
