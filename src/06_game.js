@@ -208,6 +208,9 @@ const OPT = {
   tnotch: true,
   // sound on or off, set through setSound (09_main.js)
   sound: true,
+  // which figures are drawn: null (not chosen), "rigged" or "blocks"
+  // (07k_rig.js, docs/notes/characters.md)
+  figs: null,
 };
 // a touch button sets "T:action" and a pad button "P:i"; both are read here
 // beside the bound key
@@ -469,6 +472,7 @@ function loadOpt() {
       if (num(d.o.topac, 0.2, 1)) OPT.topac = d.o.topac;
       if (typeof d.o.tnotch === "boolean") OPT.tnotch = d.o.tnotch;
       OPT.sound = typeof d.o.sound === "boolean" ? d.o.sound : true;
+      if (d.o.figs === "rigged" || d.o.figs === "blocks") OPT.figs = d.o.figs;
     }
   } catch (e) {
     /* ignore */

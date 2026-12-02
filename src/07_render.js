@@ -1212,6 +1212,9 @@ function render() {
   const tk = tripAmount(),
     th = tk > 0 ? tripHue(G.t) : 0;
   R.begin();
+  // the skinned queue starts the frame empty (07j_skin.js), even after a frame
+  // that threw before its flush
+  SKIN.begin();
   R.trip(tk, th, 0);
   R.drawWorld(visiblePieces(w, R.cam.x, R.cam.z, p.x, p.z));
   R.trip(0, 0, 0);
@@ -1219,8 +1222,8 @@ function render() {
   // the Healer's Stillness: the solid figure until it is half faded, then only
   // its shimmer (drawVeil), for which its matrices are still worked out
   const solid = !(p.veilK >= 0.5);
-  if (solid) R.drawNode(p.fig.root, p.fig.rim);
-  else R.placeNode(p.fig.root);
+  // drawn rigged when it can be (07k_rig.js), else as its block figure
+  rigDraw(p.fig, p, solid ? p.fig.rim : null, solid);
   // a co-op run's other player, with a marker over its head in its class's
   // colour; while it is away the marker is grey and it has no rim light
   if (NET && NET.mates)
@@ -1228,8 +1231,8 @@ function render() {
       posePlayer(m);
       // a Healer mate in Stillness is drawn as the player's is: solid, then
       // only its shimmer (never nothing)
-      if (m.veilK >= 0.5 && m.state !== "dead") R.placeNode(m.fig.root);
-      else R.drawNode(m.fig.root, m.away ? null : m.fig.rim);
+      if (m.veilK >= 0.5 && m.state !== "dead") rigDraw(m.fig, m, null, false);
+      else rigDraw(m.fig, m, m.away ? null : m.fig.rim, true);
       if (m.state !== "dead") {
         R.blob(m.x, m.z, 0.8, 0.55 * (1 - 0.7 * (m.veilK || 0)));
         drawField(m);
@@ -1253,10 +1256,31 @@ function render() {
   // One so hidden is drawn as the world's caps are under the trip: its hue
   // turned, never darker or larger, so the trip does not give it away.
   R.trip(tk, th, 0.45 * tk);
-  for (const e of G.enemies) {
-    e.vis = (!e.hidden || !!e.def.disguise) && Math.hypot(e.x - cx, e.z - cz) < 66;
+  // the stand-in crowd, a dev measuring switch (07k_rig.js): an upright
+  // enemy, posed as ever, drawn as the stand-in body on its placed block root
+  // (under the trip at the trip's scale, as tripDraw draws it), else as its
+  // block figure. rigCrowdPick zeroes RIG_STAT every frame, the crowd on or off.
+  const crowd = !!(DEV && DEV.crowd) && figsOn(),
+    ens = G.enemies;
+  for (const e of ens) e.vis = (!e.hidden || !!e.def.disguise) && Math.hypot(e.x - cx, e.z - cz) < 66;
+  const cf = rigCrowdPick(crowd ? ens : null, R.cam);
+  for (let i = 0; i < ens.length; i++) {
+    const e = ens[i];
     if (!e.vis) continue;
     poseEnemy(e);
+    if (crowd && rigStandIn(e)) {
+      const s = e.fig.root.s,
+        s0 = s[0],
+        s1 = s[1],
+        s2 = s[2];
+      if (tk > 0) s[0] = s[1] = s[2] = tripScale(e, tk) * e.fig.o.sc;
+      R.placeNode(e.fig.root);
+      const drawn = rigCrowd(e, e.fig.crowdN === cf, cf, i);
+      s[0] = s0;
+      s[1] = s1;
+      s[2] = s2;
+      if (drawn) continue;
+    }
     if (e.hidden && tk > 0) {
       R.trip(tk, th, 0);
       tripDraw(e, 0);
@@ -1726,5 +1750,7 @@ function render() {
       rr = waveR(w);
     if (rr > 0) R.ring(w.x, 0.2, w.z, Math.max(0, rr - o.band / 2), rr + o.band / 2, RED[0], RED[1], RED[2], 1.4);
   }
+  // the frame's skinned figures (07j_skin.js), after every solid draw
+  SKIN.flush();
   R.end();
 }

@@ -787,7 +787,52 @@
     turns on for a private IPv4 address; a plain build is served to the
     phone from this machine. A row measured paused or in a hidden tab is
     marked.
-  - Not done, and the owner's: run the frame test on the phone.
+  - The owner ran the frame test on the phone on 2026-12-02 (a OnePlus 13 in Brave): the baseline is in `characters.md`.
+
+- Branch `feat/rigged-tanker` is Stage 1 of the character pipeline (the design is
+  `docs/superpowers/specs/2026-12-01-character-pipeline-design.md`, the plan
+  `docs/superpowers/plans/2026-12-02-character-pipeline-stage1.md`). All of it is in
+  `characters.md`:
+  - An asset step (`tools/assets/`, `npm run assets`) makes the model files of
+    `assets/` from free CC0 packs kept out of the repo: the Tanker's body
+    (15,999 triangles, 53 joints, five materials), a stand-in enemy body (2,776 and
+    800 triangles, 23 joints, one atlas) and clip sets carried onto one house
+    skeleton (`core`, `tankerclips`, `zombie`). `assets/` is committed, 1.32 MB, and
+    every build copies it beside the page. `npm run assets -- --check` and
+    `t47-assets` hold it.
+  - Four page-only files, outside the host copy: `07h_clip.js` (a clip as a pure
+    function of time, blends, masks), `07i_gltf.js` (the reader `gltfParse` and the
+    loader `ASSETS`), `07j_skin.js` (the skinned draw, a joint texture of 256 rows) and
+    `07k_rig.js` (the rigged figure, the clip table, the stand-in crowd). `02_gl.js`
+    gained the skinned program and one field of `06_game.js` the saved `figures`
+    choice. A file that does not arrive leaves the block figure, asked for once.
+  - The Tanker is drawn as a rigged body with its gear on sockets and plays clips
+    fitted to every move and state but being held and the finishing blow, which stay
+    on the block pose. The simulation is untouched. The `figures` setting
+    (`?figs=rigged` or `blocks`, saved) picks the figures: a plain build draws
+    rigged, the published page still draws blocks.
+  - The dev menu's Stand-in crowd draws every upright enemy as the stand-in body,
+    12 near and the rest far, for measuring. The frame test gained Script ms, Figure
+    tris and Stand-ins columns and a last line that says what the rows drew.
+  - The test harness serves `dist/` over http, since a page on `file:` cannot fetch
+    `assets/`; `FILE=1` opens it from `file:` and `t29`, `t30` and `t51` run so.
+    New scripts: `t46` to `t52` (`t47-assets`, `t48-gltf`, `t49-clip`, `t50`,
+    `t50-sheet`, `t51`, `t52`).
+  - Budgets: all inside but the Tanker's five materials (the design guessed two or
+    three) and the stand-in's atlas, 1755 px wide against 512. The Tanker's first
+    download is 1.08 MB of 3. The table is in `characters.md`, "Budgets, measured".
+  - Known problems, for the owner to judge (`characters.md`, "Known problems"): the
+    mace stands overhead in `t1`'s follow-through and upright when dead, `t2` holds
+    the mace out and then snaps to idle, `tbash` and `trush` wind-ups barely move
+    and `trush` carries the shield flat, `t3` roofs the shield over the helm, the
+    roll always rolls forward, feet slide in the lunges, a guard while strafing was
+    never looked at, the gold jacket is mostly hidden behind the shield, the cape
+    reads as a dark rectangle, and the stand-ins' eyes float above their heads.
+  - Not done, and the owner's: the phone measurement ("The phone measurement" in
+    `characters.md`: the frame test twice on the phone, with the Tanker rigged and
+    the crowd on, pass at a median of 19.1 ms and a 95th percentile under 33 ms in
+    each scene) and the verdict on the looks above. Stage 2's plan is written after
+    the numbers.
 
 ## Backlog, roughly in the order discussed
 
@@ -868,7 +913,22 @@
     the adaptive draw delay, and Phases 1 to 4 of the design (the room module
     and Node shell, the Durable Object shell with its spending ceiling, both
     pages as clients with reconnecting, and smoothness).
-17. The character pipeline's phone baseline (`feat/figures-off-host`, recorded
-    above): the owner runs the frame test on the phone, twice, and fills the
-    table in `characters.md`. Stage 1 of the character pipeline is judged
-    against it.
+17. The character pipeline's phone measurement (`feat/rigged-tanker`, recorded
+    above): the owner runs the frame test on the phone twice, with the Tanker
+    rigged and the stand-in crowd on, fills the two tables in `characters.md`
+    ("The phone measurement") and gives a verdict on the Tanker's looks. The
+    baseline it is judged against was taken on 2026-12-02. Stage 2 (the other
+    eight classes) is planned after the result; Stage 1 is built and has left the
+    backlog. Then Stage 3 (upright enemies) and Stage 4 (creatures), and the
+    owner decides when `rigged` becomes the published default.
+18. Stage 1's known gaps (`characters.md`, "Known gaps"): small faults in the
+    reader, the asset step, the run-time, the tests and the harness that the
+    reviews found and left, each with its file and what to do. Take the ones
+    a Stage 2 task touches as it touches them. Stage 2 should also make these
+    changes, which Stage 1 put off as it had one class: `RIG_CLIPS` and
+    `RIG_FALLBACK` moved to a data file of their own once more classes come;
+    `t50`'s `tankerMoves` derived from the class's tool rather than naming
+    `trush`; `makeBody`'s UV remaps moved from `tools/assets/build.mjs` into
+    `lib/texture.mjs`; Step 4's logic moved from `tools/assets/build.mjs` into
+    `lib/clips.mjs`; the brows tinted; and the Tanker's five materials packed
+    into fewer.

@@ -11,6 +11,11 @@
   dev file set `DEV` (`{ god, unlocked, tick }`) and `DF.DEV`.
 - `let DEV = null` sits beside `UNLOCKED` in `06_game.js`. Core code reads it
   only as `DEV && ...`, so a release build behaves as if it were never there.
+  Besides the places below, two more read it. `figsOn` (`07k_rig.js`): with no figure
+  choice made, a dev build draws rigged figures and a release build blocks
+  (`characters.md`, "The `figures` setting"). And the crowd branch of `render`
+  (`07_render.js`, the enemy loop): `DEV && DEV.crowd` with `figsOn()` draws every
+  upright enemy as the stand-in body (Stand-in crowd, below).
 - The dev file runs after `boot()`, so it builds `#scr-dev` in JS (the
   template carries nothing), binds its own clicks, and pushes `"dev"` onto
   `SCREENS` and `MENUS`. `#btnDev` ("Dev menu") is appended to
@@ -52,6 +57,12 @@
   nothing is saved. It returns her phase after, or 0 with no heart glade
   that has her or no clear spot near her (the player is then not moved). `DF.DEV_BOSSES` and `DF.devMotherStage` are exported
   (`t43`).
+- **Stand-in crowd** (`#devCrowd` "Stand-in crowd: on" or "off", `devCrowd(on?)`, on
+  `DF`) sets `DEV.crowd`, off on each load and never saved. While it is on and figures
+  are rigged, `render` draws every upright enemy (`RIG_UPRIGHT`) as the stand-in body
+  walking `z_walk`, for the frame test to measure a crowd of rigged figures
+  (`characters.md`, "The stand-in crowd"). Core names nothing of it but `DEV.crowd`. The
+  button sits beside Frame test.
 - **Frame test** (`#devFrame` "Frame test (about 100 s)", `devFrameTest(opts)`,
   `devFrameScene(name)`, `frameStats(ms)`, `DEV_FRAME_SCENES`, all on `DF`; the
   button and the table `#devFrames` are under Unlock hidden classes and God mode) times frames in three
@@ -60,16 +71,56 @@
   `devFrameScene` sets `DEV.run`, turns god mode on and stands the player on the
   node of `world.path` with the most living enemies (neither `dead` nor `gone`)
   within 25 m, facing their mean position. `devFrameTest({ secs = 30, settle = 3,
-  scenes })` plays each scene, waits `settle` seconds, then collects the gaps
+  scenes, files = 10 })` plays each scene, waits `settle` seconds, then collects the gaps
   between the timestamps of its own `requestAnimationFrame` chain for `secs`
   seconds (it does not hook the core frame loop, and `G.manual` does not stop
-  it). A row is `{ scene, enemies, near, tris, draws, hidden, paused, n, med,
-  p95, min, max }` (`frameStats`: shortest, median and 95th percentile from a
-  sorted copy, to 0.1 ms; an empty list reads `null`, shown as a dash). The
-  table has a column for each but `max`: the shortest gap shows which refresh
-  cap was in force, and `near` shows that two runs stood in the same crowd.
-  `tris` and `draws` come from `R.stats` on the last frame measured, not an
-  average. A hidden tab gets no frames, so a timer ends the run after a second
+  it). A row is `{ scene, enemies, near, tris, draws, figTris, skinDraws, hidden,
+  paused, late, failed, n, med, p95, min, max, jsMed, jsP95, standMin, standMax,
+  sNear, sFar, upMax, bare, skinned }` (`frameStats`: shortest,
+  median and 95th percentile from a sorted copy, to 0.1 ms; an empty list reads
+  `null`, shown as a dash). The table has a column for each but `max`,
+  `skinDraws` and the flags: the shortest gap shows which refresh cap was in
+  force, and `near` shows that two runs stood in the same crowd. `tris`, `draws`,
+  `figTris` (Figure tris, the skinned figures' share of `tris`) and `skinDraws`
+  come from `R.stats` on the last frame measured, not an average, and a row that
+  saw no frames shows a dash for them. **Script ms** is `jsMed / jsP95`, the median
+  and 95th percentile of `R.stats.js` read at each timed frame: the wall time of
+  the core loop's whole `frame()` call (simulation, render and HUD), which is not
+  capped by the refresh, so it shows how much of the frame the page's own work
+  takes where the gaps read only the refresh period. **What each row drew**, kept
+  over its timed frames (`devFrameDrew`, read after each frame): the stand-ins
+  queued (`RIG_STAT.near + far`; `standMin` and `standMax`, and the last frame's
+  `sNear` and `sFar`), the most upright enemies in view (`upMax`, counted as
+  `render` picks them), the frames with some in view and no stand-in (`bare`), and
+  whether the player was skinned in every one (`skinned`: the frame test is solo,
+  so skinned draws beyond the stand-ins' one a mesh are the player's). The
+  **Stand-ins** column is `near+far` (`12+3`) when every timed frame drew as many,
+  `min-max` when they varied, a dash when none. **With rigged figures**
+  (`figsOn()`) a scene is timed only once its files are in: after entering it the
+  test waits for the scene to be drawn once (two animation frames, so its figures
+  have asked for their files, or the time limit if the tab gets no frames), then
+  while `ASSETS.pending()` is above 0, at most `files` seconds (10; tests shorten
+  it); a scene whose files are still coming then is not timed, its row has
+  `late: true`, no frames, and "(files not ready)". A row a file of which failed (`ASSETS.want` reads
+  `"failed"` for the look's body or clips, or for the stand-in's where an upright
+  enemy was in view: `devFrameFailed`) is timed, since its block numbers are true
+  numbers, and marked `failed: true`, "(files failed)". **The last line is derived
+  from the rows** (`devFrameSum`, on `DF`), never from the settings: `figures
+  rigged` only if the player was skinned in every timed frame of every row that saw
+  frames, else `figures blocks`; `crowd on` only if every row with upright enemies
+  in view drew a stand-in in each such frame (`bare` 0), else `crowd off`; a dash
+  when no row can say (the hall has no upright enemy and says nothing of the
+  crowd). When the drawing was not what was asked for it says so: `figures blocks
+  (rigged was asked for: files failed, late, or no look for this class, or the
+  skinned draw failed)`, `crowd off (on was asked for: no stand-in was drawn: files
+  failed, late, or figures blocks)`, or `crowd – (on was asked for: no upright enemy
+  in view)`. **A late row is named at the end** (`; files not ready in cave, big,
+  not timed`), and then the crowd's dash never says "no upright enemy in view":
+  a crowd that could not be measured is not a crowd that was absent. The upright
+  enemies counted are `rigStandIn`'s (`07k_rig.js`), the same test `render` draws
+  stand-ins by. `DEV.frames` keeps the
+  settings asked for in `asked` (`{ figs, crowd }`) and the derived ones in `figs`
+  (`"rigged"`, `"blocks"` or `null`) and `crowd` (`true`, `false` or `null`). A hidden tab gets no frames, so a timer ends the run after a second
   of silence while the tab is hidden, and the row says `hidden: true` and
   "(tab hidden)". A row with `paused: true` ("(paused)") had `G.state` other
   than `"play"` on a measured frame: a phone pauses on portrait, blur, leaving
@@ -82,7 +133,8 @@
   `DF`), and opens the dev screen over pause. A frame test started from inside
   a real run abandons that run, as any dev jump does. A second call while one
   runs returns `null`. Nothing is saved (god mode and `DEV.run`). Run `t26`
-  for it; the phone baseline is in `characters.md`.
+  for it, and `t52` with `FIGS=rigged` for the crowd and a rigged scene; the
+  phone baseline is in `characters.md`.
 - **Nothing is saved.** `devGate` and `devBoss` set `DEV.run` to the world
   they built (kept through `respawn`, which keeps the world), and
   `DEV.noSave()` is true for that world or while god mode is on. **A run in

@@ -1,0 +1,217 @@
+{
+  "v": 1,
+  "joints": [
+    "root",
+    "pelvis",
+    "spine_01",
+    "spine_02",
+    "spine_03",
+    "neck_01",
+    "Head",
+    "clavicle_l",
+    "upperarm_l",
+    "lowerarm_l",
+    "hand_l",
+    "index_01_l",
+    "index_02_l",
+    "index_03_l",
+    "middle_01_l",
+    "middle_02_l",
+    "middle_03_l",
+    "pinky_01_l",
+    "pinky_02_l",
+    "pinky_03_l",
+    "ring_01_l",
+    "ring_02_l",
+    "ring_03_l",
+    "thumb_01_l",
+    "thumb_02_l",
+    "thumb_03_l",
+    "clavicle_r",
+    "upperarm_r",
+    "lowerarm_r",
+    "hand_r",
+    "index_01_r",
+    "index_02_r",
+    "index_03_r",
+    "middle_01_r",
+    "middle_02_r",
+    "middle_03_r",
+    "pinky_01_r",
+    "pinky_02_r",
+    "pinky_03_r",
+    "ring_01_r",
+    "ring_02_r",
+    "ring_03_r",
+    "thumb_01_r",
+    "thumb_02_r",
+    "thumb_03_r",
+    "thigh_l",
+    "calf_l",
+    "foot_l",
+    "ball_l",
+    "thigh_r",
+    "calf_r",
+    "foot_r",
+    "ball_r"
+  ],
+  "bodies": {
+    "tanker": {
+      "file": "tanker.cd2684a6.glb",
+      "bytes": 542956,
+      "joints": 53,
+      "hip": 0.9491,
+      "lods": {
+        "main": 15999
+      }
+    },
+    "standin": {
+      "file": "standin.01d35912.glb",
+      "bytes": 185888,
+      "joints": 23,
+      "hip": 0.9491,
+      "lods": {
+        "near": 2776,
+        "far": 800
+      }
+    }
+  },
+  "clips": {
+    "core": {
+      "file": "core.514f6f9d.glb",
+      "bytes": 339024,
+      "hip": 0.9491,
+      "clips": {
+        "stand": {
+          "dur": 0,
+          "frames": 1,
+          "loop": false
+        },
+        "idle": {
+          "dur": 2.5,
+          "frames": 76,
+          "loop": true
+        },
+        "walk": {
+          "dur": 1.3333,
+          "frames": 41,
+          "loop": true
+        },
+        "jog": {
+          "dur": 0.9333,
+          "frames": 29,
+          "loop": true
+        },
+        "sprint": {
+          "dur": 0.6667,
+          "frames": 21,
+          "loop": true
+        },
+        "strafe_l": {
+          "dur": 1,
+          "frames": 31,
+          "loop": true
+        },
+        "strafe_r": {
+          "dur": 1,
+          "frames": 31,
+          "loop": true
+        },
+        "back": {
+          "dur": 1,
+          "frames": 31,
+          "loop": true
+        },
+        "roll": {
+          "dur": 1.4667,
+          "frames": 45,
+          "loop": false
+        },
+        "hit": {
+          "dur": 0.3333,
+          "frames": 11,
+          "loop": false
+        },
+        "knock": {
+          "dur": 0.8333,
+          "frames": 26,
+          "loop": false
+        },
+        "death": {
+          "dur": 2.4,
+          "frames": 73,
+          "loop": false
+        },
+        "consume": {
+          "dur": 1.3333,
+          "frames": 41,
+          "loop": false
+        }
+      }
+    },
+    "tankerclips": {
+      "file": "tankerclips.1a76ac78.glb",
+      "bytes": 247748,
+      "hip": 0.9491,
+      "clips": {
+        "sword_a": {
+          "dur": 1.4,
+          "frames": 43,
+          "loop": false
+        },
+        "sword_b": {
+          "dur": 1.5667,
+          "frames": 48,
+          "loop": false
+        },
+        "sword_c": {
+          "dur": 2,
+          "frames": 61,
+          "loop": false
+        },
+        "shield_idle": {
+          "dur": 2.5,
+          "frames": 76,
+          "loop": true
+        },
+        "shield_block": {
+          "dur": 1.2333,
+          "frames": 38,
+          "loop": false
+        },
+        "shield_bash": {
+          "dur": 0.8333,
+          "frames": 26,
+          "loop": false
+        },
+        "shield_dash": {
+          "dur": 1.1,
+          "frames": 34,
+          "loop": false
+        },
+        "shield_break": {
+          "dur": 1.0667,
+          "frames": 33,
+          "loop": false
+        }
+      }
+    },
+    "zombie": {
+      "file": "zombie.128547f9.glb",
+      "bytes": 69024,
+      "hip": 0.9491,
+      "clips": {
+        "z_idle": {
+          "dur": 1.3333,
+          "frames": 41,
+          "loop": true
+        },
+        "z_walk": {
+          "dur": 1.3333,
+          "frames": 41,
+          "loop": true
+        }
+      }
+    }
+  }
+}

@@ -11,6 +11,10 @@ and outfits, environment detail). The research behind it is in
 files on the owner's machine on 2026-12-01; numbers marked "guess" are first
 values to be measured in Stage 1 and changed freely.
 
+Paragraphs headed "Corrected 2026-12-02" were written when Stage 1 was built, where the build
+departed from the text before them; the text before them is left as it was approved. What
+Stage 1 built, with its measurements, is in `docs/notes/characters.md`.
+
 ## Intent
 
 The game is moving from a prototype to a full build. Its characters are built
@@ -180,6 +184,12 @@ again) was compared with `Male_Ranger`'s, in degrees, measured:
 | Animation Library 1 and 2 (the clips' own skeleton) | neck 6.0, foot 4.1, spine 3.1 |
 | Mesh2Motion | clavicle 12.4, neck 11.6, first finger 11.5, head 3.3 |
 
+**Corrected 2026-12-02**: the table missed two differences. The animation libraries'
+`spine_03` is 11.1 degrees off the outfit's in the world, the largest of theirs (their neck
+6.0, foot 4.1 and spine 3.1 agree), and `Superhero_Male_FullBody`'s thumbs are 13.4 degrees
+off (its clavicle and other fingers agree). The asset step measures and corrects every joint
+of every file it reads, so this changes no plan: `characters.md`, "Clips".
+
 All of them stand in the same pose (upper arm within 0.8 degrees, forearm
 within 1.4), so only the joints' own axes differ. Joint positions differ too:
 the female shoulders sit about 5 cm from the male ones. Section 2 says what
@@ -219,6 +229,10 @@ are the expected ones; the builder chooses). It does these things:
   the free bodies are whole. Cut a head and a pair of hands from a full body
   by joint weight and add them to the recipe. The pack's readme says only the
   head should be used under an outfit.
+
+   **Corrected 2026-12-02**: the Tanker takes the head only. The Ranger's arms already end
+   in hands, so hands are cut from a full body only for a recipe whose parts have none
+   (`characters.md`, "The asset step").
 - **Enemy bodies** lose their finger joints too: the fingers are posed into a
   loose fist and their weights given to the hand, leaving 23 joints.
 - **Textures.** Base colour only, resized (players 1024 px, enemies 512 px,
@@ -230,6 +244,11 @@ are the expected ones; the builder chooses). It does these things:
   fixed hand pose per weapon grip. A table in the script gives each output
   clip its source, an optional cut (start and end, so one take can become
   several hits) and an optional mirror (left for right).
+
+   **Corrected 2026-12-02**: there is one fixed hand pose for every clip, a loose fist on
+   all 30 finger joints, not one per weapon grip (a grip's pose is for the stage that needs
+   it). The files still carry a rotation channel for each finger joint, since the reader
+   wants every channel of a clip on one input.
 - **A manifest** (`assets/manifest.json`) listing every body, clip set and
   prop with its file name, size and joint list. File names carry a content
   hash so a changed file is never served stale.
@@ -244,6 +263,12 @@ stored as a fraction of the source's rest hip height and multiplied by the
 body's own at run time (0.949 m for the male outfit, 0.917 m for
 Mesh2Motion's body, measured). The same rule serves the animation
 libraries, Mesh2Motion and any pack bought later.
+
+**Corrected 2026-12-02**: the pelvis's travel is not stored as a fraction. The file holds the
+pelvis's absolute local translation, already scaled by the house's rest height over the
+source's (0.9491 m over 0.9167 m, for both animation libraries and Mesh2Motion). The reader
+returns the travel (the track less the joint's rest translation), and the page scales it by
+the body's `hip` over the clip set's `hip` (`characters.md`, "The model reader" and "Clips").
 
 This was tried in the gallery (`.superpowers/model-gallery/page/clips.html`,
 throwaway) on the male and female Ranger. An earlier version there copied
@@ -265,11 +290,20 @@ dependency.
 - **A loader** that reads the subset of glTF binary the asset step writes, and
   nothing more. Files are fetched when needed: the bodies and clips of the
   class picked, and of the enemies the gate holds, on the way into the gate.
+
+   **Corrected 2026-12-02**: nothing is fetched on the way into a gate. `ASSETS.want` is
+   asked by a figure each frame it is drawn and fetches on the first ask, so the Tanker's
+   files come the first time it is drawn rigged and the stand-in's when the crowd is first
+   drawn; the figure is a block figure meanwhile.
 - **A skinned draw.** A variant of the lit program takes joint indices,
   weights and a texture; joint matrices come from a float texture, one row
   per figure. Normals stay flat from screen derivatives, so a rigged figure is
   lit, tooned, rimmed and fogged exactly as a block one is. One draw call per
   material, two or three for a body.
+
+   **Corrected 2026-12-02**: the Tanker has five materials (cloth, arm skin, head, brows
+   and eyes), so five draws, which is under the 13 to 22 of a block player. Packing the
+   small ones is Stage 2's to decide.
 - **A clip player**: a pure function from (clip, time) to a pose, a blend of
   two poses, and a mask so the legs can follow one clip and the upper body
   another. No clock of its own.
@@ -298,6 +332,9 @@ neighbours.
 body free) and firing on the move are upper-body or lower-body layers over
 whatever else is playing.
 
+**Corrected 2026-12-02**: wading needs no layer. The walk's phase follows the slowed speed, so
+the legs slow by themselves.
+
 **The fallback pose.** A state or move with no entry in the table is posed by
 today's code. `posePlayer` and `poseEnemy` still run on a block figure that is
 never drawn, and its hips, chest, head, shoulders and legs turn the matching
@@ -309,6 +346,11 @@ missing clip can never leave a figure in its rest pose.
 Known to use the fallback at the start, because no free clip exists: a parry,
 being held, the shotgun's pump, reading the book, the greatsword's spin, the
 grapple's pull, and every boss move of the Warden.
+
+**Corrected 2026-12-02**: a parry is not on the fallback. The simulation has no parry state (a
+parry is the first 0.28 s of every guard), so the parry rides the guard's clip. On the Tanker
+the fallback holds being held and the finishing blow, and any state or move no table names
+(`characters.md`, "Clips and moves").
 
 **Sockets.** Weapons, hats, the shield, the book, the quiver, the drowned's
 cover and the like hang on named sockets: a joint and a fixed offset. A socket
@@ -329,6 +371,12 @@ Weapons and class gear are today's code-built parts or the KayKit models,
 whichever looks better beside the body: the builder chooses per item. Nothing
 free exists for a mace, a sledgehammer, pistols, a shotgun or the forearm
 device, so those stay code-built.
+
+**Corrected 2026-12-02**: a socket is a joint and a fixed offset whose world matrix is written
+into the block node of its name (`handR`, `handL`, `armL`, `armR`, `headN` and `chest` for the
+Tanker), which is how the read-backs keep working. The children of a socket node (the block
+mace under `handR`, the Healer's book under `handL`) are not moved: they keep the block
+figure's matrices until a class's look puts that gear on its own socket.
 
 ### 4. When a file is missing
 
@@ -425,6 +473,12 @@ and the Pale Mother are creatures.
 | First download for one class entering the cave | 3 MB |
 | Everything in `assets/` | 12 MB |
 
+**Corrected 2026-12-02**: the Tanker's textures are five images, none past 1024 px on a side,
+not two or three. The stand-in's is one image, but an atlas 1755 px wide by 512 high, not 512
+px. Its far level takes a second simplification pass, and 215 of its 800 triangles span two UV
+islands, so its texture smears. All else measured is inside the budget: `characters.md`,
+"Budgets, measured".
+
 `R.stats` gains a count of figure triangles and skinned draws.
 
 **The phone measurement.** There is no baseline, so one is taken first.
@@ -433,6 +487,12 @@ and the Pale Mother are creatures.
   over 30 seconds, read from the page's own frame clock and shown on screen
   by a dev-menu entry. A plain build is served from this machine to the
   owner's phone on the home network.
+
+   **Corrected 2026-12-02**: the frame test also shows Script ms (the page's own work in
+   each frame, which the refresh does not cap, so it shows headroom), Figure tris and
+   Stand-ins, and a last line that says what the rows drew rather than what was asked
+   (`figures rigged, crowd on`), so a failed file cannot be read as a crowd. An off-screen
+   upright enemy may take a near stand-in slot, so the measurement is a little pessimistic.
 - *Scenes:* the hall; the solo cave's heaviest view (cave 99, 81,835
   triangles); a big cave for two, entered alone from the dev menu, standing
   where the most enemies are in view.
@@ -475,6 +535,10 @@ and the Pale Mother are creatures.
 - **The harness** serves `dist/` and `assets/` over http from `test.mjs` on a
   free port in place of `file://`. One test keeps opening the page from
   `file://` to hold the block-figure fallback.
+
+   **Corrected 2026-12-02**: `t51` holds the block-figure fallback on `file:`, and `t29`
+   and `t30` also run with `FILE=1`, since they assert what a page on `file:` does (co-op
+   refused, the room screen's message).
 - Existing tests that read figure nodes (`t6`, `t22` to `t25`, `t28`, `t32`,
   `t36`, `t42`) keep passing. Where one reads an angle of a block arm that no
   longer draws, it is moved to the socket or the joint that replaced it, and
@@ -501,6 +565,11 @@ playable and published.
    clips fit every one of its moves (a one-handed chain, shield idle, bash,
    dash and block). Also the `figures` setting (section 13) and the stand-in
    crowd, and it ends with the phone measurement (section 9).
+
+   **Corrected 2026-12-02**: the block clip is `Sword_Block`, a sword parry that draws the
+   shield arm back, so the guard plays `shield_idle` instead and the idle is `idle`. The
+   moves' marks, and the clips changed after looking, are in `characters.md`, "Clips and
+   moves".
 2. **The other eight classes.**
 3. **Upright enemies.**
 4. **Creatures.**

@@ -226,9 +226,117 @@ try {
   // the scan itself: an unguarded call put into a copy of 06_game.js is found
   const probe = codeOnly(JSON.parse(rel.match(/^const COOP_HOST_SRC = (".*");$/m)[1]) + "\nfunction zz() { coopHud(); }\n");
   check("the scan finds a call it is not told of", new RegExp("(^|[^\\w$.])coopHud(?![\\w$])").test(probe) && !/coopHud/.test(hostCode));
+  // assets/ is copied beside the page: dist/assets/manifest.json is there
+  // exactly when assets/manifest.json is, after either build
+  const haveManifest = fs.existsSync(path.join(ROOT, "assets/manifest.json"));
+  for (const [what, dir] of [["dev", devDir], ["release", relDir]])
+    check(
+      "the " + what + " build copies assets/manifest.json exactly when it exists",
+      fs.existsSync(path.join(dir, "assets/manifest.json")) === haveManifest,
+    );
+  // the build removes no folder it did not make: in a folder of its own, beside --out, a file
+  // that is not the game's survives a build, a file a previous copy's manifest named is removed,
+  // and the game's files are copied in next to the survivor
+  if (haveManifest) {
+    const own = path.join(tmp, "foreign"),
+      oa = path.join(own, "assets");
+    fs.mkdirSync(oa, { recursive: true });
+    fs.writeFileSync(path.join(oa, "mine.txt"), "not the game's");
+    fs.writeFileSync(path.join(oa, "manifest.json"), JSON.stringify({ v: 1, bodies: { old: { file: "old.00000000.glb" } }, clips: {} }));
+    fs.writeFileSync(path.join(oa, "old.00000000.glb"), "stale");
+    build("--out", path.join(own, "page.html"));
+    const man = JSON.parse(fs.readFileSync(path.join(ROOT, "assets/manifest.json"), "utf8")),
+      files = [...Object.values(man.bodies), ...Object.values(man.clips)].map((e) => e.file);
+    check(
+      "a file beside --out that the game did not put there survives a build, and the game's files are copied next to it",
+      fs.existsSync(path.join(oa, "mine.txt")) &&
+        files.every((f) => fs.existsSync(path.join(oa, f))) &&
+        fs.readFileSync(path.join(oa, "manifest.json"), "utf8") === fs.readFileSync(path.join(ROOT, "assets/manifest.json"), "utf8"),
+    );
+    check("a file the previous copy's manifest named is removed", !fs.existsSync(path.join(oa, "old.00000000.glb")));
+    // --out at the root of a copy of the repository: its assets/ is the build's source, and stays
+    // whole; a dotfile in it is never copied to another target
+    const repo = path.join(tmp, "repo");
+    fs.mkdirSync(repo);
+    for (const f of ["build.mjs", "index.tpl.html"]) fs.copyFileSync(path.join(ROOT, f), path.join(repo, f));
+    for (const d of ["src", "assets"]) fs.cpSync(path.join(ROOT, d), path.join(repo, d), { recursive: true });
+    fs.writeFileSync(path.join(repo, "assets", ".DS_Store"), "finder");
+    const list = (d) => fs.readdirSync(d).sort().map((f) => f + ":" + fs.readFileSync(path.join(d, f)).toString("base64"));
+    const before = list(path.join(repo, "assets"));
+    execFileSync("node", ["build.mjs", "--out", "index.html"], { cwd: repo, stdio: "pipe" });
+    check(
+      "--out at the root of a copy of the repository leaves that copy's assets/ whole",
+      fs.existsSync(path.join(repo, "index.html")) && JSON.stringify(list(path.join(repo, "assets"))) === JSON.stringify(before),
+    );
+    execFileSync("node", ["build.mjs", "--out", path.join(tmp, "fromcopy", "page.html")], { cwd: repo, stdio: "pipe" });
+    check(
+      "a dotfile in assets/ is not copied beside the page",
+      fs.existsSync(path.join(tmp, "fromcopy", "assets", "manifest.json")) &&
+        !fs.existsSync(path.join(tmp, "fromcopy", "assets", ".DS_Store")),
+    );
+    // the same folder spelt in another case is still the source (a case-insensitive disk, as
+    // macOS's is by default): the build knows it by its device and inode, not its spelling
+    const probe = path.join(tmp, "caseprobe");
+    fs.writeFileSync(probe, "");
+    if (fs.existsSync(path.join(tmp, "CASEPROBE"))) {
+      execFileSync("node", ["build.mjs", "--out", path.join(tmp, "REPO", "index.html")], { cwd: repo, stdio: "pipe" });
+      check(
+        "--out at the copy's root spelt in another case leaves that copy's assets/ whole",
+        JSON.stringify(list(path.join(repo, "assets"))) === JSON.stringify(before),
+      );
+    } else console.log("skipped: case-sensitive filesystem");
+    // a previous manifest that names a path, a parent, an encoded parent or a folder removes
+    // nothing of them: only a regular file directly inside the target's assets/ is removed
+    const odd = path.join(tmp, "odd"),
+      oda = path.join(odd, "assets");
+    fs.mkdirSync(path.join(oda, "sub"), { recursive: true });
+    fs.mkdirSync(path.join(oda, "a"));
+    fs.writeFileSync(path.join(oda, "a", "b"), "keep");
+    fs.writeFileSync(path.join(oda, "sub", "x"), "keep");
+    fs.writeFileSync(path.join(odd, "keep.txt"), "keep");
+    const names = ["%2e%2e", "..", ".", "a/b", "sub", "a\\b", "%2e%2e/keep.txt"];
+    fs.writeFileSync(
+      path.join(oda, "manifest.json"),
+      JSON.stringify({ v: 1, bodies: Object.fromEntries(names.map((f, i) => ["b" + i, { file: f }])), clips: {} }),
+    );
+    let oddOk = true;
+    try {
+      build("--out", path.join(odd, "page.html"));
+    } catch {
+      oddOk = false;
+    }
+    check(
+      "a previous manifest naming %2e%2e, .., a/b or a folder removes none of them and the build exits 0",
+      oddOk &&
+        fs.readFileSync(path.join(oda, "a", "b"), "utf8") === "keep" &&
+        fs.readFileSync(path.join(oda, "sub", "x"), "utf8") === "keep" &&
+        fs.readFileSync(path.join(odd, "keep.txt"), "utf8") === "keep" &&
+        fs.existsSync(path.join(oda, "manifest.json")) &&
+        fs.existsSync(path.join(odd, "page.html")),
+    );
+    // an assets beside --out that is a file, not a folder: the build stops before it writes the page
+    const flat = path.join(tmp, "flat");
+    fs.mkdirSync(flat);
+    fs.writeFileSync(path.join(flat, "assets"), "a file");
+    let flatErr = "";
+    try {
+      build("--out", path.join(flat, "page.html"));
+    } catch (e) {
+      flatErr = String(e.stderr || "");
+    }
+    check(
+      "an assets beside --out that is not a folder stops the build, with a message, before the page is written",
+      /is not a folder/.test(flatErr) && !fs.existsSync(path.join(flat, "page.html")) &&
+        fs.readFileSync(path.join(flat, "assets"), "utf8") === "a file",
+    );
+  }
   const start = Date.now() - 1000;
   build();
   check("a plain build also writes dist/host.mjs", fs.statSync(path.join(ROOT, "dist/host.mjs")).mtimeMs >= start);
+  check(
+    "a plain build copies assets/manifest.json to dist/ exactly when it exists",
+    fs.existsSync(path.join(ROOT, "dist/assets/manifest.json")) === haveManifest,
+  );
   check(
     "a plain build still writes dist/index.html",
     fs.statSync(path.join(ROOT, "dist/index.html")).mtimeMs >= start,

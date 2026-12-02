@@ -570,6 +570,9 @@ function coopStill() {
 }
 let last = 0;
 function frame(now) {
+  // the wall time of this whole call, simulation, render and HUD, kept in
+  // R.stats.js for the frame test (dev-menu.md)
+  const js0 = performance.now();
   requestAnimationFrame(frame);
   let dt = Math.min((now - last) / 1000, 0.05);
   last = now;
@@ -619,6 +622,7 @@ function frame(now) {
   else if (G.state === "play" && reading) show("play");
   // the leaving question goes with a world that went under it (resetRun)
   if (G.state === "play" && $("scr-abandon").classList.contains("show")) show("play");
+  R.stats.js = performance.now() - js0;
 }
 function boot() {
   if (!R.init(canvas)) {
@@ -633,6 +637,8 @@ function boot() {
     return;
   }
   loadOpt();
+  // an address may choose the figures (07k_rig.js), over the saved choice
+  figsFromUrl(location.search);
   // the saved sound setting, before audio can start
   SFX.set(OPT.sound);
   soundShow();
@@ -1206,6 +1212,34 @@ window.DF = {
   classFor: () => classFor,
   loadOpt,
   saveOpt,
+  figsDefault,
+  figsOn,
+  figsFromUrl,
+  RIG_LOOKS,
+  RIG_BEND,
+  RIG_CLIPS,
+  RIG_FALLBACK,
+  RIG_FADE,
+  rigDraw,
+  rigPose,
+  rigFallback,
+  RIG_UPRIGHT,
+  rigStandIn,
+  rigCheck,
+  RIG_NEAR,
+  RIG_STAT,
+  rigCrowd,
+  rigCrowdPick,
+  render,
+  ASSETS,
+  SKIN,
+  SKIN_MAX,
+  Quat,
+  clipSample,
+  clipTime,
+  poseBlend,
+  poseMask,
+  poseMats,
   net: () => NET,
   CC,
   coopBegin,

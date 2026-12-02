@@ -1,4 +1,6 @@
 import fs from "node:fs";
+import http from "node:http";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 // set PLAYWRIGHT_MODULE to a full path if playwright is not resolvable from here
 const { chromium } = await import(
@@ -9,6 +11,49 @@ const ROOT = fileURLToPath(new URL(".", import.meta.url));
 // hall, "smoke" plays solo and then enters a cave.
 const mode = process.argv[2] || "smoke";
 fs.mkdirSync(ROOT + "shots", { recursive: true });
+// The page is served from dist/ over http on a free port of 127.0.0.1, so that
+// it can fetch files beside it (a page on file: cannot). FILE=1 opens it from
+// file: as before. FIGS (blocks unless set) is the `figs` parameter of the
+// address: rigged, blocks, or default for none (docs/notes/characters.md).
+const MIME = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
+  ".json": "application/json",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".glb": "model/gltf-binary",
+  ".gltf": "model/gltf+json",
+  ".bin": "application/octet-stream",
+};
+let assetHits = 0;
+const useFile = !!process.env.FILE;
+const server = useFile
+  ? null
+  : http.createServer((req, res) => {
+      const url = new URL(req.url, "http://127.0.0.1");
+      if (url.pathname.startsWith("/assets/")) assetHits++;
+      // a path that will not decode (a stray %) is a bad request, never a throw in the handler
+      let rel;
+      try {
+        rel = path.normalize(decodeURIComponent(url.pathname)).replace(/^[/\\]+/, "");
+      } catch {
+        res.writeHead(400, { "content-type": "text/plain" });
+        res.end("bad request");
+        return;
+      }
+      const file = path.join(ROOT, "dist", rel || "index.html");
+      if (!file.startsWith(path.join(ROOT, "dist") + path.sep) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+        res.writeHead(404, { "content-type": "text/plain" });
+        res.end("not found");
+        return;
+      }
+      res.writeHead(200, { "content-type": MIME[path.extname(file)] || "application/octet-stream" });
+      fs.createReadStream(file).pipe(res);
+    });
+if (server) await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+const origin = server ? "http://127.0.0.1:" + server.address().port : null;
+const figs = process.env.FIGS || "blocks";
 const b = await chromium.launch({
   args: [
     "--use-angle=swiftshader",
@@ -72,10 +117,20 @@ p.on("pageerror", (e) =>
       (e.stack || "").split("\n").slice(0, 4).join("\n"),
   ),
 );
-await p.route("**/*", (r) =>
-  r.request().url().startsWith("file:") ? r.continue() : r.abort(),
+// requests for anything but the page's own files are refused
+await p.route("**/*", (r) => {
+  const u = r.request().url();
+  return u.startsWith("file:") || (origin && u.startsWith(origin + "/"))
+    ? r.continue()
+    : r.abort();
+});
+// how many requests the page has made for a path under /assets/
+await p.exposeFunction("__assetHits", () => assetHits);
+await p.goto(
+  useFile
+    ? "file://" + ROOT + "dist/index.html"
+    : origin + "/index.html" + (figs === "default" ? "" : "?figs=" + figs),
 );
-await p.goto("file://" + ROOT + "dist/index.html");
 await p.waitForTimeout(1500);
 const shot = (n) =>
   p.screenshot({ path: `${ROOT}shots/${dev ? dev.id + "-" : ""}${n}.png` });
@@ -138,3 +193,4 @@ console.log(errs.length ? "ERRORS:\n" + errs.join("\n") : "no errors");
 console.log(failed || errs.length ? failed + " failed" : "all passed");
 if (failed || errs.length) process.exitCode = 1;
 await b.close();
+if (server) server.close();

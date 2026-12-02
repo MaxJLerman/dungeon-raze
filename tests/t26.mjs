@@ -35,6 +35,27 @@ export default [
   const row = r.rows[0], cells = $("#devFrames").textContent;
   return { pass: r.rows.length === 1 && row.scene === "hall" && row.n >= 1 && row.med > 0 && row.min > 0 && row.paused === false &&
     !/NaN|undefined|paused/.test(cells) && DF.DEV.god === false && typeof r.build === "string", row };`),
+  step("a frame row has the script time and the skinned share, and the table says the figures and the crowd", `
+  const r = await DF.devFrameTest({ secs: 0.3, settle: 0, scenes: ["hall"] });
+  const row = r.rows[0], head = [...$("#devFrames tr").children].map((c) => c.textContent);
+  const rows = $("#devFrames").querySelectorAll("tr"), last = rows[rows.length - 1].textContent;
+  // what was asked (the setting), and what is drawn: rigged only for a class with a look
+  const asked = DF.figsOn() ? "rigged" : "blocks", fig = asked === "rigged" && DF.RIG_LOOKS[DF.G.player.clsId] ? "rigged" : "blocks",
+    body = [...rows[1].children].map((c) => c.textContent);
+  // the hall has no upright enemy: its Stand-ins is a dash and the line says nothing of the crowd
+  return { pass: Number.isFinite(row.jsMed) && Number.isFinite(row.jsP95) && row.jsP95 >= row.jsMed &&
+      typeof row.figTris === "number" && typeof row.skinDraws === "number" && Number.isFinite(DF.R.stats.js) &&
+      head.includes("Script ms") && head.includes("Figure tris") && head.includes("Stand-ins") &&
+      body[head.indexOf("Stand-ins")] === "\u2013" && row.standMax === 0 && row.upMax === 0 && row.skinned === (fig === "rigged") &&
+      r.asked.figs === asked && r.asked.crowd === DF.DEV.crowd && r.figs === fig && r.crowd === null &&
+      last.includes("figures " + fig) && last.includes(", crowd \u2013") &&
+      (asked === fig ? !/asked/.test(last) : last.includes("(rigged was asked for: files failed, late, or no look")),
+    jsMed: row.jsMed, jsP95: row.jsP95, figTris: row.figTris, skinDraws: row.skinDraws, body, last };`),
+  step("the crowd switch: off at load, its button says so, and it turns on and off", `
+  const b = $("#devCrowd"), was = DF.DEV.crowd, l0 = b.textContent;
+  const on = DF.devCrowd(true), l1 = b.textContent, off = DF.devCrowd(), l2 = b.textContent;
+  return { pass: was === false && l0 === "Stand-in crowd: off" && on === true && l1 === "Stand-in crowd: on" &&
+    off === false && l2 === "Stand-in crowd: off" && DF.DEV.crowd === false, l0, l1, l2 };`),
   step("a row measured while the game is paused is marked", `
   const run = DF.devFrameTest({ secs: 0.5, settle: 0, scenes: ["hall"] });
   DF.show("pause");
@@ -55,6 +76,17 @@ export default [
   const at = (h) => body[head.indexOf(h)], cells = $("#devFrames").textContent;
   const dash = ["Median ms", "95th ms", "Shortest ms"].every((h) => at(h) === "\u2013");
   return { pass: dash && head.includes("Near") && !/null|NaN|undefined/.test(cells), head, body };`),
+  step("a frame row with no frames shows dashes in Triangles and Draws too", `
+  DF.DEV.frames = { rows: [{ scene: "cave", enemies: 47, near: 4, tris: 81835, draws: 52, figTris: 0, skinDraws: 0,
+    jsMed: null, jsP95: null, hidden: true, paused: false, n: 0, med: null, p95: null, min: null, max: null }],
+    dpr: 1, w: 10, h: 10, ua: "", build: "x", figs: "blocks", crowd: false };
+  DF.devFrameShow();
+  const head = [...$("#devFrames tr").children].map((c) => c.textContent);
+  const body = [...$("#devFrames tr:nth-child(2)").children].map((c) => c.textContent);
+  const at = (h) => body[head.indexOf(h)], cells = $("#devFrames").textContent;
+  const dash = ["Triangles", "Draws", "Figure tris", "Script ms", "Stand-ins"].every((h) => at(h) === "\u2013");
+  // no row saw a frame, so the last line can say neither
+  return { pass: dash && !/null|NaN|undefined/.test(cells) && /figures \u2013, crowd \u2013$/.test(cells), head, body };`),
   step("the Dev button opens it from the title and Back returns", `
   DF.show("title"); await draw();
   $("#btnDev").click(); await draw();

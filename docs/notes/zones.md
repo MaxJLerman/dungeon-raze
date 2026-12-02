@@ -912,8 +912,10 @@
 - Run `tests/t30.mjs` after any change to the main menu, the class screen's
   forward button or cards, or Exit to main menu, on the desktop page and on the
   smallest phone:
-  `SCRIPT=$PWD/tests/t30.mjs node test.mjs title` and
-  `DEVICE=iphone-se SCRIPT=$PWD/tests/t30.mjs node test.mjs title`. It
+  `FILE=1 SCRIPT=$PWD/tests/t30.mjs node test.mjs title` and
+  `FILE=1 DEVICE=iphone-se SCRIPT=$PWD/tests/t30.mjs node test.mjs title`
+  (`FILE=1` opens the page from `file:`, which the test asserts; the harness
+  serves over http by default). It
   checks the four buttons, their grid and the centring, the missing
   picker and blurb, the solo path through
   the class screen and the online path straight to the room screen, the
@@ -931,7 +933,7 @@
   card stays in sight (the grid, with nothing cut off, on a taller
   screen). Its exits from a cave and from death, and the exit before a
   class is picked, answer the leaving question with Abandon after the
-  guard. `node tests/touch-all.mjs tests/t30.mjs title` runs it on
+  guard. `FILE=1 node tests/touch-all.mjs tests/t30.mjs title` runs it on
   every device.
   Look at `shots/t30-menu.png`, `shots/t30-class.png`,
   `shots/t30-class-all.png` (every class) and the three

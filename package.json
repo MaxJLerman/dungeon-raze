@@ -8,6 +8,7 @@
   },
   "scripts": {
     "build": "node build.mjs",
+    "assets": "node tools/assets/build.mjs",
     "test:touch": "node tests/touch-all.mjs tests/t14.mjs",
     "dev": "echo 'Visit the dev server: http://localhost:8000'; echo; python3 -m http.server 8000 -d dist"
   },
@@ -16,7 +17,9 @@
   "license": "ISC",
   "type": "commonjs",
   "devDependencies": {
+    "meshoptimizer": "1.3.0",
     "playwright": "^1.65.1",
+    "sharp": "0.35.5",
     "wrangler": "^4.168.0",
     "ws": "^8.21.0"
   }

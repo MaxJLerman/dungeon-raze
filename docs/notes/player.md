@@ -354,6 +354,29 @@ tool `mend` and the ability `ward` (named "Guardian"). Both are built (below).
   the crocodile's wind-up on land without cancelling it), `tests/t24.mjs` (a still healer in a pool room, and in an eel's
   water) and the `healer` case of `tests/t6.mjs`.
 
+## The drawn figure
+
+`posePlayer` poses the block figure every frame, and `render` then draws it
+through `rigDraw` (`07k_rig.js`), never `R.drawNode` itself. For a class with a
+look (`RIG_LOOKS`, the Tanker only) and its files in, with `figures` rigged, the
+block figure is not drawn. The rigged body plays the clips of `RIG_CLIPS`
+(`characters.md`, "Clips and moves"): each move's clip fitted to its `wind`, `act`
+and `rec` so the clip's hit frame is drawn as the active window opens, locomotion
+on the simulation's own `walk` and `speed`, and a clip for the dodge, guard, hit,
+guard break, flask and death. A state or move with no clip (the Tanker's `held` and
+`execute`, every state of a class with no table) is posed by `posePlayer` as before
+and carried onto the rig (`rigFallback`: the hips, chest, head, upper arms and
+thighs, an elbow or knee being the block's arm or leg with a fixed bend). On the
+fallback the block root's matrix places the rig whole; on a clip only its place,
+yaw, scale and water sink do, since a clip that lies the body down must not be
+tilted again by `dead`'s root. The block nodes named as sockets (`handR`, `handL`,
+`armL`, `armR`, `headN`, `chest`) are given the rigged body's matrices, so what
+reads them back (`f.tips`, the grapple's line, the Healer's veil between the head,
+arms, hands and chest) follows it; every other node, the children of the socket
+nodes included (the block mace, `f.book`, `f.orb`, `f.pistols`), keeps the block
+figure's matrix. The simulation is unchanged: no timing, reach or damage depends
+on the figure.
+
 ## Recipe: add or tune a move
 
 Edit `MOVES` in `06_game.js`. Fields: `wind`, `act`, `rec` (seconds), `dmg`,
@@ -369,7 +392,11 @@ move has
 `life`, `big` and `heavy` optional. `pellets` fires that many shots at once,
 `spread` radians apart. A `proj` move with a `lunge` slides the player
 forward while it fires. If you use a new `anim` name, add its pose to the
-`attack` case of `posePlayer` in `07_render.js`.
+`attack` case of `posePlayer` in `07_render.js`. For a class with a rigged look
+(the Tanker), a new move is drawn on that block pose until it has a clip and
+marks in `RIG_CLIPS` (`characters.md`, "Recipe: add a clip for a move"); a move
+whose timing changes keeps its clip, since the marks are fitted to `wind`, `act`
+and `rec` each frame.
 
 ## Recipe: add a class
 
