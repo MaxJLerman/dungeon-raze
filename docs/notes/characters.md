@@ -271,7 +271,7 @@ files of `assets/` and holds them for the page's life.
 - `ASSETS.body(name)` is `null` until `"ready"`, then `{ joints /* names */,
   parent /* Int16Array, -1 for the root */, rest /* per joint { t, r, s } */,
   ibm /* Float32Array, nJ x 16, a copy */, hip /* the manifest's */, nJ,
-  lods: { [lod]: [skin meshes] } }`. A mesh named `main:cloth` goes in
+  map, hipJ, lods: { [lod]: [skin meshes] } }` (`map` and `hipJ` are in "The clip player"). A mesh named `main:cloth` goes in
   `lods.main`; the stand-in's are named `near` and `far`. Every mesh is
   uploaded by `SKIN.mesh` and every image by `SKIN.tex` once, before the body
   is `"ready"`: the Tanker's `lods.main` holds 5 meshes (cloth, arm skin,
@@ -331,6 +331,56 @@ texture, vertex array and buffer made deleted (none made for `badimg`; 5, 2
 and 10 made and deleted for `meshfail`). The count of `main` meshes is read
 from the committed file by the test. Look at
 `shots/rig-rest.png`.
+
+## The clip player
+
+`src/07h_clip.js` (page code only, not in the host copy; no clock, DOM or GL, so
+`tests/t49-clip.mjs` evaluates it in Node after `src/01_math.js`) turns a clip and a
+time into joint rotations, blends and masks poses, and turns a pose into the matrices
+`SKIN.queue` wants. A pose is a flat array of joints x 4 (x, y, z, w). Every function
+writes into `o` and returns it. `clipSample`, `poseBlend`, `poseMask` and `poseMats`
+allocate nothing per call (they run for every figure every frame).
+
+- `Quat` (not `Q`: `Q` is a local in `03d_sewerdress.js` and `06c_coopwire.js`, and a
+  name is declared once across `src/`): `mul(o, a, b)`, `inv(o, a)`, `nlerp(o, a, b, k)`,
+  `fromEuler(o, rx, ry, rz)` and `toMat(o, q, t, s)`. Quaternions are `[x, y, z, w]`.
+  **`mul` is the Hamilton product with `b` applied first**, the same as `qmul` in
+  `tools/assets/lib/mat.mjs`. **`fromEuler` is `M4.trs`'s rotation**: Y, then X, then Z,
+  as `Ry * Rx * Rz` (a test compares them). `toMat` is `M4.trs`'s layout, column-major,
+  translate, then rotate, then scale (`t` and `s` optional). `nlerp` goes the shorter way
+  round (a negated `b` gives the same result) and normalises. `o` may be an input of
+  `mul`, `inv` and `nlerp`.
+- `clipSample(clip, t, loop, rot, hip)`: the two frames either side of `t`, `nlerp`ed
+  joint by joint; the joint count is `clip.rot.length / (frames * 4)`. A loop wraps `t`
+  by `dur` (the clip is sampled whole: a loop's last frame closes it, see "Clips");
+  otherwise `t` is held in `[0, dur]`. A `t` that is not a finite number (`NaN`, either
+  infinity) reads as 0. **A clip of one frame** (`fps` 30, `dur` 0: `stand`) is frame 0 at
+  any `t`, with no division by `dur`. `hip` is the clip's travel, interpolated; a clip
+  with none (`null` or empty) gives zeros.
+- `clipTime(marks, wind, act, rec, t)`: `marks = [start, hit, end]` in the clip's seconds.
+  Before `wind` it runs `start` to `hit`, then `hit` to `end` over `act + rec`, held at
+  `end`. A `wind` of 0 starts at `hit`; a `t` that is `NaN` or negative reads as 0, so the
+  result is finite and in `[start, end]` for any `t`.
+- `poseBlend(o, a, b, k)` `nlerp`s joint by joint; `poseMask(o, a, b, mask)` takes `b`
+  where `mask[j]` is set (1) and `a` elsewhere. `o` may be `a` or `b`.
+- `poseMats(body, rot, hip, rootM, world, skin)` fills `world` (each joint's world matrix,
+  `rootM` times the chain of locals) and `skin` (`world * ibm`, what `SKIN.queue` takes).
+  A joint's local is its rest translation and rest scale with the rotation from `rot`.
+  **The joints may be in any order**: nothing in `gltfParse` puts a parent before its
+  child (the skin's order is kept), so `poseMats` resolves a parent first by walking up,
+  and throws on a body whose parents loop. `hip` is added to the rest translation of
+  joint `body.hipJ`, already scaled by `body.hip / clipHip` by the caller (`poseMats`
+  does no scaling). It does not read the joints' rest rotations: the clip carries every
+  joint's rotation, an undriven one at its rest.
+- **`map` and `hipJ`** are two fields `makeBody` adds to a body. A clip is written on the
+  53 house joints in house order (`ASSETS.manifest.joints`), but the stand-in has 23 of
+  them, and not the first 23 (the fingers sit between `hand_l` at 10 and `clavicle_r` at
+  26). `body.map` is an `Int16Array` of `nJ`: each body joint's index in the manifest's
+  list, by exact name (the Tanker's is the identity; the stand-in's `map[11]` is 26). A
+  body joint the list lacks makes the body fail to load. `poseMats` reads joint `j`'s
+  rotation at `rot[map[j] * 4]`, straight through when `map` is absent. `body.hipJ` is
+  the body's index of `pelvis`, or -1 (the clip's `hip` belongs to the joint named
+  `pelvis`; the parsed clip does not name it). Both are held by `tests/t50.mjs`.
 
 ## The asset step
 

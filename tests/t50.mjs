@@ -67,6 +67,10 @@ export default [
         b.ibm.length === 53 * 16 && b.hip === 0.9491 && want <= 5 && m.length === want &&
         m.every((x) => x.vao && x.tex && x.n === x.tris * 3) && m.reduce((t, x) => t + x.tris, 0) === 15999,
       nJ: b.nJ, main: m.length, want, tris: m.map((x) => x.tris), hip: b.hip };`),
+  step("the Tanker's map is the identity over the house's 53 joints and its hipJ is the pelvis", `
+    const b = ASSETS.body("tanker");
+    return { pass: b.map instanceof Int16Array && b.map.length === 53 && b.map.every((v, i) => v === i) && b.hipJ === 1 &&
+        b.joints[b.hipJ] === "pelvis", hipJ: b.hipJ };`),
   step("the body queued in its rest pose is drawn, one draw per material", `${REST}
     const b = ASSETS.body("tanker"), mats = restMats(b, spot()), f0 = SKIN.flush;
     window.__restMats = mats;
@@ -179,4 +183,9 @@ export default [
       console.error = ce;
       window.removeEventListener("unhandledrejection", rej);
     }`),
+  // the stand-in holds 23 of the house's joints, not the first 23: its map says where each one is
+  step("the stand-in's map points each of its 23 joints at the house's, and its hipJ is the pelvis", `
+    const a = ASSETS.want("body", "standin"), s = await settle("body", "standin"), b = ASSETS.body("standin"), h = ASSETS.manifest.joints;
+    return { pass: s === "ready" && b.nJ === 23 && b.map.length === 23 && b.map[11] === 26 && b.hipJ === 1 &&
+        b.joints[11] === "clavicle_r" && b.map.every((v, i) => h[v] === b.joints[i]), s, m11: b.map && b.map[11], hipJ: b.hipJ };`),
 ];

@@ -342,6 +342,14 @@ const ASSETS = (() => {
   // is deleted before the throw marks it failed.
   async function makeBody(p, e) {
     if (!p.ibm) throw new Error("no inverse bind matrices");
+    // each joint's place in the manifest's joint list, which clips are written on
+    // (a body may hold only some of them); a joint the list lacks fails the body
+    const house = man.joints,
+      map = new Int16Array(p.joints.length);
+    p.joints.forEach((j, i) => {
+      map[i] = house.indexOf(j.name);
+      if (map[i] < 0) throw new Error("joint " + j.name + " is not in the manifest's joint list");
+    });
     const at = (m) => m.image.bytes.byteOffset,
       dec = new Map();
     for (const m of p.meshes)
@@ -381,6 +389,8 @@ const ASSETS = (() => {
       ibm: new Float32Array(p.ibm),
       hip: e.hip,
       nJ: p.joints.length,
+      map,
+      hipJ: p.joints.findIndex((j) => j.name === "pelvis"),
       lods,
     };
   }
