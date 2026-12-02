@@ -28,7 +28,8 @@ const throws = (name, fn, re) => {
 
 // ---- a file in memory ----
 // opts.skew puts every view that many bytes past a multiple of 4 in the binary
-// chunk, so a view of a Float32 lands off its alignment. opts.edit(json) changes the JSON.
+// chunk, so a view of a Float32 lands off its alignment. opts.posStride writes
+// POSITION as UNSIGNED_SHORT with a byte stride of 8. opts.edit(json) changes the JSON.
 function makeGlb(opts = {}) {
   const parts = [],
     views = [],
@@ -51,7 +52,12 @@ function makeGlb(opts = {}) {
   // joints a (root) and b (child of a, at +1 Y)
   const ibm = f32([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, -1, 0, 1]);
   add(ibm, { componentType: 5126, count: 2, type: "MAT4" }); // 0
-  add(f32([0, 0, 0, 1, 0, 0, 0, 1, 0]), { componentType: 5126, count: 3, type: "VEC3" }); // 1 POSITION
+  if (opts.posStride) {
+    // 1 POSITION as normalised UNSIGNED_SHORT, each vertex padded to 8 bytes (0xBEEF in the pad)
+    const P = new Uint16Array([0, 0, 0, 0xbeef, 65535, 0, 0, 0xbeef, 0, 65535, 0, 0xbeef]);
+    add(P, { componentType: 5123, normalized: true, count: 3, type: "VEC3" });
+    views[views.length - 1].byteStride = 8;
+  } else add(f32([0, 0, 0, 1, 0, 0, 0, 1, 0]), { componentType: 5126, count: 3, type: "VEC3" }); // 1 POSITION
   add(f32([0, 0, 1, 0, 0, 1]), { componentType: 5126, count: 3, type: "VEC2" }); // 2 TEXCOORD_0
   add(new Uint8Array([0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0]), { componentType: 5121, count: 3, type: "VEC4" }); // 3 JOINTS_0
   add(new Uint8Array([255, 0, 0, 0, 128, 127, 0, 0, 0, 255, 0, 0]), {
@@ -166,12 +172,17 @@ check(
 );
 const at = g.meshes[0].attrs;
 check(
-  "POSITION is Float32 VEC3, not normalised",
+  "POSITION is Float32 VEC3, not normalised, tightly packed (stride 0)",
   at.POSITION.data instanceof Float32Array &&
     at.POSITION.size === 3 &&
     at.POSITION.type === 5126 &&
     at.POSITION.norm === false &&
+    at.POSITION.stride === 0 &&
     at.POSITION.data.length === 9,
+);
+check(
+  "every packed attribute has stride 0",
+  ["TEXCOORD_0", "JOINTS_0", "WEIGHTS_0"].every((k) => at[k].stride === 0),
 );
 check(
   "TEXCOORD_0 is Float32 VEC2",
@@ -290,6 +301,31 @@ check(
   })(),
 );
 
+// ---- a strided attribute ----
+// element i, component k is at data[i * stride / bytesPerComponent + k]
+const strided = (buf, view) => {
+  const P = gltfParse(buf).meshes[0].attrs.POSITION;
+  const want = [0, 0, 0, 65535, 0, 0, 0, 65535, 0];
+  return (
+    P.stride === 8 &&
+    P.size === 3 &&
+    P.type === 5123 &&
+    P.norm === true &&
+    P.data instanceof Uint16Array &&
+    P.data.length === (2 * 8 + 6) / 2 &&
+    (view ? P.data.buffer === buf : P.data.buffer !== buf) &&
+    [0, 1, 2].every((i) => [0, 1, 2].every((k) => P.data[(i * P.stride) / 2 + k] === want[i * 3 + k])) &&
+    P.data[3] === 0xbeef
+  );
+};
+const strBuf = makeGlb({ posStride: true });
+check("a strided UNSIGNED_SHORT POSITION reads: stride 8, size 3, each element at i * stride / 2, a view", strided(strBuf, true));
+check("the same off its alignment reads the same as a copy", strided(makeGlb({ posStride: true, skew: 1 }), false));
+check(
+  "a byte stride equal to the element's size reads as tightly packed (stride 0)",
+  gltfParse(makeGlb({ edit: (j) => (j.bufferViews[1].byteStride = 12) })).meshes[0].attrs.POSITION.stride === 0,
+);
+
 // ---- what must throw ----
 const good = makeGlb();
 throws("a file cut ten bytes short", () => gltfParse(good.slice(0, good.byteLength - 10)), /past|short|length/i);
@@ -323,8 +359,23 @@ throws(
   /past|length/i,
 );
 throws(
-  "an attribute with a byte stride",
-  () => gltfParse(makeGlb({ edit: (j) => (j.bufferViews[1].byteStride = 12) })),
+  "an attribute with a byte stride smaller than its element",
+  () => gltfParse(makeGlb({ posStride: true, edit: (j) => (j.bufferViews[1].byteStride = 4) })),
+  /stride/i,
+);
+throws(
+  "an attribute with a byte stride that is not a multiple of its component's size",
+  () => gltfParse(makeGlb({ posStride: true, edit: (j) => (j.bufferViews[1].byteStride = 7) })),
+  /stride/i,
+);
+throws(
+  "a strided attribute whose last element runs past its view",
+  () => gltfParse(makeGlb({ posStride: true, edit: (j) => (j.bufferViews[1].byteStride = 10) })),
+  /past/i,
+);
+throws(
+  "a byte stride on what is not a vertex attribute (the inverse bind matrices)",
+  () => gltfParse(makeGlb({ edit: (j) => (j.bufferViews[0].byteStride = 64) })),
   /stride/i,
 );
 throws(

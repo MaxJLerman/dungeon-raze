@@ -208,10 +208,16 @@ it with `src/01_math.js` before it, as `tests/t48-gltf.mjs` does. It returns:
   clips: { [name]: { fps, frames, dur, rot, hip } } }
 ```
 
-- An attribute is `{ data, size, type, norm }`: a typed array of the accessor's own component
-  type (`type` is the WebGL enum, `5126` for float), never converted. `data` is a view onto the
-  file's buffer where its offset suits the type and a copy where it does not. A buffer view
-  with a `byteStride` throws. `index` is `Uint16Array` or `Uint32Array`. `image` is
+- An attribute is `{ data, size, type, norm, stride }`: a typed array of the accessor's own
+  component type (`type` is the WebGL enum, `5126` for float), never converted. `data` is a
+  view onto the file's buffer where its offset suits the type and a copy where it does not.
+  **`stride`** is the buffer view's `byteStride` in bytes, or 0 when the elements are tightly
+  packed (a stride equal to the element's size reads as 0). For a strided attribute `data`
+  runs from the first element to the end of the last, so component `k` of element `i` is
+  `data[i * stride / bytesPerComponent + k]` (with stride 0, `data[i * size + k]`), and
+  `stride` and `type` pass straight to `vertexAttribPointer`. A stride smaller than the
+  element or not a multiple of the component's size throws. Only a vertex attribute may be
+  strided: a `byteStride` under the inverse bind matrices, an index or a clip throws. `index` is `Uint16Array` or `Uint32Array`. `image` is
   `{ bytes, mime }` (the bytes a view of the file) or `null` when the material has no
   base-colour texture. A mesh with several primitives gives one entry for each, with the
   mesh's name.
@@ -276,7 +282,12 @@ order; one mesh of one primitive per level of detail and material, named
 `TEXCOORD_0`, `JOINTS_0` and `WEIGHTS_0` only, quantised
 (`KHR_mesh_quantization`: positions and UVs normalised `UNSIGNED_SHORT`, joints
 `UNSIGNED_BYTE`, weights normalised `UNSIGNED_BYTE` summing to 255); base colour
-only, WebP (`EXT_texture_webp`), in the file. **The position quantisation is in
+only, WebP (`EXT_texture_webp`), in the file. **Positions are strided**: three
+shorts padded to 8 bytes (`byteStride: 8`), because glTF wants every vertex
+attribute element on a 4-byte boundary; the other attributes are 4 bytes an
+element and tightly packed. Every view starts on a multiple of 4, so every
+accessor starts on a multiple of its component's size. `t47` checks these rules
+on each file. **The position quantisation is in
 the inverse bind matrices**: a stored position is 0 to 1 on each axis of the
 file's box, and `ibm` maps it to the joint's space, so `world x ibm` skins it
 correctly but `ibm` is not the plain inverse of a joint's bind matrix. Read a
@@ -333,10 +344,14 @@ outfit's. Its other two numbers (clavicle 2.5, first finger 2.3) agree. The full
 body puts the spine, neck and head where the outfit does, and its arms 20 mm and
 legs 24 mm elsewhere, which the head does not use.
 
-Each file read back, skinned at rest with its own nodes and inverse bind
-matrices: within 0.0198 mm (Tanker) and 0.0190 mm (stand-in) of the positions
-it was given, under one quantisation step (0.027, 0.029 and 0.006 mm on X, Y and
-Z); joints within 5e-6 degrees of the house.
+The rebind's own numbers are near zero by construction (a joint's rest is its
+bind, so skinning at rest returns each vertex), so they show only that the new
+local offsets and inverse bind matrices agree. **The proof is the read-back**,
+also run every time: each written file, skinned at rest through its own nodes,
+inverse bind matrices and quantised positions, lands within 0.0198 mm (Tanker)
+and 0.0190 mm (stand-in) of the positions it was given, under one quantisation
+step (0.027, 0.029 and 0.006 mm on X, Y and Z), with its joints within 5e-6
+degrees of the house. The step throws if either is exceeded.
 
 | Body | Level | Triangles (budget) | Simplifier's error | Boundary edges before, after, new |
 | --- | --- | --- | --- | --- |
@@ -356,10 +371,10 @@ on the far stand-in.
 
 | File | Bytes | Joints | Images |
 | --- | --- | --- | --- |
-| `tanker.<hash>.glb` | 509,560 | 53 | five: cloth 1024 x 1024, arm skin 411 x 699, brows 285 x 1024, eyes 288 x 199, head 1024 x 748 |
-| `standin.<hash>.glb` | 173,956 | 23 | one atlas, 1755 x 512 |
+| `tanker.<hash>.glb` | 541,144 | 53 | five: cloth 1024 x 1024, arm skin 411 x 699, brows 285 x 1024, eyes 288 x 199, head 1024 x 748 |
+| `standin.<hash>.glb` | 184,776 | 23 | one atlas, 1755 x 512 |
 
-All of `assets/` is 0.65 MB. The Tanker stands as the game expects: Y up, feet
+All of `assets/` is 0.69 MB. The Tanker stands as the game expects: Y up, feet
 at Y 0 (its lowest point, the boot soles, at -0.004 m), facing +Z, right arm at
 negative X, in metres, with nothing above the root joint. It is 1.865 m tall
 to the top of the hood, and its box is X -0.899 to 0.899 (the arms out),

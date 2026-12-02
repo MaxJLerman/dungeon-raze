@@ -37,20 +37,23 @@ source and the matrix code are each used by three of the others.
 - **Packages: `meshoptimizer` (1.3.0) and `sharp` (0.35.5), pinned.**
   meshoptimizer is the simplifier glTF tools use and is plain JavaScript and
   WebAssembly. sharp decodes the PNGs, resizes and writes WebP (libwebp).
-  **glTF-Transform is not used.** Its writer (4.5.1) puts every vertex
-  attribute in a buffer view with a `byteStride`, interleaved or not, which
-  `gltfParse` refuses, and the step needs little of the rest. Reading a `.gltf` and writing a `.glb` in the reader's
-  subset is about 200 lines here, with every byte under the step's control.
-- **Positions are normalised `UNSIGNED_SHORT`, three to a vertex with no
-  padding** (6 bytes), over the box of every vertex in the file, one box for all
+  **glTF-Transform is not used.** It was first passed over because its writer
+  (4.5.1) puts every vertex attribute in a buffer view with a `byteStride`,
+  which `gltfParse` then refused. The reader now reads a stride, but the step
+  keeps its own reader and writer: about 200 lines, with every byte (layout,
+  key order, padding) under the step's control, which keeps it deterministic.
+- **Positions are normalised `UNSIGNED_SHORT`, padded to 8 bytes a vertex**
+  (`byteStride: 8`), over the box of every vertex in the file, one box for all
   of a file's meshes because a skin has one set of inverse bind matrices. The
   box's offset and scale go into the inverse bind matrices, since a skinned
-  mesh's node transform is not applied. The glTF specification asks for every
-  vertex attribute element to start on a multiple of 4 bytes; 6-byte positions
-  without a `byteStride` do not, and the reader refuses a stride, so these
-  files break that rule. WebGL2 (which needs only a multiple of 2 for shorts),
-  three.js and `gltfParse` read them; a strict validator may complain. UVs are normalised `UNSIGNED_SHORT`, joints
-  `UNSIGNED_BYTE`, weights normalised `UNSIGNED_BYTE` summing to exactly 255.
+  mesh's node transform is not applied. glTF wants every vertex attribute
+  element to start on a multiple of 4 bytes: three shorts tightly packed (6
+  bytes) would not, so the pad. UVs are normalised `UNSIGNED_SHORT`, joints
+  `UNSIGNED_BYTE`, weights normalised `UNSIGNED_BYTE` summing to exactly 255,
+  each 4 bytes an element and tightly packed. Every buffer view starts on a
+  multiple of 4, so every accessor (inverse bind matrices and indices too)
+  starts on a multiple of its component's size. `tests/t47-assets.mjs` checks
+  these rules on the committed files.
 - **Each image is cut to the part its UVs reach**, with a margin of 1/64 of the
   image, before it is resized, so the head cut from a full body gets the
   pixels of the 1024 px image and not a quarter of them. UVs past 0 to 1 (the
@@ -61,6 +64,13 @@ source and the matrix code are each used by three of the others.
   rule: its peak in them is the reddish shadow at 5 degrees, just below the
   warm band it protects (8 to 50), so it could only do harm. Measured on these
   two skins it would move under 0.01% of their pixels.
+  **Left for Task 7 to judge on screen:** the rule moves only hues within 40
+  degrees of the one peak (95, the jacket's yellow-green). The Ranger's second
+  green, the trousers and sleeves at about 130 to 145 degrees, stays green or
+  turns olive, and at `to: 45` the jacket reads olive-gold rather than gold. A
+  wider band, or moving every saturated non-warm hue, would take the whole
+  outfit. The pale grey eyebrows (the pack's hair image is grey, made to be
+  tinted) are left for the stage that shows bare heads.
 - **The simplifier.** The whole body (every material, every part) is welded
   and then simplified as one mesh, so the budget covers the body and a seam
   between materials is a seam, not a border. meshoptimizer keeps UV seams whole

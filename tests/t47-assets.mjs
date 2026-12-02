@@ -86,12 +86,53 @@ const trs = (t, q, s) => {
     t[0], t[1], t[2], 1,
   ]);
 };
+// component k of element i of a parsed attribute, through its stride
+const BYTES = { 5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4 };
 const attrVal = (a, i, k) => {
-  const v = a.data[i * a.size + k];
+  const v = a.data[(a.stride ? a.stride / BYTES[a.type] : a.size) * i + k];
   if (!a.norm) return v;
   const m = { 5120: 127, 5121: 255, 5122: 32767, 5123: 65535 }[a.type];
   return Math.max(v / m, -1);
 };
+
+// elements in a parsed attribute
+const count = (a) => (a.stride ? (a.data.length * BYTES[a.type] - a.size * BYTES[a.type]) / a.stride + 1 : a.data.length / a.size);
+
+// glTF's alignment rules, read from a file's own JSON: every accessor starts on a
+// multiple of its component's size; a vertex attribute's elements start on 4-byte
+// boundaries (offset and effective stride multiples of 4); a byte stride is a
+// multiple of 4 from 4 to 252, at least the element's size, and only on views
+// that hold vertex attributes; the binary chunk starts on a multiple of 4.
+function alignment(bytes) {
+  const bad = [];
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const jsonLen = dv.getUint32(12, true);
+  if (jsonLen % 4) bad.push("the JSON chunk is " + jsonLen + " bytes");
+  const j = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + jsonLen)));
+  const SIZE = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 };
+  const attrAcc = new Set();
+  for (const m of j.meshes || []) for (const p of m.primitives) for (const a of Object.values(p.attributes)) attrAcc.add(a);
+  const attrViews = new Set([...attrAcc].map((a) => j.accessors[a].bufferView));
+  j.accessors.forEach((a, i) => {
+    const v = j.bufferViews[a.bufferView], cs = BYTES[a.componentType], elem = cs * SIZE[a.type];
+    const off = (v.byteOffset || 0) + (a.byteOffset || 0);
+    if (off % cs) bad.push("accessor " + i + " starts at " + off + ", not a multiple of " + cs);
+    if (attrAcc.has(i)) {
+      const stride = v.byteStride || elem;
+      if (off % 4 || stride % 4) bad.push("attribute accessor " + i + ": offset " + off + ", stride " + stride);
+      if ((a.byteOffset || 0) + (a.count - 1) * stride + elem > v.byteLength) bad.push("accessor " + i + " runs past its view");
+    }
+  });
+  j.bufferViews.forEach((v, i) => {
+    if (v.byteStride === undefined) return;
+    if (!attrViews.has(i)) bad.push("view " + i + " has a stride but holds no vertex attribute");
+    if (v.byteStride % 4 || v.byteStride < 4 || v.byteStride > 252) bad.push("view " + i + " has stride " + v.byteStride);
+    for (const a of attrAcc)
+      if (j.accessors[a].bufferView === i && v.byteStride < BYTES[j.accessors[a].componentType] * SIZE[j.accessors[a].type])
+        bad.push("view " + i + "'s stride is smaller than accessor " + a + "'s element");
+  });
+  return bad;
+}
 
 // ---- each body ----
 for (const [name, body] of Object.entries(man.bodies || {})) {
@@ -108,6 +149,8 @@ for (const [name, body] of Object.entries(man.bodies || {})) {
     continue;
   }
   check(what + ": gltfParse reads it", true);
+  const bad = alignment(bytes);
+  check(what + ": obeys glTF's alignment rules" + (bad.length ? " (" + bad.slice(0, 3).join("; ") + ")" : ""), !bad.length);
   const want = base.joints === "nofingers" ? man.joints.filter((n) => !FINGER.test(n)) : man.joints;
   const names = g.joints.map((j) => j.name);
   check(
@@ -139,13 +182,13 @@ for (const [name, body] of Object.entries(man.bodies || {})) {
   for (const m of g.meshes) {
     const J = m.attrs.JOINTS_0,
       W = m.attrs.WEIGHTS_0,
-      n = J.data.length / J.size;
+      n = count(J);
     for (let i = 0; i < n; i++) {
       let sum = 0;
       for (let k = 0; k < 4; k++) {
         const w = attrVal(W, i, k);
         sum += w;
-        if (J.data[i * 4 + k] >= g.joints.length) badJoint++;
+        if (attrVal(J, i, k) >= g.joints.length) badJoint++;
       }
       worstSum = Math.max(worstSum, Math.abs(sum - 1));
       if (Math.abs(sum - 1) > 2 / 255) badWeight++;
@@ -181,14 +224,14 @@ for (const [name, body] of Object.entries(man.bodies || {})) {
     const P = m.attrs.POSITION,
       J = m.attrs.JOINTS_0,
       W = m.attrs.WEIGHTS_0,
-      n = P.data.length / 3;
+      n = count(P);
     for (let i = 0; i < n; i++) {
       const p = [attrVal(P, i, 0), attrVal(P, i, 1), attrVal(P, i, 2)],
         o = [0, 0, 0];
       for (let k = 0; k < 4; k++) {
         const w = attrVal(W, i, k);
         if (!w) continue;
-        const M = skinM[J.data[i * 4 + k]];
+        const M = skinM[attrVal(J, i, k)];
         for (let r = 0; r < 3; r++) o[r] += w * (M[r] * p[0] + M[4 + r] * p[1] + M[8 + r] * p[2] + M[12 + r]);
       }
       for (let r = 0; r < 3; r++) (lo[r] = Math.min(lo[r], o[r])), (hi[r] = Math.max(hi[r], o[r]));

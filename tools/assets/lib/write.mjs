@@ -1,5 +1,5 @@
 // A body as a glTF binary in the subset gltfParse reads (docs/notes/characters.md,
-// "The model reader"): one skin, one primitive per mesh, no byte strides,
+// "The model reader"): one skin, one primitive per mesh, positions strided to 8 bytes,
 // quantised attributes (KHR_mesh_quantization), WebP images in the file
 // (EXT_texture_webp). The same input gives the same bytes.
 import { mul, trs } from "./mat.mjs";
@@ -8,7 +8,7 @@ const F32 = 5126, U8 = 5121, U16 = 5123, U32 = 5125;
 
 // body: { sk: { names, parent, local, ibm }, meshes: [{ name, material, verts, index }],
 //   materials: [{ name, image }], images: [Uint8Array] }. A vertex is { p, uv, joints, weights }.
-// Positions are stored as normalised UNSIGNED_SHORT over the box of every
+// Positions are stored as normalised UNSIGNED_SHORT (with a byteStride of 8) over the box of every
 // vertex in the file; the box's offset and scale (`dq`) are put into the
 // inverse bind matrices, as a skinned mesh's node transform is not applied.
 export function writeGlb(body) {
@@ -21,10 +21,13 @@ export function writeGlb(body) {
 
   const chunks = [], views = [], accessors = [];
   let at = 0;
-  const view = (bytes, target) => {
+  // every view starts on a multiple of 4, so every accessor (at its view's
+  // start) is aligned to its component and every vertex attribute to 4 bytes
+  const view = (bytes, target, stride) => {
     const pad = (4 - (at % 4)) % 4;
     if (pad) chunks.push(new Uint8Array(pad)), (at += pad);
     const v = { buffer: 0, byteOffset: at, byteLength: bytes.byteLength };
+    if (stride) v.byteStride = stride;
     if (target) v.target = target;
     views.push(v);
     chunks.push(new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength));
@@ -32,7 +35,7 @@ export function writeGlb(body) {
     return views.length - 1;
   };
   const accessor = (arr, componentType, type, count, extra = {}) => {
-    accessors.push({ bufferView: view(arr, extra.target), componentType, ...(extra.normalized ? { normalized: true } : {}), count, type,
+    accessors.push({ bufferView: view(arr, extra.target, extra.stride), componentType, ...(extra.normalized ? { normalized: true } : {}), count, type,
       ...(extra.min ? { min: extra.min, max: extra.max } : {}) });
     return accessors.length - 1;
   };
@@ -42,15 +45,16 @@ export function writeGlb(body) {
   sk.ibm.forEach((m, h) => ibm.set(mul(m, dq), h * 16));
   const ibmAcc = accessor(ibm, F32, "MAT4", sk.names.length);
 
-  const meshDefs = [], stored = [];
+  const meshDefs = [];
   for (const m of meshes) {
     const n = m.verts.length;
-    const P = new Uint16Array(n * 3), T = new Uint16Array(n * 2), J = new Uint8Array(n * 4), W = new Uint8Array(n * 4);
+    // a position is three shorts padded to 8 bytes: glTF wants each vertex attribute element on a 4-byte boundary
+    const P = new Uint16Array(n * 4), T = new Uint16Array(n * 2), J = new Uint8Array(n * 4), W = new Uint8Array(n * 4);
     const qlo = [65535, 65535, 65535], qhi = [0, 0, 0];
     m.verts.forEach((v, i) => {
       for (let c = 0; c < 3; c++) {
         const q = Math.round(((v.p[c] - lo[c]) / ext[c]) * 65535);
-        P[i * 3 + c] = q, (qlo[c] = Math.min(qlo[c], q)), (qhi[c] = Math.max(qhi[c], q));
+        P[i * 4 + c] = q, (qlo[c] = Math.min(qlo[c], q)), (qhi[c] = Math.max(qhi[c], q));
       }
       for (let c = 0; c < 2; c++) {
         if (!(v.uv[c] >= 0 && v.uv[c] <= 1)) throw new Error("write: a UV outside 0 to 1 in " + m.name);
@@ -65,10 +69,9 @@ export function writeGlb(body) {
       w[0] += 255 - w.reduce((a, b) => a + b, 0);
       for (let k = 0; k < 4; k++) W[i * 4 + k] = w[k];
     });
-    stored.push(P);
     const ix = n > 65535 ? Uint32Array.from(m.index) : Uint16Array.from(m.index);
     const attributes = {
-      POSITION: accessor(P, U16, "VEC3", n, { normalized: true, min: qlo, max: qhi, target: 34962 }),
+      POSITION: accessor(P, U16, "VEC3", n, { normalized: true, min: qlo, max: qhi, target: 34962, stride: 8 }),
       TEXCOORD_0: accessor(T, U16, "VEC2", n, { normalized: true, target: 34962 }),
       JOINTS_0: accessor(J, U8, "VEC4", n, { target: 34962 }),
       WEIGHTS_0: accessor(W, U8, "VEC4", n, { normalized: true, target: 34962 }),

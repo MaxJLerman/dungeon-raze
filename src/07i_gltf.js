@@ -65,22 +65,31 @@ function gltfParse(buf) {
     return { a, ct, n };
   };
   // The bytes of accessor `i` as a typed array of its own component type: a
-  // view onto buf where its offset suits the type, otherwise a copy.
-  const readAcc = (i, what) => {
+  // view onto buf where its offset suits the type, otherwise a copy. Only a
+  // vertex attribute (`attr`) may sit in a buffer view with a byte stride; its
+  // data then runs from the first element to the end of the last, `stride`
+  // bytes apart. `stride` is 0 when the elements are tightly packed.
+  const readAcc = (i, what, attr) => {
     const { a, ct, n } = accOf(i, what);
     const v = views[a.bufferView];
     if (!v) fail(what + " names buffer view " + a.bufferView + ", which does not exist");
-    if (v.byteStride) fail(what + " is in a buffer view with a byte stride");
+    const elem = n * ct[1];
+    let stride = v.byteStride || 0;
+    if (stride && !attr) fail(what + " is in a buffer view with a byte stride");
+    if (stride && (stride < elem || stride % ct[1]))
+      fail(what + " has a byte stride of " + stride + " for elements of " + elem + " bytes");
+    if (stride === elem) stride = 0;
     if (v.buffer !== 0 || !bin) fail(what + " is not in the file's binary chunk");
     const count = a.count,
-      bytes = count * n * ct[1],
+      bytes = !(count > 0) ? 0 : stride ? (count - 1) * stride + elem : count * elem,
       rel = (v.byteOffset || 0) + (a.byteOffset || 0);
     if (!(count >= 0) || (v.byteOffset || 0) + v.byteLength > bin.len || (a.byteOffset || 0) + bytes > v.byteLength)
       fail(what + " (" + count + " x " + a.type + ") runs past its buffer view or the binary chunk");
     const at = bin.at + rel;
     if (at + bytes > total) fail(what + " runs past the end of the file");
-    const data = at % ct[1] === 0 ? new ct[0](buf, at, count * n) : new ct[0](buf.slice(at, at + bytes));
-    return { data, count, size: n, type: a.componentType, norm: !!a.normalized };
+    const len = bytes / ct[1];
+    const data = at % ct[1] === 0 ? new ct[0](buf, at, len) : new ct[0](buf.slice(at, at + bytes));
+    return { data, count, size: n, type: a.componentType, norm: !!a.normalized, stride };
   };
 
   // ---- joints ----
@@ -123,11 +132,11 @@ function gltfParse(buf) {
       for (const k of ["POSITION", "TEXCOORD_0", "JOINTS_0", "WEIGHTS_0"]) {
         const ai = (prim.attributes || {})[k];
         if (ai === undefined) fail("mesh " + name + " has no " + k);
-        const r = readAcc(ai, "mesh " + name + " " + k);
+        const r = readAcc(ai, "mesh " + name + " " + k, true);
         if (verts >= 0 && r.count !== verts)
           fail("mesh " + name + " has " + r.count + " " + k + " for " + verts + " vertices");
         verts = r.count;
-        attrs[k] = { data: r.data, size: r.size, type: r.type, norm: r.norm };
+        attrs[k] = { data: r.data, size: r.size, type: r.type, norm: r.norm, stride: r.stride };
       }
       if (prim.indices === undefined) fail("mesh " + name + " has no indices");
       const ix = readAcc(prim.indices, "mesh " + name + " indices");
