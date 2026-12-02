@@ -1,0 +1,124 @@
+// A body as a glTF binary in the subset gltfParse reads (docs/notes/characters.md,
+// "The model reader"): one skin, one primitive per mesh, no byte strides,
+// quantised attributes (KHR_mesh_quantization), WebP images in the file
+// (EXT_texture_webp). The same input gives the same bytes.
+import { mul, trs } from "./mat.mjs";
+
+const F32 = 5126, U8 = 5121, U16 = 5123, U32 = 5125;
+
+// body: { sk: { names, parent, local, ibm }, meshes: [{ name, material, verts, index }],
+//   materials: [{ name, image }], images: [Uint8Array] }. A vertex is { p, uv, joints, weights }.
+// Positions are stored as normalised UNSIGNED_SHORT over the box of every
+// vertex in the file; the box's offset and scale (`dq`) are put into the
+// inverse bind matrices, as a skinned mesh's node transform is not applied.
+export function writeGlb(body) {
+  const { sk, meshes, materials, images } = body;
+  const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+  for (const m of meshes) for (const v of m.verts) for (let c = 0; c < 3; c++) (lo[c] = Math.min(lo[c], v.p[c])), (hi[c] = Math.max(hi[c], v.p[c]));
+  const ext = hi.map((h, c) => h - lo[c] || 1);
+  // dq takes a stored position (0 to 1 on each axis) to the body's space
+  const dq = Float64Array.from([ext[0], 0, 0, 0, 0, ext[1], 0, 0, 0, 0, ext[2], 0, lo[0], lo[1], lo[2], 1]);
+
+  const chunks = [], views = [], accessors = [];
+  let at = 0;
+  const view = (bytes, target) => {
+    const pad = (4 - (at % 4)) % 4;
+    if (pad) chunks.push(new Uint8Array(pad)), (at += pad);
+    const v = { buffer: 0, byteOffset: at, byteLength: bytes.byteLength };
+    if (target) v.target = target;
+    views.push(v);
+    chunks.push(new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength));
+    at += bytes.byteLength;
+    return views.length - 1;
+  };
+  const accessor = (arr, componentType, type, count, extra = {}) => {
+    accessors.push({ bufferView: view(arr, extra.target), componentType, ...(extra.normalized ? { normalized: true } : {}), count, type,
+      ...(extra.min ? { min: extra.min, max: extra.max } : {}) });
+    return accessors.length - 1;
+  };
+
+  // inverse bind matrices, with the dequantisation folded in
+  const ibm = new Float32Array(sk.names.length * 16);
+  sk.ibm.forEach((m, h) => ibm.set(mul(m, dq), h * 16));
+  const ibmAcc = accessor(ibm, F32, "MAT4", sk.names.length);
+
+  const meshDefs = [], stored = [];
+  for (const m of meshes) {
+    const n = m.verts.length;
+    const P = new Uint16Array(n * 3), T = new Uint16Array(n * 2), J = new Uint8Array(n * 4), W = new Uint8Array(n * 4);
+    const qlo = [65535, 65535, 65535], qhi = [0, 0, 0];
+    m.verts.forEach((v, i) => {
+      for (let c = 0; c < 3; c++) {
+        const q = Math.round(((v.p[c] - lo[c]) / ext[c]) * 65535);
+        P[i * 3 + c] = q, (qlo[c] = Math.min(qlo[c], q)), (qhi[c] = Math.max(qhi[c], q));
+      }
+      for (let c = 0; c < 2; c++) {
+        if (!(v.uv[c] >= 0 && v.uv[c] <= 1)) throw new Error("write: a UV outside 0 to 1 in " + m.name);
+        T[i * 2 + c] = Math.round(v.uv[c] * 65535);
+      }
+      for (let k = 0; k < 4; k++) {
+        if (v.joints[k] > 255) throw new Error("write: joint " + v.joints[k]);
+        J[i * 4 + k] = v.joints[k];
+      }
+      // weights in 255ths summing to 255: the rounding's remainder goes to the heaviest
+      const w = v.weights.map((x) => Math.round(x * 255));
+      w[0] += 255 - w.reduce((a, b) => a + b, 0);
+      for (let k = 0; k < 4; k++) W[i * 4 + k] = w[k];
+    });
+    stored.push(P);
+    const ix = n > 65535 ? Uint32Array.from(m.index) : Uint16Array.from(m.index);
+    const attributes = {
+      POSITION: accessor(P, U16, "VEC3", n, { normalized: true, min: qlo, max: qhi, target: 34962 }),
+      TEXCOORD_0: accessor(T, U16, "VEC2", n, { normalized: true, target: 34962 }),
+      JOINTS_0: accessor(J, U8, "VEC4", n, { target: 34962 }),
+      WEIGHTS_0: accessor(W, U8, "VEC4", n, { normalized: true, target: 34962 }),
+    };
+    const indices = accessor(ix, n > 65535 ? U32 : U16, "SCALAR", m.index.length, { target: 34963 });
+    meshDefs.push({ name: m.name, primitives: [{ attributes, indices, material: m.material }] });
+  }
+  const imageDefs = images.map((b) => ({ bufferView: view(b), mimeType: "image/webp" }));
+
+  const nJ = sk.names.length;
+  const nodes = sk.names.map((name, h) => {
+    const n = { name, rotation: sk.local[h].r.map(f32), translation: sk.local[h].t.map(f32) };
+    const kids = sk.parent.map((p, c) => (p === h ? c : -1)).filter((c) => c >= 0);
+    if (kids.length) n.children = kids;
+    return n;
+  });
+  meshDefs.forEach((m, i) => nodes.push({ name: m.name, mesh: i, skin: 0 }));
+  const json = {
+    asset: { version: "2.0", generator: "DungeonRaze asset step" },
+    extensionsUsed: ["EXT_texture_webp", "KHR_mesh_quantization"],
+    extensionsRequired: ["EXT_texture_webp", "KHR_mesh_quantization"],
+    scene: 0,
+    scenes: [{ nodes: [0, ...meshDefs.map((_, i) => nJ + i)] }],
+    nodes,
+    skins: [{ inverseBindMatrices: ibmAcc, joints: sk.names.map((_, h) => h), skeleton: 0 }],
+    meshes: meshDefs,
+    materials: materials.map((m) => ({ name: m.name, pbrMetallicRoughness: { baseColorTexture: { index: m.image }, metallicFactor: 0 }, doubleSided: true })),
+    textures: images.map((_, i) => ({ sampler: 0, extensions: { EXT_texture_webp: { source: i } } })),
+    samplers: [{ magFilter: 9729, minFilter: 9987 }],
+    images: imageDefs,
+    accessors,
+    bufferViews: views,
+    buffers: [{ byteLength: 0 }],
+  };
+  const padTo4 = (n) => (n + 3) & ~3;
+  const binLen = padTo4(at);
+  json.buffers[0].byteLength = binLen;
+  const jsonBytes = new TextEncoder().encode(JSON.stringify(json));
+  const jsonLen = padTo4(jsonBytes.length);
+  const total = 12 + 8 + jsonLen + 8 + binLen;
+  const out = new Uint8Array(total), dv = new DataView(out.buffer);
+  dv.setUint32(0, 0x46546c67, true), dv.setUint32(4, 2, true), dv.setUint32(8, total, true);
+  dv.setUint32(12, jsonLen, true), dv.setUint32(16, 0x4e4f534a, true);
+  out.set(jsonBytes, 20);
+  out.fill(0x20, 20 + jsonBytes.length, 20 + jsonLen); // JSON is padded with spaces
+  let p = 20 + jsonLen;
+  dv.setUint32(p, binLen, true), dv.setUint32(p + 4, 0x004e4942, true);
+  p += 8;
+  for (const c of chunks) out.set(c, p), (p += c.byteLength);
+  return { bytes: out, step: ext.map((e) => e / 65535) };
+}
+
+const f32 = (x) => Math.fround(x);

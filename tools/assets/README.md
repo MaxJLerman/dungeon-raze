@@ -1,0 +1,95 @@
+# The asset step
+
+Makes the game's model files in `assets/` from raw downloaded packs. Run by
+hand, not by `build.mjs`; the output is committed, because CI cannot download
+the packs. What it makes and how the game reads it is in
+`docs/notes/characters.md`, "The asset step".
+
+```bash
+npm run assets                 # writes assets/ (and deletes a file the manifest no longer names)
+npm run assets -- --check      # builds in memory; exits 1 naming each committed file that would change
+npm run assets -- --raw <dir>  # reads the packs from <dir> instead of vendor/packs/
+```
+
+The raw packs are data. The step parses their JSON and copies numbers and
+pixels out of their files; it never runs anything in them. It reads only files
+listed in `sources.json` and stops on any other.
+
+## Files
+
+| File | What it does |
+| --- | --- |
+| `build.mjs` | The command: reads the sources, makes each body of `recipes.mjs`, checks what it wrote, writes `assets/` or compares with it. Prints the measured numbers. |
+| `recipes.mjs` | `BODIES`: what each body is made of and its budgets. |
+| `sources.json` | Every raw file read, its pack, licence and where it came from. `assets/CREDITS.md` is written from it. |
+| `lib/gltf.mjs` | Reads a source `.gltf` with its `.bin`, and a `.glb` in memory (to read back what was written). |
+| `lib/mat.mjs` | 4x4 matrices and quaternions. |
+| `lib/skeleton.mjs` | The house skeleton, the rebind and its check, the stand-in's fist. |
+| `lib/body.mjs` | Merging parts onto one skeleton, cutting a head or hands by joint weight, folding the fingers, welding, simplifying, counting boundary edges. |
+| `lib/texture.mjs` | Decoding, cutting an image to the part its UVs use, the hue, resizing, packing an atlas, WebP. |
+| `lib/write.mjs` | The glTF binary, with the quantisation. |
+
+`lib/gltf.mjs` and `lib/mat.mjs` are not in the plan's list of files: reading a
+source and the matrix code are each used by three of the others.
+
+## Choices, and why
+
+- **Packages: `meshoptimizer` (1.3.0) and `sharp` (0.35.5), pinned.**
+  meshoptimizer is the simplifier glTF tools use and is plain JavaScript and
+  WebAssembly. sharp decodes the PNGs, resizes and writes WebP (libwebp).
+  **glTF-Transform is not used.** Its writer (4.5.1) puts every vertex
+  attribute in a buffer view with a `byteStride`, interleaved or not, which
+  `gltfParse` refuses, and the step needs little of the rest. Reading a `.gltf` and writing a `.glb` in the reader's
+  subset is about 200 lines here, with every byte under the step's control.
+- **Positions are normalised `UNSIGNED_SHORT`, three to a vertex with no
+  padding** (6 bytes), over the box of every vertex in the file, one box for all
+  of a file's meshes because a skin has one set of inverse bind matrices. The
+  box's offset and scale go into the inverse bind matrices, since a skinned
+  mesh's node transform is not applied. The glTF specification asks for every
+  vertex attribute element to start on a multiple of 4 bytes; 6-byte positions
+  without a `byteStride` do not, and the reader refuses a stride, so these
+  files break that rule. WebGL2 (which needs only a multiple of 2 for shorts),
+  three.js and `gltfParse` read them; a strict validator may complain. UVs are normalised `UNSIGNED_SHORT`, joints
+  `UNSIGNED_BYTE`, weights normalised `UNSIGNED_BYTE` summing to exactly 255.
+- **Each image is cut to the part its UVs reach**, with a margin of 1/64 of the
+  image, before it is resized, so the head cut from a full body gets the
+  pixels of the 1024 px image and not a quarter of them. UVs past 0 to 1 (the
+  eyes reach 1.215) read the image as repeating, as the sampler did, so the
+  cut repeats it and every UV ends inside 0 to 1.
+- **The hue moves only the cloth**: the image of the parts' material with the
+  most triangles (`MI_Ranger` for the Ranger). Skin images are not given to the
+  rule: its peak in them is the reddish shadow at 5 degrees, just below the
+  warm band it protects (8 to 50), so it could only do harm. Measured on these
+  two skins it would move under 0.01% of their pixels.
+- **The simplifier.** The whole body (every material, every part) is welded
+  and then simplified as one mesh, so the budget covers the body and a seam
+  between materials is a seam, not a border. meshoptimizer keeps UV seams whole
+  by itself (a vertex on a seam moves only along it), so nothing is locked.
+  The first pass keeps seams and prunes small loose pieces (buckles, rivets)
+  up to an error of 5% of the body's size; UVs weigh 0.5. The Ranger is about
+  a hundred separate pieces and this pass stops near 3,750 triangles with no
+  pruning and near 1,900 with it, so a level below that takes a second pass
+  that may collapse across UV seams inside one image, never across a border
+  between images (those vertices are protected). That pass leaves triangles
+  spanning two UV islands, which smear the texture; the step prints how many.
+- **The fist.** The palm faces (finger) x (thumb) on the left hand and the
+  reverse on the right, and each finger joint bends about (its bone) x (palm),
+  by 40, 55 and 35 degrees, the thumb 15, 25 and 20 (`FIST` in
+  `lib/skeleton.mjs`, guesses). `fistPose` gives the posed local rotations, so
+  a clip can hold the same fist.
+- **WebP at quality 85, effort 6**, sharp on one thread with its cache off, so
+  the same pixels give the same bytes.
+
+## Filling `vendor/packs` on a fresh machine
+
+The packs need a person to download them (itch.io), so they are not fetched by
+script. Download the two Quaternius packs named in `sources.json` (Modular
+Character Outfits - Fantasy and Universal Base Characters, Standard, the free
+versions) from quaternius.com, unzip each into
+`vendor/packs/quaternius-inbox/` under the folder names the paths in
+`sources.json` use, and run `npm run assets -- --check`. On the owner's machine
+`vendor/packs` is a link to the model gallery's folder:
+
+```bash
+mkdir -p vendor && ln -s ../.superpowers/model-gallery/assets vendor/packs
+```

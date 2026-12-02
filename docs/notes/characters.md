@@ -236,3 +236,151 @@ it with `src/01_math.js` before it, as `tests/t48-gltf.mjs` does. It returns:
   the joint has moved from rest. The reader takes whichever joint has a translation channel
   (it is `pelvis` in the real files) and does not look at its name; two joints with one
   throw. A clip with no translation channel has `hip` null.
+
+## The asset step
+
+`tools/assets/build.mjs` (run by hand, never by `build.mjs`) makes the model files
+the page fetches. It reads raw downloaded packs from `vendor/packs/` (git-ignored)
+and writes `assets/`, which is committed because CI cannot download the packs.
+`tools/assets/README.md` has its files and every choice with its reason.
+
+```bash
+npm run assets               # writes assets/, deletes any file the manifest no longer names
+npm run assets -- --check    # builds in memory; exits 1 naming each committed file that would change
+```
+
+Both print the numbers below every run. The output is deterministic: a second
+`--check` after a write exits 0, and twice in a row exits 0 both times.
+
+**What it reads.** Only the files listed in `tools/assets/sources.json` (each with
+its pack, its licence, `CC0-1.0`, and where it came from); it stops on any other.
+Today: `Male_Ranger.gltf` (the outfit and the house skeleton) and
+`Superhero_Male_FullBody.gltf` (the head), their `.bin`, and five base-colour
+PNGs. The packs are data: the step parses their JSON and copies numbers and
+pixels out, and runs nothing in them.
+
+**What it writes.** `assets/manifest.json`, `assets/CREDITS.md` (from
+`sources.json`) and one glTF binary per body of `BODIES` (`tools/assets/recipes.mjs`),
+named `<body>.<first 8 hex of the sha256 of its bytes>.glb`:
+
+```js
+{ v: 1, joints: [/* the 53 house names */],
+  bodies: { tanker:  { file, bytes, joints: 53, hip, lods: { main: tris } },
+            standin: { file, bytes, joints: 23, hip, lods: { near: tris, far: tris } } },
+  clips: {} }
+```
+
+A body file is in `gltfParse`'s subset: one skin of the house joints in house
+order; one mesh of one primitive per level of detail and material, named
+`<lod>:<material>`, or `<lod>` when an atlas leaves one material; `POSITION`,
+`TEXCOORD_0`, `JOINTS_0` and `WEIGHTS_0` only, quantised
+(`KHR_mesh_quantization`: positions and UVs normalised `UNSIGNED_SHORT`, joints
+`UNSIGNED_BYTE`, weights normalised `UNSIGNED_BYTE` summing to 255); base colour
+only, WebP (`EXT_texture_webp`), in the file. **The position quantisation is in
+the inverse bind matrices**: a stored position is 0 to 1 on each axis of the
+file's box, and `ibm` maps it to the joint's space, so `world x ibm` skins it
+correctly but `ibm` is not the plain inverse of a joint's bind matrix. Read a
+joint's rest from the nodes (each joint's node is its rest pose, which is its
+bind pose), never from `ibm`.
+
+**The house skeleton** is `Male_Ranger`'s skin without its 12 tip joints: 53
+joints in file order, `root, pelvis, spine_01, spine_02, spine_03, neck_01,
+Head`, the left arm and hand (`clavicle_l, upperarm_l, lowerarm_l, hand_l`, then
+`index, middle, pinky, ring, thumb`, each `_01` to `_03`), the same for the
+right, then `thigh, calf, foot, ball` left and right. The 30 finger joints are
+the names matching `/^(thumb|index|middle|ring|pinky)_/`; the other 23 are a
+stand-in's. Each joint's bind rotation and position come from the skin's inverse
+bind matrices, never its nodes. **The rebind** gives every body the house
+rotations: each joint keeps its own bind position and takes the house's bind
+rotation; the inverse bind matrices and the nodes' local offsets are recomputed;
+vertices and weights are not touched (a tip's weights go to its parent, which
+moves nothing). A part from another file (the head) is carried onto the body's
+joints (each vertex through that file's inverse bind and the body's bind); where
+the two files put a joint in the same place, as they do for the spine, neck and
+head, it does not move.
+
+**Bodies.** A recipe's parts are merged onto the first part's rebound skeleton
+(parts must put every joint within 1 mm of each other). The head is cut from the
+full body by weight: a triangle goes with the head when each of its vertices
+gives more than half its weight to `neck_01` and `Head`; this takes the eyes and
+eyebrows too. Hands are cut the same way below the wrist, but only when the
+parts have none: the Ranger's arms have hands, so the full body's are not used.
+For `"nofingers"` the fingers are first posed into a loose fist (`fistPose`,
+`FIST` in `lib/skeleton.mjs`: the palm faces (finger) x (thumb) on the left and
+the reverse on the right, each finger joint bends toward it by 40, 55 and 35
+degrees, the thumb 15, 25 and 20, guesses), every vertex skinned through that
+pose, and the finger weights given to the hand of their side. Then the whole
+body is welded and simplified as one mesh to each level's budget.
+
+**Images** are cut to the part their UVs use (with a margin), so the head gets
+the pixels of its image and not a quarter of them; UVs past 0 to 1 (the eyes)
+read the image as repeating, so every UV in a file is inside 0 to 1. The cloth
+(the parts' material with the most triangles) has its hue moved by the gallery's
+rule; skins are not touched. `atlas` packs the cut images side by side, top
+aligned, in one image.
+
+### What it made, 2026-12-02
+
+The rebind, measured every run (Step 4 of the plan's Task 3):
+
+| File | Vertex moved by the rebind | Joint off the house after | Before, the most off (degrees) |
+| --- | --- | --- | --- |
+| `Male_Ranger` | 8.3e-13 mm | 2.4e-6 degrees | none |
+| `Superhero_Male_FullBody` | 8.7e-13 mm | 2.4e-6 degrees | thumbs 13.37, clavicles 2.55, other fingers 2.32 |
+
+The design's table missed the thumbs: the full body's are 13.4 degrees off the
+outfit's. Its other two numbers (clavicle 2.5, first finger 2.3) agree. The full
+body puts the spine, neck and head where the outfit does, and its arms 20 mm and
+legs 24 mm elsewhere, which the head does not use.
+
+Each file read back, skinned at rest with its own nodes and inverse bind
+matrices: within 0.0198 mm (Tanker) and 0.0190 mm (stand-in) of the positions
+it was given, under one quantisation step (0.027, 0.029 and 0.006 mm on X, Y and
+Z); joints within 5e-6 degrees of the house.
+
+| Body | Level | Triangles (budget) | Simplifier's error | Boundary edges before, after, new |
+| --- | --- | --- | --- | --- |
+| `tanker` | `main` | 15,999 (16,000) | 0.0008 | 514, 379, 0 |
+| `standin` | `near` | 2,776 (3,000) | 0.0226 | 514, 108, 0 |
+| `standin` | `far` | 800 (800) | 0.0498, two passes | 514, 14, 0 |
+
+The merged body is 31,578 triangles (the outfit's 26,982 and 4,596 of head, eyes
+and brows). The error is relative to the body's size (about 2 m), so 0.0226 is
+about 4 cm: what `near` lost first are the loose buckles, rivets and brow tufts
+the first pass prunes. Boundary edges are counted with vertices made one by
+position (so a UV seam is not one); "new" counts boundary edges with an end that
+was not on a boundary before, which a crack would make, and there are none.
+`far` takes the second pass (UV seams inside one image may collapse), which
+leaves 215 of its 800 triangles spanning two UV islands: expect smeared texture
+on the far stand-in.
+
+| File | Bytes | Joints | Images |
+| --- | --- | --- | --- |
+| `tanker.<hash>.glb` | 509,560 | 53 | five: cloth 1024 x 1024, arm skin 411 x 699, brows 285 x 1024, eyes 288 x 199, head 1024 x 748 |
+| `standin.<hash>.glb` | 173,956 | 23 | one atlas, 1755 x 512 |
+
+All of `assets/` is 0.65 MB. The Tanker stands as the game expects: Y up, feet
+at Y 0 (its lowest point, the boot soles, at -0.004 m), facing +Z, right arm at
+negative X, in metres, with nothing above the root joint. It is 1.865 m tall
+to the top of the hood, and its box is X -0.899 to 0.899 (the arms out),
+Y -0.004 to 1.865, Z -0.206 to 0.167. `hip` (the pelvis's rest height) is
+0.9491 m on both bodies.
+
+**Looks, seen only in Node** (the page cannot draw a body until a later task):
+the cloth's peak hue is 95 degrees and moves to 45, which takes 36.5% of the
+cloth image's pixels. The light-green jacket and hood turn olive-gold;
+the dark-green trousers and sleeves sit near 130 to 145 degrees, at or past the
+rule's 40-degree reach, and stay green or turn olive. The skin, leather and
+metal do not change. The eyebrows come out pale grey: the pack's hair image is
+grey, made to be tinted by its own shader, and the step does not tint it.
+
+**On a fresh machine**, `vendor/packs` is the folder holding
+`quaternius-inbox/<pack folder>/...` as the paths in `sources.json` name them.
+Download the two Quaternius packs (free, Standard, from quaternius.com) and
+unzip them there, or on the owner's machine link the gallery's copy:
+`mkdir -p vendor && ln -s ../.superpowers/model-gallery/assets vendor/packs`.
+Then `npm run assets -- --check` exits 0. `npm run assets -- --raw <dir>`
+reads them from anywhere else.
+
+`tests/t47-assets.mjs` checks the committed output and needs no packs:
+`node tests/t47-assets.mjs`.

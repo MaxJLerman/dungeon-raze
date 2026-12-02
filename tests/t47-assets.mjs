@@ -1,0 +1,221 @@
+// The asset step's committed output (assets/, written by tools/assets/build.mjs):
+// the manifest and the files agree, each file is what its name's hash says, and
+// each body reads with gltfParse on the house skeleton, inside its budgets, with
+// whole weights and WebP images, standing as the game expects. Reads only
+// committed files, so it needs no raw packs. Run with: node tests/t47-assets.mjs
+import fs from "node:fs";
+import crypto from "node:crypto";
+import { fileURLToPath } from "node:url";
+import { BODIES } from "../tools/assets/recipes.mjs";
+
+const ROOT = fileURLToPath(new URL("..", import.meta.url));
+const ASSETS = ROOT + "assets/";
+const src = (f) => fs.readFileSync(ROOT + "src/" + f, "utf8");
+const { gltfParse } = new Function(src("01_math.js") + "\n" + src("07i_gltf.js") + "\nreturn { gltfParse };")();
+
+let failed = 0;
+const check = (name, ok) => {
+  console.log((ok ? "ok   " : "FAIL ") + name);
+  if (!ok) failed++;
+};
+const finish = () => {
+  console.log(failed ? failed + " failed" : "all passed");
+  process.exit(failed ? 1 : 0);
+};
+
+if (!fs.existsSync(ASSETS + "manifest.json")) {
+  check("assets/manifest.json exists", false);
+  finish();
+}
+const man = JSON.parse(fs.readFileSync(ASSETS + "manifest.json", "utf8"));
+const FINGER = /^(thumb|index|middle|ring|pinky)_/;
+
+// ---- the manifest and the folder ----
+check("manifest v is 1", man.v === 1);
+const named = new Map(); // file -> what names it
+for (const [k, b] of Object.entries(man.bodies || {})) named.set(b.file, b);
+for (const [k, c] of Object.entries(man.clips || {})) named.set(c.file, c);
+const onDisk = fs.readdirSync(ASSETS).filter((f) => f !== "manifest.json" && f !== "CREDITS.md");
+check(
+  "every file in assets/ is named by the manifest (" + onDisk.length + " files)",
+  onDisk.every((f) => named.has(f)),
+);
+check("every file the manifest names is in assets/", [...named.keys()].every((f) => onDisk.includes(f)));
+for (const [f, e] of named) {
+  if (!onDisk.includes(f)) continue;
+  const bytes = fs.readFileSync(ASSETS + f);
+  const m = /^([a-z0-9]+)\.([0-9a-f]{8})\.glb$/.exec(f);
+  const hash = crypto.createHash("sha256").update(bytes).digest("hex").slice(0, 8);
+  check(f + ": its name's hash is its bytes' (" + hash + ")", !!m && m[2] === hash);
+  check(f + ": bytes in the manifest are its size (" + bytes.length + ")", e.bytes === bytes.length);
+}
+check(
+  "manifest.joints has 53 names starting root, pelvis, spine_01",
+  Array.isArray(man.joints) &&
+    man.joints.length === 53 &&
+    man.joints[0] === "root" &&
+    man.joints[1] === "pelvis" &&
+    man.joints[2] === "spine_01",
+);
+check(
+  "manifest.joints: 30 finger joints, 23 others",
+  man.joints.filter((n) => FINGER.test(n)).length === 30 && man.joints.filter((n) => !FINGER.test(n)).length === 23,
+);
+check(
+  "the manifest's bodies are the recipes' (" + Object.keys(man.bodies || {}).join(", ") + ")",
+  JSON.stringify(Object.keys(man.bodies || {}).sort()) === JSON.stringify(Object.keys(BODIES).sort()),
+);
+
+// ---- column-major 4x4 helpers, glTF's convention ----
+const mul = (a, b) => {
+  const o = new Float64Array(16);
+  for (let c = 0; c < 4; c++)
+    for (let r = 0; r < 4; r++) {
+      let s = 0;
+      for (let k = 0; k < 4; k++) s += a[k * 4 + r] * b[c * 4 + k];
+      o[c * 4 + r] = s;
+    }
+  return o;
+};
+const trs = (t, q, s) => {
+  const [x, y, z, w] = q;
+  return Float64Array.from([
+    (1 - 2 * (y * y + z * z)) * s[0], 2 * (x * y + z * w) * s[0], 2 * (x * z - y * w) * s[0], 0,
+    2 * (x * y - z * w) * s[1], (1 - 2 * (x * x + z * z)) * s[1], 2 * (y * z + x * w) * s[1], 0,
+    2 * (x * z + y * w) * s[2], 2 * (y * z - x * w) * s[2], (1 - 2 * (x * x + y * y)) * s[2], 0,
+    t[0], t[1], t[2], 1,
+  ]);
+};
+const attrVal = (a, i, k) => {
+  const v = a.data[i * a.size + k];
+  if (!a.norm) return v;
+  const m = { 5120: 127, 5121: 255, 5122: 32767, 5123: 65535 }[a.type];
+  return Math.max(v / m, -1);
+};
+
+// ---- each body ----
+for (const [name, body] of Object.entries(man.bodies || {})) {
+  const recipe = BODIES[name] || {};
+  const base = recipe.like ? { ...BODIES[recipe.like], ...recipe } : recipe;
+  const what = "body " + name;
+  if (!fs.existsSync(ASSETS + body.file)) continue;
+  const bytes = fs.readFileSync(ASSETS + body.file);
+  let g = null;
+  try {
+    g = gltfParse(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length));
+  } catch (e) {
+    check(what + ": gltfParse reads it (" + e.message + ")", false);
+    continue;
+  }
+  check(what + ": gltfParse reads it", true);
+  const want = base.joints === "nofingers" ? man.joints.filter((n) => !FINGER.test(n)) : man.joints;
+  const names = g.joints.map((j) => j.name);
+  check(
+    what + ": its " + names.length + " joints are the manifest's in order (" + want.length + ")",
+    JSON.stringify(names) === JSON.stringify(want),
+  );
+  check(what + ": manifest joints is " + want.length, body.joints === want.length);
+
+  // levels of detail
+  const lodTris = {};
+  for (const m of g.meshes) {
+    const lod = m.name.split(":")[0];
+    lodTris[lod] = (lodTris[lod] || 0) + m.tris;
+  }
+  check(
+    what + ": levels are the recipe's (" + Object.keys(lodTris).join(", ") + ")",
+    JSON.stringify(Object.keys(lodTris).sort()) === JSON.stringify(Object.keys(base.lods).sort()),
+  );
+  for (const [lod, budget] of Object.entries(base.lods)) {
+    const t = lodTris[lod] || 0;
+    check(what + " " + lod + ": " + t + " triangles, within " + budget / 2 + " to " + budget, t <= budget && t >= budget / 2);
+    check(what + " " + lod + ": the manifest says " + (body.lods || {})[lod], (body.lods || {})[lod] === t);
+  }
+
+  // joints and weights
+  let badJoint = 0,
+    badWeight = 0,
+    worstSum = 0;
+  for (const m of g.meshes) {
+    const J = m.attrs.JOINTS_0,
+      W = m.attrs.WEIGHTS_0,
+      n = J.data.length / J.size;
+    for (let i = 0; i < n; i++) {
+      let sum = 0;
+      for (let k = 0; k < 4; k++) {
+        const w = attrVal(W, i, k);
+        sum += w;
+        if (J.data[i * 4 + k] >= g.joints.length) badJoint++;
+      }
+      worstSum = Math.max(worstSum, Math.abs(sum - 1));
+      if (Math.abs(sum - 1) > 2 / 255) badWeight++;
+    }
+  }
+  check(what + ": every joint index is below " + g.joints.length, badJoint === 0);
+  check(what + ": every vertex's weights sum to 1 within 2/255 (worst " + worstSum.toFixed(5) + ")", badWeight === 0);
+
+  // images
+  const imgs = new Map();
+  for (const m of g.meshes) if (m.image) imgs.set(m.image.bytes.byteOffset, m.image);
+  const webp = (b) =>
+    b.length > 12 &&
+    String.fromCharCode(b[0], b[1], b[2], b[3]) === "RIFF" &&
+    String.fromCharCode(b[8], b[9], b[10], b[11]) === "WEBP";
+  check(
+    what + ": every mesh has an image and each of the " + imgs.size + " is WebP",
+    g.meshes.every((m) => m.image) && [...imgs.values()].every((im) => im.mime === "image/webp" && webp(im.bytes)),
+  );
+  if (base.atlas) check(what + ": exactly one image across its levels (" + imgs.size + ")", imgs.size === 1);
+
+  // how it stands: the rest pose from the nodes, skinned with the file's own
+  // inverse bind matrices (quantisation is folded into them)
+  const world = [];
+  g.joints.forEach((j, i) => {
+    const l = trs(j.t, j.r, j.s);
+    world[i] = j.parent < 0 ? l : mul(world[j.parent], l);
+  });
+  const skinM = g.joints.map((_, i) => mul(world[i], g.ibm.subarray(i * 16, i * 16 + 16)));
+  const lo = [Infinity, Infinity, Infinity],
+    hi = [-Infinity, -Infinity, -Infinity];
+  for (const m of g.meshes) {
+    const P = m.attrs.POSITION,
+      J = m.attrs.JOINTS_0,
+      W = m.attrs.WEIGHTS_0,
+      n = P.data.length / 3;
+    for (let i = 0; i < n; i++) {
+      const p = [attrVal(P, i, 0), attrVal(P, i, 1), attrVal(P, i, 2)],
+        o = [0, 0, 0];
+      for (let k = 0; k < 4; k++) {
+        const w = attrVal(W, i, k);
+        if (!w) continue;
+        const M = skinM[J.data[i * 4 + k]];
+        for (let r = 0; r < 3; r++) o[r] += w * (M[r] * p[0] + M[4 + r] * p[1] + M[8 + r] * p[2] + M[12 + r]);
+      }
+      for (let r = 0; r < 3; r++) (lo[r] = Math.min(lo[r], o[r])), (hi[r] = Math.max(hi[r], o[r]));
+    }
+  }
+  const at = (n) => {
+    const w = world[names.indexOf(n)];
+    return [w[12], w[13], w[14]];
+  };
+  check(what + ": its feet are at Y 0 (lowest " + lo[1].toFixed(4) + " m)", Math.abs(lo[1]) < 0.005);
+  check(what + ": it is 1.6 to 2 m tall (" + hi[1].toFixed(3) + ")", hi[1] > 1.6 && hi[1] < 2);
+  check(what + ": manifest hip is the pelvis's rest height (" + at("pelvis")[1].toFixed(4) + ")", Math.abs(body.hip - at("pelvis")[1]) < 1e-3);
+  check(what + ": it faces +Z (toes ahead of ankles)", at("ball_l")[2] > at("foot_l")[2] + 0.05 && at("ball_r")[2] > at("foot_r")[2] + 0.05);
+  check(what + ": its right hand is at negative X", at("hand_r")[0] < -0.3 && at("hand_l")[0] > 0.3);
+  check(what + ": its root joint is at the top (no node above it)", g.joints[0].parent === -1 && g.joints.slice(1).every((j) => j.parent >= 0));
+}
+
+// ---- sources and credits ----
+const sources = JSON.parse(fs.readFileSync(ROOT + "tools/assets/sources.json", "utf8"));
+check("sources.json lists " + sources.length + " files", Array.isArray(sources) && sources.length > 0);
+check("every licence in sources.json is CC0-1.0", sources.every((s) => s.licence === "CC0-1.0"));
+const credits = fs.existsSync(ASSETS + "CREDITS.md") ? fs.readFileSync(ASSETS + "CREDITS.md", "utf8") : "";
+const packs = [...new Set(sources.map((s) => s.pack))];
+check("CREDITS.md names every pack (" + packs.length + ")", packs.every((p) => credits.includes(p)));
+
+// ---- size ----
+const total = fs.readdirSync(ASSETS).reduce((s, f) => s + fs.statSync(ASSETS + f).size, 0);
+check("all of assets/ is " + (total / 1048576).toFixed(2) + " MB, at most 12 MB", total <= 12 * 1048576);
+
+finish();
