@@ -28,9 +28,10 @@ function figsFromUrl(search) {
 
 // ---------- a rigged figure ----------
 // A player's figure drawn as a rigged body (docs/notes/characters.md, "A rigged
-// figure"). The block figure stays: posePlayer poses it every frame, its pose
-// drives the rig through rigFallback, and it is what is drawn whenever the rig
-// cannot be. Gear is code-built and hangs on sockets.
+// figure" and "Clips and moves"). The rig plays the class's clips (RIG_CLIPS);
+// the block figure stays: posePlayer poses it every frame, its pose drives the
+// rig through rigFallback for whatever has no clip, and it is what is drawn
+// whenever the rig cannot be. Gear is code-built and hangs on sockets.
 
 // How far the fallback bends an elbow and a knee, which the block figure lacks
 // (radians, guesses): the forearm forward, the calf back.
@@ -138,10 +139,41 @@ function rigMake(f, look) {
     order: new Int16Array(nJ),
     standHip: [0, 0, 0],
     em: [],
+    // the clips (rigPose): by name across the look's sets, each with its
+    // set's pelvis-travel scale (body hip / set hip); the upper joints'
+    // mask on the house joints; scratch poses; the pose blended from at a
+    // change and the change's key
+    cl: {},
+    upper: new Uint8Array(nH),
+    pA: new Float32Array(nH * 4),
+    hA: [0, 0, 0],
+    pB: new Float32Array(nH * 4),
+    hB: [0, 0, 0],
+    from: new Float32Array(nH * 4),
+    fromHip: [0, 0, 0],
+    kState: null,
+    kMove: null,
+    kPar: false,
+    kT: 0,
+    drawnT: -Infinity,
+    fadeT: -Infinity,
   };
   rig.scM[0] = rig.scM[5] = rig.scM[10] = look.sc;
   rig.scM[15] = 1;
   clipSample(stand, 0, false, rig.rot, rig.standHip);
+  for (const set of look.clips) {
+    const cs = ASSETS.clips(set),
+      sh = cs[ASSETS.HIP];
+    for (const name in cs) if (!rig.cl[name]) rig.cl[name] = { c: cs[name], k: sh > 0 ? body.hip / sh : 1 };
+  }
+  // spine_01 and every joint below it, found by name and parents
+  const s1 = body.joints.indexOf("spine_01");
+  for (let j = 0; j < nJ; j++)
+    for (let v = j; v >= 0; v = body.parent[v])
+      if (v === s1) {
+        rig.upper[body.map[j]] = 1;
+        break;
+      }
   // parents first
   const seen = new Uint8Array(nJ);
   let k = 0;
@@ -267,17 +299,192 @@ const rigFallback = (() => {
   };
 })();
 
-// The rig's pose for this frame. In this task every state is the fallback;
-// the next one puts states on clips.
-function rigPose(f, ent, rig) {
-  return rigFallback(f, rig);
-}
+// ---------- clips ----------
+// What a class's figure plays (docs/notes/characters.md, "Clips and moves"),
+// by class id. `loco`: the clips locomotion blends. `states`: a state's clip,
+// `upper` to put it on the joints from spine_01 up and leave the legs and the
+// pelvis to locomotion, and `len`, the state's own length in the simulation
+// (a number, or a function of the class), onto which the clip is stretched;
+// a state with no `len` plays its clip at the clip's speed and holds its last
+// frame, or loops. `parry` is the guard inside its parry window. `moves`: a
+// move's clip and its marks, [start, hit, end] in the clip's seconds, `hit`
+// the frame the hand that hits is fastest (node tools/assets/marks.mjs), so
+// clipTime puts the hit on screen as the active window opens.
+const RIG_CLIPS = {
+  tanker: {
+    loco: { idle: "idle", walk: "walk", jog: "jog", sprint: "sprint", strafeL: "strafe_l", strafeR: "strafe_r", back: "back" },
+    states: {
+      dodge: { clip: "roll", len: (c) => c.dodge.dur },
+      guard: { clip: "shield_idle", upper: true },
+      parry: { clip: "shield_idle", upper: true },
+      // the lengths playerUpdate gives hit, gbreak and heal (literals there)
+      hit: { clip: "hit", upper: true, len: 0.34 },
+      gbreak: { clip: "shield_break", len: 1.0 },
+      heal: { clip: "consume", upper: true, len: 0.9 },
+      dead: { clip: "death" },
+    },
+    moves: {
+      t1: { clip: "sword_a", marks: [0, 7 / 30, 42 / 30] },
+      t2: { clip: "sword_b", marks: [0, 7 / 30, 16 / 30] },
+      t3: { clip: "sword_c", marks: [0, 19 / 30, 60 / 30] },
+      tbash: { clip: "shield_bash", marks: [0, 2 / 30, 25 / 30] },
+      trush: { clip: "shield_dash", marks: [0, 1 / 30, 33 / 30] },
+    },
+  },
+};
+// What stays on the fallback pose (rigFallback), each with its reason. A
+// state or move of a class in neither table is on the fallback too.
+const RIG_FALLBACK = {
+  tanker: {
+    held: "no free clip: being seized, the arms thrown up against the grip (the Warden's seize also lifts the block root to its chest)",
+    execute: "no free clip: the finishing blow's lunge and strike",
+  },
+};
+// How long a change of state or move blends from the pose drawn before it,
+// in seconds of G.t (a guess). A change blends only from a pose drawn on an
+// earlier clock and no more than RIG_STALE before: a figure that was hidden,
+// off screen or just made, or a clock that stood still, takes its new pose
+// at once.
+const RIG_FADE = 0.08;
+const RIG_STALE = 0.05;
+
+// The rig's pose for this frame: the move's clip, the state's clip (over
+// locomotion's legs if `upper`), locomotion, or the fallback; blended from the
+// pose held at a change. On a clip the rig's root is the block root's place,
+// yaw, scale and water sink, without the tilt and lift posePlayer gives it.
+// Allocates nothing: the scratch is the rig's.
+const rigPose = (() => {
+  const sinkNd = { root: { p: [0, 0, 0] } };
+  const rigNum = (v) => (typeof v === "number" && v === v ? v : 0);
+  // clip `r` (an entry of rig.cl) at time `ct` into o and oh, the pelvis's
+  // travel scaled to the body
+  function rigSample(r, ct, o, oh) {
+    clipSample(r.c, ct, r.c.loop, o, oh);
+    oh[0] *= r.k;
+    oh[1] *= r.k;
+    oh[2] *= r.k;
+  }
+  // the time in a moving clip at walk phase ph (cycles)
+  function rigPh(rig, name, ph) {
+    const r = rig.cl[name];
+    return r ? ph * r.c.dur : 0;
+  }
+  // o and oh blended toward the named clip at time ct by k
+  function rigMix(rig, name, ct, k, o, oh) {
+    const r = rig.cl[name];
+    if (!r || !(k > 0)) return;
+    if (k >= 1) return rigSample(r, ct, o, oh);
+    rigSample(r, ct, rig.pB, rig.hB);
+    poseBlend(o, o, rig.pB, k);
+    for (let c = 0; c < 3; c++) oh[c] += (rig.hB[c] - oh[c]) * k;
+  }
+  // Locomotion into o and oh. Walk, jog and sprint share one phase, ent.walk
+  // over 2 pi, and blend on speed against the class's walk and run; idle runs
+  // on G.t below half the walk. Facing one way and moving another (a lock,
+  // or the guard, which faces the lock or the camera) the legs take strafe_l,
+  // strafe_r or back by the travel against the facing, a diagonal blending
+  // the two neighbours. With no velocity to read (a mate) it is forward.
+  function rigLoco(rig, lo, ent, cls, side, o, oh) {
+    const s = Math.max(0, rigNum(ent.speed)),
+      wk = cls && cls.walk > 0 ? cls.walk : 1,
+      rn = cls && cls.run > wk ? cls.run : wk * 1.5,
+      half = wk / 2,
+      ph = rigNum(ent.walk) / TAU;
+    if (s < wk) {
+      rigMix(rig, lo.walk, rigPh(rig, lo.walk, ph), 1, o, oh);
+      rigMix(rig, lo.jog, rigPh(rig, lo.jog, ph), (s - half) / (wk - half), o, oh);
+    } else {
+      rigMix(rig, lo.jog, rigPh(rig, lo.jog, ph), 1, o, oh);
+      rigMix(rig, lo.sprint, rigPh(rig, lo.sprint, ph), (s - wk) / (rn - wk), o, oh);
+    }
+    const vx = rigNum(ent.vx),
+      vz = rigNum(ent.vz),
+      yaw = rigNum(ent.yaw);
+    if (side && vx * vx + vz * vz > 1e-4) {
+      const fw = vx * Math.sin(yaw) + vz * Math.cos(yaw),
+        rt = -vx * Math.cos(yaw) + vz * Math.sin(yaw),
+        th = Math.atan2(rt, fw),
+        a = Math.abs(th) / (PI / 2),
+        nb = th > 0 ? lo.strafeR : lo.strafeL;
+      if (a <= 1) rigMix(rig, nb, rigPh(rig, nb, ph), a, o, oh);
+      else {
+        rigMix(rig, nb, rigPh(rig, nb, ph), 1, o, oh);
+        rigMix(rig, lo.back, rigPh(rig, lo.back, ph), a - 1, o, oh);
+      }
+    }
+    if (s < half) rigMix(rig, lo.idle, G.t, 1 - s / half, o, oh);
+  }
+  return function (f, ent, rig) {
+    const tab = RIG_CLIPS[ent.clsId] || null,
+      cls = ent.cls || CLASSES[ent.clsId] || null,
+      st = ent.state || "free";
+    let e = null,
+      mv = null,
+      par = false,
+      t = rigNum(ent.t);
+    if (tab && st === "attack") {
+      mv = ent.move || null;
+      e = mv && MOVES[mv] ? tab.moves[mv] || null : null;
+    } else if (tab && st === "guard") {
+      t = rigNum(ent.guardT);
+      par = t <= rigNum(ent.parryWin);
+      e = tab.states[par ? "parry" : "guard"] || null;
+    } else if (tab && st !== "free") e = tab.states[st] || null;
+    const onClip = !!tab && (st === "free" || !!e && !!rig.cl[e.clip]);
+    // a change of state or move, or the state begun again (its time went
+    // back), blends from the pose last drawn if that was drawn just before
+    const now = G.t,
+      age = now - rig.drawnT;
+    if (st !== rig.kState || mv !== rig.kMove || par !== rig.kPar || (e && t < rig.kT)) {
+      if (age > 0 && age <= RIG_STALE) {
+        rig.from.set(rig.rot);
+        for (let c = 0; c < 3; c++) rig.fromHip[c] = rig.hip[c];
+        rig.fadeT = rig.drawnT;
+      } else rig.fadeT = -Infinity;
+      rig.kState = st;
+      rig.kMove = mv;
+      rig.kPar = par;
+    }
+    rig.kT = t;
+    rig.drawnT = now;
+    if (!onClip) rigFallback(f, rig);
+    else {
+      const o = rig.rot,
+        oh = rig.hip;
+      if (!e || e.upper) rigLoco(rig, tab.loco, ent, cls, !!ent.lock || st === "guard", o, oh);
+      if (e) {
+        const r = rig.cl[e.clip],
+          m = mv ? MOVES[mv] : null,
+          ln = typeof e.len === "function" ? (cls ? e.len(cls) : 0) : rigNum(e.len),
+          ct = m ? clipTime(e.marks, m.wind, m.act, m.rec, t) : ln > 0 ? (t / ln) * r.c.dur : t;
+        if (e.upper) {
+          rigSample(r, ct, rig.pA, rig.hA);
+          poseMask(o, o, rig.pA, rig.upper);
+        } else rigSample(r, ct, o, oh);
+      }
+      // the root: the block root's place, yaw and scale, sunk as it is in
+      // water, never tilted or lifted (the clip lies the body down itself)
+      const rp = f.root,
+        sc = rig.look.sc;
+      sinkNd.root.p[1] = 0;
+      sinkInWater(sinkNd, rp.p[0], rp.p[2]);
+      M4.trs(rig.rootM, rp.p[0], sinkNd.root.p[1], rp.p[2], 0, rp.r[1], 0, rp.s[0] * sc, rp.s[1] * sc, rp.s[2] * sc);
+    }
+    const k = (now - rig.fadeT) / RIG_FADE;
+    if (k < 1) {
+      poseBlend(rig.rot, rig.from, rig.rot, k);
+      for (let c = 0; c < 3; c++) rig.hip[c] = rig.fromHip[c] + (rig.hip[c] - rig.fromHip[c]) * k;
+    }
+    return rig;
+  };
+})();
 
 // The one call that draws (draw true) or only places (draw false) a player's
 // or a mate's figure, after posePlayer. It does what R.drawNode(f.root, rim)
 // or R.placeNode(f.root) did, and returns false, with rigged figures off, no
 // look for the class, its files not ready or the figure hidden. Else the
-// rig's root is the block root's matrix scaled by the look's sc, each socket's
+// rig's root is the block root's matrix scaled by the look's sc (rigPose
+// leaves out its tilt and lift on a clip), the pose is rigPose's, each socket's
 // world matrix is written into the block node of its name (so R.nodePos and
 // f.tips follow the body), and, drawing, the body is queued with the block
 // torso's emissive and the gear drawn on the sockets. If the queue is full the

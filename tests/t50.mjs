@@ -2,7 +2,8 @@
 // the Tanker's body, SKIN draws it from the joint texture, a file that does not arrive or does not
 // parse is "failed" and asked for once, and a frame with more figures than rows still draws. Then
 // the player's Tanker drawn rigged (07k_rig.js): posed from the block figure, its gear on sockets,
-// the read-backs following it, a class change, and screenshots.
+// its clips (RIG_CLIPS: the table, the marks, the tip at the hit, the death, the step, the layers
+// and the blend), the read-backs following it, a class change, and screenshots.
 // Run with: node build.mjs && FIGS=rigged SCRIPT=$PWD/tests/t50.mjs node test.mjs hub
 // and again in a fresh page with the Tanker's file missing (Review Focus 1):
 //   MISSING=1 FIGS=rigged SCRIPT=$PWD/tests/t50.mjs node test.mjs hub
@@ -205,6 +206,17 @@ const RIG = `
     try { fn(); } finally { R.drawNode = d0; } return roots; };
   const tris = (b) => b.lods.main.reduce((t, m) => t + m.tris, 0);
   const prims = (n) => (n.prim ? 1 : 0) + n.ch.reduce((t, c) => t + prims(c), 0);`;
+// Helpers for the clips' steps: the Tanker's table and fallback list, a clip by name from the look's
+// sets, the moves the Tanker can start (its chain from cls.chain along next, its heavy, its dash and
+// its tool's trush), and the two moves whose hit is the shield's
+const CLIPS = `
+  const T = DF.RIG_CLIPS && DF.RIG_CLIPS.tanker, F = DF.RIG_FALLBACK && DF.RIG_FALLBACK.tanker;
+  const clip = (n) => DF.RIG_LOOKS.tanker[0].clips.map((s) => ASSETS.clips(s)).map((s) => s && s[n]).find(Boolean);
+  const tankerMoves = () => { const c = DF.CLASSES.tanker, out = [];
+    for (let m = c.chain; m && !out.includes(m); m = DF.MOVES[m].next) out.push(m);
+    for (const m of [c.heavy, c.dash, "trush"]) if (!out.includes(m)) out.push(m);
+    return out; };
+  const SHIELD = ["tbash", "trush"];`;
 // the player turned three quarters toward the camera, still, in the state given
 const pose = (state, t, move) => `const p = G.player;
     p.state = ${JSON.stringify(state)}; p.t = ${t}; ${move ? `p.move = ${JSON.stringify(move)};` : ""}
@@ -256,8 +268,14 @@ const RIGGED = [
     const B = DF.RIG_BEND, bendOk = Math.abs(bend.lowerarm_l - B.elbow) < 1e-3 && Math.abs(bend.lowerarm_r - B.elbow) < 1e-3 &&
       Math.abs(bend.calf_l - B.knee) < 1e-3 && Math.abs(bend.calf_r - B.knee) < 1e-3;
     const hipOk = Array.from(rig.hip).every((v) => Math.abs(v) < 1e-6);
-    return { pass: ha[2] - ua[2] >= 0.4 && Math.abs(ha[1] - ua[1]) <= 0.15 && ft[2] > th[2] + 0.2 && worst <= 1e-4 && bendOk && hipOk,
-      handAhead: +(ha[2] - ua[2]).toFixed(3), handUp: +(ha[1] - ua[1]).toFixed(3), footAhead: +(ft[2] - th[2]).toFixed(3), worst, bend, hip: Array.from(rig.hip) };`),
+    // the bends' direction (RIG_BEND): at rest the forearm leans forward and the calf back, so the
+    // hand is ahead of the elbow (+Z in the figure) and the foot behind the knee
+    at();
+    const elbowZ = jw(rig, "hand_r")[2] - jw(rig, "lowerarm_r")[2], kneeZ = jw(rig, "foot_l")[2] - jw(rig, "calf_l")[2];
+    return { pass: ha[2] - ua[2] >= 0.4 && Math.abs(ha[1] - ua[1]) <= 0.15 && ft[2] > th[2] + 0.2 && worst <= 1e-4 && bendOk && hipOk &&
+        elbowZ > 0.03 && kneeZ < -0.03,
+      handAhead: +(ha[2] - ua[2]).toFixed(3), handUp: +(ha[1] - ua[1]).toFixed(3), footAhead: +(ft[2] - th[2]).toFixed(3), worst, bend,
+      hip: Array.from(rig.hip), elbowZ: +elbowZ.toFixed(3), kneeZ: +kneeZ.toFixed(3) };`),
   step("the fallback: the block hips lowered lower the pelvis by the body's measure", `${RIG}
     const f = DF.figFor("player", "tanker"), I = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
     DF.rigDraw(f, { clsId: "tanker" }, null, false);
@@ -282,6 +300,123 @@ const RIGGED = [
     p.state = "free"; p.t = 0;
     DF.render();
     return { pass: bad.length === 0 && list.length === 29, states: list.length, bad };`),
+  // Task 8, the clips: the table, the marks, the tip at the hit, the death, the step, the layers
+  step("the table: every move and state of the Tanker is on a clip or on the fallback, never both", `${CLIPS}
+    if (!T || !F) return { pass: false, why: "no RIG_CLIPS.tanker or RIG_FALLBACK.tanker" };
+    const list = tankerMoves().map((m) => "attack:" + m)
+      .concat(["free", "dodge", "guard", "parry", "hit", "held", "gbreak", "heal", "execute", "dead"]);
+    const onClip = (k) => k.startsWith("attack:") ? !!T.moves[k.slice(7)] : k === "free" ? !!T.loco : !!T.states[k];
+    const onFb = (k) => Object.prototype.hasOwnProperty.call(F, k);
+    const bad = list.filter((k) => onClip(k) === onFb(k));
+    // every clip the table names is in one of the look's sets
+    const missing = [...Object.values(T.loco), ...Object.values(T.states).map((e) => e.clip), ...Object.values(T.moves).map((e) => e.clip)]
+      .filter((n) => !clip(n));
+    return { pass: bad.length === 0 && missing.length === 0 && Object.keys(F).every((k) => typeof F[k] === "string" && F[k].length > 0),
+      list, bad, missing, fallback: F };`),
+  step("the marks: each move's marks lie inside its clip and its hit frame plays as the active window opens", `${CLIPS}
+    const out = {}, bad = [];
+    for (const id in T.moves) {
+      const e = T.moves[id], m = DF.MOVES[id], c = clip(e.clip), [a, h, b] = e.marks;
+      const ok = !!c && !!m && a >= 0 && a < h && h < b && b <= c.dur + 1e-6 && DF.clipTime(e.marks, m.wind, m.act, m.rec, m.wind) === h;
+      if (!ok) bad.push(id);
+      // clip seconds played per second of the move: the wind-up's, then the act's and recovery's
+      out[id] = { clip: e.clip, marks: e.marks, windup: +((h - a) / m.wind).toFixed(2), rest: +((b - h) / (m.act + m.rec)).toFixed(2) };
+    }
+    return { pass: bad.length === 0 && tankerMoves().every((id) => T.moves[id] || F["attack:" + id]), bad, speed: out };`),
+  step("the tip is where the hit is: mid-swing the mace (or the shield) is in front, within reach", `${CLIPS}
+    const p = G.player, f = p.fig, out = {}, bad = [];
+    for (const id of tankerMoves()) {
+      const m = DF.MOVES[id];
+      p.state = "attack"; p.move = id; p.t = m.wind + m.act / 2; p.speed = 0; p.yaw = 0.4; p.lock = null;
+      DF.render();
+      const q = SHIELD.includes(id) ? R.nodePos(f.armL, 0.12, -0.12, 0.1) : R.nodePos(f.handR, 0, 0, 0.72),
+        dx = q[0] - p.x, dz = q[2] - p.z, ahead = dx * Math.sin(p.yaw) + dz * Math.cos(p.yaw), d = Math.hypot(dx, dz);
+      out[id] = { ahead: +ahead.toFixed(2), reach: +d.toFixed(2), range: m.range, y: +q[1].toFixed(2) };
+      if (!(ahead > 0 && d <= m.range + 0.5) || !f.rig) bad.push(id);
+    }
+    p.state = "free"; p.t = 0;
+    DF.render();
+    return { pass: bad.length === 0, bad, at: out };`),
+  step("death lies down once: on its clip the body is on the floor and the rig's root is not tilted", `${RIG}
+    const p = G.player, f = p.fig;
+    p.state = "dead"; p.t = 30; p.speed = 0;
+    DF.render();
+    const rig = f.rig, w = rig.world, M = rig.rootM;
+    let low = Infinity, lowJ = "";
+    for (let j = 0; j < rig.body.nJ; j++) if (w[j * 16 + 13] < low) { low = w[j * 16 + 13]; lowJ = rig.body.joints[j]; }
+    const head = jw(rig, "Head")[1], len = Math.hypot(M[4], M[5], M[6]), up = M[5] / len,
+      // the block root was tilted and lifted by posePlayer; the rig's root has neither
+      blockTilt = f.root.r[0], blockLift = f.root.p[1];
+    p.state = "free"; p.t = 0;
+    DF.render();
+    return { pass: low > -0.1 && head < 0.6 && up > 1 - 1e-6 && Math.abs(M[13]) < 1e-6 && Math.abs(blockTilt) > 1,
+      low: +low.toFixed(3), lowJ, head: +head.toFixed(3), up, rootY: M[13], blockTilt, blockLift };`),
+  step("the feet keep the simulation's step: at run speed the pose repeats every 2 pi of walk", `
+    const p = G.player, f = p.fig, run = p.cls.run;
+    Object.assign(p, { state: "free", lock: null, speed: run, yaw: 0.4 });
+    p.vx = Math.sin(p.yaw) * run; p.vz = Math.cos(p.yaw) * run;
+    const at = (x) => { p.walk = x; DF.render(); return [Array.from(f.rig.rot), Array.from(f.rig.hip)]; };
+    const diff = (a, b) => Math.max(...a[0].map((v, i) => Math.abs(v - b[0][i])), ...a[1].map((v, i) => Math.abs(v - b[1][i])));
+    let worst = 0, moved = Infinity;
+    for (const x of [0.3, 2.1, 4.4]) {
+      const a = at(x), b = at(x + 2 * Math.PI), c = at(x + Math.PI);
+      worst = Math.max(worst, diff(a, b));
+      moved = Math.min(moved, diff(a, c));
+    }
+    Object.assign(p, { speed: 0, vx: 0, vz: 0, walk: 0 });
+    DF.render();
+    return { pass: worst <= 1e-4 && moved > 0.05, worst, halfCycle: moved };`),
+  step("layers: guard while moving keeps locomotion's legs and puts the guard's clip on the arms", `${CLIPS}
+    const p = G.player, f = p.fig, s = p.cls.walk * 0.75, e = T.states.guard;
+    Object.assign(p, { state: "free", lock: null, speed: s, yaw: 0.4, walk: 1.3, guardT: 0.7 });
+    p.vx = Math.sin(p.yaw) * s; p.vz = Math.cos(p.yaw) * s;
+    DF.render();
+    const loco = Array.from(f.rig.rot), locoHip = Array.from(f.rig.hip);
+    p.state = "guard";
+    DF.render();
+    const rig = f.rig, g = Array.from(rig.rot), b = rig.body, c = clip(e.clip),
+      want = DF.clipSample(c, p.guardT, c.loop, new Float32Array(g.length), [0, 0, 0]);
+    // the upper joints: spine_01 and every joint below it in the tree
+    const s1 = b.joints.indexOf("spine_01"), up = (j) => j === s1 || (b.parent[j] >= 0 && up(b.parent[j]));
+    let legs = 0, arms = 0, armsVsLoco = 0;
+    for (let j = 0; j < b.nJ; j++) for (let k = 0; k < 4; k++) {
+      const o = b.map[j] * 4 + k;
+      if (up(j)) { arms = Math.max(arms, Math.abs(g[o] - want[o])); armsVsLoco = Math.max(armsVsLoco, Math.abs(g[o] - loco[o])); }
+      else legs = Math.max(legs, Math.abs(g[o] - loco[o]));
+    }
+    const hip = Math.max(...locoHip.map((v, i) => Math.abs(v - rig.hip[i])));
+    Object.assign(p, { state: "free", speed: 0, vx: 0, vz: 0, walk: 0 });
+    DF.render();
+    return { pass: e.upper === true && legs <= 1e-6 && arms <= 1e-6 && hip <= 1e-6 && armsVsLoco > 0.05, legs, arms, hip, armsVsLoco };`),
+  step("a change blends over RIG_FADE of the game's clock, and never from a pose not drawn just before", `${RIG}
+    const p = G.player, f = p.fig, t0 = G.t, F = DF.RIG_FADE, snap = () => Array.from(f.rig.rot),
+      diff = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i]))), run = p.cls.run;
+    // running, so the free pose is the walk phase's alone and does not move with the clock
+    Object.assign(p, { state: "free", t: 0, lock: null, speed: run, yaw: 0.4, walk: 1 });
+    p.vx = Math.sin(p.yaw) * run; p.vz = Math.cos(p.yaw) * run;
+    DF.render();
+    const free = snap();
+    // the death drawn from a pose a whole second old: no blend, the clip's own pose at once
+    G.t += 1; p.state = "dead"; p.t = 30;
+    DF.render();
+    const dead = snap();
+    // back to free a frame later: the dead pose blends out over RIG_FADE
+    G.t += 1 / 60; p.state = "free"; p.t = 0;
+    DF.render();
+    const mid = snap();
+    G.t += F;
+    DF.render();
+    const done = snap();
+    // the same change with the clock standing still (a test's, or a paused game's) does not blend
+    p.state = "dead"; p.t = 30;
+    DF.render();
+    const still = snap();
+    G.t = t0; Object.assign(p, { state: "free", t: 0, speed: 0, vx: 0, vz: 0, walk: 0 });
+    DF.render();
+    return { pass: F === 0.08 && diff(dead, free) > 0.1 && diff(mid, dead) > 0.01 && diff(mid, free) > 0.01 && diff(done, free) <= 1e-6 &&
+        diff(still, dead) <= 1e-6,
+      deadVsFree: diff(dead, free), midVsDead: diff(mid, dead), midVsFree: diff(mid, free), doneVsFree: diff(done, free),
+      stillVsDead: diff(still, dead) };`),
   step("the read-backs follow the rigged body: the mace's tip, the hands, the arms, the head", `${RIG}
     const p = G.player, f = p.fig;
     p.state = "free"; p.yaw = 0.7;
@@ -315,7 +450,7 @@ const RIGGED = [
   step("guard", pose("guard", 0.5), { wait: 600, shot: "rig-tanker-guard" }),
   step("t1 at the hit", pose("attack", "DF.MOVES.t1.wind + DF.MOVES.t1.act / 2", "t1"), { wait: 600, shot: "rig-tanker-t1-hit" }),
   step("dead", pose("dead", 1), { wait: 600, shot: "rig-tanker-dead" }),
-  // close on the face, the helm and the shield not drawn: the brows and eyes are cards
+  // close on the face, the helm and the shield not drawn: the brows and eyes are shaped geometry
   step("the face close up", `DF.render();
     const p = G.player, g = p.fig.rig && p.fig.rig.gear;
     p.state = "free"; p.t = 0; p.yaw = DF.cam.yaw + Math.PI * 1.08; DF.cam.dist = 0.9; DF.cam.pitch = -0.05;

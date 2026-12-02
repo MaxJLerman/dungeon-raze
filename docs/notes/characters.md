@@ -419,8 +419,8 @@ every frame, its pose drives the rig, and it is what is drawn whenever the rig c
   gear nodes. The body, its meshes and textures and the clips are `ASSETS`'s and shared,
   so a class change (`setClass` builds a new figure) makes a new rig and uploads nothing
   (`t50` counts it). `rigDraw`, `rigPose` and `rigFallback` allocate nothing per frame.
-- **The fallback** (`rigFallback(f, rig)`; `rigPose(f, ent, rig)` calls it for every
-  state in this stage). Seven block nodes drive seven joints: `hips -> pelvis`, `chest
+- **The fallback** (`rigFallback(f, rig)`; `rigPose(f, ent, rig)` calls it for a state
+  or move with no clip, "Clips and moves"). Seven block nodes drive seven joints: `hips -> pelvis`, `chest
   -> spine_02`, `headN -> Head`, `armR -> upperarm_r`, `armL -> upperarm_l`, `legR ->
   thigh_r`, `legL -> thigh_l`. A driven joint's rotation in the figure is its block
   node's (the product of the block's local rotations from `hips` down, each
@@ -432,8 +432,9 @@ every frame, its pose drives the rig, and it is what is drawn whenever the rig c
   `stand`), so a raised block arm carries a bent elbow with it. The pelvis is its
   `stand` place plus `(hips.p - [0, f.o.leg, 0]) x body.hip / f.o.leg`, turned into its
   parent's frame (the root joint is turned -90 degrees about X). The block root is not
-  part of the pose: its matrix places the rig, so the death's tilt and lift, the seize's
-  move, the spin's yaw and the water's sink all carry over. With every block angle at
+  part of the pose: on the fallback its matrix places the rig whole, so the death's tilt
+  and lift, the seize's move, the spin's yaw and the water's sink all carry over (on a
+  clip only its place, yaw, scale and sink do, "Clips and moves"). With every block angle at
   rest the pose is `stand` exactly (`t50` holds it within 1e-4).
 - **Sockets.** A socket is a joint and an origin (`at`, in the joint's own axes; the
   joint itself without it). Its axes are the figure's own while the body stands in
@@ -448,12 +449,16 @@ every frame, its pose drives the rig, and it is what is drawn whenever the rig c
   neck's top, not the head's middle as on the block); `chest` at `spine_02`, the joint
   the block chest drives, so the cape follows the chest's lean and twist.
 - **The read-back rule.** Each socket's world matrix is written into the block node of
-  the same name (`f.handR.m` and so on), so everything that reads a figure's nodes back
+  the same name (`f.handR.m` and so on), so everything that reads a socket node back
   through `R.nodePos` follows the rigged body: `f.tips` (the mace head's glow, 0.72 m
-  along `handR`'s +Z), the grapple's line from `handR`, `drawVeil`'s lines and
-  `drawMendFx`'s book (the Healer, which has no look yet). A node that is not a socket
-  (`hips`, `legR`, `legL`, `book`) keeps the block figure's matrix, which
-  `R.placeNode(f.root)` still works out.
+  along `handR`'s +Z), the grapple's line from `handR`, and `drawVeil`'s lines between
+  socket nodes (the head, arms, hands and chest). The socket matrices are written after
+  `R.placeNode(f.root)` has worked out the whole block figure, so every other node keeps
+  the block figure's matrix: the nodes that are not sockets (`hips`, `legR`, `legL`, so
+  the veil's lines to the hips) and **the children of socket nodes** (the block mace
+  under `handR`, `f.book` under `handL`, `f.orb`, `f.pistols`), so `drawMendFx`'s book
+  is the block book's place (the Healer has no look yet; a class that gets one moves
+  such a child onto its socket's gear).
 - **The Tanker's gear** (`gear()`), code-built: the mace in the right fist (the block's
   numbers), the tower shield on the outside of the left forearm with its gold boss (its
   middle 0.12 m below the elbow, at the height the block's hung), a closed box helm over
@@ -472,8 +477,10 @@ every frame, its pose drives the rig, and it is what is drawn whenever the rig c
   meshes: a block figure adds draws and no triangles); the fallback (a block arm raised
   to -pi/2 puts `hand_r` 0.48 m ahead of `upperarm_r` and 0.07 m higher, a block leg at
   -1 puts `foot_l` 0.67 m ahead of `thigh_l`, the rest pose `stand` but for the bends,
-  each exactly `RIG_BEND`, and the block hips lowered 0.2 m lowering the pelvis by
-  0.2 x 0.9491 / 0.92); every joint matrix finite in 29 states and moves; the read-backs
+  each exactly `RIG_BEND` and each the right way (at rest `hand_r` 0.074 m ahead of
+  `lowerarm_r`, `foot_l` 0.119 m behind `calf_l`), and the block hips lowered 0.2 m
+  lowering the pelvis by 0.2 x 0.9491 / 0.92); every joint matrix finite in 29 states
+  and moves; the clips' steps ("Clips and moves"); the read-backs
   (`handR` and `handL` within 0.095 m of their joints, the mace's tip 0.72 m out, the
   mace on the figure's right, the shield's arm and the head exactly their joints); a
   class change (Review Focus 2: the Assassin draws blocks, the Tanker again is rigged at
@@ -858,3 +865,204 @@ from the front, the side and above:
 **Hit marks.** `node tools/assets/marks.mjs <set> <clip>` prints each frame's
 speed of `hand_r` and `hand_l` in m/s on the Tanker's body, from committed
 files only.
+
+## Clips and moves
+
+`src/07k_rig.js` holds, by class id, what a rigged figure plays: `RIG_CLIPS` (the
+clips), `RIG_FALLBACK` (what stays on the fallback pose, each with its reason) and
+`RIG_FADE`, all three on `DF`. `rigPose(f, ent, rig)` reads them every frame. The
+simulation is not touched: every timing, reach and damage is as it was, and the
+picture follows them.
+
+**The Tanker's table, as built (2026-12-02).** Marks are `[start, hit, end]` in the
+clip's seconds, set from `node tools/assets/marks.mjs tankerclips <clip>` (it prints
+each frame's speed of `hand_r` and `hand_l` on the Tanker's body): `hit` is the frame
+the hand that hits is fastest, `hand_r` for the mace moves and the shield hand
+`hand_l` for the two shield moves. The speed-ups are clip seconds played per second of
+the move, the wind-up's (`hit - start` over `wind`) and then the act's and recovery's
+(`end - hit` over `act + rec`); `t50` prints them.
+
+| Move | Clip | Marks (frames at 30 fps) | Fastest hand | Wind-up | Act and recovery |
+| --- | --- | --- | --- | --- | --- |
+| `t1` | `sword_a` | 0, 7, 42 (the end) | `hand_r` 16.98 m/s | 1.46 | 2.78 |
+| `t2` | `sword_b` | 0, 7, 16 (its strike's end) | `hand_r` 16.75 m/s | 1.46 | 0.71 |
+| `t3` | `sword_c` | 0, 19, 60 (the end) | `hand_r` 19.95 m/s | 2.44 | 2.36 |
+| `tbash` | `shield_bash` | 0, 2, 25 (the end) | `hand_l` 7.28 m/s | 0.37 | 1.47 |
+| `trush` | `shield_dash` | 0, 1, 33 (the end) | `hand_l` 7.90 m/s | 0.56 | 1.62 |
+
+| State | Clip | Layer | Length it is stretched onto |
+| --- | --- | --- | --- |
+| `free` | locomotion: `idle`, `walk`, `jog`, `sprint`, `strafe_l`, `strafe_r`, `back` | whole body | the walk phase (below) |
+| `dodge` | `roll` | whole body | `cls.dodge.dur` (0.44 s: 3.33 times the clip's speed) |
+| `guard` | `shield_idle` (a loop) | upper, over locomotion | none: the guard's time, `guardT` |
+| `parry` | `shield_idle` | upper | none |
+| `hit` | `hit` | upper | 0.34 s |
+| `gbreak` | `shield_break` | whole body | 1.0 s |
+| `heal` | `consume` | upper | 0.9 s |
+| `dead` | `death` | whole body | none: its own 2.4 s, then its last frame |
+
+The lengths of `hit`, `gbreak` and `heal` are literals in `playerUpdate`, so the table
+copies them with a comment; the dodge's is read from the class. A `len` is a number or
+a function of the class.
+
+**The fallback list** (`RIG_FALLBACK.tanker`): `held` (no free clip: being seized, the
+arms thrown up against the grip, and the Warden's seize lifts the block root to its
+chest) and `execute` (no free clip: the finishing blow's lunge and strike). A state or
+move of a class that is in neither table (a plaque's `inspect`, another class's
+`blink`) is on the fallback too, and so is every state of a class with no table.
+
+**Changed from the plan's first choices, after looking:**
+
+- **The guard is `shield_idle`, not `shield_block`.** `shield_block` is UAL2's
+  `Sword_Block`: a sword parry that draws the shield arm back (the shield's middle
+  goes to 0.24 m behind the body) and returns to rest by 1.0 s, so it neither puts the
+  shield forward nor holds. `shield_idle` holds the shield across the chest, its face
+  forward (`shots/sheet-tanker-guard.png`). It loops, on `guardT`.
+- **So idle is `idle`, not `shield_idle`.** With the guard on `shield_idle`, an idle
+  on it too would make the guard invisible. `idle` carries the shield at the side and
+  the guard raises it.
+- **`parry` is on the guard's clip, not the fallback.** The simulation has no parry
+  state: a parry is the guard inside its window (`guardT <= parryWin`), which is the
+  first 0.28 s of every guard. On the fallback each guard would open in the block
+  pose and change to the clip at 0.28 s. The block figure has no parry pose either
+  (only the glow, which carries over through the torso's emissive). `rigPose` keys the
+  window as `parry`, so a parry clip, when there is one, needs only its entry.
+- **`t2` ends at frame 16, the end of `Sword_Regular_B`'s strike**, not at the clip's
+  end. At the end the middle of the active window falls in the follow-through, the
+  mace out to the figure's right and 0.37 m behind it, and the tip check below fails.
+  At frame 16 the mace sweeps through during the active window and the move ends
+  holding it out to the right, which is exactly where `sword_c` (`t3`) starts: the
+  chain runs on without a jump. Left alone, the free state blends it back over
+  `RIG_FADE`. `sword_a`'s strike likewise ends where `sword_b` starts.
+
+**What `rigPose` does**, in order:
+
+- **Its key.** `state`, then for `attack` the move (an entry only if `MOVES` has it and
+  the table does), for `guard` the parry window. The key changes, or the time in the
+  state goes back (a state begun again: a second hit, the guard pressed again), and a
+  blend starts (below).
+- **A move**: its clip at `clipTime(marks, wind, act, rec, t)`, so the clip's hit frame
+  is drawn as the active window opens, whatever the clip's length.
+- **A state with an entry**: its clip at `t / len x dur` when it has a `len`, else at
+  `t` (held at the end, or wrapped if the clip loops); the guard's time is `guardT`.
+  `upper: true` puts it on the joints from `spine_01` down the tree (spine, neck, head,
+  clavicles, arms, hands, fingers; the mask is made once per body from the names and
+  parents, `rig.upper`) and leaves the pelvis, its travel and the legs to locomotion.
+- **Locomotion** (`free`, and under an upper clip). The moving clips share one phase,
+  `ent.walk / 2 pi` of a cycle, so the feet keep the simulation's own step: `walk`
+  advances 2.1 radians a metre, one cycle every 3 m. Speed `s` against the class's
+  `walk` and `run`: `walk` up to half the walk speed, `walk` to `jog` from there to the
+  walk speed, `jog` to `sprint` from there to the run speed; and below half the walk
+  speed `idle` (on `G.t`) blends in, all `idle` at rest. Facing one way and moving
+  another (a lock held, or the guard, which faces the lock or the camera rather than
+  the way it moves) the legs take `strafe_l`, `strafe_r` or `back` by the travel
+  (`vx`, `vz`) against the facing; a diagonal blends the two neighbours, so 45 degrees
+  to the right is half forward and half `strafe_r`. The three forward clips start on
+  the same step (the left foot ahead at phase 0), so they blend cleanly. Wading needs
+  no layer: `walk` already follows the slowed speed.
+- **No entry**: `rigFallback`.
+- **The root (Review Focus 5).** On a clip the rig's root is `M4.trs` of the block
+  root's place and yaw (`f.root.r[1]`), its scale times the look's `sc`, and the water's
+  sink (`sinkInWater` run on a scratch node at the root's place, so the rule is the
+  block's own), with no tilt and no lift. `posePlayer` tilts the block root -pi/2 and
+  lifts it 0.16 m for a death; the death clip lies the body down itself, so taking the
+  block root whole would lay it down twice. On the fallback the block root is used
+  whole. The block nodes that are not sockets keep the tilted block matrices.
+- **The blend at a change.** The pose last drawn (`rig.rot` and `rig.hip`) is copied
+  and the new pose is blended from it over `RIG_FADE` (0.08 s, a guess) of `G.t`,
+  counted from that last draw, so the first frame after a change is already a fifth of
+  the way. **The rule for a stale pose:** a change blends only when the last draw was
+  on an earlier clock and no more than `RIG_STALE` (0.05 s, three steps at 60) before.
+  A figure that was hidden, off screen or just made, a pause, or a change with the
+  clock standing still (a test that sets a state and draws) takes its new pose at once.
+  The blend is on `G.t` only, never wall time. The root is not blended.
+- Nothing is allocated per frame: the scratch poses (`pA`, `pB`, `from`) and the key
+  are the rig's, the clips are found by name once in `rigMake` (`rig.cl`, each with its
+  set's pelvis-travel scale, `body.hip / set hip`).
+
+**A co-op mate** is drawn by the same `rigDraw` with the mate's record (`coopMate`,
+`07c_coopclient.js`). What it carries: `state`, `t`, `move` (null unless `MOVES` has
+it), `speed`, `yaw`, `guardT` and `sprint` from the wire; `walk`, counted on the page
+from the speed; `cls`, `clsId`, `parryWin` and `lock: null` from `makePlayer`; `vx`
+and `vz` stay 0. So a mate has no lock and no velocity: its legs are always forward
+locomotion (no strafe, a guard on the move walks forward), and everything else plays
+as the player's. Every field `rigPose` reads is checked for a number, so a missing
+one is 0, never `NaN`. `t27` passes with `FIGS=rigged` as without; its mate bot is a
+Fighter or an Assassin (never the Tanker: `coopMateBot` picks the first of
+`fighter`, `assassin`, `tanker` that is not the page's class), so its mates draw
+blocks. Made a Tanker by hand (a probe, not committed), the mate drew rigged and
+finite in `free` at 4.8 and 7.2 m/s, `guard`, `attack` with `t1` and with a
+Fighter's move (the fallback), `dodge`, `hit`, `dead` and `held`.
+
+**Known problems** (seen on the contact sheet):
+
+- The roll always rolls forward, as the block figure always crouched: a dodge with no
+  input goes backwards, and one with a lock goes sideways, under a forward roll.
+- `shield_dash` (`trush`) holds the forearm straight ahead, and the tower shield runs
+  along the forearm, so it lies ahead of the Tanker as a flat slab rather than facing
+  forward. `sword_c` (`t3`) raises both hands over the head in its wind-up, so the
+  shield lies flat above the helm for a moment. Neither reads as broken; both would be
+  better with the shield held at the hand (Stage 2's gear).
+- `shield_bash` (`tbash`) is a small shield punch with the legs standing, so the bash's
+  2.6 m lunge slides the standing feet; `trush`'s 8 m slides `shield_dash`'s crouch.
+  At run speed the sprint's own stride is longer than the 3 m a cycle the walk phase
+  gives it, so the feet slide a little.
+- The swing clips are made for a sword, so the mace's head ends where a blade's tip
+  would: in `t1`'s follow-through the mace stands overhead (its tip 2 m up) for most
+  of the recovery.
+
+**Tests.** `tests/t50.mjs` (`FIGS=rigged`, `hub`), after the finite-matrices step:
+the table (every move the Tanker can start, its chain from `cls.chain` along `next`,
+`cls.heavy`, `cls.dash` and `trush`, as `attack:<id>`, and the states `free`, `dodge`,
+`guard`, `parry`, `hit`, `held`, `gbreak`, `heal`, `execute`, `dead`, each on a clip or
+on the fallback and never both, every clip named in a set; it prints the fallback
+list); the marks (`0 <= start < hit < end <= dur` and `clipTime` at `wind` is `hit`;
+it prints the speed-ups); the tip is where the hit is (in the middle of each move's
+active window the mace's tip, `R.nodePos(f.handR, 0, 0, 0.72)`, or for `tbash` and
+`trush` the shield's middle, is ahead of the player and within `range + 0.5`
+horizontally: `t1` 0.23 m ahead, `t2` 1.14, `t3` 0.58, `tbash` 0.41, `trush` 0.64);
+death lies down once (at the clip's end every joint above -0.1 m, the lowest the root
+joint at 0, `Head` at 0.155 m, the rig's root untilted and unlifted while the block
+root is tilted -pi/2); the feet keep step (at run speed the pose at walk phase `x`
+and `x + 2 pi` agree within 1e-4, and half a cycle on differs); the layers (guard on
+the move: the legs and the pelvis's travel exactly locomotion's, the upper joints
+exactly `shield_idle` at `guardT`); and the blend (a change a frame after the last draw
+is between the two poses, `RIG_FADE` later it is the new pose, and a change after a
+second unseen, or with the clock standing still, is the new pose at once).
+
+`tests/t50-sheet.mjs` (`FIGS=rigged`, `smoke`) is the contact sheet: the Tanker alone
+in cave 99 (its enemies taken away) at the game's camera distance, `sheet-tanker-<pose>`
+three quarters from the mace side for `idle`, `run`, each move's `-wind` (0.6 of the
+wind-up), `-hit` (at `wind`) and `-rec` (half the recovery), `guard`, `dodge`, `hit`,
+`gbreak`, `flask` and `death`, and `<move>-hit-cam` from the game's own camera behind
+the player. Each step asserts only that the pose was drawn rigged with finite
+matrices; the judgement is by eye. What they showed on 2026-12-02: the idle with the
+shield at the side and the mace forward; the run leaning into a sprint; `t1`'s wind-up
+a deep crouch behind the thrust shield with the mace back, its hit the mace low ahead
+and to the right in a lunge; `t2`'s hit the mace ahead and to the left in a backhand,
+its recovery the mace held out to the right; `t3`'s hit the mace coming down ahead of
+the helm, its recovery bent over the mace held low ahead; `tbash` the shield brought across in front;
+`trush` a crouched charge with the shield flat ahead (above); the guard with the
+shield across the chest, its face and boss forward; the dodge upside down mid-roll; the
+hit the head thrown back; the guard break the shield flung out to the left; the flask
+the shield arm raised to the mouth; the death lying on its back on the floor, neither
+sunk nor floating. Nothing clips through the shield arm.
+
+**Recipe: add a clip for a move** (Stage 2 follows this for each class):
+
+1. Find the clip in a set the look loads (`RIG_LOOKS[cls][0].clips`), or add it to
+   `CLIPS` in `tools/assets/recipes.mjs` and run `npm run assets` ("Clips").
+2. `node tools/assets/marks.mjs <set> <clip>`. `hit` is the frame the hand that hits is
+   fastest (the weapon hand; the shield hand for a shield move). `start` is where the
+   wind-up begins (0 unless the clip opens with something else) and `end` where it is
+   back at rest, or where the next move of the chain's clip begins if the move chains.
+3. Add `moves[<id>] = { clip, marks }` to the class's `RIG_CLIPS` entry and take the
+   move off `RIG_FALLBACK` if it is there.
+4. Run `t50` (or the class's own steps): the marks step, and the tip step, which fails
+   when the middle of the active window is in a follow-through behind the body or out
+   of reach; move `end` earlier (or `hit`, to the next fastest frame) until it passes.
+5. Take the contact sheet and look at the wind-up, hit and recovery. If no marks make
+   it read, put the move on `RIG_FALLBACK` with the reason.
+6. A state is the same with `states[<state>] = { clip, upper, len }`: `upper` for a
+   state the legs keep walking through, `len` when the state has a fixed length in
+   the simulation (read it from the class where the code keeps it there).
