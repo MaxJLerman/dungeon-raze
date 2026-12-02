@@ -33,7 +33,7 @@ subagent, name the notes files it must read.
 | The Warden for two (`WARDEN2`, its phases, attention, aftershock, grab, seal) | `coop.md`, `enemies.md` | coop-warden, t32 |
 | Online play: the link log, the host module, the room spike, Phase 0 sessions (`07g`, `tools/`, `spike/`) | `online-play.md`, `coop.md` | coop-\*, t26-build, t27, t28, t29, t44 |
 | Figures as the simulation sees them, the `FIGS` seam, the frame test | `characters.md` | t45, t26, t26-build |
-| The `figures` setting, the model files and the asset step (`tools/assets/`, `assets/`), the reader, the skinned draw, clips, the rigged Tanker and the stand-in crowd (`07h_clip.js` to `07k_rig.js`); **recipe: add a clip for a move** | `characters.md`, `rendering.md`, `dev-menu.md`, `tools/assets/README.md`, and `coop.md` for the host copy | t46, t47-assets, t48-gltf, t49-clip, t50, t50-sheet, t51, t52, t26-build |
+| The `figures` setting, the model files and the asset step (`tools/assets/`, `assets/`), the reader, the skinned draw, clips, the rigged Tanker and the stand-in crowd (`07h_clip.js` to `07k_rig.js`); **recipe: add a clip for a move** | `characters.md`, `rendering.md`, `dev-menu.md`, `tools/assets/README.md`, and `coop.md` for the host copy | t46, t47-assets, t48-gltf, t49-clip, t50, t50-sheet, t51, t52, t53, t26-build |
 | The backend (not built yet): Neon, Hyperdrive, the API Worker, deploys and backups; **runbook: set it up** | `backend.md` | |
 | Planning: project history, per-branch record, backlog | `status.md` | |
 
@@ -87,13 +87,14 @@ notes file and a row above.
   clip player, the Tanker drawn as a rigged body with its gear on sockets and
   clips fitted to its moves, and a dev switch that draws the upright enemies as
   a stand-in crowd. The `figures` setting picks rigged or block figures: a plain
-  build draws rigged and the published page still draws blocks.
+  build (which carries the dev menu) draws rigged and the published page still
+  draws blocks.
 - Next: the owner runs the frame test on the phone with the Tanker rigged and
   the crowd on (`characters.md`, "The phone measurement"), and Stage 2's plan
   waits for the numbers. Then the owner's verdict on the combat and a playtest
   of co-op with two people (every number of the Warden for two, `WARDEN2`, is a
-  first guess), then widening the game with several agents in parallel. The detail and the
-  backlog are in `docs/notes/status.md`.
+  first guess), then widening the game with several agents in parallel. The
+  detail and the backlog are in `docs/notes/status.md`.
 
 ## Rules of the build
 
@@ -234,7 +235,9 @@ The harness serves `dist/` over http, since a page on `file:` cannot fetch
   download libraries, and a dependency-free page can be tested headlessly and
   hosted anywhere.
 - **Primitive-built characters.** The hosting page cannot load outside models,
-  and this keeps the repo free of binary assets.
+  and this kept the repo free of binary assets. Since Stage 1 of the character
+  pipeline the only binaries are the generated files of `assets/` (Rules of
+  the build), and block figures remain the published default.
 - **Healer class.** It was left out at first, as it had no role in a solo
   game. The owner asked for it on 2026-11-29 and it was added with a mace,
   a force field, Mend, a guardian spirit and Stillness. Its co-op (stage 2,

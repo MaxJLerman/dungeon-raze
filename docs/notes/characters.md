@@ -109,7 +109,10 @@ holds all of this in temporary folders: never try it on the repository.
 
 - `FIGS` is `blocks` unless set: `FIGS=rigged` asks for rigged figures and
   `FIGS=default` adds no parameter, so `figsOn` follows `figsDefault`. Every
-  existing script runs under `blocks` and is not edited.
+  existing script runs under `blocks` and is not edited. Since every page a
+  script opens carries `?figs=blocks` (or `rigged`), `figsFromUrl` saves a
+  settings record at boot in every run: the first-run path, where nothing is
+  saved and nothing chosen, is exercised only under `FIGS=default`.
 - `FILE=1` opens `file://.../dist/index.html` as the harness did before. `t29` and `t30` assert
   what a page on `file:` does (co-op refused, the room screen's message), so they
   run with `FILE=1`; `t30-nogl.mjs` opens `file://` by its own code.
@@ -222,20 +225,34 @@ mark changes the budgets it would spend.
    without the `?figs=rigged`, unless an earlier run of the page saved `blocks`; the address
    sets the choice and saves it, so it is certain.
 3. Play, pick the Tanker. Open the dev menu (the Dev button on the pause screen). Press
-   Stand-in crowd until it reads "on". Then Frame test.
+   Stand-in crowd until it reads "on". Then Frame test. The switch is off on every page
+   load and never saved, so after a reload it must be switched on again; if it was
+   forgotten, the last line says `crowd off` with its note.
 4. Plug the phone in, set auto-lock to Never and battery saver off, and take your hands off the
    screen for about 100 s (30 s a scene, 3 s to settle, and the scene's files first). The
    table appears on the dev screen. Copy it, with the line under it, or take a screenshot.
-5. Do it twice, the second time with the page still open (its files are then already in).
-   Write both down: enemies' timers are random.
+5. Check the build on the last line against the stamp `node build.mjs` printed in step 1
+   (`co-op build` and 8 hex characters). The phone may show an older page it kept from
+   the same address. If they differ, close the tab and open the address again with a new
+   value on the end, `?figs=rigged&v=2` (any value not used before), or clear the site's
+   data in the browser's settings, and run again.
+6. Do it twice, the second time with the page still open (its files are then already in).
+   Write both down: enemies' timers are random. If the page is reloaded between the two,
+   switch the crowd on again (step 3).
 
 **The pass mark** (from the baseline of 2026-12-02, whose three scenes all read 16.6 and
 16.7): in each of the three scenes a **median of at most 19.1 ms** (16.6 times 1.15) and a
 **95th percentile under 33 ms**. Both are guesses and the owner may change them.
 
-**Read Script ms for headroom.** The display caps a frame at 16.6 ms, so the median and
-shortest gaps cannot show spare capacity: a median of 16.6 says "at least 60 frames a second",
-not how much is to spare. Script ms is the median and 95th percentile of the time the page's
+**First, the refresh rate.** The baseline's phone capped every frame at one 60 Hz refresh,
+16.6 ms, and its Shortest ms read 16.4. Confirm Shortest ms reads about 16.4 again. If it
+reads about 8.3 (120 Hz) or 11.1 (90 Hz), the phone ran at another refresh rate, and the
+19.1 and 33 marks and "16.6 less the median" below mean something else: report the run as it
+is, with the rate noted beside the table, and do not judge it against the marks.
+
+**Read Script ms for headroom.** At 60 Hz the display caps a frame at 16.6 ms, so the median
+and shortest gaps cannot show spare capacity: a median of 16.6 says "at least 60 frames a
+second", not how much is to spare. Script ms is the median and 95th percentile of the time the page's
 own work took each frame (simulation, drawing calls and HUD), which the refresh does not cap,
 so read the headroom there: 16.6 less the median. It leaves out time on the graphics chip,
 which a page cannot read, so a small Script ms alongside a missed frame means the chip, not
@@ -251,11 +268,19 @@ the script, is the limit. Triangles and Draws are the last frame's and move with
   than the truth.
 - The hall row shows no stand-ins (a dash) and 1 enemy (the training dummy), with Figure tris
   15,999 (the Tanker alone).
-- The cave and big rows show stand-ins. The headless run on the build of 2026-12-02
+- The cave and big rows show stand-ins. A headless frame test on the build of 2026-12-02
   (`b226c1bd`) read `11+0` in the cave and `12+10` in the big cave (12 near and 10 far, each
-  `near+far`); the phone's view may differ a little, since the enemies move. Figure tris is
-  then 15,999 + 2,776 for each near stand-in + 800 for each far one (46,535 and 57,311 in
-  that run), so the column can be checked against the Stand-ins one.
+  `near+far`, the last frame of a timed row, after the crowd had walked for the row's
+  seconds); the phone's view may differ a little, since the enemies move. (`t52`'s table
+  under "The stand-in crowd" reads 12 near and 3 far in the big cave: that is one frame
+  just after the scene is entered, not the end of a timed row.) Figure tris is then
+  15,999 + 2,776 for each near stand-in + 800 for each far one (46,535 and 57,311 in that
+  run), so the column can be checked against the Stand-ins one. **When the cell reads
+  `min-max`** (the count changed during the row: an enemy walked into or out of view), it
+  does not say how many were near and far on the last frame, which is the frame Figure
+  tris is from, so the sum cannot be checked exactly. Check instead that Figure tris lies
+  between 15,999 + 800 x min and 15,999 + 2,776 x max, and that Figure tris less 15,999 is
+  2,776 x n + 800 x f for some n of at most 12.
 - The cave row's Enemies read 47 and the big row's 142, with Near 4 and 7, as in the
   baseline: the same crowd is being measured. Triangles read higher than the baseline's, since
   the rigged figures are more triangles than blocks (the headless cave drew 46,535 of figure
@@ -948,8 +973,9 @@ degrees.
 | `tankerclips.<hash>.glb` | 247,748 (8 clips, 11.7 s) |
 | `zombie.<hash>.glb` | 69,024 (2 clips, 2.67 s) |
 
-The Tanker's first download (`tanker`, `core`, `tankerclips`) is 1,129,728
-bytes, 1.08 MB of its 3 MB; all of `assets/` is 1.32 MB.
+The Tanker's first download is its three files, `tanker`, `core` and `tankerclips`,
+1,129,728 bytes, and the manifest's 4,066 bytes before them: 1,133,794 bytes in all
+(the figure "Budgets, measured" gives), 1.08 MB of its 3 MB; all of `assets/` is 1.32 MB.
 
 **The loops, sorted** (the wrap gap in the source's keys, against the steps
 before and after it):
@@ -1062,7 +1088,11 @@ class and the entity.
 arms thrown up against the grip, and the Warden's seize lifts the block root to its
 chest) and `execute` (no free clip: the finishing blow's lunge and strike). A state or
 move of a class that is in neither table (a plaque's `inspect`, another class's
-`blink`) is on the fallback too, and so is every state of a class with no table.
+`blink`) is on the fallback too, and so is every state of a class with no table. **A key
+of `RIG_FALLBACK` is a state's name, or `attack:<id>` for a move** (`attack:execute`
+would be the form if the finishing blow were a move; it is a state). `rigPose` does not
+read the list: it is the record of what stays on the fallback and why, and `t50`'s table
+step holds every move and state to be on a clip or on it, never both.
 
 **Changed from the plan's first choices, after looking:**
 
@@ -1086,7 +1116,9 @@ move of a class that is in neither table (a plaque's `inspect`, another class's
   At frame 16 the mace sweeps through during the active window and the move ends
   holding it out to the right, which is exactly where `sword_c` (`t3`) starts: the
   chain runs on without a jump. Left alone, the free state blends it back over
-  `RIG_FADE`. `sword_a`'s strike likewise ends where `sword_b` starts.
+  `RIG_FADE`. `t1` is not cut that way: its end mark is `sword_a`'s last frame (42),
+  the end of its recovery, so a `t2` begun after it starts `sword_b` from frame 0 and
+  blends from wherever `t1` was over `RIG_FADE`.
 
 **What `rigPose` does**, in order:
 
@@ -1311,8 +1343,9 @@ measuring instrument, so what it counts is what was drawn. The code is the end o
   measurement".
 
 What `t52` printed in headless SwiftShader (the cave at `devFrameScene("cave")`, the
-big cave at `devFrameScene("big")`; one frame each, so the counts move with the fight,
-and the frame times mean nothing there):
+big cave at `devFrameScene("big")`; one frame each, just after the scene is entered, so the
+counts move with the fight, and the frame times mean nothing there). The phone sheet's `12+10`
+for the big cave is the end of a timed frame-test row, not this first frame:
 
 | Scene | Near | Far | Posed, two frames | Figure tris | Draws, crowd on / off | Skinned draws, on / off |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1385,3 +1418,103 @@ the whole of `assets/` as a page fetched it with the crowd on was 1,390,506 byte
 
 The numbers that decide Stage 1 (frame times on a phone) are not here: see "The phone
 measurement".
+
+## Known gaps
+
+Found by the reviews of Stage 1 and left for later, each with the file and what to do. None
+of them is known to break anything today. Fixed in the final pass and so not here: the
+page build deleting a folder it did not make, a skinned program that will not build, the
+frame test's reasons, the manifest and the look checked, one stand-in test, dotfiles in
+`assets/`, `--raw` with no folder, `test.mjs`'s undecodable path, `t26` assuming a look,
+and the notes on `lit.u`, `attack:<id>` and `t1`'s end mark.
+
+**The reader** (`src/07i_gltf.js`, `tests/t48-gltf.mjs`):
+
+- `gltfParse`'s bounds checks trust the file's numbers: a negative `byteOffset`, a missing
+  `byteLength` (it reads `NaN`) and a `count` that is not a whole number pass. Check each is a
+  non-negative integer before using it.
+- A channel with no `target` throws a `TypeError`, not the parser's own `Error` naming it.
+  Check `ch.target` and throw the parser's message.
+- `clips` is a plain `{}`: an animation named `constructor` or `__proto__` would meet the
+  prototype. Make it `Object.create(null)`, and the same for `rig.cl` in `07k_rig.js`.
+- A file with no skin makes every node a joint (a guess no real file uses). Throw instead,
+  or say in the notes why not.
+- Index values are not checked against the vertex count; an index past it draws garbage.
+  Check the largest index once per primitive.
+- `t48` matches error messages with loose regular expressions, and does not test the clamp of
+  a normalised `SHORT` at -32768 or an animation input that does not start at 0.
+
+**The asset step** (`tools/assets/`, `tests/t47-assets.mjs`):
+
+- `t47` cannot detect wrong `JOINTS_0` indices (the rest pose hides them). Add a check that
+  each vertex's heaviest joint is near it.
+- The atlas has no gutter between tiles and the sampler repeats, so the far stand-in shows
+  seams. Add a gutter in `pack` (`lib/texture.mjs`) or clamp.
+- Images are resized in gamma space (`lib/texture.mjs`). Resize in linear light.
+- The quantisation guard in `build.mjs` (the read-back's limit) is twice the real bound. Set
+  it to one step.
+- `hip` is the pelvis's height above Y 0 while the soles sit at -0.004 m. Ground the body or
+  say which height `hip` means wherever it is used.
+- The border bitmask in `lib/body.mjs` breaks past 31 groups (a 32-bit integer). Use a set.
+- One hand-weighted vertex at a cuff stops the hands being cut from the full body
+  (`lib/body.mjs`, the hands rule). Cut by a share of vertices, not any one.
+- Step 4 cannot detect the product order of the carry (S x B^-1 x H against B^-1 x S x H). Add
+  the constant bone-offset check on one real clip of each source to the checks run every time.
+- Mirror and cut have no automated check. Add one before a recipe uses them.
+- A cut is stretched in time by up to half a frame, which moves a hit mark. Snap `from` and
+  `to` to whole frames of the source.
+- Scale channels are skipped without a check. Throw when a scale key is not 1.
+- Nothing asserts that the stand-in's fist and the clips' fist come from the same skeleton.
+  Compare the two `fistPose` results.
+- `recolour`'s parameters have no unit test, and its band default is 0.1111 where the
+  gallery's is 0.11 (its comment calls them the gallery's). Test it and settle the default.
+- `sources.json` holds no hash of each raw file, so a changed download is not noticed. Add a
+  sha256 for each and check it on read.
+- The recipe key `hands` is unused by every recipe. Remove it or use it.
+- The clips `shield_block`, `knock` and `z_idle` are shipped and never played. Drop them or
+  give them a use.
+
+**The run-time** (`src/07i_gltf.js` to `src/07k_rig.js`):
+
+- A body wanted before `R.init` fails for the page's life (no context: `SKIN.ready` throws
+  and the body is `"failed"`). Nothing wants one that early today; guard `want` or retry.
+- The fallback's `standHip` (`rigMake`) is not scaled by the clip set's pelvis-travel scale.
+  It is 1 for the Tanker; scale it when a look's body and clips differ in `hip`.
+- `rigCrowd`'s `i` argument matters only on a figure's first draw (its phase and parity are
+  kept). Say so at the call or drop it after.
+- Upright enemies off screen can take near slots (`rigCrowdPick` reads `e.vis`, which is
+  distance only). Accepted: it makes a measurement a little pessimistic.
+- The eye and wind-up sprites sit at the block figure's nodes, above and behind the
+  stand-ins' hunched heads. Stage 3's enemies bring their own heads and sockets.
+- There is no WebGL context-loss handling (there was none before): the bodies, their
+  textures and the skinned program are not made again when a lost context comes back.
+- A fetch that fails once leaves block figures until the page is reloaded. By design.
+- `uTex` in `FS_LIT`'s `TEX` branch (`src/02_gl.js`) has a fragment shader's default sampler
+  precision, `lowp`, so a phone that honours it may band the body's dark colours. Declare it
+  `highp sampler2D`: the line is inside `#ifdef TEX`, so a frame with no skinned draw stays
+  byte for byte. (A Task 5 review item that the final review did not carry.)
+
+**The tests:**
+
+- `t49-clip` does not test `Quat.nlerp` with `k` outside 0 to 1 or with opposite inputs.
+- No test reaches the "manifest has no joints list" message in `makeBody`.
+- `t51` cannot show it passes for the right reason: it calls `ASSETS.want` itself.
+- `t50` puts the camera's distance and pitch back as literals (5.6, 0.3). Save and restore
+  them.
+- No test pins the strafe side or the diagonal blend in `rigLoco`, a co-op mate with missing
+  fields drawn rigged (only an uncommitted probe checked a Tanker mate), or the fallback
+  keeping the block root whole.
+- No test pins the reason for `RIG_STALE` being 0.25 (two frames 0.025 s apart expecting a
+  blend, as a slow phone's are).
+- No test draws hidden or dead upright enemies with the crowd on.
+- No committed screenshot shows a creature staying a block figure among stand-ins, or near
+  against far detail side by side.
+- The frame test's Stand-ins cell shows the last frame's split when the count held and the
+  split varied.
+
+**The harness** (`test.mjs`, `tests/t46.mjs`):
+
+- `t46`'s `__assetHits() === 0` has no positive control. Fetch `/assets/__probe` once and
+  expect 1.
+- `test.mjs`'s MIME table lacks `.webp`, `.svg`, `.css` and `.wasm`.
+- `t46.mjs` line 59 is indented wrongly.

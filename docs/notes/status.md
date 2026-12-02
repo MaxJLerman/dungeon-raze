@@ -921,3 +921,14 @@
     eight classes) is planned after the result; Stage 1 is built and has left the
     backlog. Then Stage 3 (upright enemies) and Stage 4 (creatures), and the
     owner decides when `rigged` becomes the published default.
+18. Stage 1's known gaps (`characters.md`, "Known gaps"): small faults in the
+    reader, the asset step, the run-time, the tests and the harness that the
+    reviews found and left, each with its file and what to do. Take the ones
+    a Stage 2 task touches as it touches them. Stage 2 should also make these
+    changes, which Stage 1 put off as it had one class: `RIG_CLIPS` and
+    `RIG_FALLBACK` moved to a data file of their own once more classes come;
+    `t50`'s `tankerMoves` derived from the class's tool rather than naming
+    `trush`; `makeBody`'s UV remaps moved from `tools/assets/build.mjs` into
+    `lib/texture.mjs`; Step 4's logic moved from `tools/assets/build.mjs` into
+    `lib/clips.mjs`; the brows tinted; and the Tanker's five materials packed
+    into fewer.
