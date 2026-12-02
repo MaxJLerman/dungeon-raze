@@ -73,9 +73,25 @@ const clip = {
   [r] = at(NaN, true);
   check("t = NaN with loop is frame 0", nears(r.slice(0, 4), [0, 0, 0, 1]));
   [r, h] = at(Infinity, true);
-  check("t = Infinity is a finite pose", finite(r) && finite(h));
+  check("an infinity on a loop reads as 0", nears(r.slice(0, 4), [0, 0, 0, 1]) && nears(h, [0, 0, 0]));
+  [r, h] = at(-Infinity, true);
+  check("-Infinity on a loop reads as 0", nears(r.slice(0, 4), [0, 0, 0, 1]) && nears(h, [0, 0, 0]));
+  [r, h] = at(Infinity, false);
+  check("+Infinity without loop is the last frame", nears(r.slice(0, 4), [0, 1, 0, 0]) && nears(h, [0, 2, 0]));
+  [r, h] = at(-Infinity, false);
+  check("-Infinity without loop is the first frame", nears(r.slice(0, 4), [0, 0, 0, 1]) && nears(h, [0, 0, 0]));
   [r, h] = at(-1e9, true);
   check("a very negative t with loop is a finite pose", finite(r) && finite(h));
+  [r, h] = at(clip.dur, true);
+  check("a looped t exactly at dur is frame 0", nears(r.slice(0, 4), [0, 0, 0, 1]) && nears(h, [0, 0, 0]));
+  [r, h] = at(2 * clip.dur, true);
+  check("a looped t exactly at 2 x dur is frame 0", nears(r.slice(0, 4), [0, 0, 0, 1]) && nears(h, [0, 0, 0]));
+  // the wrap of these comes out a rounding error below 0: it must not read before the first frame
+  for (const t of [0.19999999999999998, -127.4]) {
+    [r, h] = at(t, true);
+    const ok = finite(r) && finite(h) && h[1] >= 0 && h[1] <= 2 && Math.abs(Math.hypot(r[0], r[1], r[2], r[3]) - 1) < 1e-5;
+    check("a looped t of " + t + " (its wrap is a rounding error below 0) is a finite pose in range", ok);
+  }
 }
 {
   // a clip with no hip fills the hip with zeros
@@ -96,6 +112,43 @@ const clip = {
     ok = ok && nears(rot1, one.rot) && nears(hip1, [0, 0.25, 0]) && finite(rot1) && finite(hip1);
   }
   check("a one-frame clip at t = 0, 3 and with loop gives frame 0, every number finite", ok);
+}
+
+// ---- a looped t accumulated in 1/60 steps, and the multiples of dur nudged by an ulp ----
+{
+  const mk = (dur) => {
+    const frames = 3,
+      fps = 2 / dur;
+    return { fps, frames, dur, rot: clip.rot, hip: clip.hip };
+  };
+  const nudge = (x, up) => {
+    const f = new Float64Array([x]),
+      u = new BigInt64Array(f.buffer);
+    u[0] += (x > 0) === up ? 1n : -1n;
+    return f[0];
+  };
+  for (const dur of [2 / 30, 1.3333]) {
+    const c = mk(dur),
+      rot = new Float32Array(8),
+      hip = new Float32Array(3);
+    let bad = 0,
+      n = 0;
+    const one = (t) => {
+      n++;
+      clipSample(c, t, true, rot, hip);
+      const unit = [0, 4].every((o) => Math.abs(Math.hypot(rot[o], rot[o + 1], rot[o + 2], rot[o + 3]) - 1) < 1e-5);
+      if (!(finite(rot) && finite(hip) && unit && hip[1] >= 0 && hip[1] <= 2 && hip[0] === 0 && hip[2] === 0)) bad++;
+    };
+    for (let i = 0, t = 0; i < 100000; i++, t += 1 / 60) one(t);
+    for (let m = 0; m <= 1000; m++) {
+      const x = m * dur;
+      one(x);
+      one(nudge(x, false));
+      one(nudge(x, true));
+      if (m) one(-x), one(nudge(-x, false)), one(nudge(-x, true));
+    }
+    check("dur " + dur.toFixed(4) + ": " + n + " looped times all give a unit rot and a hip inside the clip's range", bad === 0);
+  }
 }
 
 // ---- clipTime ----

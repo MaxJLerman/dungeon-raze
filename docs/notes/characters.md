@@ -353,10 +353,17 @@ allocate nothing per call (they run for every figure every frame).
 - `clipSample(clip, t, loop, rot, hip)`: the two frames either side of `t`, `nlerp`ed
   joint by joint; the joint count is `clip.rot.length / (frames * 4)`. A loop wraps `t`
   by `dur` (the clip is sampled whole: a loop's last frame closes it, see "Clips");
-  otherwise `t` is held in `[0, dur]`. A `t` that is not a finite number (`NaN`, either
-  infinity) reads as 0. **A clip of one frame** (`fps` 30, `dur` 0: `stand`) is frame 0 at
-  any `t`, with no division by `dur`. `hip` is the clip's travel, interpolated; a clip
-  with none (`null` or empty) gives zeros.
+  otherwise `t` is held in `[0, dur]`. **`NaN` reads as 0.** On a clip that does not loop
+  `+Infinity` is the last frame and `-Infinity` the first; on a loop either infinity reads
+  as 0 (there is no phase to recover). **The wrap is clamped.** `t - floor(t / dur) * dur`
+  can come out a rounding error below 0 (or above `dur`): `t = 0.19999999999999998` with
+  `dur = 2/30` did, and read before the array (a `NaN` hip, a one-frame pop of every joint)
+  until the result was clamped to `[0, dur]` after the wrap. The lower frame is kept in
+  `[0, frames - 1]` and the upper is `min(lower + 1, frames - 1)`, whatever the rounding, so
+  no index is outside the arrays (`t49-clip` sweeps 100,000 accumulated times and every
+  multiple of `dur` up to 1000, an ulp either way). **A clip of one frame** (`fps` 30, `dur`
+  0: `stand`) is frame 0 at any `t`, with no division by `dur`. `hip` is the clip's travel,
+  interpolated; a clip with none (`null` or empty) gives zeros.
 - `clipTime(marks, wind, act, rec, t)`: `marks = [start, hit, end]` in the clip's seconds.
   Before `wind` it runs `start` to `hit`, then `hit` to `end` over `act + rec`, held at
   `end`. A `wind` of 0 starts at `hit`; a `t` that is `NaN` or negative reads as 0, so the
@@ -377,7 +384,7 @@ allocate nothing per call (they run for every figure every frame).
   them, and not the first 23 (the fingers sit between `hand_l` at 10 and `clavicle_r` at
   26). `body.map` is an `Int16Array` of `nJ`: each body joint's index in the manifest's
   list, by exact name (the Tanker's is the identity; the stand-in's `map[11]` is 26). A
-  body joint the list lacks makes the body fail to load. `poseMats` reads joint `j`'s
+  body joint the list lacks, or a manifest with no `joints` list, makes the body fail to load. `poseMats` reads joint `j`'s
   rotation at `rot[map[j] * 4]`, straight through when `map` is absent. `body.hipJ` is
   the body's index of `pelvis`, or -1 (the clip's `hip` belongs to the joint named
   `pelvis`; the parsed clip does not name it). Both are held by `tests/t50.mjs`.

@@ -149,8 +149,9 @@ const { Quat, clipSample, clipTime, poseBlend, poseMask, poseMats } = (() => {
   };
 
   // Fills rot (joints x 4) and hip (3) from clip at time t: the two frames either
-  // side of t, blended. A loop wraps t; otherwise t is held in [0, dur]. A t that
-  // is not a finite number reads as 0. A clip of one frame (fps 30, dur 0) is
+  // side of t, blended. A loop wraps t; otherwise t is held in [0, dur]. NaN reads
+  // as 0, and so does an infinity on a loop; on a clip that does not loop +Infinity
+  // is the last frame and -Infinity the first. A clip of one frame (fps 30, dur 0) is
   // frame 0 at any t. A clip with no hip (null or empty) gives a zero hip.
   function clipSample(clip, t, loop, rot, hip) {
     const n = clip.frames,
@@ -160,15 +161,17 @@ const { Quat, clipSample, clipTime, poseBlend, poseMask, poseMats } = (() => {
       j = 0,
       k = 0;
     if (n > 1 && dur > 0) {
-      t = Number.isFinite(t) ? t : 0;
-      t = loop ? t - Math.floor(t / dur) * dur : t < 0 ? 0 : t > dur ? dur : t;
+      // NaN (or not a number) reads as 0; on a loop an infinity has no phase to
+      // recover and reads as 0 too. The clamp after the wrap is not redundant: t
+      // minus a multiple of dur can come out a rounding error below 0 or above dur.
+      if (typeof t !== "number" || t !== t || (loop && !Number.isFinite(t))) t = 0;
+      if (loop) t -= Math.floor(t / dur) * dur;
+      t = t < 0 ? 0 : t > dur ? dur : t;
       const p = t * clip.fps;
       i = Math.floor(p);
-      k = p - i;
-      if (i >= n - 1) {
-        i = n - 1;
-        k = 0;
-      }
+      if (i < 0) i = 0;
+      if (i >= n - 1) i = n - 1;
+      else k = p - i < 0 ? 0 : p - i > 1 ? 1 : p - i;
       j = i + 1 < n ? i + 1 : i;
     }
     const a = i * nj * 4,

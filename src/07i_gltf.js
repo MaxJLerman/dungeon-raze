@@ -344,8 +344,9 @@ const ASSETS = (() => {
     if (!p.ibm) throw new Error("no inverse bind matrices");
     // each joint's place in the manifest's joint list, which clips are written on
     // (a body may hold only some of them); a joint the list lacks fails the body
-    const house = man.joints,
-      map = new Int16Array(p.joints.length);
+    const house = man.joints;
+    if (!Array.isArray(house)) throw new Error("the manifest has no joints list");
+    const map = new Int16Array(p.joints.length);
     p.joints.forEach((j, i) => {
       map[i] = house.indexOf(j.name);
       if (map[i] < 0) throw new Error("joint " + j.name + " is not in the manifest's joint list");
