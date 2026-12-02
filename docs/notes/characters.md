@@ -216,9 +216,10 @@ The two runs agree to the frame: there is no spread to speak of at this load.
 ### The phone measurement
 
 Stage 1 ends here, and the owner makes it. It is the baseline's three scenes again with the
-Tanker rigged and the stand-in crowd on, on the same phone, and its numbers go into the empty
-tables below. **Stage 2's plan is written after them** (design, section 9), because a failed
-mark changes the budgets it would spend.
+Tanker rigged and the stand-in crowd on, on the same phone, and its numbers are in the
+tables below: **it passed on 2026-12-02** ("The result"). Stage 2's plan is written after
+them (design, section 9), because a failed mark would have changed the budgets it spends.
+The steps stay as the way to run it again.
 
 **To run it** (the OnePlus 13 in Brave, as the baseline):
 
@@ -293,23 +294,57 @@ the script, is the limit. Triangles and Draws are the last frame's and move with
   the rigged figures are more triangles than blocks (the headless cave drew 46,535 of figure
   triangles): that is the cost being measured.
 
-| Scene | Median ms | 95th ms | Shortest ms | Frames | Script ms | Triangles | Figure tris | Stand-ins | Draws | Enemies | Near |
-| ----- | --------- | ------- | ----------- | ------ | --------- | --------- | ----------- | --------- | ----- | ------- | ---- |
-| hall  |           |         |             |        |           |           |             |           |       |         |      |
-| cave  |           |         |             |        |           |           |             |           |       |         |      |
-| big   |           |         |             |        |           |           |             |           |       |         |      |
-
-Run 1, the last line: pixel ratio ____, canvas ____, build ____, figures ____, crowd ____.
-Notes: ____
+**The result, 2026-12-02: passed.** The owner's OnePlus 13 in Brave, build `0aea91a5` (the
+stamp `node build.mjs` printed), two runs without a reload. Script ms is `median / 95th`. The
+Near column was off the right edge of both screenshots and is left blank.
 
 | Scene | Median ms | 95th ms | Shortest ms | Frames | Script ms | Triangles | Figure tris | Stand-ins | Draws | Enemies | Near |
 | ----- | --------- | ------- | ----------- | ------ | --------- | --------- | ----------- | --------- | ----- | ------- | ---- |
-| hall  |           |         |             |        |           |           |             |           |       |         |      |
-| cave  |           |         |             |        |           |           |             |           |       |         |      |
-| big   |           |         |             |        |           |           |             |           |       |         |      |
+| hall  | 16.6      | 16.7    | 16.4        | 1809   | 1.9 / 2.6 | 27943     | 15999       | -         | 23    | 1       |      |
+| cave  | 16.6      | 16.7    | 16.4        | 1809   | 3.5 / 4.9 | 128370    | 46535       | 11+0      | 25    | 47      |      |
+| big   | 16.6      | 16.7    | 16.4        | 1809   | 4.7 / 6.6 | 71285     | 57311       | 12+10     | 51    | 142     |      |
 
-Run 2, the last line: pixel ratio ____, canvas ____, build ____, figures ____, crowd ____.
-Notes: ____
+Run 1, the last line: pixel ratio 4, canvas 1188x540, build 0aea91a5, figures rigged, crowd on.
+Notes: no row marked.
+
+| Scene | Median ms | 95th ms | Shortest ms | Frames | Script ms | Triangles | Figure tris | Stand-ins | Draws | Enemies | Near |
+| ----- | --------- | ------- | ----------- | ------ | --------- | --------- | ----------- | --------- | ----- | ------- | ---- |
+| hall  | 16.6      | 16.7    | 16.5        | 1809   | 1.8 / 2.5 | 27943     | 15999       | -         | 23    | 1       |      |
+| cave  | 16.6      | 16.7    | 16.4        | 1809   | 3.2 / 4.4 | 128370    | 46535       | 11+0      | 25    | 47      |      |
+| big   | 16.6      | 16.7    | 16.4        | 1809   | 4.8 / 6.6 | 70485     | 56511       | 21-22     | 50    | 142     |      |
+
+Run 2, the last line: pixel ratio 4, canvas 1188x540, build 0aea91a5, figures rigged, crowd on.
+Notes: no row marked.
+
+How to read it:
+
+- **Both runs pass in every scene**: a median of 16.6 against a mark of 19.1, and a 95th
+  percentile of 16.7 against 33. The frame times are the baseline's to the tenth, and 1,809
+  frames in 30 s is every refresh: not one frame was missed with the Tanker rigged and up to
+  22 stand-ins drawn.
+- The refresh rate is the baseline's: Shortest ms reads 16.4 (16.5 once), so the marks apply.
+- The runs are healthy by the list above. The last line ends `figures rigged, crowd on` with
+  the build that was made. The hall shows a dash, 1 enemy and 15,999 figure triangles. The
+  sums hold: 15,999 + 11 x 2,776 = 46,535 in the cave, 15,999 + 12 x 2,776 + 10 x 800 =
+  57,311 in the big cave of run 1, and run 2's 56,511 is 12 near and 9 far, inside its
+  `21-22`. Enemies read 47 and 142. Triangles less Figure tris is 11,944 in the hall and
+  81,835 in the cave, the baseline's world triangles exactly.
+- **Headroom, as far as a page can read it.** The page's own work took a median of 4.8 ms
+  and a 95th percentile of 6.6 ms in the heaviest scene (the big cave: the Tanker, 12 near
+  stand-ins and 9 or 10 far), so about 10 ms of each 16.6 ms frame is not script even at
+  the 95th percentile. Time on the graphics chip cannot be read, but no frame was missed
+  with 128,370 triangles in the cave, so the chip kept up too. How much it has to spare is
+  not known: like the baseline, this says "at least 60".
+- What it does not say: the baseline was taken before the Script ms column existed, so the
+  phone's script time with block figures is not known and the rigged figures' share of the
+  4.8 ms cannot be given. The frame test's `figs=blocks` rows on the same phone would give
+  it, if a later stage needs the number.
+- **The budgets stand.** Nothing here asks for a lever from the design's section 9 (the far
+  body for players, 512 px textures, fewer near enemies, posing far figures every third
+  frame), so Stage 2 is planned on Stage 1's budgets: 12 near stand-ins, far ones posed
+  every other frame, and bodies of the Tanker's size.
+
+The looks below are still the owner's to judge; the numbers do not wait on them.
 
 **What to look at and say in words**, since no test can. While the frame test runs, watch the
 cave and big scenes (the player stands still), and say whether:

@@ -513,6 +513,10 @@ islands, so its texture smears. All else measured is inside the budget: `charact
   textures, fewer near enemies and far figures posed every third frame.
   Budgets are reset from the result, and Stage 2's plan is written after it,
   not before.
+- *Measured 2026-12-02: passed.* Two runs on the owner's phone read a median
+  of 16.6 ms and a 95th percentile of 16.7 ms in all three scenes, the
+  baseline's times, with no frame missed. No lever was needed and the budgets
+  stand (`docs/notes/characters.md`, "The phone measurement").
 
 ### 10. Tests
 

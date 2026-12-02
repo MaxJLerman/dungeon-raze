@@ -828,11 +828,14 @@
     roll always rolls forward, feet slide in the lunges, a guard while strafing was
     never looked at, the gold jacket is mostly hidden behind the shield, the cape
     reads as a dark rectangle, and the stand-ins' eyes float above their heads.
-  - Not done, and the owner's: the phone measurement ("The phone measurement" in
-    `characters.md`: the frame test twice on the phone, with the Tanker rigged and
-    the crowd on, pass at a median of 19.1 ms and a 95th percentile under 33 ms in
-    each scene) and the verdict on the looks above. Stage 2's plan is written after
-    the numbers.
+  - The phone measurement passed on 2026-12-02 ("The phone measurement" in
+    `characters.md`): two runs on the owner's OnePlus 13 in Brave, build
+    `0aea91a5`, the Tanker rigged and the crowd on, read a median of 16.6 ms and a
+    95th percentile of 16.7 ms in all three scenes against marks of 19.1 and 33,
+    the baseline's times to the tenth with no frame missed. The page's own work
+    took a median of 4.8 ms in the big cave. The budgets stand and Stage 2 is
+    planned on them.
+  - Not done, and the owner's: the verdict on the looks above.
 
 ## Backlog, roughly in the order discussed
 
@@ -913,14 +916,12 @@
     the adaptive draw delay, and Phases 1 to 4 of the design (the room module
     and Node shell, the Durable Object shell with its spending ceiling, both
     pages as clients with reconnecting, and smoothness).
-17. The character pipeline's phone measurement (`feat/rigged-tanker`, recorded
-    above): the owner runs the frame test on the phone twice, with the Tanker
-    rigged and the stand-in crowd on, fills the two tables in `characters.md`
-    ("The phone measurement") and gives a verdict on the Tanker's looks. The
-    baseline it is judged against was taken on 2026-12-02. Stage 2 (the other
-    eight classes) is planned after the result; Stage 1 is built and has left the
-    backlog. Then Stage 3 (upright enemies) and Stage 4 (creatures), and the
-    owner decides when `rigged` becomes the published default.
+17. The character pipeline's Stage 2 (the other eight classes). Stage 1 is built
+    and its phone measurement passed on 2026-12-02 (`characters.md`, "The phone
+    measurement"), so Stage 2's plan is the next thing written, on Stage 1's
+    budgets. Still the owner's: a verdict on the Tanker's looks (recorded above).
+    Then Stage 3 (upright enemies) and Stage 4 (creatures), and the owner decides
+    when `rigged` becomes the published default.
 18. Stage 1's known gaps (`characters.md`, "Known gaps"): small faults in the
     reader, the asset step, the run-time, the tests and the harness that the
     reviews found and left, each with its file and what to do. Take the ones
