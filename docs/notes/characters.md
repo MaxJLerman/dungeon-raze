@@ -50,7 +50,7 @@ The other two runs gave solo p50 0.024 and 0.024 ms, two p50 0.334 and 0.346 ms,
   copy `n.fig` off the fresh `makePlayer(...)` they made.
 - `figFor(kind, id)` is `FIGS ? FIGS[kind](id) : null`. `FIGS` (`let FIGS = null;`
   in `02_gl.js`, so it is declared before any user) holds the builders, `{ player:
-  makePlayerFig, enemy: makeEnemyFig }`, and `05_figures.js` sets it as its last
+makePlayerFig, enemy: makeEnemyFig }`, and `05_figures.js` sets it as its last
   line. Where that file is not loaded (the co-op host copy) `FIGS` stays `null`,
   so `figFor` and every `fig` there are `null`. **Only `figFor` reads `FIGS`**, and no
   file of `01` to `04` or `06` names a `05*` function: add a figure kind by adding
@@ -109,13 +109,35 @@ spot fixed by the seed. The design named cave 99's heaviest view (81,835
 triangles) and the cave row happens to read that number, but the Triangles
 column is to be read against the spot, not against that figure.
 
-Fill in (one row a scene, on the phone, before Stage 1; run it twice and add a
-second table):
+### The baseline, 2026-12-02
+
+The owner's phone, the third attempt of the day (the first two were not
+written down), build `3a37f7c6`, pixel ratio 4, canvas 1188x540 (the page
+caps its own ratio at 1.5). Phone model and browser: not recorded yet.
 
 | Scene | Median ms | 95th percentile ms | Shortest ms | Frames | Triangles | Draws | Enemies | Near |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| hall | | | | | | | | |
-| cave | | | | | | | | |
-| big | | | | | | | | |
+| ----- | --------- | ------------------ | ----------- | ------ | --------- | ----- | ------- | ---- |
+| hall  | 16.6      | 16.7               | 16.4        | 1809   | 11944     | 23    | 1       | 0    |
+| cave  | 16.6      | 16.7               | 16.4        | 1809   | 81835     | 52    | 47      | 4    |
+| big   | 16.6      | 16.7               | 16.4        | 1809   | 5233      | 103   | 142     | 7    |
 
-Phone, browser, pixel ratio, canvas, build and date:
+How to read it:
+
+- The phone held a 60 Hz cap in every scene without one missed frame: 1,809
+  frames in 30 s is all of them, and the 95th percentile is the median. Cave
+  99's heaviest view cost it nothing it could show.
+- So this baseline says "at least 60", not how much is spare. A missed frame
+  will show as a 95th percentile of 33.3 ms, never as 17 or 18, since a gap
+  is a whole number of refreshes.
+- Stage 1's pass mark against it (design, section 9) comes to: still 16.6 and
+  16.7 in all three scenes with the stand-in crowd on.
+- Triangles and draws are the last frame's and move with the fight: `big` read
+  13,974 triangles and 238 draws in a headless run of the same scene. Do not
+  compare those two columns between runs.
+- To learn the spare capacity, Stage 1's frame test should also report the
+  time spent inside each frame's own work (script time), which is not capped
+  by the refresh. Time on the graphics chip cannot be read from a page on
+  most phones.
+
+A second run on another day, with the phone and browser named, would show the
+spread.
