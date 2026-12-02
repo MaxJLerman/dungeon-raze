@@ -1726,5 +1726,7 @@ function render() {
       rr = waveR(w);
     if (rr > 0) R.ring(w.x, 0.2, w.z, Math.max(0, rr - o.band / 2), rr + o.band / 2, RED[0], RED[1], RED[2], 1.4);
   }
+  // the frame's skinned figures (07j_skin.js), after every solid draw
+  SKIN.flush();
   R.end();
 }

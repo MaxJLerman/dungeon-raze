@@ -233,9 +233,10 @@
   `#define SEE`, which the block sits under (`#ifdef SEE`). `R.setWorld`
   picks once per world: `litSee` only when the world's `mat` holds a
   `MAT.PROP` byte (the Grove), `litPlain` otherwise (the cave, the big cave,
-  the sewer, the hall), and every draw of the frame (world and figures) uses
-  the one picked. The uniforms are the same in both; `begin` uploads the
-  segment only when the program has `uSeeR`. `R.seeing` says which is in use,
+  the sewer, the hall), and every draw of the frame (world and block figures)
+  uses the one picked; a skinned figure draws with its own program, built
+  without `SEE` ("The skinned program"). The uniforms are the same in both;
+  the frame's uniforms upload the segment only when the program has `uSeeR`. `R.seeing` says which is in use,
   for tests. The Grove's own draws still pay the cost; nothing measured it
   on a phone yet. `tests/t38.mjs` checks the pick ("only a world with props
   draws with the see-through program").
@@ -268,10 +269,12 @@
   before and after the change. **Phones:** at 0 the cost is three uniform
   uploads per `R.trip` call (five or six a frame) and two branches not taken;
   the warp itself is a few multiplies per pixel and runs only in her fight.
-  `R.trip(k, hue, dark)` sets the three on the program `begin()` bound,
-  valid between `begin()` and `end()`; `begin()` sets all three to 0.
-  `R.tripV` holds the last values set, for tests (t42 wraps `R.drawNode` and
-  `R.drawWorld` to read it at each draw). **The order in `render()`**, with
+  `R.trip(k, hue, dark)` sets the three on the program bound now (the
+  world's lit program, or the skinned one inside `SKIN.flush`, below), valid
+  between `begin()` and `end()`; `begin()` sets all three to 0 and
+  `R.useProg` puts the current three on every program it binds.
+  `R.tripV` holds the last values set: `SKIN.queue` notes them, and tests read
+  them (t42 wraps `R.drawNode` and `R.drawWorld` to read it at each draw). **The order in `render()`**, with
   `k = tripAmount()` and the hue `tripHue(G.t)` (`0.9 + 0.35 sin(0.3 t)`,
   0.9 under `G.rm`; 0 with no trip):
   - the world: `R.trip(k, hue, 0)`;
@@ -323,9 +326,11 @@
   stays what `genHub` returned. Code that needs the drawn mesh reads the
   books from `hubBooks` again; nothing does today. `R.drawWorld(ids)` draws the whole world when `ids` is `null` or
   the world has no pieces, otherwise only those pieces (ranges of the
-  vertices). `R.stats` is `{ draws, tris }`, reset in `begin` each frame, so
-  `R.stats.tris` after a frame is the world triangles that frame drew (figures
-  count toward `draws` only, effects toward neither). `R.boxVisible(box)`
+  vertices). `R.stats` is `{ draws, tris, figTris, skinDraws }`, reset in `begin` each
+  frame, so `R.stats.tris` after a frame is the world triangles that frame drew
+  and the skinned figures' (block figures count toward `draws` only, effects
+  toward neither). `figTris` and `skinDraws` are the skinned share of `tris`
+  and `draws`, so the frame test's Triangles and Draws stay whole-frame counts. `R.boxVisible(box)`
   tests `[x0, y0, z0, x1, y1, z1]` against the view of the current frame.
   `render()` passes `R.drawWorld` the ids from `visiblePieces`, which keeps
   the pieces within the world's own `w.cut` metres of the camera. The sewer
@@ -333,7 +338,82 @@
   have `pieces: null` and `cut: 0` and are drawn whole.
 - `R.nodePos(node, x, y, z)` returns a world position on a figure, valid after
   that figure has been drawn in the current frame.
+- `R.drawNode(root, rim, pm)` and `R.placeNode(root, pm)` take an optional
+  parent matrix `pm` for the root (identity when left out), so a part can hang
+  from a matrix that is not a node's (a socket of a rigged body, later).
 - `R.toScreen(x, y, z)` projects to CSS pixels for HUD elements.
+
+## The skinned program (`07j_skin.js`)
+
+A rigged body (`characters.md`) is drawn by its own program, built from the lit
+fragment shader, so it is lit, tooned, rimmed, fogged and tripped as a block
+figure is.
+
+**The seam in `R`** (`02_gl.js`, part of the co-op host copy, so nothing in it
+touches a canvas until `init`), and nothing more:
+
+- `FS_LIT` has a `#ifdef TEX` branch: `uniform sampler2D uTex; in vec2 vUV;`
+  and the base colour multiplied by `texture(uTex, vUV).rgb`. Without the
+  define it compiles to what it did; `litPlain` and `litSee` do not define it.
+- `R.litProg(vs, defs)` builds `{ p, u }` from the vertex source `vs` and
+  `FS_LIT` with a `#define` for each name in `defs`, put after the precision
+  line. `litSee` is now `litProg(VS_LIT, ["SEE"])`, the same text as before.
+- `R.useProg(pr)` is the only way the program changes in a frame. It binds
+  `pr`, or the world's lit program (`litPlain` or `litSee`) for `null`, gives
+  it the frame's uniforms (`frameUniforms`: the camera, the lights, ambient,
+  fog, time, glow and the see-through segment, the block `begin` wrote) the
+  first time it is bound in the frame (each program notes the frame number it
+  last got them in), and the current trip values every time. `begin()` bumps
+  the frame number, zeroes `R.tripV` and calls `useProg(null)`; `end()` binds
+  the effects program, which `R.trip` then writes nothing to.
+- `R.gl` is the context, `null` before `init`.
+- `R.stats.figTris` and `R.stats.skinDraws`, and the parent matrix of
+  `drawNode` and `placeNode` (above).
+
+**The draw.** `VS_SKIN` reads position (location 0), UV (4), joints (5) and
+weights (6) with the file's own types: positions normalised `UNSIGNED_SHORT`
+with a stride of 8, so a vertex is only meaningful after skinning (the
+quantisation is folded into the inverse bind matrices); joints `UNSIGNED_BYTE`
+read as floats and rounded; weights normalised bytes. Each joint matrix is
+already world × joint × inverse bind, so the vertex shader has no model
+matrix: the world position is the weighted sum of four joint matrices times the
+position. `vC` is white with no glow (`uGlow` touches no figure), `vMat` 0.
+The joint matrices live in one `RGBA32F` texture 256 texels wide (four a joint,
+so at most 64 joints) and `SKIN_MAX` (256) high, one row a figure, read with
+`texelFetch` (core WebGL2; filters `NEAREST`, no extension asked for). The
+sampler is `highp`, since a vertex shader's default for samplers is `lowp`.
+Base-colour images are `SRGB8_ALPHA8`, mipmapped, unflipped (glTF's UV origin is
+the image's top left), so the shader reads them in linear light as it works.
+
+`SKIN.queue(meshes, mats, nJ, rim, em)` copies `mats` into the frame's next row
+and notes `rim`, `em` and `R.tripV`; past `SKIN_MAX` rows it returns `false`
+and queues nothing, and the caller draws its block figure (never with another
+figure's joints). `render()` calls `SKIN.flush()` just before `R.end()`, after
+every solid draw: it uploads the rows used in one `texSubImage2D`, binds the
+skinned program (`R.litProg(VS_SKIN, ["TEX"])`, built on the first flush) with
+`R.useProg`, sets `uToon` 1, and draws the queue grouped by mesh (one VAO and
+texture bind per mesh, then a draw per item that holds it, with that item's
+row, rim, emissive and trip: `R.trip` is called only when the item's values
+differ from those set). Each draw adds to `draws`, `tris`, `skinDraws` and
+`figTris`. It ends by putting back the trip values it found, calling
+`R.useProg(null)` and emptying the queue, so every draw after it behaves as
+before. An empty queue does nothing at all.
+
+**A frame with no skinned draw is what it was, byte for byte.** Hashes of
+whole frames (hall and cave 99, `G.t` 5, the camera pinned, `toDataURL` read in
+the same task as the draw) were the same before and after the seam, under
+`blocks` and `rigged` and drawn by `DF.render` (`render` is on `DF` for this).
+
+**Cost.** One program switch and back per frame with a skinned figure in it
+(the frame's uniforms are uploaded once more), one texture upload of the rows
+used, and a draw per mesh per figure: five for the Tanker (its five materials),
+one for a stand-in.
+
+`tests/t50.mjs` (`FIGS=rigged`, `hub`) queues the Tanker in its rest pose
+beside the player and takes `shots/rig-rest.png`: the Ranger outfit, olive-gold
+jacket and hood, green trousers, brown boots and belt, a textured face and
+hands with fingers, in a T pose, lit and fogged like the hall, no holes or
+stretched triangles.
 
 ## Known problems
 

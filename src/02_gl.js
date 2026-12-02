@@ -33,6 +33,10 @@ const R = (() => {
     litPlain,
     litSee,
     fx,
+    // the program bound now (useProg), and the frame each program was last
+    // given the frame's uniforms in
+    cur = null,
+    frameNo = 0,
     world = null;
   const prims = {};
   const VP = new Float32Array(16),
@@ -73,7 +77,8 @@ const R = (() => {
     // what the ambient light is multiplied by
     ambK: 1,
   };
-  const stats = { draws: 0, tris: 0 };
+  // figTris and skinDraws are the skinned draws' share of tris and draws
+  const stats = { draws: 0, tris: 0, figTris: 0, skinDraws: 0 };
   // the see-through segment (setSee), and how near it a prop is thinned out
   const SEE_R = 1.1,
     seeA = new Float32Array(3),
@@ -89,6 +94,11 @@ const R = (() => {
   const FS_LIT = `#version 300 es
   precision highp float;
   in vec3 vW,vR; in vec4 vC; flat in float vMat;
+  // a textured mesh (the skinned program, 07j_skin.js): its base colour times
+  // the image's, which an SRGB8_ALPHA8 texture gives in linear light
+  #ifdef TEX
+  uniform sampler2D uTex; in vec2 vUV;
+  #endif
   uniform vec3 uCam,uAmb,uFog,uEmis,uRim,uSeeA,uSeeB; uniform float uFogD,uToon,uTime,uGlow,uSeeR,uTrip,uTripHue,uTripDark;
   uniform vec3 uLP[8]; uniform vec3 uLC[8]; uniform float uLR[8];
   out vec4 o;
@@ -148,6 +158,9 @@ const R = (() => {
     vec3 vv=uCam-vW; float fd=length(vv); vec3 v=vv/max(fd,1e-4);
     if(dot(n,v)<0.) n=-n;
     vec3 base=vC.rgb; float glow=vC.a*uGlow, wet=0.;
+  #ifdef TEX
+    base*=texture(uTex,vUV).rgb;
+  #endif
     if(vMat>1.5&&vMat<2.5){
       vec3 wa=water(vW.xz,uTime);
       n=normalize(vec3(-wa.x,1.,-wa.y));
@@ -347,7 +360,7 @@ const R = (() => {
     // the lit program twice: without the see-through discard, which every
     // world but one with props uses, and with it (setWorld picks)
     litPlain = lit = prog(VS_LIT, FS_LIT);
-    litSee = prog(VS_LIT, FS_LIT.replace("precision highp float;", "precision highp float;\n  #define SEE"));
+    litSee = litProg(VS_LIT, ["SEE"]);
     fx = prog(VS_FX, FS_FX);
     buildPrims();
     // a mesh with no material reads plain
@@ -368,6 +381,12 @@ const R = (() => {
     gl.depthFunc(gl.LEQUAL);
     gl.disable(gl.CULL_FACE);
     return true;
+  }
+  // The lit fragment shader with vertex source vs and a #define for each name
+  // in defs (SEE, TEX), as { p, u }.
+  function litProg(vs, defs) {
+    const d = defs.map((n) => "\n  #define " + n).join("");
+    return prog(vs, FS_LIT.replace("precision highp float;", "precision highp float;" + d));
   }
   // pieces, when given, are ranges of the mesh that drawWorld can draw alone
   function setWorld(pos, col, mat = null, pieces = null) {
@@ -442,8 +461,21 @@ const R = (() => {
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.disable(gl.BLEND);
     gl.depthMask(true);
-    gl.useProgram(lit.p);
-    const u = lit.u;
+    frameNo++;
+    tripV.k = tripV.hue = tripV.dark = 0;
+    useProg(null);
+    nA = 0;
+    nD = 0;
+    stats.draws = 0;
+    stats.tris = 0;
+    stats.figTris = 0;
+    stats.skinDraws = 0;
+  }
+  // The frame's uniforms (camera, light, fog, the see-through segment), which
+  // every lit program takes once a frame, the first time it is bound.
+  function frameUniforms(pr) {
+    const u = pr.u,
+      fg = env.fog;
     gl.uniformMatrix4fv(u.uVP, false, VP);
     gl.uniform3f(u.uCam, cam.x, cam.y, cam.z);
     gl.uniform3f(u.uAmb, env.amb[0] * env.ambK, env.amb[1] * env.ambK, env.amb[2] * env.ambK);
@@ -454,24 +486,36 @@ const R = (() => {
     gl.uniform3fv(u.uLP, LP);
     gl.uniform3fv(u.uLC, LC);
     gl.uniform1fv(u.uLR, LR);
-    trip(0, 0, 0);
     if (u.uSeeR) {
       gl.uniform3fv(u.uSeeA, seeA);
       gl.uniform3fv(u.uSeeB, seeB);
       gl.uniform1f(u.uSeeR, api.seeOff ? 0 : SEE_R);
     }
-    nA = 0;
-    nD = 0;
-    stats.draws = 0;
-    stats.tris = 0;
   }
-  // The bad trip's warp for the draws that follow, on the program begin()
-  // bound: k the amount (0 to 1), hue the turn of the hue at k 1 (radians),
-  // dark how far to darken (0 to 1). Valid between begin() and end(); begin()
-  // sets all three to 0. tripV holds the last values set, for tests.
+  // The only way the program changes in a frame: binds pr, or the world's lit
+  // program for null, gives it the frame's uniforms the first time it is bound
+  // in the frame and the current trip values every time.
+  function useProg(pr) {
+    pr = pr || lit;
+    gl.useProgram(pr.p);
+    cur = pr;
+    if (pr.frame !== frameNo) {
+      pr.frame = frameNo;
+      frameUniforms(pr);
+    }
+    const u = pr.u;
+    gl.uniform1f(u.uTrip, tripV.k);
+    gl.uniform1f(u.uTripHue, tripV.hue);
+    gl.uniform1f(u.uTripDark, tripV.dark);
+  }
+  // The bad trip's warp for the draws that follow, on the program bound now
+  // (useProg puts the values on each program it binds): k the amount (0 to
+  // 1), hue the turn of the hue at k 1 (radians), dark how far to darken (0 to
+  // 1). Valid between begin() and end(); begin() sets all three to 0. tripV
+  // holds the last values set: SKIN.queue notes them, and tests read them.
   const tripV = { k: 0, hue: 0, dark: 0 };
   function trip(k, hue, dark) {
-    const u = lit.u;
+    const u = (cur || lit).u;
     gl.uniform1f(u.uTrip, k);
     gl.uniform1f(u.uTripHue, hue);
     gl.uniform1f(u.uTripDark, dark);
@@ -556,11 +600,12 @@ const R = (() => {
     }
     for (let i = 0; i < n.ch.length; i++) walk(n.ch[i], n.m, rim);
   }
-  function drawNode(root, rim) {
+  // pm, when given, is the root's parent matrix (identity when left out)
+  function drawNode(root, rim, pm) {
     gl.bindVertexArray(null);
     gl.vertexAttrib4f(1, 1, 1, 1, 0);
     gl.uniform1f(lit.u.uToon, 1);
-    walk(root, ID, rim || [0, 0, 0]);
+    walk(root, pm || ID, rim || [0, 0, 0]);
   }
   // a figure's matrices as drawNode works them out, with nothing drawn, so
   // that nodePos can be read on a figure that is not drawn this frame
@@ -570,8 +615,8 @@ const R = (() => {
     M4.mul(n.m, pm, _L);
     for (let i = 0; i < n.ch.length; i++) placeWalk(n.ch[i], n.m);
   }
-  function placeNode(root) {
-    placeWalk(root, ID);
+  function placeNode(root, pm) {
+    placeWalk(root, pm || ID);
   }
   // world position of a node-local point (after drawNode or placeNode
   // computed matrices)
@@ -674,6 +719,7 @@ const R = (() => {
   }
   function end() {
     gl.useProgram(fx.p);
+    cur = fx;
     gl.uniformMatrix4fv(fx.u.uVP, false, VP);
     gl.uniform3f(fx.u.uCam, cam.x, cam.y, cam.z);
     gl.bindVertexArray(fxVao);
@@ -709,6 +755,8 @@ const R = (() => {
   }
   const api = {
     init,
+    litProg,
+    useProg,
     setWorld,
     setCam,
     setSee,
@@ -736,6 +784,10 @@ const R = (() => {
     // whether the world set draws with the see-through program (for tests)
     get seeing() {
       return lit === litSee;
+    },
+    // the WebGL context, null before init (the skinned draw, 07j_skin.js)
+    get gl() {
+      return gl || null;
     },
   };
   return api;

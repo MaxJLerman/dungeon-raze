@@ -1,6 +1,7 @@
-// ---------- glTF binary reader ----------
-// Reads only what the asset step writes (docs/notes/characters.md, "The model
-// reader"): no DOM, no WebGL, no fetch. A later task adds those below.
+// ---------- glTF binary reader, and the asset library ----------
+// gltfParse reads only what the asset step writes (docs/notes/characters.md,
+// "The model reader"): no DOM, no WebGL, no fetch, so a Node test can run it.
+// ASSETS, below it, fetches the files and holds them on the page.
 
 // glTF component types: [typed array, bytes]
 const gltfComp = {
@@ -250,3 +251,141 @@ function gltfParse(buf) {
 
   return { joints, ibm, meshes, clips };
 }
+
+// The asset library (docs/notes/characters.md, "The asset library"). want(kind, name)
+// asks for a body or a clip set once and says how it stands: "loading",
+// "ready" or "failed". The manifest is fetched first, once. A file that does
+// not arrive or does not parse is "failed" for the page's life, with one
+// console.warn naming it, and is never asked for again; a page on file: can
+// fetch nothing and fails everything at once. Bodies and their textures and
+// meshes are uploaded once and shared by every figure that draws them.
+const ASSETS = (() => {
+  // the key a clip set's hip is held under, which no clip's name can be
+  const HIP = Symbol("hip");
+  const KEY = { body: "bodies", clips: "clips" },
+    st = { body: Object.create(null), clips: Object.create(null) },
+    got = { body: Object.create(null), clips: Object.create(null) },
+    BM = { colorSpaceConversion: "none", premultiplyAlpha: "none" };
+  let man = null,
+    manSt = null, // null (not asked), "loading", "ready" or "failed"
+    pending = 0;
+  const warn = (what, e) => console.warn("assets: could not load " + what + (e ? " (" + (e.message || e) + ")" : ""));
+  function want(kind, name) {
+    if ((kind !== "body" && kind !== "clips") || location.protocol === "file:") return "failed";
+    const s = st[kind][name];
+    if (s) return s;
+    if (manSt === "failed") return (st[kind][name] = "failed");
+    st[kind][name] = "loading";
+    if (manSt === "ready") start(kind, name);
+    else if (!manSt) loadManifest();
+    return st[kind][name];
+  }
+  function loadManifest() {
+    manSt = "loading";
+    pending++;
+    fetch("assets/manifest.json", { cache: "no-cache" })
+      .then((r) => {
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.json();
+      })
+      .then((m) => {
+        if (!m || !m.bodies || !m.clips) throw new Error("not a manifest");
+        man = m;
+      })
+      .then(
+        () => {
+          manSt = "ready";
+          // what was wanted while the manifest came
+          for (const kind in st) for (const name in st[kind]) if (st[kind][name] === "loading") start(kind, name);
+        },
+        (e) => {
+          manSt = "failed";
+          warn("assets/manifest.json", e);
+          for (const kind in st) for (const name in st[kind]) st[kind][name] = "failed";
+        },
+      )
+      .finally(() => pending--);
+  }
+  function start(kind, name) {
+    const e = Object.prototype.hasOwnProperty.call(man[KEY[kind]], name) ? man[KEY[kind]][name] : null;
+    if (!e || typeof e.file !== "string" || !e.file) {
+      st[kind][name] = "failed";
+      warn(KEY[kind] + "." + name + ": the manifest names no file");
+      return;
+    }
+    const file = "assets/" + e.file;
+    pending++;
+    fetch(file)
+      .then((r) => {
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.arrayBuffer();
+      })
+      .then((buf) => (kind === "body" ? makeBody(gltfParse(buf), e) : makeClips(gltfParse(buf), e)))
+      .then(
+        (v) => {
+          got[kind][name] = v;
+          st[kind][name] = "ready";
+        },
+        (err) => {
+          st[kind][name] = "failed";
+          warn(file, err);
+        },
+      )
+      .finally(() => pending--);
+  }
+  // A body: its joints, their rest locals and inverse bind matrices, and its
+  // meshes uploaded by level of detail (a mesh named "main:cloth" is of
+  // "main"). Each image is decoded once, so meshes that share one (the
+  // stand-in's two levels) share its texture.
+  async function makeBody(p, e) {
+    if (!p.ibm) throw new Error("no inverse bind matrices");
+    const at = (m) => m.image.bytes.byteOffset,
+      dec = new Map();
+    for (const m of p.meshes)
+      if (m.image && !dec.has(at(m)))
+        dec.set(at(m), createImageBitmap(new Blob([m.image.bytes], { type: m.image.mime }), BM));
+    const tex = new Map();
+    for (const [k, bm] of dec) {
+      const b = await bm;
+      tex.set(k, SKIN.tex(b));
+      b.close();
+    }
+    const lods = {};
+    for (const m of p.meshes) {
+      const lod = m.name.split(":")[0];
+      (lods[lod] || (lods[lod] = [])).push(SKIN.mesh(m, m.image ? tex.get(at(m)) : null));
+    }
+    return {
+      joints: p.joints.map((j) => j.name),
+      parent: Int16Array.from(p.joints, (j) => j.parent),
+      rest: p.joints.map((j) => ({ t: j.t, r: j.r, s: j.s })),
+      // a copy, so the file's buffer can go
+      ibm: new Float32Array(p.ibm),
+      hip: e.hip,
+      nJ: p.joints.length,
+      lods,
+    };
+  }
+  // A clip set: each clip as gltfParse gives it with the manifest's loop, and
+  // the set's hip (the pelvis rest height its clips were written for) under
+  // HIP, a symbol, so it is not one of the names and cannot meet one.
+  function makeClips(p, e) {
+    const out = {};
+    for (const name in p.clips) {
+      const m = e.clips && e.clips[name];
+      out[name] = Object.assign(p.clips[name], { loop: !!(m && m.loop) });
+    }
+    out[HIP] = e.hip;
+    return out;
+  }
+  return {
+    want,
+    HIP,
+    body: (name) => (st.body[name] === "ready" ? got.body[name] : null),
+    clips: (set) => (st.clips[set] === "ready" ? got.clips[set] : null),
+    pending: () => pending,
+    get manifest() {
+      return man;
+    },
+  };
+})();

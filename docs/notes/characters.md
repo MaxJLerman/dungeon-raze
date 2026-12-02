@@ -243,6 +243,78 @@ it with `src/01_math.js` before it, as `tests/t48-gltf.mjs` does. It returns:
   (it is `pelvis` in the real files) and does not look at its name; two joints with one
   throw. A clip with no translation channel has `hip` null.
 
+## The asset library (`ASSETS`)
+
+`ASSETS` (`src/07i_gltf.js`, below `gltfParse`, page code only) fetches the
+files of `assets/` and holds them for the page's life.
+
+- `ASSETS.want(kind, name)`, `kind` `"body"` or `"clips"`, returns
+  `"loading"`, `"ready"` or `"failed"`. The first call for anything fetches
+  `assets/manifest.json` (with `cache: "no-cache"`, once); each name's file is
+  fetched the first time it is wanted once the manifest is in (names wanted
+  while it comes are fetched when it arrives). The files are named by their
+  hash, so they are fetched with the browser's default caching.
+- **A file that does not arrive** (an HTTP error, a network failure), **does
+  not parse** (`gltfParse` throws, an image will not decode) or **has no entry
+  or no `file`** in the manifest is `"failed"` for the page's life, with one
+  `console.warn` naming it (a warning, not an error: the harness fails a run on
+  a logged error), and is never asked for again. A manifest that fails fails
+  everything wanted, now and later. On `file:` `want` returns `"failed"` at
+  once and fetches nothing, so a page opened from a file draws block figures.
+- `ASSETS.body(name)` is `null` until `"ready"`, then `{ joints /* names */,
+  parent /* Int16Array, -1 for the root */, rest /* per joint { t, r, s } */,
+  ibm /* Float32Array, nJ x 16, a copy */, hip /* the manifest's */, nJ,
+  lods: { [lod]: [skin meshes] } }`. A mesh named `main:cloth` goes in
+  `lods.main`; the stand-in's are named `near` and `far`. Every mesh is
+  uploaded by `SKIN.mesh` and every image by `SKIN.tex` once, before the body
+  is `"ready"`: the Tanker's `lods.main` holds 5 meshes (cloth, arm skin,
+  head, brows, eyes) of 15,999 triangles in all, and the stand-in's two levels
+  share one texture (an image is decoded once per place in the file).
+  Images are decoded with `createImageBitmap` (`colorSpaceConversion: "none"`,
+  `premultiplyAlpha: "none"`). These belong to `ASSETS` and are shared by
+  every figure that draws them.
+- `ASSETS.clips(set)` is `null` until `"ready"`, then `{ [name]: clip }`, each
+  clip as `gltfParse` gives it plus `loop` from the manifest. **The set's `hip`**
+  (the pelvis rest height its clips were written for; a later task rescales
+  pelvis travel by `body.hip / set.hip`) is on the same object under the key
+  `ASSETS.HIP`, a `Symbol`: no clip's name can be it, and `Object.keys` and
+  `for ... in` list the clips alone. Read it as `ASSETS.clips("core")[ASSETS.HIP]`.
+- `ASSETS.pending()` is the number of fetches under way, each counted until
+  its name is settled (`"ready"` or `"failed"`, so decoding and uploading
+  count). `ASSETS.manifest` is the parsed manifest or `null`; tests add
+  entries to it.
+
+## The skinned draw (`SKIN`)
+
+`SKIN` (`src/07j_skin.js`, page code only) uploads and draws skinned meshes;
+the program and the joint texture are in `rendering.md`, "The skinned program".
+
+- `SKIN.mesh(parsedMesh, tex)` uploads one mesh of `gltfParse`'s and returns
+  `{ vao, n /* indices */, tris, tex, ix /* the index type */ }`. Each
+  attribute goes to `vertexAttribPointer` with its own `size`, `type`, `norm`
+  and `stride` (position 0, UV 4, joints 5, weights 6): the bodies' positions
+  are strided shorts, and reading them as packed would scramble the body. A
+  mesh with no image gets a white 1 x 1 texture.
+- `SKIN.tex(bitmap)` returns an `SRGB8_ALPHA8` texture, mipmapped.
+- `SKIN.queue(meshes, mats, nJ, rim, em)` queues a figure for this frame:
+  `mats` is `nJ x 16` floats, each joint's world x joint x inverse bind. There
+  is **no bind pose with identity joint matrices**: the positions are
+  quantised to the file's box and only the inverse bind matrices undo that.
+  Returns `false`, queuing nothing, once `SKIN_MAX` (256) figures are queued.
+- `SKIN.flush()` draws and empties the queue; `render()` calls it.
+
+`tests/t50.mjs` (run with `FIGS=rigged` in `hub` mode) holds `ASSETS` and
+`SKIN`: nothing asked of `assets/` before a body is wanted; the Tanker
+`"ready"` with 53 joints and its five meshes; the rest pose (its own helper:
+each joint's rest world from the `rest` locals down the `parent` chain, times
+its inverse bind, premultiplied by a place beside the player) drawn with one
+draw per mesh and 15,999 figure triangles; two requests (manifest and body); a
+missing file, a file that is not a glTF binary and an entry with no file each
+`"failed"` and asked for once (or never); a clip set with its loops and `HIP`;
+each queued figure drawn under the trip it was queued under, the frame's trip
+put back; and the 257th `queue` refused with the frame still drawn. Look at
+`shots/rig-rest.png`.
+
 ## The asset step
 
 `tools/assets/build.mjs` (run by hand, never by `build.mjs`) makes the model files
@@ -390,7 +462,8 @@ to the top of the hood, and its box is X -0.899 to 0.899 (the arms out),
 Y -0.004 to 1.865, Z -0.206 to 0.167. `hip` (the pelvis's rest height) is
 0.9491 m on both bodies.
 
-**Looks, seen only in Node** (the page cannot draw a body until a later task):
+**Looks, seen first in Node** (the page draws the body since `ASSETS` and `SKIN`,
+below; `shots/rig-rest.png` from `t50` shows these colours in the hall's light):
 the cloth's peak hue is 95 degrees and moves to 45, which takes 36.5% of the
 cloth image's pixels. The light-green jacket and hood turn olive-gold;
 the dark-green trousers and sleeves sit near 130 to 145 degrees, at or past the
