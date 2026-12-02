@@ -3,6 +3,17 @@
 // parse is "failed" and asked for once, and a frame with more figures than rows still draws.
 // Run with: node build.mjs && FIGS=rigged SCRIPT=$PWD/tests/t50.mjs node test.mjs hub
 // Every step returns an object with a boolean `pass`.
+import fs from "node:fs";
+
+// How many meshes the Tanker's file holds for `main`, counted from the committed file: one per
+// primitive of each mesh whose name starts "main" (gltfParse gives one entry per primitive).
+const ASSETS_DIR = new URL("../assets/", import.meta.url),
+  TANKER = JSON.parse(fs.readFileSync(new URL("manifest.json", ASSETS_DIR), "utf8")).bodies.tanker.file,
+  GLB = fs.readFileSync(new URL(TANKER, ASSETS_DIR)),
+  GLB_JSON = JSON.parse(GLB.subarray(20, 20 + GLB.readUInt32LE(12)).toString("utf8")),
+  MAIN_MESHES = GLB_JSON.meshes
+    .filter((m) => m.name.startsWith("main"))
+    .reduce((n, m) => n + m.primitives.length, 0);
 const step = (name, body, extra = {}) => ({
   name,
   eval: `(async () => { const { G, R, ASSETS, SKIN, SKIN_MAX } = DF; G.manual = true;
@@ -50,12 +61,12 @@ export default [
     const s = await settle("body", "tanker"), b = ASSETS.body("tanker");
     return { pass: s === "ready" && !!b && ASSETS.pending() === 0, s };`),
   step("the body has the house's 53 joints and the five materials of main", `
-    const b = ASSETS.body("tanker"), m = b.lods.main;
+    const b = ASSETS.body("tanker"), m = b.lods.main, want = ${MAIN_MESHES};
     // one mesh per material of main (cloth, arm skin, head, brows, eyes), each with a texture
     return { pass: b.nJ === 53 && b.joints.length === 53 && b.parent.length === 53 && b.rest.length === 53 &&
-        b.ibm.length === 53 * 16 && b.hip === 0.9491 && m.length >= 1 && m.length <= 5 &&
+        b.ibm.length === 53 * 16 && b.hip === 0.9491 && want <= 5 && m.length === want &&
         m.every((x) => x.vao && x.tex && x.n === x.tris * 3) && m.reduce((t, x) => t + x.tris, 0) === 15999,
-      nJ: b.nJ, main: m.length, tris: m.map((x) => x.tris), hip: b.hip };`),
+      nJ: b.nJ, main: m.length, want, tris: m.map((x) => x.tris), hip: b.hip };`),
   step("the body queued in its rest pose is drawn, one draw per material", `${REST}
     const b = ASSETS.body("tanker"), mats = restMats(b, spot()), f0 = SKIN.flush;
     window.__restMats = mats;
@@ -119,4 +130,53 @@ export default [
     const next = R.stats.skinDraws;
     return { pass: SKIN_MAX === 256 && ok === 256 && extra === false && full === 256 * b.lods.main.length &&
         draws > full && next === 0, ok, extra, full, next };`),
+  // The real loading path with the network stood in for: fetch answers the two test-only names with
+  // the Tanker's own bytes, as they are (meshfail) or with every image but the first overwritten
+  // with zeros past its first 16 bytes (badimg), so the file parses and its images do not decode.
+  step("a body that fails while loading warns once, logs no error and deletes what it made", `
+    const gl = R.gl, file = "assets/" + ASSETS.manifest.bodies.tanker.file;
+    const good = await (await fetch(file)).arrayBuffer(), bad = good.slice(0), dv = new DataView(bad);
+    const jl = dv.getUint32(12, true), json = JSON.parse(new TextDecoder().decode(new Uint8Array(bad, 20, jl))), bin = 28 + jl;
+    json.images.slice(1).forEach((im) => { const v = json.bufferViews[im.bufferView]; new Uint8Array(bad, bin + (v.byteOffset || 0) + 16, v.byteLength - 16).fill(0); });
+    const f0 = window.fetch;
+    window.fetch = (u, o) => /badimg[.]glb$/.test(u) ? Promise.resolve(new Response(bad)) :
+      /meshfail[.]glb$/.test(u) ? Promise.resolve(new Response(good)) : f0(u, o);
+    // what is made and deleted while loading, the warnings, the errors and unhandled rejections
+    const n = {}, saved = {};
+    for (const k of ["createTexture", "deleteTexture", "createVertexArray", "deleteVertexArray", "createBuffer", "deleteBuffer"]) {
+      saved[k] = gl[k]; n[k] = 0; gl[k] = (...a) => (n[k]++, saved[k].apply(gl, a));
+    }
+    const warns = [], errs = [], cw = console.warn, ce = console.error, rej = (ev) => errs.push("unhandled " + ev.reason);
+    console.warn = (...a) => (warns.push(a.join(" ")), cw(...a));
+    console.error = (...a) => (errs.push(a.join(" ")), ce(...a));
+    window.addEventListener("unhandledrejection", rej);
+    const m0 = SKIN.mesh;
+    let made = 0;
+    try {
+      ASSETS.manifest.bodies.badimg = { file: "badimg.glb", hip: 0.9491 };
+      const a = await settle("body", "badimg");
+      await sleep(300);
+      const imgs = { ...n }, warnsA = warns.length;
+      for (const k in n) n[k] = 0;
+      // a mesh upload that throws on the third mesh, after five textures and two meshes are made
+      SKIN.mesh = (...x) => { if (++made === 3) throw new Error("test: the third mesh fails"); return m0(...x); };
+      ASSETS.manifest.bodies.meshfail = { file: "meshfail.glb", hip: 0.9491 };
+      const b = await settle("body", "meshfail");
+      await sleep(300);
+      const ups = { ...n };
+      return { pass: a === "failed" && warnsA === 1 && /badimg/.test(warns[0]) && imgs.createTexture === 0 &&
+          imgs.createVertexArray === 0 && imgs.createBuffer === 0 &&
+          b === "failed" && warns.length === 2 && /meshfail/.test(warns[1]) &&
+          ups.createTexture === 5 && ups.deleteTexture === 5 && ups.createVertexArray === 2 && ups.deleteVertexArray === 2 &&
+          ups.createBuffer === 10 && ups.deleteBuffer === 10 &&
+          errs.length === 0 && ASSETS.pending() === 0 && ASSETS.body("badimg") === null && ASSETS.body("meshfail") === null,
+        a, b, warns, errs, imgs, ups, pending: ASSETS.pending() };
+    } finally {
+      SKIN.mesh = m0;
+      window.fetch = f0;
+      for (const k in saved) gl[k] = saved[k];
+      console.warn = cw;
+      console.error = ce;
+      window.removeEventListener("unhandledrejection", rej);
+    }`),
 ];

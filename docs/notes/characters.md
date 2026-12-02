@@ -261,6 +261,13 @@ files of `assets/` and holds them for the page's life.
   a logged error), and is never asked for again. A manifest that fails fails
   everything wanted, now and later. On `file:` `want` returns `"failed"` at
   once and fetches nothing, so a page opened from a file draws block figures.
+- **A body that fails while loading frees what it made.** Every image decode is
+  waited for together (`Promise.allSettled`), so a bad image never leaves a
+  rejection unhandled (which would log an error); if any decode fails, or a
+  texture or mesh upload throws, every decoded bitmap is closed and every
+  texture and mesh the body made is deleted (`SKIN.free`) before it is marked
+  `"failed"`. `SKIN.mesh` and `SKIN.tex` delete their own half-made objects
+  when they throw.
 - `ASSETS.body(name)` is `null` until `"ready"`, then `{ joints /* names */,
   parent /* Int16Array, -1 for the root */, rest /* per joint { t, r, s } */,
   ibm /* Float32Array, nJ x 16, a copy */, hip /* the manifest's */, nJ,
@@ -290,12 +297,14 @@ files of `assets/` and holds them for the page's life.
 the program and the joint texture are in `rendering.md`, "The skinned program".
 
 - `SKIN.mesh(parsedMesh, tex)` uploads one mesh of `gltfParse`'s and returns
-  `{ vao, n /* indices */, tris, tex, ix /* the index type */ }`. Each
+  `{ vao, n /* indices */, tris, tex, ix /* the index type */, bufs }`. Each
   attribute goes to `vertexAttribPointer` with its own `size`, `type`, `norm`
   and `stride` (position 0, UV 4, joints 5, weights 6): the bodies' positions
   are strided shorts, and reading them as packed would scramble the body. A
   mesh with no image gets a white 1 x 1 texture.
 - `SKIN.tex(bitmap)` returns an `SRGB8_ALPHA8` texture, mipmapped.
+- `SKIN.free(meshes, texs)` deletes meshes (vertex array and `bufs`) and
+  textures made by the two above, never the shared white one.
 - `SKIN.queue(meshes, mats, nJ, rim, em)` queues a figure for this frame:
   `mats` is `nJ x 16` floats, each joint's world x joint x inverse bind. There
   is **no bind pose with identity joint matrices**: the positions are
@@ -312,7 +321,15 @@ draw per mesh and 15,999 figure triangles; two requests (manifest and body); a
 missing file, a file that is not a glTF binary and an entry with no file each
 `"failed"` and asked for once (or never); a clip set with its loops and `HIP`;
 each queued figure drawn under the trip it was queued under, the frame's trip
-put back; and the 257th `queue` refused with the frame still drawn. Look at
+put back; the 257th `queue` refused with the frame still drawn; and two
+bodies that fail while loading, served by a stand-in `fetch` from the Tanker's
+own bytes (`badimg`, its images after the first zeroed past 16 bytes, so the
+file parses and they do not decode; `meshfail`, the file whole with
+`SKIN.mesh` made to throw on the third mesh), each `"failed"` with one warning,
+no logged error or unhandled rejection, `pending()` back to 0, and every
+texture, vertex array and buffer made deleted (none made for `badimg`; 5, 2
+and 10 made and deleted for `meshfail`). The count of `main` meshes is read
+from the committed file by the test. Look at
 `shots/rig-rest.png`.
 
 ## The asset step

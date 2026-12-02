@@ -336,7 +336,10 @@ const ASSETS = (() => {
   // A body: its joints, their rest locals and inverse bind matrices, and its
   // meshes uploaded by level of detail (a mesh named "main:cloth" is of
   // "main"). Each image is decoded once, so meshes that share one (the
-  // stand-in's two levels) share its texture.
+  // stand-in's two levels) share its texture. Every decode is waited for
+  // (allSettled, so no rejection goes unhandled); if any fails, or an upload
+  // throws, every bitmap is closed and every texture and mesh this body made
+  // is deleted before the throw marks it failed.
   async function makeBody(p, e) {
     if (!p.ibm) throw new Error("no inverse bind matrices");
     const at = (m) => m.image.bytes.byteOffset,
@@ -344,16 +347,31 @@ const ASSETS = (() => {
     for (const m of p.meshes)
       if (m.image && !dec.has(at(m)))
         dec.set(at(m), createImageBitmap(new Blob([m.image.bytes], { type: m.image.mime }), BM));
-    const tex = new Map();
-    for (const [k, bm] of dec) {
-      const b = await bm;
-      tex.set(k, SKIN.tex(b));
-      b.close();
-    }
-    const lods = {};
-    for (const m of p.meshes) {
-      const lod = m.name.split(":")[0];
-      (lods[lod] || (lods[lod] = [])).push(SKIN.mesh(m, m.image ? tex.get(at(m)) : null));
+    const keys = [...dec.keys()],
+      res = await Promise.allSettled(dec.values()),
+      texs = [],
+      meshes = [],
+      lods = {};
+    try {
+      const bad = res.find((r) => r.status === "rejected");
+      if (bad) throw bad.reason;
+      const tex = new Map();
+      res.forEach((r, i) => {
+        const t = SKIN.tex(r.value);
+        texs.push(t);
+        tex.set(keys[i], t);
+      });
+      for (const m of p.meshes) {
+        const lod = m.name.split(":")[0],
+          sm = SKIN.mesh(m, m.image ? tex.get(at(m)) : null);
+        meshes.push(sm);
+        (lods[lod] || (lods[lod] = [])).push(sm);
+      }
+    } catch (err) {
+      SKIN.free(meshes, texs);
+      throw err;
+    } finally {
+      for (const r of res) if (r.status === "fulfilled") r.value.close();
     }
     return {
       joints: p.joints.map((j) => j.name),

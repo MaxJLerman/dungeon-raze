@@ -63,7 +63,7 @@ function finishFigure(f) {
 const C_ = (h, m) => hexc(h, m);
 function makePlayerFig(id) {
   let f;
-  const SKIN = C_(0xd9b99b);
+  const SKIN_C = C_(0xd9b99b);
   const cape = (col, w, h) => {
     f.cape = f.chest.add(new Nd());
     f.cape.p = [0, f.o.th * 0.96, -f.o.d / 2 - 0.03];
@@ -73,7 +73,7 @@ function makePlayerFig(id) {
     f = makeFigure({
       body: C_(0x4a2f2a),
       trim: C_(0xd97a2b),
-      skin: SKIN,
+      skin: SKIN_C,
       limb: C_(0x5a3a33),
       legc: C_(0x2a2326),
       w: 0.58,
@@ -95,7 +95,7 @@ function makePlayerFig(id) {
     f = makeFigure({
       body: C_(0x566273),
       trim: C_(0xd9c27a),
-      skin: SKIN,
+      skin: SKIN_C,
       limb: C_(0x47515f),
       legc: C_(0x2c333d),
       w: 0.64,
@@ -125,7 +125,7 @@ function makePlayerFig(id) {
     f = makeFigure({
       body: C_(0x3a2a5c),
       trim: C_(0xb48cff),
-      skin: SKIN,
+      skin: SKIN_C,
       limb: C_(0x2f224a),
       legc: C_(0x241a3a),
       w: 0.44,
@@ -147,7 +147,7 @@ function makePlayerFig(id) {
     f = makeFigure({
       body: C_(0x2f4a35),
       trim: C_(0xa6d96a),
-      skin: SKIN,
+      skin: SKIN_C,
       limb: C_(0x3a5a41),
       legc: C_(0x23301f),
     });
@@ -174,7 +174,7 @@ function makePlayerFig(id) {
     f = makeFigure({
       body: C_(0xc9d3e6),
       trim: C_(0x5f8cf0),
-      skin: SKIN,
+      skin: SKIN_C,
       limb: C_(0xb4c0d8),
       legc: C_(0x3a4560),
       w: 0.5,
@@ -209,7 +209,7 @@ function makePlayerFig(id) {
     f = makeFigure({
       body: C_(0x23232a),
       trim: C_(0x7a1f24),
-      skin: SKIN,
+      skin: SKIN_C,
       limb: C_(0x2a2a31),
       legc: C_(0x18181d),
       w: 0.54,
@@ -255,7 +255,7 @@ function makePlayerFig(id) {
     f = makeFigure({
       body: C_(0x4b4f3a),
       trim: C_(0xe8c62a),
-      skin: SKIN,
+      skin: SKIN_C,
       limb: C_(0x3d4130),
       legc: C_(0x2b2d24),
       w: 0.62,
@@ -295,7 +295,7 @@ function makePlayerFig(id) {
     f = makeFigure({
       body: C_(0x2a2233),
       trim: C_(0xd94fb0),
-      skin: SKIN,
+      skin: SKIN_C,
       limb: C_(0x2e2638),
       legc: C_(0x1d1724),
       w: 0.48,
@@ -339,7 +339,7 @@ function makePlayerFig(id) {
     f = makeFigure({
       body: C_(0x1d2733),
       trim: C_(0x3ad6e8),
-      skin: SKIN,
+      skin: SKIN_C,
       limb: C_(0x243242),
       legc: C_(0x161d27),
     });

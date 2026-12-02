@@ -34,39 +34,69 @@ const SKIN = (() => {
   const items = [],
     used = [];
   // One mesh of gltfParse's uploaded as it is: each attribute with its own
-  // size, type, normalisation and stride (positions are strided shorts).
+  // size, type, normalisation and stride (positions are strided shorts). On a
+  // throw it deletes what it made before passing the throw on.
   function mesh(m, tex) {
     const gl = R.gl,
-      vao = gl.createVertexArray();
-    gl.bindVertexArray(vao);
+      vao = gl.createVertexArray(),
+      bufs = [];
+    const buf = (target, data) => {
+      const b = gl.createBuffer();
+      bufs.push(b);
+      gl.bindBuffer(target, b);
+      gl.bufferData(target, data, gl.STATIC_DRAW);
+    };
     const attr = (loc, a) => {
-      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-      gl.bufferData(gl.ARRAY_BUFFER, a.data, gl.STATIC_DRAW);
+      buf(gl.ARRAY_BUFFER, a.data);
       gl.enableVertexAttribArray(loc);
       gl.vertexAttribPointer(loc, a.size, a.type, a.norm, a.stride, 0);
     };
-    attr(0, m.attrs.POSITION);
-    attr(4, m.attrs.TEXCOORD_0);
-    attr(5, m.attrs.JOINTS_0);
-    attr(6, m.attrs.WEIGHTS_0);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
-    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, m.index, gl.STATIC_DRAW);
-    gl.bindVertexArray(null);
-    // ix, the index type, beside what the brief names
+    try {
+      gl.bindVertexArray(vao);
+      attr(0, m.attrs.POSITION);
+      attr(4, m.attrs.TEXCOORD_0);
+      attr(5, m.attrs.JOINTS_0);
+      attr(6, m.attrs.WEIGHTS_0);
+      buf(gl.ELEMENT_ARRAY_BUFFER, m.index);
+    } catch (e) {
+      free([{ vao, bufs }], []);
+      throw e;
+    } finally {
+      gl.bindVertexArray(null);
+    }
+    // ix, the index type, and bufs, for free, beside what the brief names
     const ix = m.index instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT;
-    return { vao, n: m.index.length, tris: m.tris, tex: tex || whiteTex(), ix };
+    return { vao, n: m.index.length, tris: m.tris, tex: tex || whiteTex(), ix, bufs };
   }
-  // A base-colour image: sRGB, so the shader reads it in linear light.
+  // A base-colour image: sRGB, so the shader reads it in linear light. On a
+  // throw (a closed bitmap) the texture is deleted.
   function tex(bm) {
     const gl = R.gl,
       t = gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D, t);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.SRGB8_ALPHA8, gl.RGBA, gl.UNSIGNED_BYTE, bm);
-    gl.generateMipmap(gl.TEXTURE_2D);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.bindTexture(gl.TEXTURE_2D, null);
+    try {
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.SRGB8_ALPHA8, gl.RGBA, gl.UNSIGNED_BYTE, bm);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    } catch (e) {
+      gl.deleteTexture(t);
+      throw e;
+    } finally {
+      gl.bindTexture(gl.TEXTURE_2D, null);
+    }
     return t;
+  }
+  // Deletes meshes (their vertex array and buffers) and textures made by mesh
+  // and tex: what a body that failed partway had made. The shared white
+  // texture is kept.
+  function free(meshes, texs) {
+    const gl = R.gl;
+    for (const m of meshes) {
+      gl.deleteVertexArray(m.vao);
+      for (const b of m.bufs) gl.deleteBuffer(b);
+    }
+    for (const t of texs) if (t !== white) gl.deleteTexture(t);
   }
   // for a mesh whose material has no image: its base colour is then white
   function whiteTex() {
@@ -155,5 +185,5 @@ const SKIN = (() => {
     R.trip(k0, h0, d0);
     R.useProg(null);
   }
-  return { mesh, tex, queue, flush };
+  return { mesh, tex, free, queue, flush };
 })();
