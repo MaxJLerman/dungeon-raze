@@ -2,11 +2,12 @@
 // A body: `parts` are outfit files merged onto the house skeleton; `head` and
 // `hands` name the full body they are cut from; `lods` the triangle budget of
 // each level of detail; `joints` "full" (53) or "nofingers" (23); `tex` the
-// largest side of an image; `hue.to` the degrees the cloth's hue moves to;
+// largest side of an image; `hue` how the cloth is recoloured (`recolour` in
+// lib/texture.mjs: `to` the degrees it moves to, `reach`, `keep`, `sat`, `light`);
 // `atlas` packs the images into one. `like` copies another recipe first.
 export const BODIES = {
   tanker:  { parts: ["Male_Ranger"], head: "Superhero_Male_FullBody", hands: "Superhero_Male_FullBody",
-             lods: { main: 16000 }, joints: "full", tex: 1024, hue: { to: 45 } },
+             lods: { main: 16000 }, joints: "full", tex: 1024, hue: { to: 42, reach: 55, keep: 0.25, sat: 1.5, light: 1.25 } },
   standin: { like: "tanker", lods: { near: 3000, far: 800 }, joints: "nofingers", tex: 512, atlas: true },
 };
 

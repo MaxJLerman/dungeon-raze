@@ -60,10 +60,13 @@ export async function fit(img, max) {
 
 // The gallery's recolour (.superpowers/model-gallery/page/index.html), ported:
 // the most common saturated hue outside the warm band of skin and leather is
-// found, and every saturated pixel within 40 degrees of it is moved to `to`
-// degrees. Warm tones (8 to 50 degrees) are left alone. Works on the stored
-// sRGB values, as the gallery did.
-export function recolour(img, to) {
+// found, and every saturated pixel within `reach` degrees of it (40, the
+// gallery's) is moved to `to` degrees, keeping `keep` of its distance from the
+// peak (1, the gallery's: every hue moves by the same amount; less draws the
+// band's hues together onto `to`), its saturation and lightness multiplied by
+// `sat` and `light` (1, the gallery's; at most 1). Warm tones (8 to 50
+// degrees) are left alone. Works on the stored sRGB values, as the gallery did.
+export function recolour(img, to, reach = 40, keep = 1, sat = 1, light = 1) {
   const p = img.px, bins = new Float64Array(36), warm = (h) => h > 8 / 360 && h < 50 / 360;
   const hsl = new Float64Array(3), rgb = new Float64Array(3);
   for (let i = 0; i < p.length; i += 3) {
@@ -72,14 +75,15 @@ export function recolour(img, to) {
   }
   let peak = 0;
   for (let i = 1; i < 36; i++) if (bins[i] > bins[peak]) peak = i;
-  const ph = (peak + 0.5) / 36, shift = to / 360 - ph;
+  const ph = (peak + 0.5) / 36, band = reach / 360;
   let moved = 0;
   for (let i = 0; i < p.length; i += 3) {
     toHsl(p[i] / 255, p[i + 1] / 255, p[i + 2] / 255, hsl);
-    let dh = Math.abs(hsl[0] - ph);
-    dh = Math.min(dh, 1 - dh);
-    if (!(hsl[1] > 0.18 && dh < 0.11 && !warm(hsl[0]))) continue;
-    fromHsl((hsl[0] + shift + 2) % 1, hsl[1], hsl[2], rgb);
+    // the signed distance from the peak, the short way round
+    let dh = hsl[0] - ph;
+    dh -= Math.round(dh);
+    if (!(hsl[1] > 0.18 && Math.abs(dh) < band && !warm(hsl[0]))) continue;
+    fromHsl((to / 360 + keep * dh + 2) % 1, Math.min(1, hsl[1] * sat), Math.min(1, hsl[2] * light), rgb);
     p[i] = Math.round(rgb[0] * 255), p[i + 1] = Math.round(rgb[1] * 255), p[i + 2] = Math.round(rgb[2] * 255);
     moved++;
   }

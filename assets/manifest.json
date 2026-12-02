@@ -57,8 +57,8 @@
   ],
   "bodies": {
     "tanker": {
-      "file": "tanker.cdc09c01.glb",
-      "bytes": 541144,
+      "file": "tanker.cd2684a6.glb",
+      "bytes": 542956,
       "joints": 53,
       "hip": 0.9491,
       "lods": {
@@ -66,8 +66,8 @@
       }
     },
     "standin": {
-      "file": "standin.5e57cb37.glb",
-      "bytes": 184776,
+      "file": "standin.01d35912.glb",
+      "bytes": 185888,
       "joints": 23,
       "hip": 0.9491,
       "lods": {

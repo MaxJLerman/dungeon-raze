@@ -1219,8 +1219,8 @@ function render() {
   // the Healer's Stillness: the solid figure until it is half faded, then only
   // its shimmer (drawVeil), for which its matrices are still worked out
   const solid = !(p.veilK >= 0.5);
-  if (solid) R.drawNode(p.fig.root, p.fig.rim);
-  else R.placeNode(p.fig.root);
+  // drawn rigged when it can be (07k_rig.js), else as its block figure
+  rigDraw(p.fig, p, solid ? p.fig.rim : null, solid);
   // a co-op run's other player, with a marker over its head in its class's
   // colour; while it is away the marker is grey and it has no rim light
   if (NET && NET.mates)
@@ -1228,8 +1228,8 @@ function render() {
       posePlayer(m);
       // a Healer mate in Stillness is drawn as the player's is: solid, then
       // only its shimmer (never nothing)
-      if (m.veilK >= 0.5 && m.state !== "dead") R.placeNode(m.fig.root);
-      else R.drawNode(m.fig.root, m.away ? null : m.fig.rim);
+      if (m.veilK >= 0.5 && m.state !== "dead") rigDraw(m.fig, m, null, false);
+      else rigDraw(m.fig, m, m.away ? null : m.fig.rim, true);
       if (m.state !== "dead") {
         R.blob(m.x, m.z, 0.8, 0.55 * (1 - 0.7 * (m.veilK || 0)));
         drawField(m);

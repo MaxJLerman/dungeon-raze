@@ -354,6 +354,20 @@ tool `mend` and the ability `ward` (named "Guardian"). Both are built (below).
   the crocodile's wind-up on land without cancelling it), `tests/t24.mjs` (a still healer in a pool room, and in an eel's
   water) and the `healer` case of `tests/t6.mjs`.
 
+## The drawn figure
+
+`posePlayer` poses the block figure every frame, and `render` then draws it
+through `rigDraw` (`07k_rig.js`), never `R.drawNode` itself. For a class with a
+look (`RIG_LOOKS`, the Tanker only) and its files in, with `figures` rigged, the
+block figure is not drawn: its pose drives the rigged body (`rigFallback`: the
+hips, chest, head, upper arms and thighs) and its root's matrix places it, and
+the block nodes named as sockets (`handR`, `handL`, `armL`, `armR`, `headN`,
+`chest`) are given the rigged body's matrices, so what reads them back
+(`f.tips`, the grapple's line, the Healer's veil and book) follows it. Pose
+code is unchanged: a pose written for the block figure shows on the rig, and an
+elbow or knee is the block's arm or leg with a fixed bend (`characters.md`, "A
+rigged figure").
+
 ## Recipe: add or tune a move
 
 Edit `MOVES` in `06_game.js`. Fields: `wind`, `act`, `rec` (seconds), `dmg`,

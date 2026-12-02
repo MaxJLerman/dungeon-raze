@@ -340,7 +340,16 @@
   that figure has been drawn in the current frame.
 - `R.drawNode(root, rim, pm)` and `R.placeNode(root, pm)` take an optional
   parent matrix `pm` for the root (identity when left out), so a part can hang
-  from a matrix that is not a node's (a socket of a rigged body, later).
+  from a matrix that is not a node's: a rigged body's gear is drawn so, on its
+  socket's matrix.
+- **The player's and a mate's figure are drawn through `rigDraw(f, ent, rim,
+  draw)`** (`07k_rig.js`, `characters.md`, "A rigged figure"), at the three places
+  `render` drew or placed them: it is `R.drawNode(f.root, rim)` or
+  `R.placeNode(f.root)` exactly unless the figure can be drawn rigged, and then
+  queues the body for `SKIN.flush`, draws its gear on sockets and writes the
+  sockets into the block nodes, so `R.nodePos` follows the body. The logic
+  round the calls (Stillness's half fade, a dead mate, an away mate's missing
+  rim, the trip at 0) is as it was.
 - `R.toScreen(x, y, z)` projects to CSS pixels for HUD elements.
 
 ## The skinned program (`07j_skin.js`)
@@ -410,8 +419,8 @@ used, and a draw per mesh per figure: five for the Tanker (its five materials),
 one for a stand-in.
 
 `tests/t50.mjs` (`FIGS=rigged`, `hub`) queues the Tanker in its rest pose
-beside the player and takes `shots/rig-rest.png`: the Ranger outfit, olive-gold
-jacket and hood, green trousers, brown boots and belt, a textured face and
+beside the player and takes `shots/rig-rest.png`: the Ranger outfit, mustard-gold
+jacket and hood, dark olive-brown trousers and sleeves, brown boots and belt, a textured face and
 hands with fingers, in a T pose, lit and fogged like the hall, no holes or
 stretched triangles.
 

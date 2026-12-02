@@ -67,12 +67,12 @@ const source = async (g) => {
   return decoded.get(key);
 };
 async function cutImage(g, box, hue) {
-  const key = [g.doc, g.image, box.x, box.y, box.w, box.h, hue === undefined ? "" : hue].join("|");
+  const key = [g.doc, g.image, box.x, box.y, box.w, box.h, hue === undefined ? "" : JSON.stringify(hue)].join("|");
   if (cuts.has(key)) return cuts.get(key);
   const img = cut(await source(g), box);
   if (hue !== undefined) {
-    const r = recolour(img, hue);
-    say(`hue ${g.image}: cloth at ${r.peak.toFixed(0)} deg moved to ${hue}, ${(r.moved * 100).toFixed(1)}% of its pixels`);
+    const r = recolour(img, hue.to, hue.reach, hue.keep, hue.sat, hue.light);
+    say(`hue ${g.image}: cloth at ${r.peak.toFixed(0)} deg moved to ${hue.to}, ${(r.moved * 100).toFixed(1)}% of its pixels`);
   }
   cuts.set(key, img);
   return img;
@@ -90,7 +90,7 @@ async function makeBody(name) {
   const fitted = [];
   for (const g of body.groups) {
     const src = await source(g), box = uvBox(g.verts.flatMap((v) => v.uv), src.w, src.h);
-    const img = await cutImage(g, box, recipe.hue && g === cloth ? recipe.hue.to : undefined);
+    const img = await cutImage(g, box, recipe.hue && g === cloth ? recipe.hue : undefined);
     for (const v of g.verts) v.uv = [(v.uv[0] * src.w - box.x) / box.w, (v.uv[1] * src.h - box.y) / box.h];
     fitted.push(await fit(img, recipe.tex));
   }

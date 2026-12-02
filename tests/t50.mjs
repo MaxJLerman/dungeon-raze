@@ -1,7 +1,11 @@
 // The skinned draw (docs/notes/rendering.md, docs/notes/characters.md): ASSETS fetches and holds
 // the Tanker's body, SKIN draws it from the joint texture, a file that does not arrive or does not
-// parse is "failed" and asked for once, and a frame with more figures than rows still draws.
+// parse is "failed" and asked for once, and a frame with more figures than rows still draws. Then
+// the player's Tanker drawn rigged (07k_rig.js): posed from the block figure, its gear on sockets,
+// the read-backs following it, a class change, and screenshots.
 // Run with: node build.mjs && FIGS=rigged SCRIPT=$PWD/tests/t50.mjs node test.mjs hub
+// and again in a fresh page with the Tanker's file missing (Review Focus 1):
+//   MISSING=1 FIGS=rigged SCRIPT=$PWD/tests/t50.mjs node test.mjs hub
 // Every step returns an object with a boolean `pass`.
 import fs from "node:fs";
 
@@ -50,7 +54,7 @@ const REST = `
     W[0] = Math.cos(yaw); W[2] = -Math.sin(yaw); W[5] = 1; W[8] = Math.sin(yaw); W[10] = Math.cos(yaw);
     W[12] = x; W[13] = 0; W[14] = z; W[15] = 1; return W; };`;
 
-export default [
+const SKINNED = [
   step("nothing is asked of assets/ before a body is wanted", `
     const hits = await window.__assetHits();
     return { pass: hits === 0 && ASSETS.manifest === null && ASSETS.pending() === 0, hits };`),
@@ -189,3 +193,164 @@ export default [
     return { pass: s === "ready" && b.nJ === 23 && b.map.length === 23 && b.map[11] === 26 && b.hipJ === 1 &&
         b.joints[11] === "clavicle_r" && b.map.every((v, i) => h[v] === b.joints[i]), s, m11: b.map && b.map[11], hipJ: b.hipJ };`),
 ];
+
+// Helpers for the rigged figure's steps: a joint's place in a rig's world matrices, a distance,
+// the block nodes the fallback reads put at rest, and R.drawNode wrapped to list the roots drawn.
+const RIG = `
+  const jw = (rig, name) => { const j = rig.body.joints.indexOf(name), w = rig.world; return [w[j * 16 + 12], w[j * 16 + 13], w[j * 16 + 14]]; };
+  const dist = (a, c) => Math.hypot(a[0] - c[0], a[1] - c[1], a[2] - c[2]);
+  const BLOCK = ["hips", "chest", "headN", "armR", "armL", "legR", "legL"];
+  const atRest = (f) => { for (const n of BLOCK) f[n].r.fill(0); f.hips.p[0] = 0; f.hips.p[1] = f.o.leg; f.hips.p[2] = 0; };
+  const drawn = (fn) => { const d0 = R.drawNode, roots = []; R.drawNode = (n, ...a) => (roots.push(n), d0(n, ...a));
+    try { fn(); } finally { R.drawNode = d0; } return roots; };
+  const tris = (b) => b.lods.main.reduce((t, m) => t + m.tris, 0);
+  const prims = (n) => (n.prim ? 1 : 0) + n.ch.reduce((t, c) => t + prims(c), 0);`;
+// the player turned three quarters toward the camera, still, in the state given
+const pose = (state, t, move) => `const p = G.player;
+    p.state = ${JSON.stringify(state)}; p.t = ${t}; ${move ? `p.move = ${JSON.stringify(move)};` : ""}
+    p.speed = 0; p.flash = 0; p.guardT = 1; p.yaw = DF.cam.yaw + Math.PI * 0.8; DF.render();
+    return { pass: !!p.fig.rig && R.stats.skinDraws === ASSETS.body("tanker").lods.main.length, state: p.state };`;
+
+const RIGGED = [
+  step("the player is made a Tanker and its body and clip sets arrive", `
+    DF.setClass("tanker");
+    const s = [await settle("body", "tanker"), await settle("clips", "core"), await settle("clips", "tankerclips")];
+    return { pass: s.every((v) => v === "ready") && G.player.clsId === "tanker", s };`),
+  step("the Tanker is drawn rigged: its body queued, its gear drawn, its block body not", `${RIG}
+    const p = G.player, f = p.fig, b = ASSETS.body("tanker");
+    p.state = "free";
+    const roots = drawn(() => DF.render()), rg = { ...R.stats };
+    DF.OPT.figs = "blocks";
+    DF.render();
+    const bl = { ...R.stats };
+    DF.OPT.figs = "rigged";
+    const gear = f.rig ? f.rig.sock.reduce((t, s) => t + (s.gear ? prims(s.gear) : 0), 0) : -1;
+    // a block figure adds draws and no triangles (rendering.md): so the rigged frame has the body's
+    // triangles more, and its draws are the blocks' less the block figure's parts, plus the gear's
+    // parts and one draw per mesh of the body
+    return { pass: !!f.rig && !roots.includes(f.root) && rg.skinDraws === b.lods.main.length && rg.figTris === tris(b) &&
+        rg.tris - bl.tris === tris(b) && gear > 0 && rg.draws - bl.draws === rg.skinDraws - f.meshes.length + gear &&
+        bl.skinDraws === 0 && bl.figTris === 0,
+      rigged: rg, blocks: bl, gear, blockParts: f.meshes.length, blockDrawn: roots.includes(f.root) };`),
+  step("the fallback: a raised block arm raises the rigged arm, a leg the leg, rest is stand", `${RIG}
+    // a figure of its own at the origin facing +Z; drawing it unplaced makes its rig
+    const f = DF.figFor("player", "tanker"), I = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+    DF.rigDraw(f, { clsId: "tanker" }, null, false);
+    const rig = f.rig;
+    if (!rig) return { pass: false, why: "no rig" };
+    const at = () => DF.poseMats(rig.body, rig.rot, rig.hip, I, rig.world, rig.skin);
+    atRest(f); f.armR.r[0] = -Math.PI / 2; DF.rigFallback(f, rig); at();
+    const ua = jw(rig, "upperarm_r"), ha = jw(rig, "hand_r");
+    atRest(f); f.legL.r[0] = -1; DF.rigFallback(f, rig); at();
+    const th = jw(rig, "thigh_l"), ft = jw(rig, "foot_l");
+    atRest(f); DF.rigFallback(f, rig);
+    const st = DF.clipSample(ASSETS.clips("core").stand, 0, false, new Float32Array(rig.rot.length), [0, 0, 0]),
+      names = ASSETS.manifest.joints, bend = {};
+    let worst = 0;
+    for (let j = 0; j < names.length; j++) {
+      let dot = 0, dp = 0, dn = 0;
+      for (let k = 0; k < 4; k++) { const a = rig.rot[j * 4 + k], c = st[j * 4 + k]; dot += a * c; dp = Math.max(dp, Math.abs(a - c)); dn = Math.max(dn, Math.abs(a + c)); }
+      if (/^(lowerarm|calf)_/.test(names[j])) bend[names[j]] = +(2 * Math.acos(Math.min(1, Math.abs(dot)))).toFixed(4);
+      else worst = Math.max(worst, Math.min(dp, dn));
+    }
+    const B = DF.RIG_BEND, bendOk = Math.abs(bend.lowerarm_l - B.elbow) < 1e-3 && Math.abs(bend.lowerarm_r - B.elbow) < 1e-3 &&
+      Math.abs(bend.calf_l - B.knee) < 1e-3 && Math.abs(bend.calf_r - B.knee) < 1e-3;
+    const hipOk = Array.from(rig.hip).every((v) => Math.abs(v) < 1e-6);
+    return { pass: ha[2] - ua[2] >= 0.4 && Math.abs(ha[1] - ua[1]) <= 0.15 && ft[2] > th[2] + 0.2 && worst <= 1e-4 && bendOk && hipOk,
+      handAhead: +(ha[2] - ua[2]).toFixed(3), handUp: +(ha[1] - ua[1]).toFixed(3), footAhead: +(ft[2] - th[2]).toFixed(3), worst, bend, hip: Array.from(rig.hip) };`),
+  step("the fallback: the block hips lowered lower the pelvis by the body's measure", `${RIG}
+    const f = DF.figFor("player", "tanker"), I = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+    DF.rigDraw(f, { clsId: "tanker" }, null, false);
+    const rig = f.rig, b = rig.body;
+    atRest(f); DF.rigFallback(f, rig); DF.poseMats(b, rig.rot, rig.hip, I, rig.world, rig.skin);
+    const y0 = jw(rig, "pelvis")[1];
+    f.hips.p[1] = f.o.leg - 0.2; DF.rigFallback(f, rig); DF.poseMats(b, rig.rot, rig.hip, I, rig.world, rig.skin);
+    const y1 = jw(rig, "pelvis")[1], want = (0.2 * b.hip) / f.o.leg;
+    return { pass: Math.abs(y0 - y1 - want) < 1e-4, drop: y0 - y1, want };`),
+  step("every joint matrix is finite in every state and move of the Tanker", `${RIG}
+    const p = G.player, f = p.fig, n = ASSETS.body("tanker").lods.main.length, bad = [], list = [];
+    for (const s of ["free", "dodge", "guard", "hit", "held", "gbreak", "heal", "execute", "dead"]) list.push([s, null, 0.2]);
+    for (const mv of ["t1", "t2", "t3", "tbash", "trush"]) {
+      const m = DF.MOVES[mv];
+      for (const t of [0, m.wind, m.wind + m.act, m.wind + m.act + m.rec]) list.push(["attack", mv, t]);
+    }
+    for (const [s, mv, t] of list) {
+      p.state = s; p.t = t; if (mv) p.move = mv;
+      DF.render();
+      if (!f.rig || !f.rig.skin.every(Number.isFinite) || R.stats.skinDraws !== n) bad.push(s + (mv ? " " + mv + " " + t : ""));
+    }
+    p.state = "free"; p.t = 0;
+    DF.render();
+    return { pass: bad.length === 0 && list.length === 29, states: list.length, bad };`),
+  step("the read-backs follow the rigged body: the mace's tip, the hands, the arms, the head", `${RIG}
+    const p = G.player, f = p.fig;
+    p.state = "free"; p.yaw = 0.7;
+    DF.render();
+    const rig = f.rig, S = f.root.s[0] * rig.look.sc, h = R.nodePos(f.handR), tip = R.nodePos(f.handR, 0, 0, 0.72),
+      hr = jw(rig, "hand_r"), hl = jw(rig, "hand_l"), l = R.nodePos(f.handL),
+      // the figure's right: (-cos yaw, 0, sin yaw), from the root
+      side = (q) => (q[0] - p.x) * -Math.cos(p.yaw) + (q[2] - p.z) * Math.sin(p.yaw),
+      arm = dist(R.nodePos(f.armL), jw(rig, "lowerarm_l")), armR = dist(R.nodePos(f.armR), jw(rig, "lowerarm_r")),
+      head = dist(R.nodePos(f.headN), jw(rig, "Head")), tipD = dist(tip, h);
+    return { pass: dist(h, hr) <= 0.2 && dist(l, hl) <= 0.2 && Math.abs(tipD - 0.72 * S) <= 1e-3 * S &&
+        side(h) > 0.1 && side(l) < 0 && side(h) - side(l) > 0.2 && arm < 1e-4 && armR < 1e-4 && head < 1e-4,
+      hand: dist(h, hr), handL: dist(l, hl), tip: tipD, right: side(h), left: side(l), arm, armR, head };`),
+  step("a class with no look draws blocks; back to the Tanker is rigged at once, uploading nothing", `
+    const gl = R.gl, n = {}, saved = {};
+    for (const k of ["createTexture", "createVertexArray", "createBuffer", "texImage2D"]) { saved[k] = gl[k]; n[k] = 0; gl[k] = (...a) => (n[k]++, saved[k].apply(gl, a)); }
+    try {
+      const h0 = await window.__assetHits();
+      DF.setClass("assassin");
+      DF.render();
+      const a = { cls: G.player.clsId, skin: R.stats.skinDraws, rig: !!G.player.fig.rig };
+      DF.setClass("tanker");
+      DF.render();
+      const t = { cls: G.player.clsId, skin: R.stats.skinDraws, rig: !!G.player.fig.rig };
+      const h1 = await window.__assetHits();
+      return { pass: a.skin === 0 && !a.rig && t.skin === ASSETS.body("tanker").lods.main.length && t.rig && h1 === h0 &&
+          Object.values(n).every((v) => v === 0), a, t, h0, h1, made: n };
+    } finally { for (const k in saved) gl[k] = saved[k]; }`),
+  // screenshots at the game's distance in the hall, three quarters toward the camera
+  step("idle", pose("free", 0), { wait: 600, shot: "rig-tanker-idle" }),
+  step("guard", pose("guard", 0.5), { wait: 600, shot: "rig-tanker-guard" }),
+  step("t1 at the hit", pose("attack", "DF.MOVES.t1.wind + DF.MOVES.t1.act / 2", "t1"), { wait: 600, shot: "rig-tanker-t1-hit" }),
+  step("dead", pose("dead", 1), { wait: 600, shot: "rig-tanker-dead" }),
+  // close on the face, the helm and the shield not drawn: the brows and eyes are cards
+  step("the face close up", `DF.render();
+    const p = G.player, g = p.fig.rig && p.fig.rig.gear;
+    p.state = "free"; p.t = 0; p.yaw = DF.cam.yaw + Math.PI * 1.08; DF.cam.dist = 0.9; DF.cam.pitch = -0.05;
+    if (g) g.headN.vis = g.armL.vis = false;
+    return { pass: !!g };`, { wait: 900, shot: "rig-tanker-face" }),
+  step("put back", `const p = G.player, g = p.fig.rig.gear;
+    DF.cam.dist = 5.6; DF.cam.pitch = 0.3; g.headN.vis = g.armL.vis = true; p.state = "free";
+    return { pass: true };`, { wait: 300 }),
+];
+
+// Review Focus 1 in a fresh page: the manifest names a Tanker file that is not there
+const MISSING = [
+  step("the manifest arrives with nothing of the Tanker asked for", `
+    const s = await settle("clips", "core");
+    return { pass: s === "ready" && !!ASSETS.manifest, s };`),
+  step("a Tanker whose body file is missing is drawn as blocks, warned of once, with no error", `${RIG}
+    const warns = [], errs = [], cw = console.warn, ce = console.error, rej = (ev) => errs.push("unhandled " + ev.reason);
+    console.warn = (...a) => (warns.push(a.join(" ")), cw(...a));
+    console.error = (...a) => (errs.push(a.join(" ")), ce(...a));
+    window.addEventListener("unhandledrejection", rej);
+    try {
+      ASSETS.manifest.bodies.tanker.file = "tanker.00000000.glb";
+      DF.setClass("tanker");
+      DF.render();
+      const s = await settle("body", "tanker"), h1 = await window.__assetHits();
+      const roots = drawn(() => { DF.render(); DF.render(); });
+      await sleep(300);
+      const h2 = await window.__assetHits(), f = G.player.fig;
+      return { pass: s === "failed" && !f.rig && R.stats.skinDraws === 0 && roots.includes(f.root) && h1 === h2 &&
+          warns.filter((w) => /tanker/.test(w)).length === 1 && errs.length === 0, s, h1, h2, warns, errs, rig: !!f.rig };
+    } finally {
+      console.warn = cw;
+      console.error = ce;
+      window.removeEventListener("unhandledrejection", rej);
+    }`, { wait: 300, shot: "rig-tanker-missing" }),
+];
+
+export default process.env.MISSING ? MISSING : [...SKINNED, ...RIGGED];

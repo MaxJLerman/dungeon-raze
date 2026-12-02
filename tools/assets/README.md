@@ -67,13 +67,21 @@ source and the matrix code are each used by three of the others.
   rule: its peak in them is the reddish shadow at 5 degrees, just below the
   warm band it protects (8 to 50), so it could only do harm. Measured on these
   two skins it would move under 0.01% of their pixels.
-  **Left for Task 7 to judge on screen:** the rule moves only hues within 40
-  degrees of the one peak (95, the jacket's yellow-green). The Ranger's second
-  green, the trousers and sleeves at about 130 to 145 degrees, stays green or
-  turns olive, and at `to: 45` the jacket reads olive-gold rather than gold. A
-  wider band, or moving every saturated non-warm hue, would take the whole
-  outfit. The pale grey eyebrows (the pack's hair image is grey, made to be
-  tinted) are left for the stage that shows bare heads.
+  **Judged on screen in Task 7.** The gallery's rule moved only hues within 40
+  degrees of the one peak (95, the jacket's yellow-green), by one amount. The
+  Ranger's second green, the trousers and sleeves at about 120 to 145 degrees
+  and very dark, stayed green, and at `to: 45` the jacket read olive-gold; in
+  the hall, with the helm, shield and cape over the jacket, the Tanker read as
+  green. `recolour` now takes `reach` (degrees from the peak, 40 by default),
+  `keep` (how much of each hue's distance from the peak it keeps, 1 by
+  default) and `sat` and `light` (multipliers, 1 by default), so the defaults
+  are the gallery's rule. The Tanker's recipe is `{ to: 42, reach: 55, keep:
+  0.25, sat: 1.5, light: 1.25 }`: the whole cloth (47.4% of its image's pixels;
+  the leather is inside the protected warm band) is drawn together onto gold,
+  a little brighter and more saturated, and reads as mustard gold on the
+  jacket and hood and dark olive brown on the trousers and sleeves. The pale
+  grey eyebrows (the pack's hair image is grey, made to be tinted) are left
+  for the stage that shows bare heads.
 - **The simplifier.** The whole body (every material, every part) is welded
   and then simplified as one mesh, so the budget covers the body and a seam
   between materials is a seam, not a border. meshoptimizer keeps UV seams whole

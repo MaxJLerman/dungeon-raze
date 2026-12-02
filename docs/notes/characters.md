@@ -389,6 +389,102 @@ allocate nothing per call (they run for every figure every frame).
   the body's index of `pelvis`, or -1 (the clip's `hip` belongs to the joint named
   `pelvis`; the parsed clip does not name it). Both are held by `tests/t50.mjs`.
 
+## A rigged figure
+
+`src/07k_rig.js` (page code only) draws a player's figure, and a co-op mate's, as a
+rigged body. The block figure stays: `makePlayerFig` builds it, `posePlayer` poses it
+every frame, its pose drives the rig, and it is what is drawn whenever the rig cannot be.
+
+- **`RIG_LOOKS`**, by class id, a list of looks (only look 0 exists): `{ body, lod,
+  clips, sc, sockets, gear() }`. Only the Tanker has one; every other class draws
+  blocks. `clips` are the sets the look needs (`core`, `tankerclips`); `sc` scales the
+  block root's matrix for the rig (1 for the Tanker: its hood top is 1.865 m, the block
+  Tanker's head box top 1.882 m, and its fist middle hangs at 0.874 m against the block's
+  0.877 m).
+- **`rigDraw(f, ent, rim, draw)`** is the one call that replaces `R.drawNode(f.root,
+  rim)` (`draw` true) and `R.placeNode(f.root)` (`draw` false) for a player or a mate,
+  after `posePlayer`; `render` calls it at its three places. With `figsOn()` false, the
+  figure hidden (`f.root.vis`), no look for `ent.clsId`, or the look's body or any clip
+  set not `"ready"` (it calls `ASSETS.want` for each, every frame, so the files are
+  fetched the first time the class is drawn) it does exactly what the old call did and
+  returns `false`. Else: `R.placeNode(f.root)`; the rig's root is `f.root.m` times
+  `sc`; `rigPose` fills the pose; `poseMats` the matrices; each socket's world matrix is
+  written into the block node of its name; and, drawing, `SKIN.queue` takes the body with
+  `rim` and the block torso's emissive (`f.torso.em`: the hit flash, the guard's parry
+  glow and Fortress carry over; the gear's parts get the same added to their own) and
+  each socket's gear is drawn with `R.drawNode(gear, rim, socketMatrix)`. If the queue
+  is full it draws the block figure and returns `false`; else `true`.
+- **What a figure owns**: `f.rig`, made the first time it is drawn rigged (`rigMake`):
+  `{ look, body, meshes, rot, hip, world, skin, gear, sock, ... }`, its arrays and its
+  gear nodes. The body, its meshes and textures and the clips are `ASSETS`'s and shared,
+  so a class change (`setClass` builds a new figure) makes a new rig and uploads nothing
+  (`t50` counts it). `rigDraw`, `rigPose` and `rigFallback` allocate nothing per frame.
+- **The fallback** (`rigFallback(f, rig)`; `rigPose(f, ent, rig)` calls it for every
+  state in this stage). Seven block nodes drive seven joints: `hips -> pelvis`, `chest
+  -> spine_02`, `headN -> Head`, `armR -> upperarm_r`, `armL -> upperarm_l`, `legR ->
+  thigh_r`, `legL -> thigh_l`. A driven joint's rotation in the figure is its block
+  node's (the product of the block's local rotations from `hips` down, each
+  `Quat.fromEuler` of its `r`, so the same turn `M4.trs` gives it) times that joint's
+  own in `stand`; its local is that with its parent's taken out. Every other joint keeps
+  its local from `stand`, with `RIG_BEND` (`elbow` 0.25, `knee` 0.15 radians, guesses)
+  added at `lowerarm_*` (the forearm forward) and `calf_*` (the calf back), each a turn
+  about the figure's X as the body stands (`inv(S) Rx S`, `S` the joint's turn in
+  `stand`), so a raised block arm carries a bent elbow with it. The pelvis is its
+  `stand` place plus `(hips.p - [0, f.o.leg, 0]) x body.hip / f.o.leg`, turned into its
+  parent's frame (the root joint is turned -90 degrees about X). The block root is not
+  part of the pose: its matrix places the rig, so the death's tilt and lift, the seize's
+  move, the spin's yaw and the water's sink all carry over. With every block angle at
+  rest the pose is `stand` exactly (`t50` holds it within 1e-4).
+- **Sockets.** A socket is a joint and an origin (`at`, in the joint's own axes; the
+  joint itself without it). Its axes are the figure's own while the body stands in
+  `stand` (its matrix is the joint's world times `at`, times the joint's turn in
+  `stand` undone), so a socket named as a block node has that node's rest frame and gear
+  built with `makePlayerFig`'s numbers hangs as it did (the mace runs along `handR`'s
+  +Z). The Tanker's: `handR` and `handL` at `hand_r` and `hand_l`, `at` the middle of
+  the fist, 0.09 m out along the hand's +Y and 0.03 m to the palm side, which is the
+  hand's -X on the right and +X on the left (the house's two hands have the same axes
+  in `stand`; the fist's vertices average -0.024, 0.08 on the right and 0.025, 0.08 on
+  the left); `armL` and `armR` at the elbows (`lowerarm_*`); `headN` at `Head` (the
+  neck's top, not the head's middle as on the block); `chest` at `spine_02`, the joint
+  the block chest drives, so the cape follows the chest's lean and twist.
+- **The read-back rule.** Each socket's world matrix is written into the block node of
+  the same name (`f.handR.m` and so on), so everything that reads a figure's nodes back
+  through `R.nodePos` follows the rigged body: `f.tips` (the mace head's glow, 0.72 m
+  along `handR`'s +Z), the grapple's line from `handR`, `drawVeil`'s lines and
+  `drawMendFx`'s book (the Healer, which has no look yet). A node that is not a socket
+  (`hips`, `legR`, `legL`, `book`) keeps the block figure's matrix, which
+  `R.placeNode(f.root)` still works out.
+- **The Tanker's gear** (`gear()`), code-built: the mace in the right fist (the block's
+  numbers), the tower shield on the outside of the left forearm with its gold boss (its
+  middle 0.12 m below the elbow, at the height the block's hung), a closed box helm over
+  the hood (0.30 x 0.33 x 0.36 m, centred 0.116 m above `Head`, the box the hood
+  measures in `stand`) with its dark visor slit and gold crest, and the cape from the top
+  of the back on `chest`, whose pivot copies `f.cape.r` each frame.
+- **The face.** The textured shader reads only the image's RGB, and the asset step drops
+  alpha anyway (`decode`). The brows and eyes are shaped geometry, not cards: in a
+  close-up (`shots/rig-tanker-face.png`, helm and shield hidden) the eyes read as eyes
+  and the brows as pale grey brows, with no rectangle round either, so no alpha test was
+  added. The helm covers the face in play.
+- **Tests.** `tests/t50.mjs` (`FIGS=rigged`, `hub`) after the skinned steps: the player
+  made a Tanker; drawn rigged (five skinned draws, 15,999 figure triangles, the block
+  root never drawn, the frame's triangles the body's more than under `blocks` and its
+  draws the blocks' less the block figure's parts, plus the gear's parts and the body's
+  meshes: a block figure adds draws and no triangles); the fallback (a block arm raised
+  to -pi/2 puts `hand_r` 0.48 m ahead of `upperarm_r` and 0.07 m higher, a block leg at
+  -1 puts `foot_l` 0.67 m ahead of `thigh_l`, the rest pose `stand` but for the bends,
+  each exactly `RIG_BEND`, and the block hips lowered 0.2 m lowering the pelvis by
+  0.2 x 0.9491 / 0.92); every joint matrix finite in 29 states and moves; the read-backs
+  (`handR` and `handL` within 0.095 m of their joints, the mace's tip 0.72 m out, the
+  mace on the figure's right, the shield's arm and the head exactly their joints); a
+  class change (Review Focus 2: the Assassin draws blocks, the Tanker again is rigged at
+  once with no request, texture, vertex array or buffer made); and the shots
+  `rig-tanker-idle`, `rig-tanker-guard`, `rig-tanker-t1-hit`, `rig-tanker-dead` and
+  `rig-tanker-face`. Run it again with `MISSING=1` for Review Focus 1 in a fresh page: the
+  manifest's Tanker file pointed at one that is not there, the Tanker drawn as blocks,
+  one warning, no error, the file asked for once (`shots/rig-tanker-missing.png`).
+  `tests/t51.mjs` (`FILE=1`, `hub`): on `file:` with `figs` rigged the Tanker is drawn
+  as blocks with no rig, nothing queued and no error (`shots/rig-file-blocks.png`).
+
 ## The asset step
 
 `tools/assets/build.mjs` (run by hand, never by `build.mjs`) makes the model files
@@ -526,8 +622,8 @@ on the far stand-in.
 
 | File | Bytes | Joints | Images |
 | --- | --- | --- | --- |
-| `tanker.<hash>.glb` | 541,144 | 53 | five: cloth 1024 x 1024, arm skin 411 x 699, brows 285 x 1024, eyes 288 x 199, head 1024 x 748 |
-| `standin.<hash>.glb` | 184,776 | 23 | one atlas, 1755 x 512 |
+| `tanker.<hash>.glb` | 542,956 | 53 | five: cloth 1024 x 1024, arm skin 411 x 699, brows 285 x 1024, eyes 288 x 199, head 1024 x 748 |
+| `standin.<hash>.glb` | 185,888 | 23 | one atlas, 1755 x 512 |
 
 All of `assets/` is 0.69 MB. The Tanker stands as the game expects: Y up, feet
 at Y 0 (its lowest point, the boot soles, at -0.004 m), facing +Z, right arm at
@@ -536,13 +632,21 @@ to the top of the hood, and its box is X -0.899 to 0.899 (the arms out),
 Y -0.004 to 1.865, Z -0.206 to 0.167. `hip` (the pelvis's rest height) is
 0.9491 m on both bodies.
 
-**Looks, seen first in Node** (the page draws the body since `ASSETS` and `SKIN`,
-below; `shots/rig-rest.png` from `t50` shows these colours in the hall's light):
-the cloth's peak hue is 95 degrees and moves to 45, which takes 36.5% of the
-cloth image's pixels. The light-green jacket and hood turn olive-gold;
-the dark-green trousers and sleeves sit near 130 to 145 degrees, at or past the
-rule's 40-degree reach, and stay green or turn olive. The skin, leather and
-metal do not change. The eyebrows come out pale grey: the pack's hair image is
+**Looks** (`shots/rig-rest.png` and the `rig-tanker-*` shots from `t50` show
+these colours in the hall's light). The cloth's peak hue is 95 degrees (the
+jacket and hood); the trousers and sleeves are a second, much darker green at
+120 to 145 degrees (lightness about 0.1). The recipe's `hue` is `{ to: 42,
+reach: 55, keep: 0.25, sat: 1.5, light: 1.25 }`: every saturated pixel within
+55 degrees of the peak goes to 42 degrees plus a quarter of its distance from
+the peak, its saturation times 1.5 and lightness times 1.25 (`recolour`,
+`tools/assets/lib/texture.mjs`), which takes 47.4% of the cloth image's
+pixels. The jacket and hood read mustard gold and the trousers and sleeves a
+dark olive brown. **Before** (the gallery's rule, 40 degrees and a plain hue
+move to 45, 36.5% of the pixels) the jacket read olive-gold and khaki and the
+trousers and sleeves stayed green, so in the hall, where the helm, shield and
+cape cover the jacket, the Tanker read as green; that was judged on screen in
+Task 7 of the plan. The skin, leather (inside the warm band 8 to 50 degrees)
+and metal do not change. The eyebrows come out pale grey: the pack's hair image is
 grey, made to be tinted by its own shader, and the step does not tint it.
 
 **On a fresh machine**, `vendor/packs` is the folder holding
@@ -686,7 +790,7 @@ degrees.
 | `tankerclips.<hash>.glb` | 247,748 (8 clips, 11.7 s) |
 | `zombie.<hash>.glb` | 69,024 (2 clips, 2.67 s) |
 
-The Tanker's first download (`tanker`, `core`, `tankerclips`) is 1,127,916
+The Tanker's first download (`tanker`, `core`, `tankerclips`) is 1,129,728
 bytes, 1.08 MB of its 3 MB; all of `assets/` is 1.32 MB.
 
 **The loops, sorted** (the wrap gap in the source's keys, against the steps
