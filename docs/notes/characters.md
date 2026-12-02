@@ -97,8 +97,15 @@ figure is drawn as. Its three values are `null` (not chosen), `"rigged"` and
 `test.mjs` serves `dist/` with `node:http` on a free port of `127.0.0.1` (port 0,
 so it never meets another server) and opens `/index.html?figs=<FIGS>`, because a
 page on `file:` cannot fetch the model files of `assets/`. `build.mjs` copies
-`assets/` to `dist/assets/` when the folder exists (and removes a stale
-`dist/assets/` when it does not), so `npm run dev` and Pages serve it too.
+`assets/` to `dist/assets/` when the folder exists, so `npm run dev` and Pages
+serve it too. **It never removes a folder.** Before copying it removes only
+what a previous copy put in the target's `assets/`: the files that copy's
+`manifest.json` names (plain names only), the manifest and `CREDITS.md`. So
+stale hashed files go and anything else there stays, and a build with no
+`assets/` leaves no manifest to serve. When the target's `assets/` is the
+source itself (`--out index.html` at the repository's root, by real path) it
+removes and copies nothing. Dotfiles are never copied. `tests/t26-build.mjs`
+holds all of this in temporary folders: never try it on the repository.
 
 - `FIGS` is `blocks` unless set: `FIGS=rigged` asks for rigged figures and
   `FIGS=default` adds no parameter, so `figsOn` follows `figsDefault`. Every

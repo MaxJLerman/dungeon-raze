@@ -87,12 +87,42 @@ fs.writeFileSync(
     "\n}\n",
 );
 // The model files, when there are any: assets/ is copied beside the page, so
-// that a dev server and Pages serve it. A build with no assets/ leaves none
-// in the output folder either, so a stale copy is never served.
+// that a dev server and Pages serve it. The build never removes a folder: it
+// removes only what a previous copy put there (the files its manifest.json
+// names, the manifest and CREDITS.md), so stale hashed files go and anything
+// else in the folder stays. A build with no assets/ leaves no manifest there,
+// so a stale copy is never served. When the target's assets/ is the source
+// itself (--out at the repository's root), nothing is removed or copied.
+// Dotfiles (a Finder .DS_Store) are never copied.
 const assetsFrom = new URL("./assets/", import.meta.url),
   assetsTo = new URL("./assets/", out);
-fs.rmSync(assetsTo, { recursive: true, force: true });
-if (fs.existsSync(assetsFrom)) fs.cpSync(assetsFrom, assetsTo, { recursive: true });
+const realOf = (u) => {
+  try {
+    return fs.realpathSync(u);
+  } catch {
+    return null;
+  }
+};
+if (realOf(assetsTo) === null || realOf(assetsTo) !== realOf(assetsFrom)) {
+  const was = new URL("manifest.json", assetsTo);
+  if (fs.existsSync(was)) {
+    let named = [];
+    try {
+      const m = JSON.parse(read(was));
+      named = [...Object.values(m.bodies || {}), ...Object.values(m.clips || {})].map((e) => e && e.file);
+    } catch {
+      /* a manifest that will not parse names nothing */
+    }
+    // plain names only, so a manifest cannot point outside the folder
+    for (const f of [...named, "manifest.json", "CREDITS.md"])
+      if (typeof f === "string" && /^[^/\\.][^/\\]*$/.test(f)) fs.rmSync(new URL(f, assetsTo), { force: true });
+  }
+  if (fs.existsSync(assetsFrom)) {
+    fs.mkdirSync(assetsTo, { recursive: true });
+    for (const f of fs.readdirSync(assetsFrom))
+      if (!f.startsWith(".")) fs.cpSync(new URL(f, assetsFrom), new URL(f, assetsTo), { recursive: true });
+  }
+}
 console.log(
   "built",
   files.length,

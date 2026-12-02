@@ -234,6 +234,47 @@ try {
       "the " + what + " build copies assets/manifest.json exactly when it exists",
       fs.existsSync(path.join(dir, "assets/manifest.json")) === haveManifest,
     );
+  // the build removes no folder it did not make: in a folder of its own, beside --out, a file
+  // that is not the game's survives a build, a file a previous copy's manifest named is removed,
+  // and the game's files are copied in next to the survivor
+  if (haveManifest) {
+    const own = path.join(tmp, "foreign"),
+      oa = path.join(own, "assets");
+    fs.mkdirSync(oa, { recursive: true });
+    fs.writeFileSync(path.join(oa, "mine.txt"), "not the game's");
+    fs.writeFileSync(path.join(oa, "manifest.json"), JSON.stringify({ v: 1, bodies: { old: { file: "old.00000000.glb" } }, clips: {} }));
+    fs.writeFileSync(path.join(oa, "old.00000000.glb"), "stale");
+    build("--out", path.join(own, "page.html"));
+    const man = JSON.parse(fs.readFileSync(path.join(ROOT, "assets/manifest.json"), "utf8")),
+      files = [...Object.values(man.bodies), ...Object.values(man.clips)].map((e) => e.file);
+    check(
+      "a file beside --out that the game did not put there survives a build, and the game's files are copied next to it",
+      fs.existsSync(path.join(oa, "mine.txt")) &&
+        files.every((f) => fs.existsSync(path.join(oa, f))) &&
+        fs.readFileSync(path.join(oa, "manifest.json"), "utf8") === fs.readFileSync(path.join(ROOT, "assets/manifest.json"), "utf8"),
+    );
+    check("a file the previous copy's manifest named is removed", !fs.existsSync(path.join(oa, "old.00000000.glb")));
+    // --out at the root of a copy of the repository: its assets/ is the build's source, and stays
+    // whole; a dotfile in it is never copied to another target
+    const repo = path.join(tmp, "repo");
+    fs.mkdirSync(repo);
+    for (const f of ["build.mjs", "index.tpl.html"]) fs.copyFileSync(path.join(ROOT, f), path.join(repo, f));
+    for (const d of ["src", "assets"]) fs.cpSync(path.join(ROOT, d), path.join(repo, d), { recursive: true });
+    fs.writeFileSync(path.join(repo, "assets", ".DS_Store"), "finder");
+    const list = (d) => fs.readdirSync(d).sort().map((f) => f + ":" + fs.readFileSync(path.join(d, f)).toString("base64"));
+    const before = list(path.join(repo, "assets"));
+    execFileSync("node", ["build.mjs", "--out", "index.html"], { cwd: repo, stdio: "pipe" });
+    check(
+      "--out at the root of a copy of the repository leaves that copy's assets/ whole",
+      fs.existsSync(path.join(repo, "index.html")) && JSON.stringify(list(path.join(repo, "assets"))) === JSON.stringify(before),
+    );
+    execFileSync("node", ["build.mjs", "--out", path.join(tmp, "fromcopy", "page.html")], { cwd: repo, stdio: "pipe" });
+    check(
+      "a dotfile in assets/ is not copied beside the page",
+      fs.existsSync(path.join(tmp, "fromcopy", "assets", "manifest.json")) &&
+        !fs.existsSync(path.join(tmp, "fromcopy", "assets", ".DS_Store")),
+    );
+  }
   const start = Date.now() - 1000;
   build();
   check("a plain build also writes dist/host.mjs", fs.statSync(path.join(ROOT, "dist/host.mjs")).mtimeMs >= start);

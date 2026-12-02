@@ -199,8 +199,11 @@ The files in `src/dev/` (the dev menu) come after the rest. `node build.mjs
 the published page has no dev menu. `--out <file>` writes somewhere other than
 `dist/index.html`.
 
-Every build also copies `assets/` to `dist/assets/`, since the page fetches its
-model files from beside it. `assets/` is committed and is made by `npm run
+Every build also copies `assets/` to `dist/assets/` (or to `assets/` beside
+`--out`), since the page fetches its model files from beside it. It removes
+only what a previous copy put there (the files its manifest names, the manifest
+and `CREDITS.md`), never a folder, and does nothing when the target's `assets/`
+is the source itself. `assets/` is committed and is made by `npm run
 assets` (`tools/assets/`, with its own README), which reads raw packs from the
 git-ignored `vendor/packs/`; `npm run assets -- --check` says whether the
 committed files are as that step would make them. The raw packs are never
@@ -475,7 +478,7 @@ Screenshots go to `shots/`.
 | `tests/t24.mjs` | The siren, eel, bloater and drain grabber: rules for enemies bound to water or a wall, the held player, each type, and where the sewer places them, with screenshots. Run in `smoke` mode |
 | `tests/t25.mjs` | Old Sluicejaw, the D boss: its body, place, modes, death roll, health marks, a whole D run from the hall, the tunnel phase and its plates, the falling ceiling, the bloaters down the falls and its shadow, the Healer's guardian striking its wind-up on land without cancelling it, with screenshots. Run in `smoke` mode |
 | `tests/t26.mjs` | The dev menu: local pages only, opening and closing it, unlocking hidden classes, entering a gate, jumping to a boss, god mode, nothing saved, the dev menu's big cave button, the co-op lag dial, the frame test (a row a scene, a paused row marked, the shortest gap, the script time, the skinned share and the stand-ins drawn in each row, dashes for no frames in every per-frame column, a last line that says what the rows drew, god mode left as found), the stand-in crowd switch and the private home-network addresses the menu turns on for. Run in `hub` mode |
-| `tests/t26-build.mjs` | The dev menu is in a local build and not in a `--release` one, the co-op build stamp, the co-op host copy names nothing from a later file but a short list of names that never run there (the scan reads every declarator of a top-level statement), the host copy holds no figure file, and a room's enemies and players have no figure. Run on its own: `node tests/t26-build.mjs` |
+| `tests/t26-build.mjs` | The dev menu is in a local build and not in a `--release` one, the co-op build stamp, the co-op host copy names nothing from a later file but a short list of names that never run there (the scan reads every declarator of a top-level statement), the host copy holds no figure file, a room's enemies and players have no figure, and the copy of `assets/` (a foreign file beside `--out` survives, a stale file a previous manifest named goes, `--out` at the root of a copy of the repository leaves its `assets/` whole, no dotfile copied; all in temporary folders). Run on its own: `node tests/t26-build.mjs` |
 | `tests/t27.mjs` | Co-op client against a hand-stepped host over a fake link: puppets, hits, parries, executions, the cave checksum, the big cave for two. Run in `smoke` mode |
 | `tests/t28.mjs` | Co-op: the other player on screen and the party rules, a cleared run for two recorded on the page (solo for the host alone in its room, nothing for a page not in the dungeon as its boss died), and the leaving question for two (the host's line, the solo line alone, a death under it, a trip closing it). Run in `smoke` mode |
 | `tests/t29.mjs` | Co-op room screen up to the network: the button, codes, messages, the class fallback, a Worker host that starts in the hall, the friend's button naming the hall or the dungeon, a world refused before entering, the class cards in the room, the copy buttons, an invite link, the friend waiting for Start, a lost connection, the pause screen's code, Back by touch, Exit to main menu from a hosted run. Run in `title` mode with `FILE=1` (it asserts what a page on `file:` does), also with `DEVICE=oneplus-13` |
