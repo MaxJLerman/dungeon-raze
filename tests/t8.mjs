@@ -236,8 +236,9 @@ export default [
     toGate(q); const yaw = p.yaw, cy = cam.yaw, s0 = aside(q);
     DF.gateAnswer(false);
     const c = { cls: p.clsId === id, closed: G.ask === null && G.state === "play", dodge: p.state === "dodge",
-      out: Math.abs(p.ddx - Math.sin(q.yaw)) < 1e-9 && Math.abs(p.ddz - Math.cos(q.yaw)) < 1e-9 };
-    DF.sim(1);
+      out: Math.abs(p.ddx - Math.sin(q.yaw)) < 1e-9 && Math.abs(p.ddz - Math.cos(q.yaw)) < 1e-9, notail: true };
+    // the gate's throw is not the player's own dodge: it ends without a tail
+    DF.sim(1, () => { if (p.state === "dtail") c.notail = false; });
     // out past the circle (1 m) with room to spare, straight along the way the gate faces, the view as it was
     c.clear = Math.hypot(o.x - p.x, o.z - p.z) > 2 && Math.abs(aside(q) - s0) < 0.3 && ahead(q) > 1;
     c.view = cam.yaw === cy && p.yaw === yaw; c.stays = G.zone === "hub" && !G.trans && G.ask === null && p.state === "free";

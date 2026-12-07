@@ -268,6 +268,47 @@ export default [
   const r = [DF.hurtPlayer(30, e, {}), DF.hurtPlayer(30, e, {}), DF.hurtPlayer(30, e, {})];
   return { pass: p.posture === 0, posture: p.posture, r }; `),
   },
+  {
+    name: "a dodge is safe for 0.15 s only",
+    eval: `(() => { const out = {}; let pass = true; const warp = Object.keys(DF.CLASSES).find((id) => DF.CLASSES[id].dodge.warp);
+  for (const id of ['fighter', warp]) { DF.setClass(id); DF.newRun(99); const { G } = DF; G.state = 'play'; G.manual = true; const p = G.player;
+    const e = G.enemies.find((e) => e.type === 'brute'); for (const o of G.enemies) if (o !== e) o.dead = true; e.state = 'idle'; e.cd = 99;
+    p.x = e.x + Math.sin(e.yaw) * 4; p.z = e.z + Math.cos(e.yaw) * 4;
+    DF.taps[DF.BIND.dodge] = true; DF.sim(0.1); const early = DF.hurtPlayer(10, e, {});
+    DF.sim(1); p.hp = p.maxHp; p.state = 'free'; p.iframe = 0;
+    DF.taps[DF.BIND.dodge] = true; DF.sim(0.2); const st = p.state, h0 = p.hp, late = DF.hurtPlayer(10, e, {});
+    const ok = early === 'none' && late !== 'none' && p.hp < h0; out[id] = { early, late, st, lost: h0 - p.hp }; pass = pass && ok; }
+  return { pass, out }; })()`,
+  },
+  {
+    name: "a dodge ends in the tail",
+    eval: `(() => { const out = {}; let pass = true;
+  for (const id of Object.keys(DF.CLASSES)) { DF.setClass(id); DF.newRun(99); const { G } = DF; G.state = 'play'; G.manual = true; const p = G.player;
+    for (const o of G.enemies) o.dead = true; const seq = []; let tailT = 0, last = p.state, dodges = 0, pressed = false, gap = 0;
+    DF.taps[DF.BIND.dodge] = true;
+    DF.sim(1.6, () => { if (p.state !== last) { seq.push(p.state); if (p.state === 'dodge') dodges++; last = p.state; } if (p.state === 'free' && dodges === 1) gap++; if (p.state === 'dtail') { tailT += 1 / 60; if (!pressed && dodges === 1) { pressed = true; DF.taps[DF.BIND.dodge] = true; } } });
+    const want = p.cls.dodge.tail, ok = seq.join(',') === 'dodge,dtail,free,dodge,dtail,free' && gap === 1 && dodges === 2 && Math.abs(tailT - 2 * want) <= 2.5 / 60;
+    out[id] = { seq: seq.join(','), tailT: +tailT.toFixed(3), dodges, gap }; pass = pass && ok; }
+  return { pass, out }; })()`,
+  },
+  {
+    name: "a light or heavy in the tail",
+    eval: cls("fighter", `
+  for (const e of G.enemies) e.dead = true; const into = (a) => { p.state = 'free'; p.buf = null; DF.sim(0.5); K('dodge'); DF.sim(1, () => p.state !== 'dtail'); const inTail = p.state === 'dtail'; K(a); DF.sim(1 / 60); return { inTail, st: p.state, move: p.move }; };
+  const l = into('light'), h = into('heavy');
+  return { pass: l.inTail && l.st === 'attack' && l.move === p.cls.dash && h.inTail && h.st === 'attack' && h.move === p.cls.heavy, l, h }; `),
+  },
+  {
+    name: "vstep is safe for 0.15 s",
+    eval: `(() => ({ pass: DF.MOVES.vstep.ifr === 0.15, ifr: DF.MOVES.vstep.ifr }))()`,
+  },
+  {
+    name: "leap shot has no tail",
+    eval: cls("ranger", `
+  for (const e of G.enemies) e.dead = true; let leapt = false, tail = false; K('tool');
+  DF.sim(1.5, () => { if (p.state === 'dodge') leapt = true; if (p.state === 'dtail') tail = true; });
+  return { pass: leapt && !tail, leapt, tail }; `),
+  },
   ...[
     [0, "t6-post0", (b, f) => b.classList.contains("idle") && !b.classList.contains("warn")],
     [0.5, "t6-post50", (b, f) => !b.classList.contains("idle") && !b.classList.contains("warn") && f.style.width === "50%"],

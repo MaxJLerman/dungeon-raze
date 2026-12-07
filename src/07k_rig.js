@@ -366,6 +366,8 @@ const RIG_CLIPS = {
       // the dodge's own length, as the simulation and posePlayer read it,
       // else the class's
       dodge: { clip: "roll", len: (c, ent) => (ent && typeof ent.ddur === "number" && ent.ddur > 0 ? ent.ddur : c.dodge.dur) },
+      // a dodge's recovery stands still for a moment
+      dtail: { clip: "idle" },
       guard: { clip: "shield_idle", upper: true },
       parry: { clip: "shield_idle", upper: true },
       // the lengths playerUpdate gives hit, gbreak and heal (literals there)

@@ -614,7 +614,7 @@ const CLASSES = {
     chip: 0.12,
     guardArc: 1.9,
     col: CYAN,
-    dodge: { dist: 5.4, dur: 0.42, ifr: 0.32 },
+    dodge: { dist: 5.4, dur: 0.42, ifr: 0.15, tail: 0.15 },
     tool: { id: "knife", name: "Knife", max: 5, ch: "▲" },
     special: { id: "blink", name: "Blink", cost: 40 },
     kit: [
@@ -646,7 +646,7 @@ const CLASSES = {
     guardArc: 1.9,
     col: ORANGE,
     armor: true,
-    dodge: { dist: 4.6, dur: 0.46, ifr: 0.3 },
+    dodge: { dist: 4.6, dur: 0.46, ifr: 0.15, tail: 0.15 },
     tool: { id: "rend", name: "Rend", max: 3, ch: "▼" },
     special: { id: "berserk", name: "Berserk", cost: 50 },
     kit: [
@@ -674,7 +674,7 @@ const CLASSES = {
     chip: 0,
     guardArc: 2.6,
     col: GOLD,
-    dodge: { dist: 3.8, dur: 0.44, ifr: 0.26 },
+    dodge: { dist: 3.8, dur: 0.44, ifr: 0.15, tail: 0.15 },
     tool: { id: "rush", name: "Rush", max: 3, ch: "■" },
     special: { id: "fortress", name: "Fortress", cost: 40 },
     kit: [
@@ -710,7 +710,7 @@ const CLASSES = {
     col: VIOLET,
     ranged: true,
     focusRegen: 2,
-    dodge: { dist: 6.4, dur: 0.26, ifr: 0.3, warp: true },
+    dodge: { dist: 6.4, dur: 0.26, ifr: 0.15, tail: 0.15, warp: true },
     tool: { id: "nova", name: "Nova", max: 3, ch: "●" },
     special: { id: "meteor", name: "Starfall", cost: 60 },
     kit: [
@@ -739,7 +739,7 @@ const CLASSES = {
     guardArc: 1.9,
     col: GREEN,
     ranged: true,
-    dodge: { dist: 5.6, dur: 0.4, ifr: 0.3 },
+    dodge: { dist: 5.6, dur: 0.4, ifr: 0.15, tail: 0.15 },
     tool: { id: "leap", name: "Leap shot", max: 4, ch: "▶" },
     special: { id: "volley", name: "Volley", cost: 40 },
     kit: [
@@ -778,7 +778,7 @@ const CLASSES = {
     counter: true,
     // standing still fades it from sight (stillUpdate)
     still: true,
-    dodge: { dist: 4.6, dur: 0.44, ifr: 0.28 },
+    dodge: { dist: 4.6, dur: 0.44, ifr: 0.15, tail: 0.15 },
     tool: { id: "mend", name: "Mend", max: 3, ch: "✚" },
     special: { id: "ward", name: "Guardian", cost: 50 },
     kit: [
@@ -818,7 +818,7 @@ const CLASSES = {
     guardArc: 1.9,
     col: CRIMSON,
     ranged: true,
-    dodge: { dist: 5.0, dur: 0.4, ifr: 0.3 },
+    dodge: { dist: 5.0, dur: 0.4, ifr: 0.15, tail: 0.15 },
     tool: { id: "sticky", name: "Sticky bomb", max: 3, ch: "◆" },
     special: { id: "grapple", name: "Grapple", cost: 35 },
     kit: [
@@ -860,7 +860,7 @@ const CLASSES = {
     // the trait: posture damage from the Sapper's explosions is multiplied by
     // this in explode, and none of them hurt the Sapper
     blastPost: 1.5,
-    dodge: { dist: 4.2, dur: 0.46, ifr: 0.28 },
+    dodge: { dist: 4.2, dur: 0.46, ifr: 0.15, tail: 0.15 },
     tool: { id: "mine", name: "Landmine", max: 4, ch: "◎" },
     special: { id: "cavein", name: "Cave-in", cost: 50 },
     kit: [
@@ -892,7 +892,7 @@ const CLASSES = {
     chip: 0.1,
     guardArc: 1.9,
     col: MAGENTA,
-    dodge: { dist: 5.0, dur: 0.42, ifr: 0.3 },
+    dodge: { dist: 5.0, dur: 0.42, ifr: 0.15, tail: 0.15 },
     tool: { id: "rift", name: "Rift", max: 4, ch: "◇" },
     special: { id: "drop", name: "Drop", cost: 45 },
     kit: [
@@ -1513,7 +1513,9 @@ const MOVES = {
     tilt: 0,
     dir: 1,
     heavy: true,
-    ifr: 0.3,
+    // safe for its start only, as the dodge is, so dodge, vstep, dodge
+    // cannot chain into being untouchable
+    ifr: 0.15,
   },
 };
 // Water wades the player and every enemy that has no `wade` of its own.
@@ -3354,7 +3356,7 @@ function hurtPlayer(dmg, e, atk) {
     return "none";
   if (p.state === "execute" || p.state === "blink") return "none";
   if (p.iframe > 0) {
-    if (p.state === "dodge" && !p.pdUsed && !atk.dot) {
+    if (p.state === "dodge" && !p.dFree && !p.pdUsed && !atk.dot) {
       p.pdUsed = true;
       G.slowT = Math.max(G.slowT, 0.4);
       p.focus = Math.min(100, p.focus + 15);
@@ -3763,6 +3765,9 @@ function startDodge(ix, iz, il, free) {
   // the rooted block in playerUpdate zeroes its movement, so it moves nothing
   if (p.root > 0 && !free) return false;
   p.state = "dodge";
+  // a dodge the player did not press (a gate's answer, Leap Shot) keeps its
+  // own invulnerability, ends without a tail and is never a perfect dodge
+  p.dFree = !!free;
   p.t = 0;
   p.pdUsed = false;
   p.buf = null;
@@ -4981,9 +4986,32 @@ function playerUpdate(dt) {
         break;
       }
       if (k >= 1) {
-        p.state = "free";
+        // a pressed dodge ends in its tail, open to a hit; a perfect one,
+        // or one the player did not press, does not
+        p.state = p.dFree || p.pdUsed ? "free" : "dtail";
+        p.t = 0;
         if (c.dodge.warp) sparks(p.x, 1.1, p.z, 10, c.col, 4, 0.4);
       }
+      break;
+    }
+    case "dtail": {
+      // a dodge's recovery: no dodge, guard, flask or tool until it ends
+      // (those wait in the buffer), but an attack cancels it
+      p.t += dt;
+      p.vx = damp(p.vx, 0, 14, dt);
+      p.vz = damp(p.vz, 0, 14, dt);
+      mvx = p.vx;
+      mvz = p.vz;
+      if (p.buf === "light" || p.buf === "heavy") {
+        const light = p.buf === "light";
+        p.state = "free";
+        if (light && startMove(c.dash, inYaw()) && c.counter && p.counterT > 0) {
+          p.countering = true;
+          p.counterT = 0;
+        } else if (!light) startMove(c.heavy, inYaw());
+        break;
+      }
+      if (p.t >= c.dodge.tail) p.state = "free";
       break;
     }
     case "hit": {
