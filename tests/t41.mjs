@@ -193,7 +193,8 @@ export default [
     wake(); const c = {};
     spot(8); const hit = attack("burst"); c.hit = hit.acted && hit.hurt && hit.blots >= 1 && hit.spike > 0;
     spot(8); const guard = attack("burst", { lock: e, guard: true }); c.guard = guard.acted && guard.blots === 0 && guard.spike === 0;
-    spot(8); const dodge = attack("burst", { dodge: 0.1 }); c.dodge = dodge.acted && dodge.dodged && !dodge.hurt && dodge.blots === 0;
+    // the burst lands as its 0.3 s act ends: a dodge 0.2 s in is inside its 0.15 s window
+    spot(8); const dodge = attack("burst", { dodge: 0.2 }); c.dodge = dodge.acted && dodge.dodged && !dodge.hurt && dodge.blots === 0;
     // a stalk of the heart between her and the player: the burst lands short of it
     let at = null;
     for (const st of w.stalks) { const d = Math.hypot(st.x - e.x, st.z - e.z); if (d > B.r - 4) continue;

@@ -127,9 +127,9 @@
   past 0.7 in x sets `mouse.wheel` once. The stick must rest before it
   arms again.
 - Sprint is a latch. A tap of the sprint binding flips `PAD.sprint`. It
-  clears when the stick rests, when stamina is out, when the state leaves play
-  or when the pad goes. The player runs on the pad only while the latch is on
-  and `PAD.move.mag >= 0.6`. A sprint attack starts the class dash on every
+  clears when the stick rests, when the state leaves play or when the pad
+  goes. There is no stamina, so a sprint never runs out. The player runs on
+  the pad only while the latch is on and `PAD.move.mag >= 0.6`. A sprint attack starts the class dash on every
   input, because `playerUpdate` captures `wasSprint` before it clears
   `p.sprint`. Before this branch that dash was unreachable.
 - Mode. `PAD.active` is set by a button press or a stick pushed past 0.5, not

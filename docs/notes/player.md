@@ -2,8 +2,8 @@
 
 ## Player (`playerUpdate` in `06_game.js`)
 
-- State machine in `playerUpdate`: `free`, `guard`, `attack`, `dodge`, `hit`,
-  `gbreak`, `heal`, `mend`, `execute`, `blink`, `grapple`, `inspect`, `held`, `dead`.
+- State machine in `playerUpdate`: `free`, `guard`, `attack`, `dodge`,
+  `dtail`, `hit`, `gbreak`, `heal`, `mend`, `execute`, `blink`, `grapple`, `inspect`, `held`, `dead`.
 - **`held`.** A grabbing enemy calls `grabPlayer(e, { dps, tx, tz, speed })`
   and sets its own state to `hold`. It refuses (false) in the dodge's
   invulnerability, during `G.grabGrace`, and when the player is `dead`,
@@ -75,6 +75,43 @@
 - All damage to enemies goes through `hitEnemy`. All damage to the player goes
   through `hurtPlayer`, which handles invulnerability, perfect dodge, parry,
   block, guard break and class armour.
+- **No stamina** (since `feat/guard-posture`, 2026-12-07; design in
+  `docs/superpowers/specs/2026-12-07-guard-posture-design.md`). Attacking,
+  heavies, sprinting and dodging cost nothing; the owner found one pool for
+  everything a hindrance, not a measure of skill. Do not bring back a cost on
+  them, nor a cap or cooldown on the dodge (the owner refused that too).
+- **Guard posture** (`p.posture`, 0 to `p.maxPosture`, the class's
+  `posture`; numbers in `POSTURE`, all first guesses). Only a blocked hit
+  fills it, by `raw * c.blockMul` (the hit before Mend's cut), and sets
+  `p.postDelay` to `POSTURE.delay` (0.9 s). A parry takes `POSTURE.parry` (20)
+  off. Once the delay is out it drains at `drainOut` (38) a second, or
+  `drainIn` (12) while guarding. A block that fills it breaks the guard
+  (`gbreak`, 1 s); leaving that sets it to `after` (half) with the delay
+  again. A Fortress block is a parry, so Fortress never fills it; god mode
+  adds nothing. The HUD's `#stBar` shows it in ember, hidden (`idle`) at 0,
+  with a blood outline (`warn`) from `POSTURE.warn` (75%). The class card
+  says "Guard". Cleared in `resetRun` and `respawn`.
+- **The dodge** (`{ dist, dur, ifr, tail }` on each class). `ifr` (0.15 s
+  for every class) is invulnerability from its start; past it the dodge
+  only moves the player. A hit inside it is a perfect dodge. A dodge the
+  player pressed then ends in `dtail` for `tail` (0.15 s): standing, open to
+  hits, no dodge, guard, flask or tool (those wait in the 0.3 s buffer and
+  start the frame after it ends). A light in the tail starts the class's
+  `dash`, a heavy its `heavy`. A light late in the dodge itself (`k > 0.72`)
+  still starts the dash with no tail, and an attack's recovery can still be
+  cancelled into a dodge: that loop is fair because a dash attack has no
+  invulnerability past 0.15 s (the Riftwalker's `vstep` was cut from 0.3 to
+  0.15 for this; the Tanker's Rush keeps 0.42, as a tool with charges).
+- **Perfect dodge.** It skips the tail and opens a counter window
+  (`p.pdT`, `DODGE.counterT`, 0.8 s): the next hit of the player's own that
+  carries posture (not the guardian's, a cloud's, a foe's or a co-op
+  proposal) does `DODGE.counterMul` (2) times its posture damage, in
+  `hitEnemy` before `noticeHit`, and closes it. On a co-op client the
+  doubled posture is what `coopHit` proposes. A dodge the player did not
+  press (`startDodge(..., true)`: a gate's "no", Leap Shot) sets `p.dFree`:
+  it keeps its own invulnerability (Leap sets 0.36 s), has no tail and is
+  never a perfect dodge. `dtail` is not on the wire's state list, so the
+  other page sees it as `free`.
 
 ## Roots (`rootPlayer`, `releaseRoot`, `rootStep` in `06_game.js`, beside the holds)
 
@@ -198,8 +235,8 @@ tool `mend` and the ability `ward` (named "Guardian"). Both are built (below).
   player goes. While `p.mend`, `hurtPlayer` multiplies `dmg` by `1 -
   HEALER.mendCut` once, after the invulnerability early return and before
   the guard, so a block's chip and an unblocked hit both shrink; a block's
-  stamina cost is taken from the hit as it came (`raw`), so Mend saves
-  health only, never stamina. It is its
+  posture cost is taken from the hit as it came (`raw`), so Mend saves
+  health only, never posture. It is its
   own field, not `p.buff`, which holds one of Berserk or Fortress. `p.mend`
   is cleared in `makePlayer`, `setClass`, `resetRun` and `respawn`. The HUD's
   buff line (`08_hud.js`) shows `MEND 3s` while it runs, after any `p.buff`
@@ -382,7 +419,8 @@ on the figure.
 Edit `MOVES` in `06_game.js`. Fields: `wind`, `act`, `rec` (seconds), `dmg`,
 `post` (posture damage), `range`, `arc` (radians, `TAU` for all round), `lunge`
 (distance moved), `knock` (the enemy's knock speed on a hit, in place of
-5, or 9 for a `heavy` move), `stam`, `next` (the chained move), `anim`, `tilt` and `dir`
+5, or 9 for a `heavy` move), `ifr` (invulnerability from the move's start;
+keep a dash attack's at 0.15 or below, see the dodge above), `next` (the chained move), `anim`, `tilt` and `dir`
 (slash arc shape), `heavy`, `lance` (straight thrust effect), and `blast`
 (`{ d, r, dmg, post }`: an `explode` `d` metres ahead when the act starts,
 in place of the melee hit), and `reach` (aims as far as `range`, drawn as a

@@ -219,9 +219,9 @@ key opens it. The menu only turns on for `localhost`, `127.0.0.1`, `[::1]`,
 
 It unlocks the hidden classes for the session, enters any gate (C to S load
 the cave for now), jumps to the Warden or Old Sluicejaw from the last rest
-point before them, and toggles god mode: no damage, no grabs, and health,
-stamina, flasks, tool charges and focus kept full (dodge, parry and block
-still work). Nothing it does is saved: a boss killed in a run it started, or
+point before them, and toggles god mode: no damage, no grabs, health,
+flasks, tool charges and focus kept full and guard posture kept empty
+(dodge, parry and block still work). Nothing it does is saved: a boss killed in a run it started, or
 under god mode, does not count as a cleared grade. Any copy of the page that
 is published must be built with `node build.mjs --release`.
 
@@ -365,8 +365,9 @@ with what to check in a first session with a friend.
 
 - **Classes:** Assassin, Fighter, Tanker, Mage, Ranger, Healer (solo and in co-op). Each has its own attack
   chain, heavy attack, limited-use tool, focus-costing ability and passive trait.
-- **Shared combat:** stamina, guard with a timed parry, dodge with brief
-  invulnerability, lock-on, enemy posture that breaks into an execution, three
+- **Shared combat:** no stamina: a guard with a timed parry whose posture
+  bar breaks if it blocks too much, a dodge safe at its start that ends in a
+  short recovery and rewards perfect timing with a counter, lock-on, enemy posture that breaks into an execution, three
   healing flasks.
 - **Enemies:** Husk (fast melee), Brute (armoured, has an unblockable slam),
   Spitter (ranged, its shots can be parried back), and the Ossuary Warden boss
@@ -458,7 +459,7 @@ Screenshots go to `shots/`.
 | `tests/t3.mjs`  | How fast each enemy type kills a player who stands still                                |
 | `tests/t4.mjs`  | Screenshots of key combat moments                                                       |
 | `tests/t5.mjs`  | Forty generated caves for blocked tunnels and bad spawn points                          |
-| `tests/t6.mjs`  | Every class: chain, heavy, tool, ability, rebinding, bot run per class                  |
+| `tests/t6.mjs`  | Every class: chain, heavy, tool, ability, rebinding, bot run per class; guard posture, its HUD bar and the class card, the dodge's window, tail and perfect dodge counter |
 | `tests/t7.mjs`  | Screenshots of the menus and each class                                                 |
 | `tests/t8.mjs`  | The hall, its six mouths and the 24 arches in the rank rooms, the gate's question (Enter, Stay out and the throw out of the arch, landing on floor from every arch), which mouths and arches are open and D opening with E cleared (only the Grove's arch in it), sealed ones solid, the walk from the start into E's room to the cave's arch, coming back in front of a gate's own arch, transition, training dummy and return to base (answering the leaving question). Run in `hub` mode |
 | `tests/t9.mjs`  | Screenshots of the hall, its mouths, an open and a sealed arch, each rank room, the whole hall from above, the dummy, the library and the arrival in the cave. Run in `hub` mode, also with `DEVICE=iphone-se` |
