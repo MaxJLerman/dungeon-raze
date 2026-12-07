@@ -583,6 +583,17 @@ const HEALER = {
   fadeT: 0.25, // seconds to fade in or out (drawing only)
   touch: 0.15, // metres past the two bodies' radii that finds a hidden healer
 };
+// The player's guard posture, every number a first guess (docs/notes/player.md).
+// Only a blocked hit fills it (`raw * blockMul`); a full bar breaks the guard.
+// A class's `posture` is its bar's size.
+const POSTURE = {
+  parry: 20, // a parry takes this off
+  delay: 0.9, // seconds after a blocked hit before it drains
+  drainOut: 38, // a second, outside the guard
+  drainIn: 12, // a second, while guarding
+  after: 0.5, // share of the bar left on leaving a guard break
+  warn: 0.75, // share at which the HUD bar warns
+};
 
 // ---- classes ----
 const CLASSES = {
@@ -590,7 +601,7 @@ const CLASSES = {
     name: "Assassin",
     tag: "Twin daggers",
     hp: 100,
-    stam: 100,
+    posture: 100,
     walk: 5.6,
     run: 8.4,
     chain: "l1",
@@ -603,7 +614,7 @@ const CLASSES = {
     chip: 0.12,
     guardArc: 1.9,
     col: CYAN,
-    dodge: { dist: 5.4, dur: 0.42, ifr: 0.32, cost: 20 },
+    dodge: { dist: 5.4, dur: 0.42, ifr: 0.32 },
     tool: { id: "knife", name: "Knife", max: 5, ch: "▲" },
     special: { id: "blink", name: "Blink", cost: 40 },
     kit: [
@@ -621,7 +632,7 @@ const CLASSES = {
     name: "Fighter",
     tag: "Greatsword",
     hp: 125,
-    stam: 110,
+    posture: 110,
     walk: 5.2,
     run: 7.8,
     chain: "g1",
@@ -635,7 +646,7 @@ const CLASSES = {
     guardArc: 1.9,
     col: ORANGE,
     armor: true,
-    dodge: { dist: 4.6, dur: 0.46, ifr: 0.3, cost: 22 },
+    dodge: { dist: 4.6, dur: 0.46, ifr: 0.3 },
     tool: { id: "rend", name: "Rend", max: 3, ch: "▼" },
     special: { id: "berserk", name: "Berserk", cost: 50 },
     kit: [
@@ -650,7 +661,7 @@ const CLASSES = {
     name: "Tanker",
     tag: "Shield and mace",
     hp: 160,
-    stam: 120,
+    posture: 120,
     walk: 4.8,
     run: 7.2,
     chain: "t1",
@@ -663,7 +674,7 @@ const CLASSES = {
     chip: 0,
     guardArc: 2.6,
     col: GOLD,
-    dodge: { dist: 3.8, dur: 0.44, ifr: 0.26, cost: 22 },
+    dodge: { dist: 3.8, dur: 0.44, ifr: 0.26 },
     tool: { id: "rush", name: "Rush", max: 3, ch: "■" },
     special: { id: "fortress", name: "Fortress", cost: 40 },
     kit: [
@@ -684,7 +695,7 @@ const CLASSES = {
     name: "Mage",
     tag: "Staff",
     hp: 75,
-    stam: 100,
+    posture: 100,
     walk: 5.4,
     run: 8.0,
     chain: "m1",
@@ -699,7 +710,7 @@ const CLASSES = {
     col: VIOLET,
     ranged: true,
     focusRegen: 2,
-    dodge: { dist: 6.4, dur: 0.26, ifr: 0.3, cost: 24, warp: true },
+    dodge: { dist: 6.4, dur: 0.26, ifr: 0.3, warp: true },
     tool: { id: "nova", name: "Nova", max: 3, ch: "●" },
     special: { id: "meteor", name: "Starfall", cost: 60 },
     kit: [
@@ -714,7 +725,7 @@ const CLASSES = {
     name: "Ranger",
     tag: "Longbow",
     hp: 90,
-    stam: 110,
+    posture: 110,
     walk: 5.8,
     run: 8.8,
     chain: "r1",
@@ -728,7 +739,7 @@ const CLASSES = {
     guardArc: 1.9,
     col: GREEN,
     ranged: true,
-    dodge: { dist: 5.6, dur: 0.4, ifr: 0.3, cost: 18 },
+    dodge: { dist: 5.6, dur: 0.4, ifr: 0.3 },
     tool: { id: "leap", name: "Leap shot", max: 4, ch: "▶" },
     special: { id: "volley", name: "Volley", cost: 40 },
     kit: [
@@ -748,7 +759,7 @@ const CLASSES = {
     name: "Healer",
     tag: "Mace and book",
     hp: 110,
-    stam: 100,
+    posture: 100,
     walk: 5.0,
     run: 7.5,
     chain: "h1",
@@ -767,7 +778,7 @@ const CLASSES = {
     counter: true,
     // standing still fades it from sight (stillUpdate)
     still: true,
-    dodge: { dist: 4.6, dur: 0.44, ifr: 0.28, cost: 22 },
+    dodge: { dist: 4.6, dur: 0.44, ifr: 0.28 },
     tool: { id: "mend", name: "Mend", max: 3, ch: "✚" },
     special: { id: "ward", name: "Guardian", cost: 50 },
     kit: [
@@ -793,7 +804,7 @@ const CLASSES = {
     tag: "Pistols and shotgun",
     hidden: true,
     hp: 100,
-    stam: 105,
+    posture: 105,
     walk: 5.5,
     run: 8.4,
     chain: "e1",
@@ -807,7 +818,7 @@ const CLASSES = {
     guardArc: 1.9,
     col: CRIMSON,
     ranged: true,
-    dodge: { dist: 5.0, dur: 0.4, ifr: 0.3, cost: 20 },
+    dodge: { dist: 5.0, dur: 0.4, ifr: 0.3 },
     tool: { id: "sticky", name: "Sticky bomb", max: 3, ch: "◆" },
     special: { id: "grapple", name: "Grapple", cost: 35 },
     kit: [
@@ -833,7 +844,7 @@ const CLASSES = {
     tag: "Sledgehammer and charges",
     hidden: true,
     hp: 135,
-    stam: 115,
+    posture: 115,
     walk: 5.0,
     run: 7.6,
     chain: "s1",
@@ -849,7 +860,7 @@ const CLASSES = {
     // the trait: posture damage from the Sapper's explosions is multiplied by
     // this in explode, and none of them hurt the Sapper
     blastPost: 1.5,
-    dodge: { dist: 4.2, dur: 0.46, ifr: 0.28, cost: 22 },
+    dodge: { dist: 4.2, dur: 0.46, ifr: 0.28 },
     tool: { id: "mine", name: "Landmine", max: 4, ch: "◎" },
     special: { id: "cavein", name: "Cave-in", cost: 50 },
     kit: [
@@ -868,7 +879,7 @@ const CLASSES = {
     tag: "Rifts and a short blade",
     hidden: true,
     hp: 110,
-    stam: 105,
+    posture: 105,
     walk: 5.4,
     run: 8.1,
     chain: "v1",
@@ -881,7 +892,7 @@ const CLASSES = {
     chip: 0.1,
     guardArc: 1.9,
     col: MAGENTA,
-    dodge: { dist: 5.0, dur: 0.42, ifr: 0.3, cost: 20 },
+    dodge: { dist: 5.0, dur: 0.42, ifr: 0.3 },
     tool: { id: "rift", name: "Rift", max: 4, ch: "◇" },
     special: { id: "drop", name: "Drop", cost: 45 },
     kit: [
@@ -919,7 +930,6 @@ const MOVES = {
     range: 2.6,
     arc: 2.0,
     lunge: 1.5,
-    stam: 9,
     next: "l2",
     tilt: 0.3,
     dir: 1,
@@ -934,7 +944,6 @@ const MOVES = {
     range: 2.6,
     arc: 2.0,
     lunge: 1.4,
-    stam: 9,
     next: "l3",
     tilt: -0.3,
     dir: -1,
@@ -949,7 +958,6 @@ const MOVES = {
     range: 2.8,
     arc: 2.2,
     lunge: 1.8,
-    stam: 10,
     next: "l4",
     tilt: 0.9,
     dir: 1,
@@ -965,7 +973,6 @@ const MOVES = {
     range: 3.1,
     arc: TAU,
     lunge: 1.6,
-    stam: 13,
     next: null,
     tilt: 0,
     dir: 1,
@@ -981,7 +988,6 @@ const MOVES = {
     range: 3.4,
     arc: 1.2,
     lunge: 4.0,
-    stam: 20,
     next: null,
     heavy: true,
     lance: true,
@@ -996,7 +1002,6 @@ const MOVES = {
     range: 3.2,
     arc: 1.3,
     lunge: 3.4,
-    stam: 12,
     next: "l2",
     lance: true,
   },
@@ -1011,7 +1016,6 @@ const MOVES = {
     range: 3.5,
     arc: 2.7,
     lunge: 1.6,
-    stam: 14,
     next: "g2",
     tilt: 0.2,
     dir: 1,
@@ -1027,7 +1031,6 @@ const MOVES = {
     range: 3.5,
     arc: 2.7,
     lunge: 1.6,
-    stam: 14,
     next: "g3",
     tilt: -0.2,
     dir: -1,
@@ -1043,7 +1046,6 @@ const MOVES = {
     range: 3.7,
     arc: 1.3,
     lunge: 2.0,
-    stam: 18,
     next: null,
     tilt: 1.45,
     dir: 1,
@@ -1059,7 +1061,6 @@ const MOVES = {
     range: 3.8,
     arc: TAU,
     lunge: 1.2,
-    stam: 26,
     next: null,
     tilt: 0,
     dir: 1,
@@ -1075,7 +1076,6 @@ const MOVES = {
     range: 3.6,
     arc: 1.4,
     lunge: 4.2,
-    stam: 16,
     next: "g2",
     tilt: 1.45,
     dir: 1,
@@ -1092,7 +1092,6 @@ const MOVES = {
     range: 2.8,
     arc: 2.0,
     lunge: 1.3,
-    stam: 10,
     next: "t2",
     tilt: 0.25,
     dir: 1,
@@ -1107,7 +1106,6 @@ const MOVES = {
     range: 2.8,
     arc: 2.0,
     lunge: 1.3,
-    stam: 10,
     next: "t3",
     tilt: -0.2,
     dir: -1,
@@ -1122,7 +1120,6 @@ const MOVES = {
     range: 2.9,
     arc: 1.4,
     lunge: 1.5,
-    stam: 14,
     next: null,
     tilt: 1.45,
     dir: 1,
@@ -1138,7 +1135,6 @@ const MOVES = {
     range: 2.5,
     arc: 1.9,
     lunge: 2.6,
-    stam: 18,
     next: "t1",
     heavy: true,
     lance: true,
@@ -1153,7 +1149,6 @@ const MOVES = {
     range: 2.5,
     arc: 2.2,
     lunge: 8.0,
-    stam: 0,
     next: "t1",
     heavy: true,
     lance: true,
@@ -1171,7 +1166,6 @@ const MOVES = {
     range: 2.8,
     arc: 2.0,
     lunge: 1.3,
-    stam: 10,
     next: "h2",
     tilt: 0.25,
     dir: 1,
@@ -1186,7 +1180,6 @@ const MOVES = {
     range: 2.8,
     arc: 2.0,
     lunge: 1.3,
-    stam: 10,
     next: "h3",
     tilt: -0.2,
     dir: -1,
@@ -1201,7 +1194,6 @@ const MOVES = {
     range: 2.9,
     arc: 1.4,
     lunge: 1.5,
-    stam: 14,
     next: null,
     tilt: 1.45,
     dir: 1,
@@ -1217,7 +1209,6 @@ const MOVES = {
     range: 2.4,
     arc: 2.0,
     lunge: 0.6,
-    stam: 20,
     next: null,
     tilt: 1.45,
     dir: 1,
@@ -1234,7 +1225,6 @@ const MOVES = {
     range: 3.0,
     arc: 1.4,
     lunge: 3.8,
-    stam: 14,
     next: "h2",
     tilt: 1.45,
     dir: 1,
@@ -1247,7 +1237,6 @@ const MOVES = {
     wind: 0.14,
     act: 0.06,
     rec: 0.24,
-    stam: 8,
     next: "m2",
     proj: { speed: 30, dmg: 11, post: 8, kind: "bolt" },
   },
@@ -1256,7 +1245,6 @@ const MOVES = {
     wind: 0.12,
     act: 0.06,
     rec: 0.24,
-    stam: 8,
     next: "m3",
     proj: { speed: 30, dmg: 11, post: 8, kind: "bolt" },
   },
@@ -1265,7 +1253,6 @@ const MOVES = {
     wind: 0.2,
     act: 0.06,
     rec: 0.36,
-    stam: 11,
     next: null,
     proj: {
       speed: 32,
@@ -1281,7 +1268,6 @@ const MOVES = {
     wind: 0.42,
     act: 0.08,
     rec: 0.42,
-    stam: 22,
     next: null,
     heavy: true,
     proj: { speed: 16, dmg: 26, post: 30, kind: "orb", aoe: 3.6, life: 1.6 },
@@ -1292,7 +1278,6 @@ const MOVES = {
     wind: 0.16,
     act: 0.05,
     rec: 0.22,
-    stam: 7,
     next: "r2",
     proj: { speed: 46, dmg: 13, post: 9, kind: "arrow" },
   },
@@ -1301,7 +1286,6 @@ const MOVES = {
     wind: 0.14,
     act: 0.05,
     rec: 0.22,
-    stam: 7,
     next: "r3",
     proj: { speed: 46, dmg: 13, post: 9, kind: "arrow" },
   },
@@ -1310,7 +1294,6 @@ const MOVES = {
     wind: 0.22,
     act: 0.05,
     rec: 0.34,
-    stam: 10,
     next: null,
     proj: { speed: 50, dmg: 21, post: 16, kind: "arrow", heavy: true },
   },
@@ -1319,7 +1302,6 @@ const MOVES = {
     wind: 0.5,
     act: 0.06,
     rec: 0.38,
-    stam: 20,
     next: null,
     heavy: true,
     proj: {
@@ -1338,7 +1320,6 @@ const MOVES = {
     wind: 0.08,
     act: 0.04,
     rec: 0.18,
-    stam: 6,
     next: "e2",
     proj: { speed: 60, dmg: 9, post: 6, kind: "bullet" },
   },
@@ -1347,7 +1328,6 @@ const MOVES = {
     wind: 0.08,
     act: 0.04,
     rec: 0.18,
-    stam: 6,
     next: "e3",
     proj: { speed: 60, dmg: 9, post: 6, kind: "bullet" },
   },
@@ -1356,7 +1336,6 @@ const MOVES = {
     wind: 0.14,
     act: 0.04,
     rec: 0.3,
-    stam: 9,
     next: null,
     proj: { speed: 60, dmg: 16, post: 14, kind: "bullet", heavy: true },
   },
@@ -1366,7 +1345,6 @@ const MOVES = {
     wind: 0.3,
     act: 0.06,
     rec: 0.45,
-    stam: 20,
     next: null,
     heavy: true,
     proj: {
@@ -1385,7 +1363,6 @@ const MOVES = {
     wind: 0.12,
     act: 0.18,
     rec: 0.3,
-    stam: 10,
     next: null,
     lunge: 4,
     proj: { speed: 60, dmg: 14, post: 10, kind: "bullet" },
@@ -1401,7 +1378,6 @@ const MOVES = {
     range: 2.7,
     arc: 1.9,
     lunge: 0.6,
-    stam: 12,
     next: "s2",
     tilt: 0.25,
     dir: 1,
@@ -1416,7 +1392,6 @@ const MOVES = {
     range: 2.7,
     arc: 1.9,
     lunge: 0.6,
-    stam: 12,
     next: "s3",
     tilt: -0.25,
     dir: -1,
@@ -1431,7 +1406,6 @@ const MOVES = {
     range: 2.8,
     arc: 1.4,
     lunge: 0.8,
-    stam: 16,
     next: null,
     tilt: 1.45,
     dir: 1,
@@ -1448,7 +1422,6 @@ const MOVES = {
     range: 2.4,
     arc: 1.4,
     lunge: 0.4,
-    stam: 24,
     next: null,
     tilt: 1.45,
     dir: 1,
@@ -1465,7 +1438,6 @@ const MOVES = {
     range: 2.6,
     arc: 1.4,
     lunge: 3.5,
-    stam: 14,
     next: null,
     tilt: 1.45,
     dir: 1,
@@ -1483,7 +1455,6 @@ const MOVES = {
     range: 5.0,
     arc: 0.6,
     lunge: 0.3,
-    stam: 10,
     next: "v2",
     tilt: 0.3,
     dir: 1,
@@ -1499,7 +1470,6 @@ const MOVES = {
     range: 5.0,
     arc: 0.6,
     lunge: 0.3,
-    stam: 10,
     next: "v3",
     tilt: -0.3,
     dir: -1,
@@ -1510,7 +1480,6 @@ const MOVES = {
     wind: 0.18,
     act: 0.05,
     rec: 0.34,
-    stam: 11,
     next: null,
     proj: { speed: 26, dmg: 18, post: 16, kind: "shard", life: 0.9 },
   },
@@ -1524,7 +1493,6 @@ const MOVES = {
     range: 6.0,
     arc: 0.6,
     lunge: 0,
-    stam: 22,
     next: null,
     tilt: 0.9,
     dir: 1,
@@ -1541,7 +1509,6 @@ const MOVES = {
     range: 3.0,
     arc: 1.2,
     lunge: 5.0,
-    stam: 14,
     next: null,
     tilt: 0,
     dir: 1,
@@ -2229,8 +2196,9 @@ function makePlayer(id) {
     r: 0.45,
     hp: c.hp,
     maxHp: c.hp,
-    stam: c.stam,
-    maxStam: c.stam,
+    posture: 0,
+    maxPosture: c.posture,
+    postDelay: 0,
     focus: 40,
     flasks: 3,
     tool: c.tool.max,
@@ -2241,7 +2209,6 @@ function makePlayer(id) {
     buf: null,
     bufT: 0,
     iframe: 0,
-    stamDelay: 0,
     guardT: 0,
     parryWin: c.parry,
     parryCD: 0,
@@ -2298,8 +2265,9 @@ function setClass(id) {
     clsId: id,
     maxHp: c.hp,
     hp: dead ? 0 : Math.max(1, c.hp * fr),
-    maxStam: c.stam,
-    stam: c.stam,
+    maxPosture: c.posture,
+    posture: 0,
+    postDelay: 0,
     tool: c.tool.max,
     fig: figFor("player", id),
     state: dead ? "dead" : "free",
@@ -2455,6 +2423,8 @@ function resetRun() {
   G.grabGrace = 0;
   // the Healer's counter, force field and Mend do not outlive the run they were won in
   if (G.player) {
+    G.player.posture = 0;
+    G.player.postDelay = 0;
     G.player.counterT = 0;
     G.player.countering = false;
     G.player.shieldFx = 0;
@@ -2667,7 +2637,8 @@ function respawn() {
     x: c.x,
     z: c.z - 1.6,
     hp: p.maxHp,
-    stam: p.maxStam,
+    posture: 0,
+    postDelay: 0,
     focus: 40,
     flasks: 3,
     tool: p.cls.tool.max,
@@ -3394,7 +3365,7 @@ function hurtPlayer(dmg, e, atk) {
     return "none";
   }
   // a Mend's buff takes its share off the health a hit takes that gets this
-  // far, the chip of a block and a plain hit alike; a block's stamina cost
+  // far, the chip of a block and a plain hit alike; a block's posture cost
   // stays that of the hit as it came (`raw`)
   const raw = dmg;
   if (p.mend) dmg *= 1 - HEALER.mendCut;
@@ -3413,7 +3384,7 @@ function hurtPlayer(dmg, e, atk) {
       G.shake = Math.max(G.shake, 0.35);
       G.flashWhite = 0.5;
       p.focus = Math.min(100, p.focus + (fort ? 3 : 10));
-      p.stam = Math.min(p.maxStam, p.stam + 10);
+      p.posture = Math.max(0, p.posture - POSTURE.parry);
       say("PARRY", "good", 0.7);
       G.run.parry++;
       // the Healer's parry heals and readies a counter: the next swing
@@ -3440,8 +3411,8 @@ function hurtPlayer(dmg, e, atk) {
     // god mode (a local build's test switch) blocks for nothing
     const take = DEV && DEV.god ? 0 : 1,
       chip = dmg * c.chip * take;
-    p.stam -= raw * c.blockMul * take;
-    p.stamDelay = 0.9;
+    p.posture = Math.min(p.maxPosture, p.posture + raw * c.blockMul * take);
+    p.postDelay = POSTURE.delay;
     // the run counts the health lost, not the chip past it
     scoreHurt(Math.max(0, Math.min(chip, p.hp)), true);
     p.hp -= chip;
@@ -3452,7 +3423,7 @@ function hurtPlayer(dmg, e, atk) {
     sparks(p.x + kdx * 0.6, 1.2, p.z + kdz * 0.6, 6, WHITE, 5, 0.25);
     G.shake = Math.max(G.shake, 0.3);
     if (c.counter) p.shieldFx = Math.max(p.shieldFx, 0.6);
-    if (p.stam <= 0) {
+    if (p.posture >= p.maxPosture) {
       p.state = "gbreak";
       p.t = 0;
       say("GUARD BROKEN", "bad", 1);
@@ -3765,14 +3736,9 @@ function fire(spec, a, extra) {
   // a co-op client shows its shot to the other player
   if (NET) NET.onPShot(G.projs[G.projs.length - 1]);
 }
-function startMove(id, base, free) {
+function startMove(id, base) {
   const p = G.player,
     m = MOVES[id];
-  if (p.stam <= 0 && !free) return false;
-  if (!free) {
-    p.stam -= m.stam * (p.buff === "berserk" ? 0.5 : 1);
-    p.stamDelay = 0.75;
-  }
   p.state = "attack";
   p.countering = false;
   p.move = id;
@@ -3793,14 +3759,9 @@ function startMove(id, base, free) {
 function startDodge(ix, iz, il, free) {
   const p = G.player,
     d = p.cls.dodge;
-  if (p.stam <= 0 && !free) return false;
   // rooted feet do not dodge. A free one (a gate's answer) still starts, but
   // the rooted block in playerUpdate zeroes its movement, so it moves nothing
   if (p.root > 0 && !free) return false;
-  if (!free) {
-    p.stam -= d.cost;
-    p.stamDelay = 0.7;
-  }
   p.state = "dodge";
   p.t = 0;
   p.pdUsed = false;
@@ -4473,7 +4434,7 @@ function useTool(ix, iz, il) {
   if (p.root > 0 && (id === "rush" || id === "leap")) return false;
   ++G.atkN;
   if (id === "rush") {
-    if (!startMove("trush", il > 0 ? Math.atan2(ix, iz) : p.yaw, true))
+    if (!startMove("trush", il > 0 ? Math.atan2(ix, iz) : p.yaw))
       return false;
     SFX.dodge();
     ghost(p);
@@ -4835,7 +4796,7 @@ function playerUpdate(dt) {
   p.sprint = false;
   switch (p.state) {
     case "free": {
-      if ((guardPress || guardHeld) && p.stam > 0) {
+      if (guardPress || guardHeld) {
         startGuard();
         break;
       }
@@ -4843,23 +4804,18 @@ function playerUpdate(dt) {
       // a pad stick sprints from the latch, and only at a hard push
       const padMove = TOUCH.move.mag === 0 && PAD.move.mag > 0,
         run = padMove ? PAD.sprint && PAD.move.mag >= 0.6 : held("sprint");
-      p.sprint = run && il > 0 && p.stam > 0;
+      p.sprint = run && il > 0;
       const sp = p.sprint ? c.run : (p.lock ? c.walk * 0.88 : c.walk) * im;
       p.vx = damp(p.vx, ix * sp, 14, dt);
       p.vz = damp(p.vz, iz * sp, 14, dt);
       mvx = p.vx;
       mvz = p.vz;
-      if (p.sprint) {
-        p.stam -= 11 * dt;
-        p.stamDelay = 0.5;
-      }
       if (p.lock && !p.sprint) p.yaw = dampAng(p.yaw, lockYaw, 16, dt);
       else if (tl > 0) p.yaw = dampAng(p.yaw, Math.atan2(tx, tz), 14, dt);
       break;
     }
     case "guard": {
       p.guardT += dt;
-      p.stamDelay = Math.max(p.stamDelay, 0.15);
       if (
         p.buf === "dodge" ||
         p.buf === "light" ||
@@ -4996,7 +4952,7 @@ function playerUpdate(dt) {
           }
           if (p.buf === "heavy" && tr > m.rec * 0.45 && doAct("heavy")) break;
           if ((p.buf === "special" || p.buf === "tool") && doAct(p.buf)) break;
-          if ((guardPress || guardHeld) && tr > m.rec * 0.5 && p.stam > 0) {
+          if ((guardPress || guardHeld) && tr > m.rec * 0.5) {
             startGuard();
             break;
           }
@@ -5041,7 +4997,8 @@ function playerUpdate(dt) {
       p.vx = p.vz = 0;
       if (p.t > 1.0) {
         p.state = "free";
-        p.stam = 25;
+        p.posture = p.maxPosture * POSTURE.after;
+        p.postDelay = POSTURE.delay;
       }
       break;
     }
@@ -5269,14 +5226,13 @@ function playerUpdate(dt) {
     )
       SFX.wade();
   }
-  if (p.stamDelay > 0) p.stamDelay -= dt;
+  // guard posture drains once blocked hits stop, slower while guarding
+  if (p.postDelay > 0) p.postDelay -= dt;
   else
-    p.stam = Math.min(
-      p.maxStam,
-      p.stam +
-        (p.state === "guard" ? (p.buff === "fortress" ? 38 : 12) : 38) * dt,
+    p.posture = Math.max(
+      0,
+      p.posture - (p.state === "guard" ? POSTURE.drainIn : POSTURE.drainOut) * dt,
     );
-  if (p.stam < -15) p.stam = -15;
   // shrines + gate
   for (const sh of w.shrines) {
     const d = Math.hypot(sh.x - p.x, sh.z - p.z);

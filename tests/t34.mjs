@@ -160,14 +160,14 @@ export default [
   return { pass: JSON.stringify(G.run) === r0, run: G.run };`),
   step("it counts what the player suffers", `
   const out = {};
-  let p = fresh(); p.state = "guard"; p.guardT = 1; p.stam = p.maxStam; let hp0 = p.hp;
+  let p = fresh(); p.state = "guard"; p.guardT = 1; p.posture = 0; let hp0 = p.hp;
   out.block = { res: front(20), lost: hp0 - p.hp, taken: G.run.taken };
   p.state = "free"; hp0 = p.hp; const t1 = G.run.taken;
   out.open = { res: front(5), lost: hp0 - p.hp, taken: G.run.taken - t1 };
   // a hold's tick is damage taken too
   p.state = "free"; hp0 = p.hp; const t2 = G.run.taken;
   out.tick = { res: DF.hurtPlayer(2, null, { dmg: 2, dot: true, px: p.x + 1, pz: p.z }), lost: hp0 - p.hp, taken: G.run.taken - t2 };
-  p.state = "guard"; p.guardT = 0; p.stam = p.maxStam; const t3 = G.run.taken;
+  p.state = "guard"; p.guardT = 0; p.posture = 0; const t3 = G.run.taken;
   out.parry = { res: front(20), parry: G.run.parry, taken: G.run.taken - t3 };
   p.state = "dodge"; p.iframe = 0.3; p.pdUsed = false;
   out.dodge = { res: front(20), dodge: G.run.dodge };
@@ -197,7 +197,7 @@ export default [
   DF.hurtPlayer(60, null, { dmg: 60, px: p.x + 1, pz: p.z });
   out.over = { taken: G.run.taken - t0, boss: b && b.taken - b0, dead: p.state === "dead", hits: G.run.hits };
   // a block's chip that kills: only what was left
-  p = fresh(); p.state = "guard"; p.guardT = 1; p.stam = p.maxStam; p.hp = 0.5;
+  p = fresh(); p.state = "guard"; p.guardT = 1; p.posture = 0; p.hp = 0.5;
   const t1 = G.run.taken; DF.hurtPlayer(200, null, { dmg: 200, px: p.x + Math.sin(p.yaw), pz: p.z + Math.cos(p.yaw) });
   out.chip = { taken: G.run.taken - t1, dead: p.state === "dead" };
   G.state = "play";

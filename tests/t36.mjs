@@ -194,11 +194,11 @@ export default [
     30,
     `G.enemies = []; p.hp = 50; DF.mendLand(p, false); DF.keys[DF.BIND.guard] = true; DF.taps[DF.BIND.guard] = true; DF.sim(0.4);
   const hb = p.hp, atk = { dmg: 40, px: p.x + Math.sin(p.yaw) * 2, pz: p.z + Math.cos(p.yaw) * 2 };
-  p.stam = p.maxStam; const sb = p.stam, r = DF.hurtPlayer(40, null, atk); const spent = sb - p.stam; DF.keys[DF.BIND.guard] = false;
+  p.posture = 0; const sb = p.posture, r = DF.hurtPlayer(40, null, atk); const spent = p.posture - sb; DF.keys[DF.BIND.guard] = false;
   const lost = hb - p.hp, chip = 40 * (1 - DF.HEALER.mendCut) * p.cls.chip;
-  // the cut is on health only: the block costs the stamina it costs without Mend
-  p.mend = null; p.iframe = 0; p.state = "guard"; p.guardT = 1; p.hp = 50; p.stam = p.maxStam; p.stamDelay = 0;
-  const s1 = p.stam; DF.hurtPlayer(40, null, atk); const plain = s1 - p.stam, want = 40 * p.cls.blockMul;
+  // the cut is on health only: the block costs the posture it costs without Mend
+  p.mend = null; p.iframe = 0; p.state = "guard"; p.guardT = 1; p.hp = 50; p.posture = 0; p.postDelay = 0;
+  const s1 = p.posture; DF.hurtPlayer(40, null, atk); const plain = p.posture - s1, want = 40 * p.cls.blockMul;
   return { pass: r === "block" && Math.abs(lost - chip) < 1 && spent > 0 && Math.abs(spent - plain) < 0.01 && Math.abs(plain - want) < 0.01, r, lost, chip, spent, plain, want };`,
   ),
   one(

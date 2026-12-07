@@ -44,7 +44,7 @@ const base = [
     p.x = B.x + 20; p.z = B.z; p.hp = p.maxHp; p.state = "free"; cam.px = p.x; cam.pz = p.z; G.inBoss = true;
     return e;
   };
-  const keep = () => { p.hp = p.maxHp; p.stam = p.maxStam; };
+  const keep = () => { p.hp = p.maxHp; p.posture = 0; };
   // arena, player in the cavern 40 m off: it holds
   let e = run({ arena: true }); DF.sim(0.5, keep); const held = e.state, inBoss = G.inBoss;
   // the player leaves the cavern: G.inBoss turns false and it gives up
@@ -131,7 +131,7 @@ const fight = `${dRun}
   const out = (() => { for (let k = 0; k < 256; k++) { const q = (k / 256) * Math.PI * 2, r = B.r + DF.PURSUIT.bossPad + 3, x = B.x + Math.sin(q) * r, z = B.z + Math.cos(q) * r;
     if (w.fieldAt(x, z) >= 0.8) return { x, z }; } return null; })();
   const put = (q) => { p.x = q.x; p.z = q.z; p.vx = p.vz = p.kx = p.kz = 0; p.state = "free"; cam.px = p.x; cam.pz = p.z; };
-  const keep = () => { p.hp = p.maxHp; p.stam = p.maxStam; };
+  const keep = () => { p.hp = p.maxHp; p.posture = 0; };
   const until = (f, sec, each) => DF.sim(sec, () => { if (f()) return false; keep(); if (each) each(); });
   const bar = async () => { await draw(); return document.getElementById("boss").classList.contains("show"); };
   const ring = ringAt(14);
@@ -192,12 +192,12 @@ const crocSteps = [
   const q = { x: B.x, z: B.z }; begin(q);
   const wet = w.waterAt(p.x, p.z);
   let lost = 0, h = p.hp, up = 0, land = 0, cyc = false;
-  const n = DF.sim(30, () => { if (p.hp < h) lost += h - p.hp; p.hp = p.maxHp; h = p.hp; p.stam = p.maxStam;
+  const n = DF.sim(30, () => { if (p.hp < h) lost += h - p.hp; p.hp = p.maxHp; h = p.hp; p.posture = 0;
     if (e.mode === "land") land++; if (land && e.mode === "under") { cyc = true; return false; } });
   const one = { lost, land: land / 60, cyc };
   // and over a minute it keeps coming up at them
   lost = 0; h = p.hp; let ups = 0, was = e.mode;
-  DF.sim(60, () => { if (p.hp < h) lost += h - p.hp; p.hp = p.maxHp; h = p.hp; p.stam = p.maxStam;
+  DF.sim(60, () => { if (p.hp < h) lost += h - p.hp; p.hp = p.maxHp; h = p.hp; p.posture = 0;
     if (e.mode === "land" && was !== "land") ups++; was = e.mode; });
   return { pass: wet >= 0.5 && one.cyc && one.lost > 0 && one.land < C.land && ups >= 3 && lost >= 2 * C.burst, wet, one, minute: { lost, ups } };`),
   cstep("a sticky bomb on it drops off as it goes under", `
@@ -439,7 +439,7 @@ const markSteps = [
 const runSteps = [
   step("a full sewer run ends at the crocodile", `
   DF.setClass("fighter"); DF.resetCleared(); DF.enterHub(); DF.show("play"); G.state = "play";
-  let p = G.player; const q = G.world.portals.find((r) => r.gate === "sewer"), keep = () => { p.hp = p.maxHp; p.stam = p.maxStam; };
+  let p = G.player; const q = G.world.portals.find((r) => r.gate === "sewer"), keep = () => { p.hp = p.maxHp; p.posture = 0; };
   const until = (f, sec) => DF.sim(sec, () => { if (f()) return false; keep(); });
   try {
     const f = DF.portalFront(q, 3); p.x = f.x; p.z = f.z; p.yaw = cam.yaw = q.yaw + Math.PI; DF.keys[DF.BIND.fwd] = true;
@@ -514,7 +514,7 @@ const tunnelSteps = [
     // through the phase and until its last plate is gone, before it can come up again
     DF.sim(45, () => {
       if (p.hp < h) { drops.push(h - p.hp); if (guard) gT = Math.min(gT, p.guardT); }
-      p.hp = p.maxHp; p.stam = p.maxStam; h = p.hp;
+      p.hp = p.maxHp; p.posture = 0; h = p.hp;
       if (e.mode === "under" && plates().length === 0) return false;
       p.x = q.x; p.z = q.z; p.kx = p.kz = 0;
       if (guard) { DF.keys[DF.BIND.guard] = true; p.yaw = cam.yaw = Math.atan2(e.x - p.x, e.z - p.z); }

@@ -140,7 +140,7 @@ export default [
     K("lock"); DF.sim(0.1); const locked = p.lock === d;
     // hits are counted by the dummy's flash rising; settle lets stragglers land uncounted
     const count = (sec, each) => { let n = 0, f0 = d.flash; DF.sim(sec, (i) => { if (each) each(i); if (d.flash > f0) n++; f0 = d.flash; }); return n; };
-    const ready = (dist) => { DF.sim(0.6); p.hp = p.maxHp; p.stam = p.maxStam; p.state = "free"; p.buf = null; p.x = d.x; p.z = d.z - dist; p.yaw = 0; cam.yaw = 0; cam.px = p.x; cam.pz = p.z; };
+    const ready = (dist) => { DF.sim(0.6); p.hp = p.maxHp; p.posture = 0; p.state = "free"; p.buf = null; p.x = d.x; p.z = d.z - dist; p.yaw = 0; cam.yaw = 0; cam.px = p.x; cam.pz = p.z; };
     const n = { light: 0, heavy: 0, tool: 0, special: 0 }; let buffed = false;
     for (let r = 0; r < 3; r++) {
       ready(${reach(id)}); n.light += count(1.5, (i) => { if (i % 12 === 0) K("light"); });
@@ -233,10 +233,10 @@ export default [
   const was = DF.OPT.cls, bad = [];
   for (const id of Object.keys(DF.CLASSES)) {
     DF.setClass(id); DF.enterHub(); const q = G.world.portals[0], p = G.player, o = DF.portalFront(q, -0.75);
-    toGate(q); p.stam = 40; const yaw = p.yaw, cy = cam.yaw, s0 = aside(q);
+    toGate(q); const yaw = p.yaw, cy = cam.yaw, s0 = aside(q);
     DF.gateAnswer(false);
     const c = { cls: p.clsId === id, closed: G.ask === null && G.state === "play", dodge: p.state === "dodge",
-      out: Math.abs(p.ddx - Math.sin(q.yaw)) < 1e-9 && Math.abs(p.ddz - Math.cos(q.yaw)) < 1e-9, free: p.stam === 40 };
+      out: Math.abs(p.ddx - Math.sin(q.yaw)) < 1e-9 && Math.abs(p.ddz - Math.cos(q.yaw)) < 1e-9 };
     DF.sim(1);
     // out past the circle (1 m) with room to spare, straight along the way the gate faces, the view as it was
     c.clear = Math.hypot(o.x - p.x, o.z - p.z) > 2 && Math.abs(aside(q) - s0) < 0.3 && ahead(q) > 1;
@@ -421,7 +421,7 @@ export default [
   try {
     DF.clearGate("cave", "fighter"); DF.setClass("fighter"); DF.enterHub();
     for (const q of G.world.portals.filter((o) => o.open)) {
-      const o = DF.portalFront(q, -0.75), p = G.player; p.x = o.x; p.z = o.z; p.state = "free"; p.stam = p.maxStam; G.askOff = false; DF.sim(0.1);
+      const o = DF.portalFront(q, -0.75), p = G.player; p.x = o.x; p.z = o.z; p.state = "free"; p.posture = 0; G.askOff = false; DF.sim(0.1);
       const asked = !!G.ask && G.ask.gate === q.gate; DF.gateAnswer(false);
       DF.sim(2, () => p.state === "dodge" || p.state === "recover" ? undefined : false); DF.sim(0.2);
       seen.push(q.gate);

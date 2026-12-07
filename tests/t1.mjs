@@ -1,7 +1,7 @@
 // scripted scenario: fight a room pack
 const near = (type, dist) =>
   `(() => { const { G, cam } = DF; const e = G.enemies.find((e) => e.type === '${type}' && !e.dead && e.state === 'idle'); if (!e) return 'none'; const p = G.player; const a = e.yaw; p.x = e.x + Math.sin(a) * ${dist}; p.z = e.z + Math.cos(a) * ${dist}; G.world.resolve(p, 0.6); p.yaw = Math.atan2(e.x - p.x, e.z - p.z); cam.yaw = p.yaw; cam.px = p.x; cam.pz = p.z; window.T = e; return { hp: e.hp, d: Math.hypot(e.x - p.x, e.z - p.z) }; })()`;
-const st = `(() => { const { G } = DF; const p = G.player, e = window.T; return { p: { hp: +p.hp.toFixed(1), st: +p.stam.toFixed(0), fo: p.focus | 0, state: p.state, lock: !!p.lock }, e: e && { hp: +e.hp.toFixed(1), po: e.posture | 0, state: e.state, aware: e.aware, d: +Math.hypot(e.x - p.x, e.z - p.z).toFixed(1) }, kills: G.kills, gs: G.state, alive: G.enemies.filter((x) => !x.dead).length }; })()`;
+const st = `(() => { const { G } = DF; const p = G.player, e = window.T; return { p: { hp: +p.hp.toFixed(1), po: +p.posture.toFixed(0), fo: p.focus | 0, state: p.state, lock: !!p.lock }, e: e && { hp: +e.hp.toFixed(1), po: e.posture | 0, state: e.state, aware: e.aware, d: +Math.hypot(e.x - p.x, e.z - p.z).toFixed(1) }, kills: G.kills, gs: G.state, alive: G.enemies.filter((x) => !x.dead).length }; })()`;
 const click = `DF.taps.m0 = true`;
 export default [
   { name: "tp husk", eval: near("husk", 6), wait: 900, shot: "husk_alert" },

@@ -7,7 +7,7 @@ const arenaOf = (type, dist, name, body) => step(name, `DF.newRun(99); DF.show("
   if (w.fieldAt(e.x, e.z) < 1) for (let a = 0.4; a < 6.3; a += 0.4) { const x = p.x + Math.sin(a) * ${dist}, z = p.z + Math.cos(a) * ${dist};
     if (w.fieldAt(x, z) >= 1 && w.los(p.x, p.z, x, z)) { e.x = x; e.z = z; e.yaw = Math.atan2(p.x - x, p.z - z); e.hx = x; e.hz = z; e.hyaw = e.yaw; break; } }
   if (w.fieldAt(e.x, e.z) < 1) return { pass: false, why: "arena not open floor" };
-  const keep = () => { p.hp = p.maxHp; p.stam = p.maxStam; };
+  const keep = () => { p.hp = p.maxHp; p.posture = 0; };
   const clear = () => { delete DF.EBEH.__t; delete DF.EDEF.__k; };
   ${body}`);
 const arena = (name, body) => arenaOf("husk", 4, name, body);

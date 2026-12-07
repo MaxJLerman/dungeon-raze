@@ -149,7 +149,7 @@ export default [
   put(a, 5); put(b, 10); p.focus = 100; const w = track(es);
   K("heavy"); DF.sim(1.2, (i) => { hold(); w.see(i); });
   const one = { hits: G.run.hits, at: w.at.slice(), score: G.run.score, paid: w.paid() };
-  p.state = "free"; p.stam = p.maxStam; put(a, 5); put(b, 10); K("special"); DF.sim(1, hold);
+  p.state = "free"; p.posture = 0; put(a, 5); put(b, 10); K("special"); DF.sim(1, hold);
   const c = { both: one.at[0] >= 0 && one.at[1] > one.at[0], one: one.hits === 1 && one.score === one.paid, volley: G.run.hits === 2 && p.focus < 100 };
   return { pass: Object.values(c).every(Boolean), c, one, hits: G.run.hits, focus: p.focus };`),
   step("a tool counts once", `
@@ -235,7 +235,7 @@ export default [
     const p = fresh(), es = pay(); for (let i = 1; i <= 5; i++) hit(es[i], 0.5, i);
     const was = JSON.stringify([G.run.hits, G.run.tier, G.run.meter, G.run.broke]);
     if (k === "dodge") { p.state = "dodge"; p.iframe = 0.3; p.pdUsed = false; }
-    else { p.state = "guard"; p.guardT = k === "parry" ? 0 : 1; p.stam = p.maxStam; }
+    else { p.state = "guard"; p.guardT = k === "parry" ? 0 : 1; p.posture = 0; }
     if (k === "chip kills") p.hp = 0.5;
     const hp0 = p.hp, res = DF.hurtPlayer(20, null, { dmg: 20, px: p.x + Math.sin(p.yaw), pz: p.z + Math.cos(p.yaw) });
     out[k] = { res, lost: +(hp0 - p.hp).toFixed(2), same: JSON.stringify([G.run.hits, G.run.tier, G.run.meter, G.run.broke]) === was, hits: G.run.hits, broke: G.run.broke };

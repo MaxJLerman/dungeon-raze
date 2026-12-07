@@ -1,5 +1,5 @@
 const tp = (sel, dist, side = 0) =>
-  `const { G, cam } = DF; const p = G.player; const e = G.enemies.find(${sel}); const a = e.yaw + ${side}; p.x = e.x + Math.sin(a) * ${dist}; p.z = e.z + Math.cos(a) * ${dist}; G.world.resolve(p, 0.6); p.yaw = Math.atan2(e.x - p.x, e.z - p.z); cam.yaw = p.yaw + 0.5; cam.pitch = 0.32; cam.px = p.x; cam.pz = p.z; p.hp = 100; p.stam = 100; p.state = 'free'; p.lock = null; p.iframe = 0; G.hitstop = 0; G.slowT = 0;`;
+  `const { G, cam } = DF; const p = G.player; const e = G.enemies.find(${sel}); const a = e.yaw + ${side}; p.x = e.x + Math.sin(a) * ${dist}; p.z = e.z + Math.cos(a) * ${dist}; G.world.resolve(p, 0.6); p.yaw = Math.atan2(e.x - p.x, e.z - p.z); cam.yaw = p.yaw + 0.5; cam.pitch = 0.32; cam.px = p.x; cam.pz = p.z; p.hp = 100; p.posture = 0; p.state = 'free'; p.lock = null; p.iframe = 0; G.hitstop = 0; G.slowT = 0;`;
 export default [
   { eval: `DF.newRun(99); DF.G.state = 'play'; DF.G.manual = true; 1` },
   {

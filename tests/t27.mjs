@@ -845,7 +845,7 @@ export default [
       DF.keys[DF.BIND.guard] = true;
       const n = co.go(10, () => {
         co.face(pe);
-        p.stam = p.maxStam;
+        p.posture = 0;
         return co.judged().block > j0.block ? false : undefined;
       });
       DF.keys[DF.BIND.guard] = false;
@@ -876,7 +876,7 @@ export default [
       const n = co.go(14, () => {
         co.face(pe);
         p.hp = p.maxHp;
-        p.stam = p.maxStam;
+        p.posture = 0;
         // the guard goes up just before the swing lands, as a player's would
         const late = pe.state === "wind" && pe.atk && pe.t > pe.atk.wind - 0.12;
         DF.keys[DF.BIND.guard] = late || pe.state === "act";
@@ -921,7 +921,7 @@ export default [
         co.near(hw, 8);
         co.go(0.6, () => {
           p.hp = p.maxHp;
-          p.stam = p.maxStam;
+          p.posture = 0;
           co.face(pw);
         });
         p.hp = p.maxHp;
@@ -1574,7 +1574,7 @@ export default [
         pw = co.pup(hw.id),
         keep = () => {
           p.hp = p.maxHp;
-          p.stam = p.maxStam;
+          p.posture = 0;
         };
       // every ring the host sends this page, with where its slam was aimed
       const sent = [],

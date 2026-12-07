@@ -31,7 +31,7 @@ const mom = (name, body, seed = 5, mk = step) => mk(name, `DF.setClass("fighter"
   for (const k in DF.keys) DF.keys[k] = false;
   const e = DF.motherOf(); if (!e) return { pass: false, why: "no mother" };
   G.enemies = [e];
-  const keep = () => { p.hp = p.maxHp; p.stam = p.maxStam; };
+  const keep = () => { p.hp = p.maxHp; p.posture = 0; };
   const spot = (d, a0 = e.yaw) => { for (let k = 0; k < 64; k++) { const a = a0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.1, x = e.x + Math.sin(a) * d, z = e.z + Math.cos(a) * d;
       if (w.fieldAt(x, z) >= 1.2 && w.los(e.x, e.z, x, z)) { p.x = x; p.z = z; p.state = "free"; p.iframe = 0; p.vx = p.vz = 0; return { x, z, a }; } } return null; };
   if (!spot(8)) return { pass: false, why: "no floor 8 m from her" };
@@ -43,7 +43,7 @@ const mom = (name, body, seed = 5, mk = step) => mk(name, `DF.setClass("fighter"
   const attack = (kind, o = {}) => { G.blots = []; G.trip.spike = 0; keep(); p.state = "free"; p.iframe = 0; p.lock = o.lock || null; G.grabGrace = 0;
     const x = p.x, z = p.z; e.aware = true; e.atk = e.def.atks[kind]; e.state = "wind"; e.t = 0; e.cd = 99; e.hitDone = false;
     let acted = false, dodged = false;
-    DF.sim(4, () => { p.stam = p.maxStam; if (!dodged && !o.free) { p.x = x; p.z = z; }
+    DF.sim(4, () => { p.posture = 0; if (!dodged && !o.free) { p.x = x; p.z = z; }
       if (o.guard) { DF.keys[DF.BIND.guard] = true; p.yaw = Math.atan2(e.x - p.x, e.z - p.z); }
       if (o.dodge !== undefined && !dodged && e.state === "act" && e.t >= o.dodge) { DF.taps[DF.BIND.dodge] = true; dodged = true; }
       if (e.state === "act") acted = true; else if (acted) return false; });
@@ -75,7 +75,7 @@ const brood = `const mine = () => G.enemies.filter((o) => o.mom === e && o.grown
       if (g) { G.enemies = G.enemies.filter((o) => o === e || o === g); return g; } DF.motherWither(e); } return null; };
   const before = (g, d) => { for (let k = 0; k < 32; k++) { const a = (k / 32) * Math.PI * 2, x = g.x + Math.sin(a) * d, z = g.z + Math.cos(a) * d;
       if (w.fieldAt(x, z) >= 1 && w.los(g.x, g.z, x, z) && Math.hypot(x - e.x, z - e.z) > e.r + 2) { p.x = x; p.z = z; p.vx = p.vz = 0; p.state = "free"; g.yaw = Math.atan2(x - g.x, z - g.z); return true; } } return false; };
-  const hold = (each) => { let n = 0; DF.sim(8, () => { p.stam = p.maxStam; e.cd = 99; if (p.state !== "held") return false; n++; if (each) each(n); }); return n; };
+  const hold = (each) => { let n = 0; DF.sim(8, () => { p.posture = 0; e.cd = 99; if (p.state !== "held") return false; n++; if (each) each(n); }); return n; };
   const ring = () => document.getElementById("swallow");
   const frame = () => new Promise((r) => requestAnimationFrame(() => r()));`;
 
@@ -90,7 +90,7 @@ const lanes = `const dirs = (yaw) => { const s = Math.sin(yaw), c = Math.cos(yaw
   const made = [];
   const laneRun = (yaw, each) => { keep(); p.state = "free"; p.iframe = 0; p.kx = p.kz = p.vx = p.vz = 0; G.grabGrace = 0; if (yaw !== null) cam.yaw = yaw; e.aware = true; G.lanes = [];
     e.atk = e.def.atks.lanes; e.state = "wind"; e.t = 0; e.cd = 99; e.hitDone = false; made.length = 0; let went = false;
-    DF.sim(8, (i) => { e.cd = 99; p.stam = p.maxStam; for (const l of G.lanes) if (!made.includes(l)) made.push(l);
+    DF.sim(8, (i) => { e.cd = 99; p.posture = 0; for (const l of G.lanes) if (!made.includes(l)) made.push(l);
       if (G.lanes.length) went = true; else if (went && !(e.lane2 > 0)) return false; if (each && each(i) === false) return false; });
     return made.slice(); };
   const head = (l) => { const d = Math.min(l.s * l.t, l.len); return { x: l.x0 + l.dx * d, z: l.z0 + l.dz * d }; };
@@ -312,7 +312,7 @@ export default [
     e.hp = H * 0.3; spot(6); attack("swallow"); if (p.state !== "held") return { pass: false, why: "not seized" };
     const hp0 = p.hp, mh0 = e.hp; let inside = 0, most = e.hp;
     const each = () => { if (Math.hypot(p.x - e.x, p.z - e.z) <= DF.MOTHER.r + 1) inside++; most = Math.max(most, e.hp); };
-    let n = 0; DF.sim(1.5, () => { p.stam = p.maxStam; e.cd = 99; n++; each(); });
+    let n = 0; DF.sim(1.5, () => { p.posture = 0; e.cd = 99; n++; each(); });
     await frame(); await frame(); const shown = !ring().hidden;
     n += hold(each); const secs = n / 60, took = hp0 - p.hp, healed = e.hp - mh0, rate = healed / (inside / 60) / H;
     await frame(); await frame(); const after = ring().hidden;

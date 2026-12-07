@@ -176,7 +176,7 @@ export default [
   pads(mk()); tick(); r.centre = DF.PAD.sprint === false;
   pads(mk({ axes: [0, -1, 0, 0] })); tick(5); tapBtn(); tick(30); r.again = DF.PAD.sprint === true;
   tapBtn(); tick(3); r.off = DF.PAD.sprint === false && p.sprint === false;
-  tapBtn(); tick(5); r.back = DF.PAD.sprint === true; p.stam = 0; tick(); r.stam = DF.PAD.sprint === false;
+  tapBtn(); tick(5); r.back = DF.PAD.sprint === true;
   pads(); tick(120);
   return { pass: Object.values(r).every(Boolean), r };`),
   step("a half push walks while latched", `
@@ -186,7 +186,7 @@ export default [
   pads(mk({ axes: [0, -0.5, 0, 0] })); tick(10);
   return { pass: on && p.sprint === false && DF.PAD.sprint === true, on, sprint: p.sprint, latch: DF.PAD.sprint, mag: DF.PAD.move.mag };`),
   step("dash attack from the latch", `
-  const p = stage(); p.stam = 100; pads(mk({ axes: [0, -1, 0, 0] })); tick(3);
+  const p = stage(); p.posture = 0; pads(mk({ axes: [0, -1, 0, 0] })); tick(3);
   pads(mk({ axes: [0, -1, 0, 0], b: { 10: 1 } })); tick(1); pads(mk({ axes: [0, -1, 0, 0] })); tick(40);
   pads(mk({ axes: [0, -1, 0, 0], b: { 5: 1 } })); tick(2);
   const want = DF.CLASSES[DF.OPT.cls].dash;
@@ -839,12 +839,12 @@ export default [
   e.x = p.x; e.z = p.z + 2; e.dead = false; e.aware = true; e.hp = e.def.hp = 1e6; e.state = "idle";
   const last = () => { const r = window.__rumble, a = r[r.length - 1]; return a ? [a[0], a[1].duration, a[1].strongMagnitude, a[1].weakMagnitude] : null; };
   const is = (d, s, w) => { const a = last(); return !!a && a[0] === "dual-rumble" && a[1] === d && a[2] === s && a[3] === w; };
-  const fresh = () => { p.state = "free"; p.hp = p.maxHp = 1e6; p.stam = p.maxStam; p.iframe = 0; p.t = 0; window.__rumble = []; };
+  const fresh = () => { p.state = "free"; p.hp = p.maxHp = 1e6; p.posture = 0; p.iframe = 0; p.t = 0; window.__rumble = []; };
   fresh(); DF.hurtPlayer(10, e, {});
   c.hurt = window.__rumble.length === 1 && is(160, 0.7, 0.4);
   fresh(); p.state = "guard"; p.guardT = 0; p.yaw = 0; const r = DF.hurtPlayer(10, e, {});
   c.parry = r === "parry" && window.__rumble.length === 1 && is(90, 0, 0.9);
-  fresh(); p.state = "guard"; p.guardT = 5; p.yaw = 0; p.stam = 1; const r2 = DF.hurtPlayer(10, e, {});
+  fresh(); p.state = "guard"; p.guardT = 5; p.yaw = 0; p.posture = p.maxPosture - 1; const r2 = DF.hurtPlayer(10, e, {});
   c.gbreak = r2 === "block" && p.state === "gbreak" && window.__rumble.length === 1 && is(260, 1, 0.6);
   fresh(); DF.hitEnemy(e, 5, 0, { heavy: true, src: "melee" });
   c.heavy = window.__rumble.length === 1 && is(90, 0.5, 0.3);
