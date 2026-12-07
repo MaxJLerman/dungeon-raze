@@ -367,9 +367,15 @@ tool `mend` and the ability `ward` (named "Guardian"). Both are built (below).
     fooled, so the mark would lie); `p.veil` itself is unchanged. The look is in `rendering.md`. Looks:
     `shots/t36-fading.png`, `t36-hidden.png`, `t36-hidden-sewer.png` (and
     the `iphone-se-` copies).
-- **Figure** (`makePlayerFig("healer")`): a robe, a circlet, a mace in
-  `handR` and a book in `f.book` on `handL` (its pages carry a faint
-  glow). `posePlayer` holds the book up at the chest, closes it for the
+- **Figure** (`makePlayerFig("healer")`): a plague doctor (the owner,
+  2026-12-07). A long dark coat to the ankles with a shoulder mantle, brass
+  buttons and a belt of two glowing vials; a dark hood and a wide-brimmed
+  hat with a band of the class blue on `headN`; the head sphere is the pale
+  mask, with a beak (a cone tipped 0.3 rad down from straight ahead) and two
+  round glass eyes in brass rims that glow blue. A mace in `handR` and a
+  book in `f.book` on `handL` (its pages carry a faint glow), as before, so
+  the poses, `f.tips` and `drawMendFx` are unchanged. Looks:
+  `shots/t36-idle.png` and the other `t36-` looks. `posePlayer` holds the book up at the chest, closes it for the
   guard and raises it for the slam; `poseBase` does not reset `f.book.r`,
   so each pose sets it.
 - The class colour is `AZURE` (0.45, 0.65, 1), told from `CYAN` and
