@@ -268,6 +268,24 @@ export default [
   const r = [DF.hurtPlayer(30, e, {}), DF.hurtPlayer(30, e, {}), DF.hurtPlayer(30, e, {})];
   return { pass: p.posture === 0, posture: p.posture, r }; `),
   },
+  ...[
+    [0, "t6-post0", (b, f) => b.classList.contains("idle") && !b.classList.contains("warn")],
+    [0.5, "t6-post50", (b, f) => !b.classList.contains("idle") && !b.classList.contains("warn") && f.style.width === "50%"],
+    [0.8, "t6-post80", (b, f) => !b.classList.contains("idle") && b.classList.contains("warn")],
+  ].map(([k, shot, ok]) => ({
+    name: "posture bar at " + k * 100 + "%",
+    wait: 400,
+    shot,
+    eval: cls("fighter", `
+  for (const e of G.enemies) e.dead = true; p.posture = p.maxPosture * ${k}; DF.HUD.update(0.016);
+  const b = document.getElementById('stBar'), f = document.getElementById('stF'), ok = (${ok})(b, f);
+  return { pass: ok, cls: b.className, width: f.style.width }; `),
+  })),
+  {
+    name: "the class card says Guard",
+    eval: `(() => { DF.setClass('tanker'); DF.renderPicker(); const s = document.querySelector('.picker .kit .stat'); const t = s ? s.textContent : '';
+  return { pass: /Guard 120/.test(t) && !/Stamina/.test(t), t }; })()`,
+  },
   {
     name: "rebind",
     eval: `(() => { const b0 = Object.assign({}, DF.BIND); DF.setBind('dodge', 'KeyF'); const r = { dodge: DF.BIND.dodge, heavy: DF.BIND.heavy }; DF.setBind('dodge', b0.dodge); return { r, restored: DF.BIND.dodge === b0.dodge && DF.BIND.heavy === b0.heavy, saved: !!localStorage.getItem('dungeon-raze.v2') }; })()`,

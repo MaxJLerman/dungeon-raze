@@ -177,6 +177,8 @@ export default [
   pads(mk({ axes: [0, -1, 0, 0] })); tick(5); tapBtn(); tick(30); r.again = DF.PAD.sprint === true;
   tapBtn(); tick(3); r.off = DF.PAD.sprint === false && p.sprint === false;
   tapBtn(); tick(5); r.back = DF.PAD.sprint === true;
+  // sprint never runs out: ten seconds on, still latched and running
+  tick(600); r.long = DF.PAD.sprint === true && p.sprint === true;
   pads(); tick(120);
   return { pass: Object.values(r).every(Boolean), r };`),
   step("a half push walks while latched", `
