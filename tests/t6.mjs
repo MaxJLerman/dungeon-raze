@@ -262,6 +262,31 @@ export default [
   return { pass: broke && up && Math.abs(left - p.maxPosture * 0.5) < 2 && !again, broke, up, left, half: p.maxPosture * 0.5, again }; `),
   },
   {
+    name: "hit out of a guard break still leaves half",
+    eval: cls("fighter", `
+  const e = tp((e) => e.type === 'brute', 2); e.state = 'idle'; for (const o of G.enemies) if (o !== e) o.dead = true; e.cd = 99;
+  DF.keys[DF.BIND.guard] = true; DF.sim(0.1); p.guardT = 5; p.iframe = 0; p.posture = p.maxPosture - 1; DF.hurtPlayer(20, e, {});
+  const broke = p.state === 'gbreak'; DF.sim(0.2, () => { e.cd = 99; e.state = 'idle'; }); const r = DF.hurtPlayer(10, e, {}), hitSt = p.state;
+  DF.sim(0.6, () => { e.cd = 99; e.state = 'idle'; }); const st = p.state, left = p.posture; DF.keys[DF.BIND.guard] = false;
+  return { pass: broke && hitSt === 'hit' && Math.abs(left - p.maxPosture * 0.5) < 1e-6, broke, r, hitSt, st, left, half: p.maxPosture * 0.5 }; `),
+  },
+  {
+    name: "a guard tap in the tail parries after it",
+    eval: cls("fighter", `
+  const e = tp((e) => e.type === 'brute', 4); for (const o of G.enemies) if (o !== e) o.dead = true; e.state = 'idle'; e.cd = 99;
+  K('dodge'); DF.sim(1, () => p.state !== 'dtail'); const inTail = p.state === 'dtail'; K('guard'); DF.sim(1 / 60);
+  DF.sim(0.3, () => p.state !== 'guard'); const st = p.state; p.yaw = Math.atan2(e.x - p.x, e.z - p.z); p.iframe = 0; const r = DF.hurtPlayer(10, e, {});
+  return { pass: inTail && st === 'guard' && r === 'parry', inTail, st, r }; `),
+  },
+  {
+    name: "a light in the tail finishes a staggered enemy",
+    eval: cls("fighter", `
+  const e = tp((e) => e.type === 'brute', 2.2); for (const o of G.enemies) if (o !== e) o.dead = true; e.state = 'idle'; e.cd = 99;
+  K('dodge'); DF.sim(1, () => p.state !== 'dtail'); const inTail = p.state === 'dtail'; DF.stagger(e); e.x = p.x + Math.sin(p.yaw) * 1.5; e.z = p.z + Math.cos(p.yaw) * 1.5;
+  K('light'); DF.sim(1 / 60);
+  return { pass: inTail && p.state === 'execute', inTail, st: p.state, est: e.state }; `),
+  },
+  {
     name: "fortress never fills posture",
     eval: cls("tanker", `
   const e = tp((e) => e.type === 'brute', 2); p.buff = 'fortress'; p.buffT = 6; p.state = 'guard'; p.guardT = 5; p.iframe = 0;

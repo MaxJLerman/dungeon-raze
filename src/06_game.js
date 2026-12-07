@@ -2207,7 +2207,9 @@ function makePlayer(id) {
     posture: 0,
     maxPosture: c.posture,
     postDelay: 0,
+    postBroke: false,
     pdT: 0,
+    tailGuard: false,
     focus: 40,
     flasks: 3,
     tool: c.tool.max,
@@ -2277,7 +2279,9 @@ function setClass(id) {
     maxPosture: c.posture,
     posture: 0,
     postDelay: 0,
+    postBroke: false,
     pdT: 0,
+    tailGuard: false,
     tool: c.tool.max,
     fig: figFor("player", id),
     state: dead ? "dead" : "free",
@@ -2436,6 +2440,8 @@ function resetRun() {
     G.player.posture = 0;
     G.player.postDelay = 0;
     G.player.pdT = 0;
+    G.player.postBroke = false;
+    G.player.tailGuard = false;
     G.player.counterT = 0;
     G.player.countering = false;
     G.player.shieldFx = 0;
@@ -2650,7 +2656,9 @@ function respawn() {
     hp: p.maxHp,
     posture: 0,
     postDelay: 0,
+    postBroke: false,
     pdT: 0,
+    tailGuard: false,
     focus: 40,
     flasks: 3,
     tool: p.cls.tool.max,
@@ -3445,6 +3453,9 @@ function hurtPlayer(dmg, e, atk) {
     if (c.counter) p.shieldFx = Math.max(p.shieldFx, 0.6);
     if (p.posture >= p.maxPosture) {
       p.state = "gbreak";
+      // however the break ends (its time out, a hit, a grab), the bar drops
+      // to half after it (playerUpdate)
+      p.postBroke = true;
       p.t = 0;
       say("GUARD BROKEN", "bad", 1);
       PAD.rumble("gbreak");
@@ -4672,6 +4683,12 @@ function playerUpdate(dt) {
   if (G.insp) closePlaque(true);
   p.iframe = Math.max(0, p.iframe - dt);
   if (p.pdT > 0) p.pdT = Math.max(0, p.pdT - dt);
+  // out of a guard break by any way: the bar left at half, not full
+  if (p.postBroke && p.state !== "gbreak") {
+    p.postBroke = false;
+    p.posture = p.maxPosture * POSTURE.after;
+    p.postDelay = POSTURE.delay;
+  }
   if (p.buff) {
     p.buffT -= dt;
     if (p.buffT <= 0) p.buff = null;
@@ -5021,16 +5038,25 @@ function playerUpdate(dt) {
       p.vz = damp(p.vz, 0, 14, dt);
       mvx = p.vx;
       mvz = p.vz;
+      // a guard tap here comes up as the tail ends, its parry window fresh
+      if (guardPress) p.tailGuard = true;
       if (p.buf === "light" || p.buf === "heavy") {
-        const light = p.buf === "light";
+        const light = p.buf === "light",
+          st = light ? nearestStaggered() : null;
         p.state = "free";
-        if (light && startMove(c.dash, inYaw()) && c.counter && p.counterT > 0) {
+        p.tailGuard = false;
+        if (st) startExecute(st);
+        else if (light && startMove(c.dash, inYaw()) && c.counter && p.counterT > 0) {
           p.countering = true;
           p.counterT = 0;
         } else if (!light) startMove(c.heavy, inYaw());
         break;
       }
-      if (p.t >= c.dodge.tail) p.state = "free";
+      if (p.t >= c.dodge.tail) {
+        p.state = "free";
+        if (p.tailGuard || guardHeld) startGuard();
+        p.tailGuard = false;
+      }
       break;
     }
     case "hit": {
@@ -5044,8 +5070,6 @@ function playerUpdate(dt) {
       p.vx = p.vz = 0;
       if (p.t > 1.0) {
         p.state = "free";
-        p.posture = p.maxPosture * POSTURE.after;
-        p.postDelay = POSTURE.delay;
       }
       break;
     }

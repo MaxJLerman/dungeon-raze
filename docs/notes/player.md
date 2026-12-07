@@ -86,8 +86,10 @@
   `p.postDelay` to `POSTURE.delay` (0.9 s). A parry takes `POSTURE.parry` (20)
   off. Once the delay is out it drains at `drainOut` (38) a second, or
   `drainIn` (12) while guarding. A block that fills it breaks the guard
-  (`gbreak`, 1 s); leaving that sets it to `after` (half) with the delay
-  again. A Fortress block is a parry, so Fortress never fills it; god mode
+  (`gbreak`, 1 s) and sets `p.postBroke`; leaving `gbreak` by any way (its
+  time out, a hit, a grab) sets it to `after` (half) with the delay again,
+  at the top of `playerUpdate`, so a guard raised straight after cannot
+  break again on the next block. A Fortress block is a parry, so Fortress never fills it; god mode
   adds nothing. The HUD's `#stBar` shows it in ember, hidden (`idle`) at 0,
   with a blood outline (`warn`) from `POSTURE.warn` (75%). The class card
   says "Guard". Cleared in `resetRun` and `respawn`.
@@ -96,8 +98,10 @@
   only moves the player. A hit inside it is a perfect dodge. A dodge the
   player pressed then ends in `dtail` for `tail` (0.15 s): standing, open to
   hits, no dodge, guard, flask or tool (those wait in the 0.3 s buffer and
-  start the frame after it ends). A light in the tail starts the class's
-  `dash`, a heavy its `heavy`. A light late in the dodge itself (`k > 0.72`)
+  start the frame after it ends; a guard tap is kept in `p.tailGuard` and
+  raises the guard, its parry window fresh, as the tail ends). A light in
+  the tail executes a staggered enemy in reach, as a light in `free` does,
+  or else starts the class's `dash`; a heavy starts its `heavy`. A light late in the dodge itself (`k > 0.72`)
   still starts the dash with no tail, and an attack's recovery can still be
   cancelled into a dodge: that loop is fair because a dash attack has no
   invulnerability past 0.15 s (the Riftwalker's `vstep` was cut from 0.3 to
