@@ -594,6 +594,12 @@ const POSTURE = {
   after: 0.5, // share of the bar left on leaving a guard break
   warn: 0.75, // share at which the HUD bar warns
 };
+// The dodge's reward, first guesses too: a perfect dodge opens a counter
+// window in which the player's next hit does more posture damage.
+const DODGE = {
+  counterT: 0.8, // seconds the window stays open
+  counterMul: 2, // posture damage of the hit that lands in it
+};
 
 // ---- classes ----
 const CLASSES = {
@@ -2201,6 +2207,7 @@ function makePlayer(id) {
     posture: 0,
     maxPosture: c.posture,
     postDelay: 0,
+    pdT: 0,
     focus: 40,
     flasks: 3,
     tool: c.tool.max,
@@ -2270,6 +2277,7 @@ function setClass(id) {
     maxPosture: c.posture,
     posture: 0,
     postDelay: 0,
+    pdT: 0,
     tool: c.tool.max,
     fig: figFor("player", id),
     state: dead ? "dead" : "free",
@@ -2427,6 +2435,7 @@ function resetRun() {
   if (G.player) {
     G.player.posture = 0;
     G.player.postDelay = 0;
+    G.player.pdT = 0;
     G.player.counterT = 0;
     G.player.countering = false;
     G.player.shieldFx = 0;
@@ -2641,6 +2650,7 @@ function respawn() {
     hp: p.maxHp,
     posture: 0,
     postDelay: 0,
+    pdT: 0,
     focus: 40,
     flasks: 3,
     tool: p.cls.tool.max,
@@ -3160,6 +3170,13 @@ function hitEnemy(e, dmg, post, o = {}) {
       post = r.post;
     }
   }
+  // a perfect dodge's counter: the next of the player's own hits that
+  // carries posture does more of it, once
+  if (p.pdT > 0 && post > 0 && !o.ward && !o.foe && !o.dot && !o.pre) {
+    post *= DODGE.counterMul;
+    p.pdT = 0;
+    sparks(e.x, 1.2 * e.def.sc, e.z, 14, c.col, 6, 0.35);
+  }
   let mult = 1;
   const back = Math.abs(angDiff(e.yaw, Math.atan2(p.x - e.x, p.z - e.z))) > 2.1;
   // An enemy that the boss chamber rule keeps from waking is not caught off
@@ -3358,6 +3375,7 @@ function hurtPlayer(dmg, e, atk) {
   if (p.iframe > 0) {
     if (p.state === "dodge" && !p.dFree && !p.pdUsed && !atk.dot) {
       p.pdUsed = true;
+      p.pdT = DODGE.counterT;
       G.slowT = Math.max(G.slowT, 0.4);
       p.focus = Math.min(100, p.focus + 15);
       say("PERFECT DODGE", "good", 0.9);
@@ -4653,6 +4671,7 @@ function playerUpdate(dt) {
   // (a hit, a bomb going off) puts the camera back at once
   if (G.insp) closePlaque(true);
   p.iframe = Math.max(0, p.iframe - dt);
+  if (p.pdT > 0) p.pdT = Math.max(0, p.pdT - dt);
   if (p.buff) {
     p.buffT -= dt;
     if (p.buffT <= 0) p.buff = null;

@@ -299,6 +299,35 @@ export default [
   return { pass: l.inTail && l.st === 'attack' && l.move === p.cls.dash && h.inTail && h.st === 'attack' && h.move === p.cls.heavy, l, h }; `),
   },
   {
+    name: "a perfect dodge skips the tail and opens a counter",
+    eval: cls("fighter", `
+  const e = tp((e) => e.type === 'brute', 4); for (const o of G.enemies) if (o !== e) o.dead = true; e.state = 'idle'; e.cd = 99;
+  K('dodge'); DF.sim(0.05); const r = DF.hurtPlayer(10, e, {}), pd = p.pdUsed, open = p.pdT; let tail = false;
+  DF.sim(0.6, () => { if (p.state === 'dtail') tail = true; });
+  return { pass: r === 'none' && pd === true && open > 0.7 && !tail && p.state === 'free', r, pd, open, tail, st: p.state }; `),
+  },
+  {
+    name: "the counter doubles posture once",
+    eval: cls("fighter", `
+  const e = tp((e) => e.type === 'brute', 2); for (const o of G.enemies) if (o !== e) o.dead = true;
+  const gain = (pd) => { e.posture = 0; e.state = 'idle'; e.hp = e.def.hp; p.pdT = pd; DF.hitEnemy(e, 5, 9, { src: 'melee' }); return e.posture; };
+  const plain = gain(0), counter = gain(0.8), left = p.pdT, after = gain(left);
+  return { pass: plain > 0 && Math.abs(counter - 2 * plain) < 1e-6 && left === 0 && Math.abs(after - plain) < 1e-6, plain, counter, left, after }; `),
+  },
+  {
+    name: "the counter window runs out",
+    eval: cls("fighter", `
+  for (const e of G.enemies) e.dead = true; p.pdT = 0.8; DF.sim(0.9);
+  return { pass: p.pdT === 0, left: p.pdT }; `),
+  },
+  {
+    name: "a dodge the player did not press earns nothing",
+    eval: cls("ranger", `
+  const e = tp((e) => e.type === 'brute', 6); for (const o of G.enemies) if (o !== e) o.dead = true; e.state = 'idle'; e.cd = 99;
+  K('tool'); DF.sim(0.05); const st = p.state, r = DF.hurtPlayer(10, e, {});
+  return { pass: st === 'dodge' && r === 'none' && !p.pdUsed && !(p.pdT > 0), st, r, pd: p.pdUsed, pdT: p.pdT }; `),
+  },
+  {
     name: "vstep is safe for 0.15 s",
     eval: `(() => ({ pass: DF.MOVES.vstep.ifr === 0.15, ifr: DF.MOVES.vstep.ifr }))()`,
   },
