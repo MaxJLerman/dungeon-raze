@@ -242,21 +242,24 @@ export default [
         hp0 = p.hp,
         cl = p.cls;
       let up = false,
-        stam0 = null;
+        post0 = null,
+        peak = 0;
       w2.runSlam(4, (n, w) => {
         if (w && !up && (w.t - w.o.wait) * w.o.speed >= Math.hypot(p.x - w.x, p.z - w.z) - w.o.band / 2 - 4) {
           // the guard held from 0.35 s before, past any parry window
           up = true;
           DF.keys[DF.BIND.guard] = true;
         }
-        if (up && stam0 === null && p.state === "guard") stam0 = p.stam;
+        if (up && post0 === null && p.state === "guard") post0 = p.posture;
+        // posture drains after the block, so read it at its peak
+        peak = Math.max(peak, p.posture);
       });
       DF.keys[DF.BIND.guard] = false;
       const chip = hp0 - p.hp,
-        spent = stam0 - p.stam;
+        spent = peak - post0;
       return {
         pass:
-          c.phase === 2 && up && stam0 !== null &&
+          c.phase === 2 && up && post0 !== null &&
           Math.abs(chip - 14 * cl.chip) < 1e-6 && Math.abs(spent - 14 * cl.blockMul) < 1e-6,
         c,
         chip,

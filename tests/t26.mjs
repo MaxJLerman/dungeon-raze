@@ -204,10 +204,10 @@ export default [
     on[0] === "none" && on[1] === p.maxHp && on[2] === "none" && on[3] === p.maxHp && on[4] === false;
   return { pass, off, on };`),
   step("god keeps everything full", `
-  const p = G.player; p.stam = 0; p.flasks = 0; p.tool = 0; p.focus = 0; p.hp = 1;
+  const p = G.player; p.posture = p.maxPosture; p.flasks = 0; p.tool = 0; p.focus = 0; p.hp = 1;
   DF.sim(1 / 60);
-  const out = { hp: p.hp, stam: p.stam, flasks: p.flasks, tool: p.tool, focus: p.focus };
-  return { pass: p.hp === p.maxHp && p.stam === p.maxStam && p.flasks === 3 && p.tool === p.cls.tool.max && p.focus === 100, ...out };`),
+  const out = { hp: p.hp, posture: p.posture, flasks: p.flasks, tool: p.tool, focus: p.focus };
+  return { pass: p.hp === p.maxHp && p.posture === 0 && p.flasks === 3 && p.tool === p.cls.tool.max && p.focus === 100, ...out };`),
   step("god holds through world swaps", `
   DF.enterCave("sewer"); DF.enterHub(); DF.enterCave("cave"); G.player.hp = 0; DF.respawn(); await draw();
   const badge = $("#devBadge"), shown = !!badge && !badge.hidden, btn = $("#devGod").textContent;
@@ -236,14 +236,14 @@ export default [
   const atk = { pp: 0 };
   p.state = "guard"; p.guardT = 0; p.iframe = 0;
   const parry = DF.hurtPlayer(20, rat, atk), recoil = rat.state;
-  p.state = "guard"; p.guardT = 5; p.iframe = 0; const stam = p.stam;
-  const block = DF.hurtPlayer(20, rat, atk), hpB = p.hp, stamB = p.stam;
+  p.state = "guard"; p.guardT = 5; p.iframe = 0; const post = p.posture;
+  const block = DF.hurtPlayer(20, rat, atk), hpB = p.hp, postB = p.posture;
   p.state = "dodge"; p.iframe = 0.3; p.pdUsed = false;
   const dodge = DF.hurtPlayer(20, rat, atk), pd = p.pdUsed;
   p.state = "free"; p.iframe = 0;
-  const pass = parry === "parry" && (recoil === "recoil" || recoil === "stagger") && block === "block" && hpB === p.maxHp && stamB === stam &&
+  const pass = parry === "parry" && (recoil === "recoil" || recoil === "stagger") && block === "block" && hpB === p.maxHp && postB === post &&
     dodge === "none" && pd === true;
-  return { pass, parry, recoil, block, hpB, stamB, stam, dodge, pd };`),
+  return { pass, parry, recoil, block, hpB, postB, post, dodge, pd };`),
   step("a boss killed in a dev run or under god is not saved", `
   DF.resetCleared(); const p0 = localStorage.getItem("dungeon-raze.v2");
   const bossKill = () => { const b = G.enemies.find((e) => e.def.boss); b.hp = 0; DF.kill(b); return DF.gateCleared("cave"); };

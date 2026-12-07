@@ -18,7 +18,7 @@ const mom = (name, body, mk = astep) => mk(name, `DF.setClass("fighter"); DF.set
   for (const k in DF.keys) DF.keys[k] = false;
   const e = DF.motherOf(); if (!e) return { pass: false, why: "no mother" };
   G.enemies = [e];
-  const keep = () => { p.hp = p.maxHp; p.stam = p.maxStam; };
+  const keep = () => { p.hp = p.maxHp; p.posture = 0; };
   const spot = (d, a0 = e.yaw) => { for (let k = 0; k < 64; k++) { const a = a0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.1, x = e.x + Math.sin(a) * d, z = e.z + Math.cos(a) * d;
       if (w.fieldAt(x, z) >= 1.2 && w.los(e.x, e.z, x, z)) { p.x = x; p.z = z; p.state = "free"; p.iframe = 0; p.vx = p.vz = 0; return { x, z, a }; } } return null; };
   if (!spot(8)) return { pass: false, why: "no floor 8 m from her" };
@@ -29,7 +29,7 @@ const mom = (name, body, mk = astep) => mk(name, `DF.setClass("fighter"); DF.set
   const attack = (kind) => { G.blots = []; G.trip.spike = 0; keep(); p.state = "free"; p.iframe = 0; G.grabGrace = 0;
     const x = p.x, z = p.z; e.aware = true; e.atk = e.def.atks[kind]; e.state = "wind"; e.t = 0; e.cd = 99; e.hitDone = false;
     let acted = false;
-    DF.sim(4, () => { p.stam = p.maxStam; p.x = x; p.z = z; if (e.state === "act") acted = true; else if (acted) return false; });
+    DF.sim(4, () => { p.posture = 0; p.x = x; p.z = z; if (e.state === "act") acted = true; else if (acted) return false; });
     return { acted, hurt: p.hp < p.maxHp, spike: G.trip.spike }; };
   const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
   const log = async (n = 1) => { const R = DF.R, dn = R.drawNode, dw = R.drawWorld, out = [];

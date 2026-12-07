@@ -14,7 +14,7 @@ lobby).
   (`relay/`, a Cloudflare Worker with one Durable Object per room), over a
   WebSocket from each side. The host's page talks to its own Worker by
   `postMessage`. Each client owns its own player completely (movement,
-  health, stamina, flasks, focus, tool charges, rest points, death); the
+  health, guard posture, flasks, focus, tool charges, rest points, death); the
   host owns every enemy, enemy shots as they are fired, kills, the boss's
   death and resets. Player ids are 1 (the host's page) and 2 (the friend).
 - **The host copy.** `build.mjs` joins the files matching `^0[1-46]`
@@ -1308,7 +1308,7 @@ buttons copy it out (below).
     on the host's Warden at phase n with this player 12 m from where it
     lands: `slamSetup`, `runSlam`). It also covers the aftershock: it hurts
     for 14 once between 1.2 and 1.7 s after the landing, a dodge through
-    it takes nothing, a guard facing it blocks (stamina and chip read), a
+    it takes nothing, a guard facing it blocks (posture gained, read at its peak, and chip), a
     phase 1 slam sends none, and a respawn and a new world clear it; look at
     `shots/t32-wave.png`, a red ring half way out between the Warden and
     this player, on the floor. The grab, with `seizeSetup` (the Warden at

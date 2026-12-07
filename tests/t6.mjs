@@ -5,8 +5,8 @@ const fight = (id, dist) =>
     id,
     `const e = tp((e) => e.type === 'brute', ${dist}); const h0 = e.hp; p.focus = 100; let log = [];
   K('light'); DF.sim(0.9, (i) => { if (i % 12 === 0) K('light'); }); log.push('chain ' + (h0 - e.hp).toFixed(0)); let h = e.hp;
-  DF.sim(1.2); p.hp = p.maxHp; p.stam = p.maxStam; p.state = 'free'; K('heavy'); DF.sim(1.3); log.push('heavy ' + (h - e.hp).toFixed(0)); h = e.hp;
-  p.hp = p.maxHp; p.stam = p.maxStam; p.state = 'free'; K('tool'); DF.sim(1.0); log.push('tool ' + (h - e.hp).toFixed(0) + ' left ' + p.tool); h = e.hp;
+  DF.sim(1.2); p.hp = p.maxHp; p.posture = 0; p.state = 'free'; K('heavy'); DF.sim(1.3); log.push('heavy ' + (h - e.hp).toFixed(0)); h = e.hp;
+  p.hp = p.maxHp; p.posture = 0; p.state = 'free'; K('tool'); DF.sim(1.0); log.push('tool ' + (h - e.hp).toFixed(0) + ' left ' + p.tool); h = e.hp;
   p.hp = p.maxHp; p.state = 'free'; K('special'); DF.sim(1.5); log.push('special ' + (h - e.hp).toFixed(0) + ' focus ' + (p.focus | 0) + ' buff ' + p.buff);
   K('dodge'); DF.keys[DF.BIND.left] = true; DF.sim(0.6); DF.keys[DF.BIND.left] = false;
   return { cls: p.cls.name, hp: p.maxHp, log, edead: e.dead, estate: e.state, nan: !(p.x === p.x), pstate: p.state };`,
@@ -223,6 +223,163 @@ export default [
       "fighter",
       `const e = tp((e) => e.type === 'husk' && e.node >= 0, 2.2); e.aware = true; e.state = 'chase'; e.cd = 0; let interrupted = 0, swings = 0; DF.sim(6, (i) => { if (p.state === 'free') { K('light'); swings++; } if (p.state === 'hit') interrupted++; if (p.hp < 40) p.hp = p.maxHp; }); return { interrupted, swings, kills: G.kills };`,
     ),
+  },
+  {
+    name: "nothing drains: chain, heavy, dodge, sprint",
+    eval: cls("fighter", `
+  for (const e of G.enemies) e.dead = true; const B = DF.BIND; let dodged = false, sprinted = false;
+  K('light'); DF.sim(0.9, (i) => { if (i % 12 === 0) K('light'); }); K('heavy'); DF.sim(1.3);
+  DF.keys[B.fwd] = true; DF.keys[B.sprint] = true; DF.sim(3, () => { if (p.sprint) sprinted = true; });
+  const stillSprinting = p.sprint; DF.keys[B.sprint] = false; DF.keys[B.fwd] = false; DF.sim(0.3);
+  K('dodge'); DF.sim(0.2, () => { if (p.state === 'dodge') dodged = true; });
+  return { pass: p.stam === undefined && p.posture === 0 && sprinted && stillSprinting && dodged, stam: p.stam, posture: p.posture, sprinted, stillSprinting, dodged }; `),
+  },
+  {
+    name: "a block fills posture, a parry empties it",
+    eval: `(() => { const out = {}; let pass = true; for (const id of ['fighter', 'tanker', 'healer']) {
+  DF.setClass(id); DF.newRun(99); const { G, cam } = DF; G.state = 'play'; G.manual = true; const p = G.player;
+  const e = G.enemies.find((e) => e.type === 'brute'); p.x = e.x + Math.sin(e.yaw) * 2; p.z = e.z + Math.cos(e.yaw) * 2; p.yaw = Math.atan2(e.x - p.x, e.z - p.z);
+  p.state = 'guard'; p.guardT = 5; p.iframe = 0; const r1 = DF.hurtPlayer(20, e, {}); const filled = p.posture, want = 20 * p.cls.blockMul;
+  p.guardT = 0; p.parryWin = p.cls.parry; const r2 = DF.hurtPlayer(20, e, {}); const after = p.posture;
+  const ok = r1 === 'block' && Math.abs(filled - want) < 1e-6 && r2 === 'parry' && Math.abs(after - Math.max(0, filled - 20)) < 1e-6;
+  out[id] = { r1, filled, want, r2, after }; pass = pass && ok; } return { pass, out }; })()`,
+  },
+  {
+    name: "posture drains after the delay",
+    eval: cls("fighter", `
+  for (const e of G.enemies) e.dead = true; p.state = 'free'; p.posture = 60; p.postDelay = 0.9; DF.sim(0.85); const held = p.posture;
+  DF.sim(0.5); const out = 60 - p.posture;
+  p.posture = 60; p.postDelay = 0.9; DF.keys[DF.BIND.guard] = true; DF.sim(0.85); const heldG = p.posture, inGuard = p.state === 'guard'; DF.sim(0.5); const inG = 60 - p.posture; DF.keys[DF.BIND.guard] = false;
+  return { pass: held === 60 && Math.abs(out - 38 * 0.45) < 2 && heldG === 60 && inGuard && Math.abs(inG - 12 * 0.45) < 2, held, out, heldG, inG }; `),
+  },
+  {
+    name: "a full bar breaks the guard",
+    eval: cls("fighter", `
+  const e = tp((e) => e.type === 'brute', 2); e.state = 'idle'; for (const o of G.enemies) if (o !== e) o.dead = true; e.cd = 99;
+  DF.keys[DF.BIND.guard] = true; DF.sim(0.1); p.guardT = 5; p.iframe = 0; p.posture = p.maxPosture - 1; DF.hurtPlayer(20, e, {});
+  const broke = p.state === 'gbreak'; let again = false; DF.sim(1.1, () => { e.cd = 99; e.state = 'idle'; }); const up = p.state === 'guard', left = p.posture;
+  DF.sim(0.3, () => { e.cd = 99; e.state = 'idle'; if (p.state === 'gbreak') again = true; }); DF.keys[DF.BIND.guard] = false;
+  return { pass: broke && up && Math.abs(left - p.maxPosture * 0.5) < 2 && !again, broke, up, left, half: p.maxPosture * 0.5, again }; `),
+  },
+  {
+    name: "hit out of a guard break still leaves half",
+    eval: cls("fighter", `
+  const e = tp((e) => e.type === 'brute', 2); e.state = 'idle'; for (const o of G.enemies) if (o !== e) o.dead = true; e.cd = 99;
+  DF.keys[DF.BIND.guard] = true; DF.sim(0.1); p.guardT = 5; p.iframe = 0; p.posture = p.maxPosture - 1; DF.hurtPlayer(20, e, {});
+  const broke = p.state === 'gbreak'; DF.sim(0.2, () => { e.cd = 99; e.state = 'idle'; }); const r = DF.hurtPlayer(10, e, {}), hitSt = p.state;
+  DF.sim(0.6, () => { e.cd = 99; e.state = 'idle'; }); const st = p.state, left = p.posture; DF.keys[DF.BIND.guard] = false;
+  return { pass: broke && hitSt === 'hit' && Math.abs(left - p.maxPosture * 0.5) < 1e-6, broke, r, hitSt, st, left, half: p.maxPosture * 0.5 }; `),
+  },
+  {
+    name: "a guard tap in the tail parries after it",
+    eval: cls("fighter", `
+  const e = tp((e) => e.type === 'brute', 4); for (const o of G.enemies) if (o !== e) o.dead = true; e.state = 'idle'; e.cd = 99;
+  K('dodge'); DF.sim(1, () => p.state !== 'dtail'); const inTail = p.state === 'dtail'; K('guard'); DF.sim(1 / 60);
+  DF.sim(0.3, () => p.state !== 'guard'); const st = p.state; p.yaw = Math.atan2(e.x - p.x, e.z - p.z); p.iframe = 0; const r = DF.hurtPlayer(10, e, {});
+  return { pass: inTail && st === 'guard' && r === 'parry', inTail, st, r }; `),
+  },
+  {
+    name: "a light in the tail finishes a staggered enemy",
+    eval: cls("fighter", `
+  const e = tp((e) => e.type === 'brute', 2.2); for (const o of G.enemies) if (o !== e) o.dead = true; e.state = 'idle'; e.cd = 99;
+  K('dodge'); DF.sim(1, () => p.state !== 'dtail'); const inTail = p.state === 'dtail'; DF.stagger(e); e.x = p.x + Math.sin(p.yaw) * 1.5; e.z = p.z + Math.cos(p.yaw) * 1.5;
+  K('light'); DF.sim(1 / 60);
+  return { pass: inTail && p.state === 'execute', inTail, st: p.state, est: e.state }; `),
+  },
+  {
+    name: "fortress never fills posture",
+    eval: cls("tanker", `
+  const e = tp((e) => e.type === 'brute', 2); p.buff = 'fortress'; p.buffT = 6; p.state = 'guard'; p.guardT = 5; p.iframe = 0;
+  const r = [DF.hurtPlayer(30, e, {}), DF.hurtPlayer(30, e, {}), DF.hurtPlayer(30, e, {})];
+  return { pass: p.posture === 0, posture: p.posture, r }; `),
+  },
+  {
+    name: "a dodge is safe for 0.15 s only",
+    eval: `(() => { const out = {}; let pass = true; const warp = Object.keys(DF.CLASSES).find((id) => DF.CLASSES[id].dodge.warp);
+  for (const id of ['fighter', warp]) { DF.setClass(id); DF.newRun(99); const { G } = DF; G.state = 'play'; G.manual = true; const p = G.player;
+    const e = G.enemies.find((e) => e.type === 'brute'); for (const o of G.enemies) if (o !== e) o.dead = true; e.state = 'idle'; e.cd = 99;
+    p.x = e.x + Math.sin(e.yaw) * 4; p.z = e.z + Math.cos(e.yaw) * 4;
+    DF.taps[DF.BIND.dodge] = true; DF.sim(0.1); const early = DF.hurtPlayer(10, e, {});
+    DF.sim(1); p.hp = p.maxHp; p.state = 'free'; p.iframe = 0;
+    DF.taps[DF.BIND.dodge] = true; DF.sim(0.2); const st = p.state, h0 = p.hp, late = DF.hurtPlayer(10, e, {});
+    const ok = early === 'none' && late !== 'none' && p.hp < h0; out[id] = { early, late, st, lost: h0 - p.hp }; pass = pass && ok; }
+  return { pass, out }; })()`,
+  },
+  {
+    name: "a dodge ends in the tail",
+    eval: `(() => { const out = {}; let pass = true;
+  for (const id of Object.keys(DF.CLASSES)) { DF.setClass(id); DF.newRun(99); const { G } = DF; G.state = 'play'; G.manual = true; const p = G.player;
+    for (const o of G.enemies) o.dead = true; const seq = []; let tailT = 0, last = p.state, dodges = 0, pressed = false, gap = 0;
+    DF.taps[DF.BIND.dodge] = true;
+    DF.sim(1.6, () => { if (p.state !== last) { seq.push(p.state); if (p.state === 'dodge') dodges++; last = p.state; } if (p.state === 'free' && dodges === 1) gap++; if (p.state === 'dtail') { tailT += 1 / 60; if (!pressed && dodges === 1) { pressed = true; DF.taps[DF.BIND.dodge] = true; } } });
+    const want = p.cls.dodge.tail, ok = seq.join(',') === 'dodge,dtail,free,dodge,dtail,free' && gap === 1 && dodges === 2 && Math.abs(tailT - 2 * want) <= 2.5 / 60;
+    out[id] = { seq: seq.join(','), tailT: +tailT.toFixed(3), dodges, gap }; pass = pass && ok; }
+  return { pass, out }; })()`,
+  },
+  {
+    name: "a light or heavy in the tail",
+    eval: cls("fighter", `
+  for (const e of G.enemies) e.dead = true; const into = (a) => { p.state = 'free'; p.buf = null; DF.sim(0.5); K('dodge'); DF.sim(1, () => p.state !== 'dtail'); const inTail = p.state === 'dtail'; K(a); DF.sim(1 / 60); return { inTail, st: p.state, move: p.move }; };
+  const l = into('light'), h = into('heavy');
+  return { pass: l.inTail && l.st === 'attack' && l.move === p.cls.dash && h.inTail && h.st === 'attack' && h.move === p.cls.heavy, l, h }; `),
+  },
+  {
+    name: "a perfect dodge skips the tail and opens a counter",
+    eval: cls("fighter", `
+  const e = tp((e) => e.type === 'brute', 4); for (const o of G.enemies) if (o !== e) o.dead = true; e.state = 'idle'; e.cd = 99;
+  K('dodge'); DF.sim(0.05); const r = DF.hurtPlayer(10, e, {}), pd = p.pdUsed, open = p.pdT; let tail = false;
+  DF.sim(0.6, () => { if (p.state === 'dtail') tail = true; });
+  return { pass: r === 'none' && pd === true && open > 0.7 && !tail && p.state === 'free', r, pd, open, tail, st: p.state }; `),
+  },
+  {
+    name: "the counter doubles posture once",
+    eval: cls("fighter", `
+  const e = tp((e) => e.type === 'brute', 2); for (const o of G.enemies) if (o !== e) o.dead = true;
+  const gain = (pd) => { e.posture = 0; e.state = 'idle'; e.hp = e.def.hp; p.pdT = pd; DF.hitEnemy(e, 5, 9, { src: 'melee' }); return e.posture; };
+  const plain = gain(0), counter = gain(0.8), left = p.pdT, after = gain(left);
+  return { pass: plain > 0 && Math.abs(counter - 2 * plain) < 1e-6 && left === 0 && Math.abs(after - plain) < 1e-6, plain, counter, left, after }; `),
+  },
+  {
+    name: "the counter window runs out",
+    eval: cls("fighter", `
+  for (const e of G.enemies) e.dead = true; p.pdT = 0.8; DF.sim(0.9);
+  return { pass: p.pdT === 0, left: p.pdT }; `),
+  },
+  {
+    name: "a dodge the player did not press earns nothing",
+    eval: cls("ranger", `
+  const e = tp((e) => e.type === 'brute', 6); for (const o of G.enemies) if (o !== e) o.dead = true; e.state = 'idle'; e.cd = 99;
+  K('tool'); DF.sim(0.05); const st = p.state, r = DF.hurtPlayer(10, e, {});
+  return { pass: st === 'dodge' && r === 'none' && !p.pdUsed && !(p.pdT > 0), st, r, pd: p.pdUsed, pdT: p.pdT }; `),
+  },
+  {
+    name: "vstep is safe for 0.15 s",
+    eval: `(() => ({ pass: DF.MOVES.vstep.ifr === 0.15, ifr: DF.MOVES.vstep.ifr }))()`,
+  },
+  {
+    name: "leap shot has no tail",
+    eval: cls("ranger", `
+  for (const e of G.enemies) e.dead = true; let leapt = false, tail = false; K('tool');
+  DF.sim(1.5, () => { if (p.state === 'dodge') leapt = true; if (p.state === 'dtail') tail = true; });
+  return { pass: leapt && !tail, leapt, tail }; `),
+  },
+  ...[
+    [0, "t6-post0", (b, f) => b.classList.contains("idle") && !b.classList.contains("warn")],
+    [0.5, "t6-post50", (b, f) => !b.classList.contains("idle") && !b.classList.contains("warn") && f.style.width === "50%"],
+    [0.8, "t6-post80", (b, f) => !b.classList.contains("idle") && b.classList.contains("warn")],
+  ].map(([k, shot, ok]) => ({
+    name: "posture bar at " + k * 100 + "%",
+    wait: 400,
+    shot,
+    eval: cls("fighter", `
+  for (const e of G.enemies) e.dead = true; p.posture = p.maxPosture * ${k}; DF.HUD.update(0.016);
+  const b = document.getElementById('stBar'), f = document.getElementById('stF'), ok = (${ok})(b, f);
+  return { pass: ok, cls: b.className, width: f.style.width }; `),
+  })),
+  {
+    name: "the class card says Guard",
+    eval: `(() => { DF.setClass('tanker'); DF.renderPicker(); const s = document.querySelector('.picker .kit .stat'); const t = s ? s.textContent : '';
+  return { pass: /Guard 120/.test(t) && !/Stamina/.test(t), t }; })()`,
   },
   {
     name: "rebind",

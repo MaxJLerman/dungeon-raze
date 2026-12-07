@@ -108,8 +108,10 @@ const HUD = (() => {
     hpLag = p.hp > hpLag ? p.hp : damp(hpLag, p.hp, 3, dt);
     el.hp.style.width = sat(p.hp / p.maxHp) * 100 + "%";
     el.hpL.style.width = sat(hpLag / p.maxHp) * 100 + "%";
-    el.st.style.width = sat(p.stam / p.maxStam) * 100 + "%";
-    el.stBar.classList.toggle("out", p.stam <= 0);
+    // guard posture: hidden while empty, warning near a guard break
+    el.st.style.width = sat(p.posture / p.maxPosture) * 100 + "%";
+    el.stBar.classList.toggle("idle", p.posture <= 0);
+    el.stBar.classList.toggle("warn", p.posture >= p.maxPosture * POSTURE.warn);
     el.fo.style.width = sat(p.focus / 100) * 100 + "%";
     // the Healer's guardian cannot be called again while one is out
     el.fo.classList.toggle("ready", p.focus >= p.cls.special.cost && !G.ward);

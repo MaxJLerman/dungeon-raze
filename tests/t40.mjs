@@ -14,8 +14,8 @@ const arenaOf = (type, dist, name, body, mk = step) => mk(name, `DF.setClass("fi
   if (w.fieldAt(e.x, e.z) < 1) for (let a = 0.4; a < 6.3; a += 0.4) { const x = p.x + Math.sin(a) * ${dist}, z = p.z + Math.cos(a) * ${dist};
     if (w.fieldAt(x, z) >= 1 && w.los(p.x, p.z, x, z)) { e.x = x; e.z = z; e.yaw = Math.atan2(p.x - x, p.z - z); e.hx = x; e.hz = z; e.hyaw = e.yaw; break; } }
   if (w.fieldAt(e.x, e.z) < 1) return { pass: false, why: "arena not open floor" };
-  const keep = () => { p.hp = p.maxHp; p.stam = p.maxStam; };
-  const stam = () => { p.stam = p.maxStam; };
+  const keep = () => { p.hp = p.maxHp; p.posture = 0; };
+  const calm = () => { p.posture = 0; };
   // looking at the pair from the side, a little above
   const look = () => { const a = Math.atan2(e.x - p.x, e.z - p.z) + 0.9; p.lock = null; cam.yaw = a; cam.pitch = 0.45; cam.px = p.x; cam.pz = p.z; };
   // for the shots: the player and every enemy moved together into a glade, away from the lit
@@ -71,20 +71,20 @@ export default [
   // ---- the spore puffer ----
   puffer("swells, then sprays a blot", `
     DF.alertE(e, true); let windT = 0, acted = false;
-    DF.sim(8, () => { stam(); if (e.state === "wind") windT += 1 / 60; if (e.state === "act") { acted = true; return false; } });
-    DF.sim(0.5, () => { stam(); if (e.state !== "act") return false; });
+    DF.sim(8, () => { calm(); if (e.state === "wind") windT += 1 / 60; if (e.state === "act") { acted = true; return false; } });
+    DF.sim(0.5, () => { calm(); if (e.state !== "act") return false; });
     return { pass: acted && windT >= 0.8 && p.hp < p.maxHp && G.blots.length >= 1, acted, windT, hp: p.hp, blots: G.blots.length };`),
   puffer("a guarded spray leaves no blot", `
     DF.alertE(e, true); p.lock = e; cam.yaw = Math.atan2(e.x - p.x, e.z - p.z); p.yaw = cam.yaw;
     DF.keys[DF.BIND.guard] = true; let acted = false, guard = true;
-    DF.sim(8, () => { stam(); if (e.state === "wind" && p.state !== "guard") guard = false; if (e.state === "act") { acted = true; return false; } });
-    DF.sim(0.5, () => { stam(); if (e.state !== "act") return false; });
+    DF.sim(8, () => { calm(); if (e.state === "wind" && p.state !== "guard") guard = false; if (e.state === "act") { acted = true; return false; } });
+    DF.sim(0.5, () => { calm(); if (e.state !== "act") return false; });
     return { pass: acted && guard && G.blots.length === 0 && p.hp > p.maxHp - 3, acted, guard, blots: G.blots.length, hp: p.hp };`),
   puffer("a spray dodged leaves no blot", `
     DF.alertE(e, true); let acted = false;
-    DF.sim(8, () => { stam(); if (e.state === "wind" && e.t >= e.atk.wind - 0.1 && p.state !== "dodge") DF.taps[DF.BIND.dodge] = true;
+    DF.sim(8, () => { calm(); if (e.state === "wind" && e.t >= e.atk.wind - 0.1 && p.state !== "dodge") DF.taps[DF.BIND.dodge] = true;
       if (e.state === "act") { acted = true; return false; } });
-    DF.sim(0.5, () => { stam(); if (e.state !== "act") return false; });
+    DF.sim(0.5, () => { calm(); if (e.state !== "act") return false; });
     return { pass: acted && G.blots.length === 0 && p.hp === p.maxHp, acted, blots: G.blots.length, hp: p.hp };`),
   puffer("its death leaves a spore cloud that blots and hurts nobody", `
     DF.kill(e);
@@ -94,9 +94,9 @@ export default [
     const h = DF.makeEnemy({ type: "husk", x: cl.x - 0.5, z: cl.z, yaw: 0, node: -1 }); G.enemies.push(h);
     const hp0 = p.hp, hh0 = h.hp;
     // the husk is held still and unaware, so only the cloud could touch either
-    DF.sim(1.1, () => { stam(); h.x = cl.x - 0.5; h.z = cl.z; h.state = "idle"; h.aware = false; p.x = cl.x + 0.5; p.z = cl.z; });
+    DF.sim(1.1, () => { calm(); h.x = cl.x - 0.5; h.z = cl.z; h.state = "idle"; h.aware = false; p.x = cl.x + 0.5; p.z = cl.z; });
     c.blots = G.blots.length >= 2; c.player = p.hp === hp0; c.husk = h.hp === hh0;
-    DF.sim(2.1, stam);
+    DF.sim(2.1, calm);
     c.gone = G.clouds.length === 0;
     return { pass: Object.values(c).every((v) => v === true), ...c, n: G.blots.length, hp: p.hp, hh: h.hp };`),
   puffer("a bloater's cloud still hurts", `
@@ -104,7 +104,7 @@ export default [
     p.iframe = 0; keep(); const hp0 = p.hp;
     DF.kill(b);
     const cl = G.clouds[0];
-    DF.sim(0.6, () => { stam(); p.x = b.x - 0.4; p.z = b.z; });
+    DF.sim(0.6, () => { calm(); p.x = b.x - 0.4; p.z = b.z; });
     return { pass: !!cl && cl.kind === undefined && cl.r === DF.CLOUD.r && p.hp < hp0 && G.blots.length === 0, kind: cl && cl.kind, hp: p.hp, hp0, blots: G.blots.length };`),
 
   // ---- the root crawler ----
@@ -209,7 +209,7 @@ export default [
     const tryExec = (gap, rooted) => {
       const o = husk(gap);
       if (!o) return { why: "no floor at " + gap };
-      p.state = "free"; p.iframe = 0; p.stam = p.maxStam; p.lock = null; p.buf = null;
+      p.state = "free"; p.iframe = 0; p.posture = 0; p.lock = null; p.buf = null;
       const r = rooted ? DF.rootPlayer(by, DF.ROOT.max) : true, x0 = p.x, z0 = p.z;
       let exec = false, attack = false;
       DF.taps[DF.BIND.light] = true;
@@ -246,7 +246,7 @@ export default [
     const spray = (x, z) => { G.enemies = []; G.blots = []; G.projs = []; p.x = x; p.z = z; p.state = "free"; p.iframe = 0; p.hp = p.maxHp; p.lock = null;
       const e = DF.makeEnemy({ type: "puffer", x: at.ex, z: at.ez, yaw: 0, node: -1 }); G.enemies.push(e);
       e.yaw = Math.atan2(x - e.x, z - e.z); e.aware = true; e.atk = e.def.atks.spray; e.state = "wind"; e.t = e.atk.wind;
-      DF.sim(0.6, () => { p.stam = p.maxStam; p.x = x; p.z = z; });
+      DF.sim(0.6, () => { p.posture = 0; p.x = x; p.z = z; });
       return { hurt: p.hp < p.maxHp, blots: G.blots.length, d: Math.hypot(x - e.x, z - e.z) }; };
     const behind = spray(at.px, at.pz), clear = spray(at.cx, at.cz);
     return { pass: !behind.hurt && behind.blots === 0 && clear.hurt && clear.blots >= 1, behind, clear };`),
@@ -303,7 +303,7 @@ export default [
     return { pass: e.hidden && e.hp === hp0 && lock !== e && e.hidden, hidden: e.hidden, hp: e.hp, lock: !!lock };`),
   lurkcap("within 2.5 m it reveals and lashes twice", `
     let n = 0, last = p.hp, shown = false, done = false;
-    DF.sim(3, () => { p.stam = p.maxStam; if (p.hp < last) n++; p.hp = p.maxHp; last = p.hp; if (!e.hidden) shown = true;
+    DF.sim(3, () => { p.posture = 0; if (p.hp < last) n++; p.hp = p.maxHp; last = p.hp; if (!e.hidden) shown = true;
       if (shown && e.state === "chase") { done = true; return false; } });
     return { pass: done && n === 2 && e.hidden === false, done, n, hidden: e.hidden };`, 1.6),
   lurkcap("after its lash it fights where it stands, and lashes again", `
@@ -338,12 +338,12 @@ export default [
   // ---- shots ----
   { ...puffer("shot: the puffer's swell", `
     DF.alertE(e, true); let at = false;
-    DF.sim(8, () => { stam(); if (e.state === "wind" && e.t >= e.atk.wind * 0.8) { at = true; return false; } });
+    DF.sim(8, () => { calm(); if (e.state === "wind" && e.t >= e.atk.wind * 0.8) { at = true; return false; } });
     look(); G.blots = [];
     return { pass: at, state: e.state };`), wait: 600, shot: "t40-puffer-swell" },
   { ...puffer("shot: the puffer's spray", `
     DF.alertE(e, true); let at = false;
-    DF.sim(8, () => { stam(); if (e.state === "act" && e.t >= e.atk.act * 0.6) { at = true; return false; } });
+    DF.sim(8, () => { calm(); if (e.state === "act" && e.t >= e.atk.act * 0.6) { at = true; return false; } });
     look();
     return { pass: at, state: e.state, blots: G.blots.length };`), wait: 600, shot: "t40-puffer-spray" },
   { ...crawler("shot: the crawler's ripple", `

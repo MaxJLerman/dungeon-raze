@@ -184,12 +184,12 @@
 - **God mode** (`#devGod`, `devGod(on?)`) sets `DEV.god`, off on each load
   and kept through world swaps. `hurtPlayer` still runs the dodge (and
   perfect dodge), parry and block branches, so plates can be parried back;
-  a block costs no stamina or chip, and any hit past them returns `"none"`.
+  a block adds no guard posture and costs no chip, and any hit past them returns `"none"`.
   `grabPlayer`, `rootPlayer` (a root crawler's snare, `player.md`),
   `blotPlayer` (the Grove's ink blots, `grove.md`) and `tripSpike` (the Pale
   Mother's burst, `d-enemies.md`) refuse, and `DEV.tick()`
-  at the end of `update` keeps health, stamina, flasks (3), tool charges and
-  focus (100) full. `#devBadge` ("GOD") shows at the top of the screen while
+  at the end of `update` keeps health, flasks (3), tool charges and
+  focus (100) full and guard posture at 0. `#devBadge` ("GOD") shows at the top of the screen while
   it is on. A new way of hurting, holding, rooting or blotting the player
   must go through those four functions, as it already must.
   Run `tests/t26.mjs` after any change to it:

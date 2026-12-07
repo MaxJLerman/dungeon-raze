@@ -12,7 +12,7 @@ const pool = (name, body, cls = "fighter", T = "__w") =>
   step(name, `DF.setClass("${cls}"); DF.newRun(5, "sewer"); DF.show("play"); G.state = "play";
   const p = G.player, w = G.world; G.enemies = []; G.projs = [];
   if ("${T}" === "__w") { DF.EDEF.__w = { ...DF.EDEF.rat, bound: "water", hp: 9999 }; DF.EBEH.__w = { foot: DF.waterFoot }; }
-  const keep = () => { p.hp = p.maxHp; p.stam = p.maxStam; };
+  const keep = () => { p.hp = p.maxHp; p.posture = 0; };
   const big = w.bodies.filter((b) => w.nodes[b.room] && w.nodes[b.room].kind === "pool").sort((a, b) => b.n - a.n)[0];
   if (!big) return { pass: false, why: "no pool body" };
   let at = null, bd = -1;
@@ -45,7 +45,7 @@ const cls = (name, id, body) =>
 // a husk or rat on an open cave 99 spot dist metres from the player, other enemies gone
 const field = (name, body) =>
   step(name, `DF.setClass("fighter"); DF.newRun(99); DF.show("play"); G.state = "play"; const p = G.player, w = G.world; G.enemies = [];
-  const keep = () => { p.hp = p.maxHp; p.stam = p.maxStam; };
+  const keep = () => { p.hp = p.maxHp; p.posture = 0; };
   const spot = (dist, from = 0, min = 1) => { for (let a = from; a < from + 6.3; a += 0.3) { const x = p.x + Math.sin(a) * dist, z = p.z + Math.cos(a) * dist;
     if (w.fieldAt(x, z) >= min && w.los(p.x, p.z, x, z)) return { x, z, a }; } return null; };
   ${body}`);
@@ -116,7 +116,7 @@ const hold = (name, body) =>
   const h0 = G.enemies.find((q) => q.type === "husk");
   const mk = (dx = 2) => { const e = DF.makeEnemy({ type: "husk", x: h0.x, z: h0.z, yaw: h0.yaw, node: -1 }); G.enemies = [e]; e.state = "idle";
     p.x = e.x + Math.sin(e.yaw) * dx; p.z = e.z + Math.cos(e.yaw) * dx; w.resolve(p, 0.6); p.yaw = Math.atan2(e.x - p.x, e.z - p.z); cam.px = p.x; cam.pz = p.z;
-    p.state = "free"; p.hp = p.maxHp; p.stam = p.maxStam; p.iframe = 0; p.kx = p.kz = 0; G.grabGrace = 0; return e; };
+    p.state = "free"; p.hp = p.maxHp; p.posture = 0; p.iframe = 0; p.kx = p.kz = 0; G.grabGrace = 0; return e; };
   const grab = (e, o) => { e.state = "hold"; return DF.grabPlayer(e, { dps: 0, tx: p.x, tz: p.z, speed: 0, ...o }); };
   ${body}`);
 
@@ -129,7 +129,7 @@ const grabber = (name, body, cls = "fighter") => ({
   eval: `(async () => { const { G, cam } = DF; G.manual = true; DF.setClass("${cls}"); DF.newRun(5, "sewer"); DF.show("play"); G.state = "play";
   const p = G.player, w = G.world; G.projs = []; ${draw}
   const slots = () => [...document.querySelectorAll("#ebars .eb")].filter((d) => d.style.display !== "none").map((d) => ({ name: d.querySelector(".tag").textContent }));
-  const keep = () => { p.hp = p.maxHp; p.stam = p.maxStam; }, D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+  const keep = () => { p.hp = p.maxHp; p.posture = 0; }, D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   const S = DF.GRAB, A = DF.EDEF.grabber.atks.grab;
   let g = null, F = null, R = null;
   for (const q of w.grates) { const f = { x: Math.sin(q.yaw), z: Math.cos(q.yaw) }, r = { x: -f.z, z: f.x }, o = { x: q.x + f.x * 0.4, z: q.z + f.z * 0.4 };
@@ -354,11 +354,11 @@ export default [
     const c = { ok, mid: mid === "held", hasHold, free: p.state === "free", safe: p.iframe > 0, grace: G.grabGrace > 0, gone: p.hold === null };
     return { pass: Object.values(c).every(Boolean), c, state: p.state, iframe: p.iframe, grace: G.grabGrace };`),
   hold("each dodge press cuts the hold by HOLD.mash", `
-    const run = (code) => { const e = mk(); grab(e, { dps: 0 }); let dodged = false, low = p.stam;
-      DF.sim(0.8, (i) => { if (i % 6 === 0 && i < 24) DF.taps[code] = true; if (p.state === "dodge") dodged = true; low = Math.min(low, p.stam); });
-      return { free: p.state === "free", dodged, stam: low === p.maxStam }; };
+    const run = (code) => { const e = mk(); grab(e, { dps: 0 }); let dodged = false;
+      DF.sim(0.8, (i) => { if (i % 6 === 0 && i < 24) DF.taps[code] = true; if (p.state === "dodge") dodged = true; });
+      return { free: p.state === "free", dodged }; };
     const k = run(DF.BIND.dodge), t = run("T:dodge");
-    const c = { kFree: k.free, kDodge: !k.dodged, kStam: k.stam, tFree: t.free, tDodge: !t.dodged, tStam: t.stam };
+    const c = { kFree: k.free, kDodge: !k.dodged, tFree: t.free, tDodge: !t.dodged };
     return { pass: Object.values(c).every(Boolean), c, k, t };`),
   hold("a hold with no mashing is not cut short by other buttons", `
     const e = mk(); grab(e, { dps: 0 });
@@ -480,7 +480,7 @@ export default [
     const st = run.pts.filter((q) => w.fieldAt(q[0], q[1]) >= 0.5).sort((q, o) => Math.hypot(q[0] - first.c[0], q[1] - first.c[1]) - Math.hypot(o[0] - first.c[0], o[1] - first.c[1]))[0];
     const e = DF.makeEnemy({ type: "bloater", x: st[0], z: st[1], yaw: 0, node: -1 }); e.hx = e.x; e.hz = e.z; G.enemies = [e];
     const place = (i) => { const f = Math.min(1, i / 600) * (run.path.length - 1), j = Math.min(run.path.length - 2, Math.floor(f)), k = f - j, A = run.path[j].sp, B = run.path[j + 1].sp;
-      p.x = A.x + (B.x - A.x) * k; p.z = A.z + (B.z - A.z) * k; p.hp = p.maxHp; p.stam = p.maxStam; };
+      p.x = A.x + (B.x - A.x) * k; p.z = A.z + (B.z - A.z) * k; p.hp = p.maxHp; p.posture = 0; };
     place(0); DF.alertE(e, true); e.state = "chase";
     let bad = 0, jump = 0, last = { x: e.x, z: e.z }, total = 0;
     DF.sim(10, (i) => { place(i); const d = Math.hypot(e.x - last.x, e.z - last.z); jump = Math.max(jump, d); total += d; last = { x: e.x, z: e.z }; if (!DF.waterFoot(e, e.x, e.z)) bad++; });
@@ -503,7 +503,7 @@ export default [
   pool("the cloud ignores guard", `
     const run = (guard) => { G.enemies = []; G.clouds = []; p.x = e.x + 1; p.z = e.z; p.yaw = Math.atan2(e.x - p.x, e.z - p.z); p.state = guard ? "guard" : "free"; p.iframe = 0; p.guardT = 5; keep(); const hp0 = p.hp;
       G.clouds.push({ x: e.x, z: e.z, r: DF.CLOUD.r, t: 0, tick: 0 }); let st = true;
-      DF.sim(3.2, () => { p.stam = p.maxStam; if (guard) { p.state = "guard"; p.yaw = Math.atan2(e.x - p.x, e.z - p.z); DF.keys[DF.BIND.guard] = true; } if (p.state === "hit" || p.state === "gbreak") st = false; });
+      DF.sim(3.2, () => { p.posture = 0; if (guard) { p.state = "guard"; p.yaw = Math.atan2(e.x - p.x, e.z - p.z); DF.keys[DF.BIND.guard] = true; } if (p.state === "hit" || p.state === "gbreak") st = false; });
       DF.keys[DF.BIND.guard] = false; return { loss: hp0 - p.hp, st }; };
     const a = run(false), b = run(true);
     const c = { took: a.loss >= DF.CLOUD.dmg * 5 && a.loss <= DF.CLOUD.dmg * 7, same: Math.abs(a.loss - b.loss) < 0.01, still: a.st && b.st };
@@ -671,7 +671,7 @@ export default [
       if (rock) w.addRock(m.x - rx * 1.5, m.z - rz * 1.5, m.x + rx * 1.5, m.z + rz * 1.5, 0.3);
       const blocked = !w.los(e.x, e.z, p.x, p.z), may = DF.EBEH.siren.canAttack(e, { p, w });
       force("lunge"); let held = false, acted = false; const hp0 = p.hp;
-      try { DF.sim(2, () => { p.stam = p.maxStam; e.cd = 99; if (e.state === "act") acted = true; if (p.state === "held") held = true; }); } finally { w.clearRocks(); }
+      try { DF.sim(2, () => { p.posture = 0; e.cd = 99; if (e.state === "act") acted = true; if (p.state === "held") held = true; }); } finally { w.clearRocks(); }
       return { blocked, may, acted, held, hurt: p.hp < hp0 }; };
     const r = run(true), c0 = run(false);
     const c = { blocked: r.blocked, noStart: r.may === false, acted: r.acted, noGrab: !r.held && !r.hurt, control: !c0.blocked && c0.may === true && c0.held };
@@ -698,7 +698,7 @@ export default [
     return { pass: bad.length === 0 && winds > 0, bad: bad.slice(0, 5), winds };`, "fighter", "siren"),
   pool("while she cannot grab she rakes a player close by, and it can be blocked", SIRENSET + `
     const P0 = setUp(2.6); if (!dry(P0)) return { pass: false, why: "the bank is not dry", P0 };
-    e.grabCD = S.grabCD; e.cd = 0; const pin = () => { p.stam = p.maxStam; p.x = P0.x; p.z = P0.z; };
+    e.grabCD = S.grabCD; e.cd = 0; const pin = () => { p.posture = 0; p.x = P0.x; p.z = P0.z; };
     let raked = null, other = false, hp0 = p.hp, rake2 = false;
     DF.sim(4, (i) => { pin(); if (e.state === "wind" && e.atk) { if (e.atk.kind) other = true; if (e.atk === A.rake && raked === null) raked = i / 60; if (e.atk === A.rake2) rake2 = true; }
       if (rake2 && e.state === "rec" && e.atk === A.rake2) return false; });
@@ -808,7 +808,7 @@ export default [
     return { pass: Object.values(c).every(Boolean), c };`),
   grabber("it strikes a player passing in front, and holds them", `
     put(1.5, 0); let wind = null, held = null, who = false, near = 1e9; const hp0 = p.hp;
-    DF.sim(2.6, (i) => { p.stam = p.maxStam; if (wind === null && e.state === "wind") wind = i / 60; if (held === null && p.state === "held") { held = i / 60; who = p.hold.by === e; }
+    DF.sim(2.6, (i) => { p.posture = 0; if (wind === null && e.state === "wind") wind = i / 60; if (held === null && p.state === "held") { held = i / 60; who = p.hold.by === e; }
       if (p.state === "held") near = Math.min(near, D(p, e)); });
     await draw();
     const c = { wind: wind !== null && wind <= 0.2, red: e.atk === A && A.unb === true, shown: e.hidden === false && e.aware, held: held !== null && held >= A.wind && held <= A.wind + A.act + 0.1, who,

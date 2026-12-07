@@ -1,5 +1,5 @@
 const tp = (sel, dist) =>
-  `const { G, cam } = DF; const p = G.player; const e = G.enemies.find(${sel}); const a = e.yaw; p.x = e.x + Math.sin(a) * ${dist}; p.z = e.z + Math.cos(a) * ${dist}; G.world.resolve(p, 0.6); p.yaw = Math.atan2(e.x - p.x, e.z - p.z); cam.yaw = p.yaw; p.hp = 100; p.stam = 100; p.state = 'free'; p.lock = null; p.iframe = 0;`;
+  `const { G, cam } = DF; const p = G.player; const e = G.enemies.find(${sel}); const a = e.yaw; p.x = e.x + Math.sin(a) * ${dist}; p.z = e.z + Math.cos(a) * ${dist}; G.world.resolve(p, 0.6); p.yaw = Math.atan2(e.x - p.x, e.z - p.z); cam.yaw = p.yaw; p.hp = 100; p.posture = 0; p.state = 'free'; p.lock = null; p.iframe = 0;`;
 const passive = (
   sel,
   dist,

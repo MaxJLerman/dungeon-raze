@@ -104,14 +104,19 @@
       .bar.hp b {
         background: rgba(232, 226, 212, 0.55);
       }
+      /* guard posture: fills as hits are blocked, gone while empty */
       .bar.st {
         width: 86%;
+        transition: opacity 0.3s;
       }
       .bar.st i {
-        background: var(--moss);
+        background: var(--ember);
       }
-      .bar.st.out {
+      .bar.st.warn {
         outline-color: var(--blood);
+      }
+      .bar.st.idle {
+        opacity: 0;
       }
       .bar.fo {
         width: 62%;

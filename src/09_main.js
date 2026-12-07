@@ -325,8 +325,8 @@ function renderPicker() {
       "</div>" +
       '<div class="kit"><div class="stat">Health ' +
       cur.hp +
-      "   Stamina " +
-      cur.stam +
+      "   Guard " +
+      cur.posture +
       "</div>" +
       cur.kit
         .map(

@@ -581,7 +581,8 @@
     - A room with all four arches open uses all 8 lights, so a flash light
       can push one out.
     - On an iPhone SE, long sealed arch names overlap the pause button or the
-      stamina bar.
+      guard posture bar (which since `feat/guard-posture` shows only while
+      posture is above 0).
   - Test flakes seen, not caused by this branch:
     - `coop-warden`'s "sealed with nobody to fight it stays" fails about 1
       run in 2 to 8, also on `main`.
@@ -836,6 +837,21 @@
     took a median of 4.8 ms in the big cave. The budgets stand and Stage 2 is
     planned on them.
   - Not done, and the owner's: the verdict on the looks above.
+
+- Branch `feat/guard-posture` replaces stamina after the owner's own testing
+  (2026-12-07) found one pool for attacks, dodges, sprint and blocks a
+  hindrance. The design is
+  `docs/superpowers/specs/2026-12-07-guard-posture-design.md`, the plan
+  `docs/superpowers/plans/2026-12-07-guard-posture.md`; the detail is in
+  `player.md`:
+  - Attacks, heavies, sprint and dodges cost nothing. Only blocked hits fill
+    a guard posture bar; a full one breaks the guard. The HUD bar is ember,
+    hidden while empty, and the class card says "Guard".
+  - A dodge is invulnerable for its first 0.15 s and a pressed one ends in a
+    0.15 s tail that an attack can cancel. A perfect dodge skips the tail
+    and doubles the posture damage of the next hit within 0.8 s. The
+    Riftwalker's `vstep` is cut to 0.15 s of invulnerability.
+  - Every number is a first guess. Not done, and the owner's: how it plays.
 
 ## Backlog, roughly in the order discussed
 
