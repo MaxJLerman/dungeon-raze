@@ -376,9 +376,16 @@ tool `mend` and the ability `ward` (named "Guardian"). Both are built (below).
   book in `f.book` on `handL` (its pages carry a faint glow), as before, so
   `f.tips` and `drawMendFx` are unchanged. The book's cover lies on the palm
   and its pages are on its -Z side, so a pose that turns the book's -Z
-  toward the head shows the pages to the wearer: `f.book.r[0]` is 1.8 at
-  rest (with `armL` at -1.15) and 1.8 to 2.0 in the Mend's read. The guard
-  (1.4) presses the pages to the chest and the slam brings the cover down. Looks:
+  toward the head shows the pages to the wearer. At rest `armL` is drawn in
+  (`r[2]` -0.5) so the hand is in the middle of the chest, and `f.book.r`
+  (all three angles) holds the book level across, its pages tipped 45
+  degrees up and back; in the Mend's read (`armL` -1.7, -0.4) they face the
+  eyes. Those angles were solved against the figure's own matrices
+  (`R.placeNode`, then a search over `f.book.r` for the wanted world axes):
+  a change to the arm's angles at rest or in the read needs them solved
+  again. The guard and the slam set `r[0]` alone and zero the other two;
+  the guard (1.4) presses the pages to the chest and the slam brings the
+  cover down. Looks:
   `shots/t36-idle.png` and the other `t36-` looks. `posePlayer` holds the book up at the chest, closes it for the
   guard and raises it for the slam; `poseBase` does not reset `f.book.r`,
   so each pose sets it.

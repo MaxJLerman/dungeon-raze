@@ -244,10 +244,10 @@ function makePlayerFig(id) {
     // the book: a leather cover on the palm and two glowing pages on its
     // -Z side, which the poses turn toward the face
     f.book = f.handL.add(new Nd());
-    f.book.add(part("box", C_(0x3a2618), 0.42, 0.32, 0.03, 0, -0.1, -0.09));
+    f.book.add(part("box", C_(0x5a3a22), 0.42, 0.32, 0.03, 0, 0, -0.09));
     for (const s of [-1, 1]) {
       const pg = f.book.add(
-        part("box", C_(0xf4efe0), 0.19, 0.28, 0.02, s * 0.105, -0.1, -0.115),
+        part("box", C_(0xf4efe0), 0.19, 0.28, 0.02, s * 0.105, 0, -0.115),
       );
       pg.em = [0.3, 0.38, 0.6];
     }

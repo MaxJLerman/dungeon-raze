@@ -64,12 +64,16 @@ function posePlayer(p) {
   else if (id === "ranger") B[0] = -0.5;
   else if (id === "fighter") A[0] = -0.4;
   else if (id === "healer") {
-    // the mace low in the right hand, the book held up open at the chest,
-    // its pages (the book's -Z) tipped up toward the face
+    // the mace low in the right hand, the book held up open in the left,
+    // drawn in to the middle of the chest: its width level and its pages (the book's -Z) tipped 45 degrees
+    // up and back toward the wearer. The angles were solved against the
+    // figure's own matrices
     A[0] = -0.4;
     B[0] = -1.15;
-    B[2] = -0.25;
-    f.book.r[0] = 1.8;
+    B[2] = -0.5;
+    f.book.r[0] = 0.902;
+    f.book.r[1] = 2.073;
+    f.book.r[2] = 2.009;
   } else if (id === "sapper") {
     // the hammer carried low across the body in both hands
     A[0] = -0.5;
@@ -172,6 +176,7 @@ function posePlayer(p) {
           B[2] = -0.2;
           A[0] = -0.5;
           f.book.r[0] = lerp(0.3, 1.5, u);
+          f.book.r[1] = f.book.r[2] = 0;
         } else {
           A[0] = B[0] = lerp(-3.0, -0.55, u);
           B[2] = -0.35;
@@ -255,6 +260,7 @@ function posePlayer(p) {
         B[0] = -1.5;
         B[2] = -0.6;
         f.book.r[0] = 1.4;
+        f.book.r[1] = f.book.r[2] = 0;
       } else if (id === "sapper") {
         // the hammer haft held across, as a bar
         A[0] = B[0] = -1.55;
@@ -343,9 +349,12 @@ function posePlayer(p) {
       // the head bowed over the page
       const k = sat(p.t / 0.18);
       B[0] = lerp(-1.15, -1.7, k);
-      B[2] = -0.15;
+      B[2] = lerp(-0.5, -0.4, k);
       A[0] = -0.3;
-      f.book.r[0] = lerp(1.8, 2.0, k);
+      // solved as at rest, for the read's arm, with the pages facing the eyes
+      f.book.r[0] = lerp(0.902, 1.03, k);
+      f.book.r[1] = lerp(2.073, 2.361, k);
+      f.book.r[2] = lerp(2.009, 2.285, k);
       f.headN.r[0] = 0.2 * k;
       ch[0] = -0.05 * k;
       break;
