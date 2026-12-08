@@ -57,6 +57,8 @@ function posePlayer(p) {
   const A = f.armR.r,
     B = f.armL.r,
     ch = f.chest.r;
+  // the Healer's book: how far it is tipped up from lying flat (aimBook)
+  let bookT = BOOK_T;
   if (id === "tanker") {
     B[0] = -0.95;
     B[2] = -0.2;
@@ -65,15 +67,11 @@ function posePlayer(p) {
   else if (id === "fighter") A[0] = -0.4;
   else if (id === "healer") {
     // the mace low in the right hand, the book held up open in the left,
-    // drawn in to the middle of the chest: its width level and its pages (the book's -Z) tipped 45 degrees
-    // up and back toward the wearer. The angles were solved against the
-    // figure's own matrices
+    // drawn in to the middle of the chest, rising from the hand with its
+    // pages tipped up and back to the eyes (aimBook, after the switch)
     A[0] = -0.4;
     B[0] = -1.15;
     B[2] = -0.5;
-    f.book.r[0] = 0.902;
-    f.book.r[1] = 2.073;
-    f.book.r[2] = 2.009;
   } else if (id === "sapper") {
     // the hammer carried low across the body in both hands
     A[0] = -0.5;
@@ -175,8 +173,7 @@ function posePlayer(p) {
           B[0] = lerp(-3.0, -0.9, u);
           B[2] = -0.2;
           A[0] = -0.5;
-          f.book.r[0] = lerp(0.3, 1.5, u);
-          f.book.r[1] = f.book.r[2] = 0;
+          bookT = lerp(1.9, -0.1, u);
         } else {
           A[0] = B[0] = lerp(-3.0, -0.55, u);
           B[2] = -0.35;
@@ -259,8 +256,7 @@ function posePlayer(p) {
         A[2] = 0.5;
         B[0] = -1.5;
         B[2] = -0.6;
-        f.book.r[0] = 1.4;
-        f.book.r[1] = f.book.r[2] = 0;
+        bookT = PI / 2;
       } else if (id === "sapper") {
         // the hammer haft held across, as a bar
         A[0] = B[0] = -1.55;
@@ -351,10 +347,7 @@ function posePlayer(p) {
       B[0] = lerp(-1.15, -1.7, k);
       B[2] = lerp(-0.5, -0.4, k);
       A[0] = -0.3;
-      // solved as at rest, for the read's arm, with the pages facing the eyes
-      f.book.r[0] = lerp(0.902, 1.03, k);
-      f.book.r[1] = lerp(2.073, 2.361, k);
-      f.book.r[2] = lerp(2.009, 2.285, k);
+      bookT = lerp(BOOK_T, 1.25, k);
       f.headN.r[0] = 0.2 * k;
       ch[0] = -0.05 * k;
       break;
@@ -409,7 +402,49 @@ function posePlayer(p) {
       break;
     }
   }
+  if (f.book) aimBook(f, bookT);
   sinkInWater(f, p.x, p.z);
+}
+// The Healer's book is held by its bottom edge at the end of the left hand
+// (f.book's origin), its cover on the hand's side and its pages on its -Z.
+// aimBook turns it so that, in the figure's own frame, its width runs level
+// across the body and it rises from the hand forward and up at t radians
+// from flat: 0 lies flat with the pages up, PI / 2 stands upright with the
+// pages to the chest. Its own angles are worked out from the hips', the
+// chest's and the arm's, so it keeps that tilt whatever the arm does.
+// Rotations compose as Ry * Rx * Rz (M4.trs); these are 3 x 3, row-major.
+const BOOK_T = 0.85;
+function rotYXZ(r) {
+  const cx = Math.cos(r[0]),
+    sx = Math.sin(r[0]),
+    cy = Math.cos(r[1]),
+    sy = Math.sin(r[1]),
+    cz = Math.cos(r[2]),
+    sz = Math.sin(r[2]);
+  return [
+    [cy * cz + sy * sx * sz, -cy * sz + sy * sx * cz, sy * cx],
+    [cx * sz, cx * cz, -sx],
+    [-sy * cz + cy * sx * sz, sy * sz + cy * sx * cz, cy * cx],
+  ];
+}
+function mul3(a, b) {
+  return a.map((row) => [0, 1, 2].map((j) => row[0] * b[0][j] + row[1] * b[1][j] + row[2] * b[2][j]));
+}
+function aimBook(f, t) {
+  const H = mul3(mul3(rotYXZ(f.hips.r), rotYXZ(f.chest.r)), rotYXZ(f.armL.r)),
+    s = Math.sin(t),
+    c = Math.cos(t),
+    // the wanted axes, as columns: width X, rising Y, cover-side Z
+    D = [
+      [1, 0, 0],
+      [0, s, -c],
+      [0, c, s],
+    ],
+    // the book's own rotation is H's transpose times D
+    L = [0, 1, 2].map((i) => [0, 1, 2].map((j) => H[0][i] * D[0][j] + H[1][i] * D[1][j] + H[2][i] * D[2][j]));
+  f.book.r[0] = Math.asin(Math.max(-1, Math.min(1, -L[1][2])));
+  f.book.r[1] = Math.atan2(L[0][2], L[2][2]);
+  f.book.r[2] = Math.atan2(L[1][0], L[1][1]);
 }
 // The dummy is a post: arms out as a crossbar, rocks back when struck and
 // slumps while staggered. It has no walk, attack or death pose.
