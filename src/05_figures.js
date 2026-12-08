@@ -168,34 +168,82 @@ function makePlayerFig(id) {
     f.rim = [0.18, 0.36, 0.16];
     f.tips = [[f.handL, 0.66]];
   } else if (id === "healer") {
-    // a robed scholar-priest: a long pale robe trimmed in the class blue, a
-    // plain circlet, a mace in the right hand and an open book in the left
-    // whose pages glow faintly
+    // a plague doctor: a long waxed coat to the ankles with a shoulder mantle
+    // and a belt of vials, a dark hood under a wide-brimmed hat, a pale
+    // beaked mask with round glass eyes that glow the class blue, a mace in
+    // the right hand and an open book in the left whose pages glow faintly
+    const COAT = C_(0x2b2622),
+      DARK = C_(0x1c1917),
+      BRASS = C_(0xb08d4a),
+      GLASS = C_(0x9fd0ff);
     f = makeFigure({
-      body: C_(0xc9d3e6),
-      trim: C_(0x5f8cf0),
-      skin: SKIN_C,
-      limb: C_(0xb4c0d8),
-      legc: C_(0x3a4560),
+      body: COAT,
+      trim: C_(0x4a3524),
+      skin: C_(0xd6ccb4),
+      limb: C_(0x27221f),
+      legc: C_(0x171513),
       w: 0.5,
       d: 0.3,
       aw: 0.13,
     });
-    f.hips.add(part("box", C_(0xb9c5dd), 0.56, 0.78, 0.36, 0, -0.38, 0));
-    f.hips.add(part("box", C_(0x5f8cf0), 0.58, 0.06, 0.38, 0, -0.74, 0));
-    f.chest.add(part("box", C_(0x5f8cf0), 0.1, 0.62, 0.32, 0, 0.31, 0));
-    const ring = f.headN.add(part("cyl", C_(0xe8d9a0), 0.36, 0.04, 0.36, 0, 0.14, 0));
-    ring.em = [0.2, 0.17, 0.05];
-    cape(C_(0x7d9bd8), 0.4, 0.75);
-    // the mace: a slim haft and a round head
-    f.handR.add(part("box", C_(0x6b4a2f), 0.05, 0.05, 0.62, 0, -0.03, 0.26));
-    const mh = f.handR.add(
-      part("sph", C_(0xe8d9a0), 0.2, 0.2, 0.2, 0, -0.03, 0.66),
+    // the coat's skirts to the ankles, flared at the hem
+    f.hips.add(part("box", C_(0x29241f), 0.58, 0.84, 0.36, 0, -0.4, 0));
+    f.hips.add(part("box", C_(0x25201c), 0.64, 0.16, 0.42, 0, -0.76, 0));
+    // the shoulder mantle, and brass buttons down the front
+    f.chest.add(part("box", C_(0x221e1b), 0.66, 0.2, 0.4, 0, 0.53, 0));
+    for (let i = 0; i < 4; i++)
+      f.chest.add(part("box", BRASS, 0.04, 0.04, 0.03, 0, 0.42 - i * 0.12, 0.16));
+    // on the belt (the figure's trim band): a buckle and two glowing vials
+    f.chest.add(part("box", BRASS, 0.1, 0.08, 0.03, 0, 0.05, 0.17));
+    for (const sx of [-1, 1]) {
+      const v = f.chest.add(
+        part("cyl", C_(0x7fb4ff), 0.06, 0.16, 0.06, sx * 0.19, -0.02, 0.17),
+      );
+      v.em = [0.15, 0.3, 0.6];
+      f.chest.add(part("cyl", BRASS, 0.04, 0.03, 0.04, sx * 0.19, 0.075, 0.17));
+    }
+    // the hood behind the mask, closed round the neck
+    f.headN.add(part("sph", DARK, 0.38, 0.38, 0.36, 0, -0.02, -0.07));
+    f.headN.add(part("box", DARK, 0.3, 0.14, 0.3, 0, -0.17, -0.02));
+    // the beak: a long cone from the face, bent down at the tip, strapped on
+    const beak = f.headN.add(
+      part("cone", C_(0xcdc2a8), 0.17, 0.44, 0.17, 0, -0.06, 0.33),
     );
-    mh.em = [0.16, 0.13, 0.04];
-    // the book: a cover and two glowing pages, laid across the left hand
+    beak.r[0] = PI / 2 + 0.3;
+    const strap = f.headN.add(
+      part("cyl", C_(0x4a3524), 0.2, 0.03, 0.2, 0, -0.03, 0.15),
+    );
+    strap.r[0] = PI / 2 + 0.3;
+    // the eyes: round glass lenses in brass rims
+    for (const sx of [-1, 1]) {
+      const rim = f.headN.add(
+        part("cyl", BRASS, 0.095, 0.02, 0.095, sx * 0.065, 0.035, 0.13),
+      );
+      rim.r[0] = PI / 2;
+      const lens = f.headN.add(
+        part("cyl", GLASS, 0.07, 0.025, 0.07, sx * 0.065, 0.035, 0.137),
+      );
+      lens.r[0] = PI / 2;
+      lens.em = [0.45, 0.7, 1.1];
+    }
+    // the hat: a wide brim, a low flat crown and a band of the class blue
+    const hat = f.headN.add(new Nd());
+    hat.p = [0, 0.15, -0.01];
+    hat.r[0] = -0.08;
+    hat.add(part("cyl", DARK, 0.74, 0.03, 0.74, 0, 0, 0));
+    hat.add(part("cyl", DARK, 0.32, 0.16, 0.32, 0, 0.08, 0));
+    hat.add(part("cyl", C_(0x3d5c9e), 0.33, 0.04, 0.33, 0, 0.035, 0));
+    cape(C_(0x24201c), 0.46, 0.98);
+    // gloves
+    for (const h of [f.handR, f.handL])
+      h.add(part("box", C_(0x3b2e24), 0.15, 0.13, 0.15, 0, 0.01, 0));
+    // the mace: a dark haft and a round brass head
+    f.handR.add(part("box", C_(0x3a2a1c), 0.05, 0.05, 0.62, 0, -0.03, 0.26));
+    const mh = f.handR.add(part("sph", BRASS, 0.2, 0.2, 0.2, 0, -0.03, 0.66));
+    mh.em = [0.12, 0.1, 0.04];
+    // the book: a leather cover and two glowing pages, laid across the left hand
     f.book = f.handL.add(new Nd());
-    f.book.add(part("box", C_(0x2f3f73), 0.42, 0.32, 0.03, 0, -0.1, 0.04));
+    f.book.add(part("box", C_(0x3a2618), 0.42, 0.32, 0.03, 0, -0.1, 0.04));
     for (const s of [-1, 1]) {
       const pg = f.book.add(
         part("box", C_(0xf4efe0), 0.19, 0.28, 0.02, s * 0.105, -0.1, 0.07),
