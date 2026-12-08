@@ -949,3 +949,18 @@
     `lib/texture.mjs`; Step 4's logic moved from `tools/assets/build.mjs` into
     `lib/clips.mjs`; the brows tinted; and the Tanker's five materials packed
     into fewer.
+19. A spike on the Healer's Stillness (asked by the owner on 2026-12-08 and
+    paused for a spike of its own). The owner's asks: the camouflage turned
+    on by pressing or holding a button, not by standing still for
+    `HEALER.stillT`; perhaps on a new Healer crouch that makes movement
+    silent, to sneak up on enemies; and the hidden figure kept faintly
+    visible, at about 5 to 10% opacity, not only the shimmer. Still to ask
+    the owner: hold or toggle; what limits it once moving while hidden is
+    allowed (a slow sneak alone, a focus drain or a time limit); and whether
+    the crouch is the Healer's alone or every class's. Where it meets the
+    code: enemies hear only through the rear wake radius in `enemyUpdate`
+    (3 m walking, 7.5 m sprinting, `enemies.md`), which a silent crouch
+    would turn off; the renderer has no alpha-blended mesh (`rendering.md`,
+    the Healer's Stillness), so a see-through figure needs one first; and a
+    crouch for every class would need its state on the co-op wire
+    (`coop.md`), where the Healer's `veil` already goes.
