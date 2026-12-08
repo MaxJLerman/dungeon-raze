@@ -374,7 +374,20 @@ tool `mend` and the ability `ward` (named "Guardian"). Both are built (below).
   mask, with a beak (a cone tipped 0.3 rad down from straight ahead) and two
   round glass eyes in brass rims that glow blue. A mace in `handR` and a
   book in `f.book` on `handL` (its pages carry a faint glow), as before, so
-  the poses, `f.tips` and `drawMendFx` are unchanged. Looks:
+  `f.tips` and `drawMendFx` are unchanged (the Mend's motes rise from the
+  book's origin, now the end of the hand). The book is held by its bottom
+  edge: `f.book`'s origin is 0.06 m past the hand along the arm, the book
+  rises from it along its +Y, its cover is on +Z and its pages on -Z. Its
+  angles are never set by hand: `aimBook(f, t)` (`07_render.js`, run at the
+  end of `posePlayer`) works them out each frame from `hips`, `chest` and
+  `armL` so that, in the figure's frame, the book's width runs level across
+  the body and it rises forward at `t` radians from flat (0 lies flat with
+  the pages up, PI / 2 stands upright with the pages to the chest). The
+  poses only pick `t`: `BOOK_T` (0.85, pages to the eyes) at rest and in
+  every state that does not say otherwise, 0.85 to 1.25 in the Mend's read,
+  PI / 2 in the guard, and 1.9 to -0.1 in the slam, which lays it cover down
+  on the floor. At rest `armL`'s `r[2]` is -0.5, so the hand is in the
+  middle of the chest. Looks:
   `shots/t36-idle.png` and the other `t36-` looks. `posePlayer` holds the book up at the chest, closes it for the
   guard and raises it for the slam; `poseBase` does not reset `f.book.r`,
   so each pose sets it.
