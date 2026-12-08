@@ -64,11 +64,12 @@ function posePlayer(p) {
   else if (id === "ranger") B[0] = -0.5;
   else if (id === "fighter") A[0] = -0.4;
   else if (id === "healer") {
-    // the mace low in the right hand, the book held up open at the chest
+    // the mace low in the right hand, the book held up open at the chest,
+    // its pages (the book's -Z) tipped up toward the face
     A[0] = -0.4;
     B[0] = -1.15;
     B[2] = -0.25;
-    f.book.r[0] = 0.55;
+    f.book.r[0] = 1.8;
   } else if (id === "sapper") {
     // the hammer carried low across the body in both hands
     A[0] = -0.5;
@@ -344,7 +345,7 @@ function posePlayer(p) {
       B[0] = lerp(-1.15, -1.7, k);
       B[2] = -0.15;
       A[0] = -0.3;
-      f.book.r[0] = lerp(0.55, 0.3, k);
+      f.book.r[0] = lerp(1.8, 2.0, k);
       f.headN.r[0] = 0.2 * k;
       ch[0] = -0.05 * k;
       break;

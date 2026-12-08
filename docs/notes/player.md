@@ -374,7 +374,11 @@ tool `mend` and the ability `ward` (named "Guardian"). Both are built (below).
   mask, with a beak (a cone tipped 0.3 rad down from straight ahead) and two
   round glass eyes in brass rims that glow blue. A mace in `handR` and a
   book in `f.book` on `handL` (its pages carry a faint glow), as before, so
-  the poses, `f.tips` and `drawMendFx` are unchanged. Looks:
+  `f.tips` and `drawMendFx` are unchanged. The book's cover lies on the palm
+  and its pages are on its -Z side, so a pose that turns the book's -Z
+  toward the head shows the pages to the wearer: `f.book.r[0]` is 1.8 at
+  rest (with `armL` at -1.15) and 1.8 to 2.0 in the Mend's read. The guard
+  (1.4) presses the pages to the chest and the slam brings the cover down. Looks:
   `shots/t36-idle.png` and the other `t36-` looks. `posePlayer` holds the book up at the chest, closes it for the
   guard and raises it for the slam; `poseBase` does not reset `f.book.r`,
   so each pose sets it.
