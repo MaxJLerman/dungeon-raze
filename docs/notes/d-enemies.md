@@ -165,6 +165,17 @@ table runs exactly as before.
     flinch on the way putting it off till it is over; after 8 s the
     footing rule puts her back. `kill` already sets `e.y` to 0, so one
     killed in the air falls to the floor.
+  - **The patrol.** Idle (state `idle`, so only while the player is within
+    the 75 m that keeps an unaware enemy updated), she counts `e.patrolT`
+    down, drawn from `SIREN.patrol` (10 to 20 s, `sirenPatrolT`) when unset
+    and after every move. At 0, `sirenPatrol` picks at random a body of her
+    room with a deep point (`sirenDeep`: water 1 m away in eight
+    directions) on a clear line, its deep point nearest the body's own
+    point, and she swims there: never a leap on patrol. A wake-up during a
+    move sets `aware` and leaves the state alone (`alertE` changes only
+    `idle` and `return`), so she finishes it and comes up hunting. There is
+    no fixed home: a hunt that ends leaves her in the pool she is in, her
+    post moved there.
 - **The drain grabber** (`grabber`, threat 1, `bound: "wall"`, `ambush: true`)
   is an arm in a tunnel grate, never moving, chasing or taking a token. It
   waits `hidden` for a player within `GRAB.r` (2.5 m) and `GRAB.arc` (1.2 rad

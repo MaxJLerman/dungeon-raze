@@ -144,6 +144,13 @@ const HOPSET = `
   let AP = null;
   const toAir = (wet = false, minY = 1) => { place(RA); AP = far(RB); if (!AP) return false; p.x = AP.x; p.z = AP.z; cam.px = p.x; cam.pz = p.z; aware();
     let air = false; DF.sim(6, () => { pin(AP)(); if (e.hop && e.hop.ph === "air" && e.y >= minY && (w.waterAt(e.x, e.z) >= 0.5) === wet) { air = true; return false; } }); return air; };
+  // a dry, open point 25 to 40 m from her, past her sight but near enough that she is updated: FP
+  let FP = null;
+  for (let a = 0; a < 6.3 && !FP; a += 0.2) for (let d = 25; d <= 40 && !FP; d += 1) { const x = Math.round((w.bodies[RA].x + Math.sin(a) * d) * 2) / 2, z = Math.round((w.bodies[RA].z + Math.cos(a) * d) * 2) / 2;
+    if (w.waterAt(x, z) === 0 && w.fieldAt(x, z) >= 1) FP = { x, z }; }
+  // idle in A, the player at FP, out of her sight
+  const idle = () => { place(RA); p.x = FP.x; p.z = FP.z; cam.px = p.x; cam.pz = p.z; };
+  const deep = (x, z) => { for (let k = 0; k < 8; k++) if (w.waterAt(x + Math.sin(k * 0.785), z + Math.cos(k * 0.785)) < 0.5) return false; return true; };
 `;
 // the player 2.5 m short of the bloater at `at` and to its right, the camera behind the player looking down on both
 const SHOTCAM = `const a = 2.4, fx = Math.sin(a), fz = Math.cos(a), rx = -fz, rz = fx; cam.yaw = a; cam.pitch = 0.5;
@@ -847,6 +854,42 @@ export default [
     if (!toAir()) return { pass: false, why: "no leap" };
     DF.hitEnemy(e, 9999, 0, { src: "melee" }); DF.sim(0.1, pin(AP));
     return { pass: e.state === "dead" && e.y === 0 && !e.hidden, st: e.state, y: e.y };`, "fighter", "siren"),
+  pool("idle, she patrols by swimming to another pool of her room", HOPSET + `
+    if (!FP) return { pass: false, why: "no far spot" };
+    idle(); e.patrolT = 0.1; const hows = []; let ended = false, rose = null;
+    DF.sim(10, () => { pin(FP)(); if (e.hop) { if (!hows.includes(e.hop.how)) hows.push(e.hop.how); if (e.hop.ph === "rise" && !rose) rose = { x: e.x, z: e.z, tx: e.hop.tx, tz: e.hop.tz }; } else if (hows.length) { ended = true; return false; } });
+    const room = w.bodies[RA].room;
+    const c = { swim: hows.length === 1 && hows[0] === "swim", ended, moved: e.body !== RA, sameRoom: w.bodies[e.body].room === room, idle: e.state === "idle",
+      post: Math.hypot(e.hx - e.x, e.hz - e.z) < 1, deep: !!rose && deep(rose.tx, rose.tz) && Math.hypot(rose.x - rose.tx, rose.z - rose.tz) < 0.05, unaware: !e.aware };
+    return { pass: Object.values(c).every(Boolean), c, hows, body: e.body, st: e.state };`, "fighter", "siren"),
+  pool("the patrol waits SIREN.patrol between swims", HOPSET + `
+    if (!FP) return { pass: false, why: "no far spot" };
+    idle(); e.patrolT = 0.1; let went = false;
+    DF.sim(10, () => { pin(FP)(); if (e.hop) went = true; else if (went) return false; });
+    return { pass: went && !e.hop && e.patrolT >= S.patrol[0] - 0.05 && e.patrolT <= S.patrol[1], went, t: e.patrolT };`, "fighter", "siren"),
+  pool("a wake-up mid-swim finishes the swim and comes up hunting", HOPSET + `
+    if (!FP) return { pass: false, why: "no far spot" };
+    idle(); e.patrolT = 0.1; let under = false, alertHidden = false, done = false;
+    DF.sim(10, () => { pin(FP)(); if (e.hop && e.hop.ph === "under" && !under) { under = true; DF.alertE(e, true); }
+      if (e.hidden && e.state === "alert") alertHidden = true; if (under && !e.hop) { done = true; return false; } });
+    // hunting once up: chase, or already searching for a player she cannot see
+    return { pass: under && done && !alertHidden && e.aware && (e.state === "chase" || e.state === "search"), under, done, alertHidden, st: e.state };`, "fighter", "siren"),
+  pool("when a hunt ends she stays in the pool she is in", HOPSET + `
+    if (!FP) return { pass: false, why: "no far spot" };
+    place(RA); const P = far(RB); if (!P) return { pass: false, why: "no spot by B" };
+    p.x = P.x; p.z = P.z; aware(); let how = null;
+    DF.sim(6, () => { pin(P)(); if (e.hop) how = e.hop.how; else if (how) return false; });
+    if (e.body !== RB) return { pass: false, why: "no leap", body: e.body };
+    DF.giveUp(e); let hop = false; DF.sim(4, () => { pin(FP)(); if (e.hop) hop = true; });
+    return { pass: !hop && e.body === RB && e.state === "idle", hop, body: e.body, st: e.state };`, "fighter", "siren"),
+  pool("one pool alone in her room: no patrol", HOPSET + `
+    if (!FP) return { pass: false, why: "no far spot" };
+    idle(); const room = w.bodies[RA].room, others = w.bodies.filter((b) => b.room === room && b.id !== RA);
+    // the room's other bodies taken out of it for this step
+    for (const b of others) b.room = -9;
+    let hop = false;
+    try { e.patrolT = 0.1; DF.sim(3, () => { pin(FP)(); if (e.hop) hop = true; }); } finally { for (const b of others) b.room = room; }
+    return { pass: !hop && e.state === "idle", hop, st: e.state };`, "fighter", "siren"),
   pool("under the floor she cannot be hit", HOPSET + `
     place(RA); const P = far(RF); if (!P) return { pass: false, why: "no spot by F" };
     p.x = P.x; p.z = P.z; aware(); let under = false;

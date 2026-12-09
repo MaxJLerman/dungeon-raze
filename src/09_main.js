@@ -1209,6 +1209,7 @@ window.DF = {
   sirenPick,
   sirenGo,
   sirenTell,
+  sirenPatrol,
   sirenTrig,
   giveUp,
   keepFooting,

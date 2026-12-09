@@ -317,6 +317,16 @@ EBEH.siren = {
     e.hopCD = Math.max(0, (e.hopCD || 0) - dt);
     e.hopLook = Math.max(0, (e.hopLook || 0) - dt);
     if (e.state !== "act") e.sing = false;
+    // idle, every SIREN.patrol s she swims to another pool of her room
+    if (e.state === "idle" && !e.hop) {
+      if (e.patrolT === undefined) e.patrolT = sirenPatrolT();
+      e.patrolT -= dt;
+      if (e.patrolT <= 0) {
+        e.patrolT = sirenPatrolT();
+        const m = sirenPatrol(e);
+        if (m) sirenGo(e, m);
+      }
+    }
     if (e.hop && sirenMove(e, dt)) return true;
     if (!e.grabbing) return false;
     const p = c.p;
@@ -541,6 +551,44 @@ function sirenPick(e, c) {
   pick.how = sirenGap(w, pick.lx, pick.lz, pick.tx, pick.tz) <= SIREN.leapGap ? "leap" : "swim";
   return pick;
 }
+// The seconds to her next patrol swim, between the two of SIREN.patrol.
+function sirenPatrolT() {
+  return SIREN.patrol[0] + Math.random() * (SIREN.patrol[1] - SIREN.patrol[0]);
+}
+// True when every point 1 m from (x, z), in eight directions, is water.
+function sirenDeep(w, x, z) {
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * TAU;
+    if (w.waterAt(x + Math.sin(a), z + Math.cos(a)) < 0.5) return false;
+  }
+  return true;
+}
+// A patrol swim, or null: to a body of her room picked at random among those
+// with a deep point (sirenDeep) she has a clear line to, from her own point
+// nearest it; that body's deep point nearest its own point (x, z). On patrol
+// she never leaps.
+function sirenPatrol(e) {
+  const w = G.world,
+    own = sirenPts(e, e.body),
+    opts = [];
+  if (!own.length) return null;
+  for (const id of sirenRoom(e)) {
+    const b = w.bodies[id];
+    let T = null,
+      td = 1e9;
+    for (const q of sirenPts(e, id)) {
+      const d = Math.hypot(q.x - b.x, q.z - b.z);
+      if (d < td && sirenDeep(w, q.x, q.z)) {
+        td = d;
+        T = q;
+      }
+    }
+    if (!T) continue;
+    const L = sirenNearest(own, T.x, T.z);
+    if (sirenClear(w, L.x, L.z, T.x, T.z, e.r)) opts.push({ to: id, lx: L.x, lz: L.z, tx: T.x, tz: T.z, how: "swim" });
+  }
+  return opts.length ? opts[(Math.random() * opts.length) | 0] : null;
+}
 // Starts move m: she makes for its start (lx, lz) in her own pool, then
 // leaps or sinks.
 function sirenGo(e, m) {
@@ -720,6 +768,7 @@ function sirenEnd(e, arrived) {
   e.goal = null;
   e.route = null;
   e.hopCD = SIREN.hopCD;
+  e.patrolT = sirenPatrolT();
   if (h.how === "swim") e.cd = Math.max(e.cd, SIREN.calm);
   if (e.state === "hop") {
     e.state = e.aware ? "chase" : "idle";
