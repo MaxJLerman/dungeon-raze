@@ -157,6 +157,14 @@ table runs exactly as before.
     moves her post (`hx`, `hz`, `hyaw`) to where she is, and after a swim
     holds attacks off for `SIREN.calm` (1 s). A flinch or stagger ends a
     move where she is.
+  - **Knocked out of a leap.** A flinch or stagger in `air` over the water
+    of either pool drops her into it (that body is hers). Over anything
+    else she is stranded: `e.y` 0, a stagger of `SIREN.strand` (2.5 s), so
+    open to an execution, `e.strand` set, then phase `crawl` at
+    `SIREN.crawl` (1 m/s) to the nearest footing of the two bodies, a
+    flinch on the way putting it off till it is over; after 8 s the
+    footing rule puts her back. `kill` already sets `e.y` to 0, so one
+    killed in the air falls to the floor.
 - **The drain grabber** (`grabber`, threat 1, `bound: "wall"`, `ambush: true`)
   is an arm in a tunnel grate, never moving, chasing or taking a token. It
   waits `hidden` for a player within `GRAB.r` (2.5 m) and `GRAB.arc` (1.2 rad

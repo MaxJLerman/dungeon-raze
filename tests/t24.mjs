@@ -139,6 +139,11 @@ const HOPSET = `
   const aware = () => { DF.alertE(e, true); e.aware = true; e.state = "chase"; e.lost = 0; };
   const ctx = () => { const dx = p.x - e.x, dz = p.z - e.z; return { p, w, dx, dz, dist: Math.hypot(dx, dz), toP: Math.atan2(dx, dz), alive: true }; };
   const bodyOf = () => w.bodyAt(e.x, e.z);
+  // she leaps from A toward B and is held at the first step she is in the air and over dry floor, wet === false, or
+  // over water, wet === true, and at least minY up; AP where the player is pinned
+  let AP = null;
+  const toAir = (wet = false, minY = 1) => { place(RA); AP = far(RB); if (!AP) return false; p.x = AP.x; p.z = AP.z; cam.px = p.x; cam.pz = p.z; aware();
+    let air = false; DF.sim(6, () => { pin(AP)(); if (e.hop && e.hop.ph === "air" && e.y >= minY && (w.waterAt(e.x, e.z) >= 0.5) === wet) { air = true; return false; } }); return air; };
 `;
 // the player 2.5 m short of the bloater at `at` and to its right, the camera behind the player looking down on both
 const SHOTCAM = `const a = 2.4, fx = Math.sin(a), fz = Math.cos(a), rx = -fz, rz = fx; cam.yaw = a; cam.pitch = 0.5;
@@ -820,6 +825,28 @@ export default [
     let r; try { r = DF.sirenPick(e, ctx()); } finally { w.clearRocks(); }
     const ok = r === null || DF.sirenClear(w, r.lx, r.lz, r.tx, r.tz, e.r);
     return { pass: ok, r, open };`, "fighter", "siren"),
+  pool("a heavy hit in the air strands her on the floor, open, then she crawls back", HOPSET + `
+    if (!toAir()) return { pass: false, why: "no leap" };
+    DF.hitEnemy(e, 1, 999, { src: "melee", heavy: true }); DF.sim(1 / 60, pin(AP));
+    const c = { floor: e.y === 0, strand: !!e.strand, stagger: e.state === "stagger", dur: e.dur === S.strand, dry: w.waterAt(e.x, e.z) < 0.5 };
+    let back = null; DF.sim(S.strand + 6, (i) => { pin(AP)(); if (!e.strand && !e.hop) { back = i / 60; return false; } });
+    Object.assign(c, { back: back !== null && back >= S.strand - 0.1, wet: w.waterAt(e.x, e.z) >= 0.5, body: e.body === RA || e.body === RB, foot: DF.waterFoot(e, e.x, e.z) });
+    return { pass: Object.values(c).every(Boolean), c, back, st: e.state, y: e.y };`, "fighter", "siren"),
+  pool("a heavy hit as she leaves her water drops her back in, not stranded", HOPSET + `
+    if (!toAir(true, 0.01)) return { pass: false, why: "no leap over water" };
+    DF.hitEnemy(e, 1, 999, { src: "melee", heavy: true }); DF.sim(1 / 60, pin(AP));
+    const c = { notStranded: !e.strand, over: !e.hop, floor: e.y === 0, wet: w.waterAt(e.x, e.z) >= 0.5, foot: DF.waterFoot(e, e.x, e.z), body: e.body === RA };
+    return { pass: Object.values(c).every(Boolean), c, st: e.state, body: e.body };`, "fighter", "siren"),
+  pool("a stranded siren can be executed", HOPSET + `
+    if (!toAir()) return { pass: false, why: "no leap" };
+    DF.hitEnemy(e, 1, 999, { src: "melee", heavy: true }); DF.sim(0.3, pin(AP));
+    // the player 1.5 m from her, facing her
+    p.x = e.x + 1.5; p.z = e.z; p.yaw = Math.atan2(e.x - p.x, e.z - p.z);
+    return { pass: e.strand === true && DF.nearestStaggered() === e, strand: e.strand, st: e.state };`, "fighter", "siren"),
+  pool("killed in the air she falls to the floor", HOPSET + `
+    if (!toAir()) return { pass: false, why: "no leap" };
+    DF.hitEnemy(e, 9999, 0, { src: "melee" }); DF.sim(0.1, pin(AP));
+    return { pass: e.state === "dead" && e.y === 0 && !e.hidden, st: e.state, y: e.y };`, "fighter", "siren"),
   pool("under the floor she cannot be hit", HOPSET + `
     place(RA); const P = far(RF); if (!P) return { pass: false, why: "no spot by F" };
     p.x = P.x; p.z = P.z; aware(); let under = false;

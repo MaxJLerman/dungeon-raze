@@ -555,16 +555,58 @@ function sirenGo(e, m) {
 function sirenTell(e) {
   return !!e.hop && e.hop.ph === "under" && e.hop.left <= SIREN.tell;
 }
-// One step of a move: false when it is over (she is left as it left her).
+// One step of a move: false when the shared states are to run this step.
 // go: to the start in her pool; crouch, then air (e.y the arc) to the end;
 // or sink, then under (hidden), then rise. A flinch or stagger (state no
-// longer "hop") ends it where she is.
+// longer "hop") ends it where she is, but in the air over dry floor it
+// knocks her down onto the floor, stranded (e.strand): a stagger of SIREN.strand s, open to an
+// execution, and then she crawls to the nearest water of the two bodies,
+// a flinch on the way putting off the crawl till it is over.
 function sirenMove(e, dt) {
   const h = e.hop,
     w = G.world;
   if (e.state !== "hop") {
-    sirenEnd(e, h.ph === "rise");
-    return false;
+    const down = e.state === "hit" || e.state === "stagger";
+    // knocked down over the water of either pool, she falls into it
+    const b = w.waterAt(e.x, e.z) >= 0.5 ? w.bodyAt(e.x, e.z) : -1;
+    if (h.ph === "air" && down && (b === h.from || b === h.to)) {
+      h.to = b;
+      h.tx = e.x;
+      h.tz = e.z;
+      sirenEnd(e, true);
+      return false;
+    }
+    if (h.ph === "air" && down) {
+      e.y = 0;
+      if (e.state !== "stagger") stagger(e);
+      e.dur = SIREN.strand;
+      e.strand = true;
+      h.ph = "crawl";
+      h.t = 0;
+      // the nearest footing of the body she left or the one she made for
+      let best = null,
+        bd = 1e9;
+      for (const id of [h.from, h.to])
+        for (const q of sirenPts(e, id)) {
+          const d = Math.hypot(q.x - e.x, q.z - e.z);
+          if (d < bd) {
+            bd = d;
+            best = { x: q.x, z: q.z, id };
+          }
+        }
+      if (best) {
+        h.tx = best.x;
+        h.tz = best.z;
+        h.to = best.id;
+      }
+      return false;
+    }
+    if (h.ph !== "crawl") {
+      sirenEnd(e, h.ph === "rise");
+      return false;
+    }
+    if (down) return false;
+    e.state = "hop";
   }
   const to = (x, z) => Math.atan2(x - e.x, z - e.z),
     wade = wadeMul(w.waterAt(e.x, e.z), wadeOf(e.def));
@@ -645,6 +687,19 @@ function sirenMove(e, dt) {
         return false;
       }
       break;
+    case "crawl": {
+      const gx = h.tx - e.x,
+        gz = h.tz - e.z,
+        gd = Math.hypot(gx, gz);
+      if (gd > 0.3 && h.t <= 8) {
+        e.yaw = turnTo(e.yaw, to(h.tx, h.tz), e.def.turn * dt);
+        eStep(e, gx / gd, gz / gd, SIREN.crawl, dt);
+        break;
+      }
+      // there, or held up so long that the footing rule must put her back
+      sirenEnd(e, gd <= 0.3);
+      return false;
+    }
   }
   return true;
 }
@@ -655,6 +710,7 @@ function sirenEnd(e, arrived) {
   const h = e.hop;
   if (arrived && Math.hypot(h.tx - e.x, h.tz - e.z) < 1) e.body = h.to;
   e.hop = null;
+  e.strand = false;
   e.hidden = false;
   e.y = 0;
   keepFooting(e);
