@@ -6,13 +6,32 @@ const numText = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ",
 // nearest labels on show, the arches' names and the world's own labels
 // (the library's door, the shelves' letters and the mouths') together.
 const HUD_LABELS = 16;
+// An enemy's name over its head shows only while it is looked at or locked:
+// it fades in over `in` seconds, stays `hold` seconds after the look leaves
+// it and fades out over `out`. Its bars do not fade (enemies.md, "Name tags").
+const TAG = { in: 0.18, hold: 0.8, out: 0.6 };
 const HUD = (() => {
   let el = null,
     ebars = [],
     plabels = [],
     hpLag = 100,
     mapT = 0,
-    lastMsg = "";
+    lastMsg = "",
+    // the HUD's own clock, and when each enemy's look began and last held
+    tagT = 0;
+  const seen = new WeakMap();
+  // how much of an enemy's name shows, 0 to 1, given whether it is looked at
+  // now. A look that starts after the name has gone starts the fade in again.
+  function tagAlpha(e, look) {
+    let r = seen.get(e);
+    if (look) {
+      if (!r || tagT - r.last > TAG.hold + TAG.out) seen.set(e, (r = { on: tagT, last: tagT }));
+      else r.last = tagT;
+    }
+    if (!r) return 0;
+    const a = Math.min(TAG.in > 0 ? (tagT - r.on) / TAG.in : 1, 1 - (tagT - r.last - TAG.hold) / Math.max(TAG.out, 1e-3));
+    return Math.max(0, Math.min(1, a));
+  }
   // the score as shown, counting up from `from` to `to` over SCORE_UP seconds
   // (t since it started); the last fxN seen, and the animation playing (fxC)
   // with the time it has left
@@ -69,6 +88,7 @@ const HUD = (() => {
         po: d.lastChild,
         name: "",
         tier: -1,
+        a: -1,
       });
     }
     // the pool of label slots
@@ -198,8 +218,11 @@ const HUD = (() => {
       if (Math.hypot(e.x - p.x, e.z - p.z) > 26) return;
       const s = R.toScreen(e.x, e.def.top + 0.25, e.z);
       if (!s) return;
-      // shown once it has noticed the player or been hurt, or when looked at
-      if (!e.aware && e.hp >= e.def.hp && !looked(e, s)) return;
+      // the name shows while looked at or locked, and fades after; the bars
+      // show once it has noticed the player or been hurt
+      const a = tagAlpha(e, e === lk || looked(e, s)),
+        bars = e.aware || e.hp < e.def.hp;
+      if (!bars && a <= 0) return;
       const b = ebars[n++],
         tier = threatOf(e);
       if (b.name !== e.def.name) {
@@ -217,9 +240,17 @@ const HUD = (() => {
       b.po.style.width = sat(e.posture / e.def.posture) * 100 + "%";
       b.d.classList.toggle("stag", e.state === "stagger");
       b.d.classList.toggle("nobar", !!e.def.boss);
+      // a name coming in rises the last few pixels into place
+      const ra = Math.round(a * 20) / 20;
+      if (b.a !== ra) {
+        b.a = ra;
+        b.nm.style.opacity = ra;
+        b.nm.style.marginBottom = (4 - 4 * (1 - ra)).toFixed(1) + "px";
+      }
     };
     // the locked target goes first so a full pool never drops it
     const lk = p.lock && !p.lock.dead ? p.lock : null;
+    tagT += dt;
     if (lk) slot(lk);
     for (const e of G.enemies) if (e !== lk) slot(e);
     for (let i = n; i < ebars.length; i++) ebars[i].d.style.display = "none";
