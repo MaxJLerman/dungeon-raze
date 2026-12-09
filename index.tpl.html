@@ -1395,17 +1395,24 @@
       .scr #btnSound[hidden] {
         display: none;
       }
-      #btnSound svg {
+      /* the pause screen's sound button (#btnSoundP) is one of its row, in
+         the row's own type, as its top right corner holds the minimap */
+      #btnSoundP {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4em;
+      }
+      .snd svg {
         width: 1.25em;
         height: 1.25em;
         flex: none;
       }
       /* the speaker is struck through when sound is off */
-      #btnSound .slash,
-      #btnSound.off .waves {
+      .snd .slash,
+      .snd.off .waves {
         display: none;
       }
-      #btnSound.off .slash {
+      .snd.off .slash {
         display: inline;
       }
       /* the gate's question sits in the middle: the mouse comes back where
@@ -2550,7 +2557,7 @@
         ><button type="button" data-open="howto">How to play</button
         ><button type="button" data-open="controls">Controls</button>
       </div>
-      <button id="btnSound" type="button" aria-pressed="true">
+      <button id="btnSound" class="snd" type="button" aria-pressed="true">
         <svg
           viewBox="0 0 20 20"
           aria-hidden="true"
@@ -2563,7 +2570,7 @@
           <path d="M3 8v4h3l4 3.5v-11L6 8H3z" />
           <path class="waves" d="M13 7.5a3.5 3.5 0 010 5M15 5a7 7 0 010 10" />
           <path class="slash" d="M3 3l14 14" /></svg
-        ><span id="soundTxt">Sound on</span>
+        ><span class="sndTxt">Sound on</span>
       </button>
     </div>
     <div id="scr-pause" class="scr">
@@ -2586,6 +2593,20 @@
         ><button type="button" data-open="class">Change class</button
         ><button type="button" data-open="howto">How to play</button
         ><button type="button" data-open="controls">Controls</button
+        ><button id="btnSoundP" class="snd" type="button" aria-pressed="true">
+          <svg
+            viewBox="0 0 20 20"
+            aria-hidden="true"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M3 8v4h3l4 3.5v-11L6 8H3z" />
+            <path class="waves" d="M13 7.5a3.5 3.5 0 010 5M15 5a7 7 0 010 10" />
+            <path class="slash" d="M3 3l14 14" /></svg
+          ><span class="sndTxt">Sound on</span></button
         ><button id="btnBase" type="button">Return to base</button
         ><button id="btnExit" type="button">Exit to main menu</button>
       </div>
