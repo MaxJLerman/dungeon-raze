@@ -95,6 +95,8 @@ const cam = {
   pitch: 0.3,
   dist: 5.6,
   cd: 5.6,
+  // the shoulder offset now (camUpdate)
+  so: 0.6,
   x: 0,
   y: 2,
   z: 0,

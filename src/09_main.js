@@ -464,6 +464,48 @@ function finishRebind(code) {
   renderPicker();
 }
 
+// How far behind the pivot (vx, 1.62, vz) the camera may sit, up to D, looking
+// along yaw and pitch: the furthest spot with room for the camera (CAM_ROOM
+// from rock, the vault and the floor) that the line from the pivot reaches
+// without passing through any of them (CAM_SIGHT). Only the camera's own spot
+// needs the room. Asked of the whole line, a wall beside the player (the pivot
+// sits 0.6 m to their right) pulled the camera in to its least distance with
+// nothing between the two, at every tight corner.
+const CAM_ROOM = 0.4,
+  CAM_SIGHT = 0.05,
+  CAM_MIN = 0.6;
+function camReach(w, vx, vz, yaw, pitch, D) {
+  const fx = Math.sin(yaw),
+    fz = Math.cos(yaw),
+    cp = Math.cos(pitch),
+    sp = Math.sin(pitch),
+    N = 32;
+  let best = 0;
+  for (let i = 1; i <= N; i++) {
+    const t = i / N,
+      x = vx - fx * cp * D * t,
+      y = 1.62 + sp * D * t,
+      z = vz - fz * cp * D * t,
+      f = w.fieldAt(x, z),
+      c = w.ceilAt(x, z) - y;
+    if (f < CAM_SIGHT || c < CAM_SIGHT || y < CAM_SIGHT) break;
+    if (f >= CAM_ROOM && c >= CAM_ROOM && y >= 0.35) best = t;
+  }
+  return Math.max(CAM_MIN, D * best);
+}
+// The shoulder offset the camera wants at (x, z): CAM_SHOULDER to the right
+// when that pivot has room and its line reaches as far as the line from the
+// player's centre, else none. A corner on the right cut the shoulder's line
+// and pulled the camera in where the centre's line ran clear.
+const CAM_SHOULDER = 0.6;
+function camShoulder(w, x, z, yaw, pitch, D) {
+  const vx = x - Math.cos(yaw) * CAM_SHOULDER,
+    vz = z + Math.sin(yaw) * CAM_SHOULDER;
+  if (w.fieldAt(vx, vz) < 0.5) return 0;
+  return camReach(w, vx, vz, yaw, pitch, D) >= camReach(w, x, z, yaw, pitch, D) - 0.05
+    ? CAM_SHOULDER
+    : 0;
+}
 function camUpdate(dt) {
   const p = G.player,
     w = G.world;
@@ -498,27 +540,35 @@ function camUpdate(dt) {
     fz = Math.cos(cam.yaw),
     rx = -fz,
     rz = fx;
-  let so = 0.6;
-  if (w.fieldAt(cam.px + rx * so, cam.pz + rz * so) < 0.5) so = 0;
+  const D = cam.dist * (p.lock && p.lock.def.boss ? 1.35 : 1),
+    cp = Math.cos(cam.pitch),
+    sp = Math.sin(cam.pitch),
+    want = camShoulder(w, cam.px, cam.pz, cam.yaw, cam.pitch, D),
+    reach = (o) => camReach(w, cam.px + rx * o, cam.pz + rz * o, cam.yaw, cam.pitch, D);
+  // the pivot slides to the shoulder it wants, in quickly and out slowly; if
+  // on its way it would pull the camera in where the wanted pivot would not,
+  // it steps toward that pivot at once, the least that keeps the distance: a
+  // short step sideways, not a dive at the player
+  let so = damp(cam.so, want, want < cam.so ? 10 : 2.5, dt),
+    allow = reach(so);
+  if (allow < cam.cd && so !== want) {
+    const a = reach(want),
+      need = Math.min(cam.cd, a) - 0.05;
+    if (a > allow)
+      for (let i = 1; i <= 6; i++) {
+        const o = i === 6 ? want : lerp(so, want, i / 6),
+          r = i === 6 ? a : reach(o);
+        if (r >= need || i === 6) {
+          so = o;
+          allow = r;
+          break;
+        }
+      }
+  }
+  cam.so = so;
   const pvx = cam.px + rx * so,
     pvy = 1.62,
-    pvz = cam.pz + rz * so,
-    cp = Math.cos(cam.pitch),
-    sp = Math.sin(cam.pitch);
-  const D = cam.dist * (p.lock && p.lock.def.boss ? 1.35 : 1),
-    N = 16;
-  let tmax = 1;
-  for (let i = 1; i <= N; i++) {
-    const t = i / N,
-      x = pvx - fx * cp * D * t,
-      y = pvy + sp * D * t,
-      z = pvz - fz * cp * D * t;
-    if (w.fieldAt(x, z) < 0.4 || y > w.ceilAt(x, z) - 0.4 || y < 0.35) {
-      tmax = (i - 1) / N;
-      break;
-    }
-  }
-  const allow = Math.max(0.6, D * tmax);
+    pvz = cam.pz + rz * so;
   cam.cd = allow < cam.cd ? allow : damp(cam.cd, allow, 5, dt);
   cam.x = pvx - fx * cp * cam.cd;
   cam.y = pvy + sp * cam.cd;
@@ -1035,6 +1085,8 @@ window.DF = {
   hubBooks,
   bookBinding,
   camUpdate,
+  camReach,
+  camShoulder,
   buildLights,
   plaqueFront,
   plaqueAt,
