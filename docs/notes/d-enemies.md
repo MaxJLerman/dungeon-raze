@@ -127,6 +127,36 @@ table runs exactly as before.
   (`kind: "song"`) pulls the player toward her at `SIREN.pull` (2.6 m/s,
   about half a walk, so walking away wins) while she can see them, never into
   her and never through a wall; a dodge breaks it. `drawSongs` draws it.
+  - **She changes pools within her room** (`sirenPick`, `sirenGo`,
+    `sirenMove`, `sirenEnd`; numbers in `SIREN`). `e.body` is the body she is
+    in now, and `sirenRoom(e)` the other bodies of its room (none in a
+    tunnel's gutter). Hunting, at most every `SIREN.look` (0.5 s) in her
+    chase hook, she moves when she can see the player, holds no one, has
+    not moved in the last `SIREN.hopCD` (4 s), the player is beyond the
+    lunge's trigger from every point of her body (`sirenPts`, her footing on
+    the 0.5 m lattice, cached on `e.pts`), and another body's point nearest
+    the player (no nearer than `waterGoal` keeps) is at least
+    `SIREN.hopGain` (2 m) nearer; the nearest such. The line runs from her
+    own point nearest that one and must be clear for her body
+    (`sirenClear`: `los` and `fieldAt >= e.r` every 0.25 m), so a pier or
+    pillar rules a body out. Its dry length (`sirenGap`) of at most
+    `SIREN.leapGap` (3.2 m) is a leap, else a swim: over seeds 1 to 8 the
+    pools next to each other in a room sit 2.5 to 3.5 m apart on the
+    lattice (leaps) and the far pair of a three-pool room 9.5 to 11.5 m
+    (swims).
+  - A move is the state `"hop"`, which the shared switch has no case for,
+    driven by her `step` hook through `e.hop.ph`: `go` (to the line's start
+    in her pool, given up after 4 s), then `crouch` (0.4 s) and `air` (0.7
+    s, `e.y` an arc 1.2 m high, landing on time: speeds passed to `eStep`
+    are divided by the wade factor), or `sink` (0.6 s, shown and hittable),
+    `under` (`e.hidden`, 4 m/s, `e.hop.left` the seconds to go, the last
+    `SIREN.tell` of them `sirenTell`) and `rise` (0.5 s). She is not
+    `aloft` in the air: melee reaches her. Her foot hook `sirenFoot` allows
+    any open floor past `go`. `sirenEnd` puts her in the body she made for
+    if she got within 1 m of it, holds her to its footing (`keepFooting`),
+    moves her post (`hx`, `hz`, `hyaw`) to where she is, and after a swim
+    holds attacks off for `SIREN.calm` (1 s). A flinch or stagger ends a
+    move where she is.
 - **The drain grabber** (`grabber`, threat 1, `bound: "wall"`, `ambush: true`)
   is an arm in a tunnel grate, never moving, chasing or taking a token. It
   waits `hidden` for a player within `GRAB.r` (2.5 m) and `GRAB.arc` (1.2 rad
@@ -771,7 +801,11 @@ D type plays online yet (D is sealed in co-op).
   song and drag, the grate, and over seeds 1 to 12 the placement (no E type
   in D, a siren or eels in each pool room and never both,
   the siren near the crossing, eels in different bodies, every water-bound
-  spawn on its footing, grabbers at grates, bloaters only in water). Shots
+  spawn on its footing, grabbers at grates, bloaters only in water). The
+  siren's own steps in one pool (`SIRENSET`) pin `hopCD` and `patrolT` so
+  she stays put; `HOPSET` takes the first pool room of seed 5 with a body
+  further than a leap from another (room 2: A 1, B 2, F 3) for her moves
+  between pools. Shots
   go to `shots/t24-*`: look at them, above all `t24-fight-pool-siren` and
   `t24-fight-pool-eel`, which are real pool rooms with everything awake.
 

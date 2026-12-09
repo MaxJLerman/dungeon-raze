@@ -1545,7 +1545,38 @@ const EEL = { every: 8, glow: 1.2, dmg: 22, post: 20, lit: 0.4 };
 // grab again for `grabCD` s after. Her song pulls the player toward her at
 // `pull` m/s, about half a walk, so walking away still wins. While she
 // cannot grab she still rakes a player within `near` m of her with her claws.
-const SIREN = { drag: 2, grabCD: 6, pull: 2.6, dps: 8, dragSpeed: 5, near: 3.6 };
+// She changes pools within her room (EBEH.siren, 06b_ebeh.js): hunting, when
+// another pool puts her at least `hopGain` m nearer a player out of her reach
+// (looked at every `look` s, and not again for `hopCD` s after a move); she
+// leaps a dry gap of at most `leapGap` m (a `crouch`, then `air` s at most
+// `leapH` m high) and swims under a wider one (`sink` s, then hidden at
+// `swim` m/s, bubbles showing where she will come up for the last `tell` s,
+// then `rise` s; no attack for `calm` s after). Knocked out of a leap she is
+// stranded `strand` s and crawls back at `crawl` m/s. Idle, she swims to
+// another pool every `patrol` s (between the two).
+const SIREN = {
+  drag: 2,
+  grabCD: 6,
+  pull: 2.6,
+  dps: 8,
+  dragSpeed: 5,
+  near: 3.6,
+  hopCD: 4,
+  hopGain: 2,
+  leapGap: 3.2,
+  crouch: 0.4,
+  air: 0.7,
+  leapH: 1.2,
+  sink: 0.6,
+  swim: 4,
+  tell: 1,
+  rise: 0.5,
+  calm: 1,
+  strand: 2.5,
+  crawl: 1,
+  patrol: [10, 20],
+  look: 0.5,
+};
 // The drain grabber: it strikes a player within `r` m and `arc` rad either side
 // of its grate's facing, stays shown `show` s after a strike or a hold, and
 // hides at once when it has taken `back` damage while shown. It cannot strike
