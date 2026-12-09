@@ -43,6 +43,32 @@
   the drawn ceilings match it. The camera (`camUpdate`) stops short of it, and
   the HUD hides a label whose line from the eye passes above it. Readers
   take it at the point they ask about and assume nothing about its shape.
+- **The camera against the world** (`camUpdate`, `09_main.js`). It sits on
+  a line back from a pivot at eye height, and `camReach(w, vx, vz, yaw,
+  pitch, D)` says how far: the furthest of 32 samples with room for the
+  camera (`CAM_ROOM`, 0.4 m from rock, the vault and the floor) that the
+  line reaches without passing through any of them (`CAM_SIGHT`, 0.05 m),
+  never under `CAM_MIN` (0.6 m). Only the camera's own spot needs the
+  room. Until 2026-12-09 every sample had to have it, so a wall beside the
+  pivot pulled the camera in to 0.6 m in one frame with nothing between
+  it and the player: walking each route to the boss with the camera
+  turning after the player, 27 times in caves 1 to 6 and 22 in sewers 2,
+  5, 9 and 11. The pivot is `CAM_SHOULDER` (0.6 m) to the player's right
+  when `camShoulder` says so: when that point has 0.5 m of room and its
+  line reaches as far as the line from the player's centre. Otherwise it
+  is the player's centre: a corner on the right cut the shoulder's line
+  where the centre's ran clear, and that was every remaining dive.
+  `cam.so` slides to the wanted offset (rate 10 in, 2.5 out). When the
+  offset on its way would pull the camera in where the wanted one would
+  not, it steps toward the wanted one at once, by the least of six steps
+  that keeps the distance. The distance still drops at once when it
+  must, as the player must not be hidden, and grows back at rate 5. On
+  the same walks the camera now stays 4.02 m or more behind the player
+  (it reached 0.6 m before). Turning a full circle on the spot every 4 m of the
+  route, moves of over 1 m in a frame fell from 272 to 208 (caves) and
+  299 to 222 (sewers); what is left is a wall really behind or between
+  them. `tests/t22.mjs` places its culling views with `camShoulder` and
+  `camReach`, so the two cannot drift apart.
 - **Rock.** `world.addRock(ax, az, bx, bz, r)` writes a capsule of rock into
   the field and returns an id; `removeRock(id)` and `clearRocks()` take it
   out again. `fieldFns` keeps a copy of the base field on the first rock, and

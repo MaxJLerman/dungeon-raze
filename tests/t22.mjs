@@ -424,16 +424,14 @@ export default [
   // The view is cast from where the camera sits: behind the player at its
   // full distance (1.35 times that in the boss cavern, as when the boss is
   // locked), over the shoulder and pulled in by the walls and vault as
-  // camUpdate does. Six seeds; every 2 m on the way to the boss at four
+  // camUpdate places it (camShoulder, camReach). Six seeds; every 2 m on the way to the boss at four
   // headings, five spots in every room at eight and every third point of
   // every tunnel at four. Every walkable point in sight within the fog cutoff
   // must be in a piece that visiblePieces lists for a full turn
   step("everything the camera can see is in a drawn piece", `const cut = 2.146 / DF.ENV_SEWER.fogD, out = { views: 0, miss: 0, bad: [] };
   for (const s of [2, 5, 9, 11, 13, 21]) { DF.newRun(s, "sewer"); const w = G.world, P = [], bn = w.nodes.find((n) => n.kind === "boss");
-    const camAt = (x, z, yaw, pitch, D) => { const fx = Math.sin(yaw), fz = Math.cos(yaw); let so = 0.6; if (w.fieldAt(x - fz * so, z + fx * so) < 0.5) so = 0;
-      const vx = x - fz * so, vz = z + fx * so, cp = Math.cos(pitch), sp = Math.sin(pitch); let t = 1;
-      for (let i = 1; i <= 16; i++) { const u = i / 16, X = vx - fx * cp * D * u, Y = 1.62 + sp * D * u, Z = vz - fz * cp * D * u; if (w.fieldAt(X, Z) < 0.4 || Y > w.ceilAt(X, Z) - 0.4 || Y < 0.35) { t = (i - 1) / 16; break; } }
-      const cd = Math.max(0.6, D * t); return [vx - fx * cp * cd, vz - fz * cp * cd]; };
+    const camAt = (x, z, yaw, pitch, D) => { const fx = Math.sin(yaw), fz = Math.cos(yaw), so = DF.camShoulder(w, x, z, yaw, pitch, D);
+      const vx = x - fz * so, vz = z + fx * so, cp = Math.cos(pitch), cd = DF.camReach(w, vx, vz, yaw, pitch, D); return [vx - fx * cp * cd, vz - fz * cp * cd]; };
     const r = [w.spawn, ...w.route(w.spawn.x, w.spawn.z, w.boss.x, w.boss.z, 0.6)];
     for (let i = 1; i < r.length; i++) { const a = r[i - 1], b = r[i], L = Math.hypot(b.x - a.x, b.z - a.z), yaw = Math.atan2(b.x - a.x, b.z - a.z); for (let t = 0; t < L; t += 2) P.push([a.x + ((b.x - a.x) * t) / L, a.z + ((b.z - a.z) * t) / L, yaw, 4]); }
     for (const n of w.nodes) for (const [u, v] of [[0, 0], [-0.6, -0.6], [0.6, -0.6], [-0.6, 0.6], [0.6, 0.6]]) P.push([n.x + u * n.hw, n.z + v * n.hd, 0.3, 8]);
