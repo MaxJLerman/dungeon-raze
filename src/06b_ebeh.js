@@ -549,6 +549,18 @@ function sirenPick(e, c) {
   }
   if (!pick) return null;
   pick.how = sirenGap(w, pick.lx, pick.lz, pick.tx, pick.tz) <= SIREN.leapGap ? "leap" : "swim";
+  // a leap clears the gap and no more: she lands at the body's point nearest
+  // her side, taking off from her own point nearest that, and swims on
+  if (pick.how === "leap") {
+    const T = sirenNearest(sirenPts(e, pick.to), pick.lx, pick.lz),
+      L = T && sirenNearest(own, T.x, T.z);
+    if (L && sirenClear(w, L.x, L.z, T.x, T.z, e.r)) {
+      pick.lx = L.x;
+      pick.lz = L.z;
+      pick.tx = T.x;
+      pick.tz = T.z;
+    }
+  }
   return pick;
 }
 // The seconds to her next patrol swim, between the two of SIREN.patrol.
@@ -752,15 +764,35 @@ function sirenMove(e, dt) {
   return true;
 }
 // The end of a move: in the body she made for when she got there (arrived),
-// else the one she left; held to its footing, her post where she is. After a
-// swim she starts no attack for SIREN.calm s.
+// else the one she left; held to its footing, her post where she is. One
+// held up off the water (a wall rose across her way) is put at the nearest
+// footing of either body, however far, since keepFooting looks only 4 m out.
+// After a swim she starts no attack for SIREN.calm s.
 function sirenEnd(e, arrived) {
-  const h = e.hop;
+  const h = e.hop,
+    w = G.world;
   if (arrived && Math.hypot(h.tx - e.x, h.tz - e.z) < 1) e.body = h.to;
   e.hop = null;
   e.strand = false;
   e.hidden = false;
   e.y = 0;
+  if (!(waterFoot(e, e.x, e.z) && w.bodyAt(e.x, e.z) === e.body)) {
+    let best = null,
+      bd = 1e9;
+    for (const id of [h.from, h.to])
+      for (const q of sirenPts(e, id)) {
+        const d = Math.hypot(q.x - e.x, q.z - e.z);
+        if (d < bd && w.fieldAt(q.x, q.z) >= e.r) {
+          bd = d;
+          best = { x: q.x, z: q.z, id };
+        }
+      }
+    if (best) {
+      e.x = e.okx = best.x;
+      e.z = e.okz = best.z;
+      e.body = best.id;
+    }
+  }
   keepFooting(e);
   e.hx = e.x;
   e.hz = e.z;

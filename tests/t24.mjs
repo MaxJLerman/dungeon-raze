@@ -821,7 +821,8 @@ export default [
     const Q = far(RA); if (!Q) return { pass: false, why: "no spot by A" };
     let early = false, later = null;
     DF.sim(S.hopCD - 0.2, () => { pin(Q)(); if (e.hop) early = true; });
-    DF.sim(3, (i) => { pin(Q)(); if (e.hop) { later = i / 60; return false; } });
+    // once the cooldown is over she moves, a song she has begun (3.7 s) first
+    DF.sim(8, (i) => { pin(Q)(); if (e.hop) { later = i / 60; return false; } });
     return { pass: !early && later !== null, early, later };`, "fighter", "siren"),
   pool("a line too tight for her body is never chosen", HOPSET + `
     place(RA); const P = far(RB); if (!P) return { pass: false, why: "no spot by B" };
@@ -906,6 +907,32 @@ export default [
     DF.sim(10, () => { pin(P)(); if (DF.sirenTell(e) && e.hop.left <= S.tell - 0.5) { got = true; return false; } });
     if (!got) return { pass: false, why: "no tell" };
     look({ x: e.hop.tx, z: e.hop.tz }); return { pass: true, left: e.hop.left };`, "fighter", "siren"), wait: 400, shot: "t24-siren-surface" },
+  pool("a leap lands just past the gap", HOPSET + `
+    place(RA); const P = far(RB); if (!P) return { pass: false, why: "no spot by B" };
+    p.x = P.x; p.z = P.z; aware(); const m = DF.sirenPick(e, ctx());
+    const len = m && Math.hypot(m.tx - m.lx, m.tz - m.lz);
+    return { pass: !!m && m.how === "leap" && len <= S.leapGap + 1.5, m, len };`, "fighter", "siren"),
+  pool("a swim held up far from water ends in a pool, on its footing", HOPSET + `
+    place(RA); const P = far(RF); if (!P) return { pass: false, why: "no spot by F" };
+    p.x = P.x; p.z = P.z; aware(); let walled = false, done = false;
+    try {
+      DF.sim(14, () => { pin(P)();
+        // once she is under, a wall across her line, seven tenths of the way on
+        if (!walled && e.hop && e.hop.ph === "under") { walled = true;
+          const h = e.hop, L = Math.hypot(h.tx - e.x, h.tz - e.z), ux = (h.tx - e.x) / L, uz = (h.tz - e.z) / L, m = { x: e.x + ux * L * 0.7, z: e.z + uz * L * 0.7 };
+          w.addRock(m.x + uz * 3, m.z - ux * 3, m.x - uz * 3, m.z + ux * 3, 0.4); }
+        if (walled && !e.hop) { done = true; return false; } });
+    } finally { w.clearRocks(); }
+    const c = { walled, done, shown: !e.hidden, foot: DF.waterFoot(e, e.x, e.z), hers: w.bodyAt(e.x, e.z) === e.body };
+    return { pass: Object.values(c).every(Boolean), c, body: e.body, at: w.bodyAt(e.x, e.z), x: e.x, z: e.z };`, "fighter", "siren"),
+  pool("stranded, a flinch or death leaves her on the floor", HOPSET + `
+    if (!toAir()) return { pass: false, why: "no leap" };
+    DF.hitEnemy(e, 1, 999, { src: "melee", heavy: true }); DF.sim(1 / 60, pin(AP));
+    if (!e.strand) return { pass: false, why: "not stranded" };
+    const hipY = () => e.fig.hips.p[1] * e.def.sc;
+    e.state = "hit"; e.t = 0.05; DF.EPOSE.siren.pose(e); const hit = hipY();
+    e.state = "dead"; e.t = 1.2; DF.EPOSE.siren.pose(e); const dead = hipY();
+    return { pass: hit >= 0 && dead >= -0.05, hit, dead };`, "fighter", "siren"),
   pool("under the floor she cannot be hit", HOPSET + `
     place(RA); const P = far(RF); if (!P) return { pass: false, why: "no spot by F" };
     p.x = P.x; p.z = P.z; aware(); let under = false;

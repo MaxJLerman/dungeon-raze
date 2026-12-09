@@ -140,7 +140,9 @@ table runs exactly as before.
     own point nearest that one and must be clear for her body
     (`sirenClear`: `los` and `fieldAt >= e.r` every 0.25 m), so a pier or
     pillar rules a body out. Its dry length (`sirenGap`) of at most
-    `SIREN.leapGap` (3.2 m) is a leap, else a swim: over seeds 1 to 8 the
+    `SIREN.leapGap` (3.2 m) is a leap, else a swim. A leap then clears the
+    gap and no more: it lands at the target body's point nearest her side,
+    from her own point nearest that, and she swims on from there. Over seeds 1 to 8 the
     pools next to each other in a room sit 2.5 to 3.5 m apart on the
     lattice (leaps) and the far pair of a three-pool room 9.5 to 11.5 m
     (swims).
@@ -153,7 +155,10 @@ table runs exactly as before.
     `SIREN.tell` of them `sirenTell`) and `rise` (0.5 s). She is not
     `aloft` in the air: melee reaches her. Her foot hook `sirenFoot` allows
     any open floor past `go`. `sirenEnd` puts her in the body she made for
-    if she got within 1 m of it, holds her to its footing (`keepFooting`),
+    if she got within 1 m of it. If she is then not on footing of her own
+    body (a wall rose across a swim or a crawl), it puts her at the nearest
+    footing of either body however far, since `keepFooting` looks only 4 m
+    out; then it holds her to its footing (`keepFooting`),
     moves her post (`hx`, `hz`, `hyaw`) to where she is, and after a swim
     holds attacks off for `SIREN.calm` (1 s). A flinch or stagger ends a
     move where she is.
@@ -162,8 +167,8 @@ table runs exactly as before.
     else she is stranded: `e.y` 0, a stagger of `SIREN.strand` (2.5 s), so
     open to an execution, `e.strand` set, then phase `crawl` at
     `SIREN.crawl` (1 m/s) to the nearest footing of the two bodies, a
-    flinch on the way putting it off till it is over; after 8 s the
-    footing rule puts her back. `kill` already sets `e.y` to 0, so one
+    flinch on the way putting it off till it is over; after 8 s `sirenEnd`
+    puts her back in the nearest of the two. `kill` already sets `e.y` to 0, so one
     killed in the air falls to the floor.
   - **The patrol.** Idle (state `idle`, so only while the player is within
     the 75 m that keeps an unaware enemy updated), she counts `e.patrolT`
@@ -181,7 +186,9 @@ table runs exactly as before.
     the tail straight behind, `tailY` the height the tail runs along; sink
     and rise straight down and up; crawl hand over hand) and the stranded
     stagger lies on the floor (hips at 0.14, tail at 0.06, chest down,
-    flopping). `drawSirenTell` (`07b_dfx.js`, after `drawSongs`) boils
+    flopping); so do a flinch while stranded and death on the floor
+    (stranded, or anywhere `waterAt` reads under 0.5), slumped flat instead
+    of sinking. `drawSirenTell` (`07b_dfx.js`, after `drawSongs`) boils
     bubbles, a churn and two rings at `hop.tx, hop.tz` while `sirenTell`,
     on water only. Shots: `t24-siren-leap`, `t24-siren-strand`,
     `t24-siren-surface`.

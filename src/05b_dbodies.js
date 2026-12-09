@@ -1001,6 +1001,8 @@ function poseSiren(e) {
       armX = lerp(armX, 0.6, k);
       roll = 0.15 * k;
       head = 0.25 * k;
+      // a flinch while stranded stays on the floor
+      if (e.strand) strand();
       break;
     }
     case "stagger": {
@@ -1023,8 +1025,18 @@ function poseSiren(e) {
       break;
     }
     case "dead": {
-      // she falls back and sinks out of sight
       const k = smooth(sat(e.t / 0.5));
+      // dead on the floor (stranded, or killed in the air): she slumps flat
+      // on the bricks instead of sinking through them
+      if (e.strand || G.world.waterAt(e.x, e.z) < 0.5) {
+        strand();
+        lean = 1.2;
+        head = -0.6 * k;
+        roll = 0;
+        amp = 0.25 * (1 - sat(e.t / 1.5));
+        break;
+      }
+      // she falls back and sinks out of sight
       hip = lerp(SIREN_LOW + 0.1, SIREN_LOW, k) - Math.max(0, e.t - 0.4) * 0.6;
       lean = -0.9 * k;
       armX = -1.2 * k;
