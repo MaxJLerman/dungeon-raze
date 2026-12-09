@@ -276,11 +276,22 @@
   and posture bar. The locked target takes a slot first. A boss on the big bar
   gets no slot, even when locked, because that bar shows its name. A boss
   that has not noticed the player gets the tag alone (`nobar`).
-- A slot shows when the enemy is aware, hurt, or looked at, within 26 metres.
-  "Looked at" is `looked` in `08_hud.js`: the enemy's body is inside a box
-  around the screen centre and `world.los` from the player is clear. The box
-  is tall because the resting camera looks down, so an enemy straight ahead
-  sits above the centre. The HUD only reads enemies; looking never wakes one.
+- A slot shows when the enemy is aware, hurt, or its name is showing, within
+  26 metres. "Looked at" is `looked` in `08_hud.js`: the enemy's body is
+  inside a box around the screen centre and `world.los` from the player is
+  clear. The box is tall because the resting camera looks down, so an enemy
+  straight ahead sits above the centre. The HUD only reads enemies; looking
+  never wakes one.
+- **Name tags.** The name shows only while the enemy is looked at or locked,
+  as the system's labels do in the inspirations: it fades in, rising into
+  place, over `TAG.in` seconds, stays `TAG.hold` seconds after the look leaves
+  it and fades out over `TAG.out` (`TAG` in `08_hud.js`, on `DF` for tests).
+  The bars of an aware or hurt enemy do not fade, so an aware enemy off to the
+  side has bars and no name. A slot with no bars (unaware and unhurt, or a
+  boss's `nobar` tag) goes when its name has faded. The fade runs on the HUD's
+  own clock, which moves on frame time, so it runs under pause and with
+  `G.manual`. Each enemy's look is kept in a `WeakMap`, so a new run starts
+  clean. Every time is a guess.
 - `EDEF.dummy` is the training dummy. Its `dummy: true` flag is honoured in
   nine places: `makeEnemy` (always aware, so no ambush bonus and its bar
   shows), `enemyUpdate` (pinned in place, no AI), `hitEnemy` (health restored

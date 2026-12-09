@@ -11,8 +11,11 @@ const WHITE = "rgb(255, 255, 255)",
 const step = (name, body) => ({
   name,
   eval: `(async () => { const { G, cam } = DF; G.manual = true;
+  // the name's fade times, set for a step and put back after it
+  const T0 = { in: 0.18, hold: 0.8, out: 0.6 }; Object.assign(DF.TAG, T0);
+  const fast = () => Object.assign(DF.TAG, { in: 0, hold: 0, out: 0.001 });
   const draw = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-  const slots = () => [...document.querySelectorAll("#ebars .eb")].filter((d) => d.style.display !== "none").map((d) => { const t = d.querySelector(".tag"), cs = getComputedStyle(t); return { name: t.textContent, tier: [0, 1, 2].find((i) => t.classList.contains("t" + i)), nobar: d.classList.contains("nobar"), hp: d.querySelector("i").style.width, color: cs.color, bg: cs.backgroundColor }; });
+  const slots = () => [...document.querySelectorAll("#ebars .eb")].filter((d) => d.style.display !== "none").map((d) => { const t = d.querySelector(".tag"), cs = getComputedStyle(t); return { name: t.textContent, tier: [0, 1, 2].find((i) => t.classList.contains("t" + i)), nobar: d.classList.contains("nobar"), hp: d.querySelector("i").style.width, color: cs.color, bg: cs.backgroundColor, op: cs.opacity }; });
   // One enemy of a type, unaware and unhurt, dist metres in front of the
   // player in the first room. Every other enemy is parked out of range.
   // off turns the camera away by that many radians. Without a pitch the
@@ -104,6 +107,30 @@ export default [
   step("looking at an unnoticing boss shows only its tag", `
   stage("warden", 10); await draw(); const s = slots();
   return { pass: s.length === 1 && s[0].name === "The Ossuary Warden" && s[0].tier === 2 && s[0].nobar === true && s[0].color === "${RED}" && s[0].bg === "${BLACK}" && !document.getElementById("boss").classList.contains("show"), s };`),
+  // ---- the name fades with the look ----
+  step("an aware enemy off to the side shows its bars without its name", `
+  ${aware("husk")} const s = slots();
+  return { pass: s.length === 1 && s[0].op === "0" && s[0].nobar === false, s };`),
+  step("a looked-at name fades in", `
+  DF.TAG.in = 0; stage("husk"); await draw(); const s = slots(); Object.assign(DF.TAG, T0);
+  return { pass: s.length === 1 && s[0].op === "1", s };`),
+  step("the locked target's name shows off to the side", `
+  DF.TAG.in = 0; ${aware("husk")} G.player.lock = e; await draw(); const s = slots(); Object.assign(DF.TAG, T0);
+  return { pass: s.length === 1 && s[0].op === "1", s };`),
+  step("a name stays a moment after the look leaves, then fades", `
+  DF.TAG.in = 0; const e = stage("husk"); e.aware = true; await draw(); const on = slots();
+  cam.yaw = 0.5; await draw(); const held = slots();
+  fast(); await draw(); const gone = slots(); Object.assign(DF.TAG, T0);
+  return { pass: on[0]?.op === "1" && held[0]?.op === "1" && gone.length === 1 && gone[0].op === "0", on, held, gone };`),
+  step("an unnoticed enemy's slot goes once its name has faded", `
+  DF.TAG.in = 0; stage("husk"); await draw(); const on = slots();
+  cam.yaw = 0.5; fast(); await draw(); const s = slots(); Object.assign(DF.TAG, T0);
+  return { pass: on.length === 1 && s.length === 0, on, s };`),
+  step("a look after the name has gone fades it in again", `
+  const e = stage("husk"); e.aware = true; DF.TAG.in = 0; await draw();
+  cam.yaw = 0.5; fast(); await draw(); const off = slots();
+  Object.assign(DF.TAG, { in: 5, hold: 0.8, out: 0.6 }); cam.yaw = 0; await draw(); const s = slots(); Object.assign(DF.TAG, T0);
+  return { pass: off[0]?.op === "0" && s.length === 1 && Number(s[0].op) < 0.5, off, s };`),
   // ---- the How to play screen ----
   step("how to play opens from the title", `
   const $ = (q) => document.querySelector(q), on = (q) => $(q).classList.contains("show");

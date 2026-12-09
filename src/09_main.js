@@ -1109,6 +1109,7 @@ window.DF = {
   turnLimit,
   takeToken,
   threatOf,
+  TAG,
   PURSUIT,
   CLASSES,
   UNLOCKED,
