@@ -141,6 +141,51 @@ function drawSongs() {
     }
   }
 }
+// Where a siren swimming under will come up, for the last SIREN.tell s of
+// the swim (sirenTell): bubbles boil up over the spot, more and faster as she
+// nears, with a churn and two rings widening from it on the water only.
+function drawSirenTell() {
+  const w = G.world,
+    wl = -WATER.sink + 0.03,
+    foam = [0.72, 0.95, 0.9];
+  for (const e of G.enemies) {
+    if (e.type !== "siren" || e.dead || !sirenTell(e)) continue;
+    const h = e.hop,
+      x0 = h.tx,
+      z0 = h.tz;
+    if (Math.hypot(x0 - R.cam.x, z0 - R.cam.z) > 66) continue;
+    const t = G.t,
+      k = sat(1 - h.left / SIREN.tell),
+      n = 5 + Math.round(k * 11);
+    for (let i = 0; i < n; i++) {
+      const ph = (t * (1.6 + k * 2.4) + i * 0.173) % 1,
+        q = Math.sin(i * 78.233 + Math.floor(t * 2 + i * 0.173) * 3.7),
+        rr = (0.2 + Math.abs(q) * 0.7) * (0.6 + 0.4 * k),
+        an = q * 20 + i,
+        x = x0 + Math.sin(an) * rr,
+        z = z0 + Math.cos(an) * rr;
+      if (w.waterAt(x, z) < 0.5) continue;
+      R.sprite(x, wl + ph * (0.15 + 0.3 * k), z, 0.09 + 0.09 * k, foam[0], foam[1], foam[2], (0.6 + 0.4 * k) * (1 - ph));
+    }
+    R.flat(x0, wl, z0, 0.6 + 0.5 * k, foam[0], foam[1], foam[2], 0.35 + 0.45 * k);
+    for (let i = 0; i < 2; i++) {
+      const q = (t * (0.9 + k) + i / 2) % 1,
+        r = 0.4 + 1.4 * q;
+      R.ribbon(
+        24,
+        (u, sd) => {
+          const an = u * TAU,
+            rr = sd ? r : r - 0.08;
+          return [x0 + Math.cos(an) * rr, wl, z0 + Math.sin(an) * rr];
+        },
+        foam[0],
+        foam[1],
+        foam[2],
+        (u) => (w.waterAt(x0 + Math.cos(u * TAU) * r, z0 + Math.sin(u * TAU) * r) >= 0.5 ? (0.5 + 0.4 * k) * (1 - q) : 0),
+      );
+    }
+  }
+}
 // Old Sluicejaw under the water. Swimming, a V of foam spreads back from
 // just ahead of its head along its heading, brighter the faster it goes, with
 // a few bubbles over its back; rising, bubbles boil up over the spot and a

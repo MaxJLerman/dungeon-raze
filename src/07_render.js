@@ -1343,6 +1343,7 @@ function render() {
   drawClouds();
   drawShocks();
   drawSongs();
+  drawSirenTell();
   drawWakes();
   drawGroveFx();
   drawMotherFx();

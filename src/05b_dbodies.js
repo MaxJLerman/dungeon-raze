@@ -827,8 +827,76 @@ function poseSiren(e) {
     claw = (e.state === "wind" || e.state === "act" || e.state === "rec") && e.atk ? e.atk.claw || 0 : 0,
     cX = 0,
     cZ = 0,
-    twist = 0;
+    twist = 0,
+    // the height her tail runs along: the water's surface, but for a leap
+    // (straight out behind her) and on the floor (stranded)
+    tailY = WL + 0.02;
+  // stranded on the floor: hips and tail on the bricks, chest down, flopping
+  const strand = () => {
+    hip = 0.14;
+    tailY = 0.06;
+    lean = 1.05 + Math.sin(G.t * 7 + e.ph) * 0.08;
+    head = -0.5;
+    roll = Math.sin(G.t * 6 + e.ph) * 0.22;
+    amp = 0.9;
+    rate = 9;
+  };
   switch (e.state) {
+    case "hop": {
+      const h = e.hop;
+      if (!h) break;
+      if (h.ph === "crouch") {
+        // drawn low with both arms back, the tail coiling
+        const k = smooth(sat(h.t / SIREN.crouch));
+        hip = lerp(SIREN_LOW, SIREN_LOW - 0.12, k) + bob * (1 - k);
+        lean = lerp(lean, 0.35, k);
+        armX = lerp(armX, 1.1, k);
+        armZ = lerp(armZ, 0.3, k);
+        head = -0.15 * k;
+        amp = 0.25 + 0.7 * k;
+        rate = 2.2 + 7 * k;
+      } else if (h.ph === "air") {
+        // out of the water and over the floor, arms reaching ahead, body
+        // pitching from rising to diving, the tail straight out behind
+        const k = sat(h.t / SIREN.air),
+          out = smooth(sat(Math.min(k, 1 - k) * 5));
+        hip = lerp(SIREN_LOW, 0, out);
+        tailY = hip - 0.05;
+        lean = lerp(0.2, 1.15, smooth(k));
+        armX = -2.4;
+        armZ = 0.25;
+        head = -0.4;
+        amp = 0.45;
+        rate = 7;
+      } else if (h.ph === "sink") {
+        // straight down, arms lifting as she goes under
+        const k = smooth(sat(h.t / SIREN.sink));
+        hip = lerp(SIREN_LOW, SIREN_LOW - 1.2, k);
+        lean = lerp(lean, -0.1, k);
+        armX = lerp(armX, -2.2, k);
+        armZ = lerp(armZ, 0.4, k);
+        head = -0.3 * k;
+      } else if (h.ph === "rise") {
+        // up out of the water, face lifting, arms opening
+        const k = smooth(sat(h.t / SIREN.rise));
+        hip = lerp(SIREN_LOW - 1.2, SIREN_LOW, k);
+        lean = lerp(-0.2, lean, k);
+        armX = lerp(-1.6, armX, k);
+        armZ = lerp(0.5, armZ, k);
+        head = lerp(-0.35, head, k);
+        amp = 0.6;
+        rate = 5;
+      } else if (h.ph === "crawl") {
+        // dragging herself back over the floor, hand over hand
+        strand();
+        roll *= 0.5;
+        const sw = Math.sin(G.t * 5 + e.ph);
+        armX = -1.3 + sw * 0.6;
+        armY = sw * 0.3;
+        armZ = 0.5;
+      }
+      break;
+    }
     case "wind": {
       const k = smooth(sat(e.t / e.atk.wind));
       hip = lerp(SIREN_LOW, SIREN_UP, k) + bob * (1 - k);
@@ -945,6 +1013,11 @@ function poseSiren(e) {
       head = 0.45;
       roll = Math.sin(G.t * 4) * 0.08;
       amp = 0.5;
+      if (e.strand) {
+        strand();
+        armX = -0.9;
+        armZ = 1.1;
+      }
       tr = 0.45 + 0.3 * pu;
       tg = 0.25 + 0.15 * pu;
       break;
@@ -999,7 +1072,7 @@ function poseSiren(e) {
   }
   // the tail: climb to the surface over three segments, then run level along it
   const n = f.tail.length,
-    centre = WL + 0.02,
+    centre = tailY,
     rise = (centre - hip) / (3 * SIREN_TL * sc),
     climb = Math.asin(clamp(rise, -0.9, 0.9));
   for (let i = 0; i < n; i++) {

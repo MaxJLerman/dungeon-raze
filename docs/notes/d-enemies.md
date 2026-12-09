@@ -176,6 +176,15 @@ table runs exactly as before.
     `idle` and `return`), so she finishes it and comes up hunting. There is
     no fixed home: a hunt that ends leaves her in the pool she is in, her
     post moved there.
+  - **How the moves look.** `poseSiren` has a case for `"hop"` by phase
+    (crouch low with arms back; in the air out of the water, arms up and
+    the tail straight behind, `tailY` the height the tail runs along; sink
+    and rise straight down and up; crawl hand over hand) and the stranded
+    stagger lies on the floor (hips at 0.14, tail at 0.06, chest down,
+    flopping). `drawSirenTell` (`07b_dfx.js`, after `drawSongs`) boils
+    bubbles, a churn and two rings at `hop.tx, hop.tz` while `sirenTell`,
+    on water only. Shots: `t24-siren-leap`, `t24-siren-strand`,
+    `t24-siren-surface`.
 - **The drain grabber** (`grabber`, threat 1, `bound: "wall"`, `ambush: true`)
   is an arm in a tunnel grate, never moving, chasing or taking a token. It
   waits `hidden` for a player within `GRAB.r` (2.5 m) and `GRAB.arc` (1.2 rad

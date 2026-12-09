@@ -150,6 +150,8 @@ const HOPSET = `
     if (w.waterAt(x, z) === 0 && w.fieldAt(x, z) >= 1) FP = { x, z }; }
   // idle in A, the player at FP, out of her sight
   const idle = () => { place(RA); p.x = FP.x; p.z = FP.z; cam.px = p.x; cam.pz = p.z; };
+  // the camera behind the player, looking past them at q
+  const look = (q) => { const face = Math.atan2(q.x - p.x, q.z - p.z); cam.yaw = face + 0.45; cam.pitch = 0.22; p.yaw = face; cam.px = p.x; cam.pz = p.z; };
   const deep = (x, z) => { for (let k = 0; k < 8; k++) if (w.waterAt(x + Math.sin(k * 0.785), z + Math.cos(k * 0.785)) < 0.5) return false; return true; };
 `;
 // the player 2.5 m short of the bloater at `at` and to its right, the camera behind the player looking down on both
@@ -890,6 +892,20 @@ export default [
     let hop = false;
     try { e.patrolT = 0.1; DF.sim(3, () => { pin(FP)(); if (e.hop) hop = true; }); } finally { for (const b of others) b.room = room; }
     return { pass: !hop && e.state === "idle", hop, st: e.state };`, "fighter", "siren"),
+  // ---- how her moves look: shots/t24-siren-* ----
+  { ...pool("the leap, at its height", HOPSET + `
+    if (!toAir(false, 1.0)) return { pass: false, why: "no leap" };
+    look(e); return { pass: e.hop.ph === "air" && e.y >= 1, y: e.y };`, "fighter", "siren"), wait: 400, shot: "t24-siren-leap" },
+  { ...pool("stranded on the floor", HOPSET + `
+    if (!toAir()) return { pass: false, why: "no leap" };
+    DF.hitEnemy(e, 1, 999, { src: "melee", heavy: true }); DF.sim(0.5, pin(AP));
+    look(e); return { pass: e.strand === true && e.state === "stagger", st: e.state };`, "fighter", "siren"), wait: 400, shot: "t24-siren-strand" },
+  { ...pool("the bubbles where she will come up", HOPSET + `
+    place(RA); const P = far(RF); if (!P) return { pass: false, why: "no spot by F" };
+    p.x = P.x; p.z = P.z; aware(); let got = false;
+    DF.sim(10, () => { pin(P)(); if (DF.sirenTell(e) && e.hop.left <= S.tell - 0.5) { got = true; return false; } });
+    if (!got) return { pass: false, why: "no tell" };
+    look({ x: e.hop.tx, z: e.hop.tz }); return { pass: true, left: e.hop.left };`, "fighter", "siren"), wait: 400, shot: "t24-siren-surface" },
   pool("under the floor she cannot be hit", HOPSET + `
     place(RA); const P = far(RF); if (!P) return { pass: false, why: "no spot by F" };
     p.x = P.x; p.z = P.z; aware(); let under = false;
