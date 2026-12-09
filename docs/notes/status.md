@@ -852,6 +852,20 @@
     and doubles the posture damage of the next hit within 0.8 s. The
     Riftwalker's `vstep` is cut to 0.15 s of invulnerability.
   - Every number is a first guess. Not done, and the owner's: how it plays.
+- Branch `feat/siren-pool-hop` (2026-12-09) lets the sewer's siren change
+  pools within her room, after the owner walked round one stuck in the far
+  pool. The design is
+  `docs/superpowers/specs/2026-12-08-siren-pool-hop-design.md`, the plan
+  `docs/superpowers/plans/2026-12-08-siren-pool-hop.md`; the detail is in
+  `d-enemies.md`:
+  - Hunting a player out of her reach, she leaps to a pool next to hers
+    (a dry gap of 3.2 m or less) or swims under to a further one, bubbles
+    showing where she will come up. A heavy hit in the air strands her on
+    the floor, open to an execution, before she crawls back.
+  - Idle, she swims to another pool of her room every 10 to 20 s, so she
+    has no fixed home.
+  - Every number in `SIREN` for it is a first guess. Not done, and the
+    owner's: how it plays, and how the leap looks.
 
 ## Backlog, roughly in the order discussed
 

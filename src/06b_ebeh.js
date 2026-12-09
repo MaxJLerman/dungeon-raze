@@ -298,9 +298,11 @@ function eelShock(e, w, p) {
 // SIREN.grabCD s, but for her rake, which she still uses on a player within
 // SIREN.near. Her song (kind "song") pulls the player toward her while she
 // can see them; a dodge breaks it. The rake (rake, then rake2) is a plain
-// melee attack run by the shared states.
+// melee attack run by the shared states. She changes pools within her room
+// (sirenPick, sirenMove below): a leap over a narrow gap, a swim under a wide
+// one, in a state of her own, "hop".
 EBEH.siren = {
-  foot: waterFoot,
+  foot: sirenFoot,
   goal: waterGoal,
   // she starts no attack without a clear line to the player, so a pier
   // between them stops all of them, nor at a hidden Healer (unseen)
@@ -312,7 +314,20 @@ EBEH.siren = {
   step(e, dt, c) {
     if (e.body === undefined) e.body = c.w.bodyAt(e.x, e.z);
     e.grabCD = Math.max(0, (e.grabCD || 0) - dt);
+    e.hopCD = Math.max(0, (e.hopCD || 0) - dt);
+    e.hopLook = Math.max(0, (e.hopLook || 0) - dt);
     if (e.state !== "act") e.sing = false;
+    // idle, every SIREN.patrol s she swims to another pool of her room
+    if (e.state === "idle" && !e.hop) {
+      if (e.patrolT === undefined) e.patrolT = sirenPatrolT();
+      e.patrolT -= dt;
+      if (e.patrolT <= 0) {
+        e.patrolT = sirenPatrolT();
+        const m = sirenPatrol(e);
+        if (m) sirenGo(e, m);
+      }
+    }
+    if (e.hop && sirenMove(e, dt)) return true;
     if (!e.grabbing) return false;
     const p = c.p;
     if (e.state === "hold" && p.hold && p.hold.by === e) {
@@ -343,6 +358,15 @@ EBEH.siren = {
     // a plan the player has stepped out of, or a grab or song she may not
     // use yet, is dropped and chosen again
     if (e.plan && (c.dist > sirenTrig(e, e.plan) + 0.3 || (e.grabCD > 0 && e.plan.kind))) e.plan = null;
+    // a pool nearer a player out of her reach: she goes to it
+    if (!(e.hopLook > 0)) {
+      e.hopLook = SIREN.look;
+      const m = sirenPick(e, c);
+      if (m) {
+        sirenGo(e, m);
+        return true;
+      }
+    }
     if (!(e.grabCD > 0) || c.dist <= SIREN.near) return false;
     e.token = false;
     e.yaw = turnTo(e.yaw, c.toP, e.def.turn * dt);
@@ -424,6 +448,364 @@ function sirenDrag(e, c) {
   const t = back(sx, sz, SIREN.drag, 0) || { x: e.x, z: e.z },
     h = back(t.x, t.z, e.r + p.r + 0.2, e.r + p.r) || { x: e.x, z: e.z };
   return { x: t.x, z: t.z, hx: h.x, hz: h.z };
+}
+// ---- the siren between pools ----
+// Her foot rule: open floor (room for her body) while a move is under way
+// past its start or she is stranded, else her own pool (waterFoot).
+function sirenFoot(e, x, z) {
+  if (e.strand || (e.hop && e.hop.ph !== "go")) return G.world.fieldAt(x, z) >= e.r;
+  return waterFoot(e, x, z);
+}
+// Her footing points in body id, on the world's 0.5 m lattice within 25 m of
+// the body's own point, cached on e.pts.
+function sirenPts(e, id) {
+  const all = e.pts || (e.pts = {});
+  if (all[id]) return all[id];
+  const w = G.world,
+    b = w.bodies[id],
+    out = [];
+  if (b)
+    for (let x = Math.ceil((b.x - 25) / 0.5) * 0.5; x <= b.x + 25; x += 0.5)
+      for (let z = Math.ceil((b.z - 25) / 0.5) * 0.5; z <= b.z + 25; z += 0.5)
+        if (w.waterAt(x, z) >= 0.5 && w.fieldAt(x, z) >= e.r && w.bodyAt(x, z) === id) out.push({ x, z });
+  return (all[id] = out);
+}
+// The other bodies of water in the room of the one she is in (none in a
+// tunnel's gutter).
+function sirenRoom(e) {
+  const w = G.world,
+    b = w.bodies[e.body];
+  if (!b || b.room < 0) return [];
+  return w.bodies.filter((q) => q.room === b.room && q.id !== b.id).map((q) => q.id);
+}
+// The point of pts nearest (x, z).
+function sirenNearest(pts, x, z) {
+  let best = null,
+    bd = 1e9;
+  for (const q of pts) {
+    const d = Math.hypot(q.x - x, q.z - z);
+    if (d < bd) {
+      bd = d;
+      best = q;
+    }
+  }
+  return best;
+}
+// True when a body of radius r can pass straight from a to b: a clear line,
+// and room for it every 0.25 m along.
+function sirenClear(w, ax, az, bx, bz, r) {
+  if (!w.los(ax, az, bx, bz)) return false;
+  const d = Math.hypot(bx - ax, bz - az),
+    n = Math.ceil(d / 0.25);
+  for (let i = 0; i <= n; i++) {
+    const k = n ? i / n : 0;
+    if (w.fieldAt(ax + (bx - ax) * k, az + (bz - az) * k) < r) return false;
+  }
+  return true;
+}
+// Metres of dry floor along the line from a to b, read every 0.1 m.
+function sirenGap(w, ax, az, bx, bz) {
+  const d = Math.hypot(bx - ax, bz - az),
+    n = Math.max(1, Math.round(d / 0.1));
+  let dry = 0;
+  for (let i = 0; i < n; i++) {
+    const k = (i + 0.5) / n;
+    if (w.waterAt(ax + (bx - ax) * k, az + (bz - az) * k) < 0.5) dry += d / n;
+  }
+  return dry;
+}
+// The move a hunting siren makes, or null: none while she holds someone, in
+// the SIREN.hopCD after a move, without sight of the player, or while the
+// player is in her reach from some point of her pool. Otherwise the body of
+// her room whose point nearest the player (no nearer than waterGoal keeps) is
+// at least SIREN.hopGain m nearer than any of her own, along a line clear for
+// her from her own point nearest it; the nearest such. A leap when that
+// line's dry gap is at most SIREN.leapGap, else a swim.
+function sirenPick(e, c) {
+  if (e.grabbing || e.hopCD > 0 || e.lost > 0 || !EBEH.siren.canAttack(e, c)) return null;
+  const p = c.p,
+    w = c.w,
+    own = sirenPts(e, e.body);
+  if (!own.length) return null;
+  let best = 1e9;
+  for (const q of own) best = Math.min(best, Math.hypot(q.x - p.x, q.z - p.z));
+  if (best <= sirenTrig(e, e.def.atks.lunge)) return null;
+  const keep = e.r + p.r + 0.4;
+  let pick = null;
+  for (const id of sirenRoom(e)) {
+    let T = null,
+      td = 1e9;
+    for (const q of sirenPts(e, id)) {
+      const d = Math.hypot(q.x - p.x, q.z - p.z);
+      if (d >= keep && d < td) {
+        td = d;
+        T = q;
+      }
+    }
+    if (!T || td > best - SIREN.hopGain) continue;
+    const L = sirenNearest(own, T.x, T.z);
+    if (!sirenClear(w, L.x, L.z, T.x, T.z, e.r)) continue;
+    if (!pick || td < pick.d) pick = { to: id, lx: L.x, lz: L.z, tx: T.x, tz: T.z, d: td };
+  }
+  if (!pick) return null;
+  pick.how = sirenGap(w, pick.lx, pick.lz, pick.tx, pick.tz) <= SIREN.leapGap ? "leap" : "swim";
+  // a leap clears the gap and no more: she lands at the body's point nearest
+  // her side, taking off from her own point nearest that, and swims on
+  if (pick.how === "leap") {
+    const T = sirenNearest(sirenPts(e, pick.to), pick.lx, pick.lz),
+      L = T && sirenNearest(own, T.x, T.z);
+    if (L && sirenClear(w, L.x, L.z, T.x, T.z, e.r)) {
+      pick.lx = L.x;
+      pick.lz = L.z;
+      pick.tx = T.x;
+      pick.tz = T.z;
+    }
+  }
+  return pick;
+}
+// The seconds to her next patrol swim, between the two of SIREN.patrol.
+function sirenPatrolT() {
+  return SIREN.patrol[0] + Math.random() * (SIREN.patrol[1] - SIREN.patrol[0]);
+}
+// True when every point 1 m from (x, z), in eight directions, is water.
+function sirenDeep(w, x, z) {
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * TAU;
+    if (w.waterAt(x + Math.sin(a), z + Math.cos(a)) < 0.5) return false;
+  }
+  return true;
+}
+// A patrol swim, or null: to a body of her room picked at random among those
+// with a deep point (sirenDeep) she has a clear line to, from her own point
+// nearest it; that body's deep point nearest its own point (x, z). On patrol
+// she never leaps.
+function sirenPatrol(e) {
+  const w = G.world,
+    own = sirenPts(e, e.body),
+    opts = [];
+  if (!own.length) return null;
+  for (const id of sirenRoom(e)) {
+    const b = w.bodies[id];
+    let T = null,
+      td = 1e9;
+    for (const q of sirenPts(e, id)) {
+      const d = Math.hypot(q.x - b.x, q.z - b.z);
+      if (d < td && sirenDeep(w, q.x, q.z)) {
+        td = d;
+        T = q;
+      }
+    }
+    if (!T) continue;
+    const L = sirenNearest(own, T.x, T.z);
+    if (sirenClear(w, L.x, L.z, T.x, T.z, e.r)) opts.push({ to: id, lx: L.x, lz: L.z, tx: T.x, tz: T.z, how: "swim" });
+  }
+  return opts.length ? opts[(Math.random() * opts.length) | 0] : null;
+}
+// Starts move m: she makes for its start (lx, lz) in her own pool, then
+// leaps or sinks.
+function sirenGo(e, m) {
+  e.hop = { ...m, from: e.body, ph: "go", t: 0 };
+  e.state = "hop";
+  e.token = false;
+  e.plan = null;
+  e.sing = false;
+}
+// True while she swims under with at most SIREN.tell s to go: the bubbles
+// show where she will come up.
+function sirenTell(e) {
+  return !!e.hop && e.hop.ph === "under" && e.hop.left <= SIREN.tell;
+}
+// One step of a move: false when the shared states are to run this step.
+// go: to the start in her pool; crouch, then air (e.y the arc) to the end;
+// or sink, then under (hidden), then rise. A flinch or stagger (state no
+// longer "hop") ends it where she is, but in the air over dry floor it
+// knocks her down onto the floor, stranded (e.strand): a stagger of SIREN.strand s, open to an
+// execution, and then she crawls to the nearest water of the two bodies,
+// a flinch on the way putting off the crawl till it is over.
+function sirenMove(e, dt) {
+  const h = e.hop,
+    w = G.world;
+  if (e.state !== "hop") {
+    const down = e.state === "hit" || e.state === "stagger";
+    // knocked down over the water of either pool, she falls into it
+    const b = w.waterAt(e.x, e.z) >= 0.5 ? w.bodyAt(e.x, e.z) : -1;
+    if (h.ph === "air" && down && (b === h.from || b === h.to)) {
+      h.to = b;
+      h.tx = e.x;
+      h.tz = e.z;
+      sirenEnd(e, true);
+      return false;
+    }
+    if (h.ph === "air" && down) {
+      e.y = 0;
+      if (e.state !== "stagger") stagger(e);
+      e.dur = SIREN.strand;
+      e.strand = true;
+      h.ph = "crawl";
+      h.t = 0;
+      // the nearest footing of the body she left or the one she made for
+      let best = null,
+        bd = 1e9;
+      for (const id of [h.from, h.to])
+        for (const q of sirenPts(e, id)) {
+          const d = Math.hypot(q.x - e.x, q.z - e.z);
+          if (d < bd) {
+            bd = d;
+            best = { x: q.x, z: q.z, id };
+          }
+        }
+      if (best) {
+        h.tx = best.x;
+        h.tz = best.z;
+        h.to = best.id;
+      }
+      return false;
+    }
+    if (h.ph !== "crawl") {
+      sirenEnd(e, h.ph === "rise");
+      return false;
+    }
+    if (down) return false;
+    e.state = "hop";
+  }
+  const to = (x, z) => Math.atan2(x - e.x, z - e.z),
+    wade = wadeMul(w.waterAt(e.x, e.z), wadeOf(e.def));
+  h.t += dt;
+  switch (h.ph) {
+    case "go": {
+      e.yaw = turnTo(e.yaw, to(h.tx, h.tz), e.def.turn * dt);
+      const gx = h.lx - e.x,
+        gz = h.lz - e.z,
+        gd = Math.hypot(gx, gz);
+      // held up on the way: the move is given up
+      if (h.t > 4) {
+        sirenEnd(e, false);
+        return false;
+      }
+      if (gd > 0.3) eStep(e, gx / gd, gz / gd, e.def.speed, dt);
+      else {
+        h.ph = h.how === "leap" ? "crouch" : "sink";
+        h.t = 0;
+      }
+      break;
+    }
+    case "crouch":
+      e.yaw = turnTo(e.yaw, to(h.tx, h.tz), e.def.turn * 2 * dt);
+      if (h.t >= SIREN.crouch) {
+        h.ph = "air";
+        h.t = 0;
+      }
+      break;
+    case "air": {
+      // as far each step as keeps her on time to land at the end
+      const gx = h.tx - e.x,
+        gz = h.tz - e.z,
+        gd = Math.hypot(gx, gz),
+        left = Math.max(dt, SIREN.air - (h.t - dt));
+      if (gd > 0.01) {
+        e.yaw = to(h.tx, h.tz);
+        eStep(e, gx / gd, gz / gd, (gd * Math.min(1, dt / left)) / dt / wade, dt);
+      }
+      const k = Math.min(1, h.t / SIREN.air);
+      e.y = 4 * SIREN.leapH * k * (1 - k);
+      if (h.t >= SIREN.air) {
+        sirenEnd(e, true);
+        return false;
+      }
+      break;
+    }
+    case "sink":
+      if (h.t >= SIREN.sink) {
+        h.ph = "under";
+        h.t = 0;
+        h.dur = Math.hypot(h.tx - e.x, h.tz - e.z) / SIREN.swim;
+        e.hidden = true;
+      }
+      break;
+    case "under": {
+      const gx = h.tx - e.x,
+        gz = h.tz - e.z,
+        gd = Math.hypot(gx, gz);
+      if (gd > 0.02) {
+        e.yaw = to(h.tx, h.tz);
+        eStep(e, gx / gd, gz / gd, Math.min(SIREN.swim, gd / dt) / wade, dt);
+      }
+      const d = Math.hypot(h.tx - e.x, h.tz - e.z);
+      h.left = d / SIREN.swim;
+      // there, or held up past the time the swim should take: she comes up
+      if (d <= 0.02 || h.t > h.dur + 2) {
+        h.ph = "rise";
+        h.t = 0;
+        h.left = 0;
+        e.hidden = false;
+      }
+      break;
+    }
+    case "rise":
+      if (h.t >= SIREN.rise) {
+        sirenEnd(e, true);
+        return false;
+      }
+      break;
+    case "crawl": {
+      const gx = h.tx - e.x,
+        gz = h.tz - e.z,
+        gd = Math.hypot(gx, gz);
+      if (gd > 0.3 && h.t <= 8) {
+        e.yaw = turnTo(e.yaw, to(h.tx, h.tz), e.def.turn * dt);
+        eStep(e, gx / gd, gz / gd, SIREN.crawl, dt);
+        break;
+      }
+      // there, or held up so long that the footing rule must put her back
+      sirenEnd(e, gd <= 0.3);
+      return false;
+    }
+  }
+  return true;
+}
+// The end of a move: in the body she made for when she got there (arrived),
+// else the one she left; held to its footing, her post where she is. One
+// held up off the water (a wall rose across her way) is put at the nearest
+// footing of either body, however far, since keepFooting looks only 4 m out.
+// After a swim she starts no attack for SIREN.calm s.
+function sirenEnd(e, arrived) {
+  const h = e.hop,
+    w = G.world;
+  if (arrived && Math.hypot(h.tx - e.x, h.tz - e.z) < 1) e.body = h.to;
+  e.hop = null;
+  e.strand = false;
+  e.hidden = false;
+  e.y = 0;
+  if (!(waterFoot(e, e.x, e.z) && w.bodyAt(e.x, e.z) === e.body)) {
+    let best = null,
+      bd = 1e9;
+    for (const id of [h.from, h.to])
+      for (const q of sirenPts(e, id)) {
+        const d = Math.hypot(q.x - e.x, q.z - e.z);
+        if (d < bd && w.fieldAt(q.x, q.z) >= e.r) {
+          bd = d;
+          best = { x: q.x, z: q.z, id };
+        }
+      }
+    if (best) {
+      e.x = e.okx = best.x;
+      e.z = e.okz = best.z;
+      e.body = best.id;
+    }
+  }
+  keepFooting(e);
+  e.hx = e.x;
+  e.hz = e.z;
+  e.hyaw = e.yaw;
+  e.goal = null;
+  e.route = null;
+  e.hopCD = SIREN.hopCD;
+  e.patrolT = sirenPatrolT();
+  if (h.how === "swim") e.cd = Math.max(e.cd, SIREN.calm);
+  if (e.state === "hop") {
+    e.state = e.aware ? "chase" : "idle";
+    e.t = 0;
+  }
 }
 // The drain grabber is an arm in a grate. Its post is the spot 0.4 m out from
 // the grate (foot holds it there), so it never moves, and it never chases,
