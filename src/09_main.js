@@ -438,8 +438,8 @@ function finishPadRebind(code) {
 }
 // ---- sound on or off ----
 // The one way sound is turned on or off: the main menu's corner button, the
-// mute key and a pad's mute binding all come here. It is saved, and the
-// button always shows it.
+// pause screen's button, the mute key and a pad's mute binding all come here.
+// It is saved, and both buttons always show it.
 function setSound(v) {
   OPT.sound = !!v;
   SFX.set(OPT.sound);
@@ -450,10 +450,12 @@ function toggleSound() {
   setSound(!OPT.sound);
 }
 function soundShow() {
-  const b = $("btnSound");
-  b.classList.toggle("off", !OPT.sound);
-  b.setAttribute("aria-pressed", String(OPT.sound));
-  $("soundTxt").textContent = OPT.sound ? "Sound on" : "Sound off";
+  for (const id of ["btnSound", "btnSoundP"]) {
+    const b = $(id);
+    b.classList.toggle("off", !OPT.sound);
+    b.setAttribute("aria-pressed", String(OPT.sound));
+    b.querySelector(".sndTxt").textContent = OPT.sound ? "Sound on" : "Sound off";
+  }
 }
 function finishRebind(code) {
   if (code) setBind(rebind, code);
@@ -643,6 +645,7 @@ function boot() {
   SFX.set(OPT.sound);
   soundShow();
   $("btnSound").addEventListener("click", toggleSound);
+  $("btnSoundP").addEventListener("click", toggleSound);
   HUD.init();
   TOUCH.init();
   PAD.init();

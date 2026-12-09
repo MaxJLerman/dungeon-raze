@@ -634,12 +634,14 @@
   three: 18 px body text, a speaker 1.25 em, padding 7 px by 14 px, 18 px
   from the top and 20 px from the right. It comes after the `.row` in the
   markup, so the screen still opens on Play solo, and a pad reaches it by
-  pressing up from the top row. It is on the main menu only: the pause
-  screen's top right corner holds the minimap. Sound is `OPT.sound`, saved
-  under `o`, and `setSound(v)` in `09_main.js` is the one way it changes:
-  it sets the option, calls `SFX.set`, saves and redraws the button. The
-  button, the mute key (in play) and a pad's mute binding all call
-  `toggleSound()`. `boot()` hands the saved setting to `SFX.set` before
+  pressing up from the top row. The pause screen's top right corner holds
+  the minimap, so its sound button (`#btnSoundP`) is one of its `.row`
+  instead, after Controls and before Return to base, in the row's own type
+  with the same speaker. Both carry class `snd` (the speaker's rules) and a
+  `.sndTxt` span. Sound is `OPT.sound`, saved under `o`, and `setSound(v)`
+  in `09_main.js` is the one way it changes: it sets the option, calls
+  `SFX.set`, saves and redraws both buttons (`soundShow`). The buttons, the
+  mute key (in play) and a pad's mute binding all call `toggleSound()`. `boot()` hands the saved setting to `SFX.set` before
   audio can start, and `SFX.init` starts the volume from it, so a mute
   holds through the first click; it used to be undone there, and lost on
   reload. In a browser with no WebGL 2 `boot()` returns before any of this
@@ -936,7 +938,8 @@
   guard. `FILE=1 node tests/touch-all.mjs tests/t30.mjs title` runs it on
   every device.
   Look at `shots/t30-menu.png`, `shots/t30-class.png`,
-  `shots/t30-class-all.png` (every class) and the three
+  `shots/t30-class-all.png` (every class), `shots/t30-pause.png` (the
+  pause screen's sound button, off) and the four
   `shots/iphone-se-t30-*.png`.
   `node tests/t30-nogl.mjs` opens the page in a browser with no WebGL 2 and
   checks the message, that both Play buttons are disabled and that the

@@ -37,7 +37,7 @@ export default [
   c.padFirst = !!id("btnSolo") && id("btnSolo").hasAttribute("data-padfirst");
   c.noBlurb = !shown($("#scr-title .sub"));
   // nothing shows but the title, the buttons and the sound button in the corner: no line about turning a phone
-  c.bare = JSON.stringify([...id("scr-title").children].filter(shown).map((el) => el.tagName + "." + el.className)) === JSON.stringify(["H1.", "DIV.row", "BUTTON."]);
+  c.bare = JSON.stringify([...id("scr-title").children].filter(shown).map((el) => el.tagName + "." + el.className)) === JSON.stringify(["H1.", "DIV.row", "BUTTON.snd"]);
   // centred, two buttons to a row, and the dev build's fifth alone beneath
   const box = (el) => el.getBoundingClientRect(), mid = (el) => (box(el).left + box(el).right) / 2, near = (a, b) => Math.abs(a - b) <= 1;
   const [solo, online, howto, controls] = row.map(box), dev = id("btnDev");
@@ -76,6 +76,31 @@ export default [
   for (const v of ["no", 1, null]) { localStorage.setItem("dungeon-raze.v2", JSON.stringify({ o: { ...DF.OPT, sound: v } })); DF.OPT.sound = false; DF.loadOpt(); if (DF.OPT.sound !== true) c.badSave = false; }
   c.badSave = c.badSave !== false; DF.setSound(true);
   return { ...all(c), started };`),
+
+  step("the sound button on the pause screen", `
+  const c = {}, saved = () => JSON.parse(localStorage.getItem("dungeon-raze.v2")).o.sound;
+  DF.setSound(true); DF.enterHub(); DF.show("play"); DF.show("pause");
+  await frames();
+  const b = id("btnSoundP"), row = $("#scr-pause .row");
+  // in the pause menu's row, after Controls and before the ways out, with the speaker
+  c.there = shown(b) && b.parentElement === row && b.textContent.trim() === "Sound on" && b.getAttribute("aria-pressed") === "true" && !!b.querySelector("svg");
+  c.afterControls = b.previousElementSibling === $('#scr-pause [data-open="controls"]');
+  c.padFirstStill = id("btnResume").hasAttribute("data-padfirst") && !b.hasAttribute("data-padfirst");
+  const vw = document.documentElement.clientWidth;
+  c.fits = [...id("scr-pause").querySelectorAll("button")].filter(shown).every((e) => { const r = e.getBoundingClientRect(); return r.left >= -0.5 && r.right <= vw + 0.5; });
+  c.target = !DF.TOUCH.on || b.getBoundingClientRect().height >= 44;
+  b.click();
+  const slash = b.querySelector(".slash");
+  c.off = DF.OPT.sound === false && saved() === false && b.textContent.trim() === "Sound off" && b.classList.contains("off") && b.getAttribute("aria-pressed") === "false" && G.state === "pause" && getComputedStyle(slash).display !== "none";
+  // the main menu's button says the same
+  c.menuToo = txt("btnSound") === "Sound off" && id("btnSound").classList.contains("off");
+  b.click();
+  c.on = DF.OPT.sound === true && saved() === true && b.textContent.trim() === "Sound on" && !b.classList.contains("off") && getComputedStyle(slash).display === "none" && txt("btnSound") === "Sound on";
+  // the mute key, from play, redraws it too
+  DF.setSound(false); c.follows = b.textContent.trim() === "Sound off";
+  DF.setSound(true);
+  home();
+  return all(c);`),
 
   step("play solo", `
   const c = {};
@@ -463,7 +488,7 @@ export default [
   }
   return all(c);`),
 
-  // shots to look at: shots/[device-]t30-menu.png and t30-class.png
+  // shots to look at: shots/[device-]t30-menu.png, t30-class.png and t30-pause.png
   { name: "shot: the main menu", eval: `DF.show("title")`, wait: 400, shot: "t30-menu" },
   { name: "shot: the class screen for a solo start", eval: `document.getElementById("btnSolo").click()`, wait: 400, shot: "t30-class" },
   // every class, hidden ones too: the line of cards. Nothing is saved.
@@ -474,4 +499,7 @@ export default [
     window.__t30add = add;
   })()`, wait: 400, shot: "t30-class-all" },
   { name: "back to the main menu", eval: `for (const k of window.__t30add) DF.UNLOCKED.delete(k); DF.renderPicker(); DF.show("title"); DF.coopLoc(null)` },
+  // the pause screen with its sound button, turned off to show the struck speaker
+  { name: "shot: the pause screen", eval: `DF.enterHub(); DF.show("play"); DF.show("pause"); DF.setSound(false)`, wait: 400, shot: "t30-pause" },
+  { name: "sound back on, to the main menu", eval: `DF.setSound(true); DF.show("title")` },
 ];
