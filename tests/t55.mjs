@@ -73,6 +73,37 @@ export default [
       await down(1, x, y); await draw(); c.cardTakes = kinds() === "interact" && !keys["T:jump"]; DF.sim(0.1); await up(1, x, y); await draw(); DF.sim(0.6); c.closed = G.insp === null; }
     DF.closePlaque(true); await draw(); c.back = drawn();
     return all(c, { covered });`),
+  step("a finger on the bar is let go when a plaque's card hides it", `
+    DF.UNLOCKED.clear(); DF.enterHub(); DF.show("play"); TOUCH.release(); await draw();
+    const p = G.player, q = G.world.plaques[0], f = DF.plaqueFront(q, 1.6), j = J(), k = L().close, x = j.x + j.w / 2, y = j.y + j.h / 2;
+    const covered = k.x < j.x + j.w && j.x < k.x + k.w && k.y < j.y + j.h && j.y < k.y + k.h;
+    p.x = f.x; p.z = f.z; p.yaw = DF.cam.yaw = q.yaw + Math.PI; p.state = "free";
+    await down(1, x, y); await draw();
+    const c = { held: keys["T:jump"] === true && kinds() === "jump" };
+    DF.openPlaque(q); DF.sim(0.6); await draw();
+    const lit = bar().classList.contains("down") || bar().parentNode.classList.contains("down");
+    // where the card leaves the bar in sight the finger keeps it
+    c.open = !!G.insp && drawn() === !covered;
+    c.key = !!keys["T:jump"] === !covered; c.unlit = lit === !covered; c.owner = TOUCH.owners.size === (covered ? 0 : 1);
+    // the same finger moving and lifting later does nothing
+    for (const a in taps) taps[a] = false;
+    await __touch("touchMove", [{ id: 1, x: x + 6, y }]); await up(1, x + 6, y); await draw(); DF.sim(0.1); await draw();
+    c.after = !!G.insp && TOUCH.owners.size === 0 && !Object.keys(keys).some((a) => a.startsWith("T:") && keys[a]) && !Object.values(taps).some(Boolean);
+    DF.closePlaque(true); await draw();
+    c.back = drawn() && !keys["T:jump"] && !bar().classList.contains("down") && took(await at(j.w / 2, j.h / 2));
+    return all(c, { covered });`),
+  step("a finger on the bar is let go by a blur, a pause and a cancel", `
+    const c = {}, clear = () => !keys["T:jump"] && TOUCH.owners.size === 0 && !bar().classList.contains("down");
+    for (const [name, go] of Object.entries({
+      blur: () => window.dispatchEvent(new Event("blur")), pause: () => DF.show("pause"), cancel: () => __touch("touchCancel", []) })) {
+      play(); await draw(); const x = J().x + J().w / 2, y = J().y + J().h / 2;
+      await down(1, x, y); await draw(); const was = keys["T:jump"] === true && kinds() === "jump";
+      await go(); await draw(); c[name] = was && clear() && G.state === (name === "cancel" ? "play" : "pause");
+      if (name !== "cancel") await up(1, x, y);
+      await draw(); c[name + "After"] = clear();
+    }
+    play(); await draw();
+    return all(c);`),
   step("with the jump off the layout is today's", `
     play(); await draw();
     const j = { ...J() }, up0 = btn("light").y;

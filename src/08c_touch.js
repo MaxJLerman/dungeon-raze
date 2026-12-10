@@ -668,6 +668,8 @@ const TOUCH = {
     if (btnEls.jump && barOn() !== barShown) {
       barShown = !barShown;
       btnEls.jump.g.style.display = barShown ? "" : "none";
+      // a finger on it is let go as it hides, or Jump would stay held unseen
+      if (!barShown) for (const [id, o] of [...owners]) if (o.kind === "btn" && o.act === "jump") lift(id);
     }
     // the D-pad takes the stick's place while a plaque is open
     const ins = s && !!G.insp;

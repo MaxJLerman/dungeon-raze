@@ -33,7 +33,8 @@
     narrowest is 90), so the size steps down for it too. That happens only
     above size 1, on small screens.
   - `barOn()` in `08c` says whether it is drawn, and a finger finds it only
-    then. In a co-op room it is not, and the cluster stays where it is.
+    then. In a co-op room it is not, and the cluster stays where it is. When it
+    hides, `update` lifts any finger on it, so `T:jump` is never held unseen.
   - The plaque's card keeps clear of the bar where that leaves it 150 px, so it
     sits further left than without the jump. Where it does not (iPhone SE,
     iPhone 16, Moto G4) the card covers the bar, and the bar is not drawn
