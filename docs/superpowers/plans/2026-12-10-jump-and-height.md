@@ -61,7 +61,7 @@ Notes: `input.md`, `controller.md`, `dev-menu.md`.
   - `setJump(on)` in `src/dev/30_jump.js`, on `DF`: sets `DEV.jump`, calls `jumpBinds(on)`, `loadOpt()`, `renderControls()`, `TOUCH.relayout()` and `devRender()`.
   - The save: while on, `b.dodge` keeps the key dodge has with the jump off, and `j: { dodge, jump }` holds the keys with it on.
 
-- [ ] **Step 1: The harness flag.** `test.mjs` adds `jump=0` to the page's query unless `process.env.JUMP` is set. `src/dev/30_jump.js` calls `setJump(new URLSearchParams(location.search).get("jump") !== "0")` inside its `devHost(location)` check, after `10_dev.js` has made `DEV`. Run `t16`, `t17` and `t18`; expected: all passed.
+- [ ] **Step 1: The harness flag.** `test.mjs` adds `jump=0` to the page's query unless `process.env.JUMP` is set, for both the http address and the `FILE=1` one; so do the scripts that open the page themselves (`tests/coop-caves.mjs`, `tests/coop-e2e.mjs`, `tests/t30-nogl.mjs`, and any other that serves a plain build). `src/dev/30_jump.js` calls `setJump(new URLSearchParams(location.search).get("jump") !== "0")` inside its `devHost(location)` check, after `10_dev.js` has made `DEV`. Run `t16`, `t17` and `t18`; expected: all passed.
 - [ ] **Step 2: Write the failing test** `tests/t54.mjs` (mode `title`), steps:
   - "defaults": `DEFAULT_BINDS.jump === "Space"`, `DEFAULT_BINDS.dodge === "KeyC"`, `DEFAULT_PAD.jump === "P:0"`, `PAD_LAYOUTS.face.jump === "P:0"`.
   - "an old save": with a save `{ b, o, pv: 2, p }` and no `j`, loading gives `[dodge, jump]`:
@@ -159,7 +159,7 @@ Notes: `player.md`, `height.md`.
 - Consumes: Task 3's functions, `held` and `hit`.
 - Produces on `p`: `y` (feet), `vy`, `air` (off the ground, in any state), `on` (the block stood on, or null), `coyT`, `jumpT`, `topY` (highest since leaving the ground), `noise` (seconds), `runMem` (`{ x, z, t }`); and the state `"air"`, which `free`, `guard`, `dtail` and `dodge` become when the ground goes.
 - Produces in `06i`:
-  - `heightClear(p)`: zeroes all of the above; called where `kx` and `kz` are zeroed in `makePlayer`, `setClass`, `resetRun` and `respawn`.
+  - `heightClear(p, y = 0)`: puts the feet at `y` and zeroes the rest of the above; called where `kx` and `kz` are zeroed in `makePlayer`, `setClass`, `resetRun` and `respawn`. `setClass` passes the height of what is straight below the player, so changing class on a platform leaves them on it; a world whose start is not at 0 (`w.spawnY`, else 0) is entered and respawned in at that height.
   - `jumpPress(p)`, `tryJump(p) -> bool`, `airSteer(p, ix, iz, il, dt)`.
   - `bodyMove(p, dx, dz, dt, edge)`: in place of `p.x += ...; p.z += ...` in `playerUpdate`. With `edge` the move stops where the ground at the player's level ends.
   - `fallStep(p, dt)`: gravity, landing and riding; also run for a dead player. States `blink`, `grapple`, `execute`, `hang` and `climb` hang free of it.
@@ -179,7 +179,7 @@ Notes: `player.md`, `height.md`.
   - "noise": a husk 6 m away facing away stays unaware through a walk and wakes on a landing; a fall of 0.9 m does not wake it and one of 1.1 m does.
   - "not now": while rooted, held, in `hit`, `gbreak`, `mend` or a plaque close-up a press does not leave the ground.
   - "water": in sewer 2, a sprint jump begun in water has `0.6` of the dry take-off speed, and one begun dry over water keeps its speed and makes no wade sound.
-  - "leaving in mid-air": `enterHub()`, `setClass()` and `newRun(1)` at the top of a jump each give `p.y === 0`, `!p.air`, `p.vy === 0`.
+  - "leaving in mid-air": `enterHub()`, `setClass()` and `newRun(1)` at the top of a jump each give `p.y === 0`, `!p.air`, `p.vy === 0`; `setClass()` at the top of a jump over a block topped at 5 gives `p.y === 5`.
   - "left thumb": with `TOUCH.on`, the stick let go at a sprint and Jump pressed 0.2 s later launches at sprint speed the same way; at 0.3 s it does not; with no jump the player stops as today.
 - [ ] **Step 2: Run** `JUMP=1 SCRIPT=$PWD/tests/t57.mjs node test.mjs smoke`; expected: FAIL.
 - [ ] **Step 3: Implement.** Decisions the tests leave open:
@@ -201,7 +201,7 @@ Notes: `player.md`, `height.md`.
 
 - [ ] **Step 1: Write the failing test** `tests/t58.mjs` (smoke, tanker):
   - "walls": from a stand, forward held, walls of 1.6, 2, 2.4 and 2.8 m end with `p.y` the wall's top and state `free`; one of 3.1 m does not.
-  - "gaps": sprint gaps of 5.5 and 6 m to the same level are caught by the hands; 7 m is not, for the fastest class.
+  - "gaps": the tanker's sprint jump over gaps of 5.5 and 6 m to the same level is caught by the hands and ends on top; with no stick held at the far side (so no catch) the fastest class does not get its feet onto the far side of a 7 m gap.
   - "hang, then choose": forward let go as it catches leaves `hang` for 2 s at `top - 1.6`; then forward climbs in 0.45 s within 0.05; Jump climbs; back lets go; Dodge lets go.
   - "not again at once": after letting go with forward held it is not caught for 0.3 s.
   - "no room": a ledge with a slab 1.5 m over it is not caught.
@@ -250,7 +250,7 @@ Notes: `dev-menu.md`, `zones.md`, `rendering.md`.
 
 **Interfaces:**
 - Produces:
-  - `genCourse() -> world`: a `blockWorld` with `floorAt` -12 outside the blocks, plus `courses: [{ id, name, pad: { x, y, z, yaw }, box, kill, way }]`, ids `steps, gaps, sprint, ledges, tower, movers, rise, fight` in that order. `box` is the area that counts as being in it, `kill` the height below which it resets, `way` the intended line as `[{ x, y, z, how: "walk" | "sprint" | "jump" | "sprintjump" | "grab" | "wait", b }]`.
+  - `genCourse() -> world`: a `blockWorld` with `floorAt` -12 outside the blocks, plus `courses: [{ id, name, pad: { x, y, z, yaw }, box, kill, way }]`, ids `steps, gaps, sprint, ledges, tower, movers, rise` in that order, with room off the middle platform for `fight`, which Task 11 adds as the eighth. `box` is the area that counts as being in it, `kill` the height below which it resets, `way` the intended line as `[{ x, y, z, how: "walk" | "sprint" | "jump" | "sprintjump" | "grab" | "wait", b }]`.
   - `COURSE_SIZES`: `steps: [0.3, 0.6, 0.9, 1.2], drops: [1, 3, 6], gaps: [1, 2, 3], sprint: [3.5, 4, 4.5, 5], walls: [1.6, 2, 2.4, 2.8], hands: [5.5, 6], rise: [0.5, 1, 1.6]` (the last in m/s).
   - `enterCourse(id = null)`, `courseReset()`, `courseUpdate(dt)` in `06j`; `G.course = { at, rise: { y, v, on } | null }`, `null` in every other world and cleared in `resetRun`.
   - On `DF`: `devCourse(id)`, behind dev buttons "Test world" and one for each course.
@@ -352,7 +352,7 @@ Notes: `enemies.md`, `d-enemies.md`, `crocodile.md`.
   - `eWorld(e)`: `levelOf(G.world, e.lv)`. `eSees(e) -> bool`: `sees3` from the enemy's eyes to the player's chest.
   - `canReach(e) -> bool`: the bands meet, and `eWorld(e).fieldAt(p.x, p.z) >= e.r - reach`, `reach` the longest of its attacks.
   - State `"cover"`, `e.nrT` (seconds out of reach; does not count while `p.air`), `coverSpot(e) -> { x, z }`, `coverUpdate(e, dt)`; numbers `COVER = { after: 3, stay: 8, look: 14 }`.
-  - Course `fight`: a pen with blocks of 1.3 and 2.5 m, two husks, a brute and a spitter, made by `courseFoes()` on entry and on reset; `G.course.trap = { t, x, z }`, a slam every 4 s at the marked spot, warned for 1 s by the Warden's red ring and judged through `hurtPlayer(dmg, null, { dmg, px, pz, lv, ground: 0.4 })`.
+  - Course `fight`, added to `genCourse` with its pad, way and dev button: a pen with blocks of 1.3 and 2.5 m, two husks, a brute and a spitter, made by `courseFoes()` on entry and on reset; `G.course.trap = { t, x, z }`, a slam every 4 s at the marked spot, warned for 1 s by the Warden's red ring and judged through `hurtPlayer(dmg, null, { dmg, px, pz, lv, ground: 0.4 })`.
 
 - [ ] **Step 1: Write the failing test** `tests/t64.mjs` (smoke):
   - "round, not through": a husk on the floor reaches a player behind a 4 m wide block, and at no step is inside it.
