@@ -127,10 +127,10 @@ Notes: `world.md`, `zones.md`.
   - `standAt(w, x, z, y, r) -> bool`: support within 0.05 m of `y`, and `roomAt(..., JUMP.body)`.
   - `blockPush(w, o, r, y, h, skip)`: pushes `o.x, o.z` out of blocks that meet `[y, y + h]`, ignoring tops at or under `y + skip`; returns the block touched or `null`.
   - `blockUnder(w, x, z, y, r) -> number`: the lowest underside above `y` over the body, else `Infinity`.
-  - `blockHit(w, ax, ay, az, bx, by, bz) -> number`: 0 to 1 along the line to the first block, or 1.
-  - `sees3(w, ax, ay, az, bx, by, bz) -> bool`: `w.los` on the flat and `blockHit === 1`.
+  - `blockRay(w, ax, ay, az, bx, by, bz) -> number`: 0 to 1 along the line to the first block, or 1.
+  - `sees3(w, ax, ay, az, bx, by, bz) -> bool`: `w.los` on the flat and `blockRay === 1`.
   - `blockGap(w, x, y, z) -> number`: signed distance to the nearest block, or `Infinity`.
-  - `blocksStep(w, dt)`: advances `w.blockT` and the moving blocks.
+  - `blocksStep(w, dt)`: advances `w.blockT` and the moving blocks. `blocksReset(w)`: the clock back to 0, nobody carried.
   - `blockWorld({ half, floor, ceil, list, spawn, spawnYaw, labels }) -> world`: an open square world of the full shape, its mesh in `pos` and `col` (static blocks only; tops lighter than sides, with a bright rim 0.08 m wide on every top edge).
 - Produces, in `06j`: `enterBlocks(w)`: ends a co-op run as `enterHub` does, sets `G.zone = "course"`, the air, the mesh, `resetRun()`, the player and the camera. It records no run.
 - Produces, in `tests/lib/jump.mjs`: `jstep(name, body, shot)`, whose body has `G, p, w, cam`, `world(list, opts)` (enters a `blockWorld`, half 40, floor 0, ceil 30), `at(x, y, z, yaw)`, `tap(a)`, `down(a)`, `up(a)`, `run(s, each, hz = 60)` stepping `DF.update(1 / hz)`, and `near(a, b, e)`.
@@ -139,7 +139,7 @@ Notes: `world.md`, `zones.md`.
   - "support": on blocks topped at 2 and 5 over one spot, `supportAt` from y 3, 6 and 1 gives 2, 5 and 0; 0.19 m past an edge it still holds and at 0.21 it does not.
   - "room": under a slab with its underside at 1.7 no room for 1.8, at 1.9 room.
   - "push": a body half inside a block's side ends flush (gap `r` within 0.01) on the near side; one inside a corner ends clear of both faces.
-  - "lines": `blockHit` through a 1 m cube from 4.5 m away over 10 m is 0.45 within 0.001; over its top is 1; `sees3` is false through it, true over it.
+  - "lines": `blockRay` through a 1 m cube from 4.5 m away over 10 m is 0.45 within 0.001; over its top is 1; `sees3` is false through it, true over it.
   - "moving": after `per / 4` a block with `amp: 3` is 3 m along and its steps' `dx` sum to 3 within 0.01.
   - "every world has the shape": cave 1, the hall, sewer 2 and grove 1 have `blocks.length === 0`, `floorAt(spawn) === 0`, and `sees3` at 1 m agrees with `los` on 200 seeded pairs.
 - [ ] **Step 2: Run** `JUMP=1 SCRIPT=$PWD/tests/t56.mjs node test.mjs smoke`; expected: FAIL, `makeBlocks` not defined.
@@ -376,7 +376,7 @@ Notes: `player.md`, `hidden-classes.md`.
 - Test: `tests/t65.mjs`
 
 **Interfaces:**
-- Consumes: `standAt`, `blockHit`, `bodyMove`'s `edge`.
+- Consumes: `standAt`, `blockRay`, `bodyMove`'s `edge`.
 - Produces: `p.by` and `p.gy` (the height a Blink or Grapple ends at); each rift end's `y`.
 
 - [ ] **Step 1: Write the failing test** `tests/t65.mjs` (smoke):
