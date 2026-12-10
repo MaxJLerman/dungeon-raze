@@ -57,7 +57,39 @@ export default [
     world([[-0.25, 2, 0, 0.2, 2, 8], [0.25, 2, 0, 0.2, 2, 8]]);
     const sq = [-0.14, -0.1, 0, 0.1, 0.14].map((x) => push(x, 0));
     c.squeezed = sq.every((o) => o.b && o.x > -0.15 && o.x < 0.15 && !DF.roomAt(w, o.x, o.z, 0, r, 1.8));
-    return all(c, { sides: xz(sides), ins: xz(ins), sq: xz(sq) });`),
+    // clipping a corner, and pushed round it by the blocks beside, so that the
+    // straight line from start to end goes through the corner: it ends clear
+    world([[0.7, 2, -0.1, 0.6, 2, 0.2], [0.5, 2, 0.4, 1.2, 2, 0.4], [-0.5, 2, 0, 1.4, 2, 1.1]]);
+    const round = push(0.3, 0.1); c.round = DF.roomAt(w, round.x, round.z, 0, r, 1.8) && DF.blockRay(w, 0.3, 1, 0.1, round.x, 1, round.z) < 1;
+    // and one between two corners that each push it at the other
+    world([[-0.7, 2, 0.7, 1.4, 2, 1.3], [-0.7, 2, -0.7, 0.4, 2, 0.5]]);
+    const clip = [push(-0.9, 0), push(-0.95, 0.02)]; c.clip = clip.every((o) => o.b && DF.roomAt(w, o.x, o.z, 0, r, 1.8));
+    return all(c, { sides: xz(sides), ins: xz(ins), sq: xz(sq), clip: xz([round, ...clip]) });`),
+  jstep("walking", `
+    const r = 0.45, STEPS = [0.081, 0.12, 0.147, 0.25], SIDE = [-0.4, -0.2, -0.05, 0, 0.01, 0.1, 0.3], c = {}, bad = [];
+    const walk = (o, dx, dz, n, each) => { let b = null; for (let i = 0; i < n; i++) { b = DF.blockWalk(w, o, dx, dz, r, 0, 1.8, 0.35) || b; if (each) each(o); } return b; };
+    const room = (o) => DF.roomAt(w, o.x, o.z, 0, r, 1.8);
+    // a slot between two blocks, its mouth at z 0 and its far side at 4
+    const slot = (gap) => world([[-2 - gap / 2, 2, 2, 4, 2, 4], [2 + gap / 2, 2, 2, 4, 2, 4]]);
+    for (const gap of [0.75, 0.8, 0.85, 0.88]) { slot(gap); for (const s of STEPS) for (const x of SIDE) { const o = { x, z: -2 }; let past = false, tight = false;
+      const b = walk(o, 0, s, 300, () => { past = past || o.z > 0; tight = tight || !room(o); }); if (past || tight || !b || o.z < -0.5) bad.push([gap, s, x, o.x, o.z]); } }
+    c.narrow = bad.length === 0;
+    slot(0.95); c.wide = STEPS.every((s) => SIDE.every((x) => { const o = { x, z: -2 }; let tight = false; walk(o, 0, s, Math.ceil(9 / s), () => { tight = tight || !room(o); }); return o.z > 4.5 && !tight; }));
+    // a lip is no obstacle, and nothing is with no blocks
+    world([[0, 0.3, 2, 8, 0.3, 4]]); { const o = { x: 0, z: -1 }; c.lip = walk(o, 0, 0.1, 30) === null && near(o.z, 2, 1e-9); }
+    world([]); { const o = { x: 39.9, z: 0 }; c.none = DF.blockWalk(w, o, 0.2, 0.1, r, 0, 1.8, 0.35) === null && o.x === 39.9 + 0.2 && o.z === 0.1; }
+    // along a wall of three blocks, pushing into it: the way along is all kept
+    world([[-4, 2, 2, 4, 2, 4], [0, 2, 2, 4, 2, 4], [4, 2, 2, 4, 2, 4]]);
+    c.along = STEPS.every((s) => [1, -1].every((d) => { const o = { x: -5 * d, z: -r }, n = Math.floor(9 / s), b = walk(o, s * d * 0.8, s * 0.6, n); return b && near(o.x, -5 * d + n * s * d * 0.8) && near(o.z, -r) && room(o); }));
+    // an outside corner is gone round, on either side of it
+    c.outside = STEPS.every((s) => [6.05, 6.2, 6.4, -6.05, -6.4].every((x) => { const o = { x, z: -2 }; let tight = false; walk(o, 0, s, Math.ceil(10 / s), () => { tight = tight || !room(o); }); return o.z > 4.5 && !tight; }));
+    // an inside corner holds it, and lets it go again
+    world([[0, 2, 2, 8, 2, 4], [6, 2, -2, 4, 2, 12]]);
+    c.insideHeld = STEPS.every((s) => { const o = { x: 1, z: -3 }; let tight = false; walk(o, s * 0.7, s * 0.7, 120, () => { tight = tight || !room(o); }); const held = near(o.x, 4 - r) && near(o.z, -r) && !tight;
+      const n = Math.floor(2 / s), p = { ...o }; walk(o, -s, 0, n); walk(p, 0, -s, n); return held && near(o.x, 4 - r - n * s) && near(p.z, -r - n * s); });
+    // one that a block came over is let out, along a gap too narrow for it too
+    slot(0.5); { const o = { x: 0, z: 2 }; walk(o, 0, 0.1, 60); c.out = o.z > 4.5 && room(o); const q = { x: 0.6, z: 2 }, b = walk(q, 0, 0, 1); c.still = b === w.blocks[1]; }
+    return all(c, { bad: bad.slice(0, 4) });`),
   jstep("lines", `
     world([[0, 1, 0, 1, 1, 1], [10, 2, 0, 2, 2, 2], [12, 2, 0, 2, 2, 2]]);
     const hit = (...q) => DF.blockRay(w, ...q), sees = (...q) => DF.sees3(w, ...q);
@@ -68,8 +100,20 @@ export default [
       seam: near(hit(11, 1, -5, 11, 1, 5), 0.4, 0.001),
       first: near(hit(-5, 0.5, 0, 15, 0.5, 0), 0.225, 0.001),
       sees: !sees(-5, 0.5, 0, 5, 0.5, 0) && sees(-5, 1.2, 0, 5, 1.2, 0), walls: !sees(0, 5, 0, 45, 5, 0) };
+    // touching is the same on every face of a lone block: along each of its edges
+    // and faces, and a rounding or half a millimetre into it, a line goes by; 2 mm in it does not
+    const faces = (by) => [[-5, 1 - by, 0.2, 5, 1 - by, 0.2], [-5, by, 0.2, 5, by, 0.2], [-0.5 + by, 0.5, -5, -0.5 + by, 0.5, 5], [0.5 - by, 0.5, -5, 0.5 - by, 0.5, 5], [-5, 0.5, -0.5 + by, 5, 0.5, -0.5 + by], [-5, 0.5, 0.5 - by, 5, 0.5, 0.5 - by], [0.5 - by, 5, 0.1, 0.5 - by, -5, 0.1]].map((q) => hit(...q));
+    c.touch = [0, 1e-12, -1e-12, 5e-4].every((by) => faces(by).every((t) => t === 1)); c.inIt = faces(0.002).every((t) => t < 0.5 && t > 0.4);
+    c.rider = hit(0, 1 - 1e-12, 0, 5, 2, 0) === 1 && hit(-5, 4, 0, 0, 1 - 1e-12, 0) === 1 && sees(0, 1 - 1e-12, 0, 5, 1, 0);
     const gap = (...q) => DF.blockGap(w, ...q);
     c.gap = near(gap(-3, 0.5, 0), 2.5) && near(gap(0, 4, 0), 3) && near(gap(0, 0.5, 0.2), -0.3) && near(gap(-3.5, 5, 0), 5);
+    // blocks that share a face have no crack there, nor where the edges of four
+    // meet, and the outside of the wall they make still lets a line by
+    world([[1, 1, 1, 2, 1, 2], [3, 1, 1, 2, 1, 2], [1, 2, 1, 2, 1, 2], [3, 2, 1, 2, 1, 2], [1, 2, 3, 2, 2, 2], [3, 2, 3.5, 2, 2, 3]]);
+    const J = [0, 1e-12, -1e-12, 5e-4, -5e-4];
+    c.face = J.every((j) => [[2 + j, 0.5, -5, 2 + j, 0.5, 9], [-5, 1 + j, 1, 9, 1 + j, 1], [2 + j, 9, 1, 2 + j, -5, 1], [-5, 0.5, 2 + j, 9, 0.5, 2 + j]].every((q) => hit(...q) < 0.6 && hit(...q) > 0.3));
+    c.edge = J.every((j) => J.every((k) => hit(2 + j, 1 + k, -5, 2 + j, 1 + k, 9) < 0.4 && hit(2 + j, 9, 2 + k, 2 + j, -5, 2 + k) < 0.55));
+    c.overSeams = J.every((j) => hit(-5, 2 + j, 1, 9, 2 + j, 1) === 1 && hit(2, 2 + j, -5, 2, 2 + j, 9) === 1 && hit(-5, 1, j, 9, 1, j) === 1);
     world([]); c.none = DF.blockRay(w, -5, 0.5, 0, 5, 0.5, 0) === 1 && DF.blockGap(w, 0, 0, 0) === Infinity && DF.blockUnder(w, 0, 0, 0, 1) === Infinity && DF.blockPush(w, { x: 0, z: 0 }, 0.45, 0, 1.8, 0) === null;
     return all(c);`),
   jstep("moving", `

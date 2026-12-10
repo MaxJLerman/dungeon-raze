@@ -13,8 +13,10 @@
 // Heights and gaps this close count as touching and no more, so that feet on a
 // top, a head at an underside and a body flush with a side stay so after rounding.
 const BLOCK_EPS = 0.001;
-// how often blockPush looks again for a block the last push left it in
-const BLOCK_PASSES = 8;
+// How often blockPush looks again for a block the last push left it in. Most
+// pushes need one or two; two corners only just too near each other for the body
+// need the most, as each push undoes most of the last.
+const BLOCK_PASSES = 100;
 
 // Blocks from [x, y, z, w, h, d, mv?]: x and z its middle, y its top, w, h and d
 // its size along x, y and z. A moving one is where its clock's 0 puts it.
@@ -109,65 +111,77 @@ function standAt(w, x, z, y, r) {
   const s = supportAt(w, x, z, y + 0.05);
   return Math.abs(s.y - y) <= 0.05 + BLOCK_EPS && roomAt(w, x, z, s.y, r, JUMP.body);
 }
+// Whether a block is a wall to a body from y to y + h: it reaches into those
+// heights and its top is over y + skip, so it is no lip to be walked over
+function blockWall(b, y, h, skip) {
+  return b.y1 > y + skip + BLOCK_EPS && blockMeets(b, y, y + h);
+}
+// Whether a body of radius r is clear of every block that is a wall to it. Only
+// blocks are asked (roomAt asks the walls and the ceiling too).
+function blockFree(w, o, r, y, h, skip) {
+  for (const b of w.blocks)
+    if (blockWall(b, y, h, skip) && blockFar(b, o.x, o.z) < r - BLOCK_EPS) return false;
+  return true;
+}
+// Whether a middle going from a to o on the flat would go into or through one of
+// walls (blockWalls) that it is not in already
+function blockCross(walls, a, o) {
+  const out = walls.filter((b) => blockFar(b, a.x, a.z) > 0);
+  return blocksLine(out, a.x, 0, a.z, o.x, 0, o.z) < 1;
+}
+// The footprints of the blocks that are walls to a body, all of one height, as a
+// low block beside a high one is one wall to it; b is the block
+function blockWalls(w, y, h, skip) {
+  return w.blocks
+    .filter((b) => blockWall(b, y, h, skip))
+    .map((b) => ({ x0: b.x0, x1: b.x1, y0: -1, y1: 1, z0: b.z0, z1: b.z1, b }));
+}
 // Pushes o out on the flat of every block that meets a body of radius r from y
 // to y + h, but those whose top is at or under y + skip (a lip walked over).
 // Returns the block it was furthest into, or null when it touched none. Each
 // pass leaves the block the body is furthest into, so the order of the list
-// does not matter and a seam in a wall of blocks does not catch. Between two
-// blocks with no room it ends after BLOCK_PASSES with the body still in one of
-// them (roomAt says so), and never takes o through a block.
+// does not matter and a seam in a wall of blocks does not catch. No pass takes
+// the middle into or through another block: the pushing stops there. So where
+// there is no room between two blocks the body is left without it (blockFree).
 function blockPush(w, o, r, y, h, skip) {
-  if (!w.blocks.length) return null;
-  const top = y + h,
-    low = y + skip,
-    solid = (b) => b.y1 > low + BLOCK_EPS && blockMeets(b, y, top),
-    sx = o.x,
-    sz = o.z;
+  if (blockFree(w, o, r, y, h, skip)) return null;
+  const walls = blockWalls(w, y, h, skip);
   let first = null;
   for (let i = 0; i < BLOCK_PASSES; i++) {
     let hit = null,
       deep = BLOCK_EPS,
-      out = null;
-    for (const b of w.blocks) {
-      if (!solid(b)) continue;
+      to = null;
+    for (const b of walls) {
       const d = blockFar(b, o.x, o.z);
       if (r - d <= deep && d > 0) continue;
       // with its middle in the block it leaves by a face
-      const e = d > 0 ? null : blockExit(w, b, o, r, solid),
+      const e = d > 0 ? null : blockExit(w, walls, b, o, r),
         in_ = e ? r + e.d : r - d;
       if (in_ <= deep) continue;
       hit = b;
       deep = in_;
-      out = e;
+      to = e;
     }
     if (!hit) break;
-    first = first || hit;
-    if (out) {
-      o.x = out.x;
-      o.z = out.z;
-    } else {
-      const cx = clamp(o.x, hit.x0, hit.x1),
-        cz = clamp(o.z, hit.z0, hit.z1),
-        k = r / Math.hypot(o.x - cx, o.z - cz);
-      o.x = cx + (o.x - cx) * k;
-      o.z = cz + (o.z - cz) * k;
+    first = first || hit.b;
+    if (!to) {
+      const x = clamp(o.x, hit.x0, hit.x1),
+        z = clamp(o.z, hit.z0, hit.z1),
+        k = r / Math.hypot(o.x - x, o.z - z);
+      to = { x: x + (o.x - x) * k, z: z + (o.z - z) * k };
     }
+    if (blockCross(walls, o, to)) break;
+    o.x = to.x;
+    o.z = to.z;
   }
-  // pushed off one block and out of the far side of another: back to where it was
-  if (first)
-    for (const b of w.blocks)
-      if (solid(b) && blockFar(b, sx, sz) > 0 && blockLine(b, sx, b.y0, sz, o.x, b.y0, o.z) < 1) {
-        o.x = sx;
-        o.z = sz;
-        break;
-      }
   return first;
 }
-// Where a body whose middle is in block b leaves it, as { x, z, d }, d the way to
-// the face: by the nearest face that is open where it leaves, or the nearest of
-// all when none is. A face with another block or rock against it (a seam) is not
-// open; one with another block near it is, and the next pass leaves that.
-function blockExit(w, b, o, r, solid) {
+// Where a body whose middle is in b, one of walls, leaves it, as { x, z, d }, d
+// the way to the face: by the nearest face that is open where it leaves, or the
+// nearest of all when none is. A face with another block or rock against it (a
+// seam) is not open; one with another block near it is, and the next pass leaves
+// that.
+function blockExit(w, walls, b, o, r) {
   // fx and fz: a point just outside the face
   const n = 0.01,
     ways = [
@@ -180,9 +194,44 @@ function blockExit(w, b, o, r, solid) {
     ways.find(
       (q) =>
         w.fieldAt(q.x, q.z) > 0 &&
-        !w.blocks.some((c) => c !== b && solid(c) && blockFar(c, q.fx, q.fz) === 0),
+        !walls.some((c) => c !== b && blockFar(c, q.fx, q.fz) === 0),
     ) || ways[0]
   );
+}
+// One flat part of a body's move, best under r long, and the push out of what it
+// meets (blockPush). Returns the block touched, or null. A body that began clear
+// of blocks always ends clear: where the whole move would not, it goes along one
+// axis alone, the longer first, and else it stays. So it slides along a wall and
+// is kept out of a gap too narrow for it, which pushes alone would let it creep
+// into. One that began without room (a moving block came over it) is not held to
+// that, so that it can get out. With no blocks it adds dx and dz and no more.
+// Only blocks are asked: the walls are the caller's (w.resolve).
+function blockWalk(w, o, dx, dz, r, y, h, skip) {
+  if (!w.blocks.length) {
+    o.x += dx;
+    o.z += dz;
+    return null;
+  }
+  const from = { x: o.x, z: o.z },
+    held = blockFree(w, o, r, y, h, skip),
+    // from clear of everything, a step this short cannot take the middle through
+    // a block and end clear
+    sure = held && Math.hypot(dx, dz) < r,
+    wide = Math.abs(dx) >= Math.abs(dz);
+  let hit = null;
+  for (let i = 0; i < 3; i++) {
+    o.x = from.x + (i === 0 || (i === 1) === wide ? dx : 0);
+    o.z = from.z + (i === 0 || (i === 1) !== wide ? dz : 0);
+    if (!sure && blockCross(blockWalls(w, y, h, skip), from, o)) continue;
+    // null when the step met nothing, as nearly all do
+    const b = blockPush(w, o, r, y, h, skip);
+    hit = hit || b;
+    if (!b) return hit;
+    if (!held || blockFree(w, o, r, y, h, skip)) return hit;
+  }
+  o.x = from.x;
+  o.z = from.z;
+  return held ? hit : blockPush(w, o, r, y, h, skip);
 }
 // The lowest underside at or above y over any part of a body of radius r, or
 // Infinity. The ceiling is not asked (ceilAt).
@@ -192,20 +241,18 @@ function blockUnder(w, x, z, y, r) {
     if (b.y0 > y - BLOCK_EPS && b.y0 < low && blockFar(b, x, z) < r - BLOCK_EPS) low = b.y0;
   return low;
 }
-// How far along the line from a to b one block is met, 0 to 1 (0 from inside
-// it), or 1 when it is not. A line that only touches is not stopped, so one may
-// start or end on a face and run along a top; one along the plane where two
-// blocks meet is stopped, as each holds its lower faces (x0, y0, z0).
-function blockLine(b, ax, ay, az, bx, by, bz) {
+// How far along the line from a to b it goes into the box b less e on every side,
+// 0 to 1 (0 from inside it), or 1 when it does not
+function blockLine(b, e, ax, ay, az, bx, by, bz) {
   let t0 = 0,
     t1 = 1;
   for (let i = 0; i < 3; i++) {
     const a = i === 0 ? ax : i === 1 ? ay : az,
       d = (i === 0 ? bx : i === 1 ? by : bz) - a,
-      lo = i === 0 ? b.x0 : i === 1 ? b.y0 : b.z0,
-      hi = i === 0 ? b.x1 : i === 1 ? b.y1 : b.z1;
+      lo = (i === 0 ? b.x0 : i === 1 ? b.y0 : b.z0) + e,
+      hi = (i === 0 ? b.x1 : i === 1 ? b.y1 : b.z1) - e;
     if (d === 0) {
-      if (a < lo || a >= hi) return 1;
+      if (a <= lo || a >= hi) return 1;
       continue;
     }
     const p = (lo - a) / d,
@@ -216,12 +263,53 @@ function blockLine(b, ax, ay, az, bx, by, bz) {
   }
   return t0;
 }
-// How far along the line from a to b the first block stands, 0 to 1, or 1 when
-// none does
-function blockRay(w, ax, ay, az, bx, by, bz) {
-  let t = 1;
-  for (const b of w.blocks) t = Math.min(t, blockLine(b, ax, ay, az, bx, by, bz));
+// How far along the line from a to b the first of a list of boxes stands, 0 to 1,
+// or 1 when none does. Touching is not meeting: a line is stopped only
+// BLOCK_EPS into a box, so it may start or end on any face, run along one, or be
+// a rounding under a top. Boxes that share a face are one there: what that leaves
+// open between them is filled (blockJoins), and then, as that still leaves a
+// thread open where the edges of three or four boxes meet, once more.
+function blocksLine(list, ax, ay, az, bx, by, bz) {
+  const e = BLOCK_EPS;
+  let t = 1,
+    near = null;
+  for (const b of list) {
+    if (blockLine(b, -2 * e, ax, ay, az, bx, by, bz) === 1) continue;
+    t = Math.min(t, blockLine(b, e, ax, ay, az, bx, by, bz));
+    (near = near || []).push(b);
+  }
+  if (!near || near.length < 2) return t;
+  const cut = near.map((b) => ({ x0: b.x0 + e, x1: b.x1 - e, y0: b.y0 + e, y1: b.y1 - e, z0: b.z0 + e, z1: b.z1 - e }));
+  for (const j of blockJoins([...cut, ...blockJoins(cut)])) t = Math.min(t, blockLine(j, 0, ax, ay, az, bx, by, bz));
   return t;
+}
+// The boxes that fill the cracks between those of a list: for every two face to
+// face along one axis, no further apart than the cut of both and a rounding,
+// what lies between them, a little into each
+function blockJoins(list) {
+  const e = BLOCK_EPS,
+    out = [];
+  for (let i = 0; i < list.length; i++)
+    for (let k = i + 1; k < list.length; k++) {
+      const j = {};
+      let cracks = 0;
+      for (const ax of ["x", "y", "z"]) {
+        const lo = Math.max(list[i][ax + "0"], list[k][ax + "0"]),
+          hi = Math.min(list[i][ax + "1"], list[k][ax + "1"]),
+          crack = lo >= hi;
+        // one crack fills; two is an edge, and further apart is open
+        if (crack) cracks += lo - hi <= 3 * e ? 1 : 3;
+        j[ax + "0"] = crack ? hi - e / 2 : lo;
+        j[ax + "1"] = crack ? lo + e / 2 : hi;
+      }
+      if (cracks === 1) out.push(j);
+    }
+  return out;
+}
+// How far along the line from a to b the first block stands, 0 to 1 (0 from
+// inside one), or 1 when none does
+function blockRay(w, ax, ay, az, bx, by, bz) {
+  return blocksLine(w.blocks, ax, ay, az, bx, by, bz);
 }
 // A clear line between two points at their heights: no wall on the flat
 // (w.los) and no block

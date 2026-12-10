@@ -1056,6 +1056,7 @@ window.DF = {
   roomAt,
   standAt,
   blockPush,
+  blockWalk,
   blockUnder,
   blockRay,
   sees3,

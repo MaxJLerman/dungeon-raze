@@ -76,7 +76,8 @@ the player walks through them.
 | `supportAt(w, x, z, y, pad)` | `{ y, b }`: the highest top at or under `y` whose footprint, `pad` (`JUMP.foot`) wider on every side, holds the point; else the floor, `b` null. Of level tops, the one the point is over or nearest to. A top under the floor is none |
 | `roomAt(w, x, z, y, r, h)` | a body fits there: clear of blocks, walls and the ceiling. It does not ask what is under it |
 | `standAt(w, x, z, y, r)` | something to stand on within 0.05 m of `y`, and room for the player on it |
-| `blockPush(w, o, r, y, h, skip)` | moves `o.x, o.z` out of the blocks met from `y` to `y + h`, but those topped at or under `y + skip`; returns the one it was furthest into, or null |
+| `blockPush(w, o, r, y, h, skip)` | moves `o.x, o.z` out of the blocks met from `y` to `y + h`, but those topped at or under `y + skip`; returns the one it was furthest into, or null. For a body that is already in a block |
+| `blockWalk(w, o, dx, dz, r, y, h, skip)` | one flat part of a move and the push out of what it meets; returns the block touched, or null. **This is how a body moves** |
 | `blockUnder(w, x, z, y, r)` | the lowest underside at or above `y` over the body, or `Infinity`. The ceiling is not asked |
 | `blockRay(w, ax, ay, az, bx, by, bz)` | how far along the line the first block stands, 0 to 1; 1 is none. 0 from inside one |
 | `sees3(w, ax, ay, az, bx, by, bz)` | `w.los` on the flat and no block between |
@@ -86,16 +87,31 @@ the player walks through them.
   as touching. So `supportAt` finds a top up to 1 mm over `y` (feet resting on it
   always find it again after rounding), a gap of just 1.8 m has room for 1.8 m,
   and a body pushed flush with a side has room there.
-- **A line that only touches a face is not stopped**: it may start or end on one,
-  or run along a top. One along the plane where two blocks meet is stopped, as a
-  block holds its lower faces (`x0`, `y0`, `z0`) and not its upper ones.
-- **`blockPush` always ends.** Each of at most `BLOCK_PASSES` (8) passes leaves
+- **A line that only touches is not stopped**, on any face: it may start or end
+  on one, run along one, or run up to 1 mm inside one. It is stopped once it is
+  deeper, so `blockRay` gives the place 1 mm in. Blocks that share a face (no
+  more than 1 mm apart) have no crack there for a line, nor where the edges of
+  three or four meet: `blocksLine` fills what the 1 mm leaves open. Two that
+  share only an edge are open along it.
+- **Move a body with `blockWalk`, never by a push alone.** Pushes let a body creep
+  into a gap narrower than itself a little each step, until its middle is past
+  the mouth. `blockWalk` refuses that: a step that began clear of blocks ends
+  clear, or goes along one axis alone (the longer first), or is not taken. Lips
+  within `skip` are no obstacle to it. Keep a part under `r` long. A body that
+  began without room, as when a moving block came over it, is not held to this,
+  so that it can get out. It asks blocks only: call `w.resolve` after it, which
+  knows nothing of blocks, so a gap between a block and a cave wall is not kept
+  shut.
+- **`blockPush` always ends.** Each of at most `BLOCK_PASSES` (100) passes leaves
   the block the body is furthest into, so the list's order does not matter and
-  the seams of a wall made of several blocks do not catch. Where there is no room
-  between two blocks the body is left in one of them: ask `roomAt` after it. It
-  never takes a middle that was outside every block through one, however thin.
-  Over 403,500 steps of 0.25 m from a spot with room, among random blocks, it
-  left a body short of room 5 times, by 5 mm at most.
+  the seams of a wall made of several blocks do not catch. No pass takes the
+  middle into or through another block, however thin: the pushing stops there, and
+  the body may be left without room, so ask `roomAt` after it.
+- How well both do, measured in Node on the host copy: 857,420 random steps of
+  0.05 to 0.25 m, each from a spot with room, among 6, 14 or 24 random blocks of
+  0.1 to 2 m in an 8 m square. No `blockWalk` ended without room or went through
+  a block. `blockPush` alone ended without room once, 1.8 mm short. The slowest
+  push took under 1 ms.
 - **Moving blocks.** `mv` is `{ ax: "x" | "y" | "z", amp, per, ph }`: the block
   lies `amp * sin(TAU * (t / per + ph))` from its middle place, which is kept in
   `mv.lo` and `mv.hi`. `blocksStep(w, dt)` moves the clock `w.blockT` on and
