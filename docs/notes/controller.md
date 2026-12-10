@@ -25,7 +25,9 @@
   `padLayout()` compares `PAD_BIND` with each table and answers `shoulder`,
   `face` or `custom`, so the bindings and what the screen calls them cannot
   disagree. `applyPadLayout(id)` copies a table into `PAD_BIND` and saves;
-  it never touches a key or a setting.
+  it never touches a key or a setting. With the jump on (`height.md`),
+  `jumpBinds` adds `jump: "P:0"` to both tables, and Cross or A reads Jump in
+  the drawing.
 - The Controls screen has two tabs in the one `controls` state: Bindings,
   which is the screen as it was, and Controller layout. `ctlTab` in
   `09_main.js` is `"binds"` or `"layout"`; `openMenu("controls")` sets it
@@ -106,7 +108,7 @@
   button to another action, the missing one gets none, so a new action
   never lands on a button the player chose for something else (Interact may
   still join Attack). An old custom set keeps Interact on Cross, so the
-  jump will load unbound for that player and not share Cross. A `pc` is
+  jump loads unbound for that player and does not share Cross. A `pc` is
   filled from the default layout, so adding an action does not drop a
   player's custom set. A `pc` holding a value that is not sound, or one
   that comes out the same as a layout, is dropped.

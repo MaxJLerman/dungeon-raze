@@ -77,6 +77,7 @@ function padDrawSvg(bind, fam, layout) {
       act = (code === "P:10" ? "Move" : "Look") + (press ? " · press " + key + " " + press : "");
       key = code === "P:10" ? "Left stick" : "Right stick";
     } else if (!act && code === "P:0" && preset) {
+      // (with the jump, both layouts hold it here and it is named as any other)
       act = "Jump (not built yet)";
       soft = true;
     }

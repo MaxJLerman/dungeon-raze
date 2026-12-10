@@ -95,7 +95,8 @@ figure is drawn as. Its three values are `null` (not chosen), `"rigged"` and
 ## How tests open the page
 
 `test.mjs` serves `dist/` with `node:http` on a free port of `127.0.0.1` (port 0,
-so it never meets another server) and opens `/index.html?figs=<FIGS>`, because a
+so it never meets another server) and opens `/index.html?figs=<FIGS>&jump=0`
+(`jump=0` goes when `JUMP` is set, `height.md`), because a
 page on `file:` cannot fetch the model files of `assets/`. `build.mjs` copies
 `assets/` to `dist/assets/` when the folder exists, so `npm run dev` and Pages
 serve it too. **It never removes a folder.** Before copying it removes only
@@ -113,7 +114,7 @@ Dotfiles are never copied. `tests/t26-build.mjs`
 holds all of this in temporary folders: never try it on the repository.
 
 - `FIGS` is `blocks` unless set: `FIGS=rigged` asks for rigged figures and
-  `FIGS=default` adds no parameter, so `figsOn` follows `figsDefault`. Every
+  `FIGS=default` adds no `figs`, so `figsOn` follows `figsDefault`. Every
   existing script runs under `blocks` and is not edited. Since every page a
   script opens carries `?figs=blocks` (or `rigged`), `figsFromUrl` saves a
   settings record at boot in every run: the first-run path, where nothing is

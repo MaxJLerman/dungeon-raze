@@ -471,6 +471,8 @@ function devRender() {
   if (g) g.textContent = "God mode: " + (DEV.god ? "on" : "off");
   const cr = $("devCrowd");
   if (cr) cr.textContent = "Stand-in crowd: " + (DEV.crowd ? "on" : "off");
+  const j = $("devJump");
+  if (j) j.textContent = "Jump: " + (DEV.jump ? "on" : "off");
   const b = $("devBadge");
   if (b) b.hidden = !DEV.god;
 }
@@ -588,6 +590,8 @@ if (devHost(location)) {
     god: false,
     // the stand-in crowd, read by render (devCrowd)
     crowd: false,
+    // the jump, read by jumpBuild (setJump, 30_jump.js)
+    jump: false,
     unlocked: new Set(),
     runW: null,
     runR: null,

@@ -153,10 +153,17 @@ const ACTIONS = [
   ["mute", "Sound on or off"],
 ];
 const BIND = Object.assign({}, DEFAULT_BINDS);
+// What the jump (06i_height.js) needs kept beside the tables. `dodge` is
+// Dodge's key without the jump, which "b" in the save holds even while there
+// is one, so that a build with no jump reads its own keys. `j` is the pair of
+// keys { dodge, jump } with it, saved under "j", and `pad` the jump's
+// controller button: both are kept while it is off, and null with none saved.
+const JUMP_SAVE = { dodge: "Space", j: null, pad: null };
 // controller buttons, as "P:" and the standard-mapping index. Movement has no
 // entry: it is the left stick. null is unbound. The default is the Shoulder
 // attacks layout. Interact shares the attack button, and both layouts leave
-// Cross or A (P:0) for the jump and the D-pad for the abilities to come.
+// Cross or A (P:0) for the jump (jumpBinds) and the D-pad for the abilities to
+// come.
 const DEFAULT_PAD = {
   light: "P:5",
   heavy: "P:7",
@@ -191,6 +198,55 @@ const PAD_BIND = Object.assign({}, DEFAULT_PAD);
 // the player's own bindings, kept while a layout is in use so that picking
 // Custom brings them back. null until the bindings have matched no layout.
 const PAD_SAVE = { custom: null };
+// Puts the jump into the tables above, or takes it out, in place: with it
+// Jump is Space (Cross or A on a pad) and Dodge moves to C. Nothing is saved.
+function jumpBinds(on) {
+  if (!!on === ("jump" in DEFAULT_BINDS)) return;
+  const at = ACTIONS.findIndex(([a]) => a === "dodge") + 1;
+  if (on) {
+    DEFAULT_BINDS.dodge = "KeyC";
+    DEFAULT_BINDS.jump = "Space";
+    ACTIONS.splice(at, 0, ["jump", "Jump"]);
+    for (const id in PAD_LAYOUTS) PAD_LAYOUTS[id].jump = "P:0";
+    PAD_BIND.jump = Object.values(PAD_BIND).includes("P:0") ? null : "P:0";
+    JUMP_SAVE.dodge = BIND.dodge;
+    jumpKeys();
+  } else {
+    DEFAULT_BINDS.dodge = "Space";
+    delete DEFAULT_BINDS.jump;
+    ACTIONS.splice(at, 1);
+    for (const id in PAD_LAYOUTS) delete PAD_LAYOUTS[id].jump;
+    delete PAD_BIND.jump;
+    BIND.dodge = jumpOffDodge();
+    delete BIND.jump;
+  }
+}
+// Binds Dodge and Jump while there is a jump: to the saved pair, or with none
+// to C and Space, a Dodge the player had moved staying where it is. A key
+// another action holds stays that action's. The one that wanted it takes the
+// first free of C, X, Z and B, or failing those of the default keys: there are
+// 16 of them for 16 actions, so one is always free.
+function jumpKeys() {
+  const own = JUMP_SAVE.dodge,
+    want = JUMP_SAVE.j || { dodge: own === "Space" ? "KeyC" : own, jump: "Space" },
+    used = new Set();
+  for (const a in BIND) if (a !== "dodge" && a !== "jump") used.add(BIND[a]);
+  for (const a of ["dodge", "jump"]) {
+    BIND[a] = [want[a], "KeyC", "KeyX", "KeyZ", "KeyB", ...Object.values(DEFAULT_BINDS)].find(
+      // a Dodge that falls does not take the key Jump wants
+      (c) => !used.has(c) && (c === want[a] || c !== want.jump),
+    );
+    used.add(BIND[a]);
+  }
+}
+// Dodge's key without the jump, asked while there is one. If another action
+// has been put on it since, it is the key Dodge has with the jump, which
+// nothing else holds.
+function jumpOffDodge() {
+  for (const a in BIND)
+    if (a !== "dodge" && a !== "jump" && BIND[a] === JUMP_SAVE.dodge) return BIND.dodge;
+  return JUMP_SAVE.dodge;
+}
 // P:9 pauses and is not bindable. The D-pad is bindable in play, and moves
 // menu focus on a menu.
 const PAD_CODES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 17].map(
@@ -335,18 +391,27 @@ function resetCleared() {
   saveOpt();
 }
 function saveOpt() {
+  const on = jumpBuild(),
+    b = Object.assign({}, BIND),
+    p = Object.assign({}, PAD_BIND);
+  if (on) {
+    b.dodge = jumpOffDodge();
+    delete b.jump;
+  } else if (JUMP_SAVE.pad && !Object.values(p).includes(JUMP_SAVE.pad)) p.jump = JUMP_SAVE.pad;
   try {
     localStorage.setItem(
       "dungeon-raze.v2",
       JSON.stringify({
-        b: BIND,
-        p: PAD_BIND,
+        b,
+        p,
         // the custom set, and the mark of a save made since the layouts
         pc: PAD_SAVE.custom,
         pv: 2,
         o: OPT,
         u: [...UNLOCKED],
         c: CLEARED,
+        // the keys with the jump; left out while there are none to keep
+        j: on ? { dodge: BIND.dodge, jump: BIND.jump } : JUMP_SAVE.j || undefined,
       }),
     );
   } catch (e) {
@@ -357,6 +422,8 @@ function loadOpt() {
   try {
     const d = JSON.parse(localStorage.getItem("dungeon-raze.v2") || "null");
     if (!d) return;
+    // "b" is read as it is without the jump, whose keys are laid over it after
+    if (jumpBuild()) BIND.dodge = JUMP_SAVE.dodge;
     for (const k in DEFAULT_BINDS)
       if (d.b && typeof d.b[k] === "string") BIND[k] = d.b[k];
     // the plaques release had dodge on B and Interact on Space: a save with
@@ -369,6 +436,15 @@ function loadOpt() {
     ) {
       BIND.dodge = "Space";
       BIND.interact = "KeyG";
+    }
+    JUMP_SAVE.j =
+      d.j && typeof d.j.dodge === "string" && typeof d.j.jump === "string"
+        ? { dodge: d.j.dodge, jump: d.j.jump }
+        : null;
+    JUMP_SAVE.pad = d.p && PAD_CODES.includes(d.p.jump) ? d.p.jump : null;
+    if (jumpBuild()) {
+      JUMP_SAVE.dodge = BIND.dodge;
+      jumpKeys();
     }
     // Controller bindings. A value counts only when the save holds the key
     // and it is unbound or a bindable code.
@@ -409,6 +485,9 @@ function loadOpt() {
           if (PAD_BIND[k] !== was[k]) same = false;
         }
         if (same) Object.assign(PAD_BIND, DEFAULT_PAD);
+        // the jump is newer than such a save: it takes no button in use
+        else if (jumpBuild() && Object.keys(was).some((k) => k !== "jump" && PAD_BIND[k] === "P:0"))
+          PAD_BIND.jump = null;
       } else {
         // an action the save does not hold comes from the layout the rest of
         // it matches, so a new action cannot take a player off their layout
@@ -442,7 +521,8 @@ function loadOpt() {
           if (!isLayout) PAD_SAVE.custom = made;
         }
       }
-      if (!PAD_SAVE.custom && padLayout() === "custom")
+      // (with the jump always: a set saved while it was off has not its button)
+      if ((!PAD_SAVE.custom || jumpBuild()) && padLayout() === "custom")
         PAD_SAVE.custom = Object.assign({}, PAD_BIND);
     }
     if (Array.isArray(d.u))
@@ -520,7 +600,8 @@ function applyPadLayout(id) {
 //    if they shared, goes with it
 //  - an action that had no button (Sound, by default) has none to give, so
 //    the holders take the first button nothing holds: no rebind leaves an
-//    action without a button. There is always one: 16 codes, 11 actions.
+//    action without a button. There is always one: 16 codes, 11 actions (12
+//    with the jump).
 function setPadBind(a, code) {
   const old = PAD_BIND[a],
     pair = a === "light" ? "interact" : a === "interact" ? "light" : null,

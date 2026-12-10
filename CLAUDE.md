@@ -20,6 +20,7 @@ subagent, name the notes files it must read.
 | Hall, its corridors and rank rooms, gates, run and reset, game state, main menu, screens, the leaving question (`03b`, `06`, `09`); **recipe: add a gate** | `zones.md` | t8, t9, t22, t30, t34, t35, t43 |
 | Dev menu, god mode (`src/dev/10_dev.js`) | `dev-menu.md` | t26, t26-build |
 | Actions, bindings | `input.md` | t16, t18 |
+| The jump and height: the switch, its keys and their save, `JUMP` (`06i_height.js`, `src/dev/30_jump.js`) | `height.md`, `input.md`, `controller.md`, `dev-menu.md` | t54, t16, t17, t18, t26-build |
 | Touch layout and controls (`08b`, `08c`) | `touch.md` | t13, t14, t15, t19 |
 | Controller (`08d`) | `controller.md` | t16, t17 |
 | Player states, damage, holds, wading; **recipes: add or tune a move, add a class**; the Healer (Mend, guardian, Stillness) | `player.md` | t6, t36 |
@@ -206,7 +207,9 @@ being `smoke` (enters a cave), `hub` (the hall) or `title` (the main menu).
 The harness serves `dist/` over http, since a page on `file:` cannot fetch
 `assets/`. `FIGS=rigged` draws rigged figures (blocks if not given) and
 `FILE=1` opens the page from `file:` as it once always was; `t29`, `t30` and
-`t51` run with `FILE=1`.
+`t51` run with `FILE=1`. A plain build has the jump on, but the harness opens
+it with `jump=0` (today's game) unless `JUMP=1` is given, which `t54` needs
+(`height.md`).
 
 - `window.DF` exposes the internals to tests. Set `DF.G.manual = true` to stop
   the frame loop from advancing the simulation, then call

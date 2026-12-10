@@ -15,6 +15,8 @@ fs.mkdirSync(ROOT + "shots", { recursive: true });
 // it can fetch files beside it (a page on file: cannot). FILE=1 opens it from
 // file: as before. FIGS (blocks unless set) is the `figs` parameter of the
 // address: rigged, blocks, or default for none (docs/notes/characters.md).
+// Every page is opened with jump=0, which turns off the jump of a plain build,
+// unless JUMP is set (docs/notes/height.md).
 const MIME = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
@@ -126,10 +128,13 @@ await p.route("**/*", (r) => {
 });
 // how many requests the page has made for a path under /assets/
 await p.exposeFunction("__assetHits", () => assetHits);
+const query = new URLSearchParams();
+if (!useFile && figs !== "default") query.set("figs", figs);
+if (!process.env.JUMP) query.set("jump", "0");
 await p.goto(
-  useFile
-    ? "file://" + ROOT + "dist/index.html"
-    : origin + "/index.html" + (figs === "default" ? "" : "?figs=" + figs),
+  (useFile ? "file://" + ROOT + "dist" : origin) +
+    "/index.html" +
+    (query.size ? "?" + query : ""),
 );
 await p.waitForTimeout(1500);
 const shot = (n) =>

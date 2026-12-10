@@ -133,7 +133,8 @@ const step = (name, body, extra = {}) => ({
 export default [
   step("Play online is always shown, with no ?coop=1", `
   const b = document.getElementById("btnCoop"), c = {};
-  c.search = location.search === "";
+  // (the harness's own jump=0 aside)
+  c.search = ["", "?jump=0"].includes(location.search);
   c.inTitle = !!b && b.closest(".scr") === document.getElementById("scr-title");
   c.shown = c9.shown(b) && b.textContent.trim() === "Play online";
   // nothing reads the address any more

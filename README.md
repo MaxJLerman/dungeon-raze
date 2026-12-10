@@ -20,7 +20,8 @@ Run `node build.mjs`, then open `dist/index.html` in a recent desktop Chrome,
 Edge, Firefox or Safari. It runs straight from disk with no server. On a
 desktop it needs a keyboard and a mouse, or a controller. The keys are listed
 under Controls in the game and can be rebound there. Dodge is Space and Interact
-is G.
+is G. (A plain build, as here, also has the keys of a jump still being built:
+Jump is Space and Dodge is C. Add `?jump=0` to the address to leave it out.)
 
 The page opens on the main menu:
 
@@ -352,9 +353,11 @@ with what to check in a first session with a friend.
 | `src/07c_coopclient.js` | Co-op: the client, its puppets, and the Worker and relay links                           |
 | `src/08e_coopui.js`  | Co-op: the room screen and the co-op HUD                                                     |
 | `src/07h_clip.js`, `src/07i_gltf.js`, `src/07j_skin.js`, `src/07k_rig.js` | The character pipeline, page only: the clip player, the glTF reader and the files' loader `ASSETS`, the skinned draw `SKIN`, and the rigged Tanker, its clips and the stand-in crowd |
+| `src/06i_height.js`  | `JUMP`, the jump's numbers, and whether there is a jump: `jumpBuild()` and `jumpOn()`        |
 | `src/09_main.js`     | Input events, menus, camera, main loop, test hook `window.DF`                               |
 | `src/dev/10_dev.js`  | The dev menu, left out of release builds                                                    |
 | `src/dev/20_lagdial.js` | The co-op lag dial: a co-op run alone over a fake link with ping, jitter and loss        |
+| `src/dev/30_jump.js` | `setJump()`: turns the jump on or off, and the dev menu's button for it                  |
 | `assets/`            | The model files the page fetches (bodies, clip sets, `manifest.json`, `CREDITS.md`), committed, made only by `tools/assets/` |
 | `tools/assets/`      | The asset step: raw packs in, `assets/` out (`npm run assets`); the only code that may use npm packages |
 | `relay/`             | The co-op relay, a Cloudflare Worker, not part of the page build                            |
@@ -445,7 +448,8 @@ The runner needs Playwright and a Chromium build:
 
 `test.mjs` serves `dist/` over http on a free port of 127.0.0.1 and opens the
 built page there (`FILE=1` opens it from `file://`; `FIGS=rigged|blocks|default`
-sets the figures, `blocks` unless given), reports any console or page errors, and runs
+sets the figures, `blocks` unless given; `JUMP=1` leaves the jump of a plain
+build on, which is off unless given), reports any console or page errors, and runs
 the steps exported by the script named in `SCRIPT`. The mode decides where the
 steps start: `smoke` plays solo and enters a cave, `hub` plays solo and stays
 in the hall, and `title` stays on the main menu. A step that returns an
@@ -480,7 +484,7 @@ Screenshots go to `shots/`.
 | `tests/t24.mjs` | The siren, eel, bloater and drain grabber: rules for enemies bound to water or a wall, the held player, each type, and where the sewer places them, with screenshots. Run in `smoke` mode |
 | `tests/t25.mjs` | Old Sluicejaw, the D boss: its body, place, modes, death roll, health marks, a whole D run from the hall, the tunnel phase and its plates, the falling ceiling, the bloaters down the falls and its shadow, the Healer's guardian striking its wind-up on land without cancelling it, with screenshots. Run in `smoke` mode |
 | `tests/t26.mjs` | The dev menu: local pages only, opening and closing it, unlocking hidden classes, entering a gate, jumping to a boss, god mode, nothing saved, the dev menu's big cave button, the co-op lag dial, the frame test (a row a scene, a paused row marked, the shortest gap, the script time, the skinned share and the stand-ins drawn in each row, dashes for no frames in every per-frame column, a last line that says what the rows drew, god mode left as found), the stand-in crowd switch and the private home-network addresses the menu turns on for. Run in `hub` mode |
-| `tests/t26-build.mjs` | The dev menu is in a local build and not in a `--release` one, the co-op build stamp, the co-op host copy names nothing from a later file but a short list of names that never run there (the scan reads every declarator of a top-level statement), the host copy holds no figure file, a room's enemies and players have no figure, and the copy of `assets/` (a foreign file beside `--out` survives, a stale file a previous manifest named goes, `--out` at the root of a copy of the repository leaves its `assets/` whole, no dotfile copied; all in temporary folders). Run on its own: `node tests/t26-build.mjs` |
+| `tests/t26-build.mjs` | The dev menu and the jump are in a local build and not in a `--release` one (both pages are opened in Chromium, the release one with a save a jump build wrote), the co-op build stamp, the co-op host copy names nothing from a later file but a short list of names that never run there (the scan reads every declarator of a top-level statement), the host copy holds no figure file, a room's enemies and players have no figure, and the copy of `assets/` (a foreign file beside `--out` survives, a stale file a previous manifest named goes, `--out` at the root of a copy of the repository leaves its `assets/` whole, no dotfile copied; all in temporary folders). Run on its own: `node tests/t26-build.mjs` |
 | `tests/t27.mjs` | Co-op client against a hand-stepped host over a fake link: puppets, hits, parries, executions, the cave checksum, the big cave for two. Run in `smoke` mode |
 | `tests/t28.mjs` | Co-op: the other player on screen and the party rules, a cleared run for two recorded on the page (solo for the host alone in its room, nothing for a page not in the dungeon as its boss died), and the leaving question for two (the host's line, the solo line alone, a death under it, a trip closing it). Run in `smoke` mode |
 | `tests/t29.mjs` | Co-op room screen up to the network: the button, codes, messages, the class fallback, a Worker host that starts in the hall, the friend's button naming the hall or the dungeon, a world refused before entering, the class cards in the room, the copy buttons, an invite link, the friend waiting for Start, a lost connection, the pause screen's code, Back by touch, Exit to main menu from a hosted run. Run in `title` mode with `FILE=1` (it asserts what a page on `file:` does), also with `DEVICE=oneplus-13` |
@@ -509,6 +513,7 @@ Screenshots go to `shots/`.
 | `tests/t51.mjs` | A rigged figure on a page opened from a file: with `figs` rigged and the Tanker picked, its body is `"failed"`, no rig is made, nothing is queued, the block figure is drawn and no error is logged. Takes `shots/rig-file-blocks.png`. Run with `FILE=1` in `hub` mode |
 | `tests/t52.mjs` | The stand-in crowd (`rigCrowd` in `src/07k_rig.js`, the dev menu's Stand-in crowd): in cave 99 and the big cave as the Tanker, every upright enemy in view drawn as the stand-in body, at most 12 near, two frames posing each near figure twice and each far one once, figure triangles in budget, fewer draws than block figures, a far figure following its enemy on a frame it is not posed, the figures past a full joint texture drawn as block figures, only the player skinned with the crowd off; the frame test on a rigged scene with the crowd (its Stand-ins and figure triangles what was drawn), a stand-in file that failed (the row marked, the last line not saying the crowd is on), figures at blocks with the switch on, a Tanker whose files failed (the line `figures blocks` with its note), and two scenes whose files do not come within a shortened wait not timed, each marked and named on the last line. Takes `shots/crowd-cave.png` and `crowd-big.png`. Run with `FIGS=rigged` in `smoke` mode |
 | `tests/t53.mjs` | A rigged Tanker in Glowcap Grove: once its files are in, drawn rigged in a world that draws with the see-through program (`R.seeing`), one skinned draw a mesh, every joint matrix finite and no logged error; and under a bad trip of 0.75, the frame's trip non-zero round the flush and put back after it, the body drawn true (as the block player is). Takes `shots/rig-grove.png` and `rig-grove-trip.png`. Run with `FIGS=rigged` in `smoke` mode |
+| `tests/t54.mjs` | The jump's switch: the key and pad tables with it on and off, the keys an old save gives, there and back, a save that a build without it reads right, old pad sets, the Controls screen and the dev menu's button, with a screenshot. Run with `JUMP=1` in `title` mode |
 | `tests/coop-healer.mjs` | The Healer on the co-op host: the guardian's cancel of a wind-up and of the act of the swing its page saw (never a boss's), no life steal into a proxy, the book slam's knock held to 0 to 20, the kill event's ward field, and which players a Mend reaches (in range, alive, there, a Healer's own). Run on its own: `node tests/coop-healer.mjs` |
 | `tests/codes-print.mjs` | Not a test: writes every plaque code in `tests/codes.local.json` in all four notations to `tests/codes.local.md`, which git ignores and which must never be committed. Run in `title` mode |
 

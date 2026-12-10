@@ -981,6 +981,8 @@ function boot() {
     Object.assign(BIND, DEFAULT_BINDS);
     Object.assign(PAD_BIND, DEFAULT_PAD);
     PAD_SAVE.custom = null;
+    JUMP_SAVE.dodge = "Space";
+    JUMP_SAVE.j = JUMP_SAVE.pad = null;
     PAD.endRebind();
     OPT.sens = 1;
     OPT.invY = false;
@@ -1045,6 +1047,10 @@ window.DF = {
   renderControls,
   setSound,
   DEFAULT_BINDS,
+  ACTIONS,
+  JUMP,
+  jumpBuild,
+  jumpOn,
   setPadBind,
   padName,
   keyName,

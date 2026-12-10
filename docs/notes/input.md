@@ -15,7 +15,8 @@
   Interact is not read and the press attacks. A pad player cannot swing in
   reach of a plaque or the lectern; the owner accepted that. Cross or A
   (`P:0`) is bound to nothing, kept for the jump. Dodge is Space on the
-  keyboard.
+  keyboard. With the jump on, which no published build has, `P:0` and Space
+  are Jump and Dodge is C (`height.md`).
   The plaques release had dodge on B and Interact on Space; `loadOpt` moves a
   save holding exactly that pair to Space and G, unless G is taken.
   In the hall, a free player at a plaque opens it with `interact` before

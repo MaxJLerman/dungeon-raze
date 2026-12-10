@@ -65,7 +65,8 @@ try {
   p.on("console", (m) => {
     if (m.type() === "error" && !/ERR_|Failed to load resource/.test(m.text())) errs.push(m.text());
   });
-  await p.goto("http://localhost:" + PORT + "/");
+  // a plain build's jump is off here unless JUMP is set, as in test.mjs
+  await p.goto("http://localhost:" + PORT + "/" + (process.env.JUMP ? "" : "?jump=0"));
   await p.waitForFunction(() => window.DF && DF.G && DF.G.world, null, { timeout: 30000 });
   await p.evaluate((relay) => {
     DF.coopRelay(relay);

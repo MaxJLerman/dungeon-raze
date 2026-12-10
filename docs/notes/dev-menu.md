@@ -63,6 +63,11 @@
   walking `z_walk`, for the frame test to measure a crowd of rigged figures
   (`characters.md`, "The stand-in crowd"). Core names nothing of it but `DEV.crowd`. The
   button sits beside Frame test.
+- **Jump** (`#devJump` "Jump: on" or "off", `setJump(on?)` in
+  `src/dev/30_jump.js`, on `DF`) sets `DEV.jump`, which core reads through
+  `jumpBuild()` alone (`height.md`). On at each load unless the address says
+  `jump=0`, and never saved. `setJump` runs at load, also in a browser with
+  no WebGL 2, where `boot` has stopped early and `TOUCH.relayout` is `null`.
 - **Frame test** (`#devFrame` "Frame test (about 100 s)", `devFrameTest(opts)`,
   `devFrameScene(name)`, `frameStats(ms)`, `DEV_FRAME_SCENES`, all on `DF`; the
   button and the table `#devFrames` are under Unlock hidden classes and God mode) times frames in three

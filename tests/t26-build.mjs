@@ -1,5 +1,5 @@
-// The dev menu is in the local build and nowhere in the release build; the
-// co-op build stamp; and the host copy names nothing of the client's or the
+// The dev menu and the jump are in the local build and nowhere in the release
+// build (the two pages are opened for the jump); the co-op build stamp; and the host copy names nothing of the client's or the
 // screen's files but what is on a short list.
 // Run with: node tests/t26-build.mjs
 import fs from "node:fs";
@@ -8,6 +8,7 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || "playwright");
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "raze-build-"));
 // each build in a folder of its own: it writes host.mjs beside its page
@@ -127,6 +128,8 @@ try {
   check("the release build has no frame test", !rel.includes("devFrameTest"));
   check("the dev build has the Warden for two row", dev.includes("devWardenTwo") && dev.includes("data-dev-w2"));
   check("the release build has no Warden for two row", !rel.includes("devWarden") && !rel.includes("data-dev-w2"));
+  check("the dev build has the jump's switch", dev.includes("setJump"));
+  check("the release build has no switch for the jump", !rel.includes("setJump") && !rel.includes("devJump"));
   check("the release build keeps the inert seam", rel.includes("let DEV = null"));
   check("the release build carries the co-op host copy", rel.includes("const COOP_HOST_SRC = "));
   check(
@@ -177,6 +180,60 @@ try {
       room.G.enemies.every((e) => e.fig === null && e.def.sc > 0) &&
       [...room.S.px.values()].every((p) => p.fig === null),
   );
+  // the release page, opened with a save a jump build wrote: today's keys, and
+  // no jump anywhere a player can reach
+  const browser = await chromium.launch({
+    args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--enable-webgl"],
+  });
+  try {
+    const KEY = "dungeon-raze.v2";
+    const open = async (file, save, query = "") => {
+      const ctx = await browser.newContext();
+      await ctx.route("**/*", (r) => (r.request().url().startsWith("file:") ? r.continue() : r.abort()));
+      if (save) await ctx.addInitScript(([k, v]) => localStorage.setItem(k, v), [KEY, save]);
+      const p = await ctx.newPage();
+      await p.goto(pathToFileURL(file).href + query);
+      await p.waitForFunction(() => window.DF && DF.G.world);
+      return p;
+    };
+    const jp = await open(devOut, null);
+    const save = await jp.evaluate((k) => {
+      DF.setBind("jump", "KeyX");
+      DF.setPadBind("jump", "P:12");
+      return DF.jumpBuild() && localStorage.getItem(k);
+    }, KEY);
+    const jump = JSON.parse(save || "{}");
+    check(
+      "a page of a plain build has the jump on, and its save holds the jump's keys",
+      !!jump.j && jump.j.jump === "KeyX" && jump.j.dodge === "KeyC" && jump.p.jump === "P:12",
+    );
+    const look = (k) => {
+      DF.show("title");
+      DF.openMenu("controls");
+      const binds = document.getElementById("binds").textContent,
+        dodge = document.querySelector('#binds [data-act="dodge"]').textContent;
+      DF.saveOpt();
+      return {
+        build: DF.jumpBuild(),
+        on: DF.jumpOn(),
+        key: DF.BIND.dodge,
+        inBinds: "jump" in DF.BIND || "jump" in DF.DEFAULT_BINDS || "jump" in DF.PAD_BIND || "jump" in DF.DEFAULT_PAD,
+        listed: DF.ACTIONS.some(([a]) => a === "jump"),
+        text: /jump/i.test(binds),
+        dodge,
+        layout: DF.padLayout(),
+        saved: Object.keys(JSON.parse(localStorage.getItem(k))).join(),
+      };
+    };
+    const asToday = (r) =>
+      r.build === false && r.on === false && r.key === "Space" && !r.inBinds && !r.listed && !r.text && r.dodge === "Space" && r.layout === "shoulder";
+    const got = await (await open(relOut, save, "?jump=1")).evaluate(look, KEY);
+    check("the release page reads that save as today's keys, with no jump: " + JSON.stringify(got), asToday(got));
+    const plain = await (await open(relOut, null)).evaluate(look, KEY);
+    check("a release page's own save holds nothing new: " + plain.saved, asToday(plain) && plain.saved === "b,p,pc,pv,o,u,c");
+  } finally {
+    await browser.close();
+  }
   // a scratch copy of the sources outside the repository, built as they are
   // and then with one byte of a core file changed, and with a dev file changed
   const copy = path.join(tmp, "copy");
