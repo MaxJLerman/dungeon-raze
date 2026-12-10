@@ -126,6 +126,7 @@ Notes: `world.md`, `zones.md`.
   - `roomAt(w, x, z, y, r, h) -> bool`: no block meets that upright cylinder, `fieldAt >= r`, and `ceilAt >= y + h`.
   - `standAt(w, x, z, y, r) -> bool`: support within 0.05 m of `y`, and `roomAt(..., JUMP.body)`.
   - `blockPush(w, o, r, y, h, skip)`: pushes `o.x, o.z` out of blocks that meet `[y, y + h]`, ignoring tops at or under `y + skip`; returns the block touched or `null`.
+  - `blockWalk(w, o, dx, dz, r, y, h, skip)`: one flat part-step with its push, returning the block touched or `null`. A step that began with room and would end without it is not taken: it slides along one axis if that has room, else stays. This is how a body moves; `blockPush` alone is for one already overlapped.
   - `blockUnder(w, x, z, y, r) -> number`: the lowest underside above `y` over the body, else `Infinity`.
   - `blockRay(w, ax, ay, az, bx, by, bz) -> number`: 0 to 1 along the line to the first block, or 1.
   - `sees3(w, ax, ay, az, bx, by, bz) -> bool`: `w.los` on the flat and `blockRay === 1`.
@@ -183,7 +184,7 @@ Notes: `player.md`, `height.md`.
   - "left thumb": with `TOUCH.on`, the stick let go at a sprint and Jump pressed 0.2 s later launches at sprint speed the same way; at 0.3 s it does not; with no jump the player stops as today.
 - [ ] **Step 2: Run** `JUMP=1 SCRIPT=$PWD/tests/t57.mjs node test.mjs smoke`; expected: FAIL.
 - [ ] **Step 3: Implement.** Decisions the tests leave open:
-  - Integrate exactly (`y += vy dt - g dt² / 2`). Split a step so no part moves over 0.25 m on either axis; each part moves flat, pushes out of blocks, then drops and looks for a top crossed.
+  - Integrate exactly (`y += vy dt - g dt² / 2`). Split a step so no part moves over 0.25 m on either axis; each part moves flat by `blockWalk`, then drops and looks for a top crossed. A rider takes a moving block's `dx, dy, dz` before support is asked for, since `supportAt` ignores a top more than 1 mm above the feet.
   - A pressed jump waits `JUMP.early` in the air and 0.3 s on the ground, and starts from `free`, `dtail`, and an attack's recovery where a dodge is allowed.
   - Take-off keeps the speed the player is moving at, capped at `p.cls.run`, plus the block's own speed.
   - With no blocks and `p.y` 0, `bodyMove` is the two lines it replaces.
