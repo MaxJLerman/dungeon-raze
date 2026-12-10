@@ -1,8 +1,8 @@
 # The jump and height (`src/06i_height.js`)
 
 The design is `docs/superpowers/specs/2026-12-10-jump-and-height-design.md`.
-So far there is the switch, the keys and the controller button. Pressing
-them does nothing yet.
+So far there is the switch, the keys, the controller button and the Jump bar on
+a phone. Pressing them does nothing yet.
 
 ## The switch
 
@@ -50,6 +50,14 @@ them does nothing yet.
   from before the layouts) run first, unchanged. A pad set that uses Cross keeps
   it, and Jump loads unbound.
 
+## The Jump bar
+
+- The layout asks `jumpBuild()` and the drawing asks `jumpOn()`, so in a co-op
+  room the bar goes and the other buttons do not move. The rules of its place
+  are in `touch.md`.
+- A finger on it sets `keys["T:jump"]` and `taps["T:jump"]`, as any button's
+  does, so game code reads it with `held("jump")` and `hit("jump")`.
+
 ## Known problems
 
 - With a layout in use and a custom set remembered, a save made while the jump is
@@ -65,5 +73,7 @@ them does nothing yet.
   old saves, there and back, a save that reads right without the jump, old pad
   sets, the Controls screen and the dev button. Look at
   `shots/jump-controls-pad.png`.
+- `JUMP=1 node tests/touch-all.mjs tests/t55.mjs`: the Jump bar with real
+  touches on every device (`touch.md`).
 - `node tests/t26-build.mjs` opens the release page with a save a jump build
   wrote and checks that no jump shows and that Dodge is on Space.

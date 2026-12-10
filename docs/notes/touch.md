@@ -1,6 +1,6 @@
 # Touch (`08b_touchlayout.js`, `08c_touch.js`)
 
-- `touchLayout(W, H, insets, { size, notch })` is a pure function. It returns
+- `touchLayout(W, H, insets, { size, notch, jump })` is a pure function. It returns
   every position: `btns` (`{ act, x, y, d }`, `d` is corner-to-corner width),
   `pause`, the stick area `move`, its resting place `rest`, radius `R` and
   sprint `ring`, and the `vitals`, `map`, `boss` and `score` boxes for the HUD. It
@@ -17,6 +17,28 @@
   arrangement is one the owner drew on a OnePlus 13 (905 by 412): each
   button sits a set gap from the one it hangs off, in the direction that
   layout had, and `tests/t13.mjs` holds it to within 3 px there.
+- **The Jump bar** is there only in a build with the jump (`height.md`): `jump`
+  true gives `L.jump`, its box `{ x, y, w, h }`, and false or nothing gives
+  `null` and every other number as it was before there was a jump. It is not in
+  `btns`, which stays the eight hexagons.
+  - It is a long flat hexagon, 46 px high at every size. `BAR_PT` gives its
+    points, for the drawing and for `barContains`, which hit-tests it. Its top
+    is `g` under Ability and its right end `g` left of Dodge. Its left end is at
+    46% of the width, or `g` past the stick area if that is further.
+  - The whole cluster rises as one to make room: 7 px on the OnePlus 13, 15 on
+    the Pixel 5, 16 at the most in t13's sweep, nothing on tablets. The bar's
+    bottom is then as far from the edge as Dodge's is without it. The minimap
+    gives up height where the cluster needs it.
+  - `layoutProblems` counts the bar (88 px wide at the least; the sweep's
+    narrowest is 90), so the size steps down for it too. That happens only
+    above size 1, on small screens.
+  - `barOn()` in `08c` says whether it is drawn, and a finger finds it only
+    then. In a co-op room it is not, and the cluster stays where it is.
+  - The plaque's card keeps clear of the bar where that leaves it 150 px, so it
+    sits further left than without the jump. Where it does not (iPhone SE,
+    iPhone 16, Moto G4) the card covers the bar, and the bar is not drawn
+    until the plaque closes. A shorter card, ending above the bar, was tried:
+    it cut an unlocked class's text on the iPhone 16.
 - `TOUCH` is the controller. A finger belongs to the control it first touched
   (`TOUCH.owners`, keyed by pointer id) until it lifts: a button, the pause
   square, the stick or the camera. A second finger in the stick area turns the
@@ -191,6 +213,11 @@
 
 - Run `tests/t13.mjs` after any change to `touchLayout`. It runs on the plain
   desktop page: `SCRIPT=$PWD/tests/t13.mjs node test.mjs title`.
+- Run `tests/t55.mjs` on every device after any change to the Jump bar:
+  `JUMP=1 node tests/touch-all.mjs tests/t55.mjs`. Look at
+  `shots/oneplus-13-jump-bar.png` and `shots/pixel-5-jump-bar.png`. t13 holds
+  the bar's place on every size of its sweep, with no `JUMP` needed. `t19` also
+  passes with `JUMP=1`; `t14` counts eight hexagons and is for `jump=0`.
 - Run `tests/t14.mjs` on every device after any change to the touch controller,
   the touch HUD or menus on small screens:
   `node tests/touch-all.mjs tests/t14.mjs`. Touch steps send real touches, so

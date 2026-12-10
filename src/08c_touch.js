@@ -35,11 +35,14 @@ const TOUCH = {
     heal: ["FLASK", "216,67,46"],
     tool: ["TOOL", "232,226,212"],
     special: ["ABILITY", "180,140,255"],
+    jump: ["JUMP", "255,236,130"],
   };
   // buttons that show how many are left
   const COUNTS = { heal: "flasks", tool: "tool" };
   // whether the D-pad is drawn, for the plaque being open
   let dpadShown = null;
+  // whether the Jump bar is drawn, as barOn last said
+  let barShown = false;
   const HUD_BOXES = [
     ["vitals", "vitals"],
     ["map", "map"],
@@ -93,6 +96,32 @@ const TOUCH = {
     }
     return pts.join(" ");
   }
+  // Whether the Jump bar is there to see and to press. The layout keeps its
+  // place in co-op, where there is no jump (docs/notes/height.md), and where an
+  // open plaque's card has to cover it the bar goes until the plaque closes.
+  function barOn() {
+    const { jump: j, close: c } = TOUCH.layout;
+    return (
+      !!j &&
+      jumpOn() &&
+      !(G.insp && c.x < j.x + j.w && j.x < c.x + c.w && c.y < j.y + j.h && j.y < c.y + c.h)
+    );
+  }
+  // the Jump bar, in its box
+  function barPoints(q) {
+    const c = q.h * BAR_PT,
+      y = q.y + q.h / 2;
+    return [
+      [q.x, y],
+      [q.x + c, q.y],
+      [q.x + q.w - c, q.y],
+      [q.x + q.w, y],
+      [q.x + q.w - c, q.y + q.h],
+      [q.x + c, q.y + q.h],
+    ]
+      .map((p) => p[0].toFixed(2) + "," + p[1].toFixed(2))
+      .join(" ");
+  }
   function draw() {
     const L = TOUCH.layout;
     svg.replaceChildren();
@@ -107,6 +136,16 @@ const TOUCH = {
     stickEls = { g: st, ring, base, knob };
     const g = el("g", { class: "btns" }, svg);
     btnEls = {};
+    barShown = barOn();
+    if (L.jump) {
+      const q = L.jump,
+        [label, col] = LOOK.jump,
+        bg = el("g", { class: "btn", "data-act": "jump" }, g),
+        poly = el("polygon", { class: "hex", "data-act": "jump", points: barPoints(q), fill: "rgba(" + col + ",.2)", stroke: "rgba(" + col + ",.85)", "stroke-width": 2, "stroke-linejoin": "round" }, bg);
+      el("text", { class: "lbl", x: q.x + q.w / 2, y: q.y + q.h / 2, "text-anchor": "middle", "dominant-baseline": "central", "font-size": 15, fill: "rgba(255,255,255,.85)" }, bg).textContent = label;
+      bg.style.display = barShown ? "" : "none";
+      btnEls.jump = { g: bg, poly, cnt: null };
+    }
     for (const b of L.btns) {
       const [label, col] = LOOK[b.act];
       const dark = b.act === "lock" || b.act === "tool";
@@ -250,6 +289,7 @@ const TOUCH = {
     TOUCH.layout = touchLayout(innerWidth, innerHeight, ins, {
       size: clamp(Number(OPT.tsize) || 1, 0.8, 1.2),
       notch: OPT.tnotch !== false,
+      jump: jumpBuild(),
     });
     host.style.setProperty("--tac", clamp(Number(OPT.topac) || 0.6, 0.2, 1));
     lastKey = key();
@@ -331,6 +371,12 @@ const TOUCH = {
   // a tap on it is Interact: it opens the plaque or the ledger
   const promptUp = () =>
     G.zone === "hub" && G.player && G.player.state === "free" && !G.insp && !!(plaqueAt() || lecternAt());
+  // the button under a finger, the Jump bar included while it is drawn
+  function btnAt(x, y) {
+    const L = TOUCH.layout;
+    for (const b of L.btns) if (hexContains(b, x, y)) return { kind: "btn", act: b.act };
+    return barOn() && barContains(L.jump, x, y) ? { kind: "btn", act: "jump" } : null;
+  }
   function classify(x, y) {
     const L = TOUCH.layout,
       // with a pad connected the buttons and stick are gone, so a finger there turns the camera
@@ -351,11 +397,11 @@ const TOUCH = {
           if (CODE_BTNS.includes(b.act) && hexContains(b, x, y)) return { kind: "btn", act: b.act };
       if (inBox(L.pause, x, y)) return { kind: "pause" };
       if (inBox(L.close, x, y)) return { kind: "btn", act: "interact" };
-      if (!hid) for (const b of L.btns) if (hexContains(b, x, y)) return { kind: "btn", act: b.act };
-      return { kind: "none" };
+      return (!hid && btnAt(x, y)) || { kind: "none" };
     }
     if (promptUp() && inBox(L.prompt, x, y)) return { kind: "btn", act: "interact" };
-    if (!hid) for (const b of L.btns) if (hexContains(b, x, y)) return { kind: "btn", act: b.act };
+    const b = !hid && btnAt(x, y);
+    if (b) return b;
     const q = L.pause;
     if (x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h) return { kind: "pause" };
     const m = L.move;
@@ -618,6 +664,11 @@ const TOUCH = {
     }
     if (key() !== lastKey) relayout();
     if (s) refresh();
+    // the Jump bar goes and comes back with a co-op run and a plaque's card
+    if (btnEls.jump && barOn() !== barShown) {
+      barShown = !barShown;
+      btnEls.jump.g.style.display = barShown ? "" : "none";
+    }
     // the D-pad takes the stick's place while a plaque is open
     const ins = s && !!G.insp;
     if (ins !== dpadShown && svg) {

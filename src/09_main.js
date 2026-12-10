@@ -1059,6 +1059,7 @@ window.DF = {
   touchLayout,
   layoutProblems,
   hexContains,
+  barContains,
   hexGap,
   fieldFns,
   WATER,
