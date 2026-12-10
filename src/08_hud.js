@@ -303,11 +303,11 @@ const HUD = (() => {
     el.vigW.style.opacity = (G.flashWhite * 0.35).toFixed(2);
     // only while playing: a menu opened mid-transition must not be blacked out
     el.fade.style.opacity = (G.state === "play" ? G.fade : 0).toFixed(2);
-    // the hall has nothing to explore, so it has no minimap
-    const hub = G.zone === "hub";
-    el.map.style.display = hub ? "none" : "";
+    // the hall and a world of blocks have nothing to explore, so no minimap
+    const cave = G.zone === "cave";
+    el.map.style.display = cave ? "" : "none";
     mapT -= dt;
-    if (mapT <= 0 && !hub) {
+    if (mapT <= 0 && cave) {
       mapT = 0.1;
       drawMap();
     }
@@ -317,7 +317,7 @@ const HUD = (() => {
     // that are near, in sight and in view. A shelf's or a mouth's letter is
     // sealed while its rank's mouth is.
     const on = [];
-    if (hub) {
+    if (G.zone === "hub") {
       const sees = G.world.losHigh || G.world.los;
       for (const q of G.world.portals) {
         const d = Math.hypot(q.x - p.x, q.z - p.z),
@@ -410,10 +410,10 @@ const HUD = (() => {
   // and while a break plays the block keeps what it showed.
   function scoreHud(dt) {
     const r = G.run,
-      hub = G.zone === "hub";
-    if (el.scHub !== hub) {
-      el.scHub = hub;
-      el.score.hidden = hub;
+      off = G.zone !== "cave";
+    if (el.scOff !== off) {
+      el.scOff = off;
+      el.score.hidden = off;
     }
     // a new run (or points taken back) shows at once; a gain counts up
     if (r.score < sc.shown) sc.shown = sc.from = sc.to = r.score;

@@ -15,10 +15,15 @@
 - **The shape a generator returns.** `genWorld`, `genHub`, `genSewer` and
   `genGrove` return the same fields, with empty arrays where one has no
   meaning, so that code reading `G.world` needs no zone check
-  (`zones.md`). The hall alone adds three: `labels`, `lectern` and
-  `losHigh`. Readers must guard them: `G.world.labels || []`,
+  (`zones.md`). The hall adds three: `labels` (a world of blocks has them
+  too), `lectern` and `losHigh`. Readers must guard them: `G.world.labels || []`,
   `G.world.lectern` checked before use (`lecternAt`), and
   `w.losHigh || w.los` (`labelSeen` in `08_hud.js`).
+- **Two fields for height** are on every world: `blocks`, its solid boxes (`[]`
+  but in a world of blocks), and `floorAt(x, z)`, the height of its floor (0 but
+  there). `blockWorld` (`03h_blocks.js`) makes a world of blocks, of the same
+  shape with `labels`, `spawnY` and `blockT` added. Read both only as
+  `height.md` says.
 - **Four fields the Grove brought** are on every world: `heart` (`null`
   but in the Grove, where it is the heart glade, `{ node, x, z, r }`),
   `stalks` (`[]` but in the Grove, its solid columns,

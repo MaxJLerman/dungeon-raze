@@ -32,7 +32,7 @@ const check = (name, ok) => {
 // each with why it never runs there.
 // A new one fails the test until it is guarded and listed.
 const HOST_MAY_NAME = {
-  coopEnd: "enterHub calls it only when NET.client, never true on the host",
+  coopEnd: "enterHub and enterBlocks call it only when NET.client, never true on the host",
 };
 // Source with comments, strings, regular expressions and object keys taken
 // out, so only code is searched.

@@ -1388,6 +1388,8 @@ function genHub(coop = false) {
     stalks: [],
     props: [],
     sounds: null,
+    blocks: [],
+    floorAt: () => 0,
     portals,
     mouths,
     plaques,

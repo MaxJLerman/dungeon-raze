@@ -38,7 +38,8 @@ const G = {
   msgs: [],
   noLock: false,
   seed: 1,
-  // "hub" is the hall, "cave" is a dungeon. gid is the gate last entered (an
+  // "hub" is the hall, "cave" is a dungeon, "course" is a world of blocks
+  // (enterBlocks), which clears the next two. gid is the gate last entered (an
   // id of GATES) and grade its rank; neither is cleared in the hall. grade is
   // the rank of the run: newRun builds G.edef from it (rankDefs) and
   // turnLimit reads it.
@@ -2756,6 +2757,12 @@ function transUpdate(dt) {
   }
 }
 function respawn() {
+  // nor has a world of blocks: it starts over too
+  if (G.zone === "course") {
+    enterBlocks(G.world);
+    G.state = "play";
+    return;
+  }
   // the hall has no shrine to wake at; start it over
   if (!G.checkpoint) {
     enterHub();

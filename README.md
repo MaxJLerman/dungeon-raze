@@ -341,6 +341,7 @@ with what to check in a first session with a friend.
 | `src/03c_sewer.js`   | `genSewer(seed)`: the E gate's sewer: rooms, tunnels, water, floor, walls and vault       |
 | `src/03d_sewerdress.js` | `dressSewer()`: the sewer's ribs, lamps, grates, pipes, heaps, arrival, rest points and boss cavern set |
 | `src/03e_sewerview.js` | `sewerPieces()` and `visiblePieces()`: the sewer cut into pieces, and the pieces to draw each frame |
+| `src/03h_blocks.js`  | Solid blocks over a world's map, the questions asked of them (`supportAt`, `roomAt`, `blockPush`, `sees3` and the rest), and `blockWorld()`, a world made only of them |
 | `src/04_audio.js`    | `SFX`: synthesized sound effects and ambient drone                                          |
 | `src/05_figures.js`  | Player and enemy figures, base pose, enemy attack poses                                     |
 | `src/06_game.js`     | Game state `G`, key bindings, classes, moves, combat rules, enemy AI, projectiles           |
@@ -354,6 +355,7 @@ with what to check in a first session with a friend.
 | `src/08e_coopui.js`  | Co-op: the room screen and the co-op HUD                                                     |
 | `src/07h_clip.js`, `src/07i_gltf.js`, `src/07j_skin.js`, `src/07k_rig.js` | The character pipeline, page only: the clip player, the glTF reader and the files' loader `ASSETS`, the skinned draw `SKIN`, and the rigged Tanker, its clips and the stand-in crowd |
 | `src/06i_height.js`  | `JUMP`, the jump's numbers, and whether there is a jump: `jumpBuild()` and `jumpOn()`        |
+| `src/06j_course.js`  | `enterBlocks()`: goes into a world of blocks                                                  |
 | `src/09_main.js`     | Input events, menus, camera, main loop, test hook `window.DF`                               |
 | `src/dev/10_dev.js`  | The dev menu, left out of release builds                                                    |
 | `src/dev/20_lagdial.js` | The co-op lag dial: a co-op run alone over a fake link with ping, jitter and loss        |
@@ -515,6 +517,7 @@ Screenshots go to `shots/`.
 | `tests/t53.mjs` | A rigged Tanker in Glowcap Grove: once its files are in, drawn rigged in a world that draws with the see-through program (`R.seeing`), one skinned draw a mesh, every joint matrix finite and no logged error; and under a bad trip of 0.75, the frame's trip non-zero round the flush and put back after it, the body drawn true (as the block player is). Takes `shots/rig-grove.png` and `rig-grove-trip.png`. Run with `FIGS=rigged` in `smoke` mode |
 | `tests/t54.mjs` | The jump's switch: the key and pad tables with it on and off, the keys an old save gives, there and back, a save that a build without it reads right, old pad sets, the Controls screen and the dev menu's button, with a screenshot. Run with `JUMP=1` in `title` mode |
 | `tests/t55.mjs` | The Jump bar on a phone, with real touches: drawn in its box at the other buttons' opacity, pressed in its middle and at its points and not off its slanted corners, held with the stick under the other thumb, gone in a co-op run with the buttons where they were, never over an open plaque's card, let go when it hides and by a blur, a pause and a cancel, and today's layout with the jump off, with a screenshot. Run with `JUMP=1` on every device: `JUMP=1 node tests/touch-all.mjs tests/t55.mjs` |
+| `tests/t56.mjs` | Blocks: what a body stands on, its room, the push out of a side, a corner, a seam and a gap too narrow, lines and sight at a height, the gap to the nearest, and moving blocks on a clock that starts over; every world with an empty list and its floor at 0, and seeing as it did; a world of blocks with every field the cave has, its mesh (light tops, dark sides, a bright rim), and its zone: no run, map or score, dying there, the way home, and a co-op run ended by it, with two screenshots. Run with `JUMP=1` in `smoke` mode |
 | `tests/coop-healer.mjs` | The Healer on the co-op host: the guardian's cancel of a wind-up and of the act of the swing its page saw (never a boss's), no life steal into a proxy, the book slam's knock held to 0 to 20, the kill event's ward field, and which players a Mend reaches (in range, alive, there, a Healer's own). Run on its own: `node tests/coop-healer.mjs` |
 | `tests/codes-print.mjs` | Not a test: writes every plaque code in `tests/codes.local.json` in all four notations to `tests/codes.local.md`, which git ignores and which must never be committed. Run in `title` mode |
 

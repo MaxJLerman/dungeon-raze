@@ -1,8 +1,10 @@
 # The jump and height (`src/06i_height.js`)
 
 The design is `docs/superpowers/specs/2026-12-10-jump-and-height-design.md`.
-So far there is the switch, the keys, the controller button and the Jump bar on
-a phone. Pressing them does nothing yet.
+So far there is the switch, the keys, the controller button, the Jump bar on a
+phone, and worlds that can hold solid blocks. Pressing Jump does nothing yet,
+the player has no height, and nothing but the functions below knows of a block:
+the player walks through them.
 
 ## The switch
 
@@ -58,7 +60,74 @@ a phone. Pressing them does nothing yet.
 - A finger on it sets `keys["T:jump"]` and `taps["T:jump"]`, as any button's
   does, so game code reads it with `held("jump")` and `hit("jump")`.
 
+## Blocks (`src/03h_blocks.js`)
+
+- **Ask, never read the list yourself.** Support, room, a clear line and the rest
+  are one function each, for the player, the camera, shots and enemies alike.
+- Every world has `blocks`, empty but in a world of blocks, and `floorAt(x, z)`,
+  the height of its floor, 0 but there. **Never assume it is 0.** With `blocks`
+  empty each function gives the answer the world gave without it.
+- A block is `{ x0, x1, y0, y1, z0, z1, mv, dx, dy, dz }`, made by
+  `makeBlocks([[x, y, z, w, h, d, mv?], ...])`: `x, z` its middle, `y` its
+  **top**. The field, `los`, `route`, `resolve` and `ceilAt` know nothing of it.
+
+| Function | Answer |
+| --- | --- |
+| `supportAt(w, x, z, y, pad)` | `{ y, b }`: the highest top at or under `y` whose footprint, `pad` (`JUMP.foot`) wider on every side, holds the point; else the floor, `b` null. Of level tops, the one the point is over or nearest to. A top under the floor is none |
+| `roomAt(w, x, z, y, r, h)` | a body fits there: clear of blocks, walls and the ceiling. It does not ask what is under it |
+| `standAt(w, x, z, y, r)` | something to stand on within 0.05 m of `y`, and room for the player on it |
+| `blockPush(w, o, r, y, h, skip)` | moves `o.x, o.z` out of the blocks met from `y` to `y + h`, but those topped at or under `y + skip`; returns the one it was furthest into, or null |
+| `blockUnder(w, x, z, y, r)` | the lowest underside at or above `y` over the body, or `Infinity`. The ceiling is not asked |
+| `blockRay(w, ax, ay, az, bx, by, bz)` | how far along the line the first block stands, 0 to 1; 1 is none. 0 from inside one |
+| `sees3(w, ax, ay, az, bx, by, bz)` | `w.los` on the flat and no block between |
+| `blockGap(w, x, y, z)` | metres to the nearest block, less than 0 inside one, or `Infinity` |
+
+- **Touching is not meeting.** Heights and gaps within `BLOCK_EPS`, 1 mm, count
+  as touching. So `supportAt` finds a top up to 1 mm over `y` (feet resting on it
+  always find it again after rounding), a gap of just 1.8 m has room for 1.8 m,
+  and a body pushed flush with a side has room there.
+- **A line that only touches a face is not stopped**: it may start or end on one,
+  or run along a top. One along the plane where two blocks meet is stopped, as a
+  block holds its lower faces (`x0`, `y0`, `z0`) and not its upper ones.
+- **`blockPush` always ends.** Each of at most `BLOCK_PASSES` (8) passes leaves
+  the block the body is furthest into, so the list's order does not matter and
+  the seams of a wall made of several blocks do not catch. Where there is no room
+  between two blocks the body is left in one of them: ask `roomAt` after it. It
+  never takes a middle that was outside every block through one, however thin.
+  Over 403,500 steps of 0.25 m from a spot with room, among random blocks, it
+  left a body short of room 5 times, by 5 mm at most.
+- **Moving blocks.** `mv` is `{ ax: "x" | "y" | "z", amp, per, ph }`: the block
+  lies `amp * sin(TAU * (t / per + ph))` from its middle place, which is kept in
+  `mv.lo` and `mv.hi`. `blocksStep(w, dt)` moves the clock `w.blockT` on and
+  works each place out from it, never adding steps up, and sets `dx, dy, dz` to
+  the last step's travel. **To start over call `blocksReset(w)`**, never set the
+  clock yourself: it puts the clock at 0 and every block at its place for that,
+  with `dx, dy, dz` 0, so nobody is carried by the jump back. `enterBlocks` does
+  it, and so a respawn there. **`update` does not call
+  `blocksStep` yet**, and a moving block is not drawn: it is not in the mesh.
+
+## A world of blocks
+
+- `blockWorld({ half, floor, ceil, list, spawn, spawnYaw, labels })` (40, 0, 30,
+  none, the middle, 0, none) returns an open square world, `half` metres each way
+  from the middle, with every field `genWorld` returns, and `labels`, `spawnY`
+  and `blockT`. `spawn` is `{ x, z, y }`, and `y` becomes `spawnY`, 0 if not given
+  whatever the floor's height. Labels are as the hall's (`zones.md`).
+- The mesh (`BLOCK_LOOK`, first guesses): light tops, darker sides, a floor darker
+  still in 2 m tiles. Every edge of a top has a bright rim 0.08 m wide on the top,
+  and the same down the side, as a ledge over the player's head shows no top. Two
+  level blocks side by side show a rim between them. Two tops must not share a
+  place, nor a top lie level with the floor, or they flicker.
+- `enterBlocks(w)` (`src/06j_course.js`) goes there: it ends a co-op run as
+  `enterHub` does, starts the blocks' clock, and sets `G.zone` to `"course"`, the
+  air (`ENV_COURSE`) and a fresh `resetRun`. What `"course"` means is in
+  `zones.md`. It does not give the player the height `spawnY` yet.
+- **No boss may be put there:** `bossFell` needs a gate and a chamber. An enemy
+  that should not score must have no `slot` (`scorePays`).
+
 ## Known problems
+
+- The outer edge of a world of blocks is the end of its floor, with no wall drawn.
 
 - With a layout in use and a custom set remembered, a save made while the jump is
   off drops the jump's button from the remembered set. It comes back on Cross or
@@ -75,5 +144,11 @@ a phone. Pressing them does nothing yet.
   `shots/jump-controls-pad.png`.
 - `JUMP=1 node tests/touch-all.mjs tests/t55.mjs`: the Jump bar with real
   touches on every device (`touch.md`).
+- `JUMP=1 SCRIPT=$PWD/tests/t56.mjs node test.mjs smoke`: every function of the
+  blocks, moving blocks, the fields of every world, the mesh, and the `"course"`
+  zone in and out. Look at `shots/blocks.png` and `shots/blocks-up.png`: tops
+  must stand out from sides and from the floor beyond them.
+- `tests/lib/jump.mjs` is the set-up the jump's scripts share: `jstep`, whose
+  body has `world(list, opts)`, `at`, `tap`, `down`, `up`, `run` and `near`.
 - `node tests/t26-build.mjs` opens the release page with a save a jump build
   wrote and checks that no jump shows and that Dodge is on Space.
