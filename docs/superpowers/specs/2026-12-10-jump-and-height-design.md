@@ -291,7 +291,8 @@ only when the player is in the air or the two stand at different levels.
     13, 15 px on the shortest phones, where the minimap shrinks to suit, and
     nothing on tablets. The buttons keep their places relative to each other.
   - Measured on the real layout code: bars are 170 px wide or more on every
-    phone in `tests/devices.mjs`, and 95 px on the smallest size t13 sweeps.
+    phone in `tests/devices.mjs`, and 90 px at the narrowest of all the shapes
+    and button sizes t13 sweeps.
     It must pass `layoutProblems` everywhere, with Jump counted.
   - It is hit as the shape it is drawn. It takes part in size, opacity and
     everything else the other buttons do.
