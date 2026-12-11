@@ -224,6 +224,17 @@ export default [
     let struck = 0, hits = 0; for (let k = 0; k < 24; k++) { world([[0, 4, 0, 1, 4, 6, { ax: "x", amp: 3, per: 1.2, ph: k / 24 }]]); at(2, 0, 0); tap("jump"); let met = false; fly(60, () => { met = met || Math.abs(p.x - 2) > 0.1; struck = Math.max(struck, Math.hypot(p.vx, p.vz)); }); if (met) hits++; } c.struck = hits > 5 && struck === 0;
     // gone from under the feet, or left behind, it carries no more
     world([[0, 4, 0, 4, 1, 4, { ax: "x", amp: 2, per: 4, ph: 0 }]]); at(0, 4, 0); run(0.2); p.x = 20; run(0.05); c.left = near(p.x, 20, 1e-9) && p.air; return all(c, { worst, missed, top: top - y0, rise, gained: struck, hits });`),
+  step("off a moving block", `
+    // a jump at the same moment from a block at every phase ends at the same place at any rate: the way from where
+    // the feet left it to where they are back down on the floor 4 m below, and the top of the flight
+    const c = {}, out = {}; let worst = 0, high = 0; DF.setClass("tanker");
+    for (const ax of ["x", "y", "z"]) for (let k = 0; k < 8; k++) for (const how of ["stand", "held", "let go"]) { const l = HZ.map((hz) => { still(); world([[0, 4, 0, 30, 1, 30, { ax, amp: 2, per: 4, ph: k / 8 }]]); at(0, 4, -8); if (how !== "stand") { down("fwd"); down("sprint"); } run(1, null, hz); const q = [p.x, p.y, p.z]; tap("jump"); if (how === "let go") still(); let was; const b = w.blocks[0], gone = () => { b.x0 = b.x1 = 99; b.mv = null; b.dx = b.dy = b.dz = 0; };
+      step(hz); gone(); let top = p.y; fly(hz, () => { was = [p.x, p.y, p.z, p.vx, p.vy, p.vz]; top = Math.max(top, p.topY); }); still(); const t = until(was[1], was[4], 0); return [was[0] + was[3] * t - q[0], was[2] + was[5] * t - q[2], top - q[1]]; });
+      for (const r of l) { worst = Math.max(worst, Math.abs(r[0] - l[2][0]), Math.abs(r[1] - l[2][1])); high = Math.max(high, Math.abs(r[2] - l[2][2])); } out[[ax, k, how]] = l; }
+    c.place = worst < 0.02; c.top = high < 0.02;
+    // a dodge or a knock that takes the player off it within a step: that step ends as far past its edge as it does off one that stands still
+    let off = 0, tried = 0; for (const hz of [30, 60]) for (const how of ["dodge", "knock"]) for (let back = 0.05; back < 0.9; back += 0.07) { const past = [0, 2].map((amp) => { still(); world([[0, 10, 0, 10, 1, 10, { ax: "z", amp, per: 4, ph: 0 }]]); p.state = "free"; at(0, 10, 0); step(hz); p.z = w.blocks[0].z1 - back; if (how === "knock") p.kz = 14; else { down("fwd"); tap("dodge"); } let n = 0; while (!p.air && n++ < hz) step(hz); return [n, p.z - w.blocks[0].z1]; }); still(); tried++; off = Math.max(off, past[0][0] === past[1][0] ? Math.abs(past[0][1] - past[1][1]) : 9); }
+    c.exits = off < 0.01; return all(c, { worst, high, off, tried, sample: out["z,0,held"] });`),
   step("never through, never lost", `
     let seed = 7; const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff), bad = []; let deepest = 0, jumps = 0, landed = 0;
     // in a block that is a wall to the body: one step at most, as it falls past a lip's height

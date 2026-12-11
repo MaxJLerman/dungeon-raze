@@ -3610,6 +3610,8 @@ function hurtPlayer(dmg, e, atk) {
   if (!atk.dot) G.hitstop = Math.max(G.hitstop, 0.06);
   SFX.hurt();
   if (!soft) {
+    // off a ledge held, armour or not
+    hangDrop(p);
     const kb = (atk.kb || (atk.unb ? 11 : 7)) * (armored ? 0.3 : 1);
     p.kx = -kdx * kb;
     p.kz = -kdz * kb;
@@ -3650,6 +3652,7 @@ function grabPlayer(e, { dps, tx, tz, speed, max = HOLD.max, mash = true, press,
     ["dead", "execute", "blink", "inspect", "grapple", "held"].includes(p.state)
   )
     return false;
+  hangDrop(p);
   p.state = "held";
   unveil(p);
   p.hold = { by: e, t: 0, tick: 0, jolt: 0, dps, tx, tz, speed, max, mash, press, limit };
@@ -3701,6 +3704,7 @@ function rootPlayer(e, t) {
     ["dead", "execute", "blink", "inspect", "grapple", "held"].includes(p.state)
   )
     return false;
+  hangDrop(p);
   p.root = t;
   p.rootBy = e;
   p.sprint = false;
@@ -3762,6 +3766,7 @@ function heldUpdate(dt) {
 function playerDie() {
   const p = G.player;
   p.hp = 0;
+  hangDrop(p);
   p.state = "dead";
   G.insp = null;
   endHold();
@@ -4773,6 +4778,7 @@ function playerUpdate(dt) {
   p.flash = Math.max(0, p.flash - dt * 5);
   if (p.noise > 0) p.noise -= dt;
   if (p.runMem.t > 0) p.runMem.t -= dt;
+  if (p.ledgeCD > 0) p.ledgeCD -= dt;
   p.toolCD -= dt;
   p.parryCD -= dt;
   p.restCD -= dt;
@@ -4985,13 +4991,23 @@ function playerUpdate(dt) {
   let mvx = 0,
     mvz = 0;
   p.sprint = false;
-  if (p.jumpT > 0 && !(jumpOn() && tryJump(p)) && !p.air) p.jumpT -= dt;
+  if (p.jumpT > 0 && !(jumpOn() && tryJump(p, dt)) && !p.air) p.jumpT -= dt;
   switch (p.state) {
     case "air": {
       p.t += dt;
       [mvx, mvz] = airSteer(p, ix, iz, il > 0 ? im : 0, dt);
       if (p.lock && p.topV <= c.walk) p.yaw = dampAng(p.yaw, lockYaw, 16, dt);
       else if (tl > 0) p.yaw = dampAng(p.yaw, Math.atan2(tx, tz), 14, dt);
+      break;
+    }
+    case "hang":
+    case "climb": {
+      hangUpdate(p, dt, ix, iz);
+      // let go: the fall begins in this step
+      if (p.air && !p.hang) {
+        mvx = p.vx;
+        mvz = p.vz;
+      }
       break;
     }
     case "free": {
@@ -5447,12 +5463,12 @@ function playerUpdate(dt) {
   const x0 = p.x,
     z0 = p.z,
     // an attack's lunge ends where the ground does (bodyMove)
-    met = bodyMove(p, (mvx + p.kx) * dt, (mvz + p.kz) * dt, dt, p.state === "attack");
+    met = bodyMove(p, (mvx + p.kx) * dt, (mvz + p.kz) * dt, dt, p.state === "attack", ix, iz);
   // flown into a block with no stick held, the flight keeps what speed the block
   // left it, and gets none from a block that moved into it
   if (met && p.state === "air" && !(il > 0)) {
-    p.vx = clamp((p.x - x0) / dt - p.kx, Math.min(p.vx, 0), Math.max(p.vx, 0));
-    p.vz = clamp((p.z - z0) / dt - p.kz, Math.min(p.vz, 0), Math.max(p.vz, 0));
+    p.vx = clamp((p.x - x0 + p.rode.x) / dt - p.kx, Math.min(p.vx, 0), Math.max(p.vx, 0));
+    p.vz = clamp((p.z - z0 + p.rode.z) / dt - p.kz, Math.min(p.vz, 0), Math.max(p.vz, 0));
   }
   if (TOUCH.on && jumpOn()) runKeep(p);
   p.speed = Math.hypot(mvx, mvz);
@@ -6616,6 +6632,7 @@ function riftBodies(prev) {
     p.state !== "execute" &&
     p.state !== "inspect" &&
     p.state !== "held" &&
+    !p.hang &&
     !(p.riftCD > 0) &&
     riftMove(p, prev.p[0], prev.p[1], p.r)
   ) {
@@ -6995,6 +7012,7 @@ function separate() {
     }
     if (
       p.state !== "dead" &&
+      !p.hang &&
       p.state !== "dodge" &&
       p.state !== "blink" &&
       p.state !== "execute" &&
