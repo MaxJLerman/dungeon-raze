@@ -5,8 +5,9 @@ So far there is the switch, the keys, the controller button, the Jump bar on a
 phone, worlds that can hold solid blocks, the jump itself (the player has a
 height, stands on blocks and falls), the ledge grab, all that is seen and
 heard of them (the camera, the shadow, the poses and the sounds), and the test
-world with courses 1 to 7, and the dev menu's steppers for the numbers. Fights do not
-know of height, and enemies, shots, Blink, Grapple, rifts
+world with courses 1 to 7, the dev menu's steppers for the numbers, and enemies'
+attacks that know the player's height ("Fights"). The player's own attacks do not
+know of height yet, and enemies, the player's shots, Blink, Grapple, rifts
 and an execution's step in know of no block. Leap Shot's spring back is stopped
 by blocks but still goes over an edge, as a dodge does; it is to stop there.
 
@@ -287,8 +288,10 @@ by blocks but still goes over an edge, as a dodge does; it is to stop there.
 - **What lies on the ground is at the level of what is under it.** `layY(x, z)` is
   that level where the player lays something: a Meteor, a cave-in, a hole, a rift.
   It is kept as `lv` on a shot, bomb, mine, cave-in, hole and pending blast, and
-  as `y` on a rift. **`lv` is only for drawing so far:** no blast, mine or rift
-  asks for it when it judges whom it reaches. Enemies' own things are still at 0.
+  as `y` on a rift. **`lv` is mostly for drawing so far:** no blast, mine or rift
+  asks for it when it judges whom it reaches an enemy. Only a sticky bomb's `lv`
+  is read, for how high its blast reaches the thrower ("Fights"). Enemies' own
+  things are at 0, but for their shots, which climb ("Fights").
 - Sparks bounce on what is under the spot they start from (`fl`).
 - **Steps of the feet are smoothed, landings are not.** Where the feet go at once,
   up a lip, down off one or in over one at a climb's end, `feetStep` keeps how far
@@ -470,6 +473,48 @@ by blocks but still goes over an edge, as a dodge does; it is to stop there.
   within 1.5 m of the player (`cam.cd`: 5.6 m on the flat, 2.2 m, `CAM_LEAST`, at the tower)
   and the player in view in every step.
 
+## Fights (`src/06i_height.js`)
+
+- **On one level, nothing changes.** With the jump off, or the player on the ground
+  at the attacker's level (`atLevel`), every hit is judged on the flat as ever. Only
+  in the air, or on another level, are heights compared.
+- **An enemy's level is `e.lv`**, its floor, 0 unless set (nothing sets it yet).
+  `e.y` stays its lift above that: its own leap (the Warden's, the siren's, the
+  crocodile's) counts as the level it leapt from.
+- **`atkReaches(e, atk)`** is asked first in `hurtPlayer`, `grabPlayer` and
+  `rootPlayer`, before the invulnerability check, so a hit that passes under gives
+  no perfect dodge, focus or score, and breaks no combo. `hurtPlayer` returns
+  `"none"` for it, so a grab that follows a hit is not tried. A grab or root asks it
+  of `e.atk`. The attack's band runs from `lv` up `atk.ground` for a ground attack,
+  else up the attacker's `top` and 0.2 m, and must meet `[p.y, p.y + JUMP.body]`
+  (touching counts). With no attacker, `atk.lv` is the level and `atk.r` the reach
+  up and down, every height if not given. A holder always reaches the one it holds.
+- **Ground attacks** (`ground`, first guesses as the design gives them): 0.4 m on the
+  Warden's `slam` and its aftershock (`WARDEN2.wave`), the brute's `crush` (and so
+  the overgrown brute's), the crocodile's `rear`, the eel's shock (`EEL.ground`), the
+  Pale Mother's `lanes` and `swallow`; 0.8 m on the crocodile's `tail` and her
+  `sweep`. A rank's copies and the Warden for two keep them. Every other attack
+  covers the attacker's height: a husk (1.9 m) still hits a player at the top of a
+  jump, and the shins of one on a 1.3 m block, not one on a 2.5 m block; a brute
+  (2.8 m) reaches higher.
+- **Things with no attacker:** the aftershock (`waveStart(x, z, o, lv)`) and her lanes
+  run along the floor; a bloater's cloud reaches its `r` up and down; a sticky bomb
+  reaches its thrower within `STICKY.r` up and down of its `lv`; the crocodile's
+  falling ceiling reaches every height (`r: Infinity`).
+- **An enemy's shot** (`shoot`) belongs to its shooter's level (`lv`) and starts at
+  `lv` plus its mouth's height. It climbs `sl` metres a second (`shotClimb`) to the
+  player's middle as they were when it was fired, and `sl` is 0 at a player on the
+  ground at its level, so such a shot flies level as ever. **`shotMeets(pr, lv, top)`**:
+  a body whose feet are at the shot's level is met as on the flat; any other only
+  where the shot's height is between its feet and its head. So a bolt fired at a
+  standing player passes under one who jumps (feet over 1.19 m for the spitter), and
+  the Warden's volley, 2.69 m up, still meets a standing player. A block in the way,
+  or the floor, stops an enemy's shot (`blockRay` from the step's start, asked only in
+  a world of blocks). A parried one that climbed goes back toward its mouth.
+- The player's own shots, melee, blasts and aim do not know of height yet: they are
+  judged on the flat. `shotMeets` is meant for their shots too. A shot the player
+  parried does not stop at a block.
+
 ## Known problems
 
 - A rider lifted into a still block above is not counted as squeezed:
@@ -557,6 +602,19 @@ by blocks but still goes over an edge, as a dodge does; it is to stop there.
   reset brings back 1.3 and keeps nothing, the buttons work. Look at `shots/t61-tune.png`.
   `t26` has a step for the frame test's `course` scene, and `t26-build` that a release
   build has no trace of the tuning.
+- `JUMP=1 SCRIPT=$PWD/tests/t62.mjs node test.mjs smoke`: enemies' attacks and
+  height. In cave 99, the real Warden's slam hurts a player standing and passes under
+  one who jumps at its landing, and so does the brute's crush; the aftershock, the
+  crocodile's tail (0.9 m clear, 0.5 m hit), its rear and its falling ceiling, and the
+  eel's shock in a sewer pool, each both ways; a real husk's swipe and a brute's sweep
+  land at the top of a jump; a husk beside a 1.3 m block hits a player on it, beside a
+  2.5 m one does not; the spitter's real shot is jumped, one at a player on a 2.5 m
+  block climbs and hits, and a wall between stops it; a cleared slam gains nothing,
+  not even inside a dodge's invulnerability (the same on the ground is a perfect
+  dodge); a hold takes a jumping player, who falls and lands once let go, and a ground
+  hold passes under; with the switch off a player held 1.3 m up is hurt; and every
+  `ground` is kept by a rank. Look at `shots/t62-swing.png` (a husk's swing at a player
+  in the air) and `t62-bolt.png` (a spit climbing to a player on a block).
 - `tests/lib/jump.mjs` is the set-up the jump's scripts share: `jstep`, whose
   body has `world(list, opts)`, `at`, `tap`, `down`, `up`, `run`, `near`, `all` and `onScreen`.
   `tests/lib/course.mjs` adds the test world's helpers and the driver, for t60 and t61.

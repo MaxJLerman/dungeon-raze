@@ -80,7 +80,10 @@
   little assist.
 - All damage to enemies goes through `hitEnemy`. All damage to the player goes
   through `hurtPlayer`, which handles invulnerability, perfect dodge, parry,
-  block, guard break and class armour.
+  block, guard break and class armour. With the jump on it first asks
+  `atkReaches(e, atk)`, and so do `grabPlayer` and `rootPlayer`: a hit that
+  passes over or under the player is `"none"`, before any invulnerability, so
+  it gives no perfect dodge (`height.md`, "Fights").
 - **No stamina** (since `feat/guard-posture`, 2026-12-07; design in
   `docs/superpowers/specs/2026-12-07-guard-posture-design.md`). Attacking,
   heavies, sprinting and dodging cost nothing; the owner found one pool for

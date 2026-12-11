@@ -76,7 +76,7 @@ check("the slam for two carries an aftershock and the solo slam does not", () =>
   const { h, boss } = duo(),
     W = h.EDEF.warden;
   assert.equal(boss.def.atks.slam.after.dmg, 14);
-  assert.deepEqual(boss.def.atks.slam.after, { from: 2, wait: 0.35, speed: 11, reach: 24, band: 1.2, dmg: 14 });
+  assert.deepEqual(boss.def.atks.slam.after, { from: 2, wait: 0.35, speed: 11, reach: 24, band: 1.2, dmg: 14, ground: 0.4 });
   assert.equal(W.atks.slam.after, undefined);
   assert.notEqual(boss.def.atks.slam, W.atks.slam);
   // the same slam otherwise, and the same place in the key order

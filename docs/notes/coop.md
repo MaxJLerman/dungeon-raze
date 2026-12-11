@@ -361,7 +361,8 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   on (`e.phase >= 2`, on the host and in the page's puppet). Phase 2 adds
   the aftershock, phase 3 the grab, phase 4 the seal (below). **The aftershock**
   (`WARDEN2.wave`, `{ from: 2, wait: 0.35, speed: 11, reach: 24, band: 1.2,
-  dmg: 14 }`): a slam whose attack has an `after` calls `waveStart(x, z,
+  dmg: 14, ground: 0.4 }`; `ground` matters only with the jump on, never in
+  co-op, `height.md`): a slam whose attack has an `after` calls `waveStart(x, z,
   after)` where it lands, when the Warden's phase is at least `after.from`:
   on the host in `enemyUpdate`'s slam landing, on a page in `coopPuppet`'s
   (once a slam, as the ring and the sound are). `G.waves` is a list of `{ x,

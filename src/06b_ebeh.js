@@ -269,7 +269,7 @@ function eelShock(e, w, p) {
   if (id < 0 || id === undefined) return;
   // it feels the player in its water, but not a still Healer (unseen)
   if (p.state !== "dead" && !unseen(e) && w.waterAt(p.x, p.z) > 0.5 && w.bodyAt(p.x, p.z) === id)
-    hurtPlayer(EEL.dmg, e, { dmg: EEL.dmg, unb: true });
+    hurtPlayer(EEL.dmg, e, { dmg: EEL.dmg, unb: true, ground: EEL.ground });
   for (const o of G.enemies.slice())
     if (
       o !== e &&
@@ -1684,7 +1684,8 @@ function crocChunkLand(w, k) {
     if (f1 < o.r && f1 < f - 1e-6) reached.add(o);
   }
   if (p.state !== "dead" && Math.hypot(p.x - k.x, p.z - k.z) < CROC.fallR)
-    hurtPlayer(CROC.fallDmg, null, { dmg: CROC.fallDmg, unb: true, px: k.x, pz: k.z });
+    // it falls from the ceiling, so it reaches every height
+    hurtPlayer(CROC.fallDmg, null, { dmg: CROC.fallDmg, unb: true, px: k.x, pz: k.z, r: Infinity });
   const out = (o, r) => {
     const sx = k.bx - k.ax,
       sz = k.bz - k.az,
@@ -2179,7 +2180,7 @@ const WARDEN2 = {
   roar: { 4: 2.2 },
   lines: { 2: "The Warden burns hotter", 3: "The Warden reaches for you", 4: "The way out is gone" },
   heed: { half: 4, lead: 1.3, every: 3 },
-  wave: { from: 2, wait: 0.35, speed: 11, reach: 24, band: 1.2, dmg: 14 },
+  wave: { from: 2, wait: 0.35, speed: 11, reach: 24, band: 1.2, dmg: 14, ground: 0.4 },
   seize: {
     from: 3,
     trig: 5,

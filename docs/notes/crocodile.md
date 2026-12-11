@@ -4,7 +4,9 @@
 `ownPhases`, `fell` "OLD SLUICEJAW FALLS") is D's boss, spawned in the
 cavern's centre pool. Its attacks: `rear` (kind `"rear"`, no `trig`: only
 surfacing starts it), the bite chain `b1` to `b3`, `tail` (a sweep
-all round) and `roll` (kind `"roll"`, the death roll, below). It has `wade` 1, so water does not slow it. Its body
+all round) and `roll` (kind `"roll"`, the death roll, below). With the jump on,
+`rear` covers 0.4 m and `tail` 0.8 m up (`ground`), so a jump clears them; the
+rest cover its height, and the falling ceiling every height (`height.md`, "Fights"). It has `wade` 1, so water does not slow it. Its body
 (`makeCrocFig`, `poseCroc`) is built from scratch, facing +Z: `f.spin` is
 the body's centre, `CROC_H` up, and turns it about its long axis (`r[2]`:
 the roll, on its back when dead) and round itself (`r[1]`: the tail

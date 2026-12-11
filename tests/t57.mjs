@@ -131,8 +131,8 @@ export default [
     put(); tap("heal"); step(); c.heal = p.state === "heal"; p.kz = 14; const heal = watch("heal", 90); c.healFalls = heal.fell && heal.next === "air" && heal.air && p.flasks === 2;
     // the dead fall too, and come to rest on what is below
     put(); p.kz = 14; run(0.2); DF.playerDie(); G.state = "play"; run(3); c.dead = p.state === "dead" && p.y === 0 && !p.air;
-    // and one held: dropped once let go, never left floating
-    put(); const e = { state: "hold", dead: false, x: 0, z: 2, def: { atks: {} } }; c.grab = DF.grabPlayer(e, { dps: 0, tx: 0, tz: 3, speed: 6 }); let low = 99; run(1, () => { low = Math.min(low, p.y); }); c.held = p.state === "held" && p.y < 20 && p.z > 1; run(4); c.letGo = p.state === "free" && p.y === 0 && !p.air;
+    // and one held: dropped once let go, never left floating (its holder stands on the block, at its level)
+    put(); const e = { state: "hold", dead: false, x: 0, z: 2, lv: 20, def: { top: 1.9, atks: {} } }; c.grab = DF.grabPlayer(e, { dps: 0, tx: 0, tz: 3, speed: 6 }); let low = 99; run(1, () => { low = Math.min(low, p.y); }); c.held = p.state === "held" && p.y < 20 && p.z > 1; run(4); c.letGo = p.state === "free" && p.y === 0 && !p.air;
     return all(c, { hit, heal });`),
   step("steps and heads", `
     const c = {}, walk = (h) => { world([[0, h, 2, 8, h, 2]]); DF.setClass("tanker"); p = G.player; at(0, 0, 0); down("fwd"); let air = false, y = 0; run(1.5, () => { air = air || p.air; y = Math.max(y, p.y); }); still(); return { air, y, z: p.z }; };

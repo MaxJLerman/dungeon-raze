@@ -670,3 +670,52 @@ function hangSag(p, dt) {
   h.y = Math.min(h.y + LEDGE.sag * dt, JUMP.reach, h.b.y1 - low);
   if (!hangPlace(p) || (h.y < JUMP.reach - BLOCK_EPS && supportAt(w, p.x, p.z, p.y).y >= p.y - BLOCK_EPS)) hangDrop(p);
 }
+
+// ---- height in fights ----
+// With the jump off, or the player on the ground at the attacker's level,
+// every hit is judged on the flat as ever. Else heights are compared: an
+// enemy's attack covers a band of heights from its level (e.lv, 0 unless set;
+// its own leap counts as that level), and hits only if the band meets the
+// player's body, [p.y, p.y + JUMP.body] (docs/notes/height.md, "Fights").
+
+// The player stands on the ground at level lv
+function atLevel(p, lv) {
+  return !p.air && Math.abs(p.y - lv) <= BLOCK_EPS;
+}
+// Whether an enemy's attack reaches the player's height. The band runs up
+// atk.ground from the attacker's level for a ground attack, else up its own
+// height and 0.2 m. With no attacker atk.lv is the level and atk.r the reach
+// up and down from it, every height if not given (the crocodile's ceiling; a
+// shot, which shotMeets has judged). A holder always reaches the one it holds.
+// hurtPlayer, grabPlayer and rootPlayer ask it before anything else, so a hit
+// that passes under gives no perfect dodge.
+function atkReaches(e, atk) {
+  if (!jumpOn()) return true;
+  const p = G.player,
+    lv = (e ? e.lv : atk.lv) || 0;
+  if (atLevel(p, lv) || (e && p.hold && p.hold.by === e)) return true;
+  let lo = lv,
+    hi;
+  if (atk.ground) hi = lv + atk.ground;
+  else if (e) hi = lv + e.def.top + 0.2;
+  else {
+    const r = atk.r ?? Infinity;
+    lo = lv - r;
+    hi = lv + r;
+  }
+  return lo <= p.y + JUMP.body && hi >= p.y;
+}
+// Whether a shot, at its height pr.y, meets a body whose feet are at lv and
+// whose head is at top: on the flat as ever for a body at the level it was
+// fired on (pr.lv), else only where it passes through it
+function shotMeets(pr, lv, top) {
+  return !jumpOn() || Math.abs(lv - (pr.lv || 0)) <= BLOCK_EPS || (pr.y >= lv && pr.y <= top);
+}
+// The climb of an enemy's shot fired from (x, y, z) at spd, metres a second, to
+// the player's middle where they are now; none at a player on the ground at
+// its level, lv, so a shot fired there flies level as ever
+function shotClimb(lv, x, y, z, spd) {
+  const p = G.player;
+  if (!jumpOn() || atLevel(p, lv)) return 0;
+  return ((p.y + JUMP.body / 2 - y) * spd) / Math.max(1, Math.hypot(p.x - x, p.z - z));
+}

@@ -244,10 +244,21 @@
 - **Falling shots.** A shot with `vy` falls by it each step to no lower
   than its `yTo` (`projUpdate`), or, with `vy` above 0, climbs to no
   higher; the crocodile's plates use it. A parried one is set to climb
-  back to its `src`'s height (`vy` 0 when the source is dead). Only the
-  drawn height changes: hits are on the flat floor as for every shot. A
+  back to its `src`'s height (`vy` 0 when the source is dead). With the jump
+  off only the drawn height changes: hits are on the flat floor as for every
+  shot. With it on, an enemy's shot meets the player only where it passes
+  through them (`shotMeets`), and climbs (`sl`) to one in the air or on a
+  block (**Height**). A
   parried plate (`plate` on an `own "p"` shot) passes every enemy but its
   `src`, since it flies back up to the mouth over what stands below.
+- **Height** (`height.md`, "Fights"). With the jump on, an attack hits the
+  player only where its band of heights meets their body: `hurtPlayer`,
+  `grabPlayer` and `rootPlayer` ask `atkReaches(e, atk)` first. The band runs
+  from the enemy's level `e.lv` (0 unless set) up its `top` and 0.2 m, or, for
+  an attack with `ground`, up that many metres: a jump clears a ground attack
+  and not a swing. An enemy's shot carries its level (`lv`) and a climb (`sl`).
+  A new attack that runs along the floor takes a `ground`; a new hit with no
+  attacker passes `lv` and `r` (or `ground`) in its `atk`.
 - **Water.** An `EDEF` entry may carry `wade`, a factor on its speed in
   water: below 1 slows it, above 1 speeds it. `wadeOf(def)` returns it, or
   `WATER.slow` when the entry has none, and E's types have none (the bloater
@@ -365,6 +376,8 @@ wailcap's scream's wind-up), `ROOT.max` (how long a snare holds), `SPORE`
    `trig` can start a sequence; one without can only be reached through
    another's `chain`.
    `unb: true` makes it unblockable and shows the red warning.
+   `ground` (metres) makes one that runs along the floor, which a jump clears
+   (**Height**).
 2. Add a figure in `makeEnemyFig`, with `f.rim` and `f.eye`. A D type puts
    its figure in `EFIG` and its pose in `EPOSE` (`05b_dbodies.js`) instead.
    Set `sc` and `eye` in its `EDEF` entry, equal to its figure's `o.sc` and

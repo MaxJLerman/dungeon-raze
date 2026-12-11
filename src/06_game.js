@@ -66,7 +66,7 @@ const G = {
   rm: false,
   // the pools an eel has shocked, { body, room, t, dur }
   shocks: [],
-  // the aftershocks of the Warden for two's slam, { x, z, t, o, hit } (waveStart)
+  // the aftershocks of the Warden for two's slam, { x, z, lv, t, o, hit } (waveStart)
   waves: [],
   // chunks of the crocodile's cavern ceiling, falling and fallen (crocCeiling),
   // and the capsules of the Warden for two's seal
@@ -1635,8 +1635,9 @@ const BROOD = { every: 6, first: 3, cap: 4, keep: 7, close: 3, focus: 2 };
 const CLOUD = { r: 1.5, life: 3, tick: 0.5, dmg: 4 };
 // The eel's shock: every `every` s of a hunt it glows for `glow` s and then
 // shocks everything standing in its body of water for `dmg` (and `post`
-// posture, for an enemy). The pool is drawn lit for `lit` s.
-const EEL = { every: 8, glow: 1.2, dmg: 22, post: 20, lit: 0.4 };
+// posture, for an enemy). The pool is drawn lit for `lit` s. The shock runs
+// along the water, `ground` m up, so a jump clears it.
+const EEL = { every: 8, glow: 1.2, dmg: 22, post: 20, lit: 0.4, ground: 0.4 };
 // The siren: her lunge drags a caught player `drag` m past the shore into
 // her pool at `dragSpeed` m/s, hurting them `dps` a second, and she cannot
 // grab again for `grabCD` s after. Her song pulls the player toward her at
@@ -1680,6 +1681,9 @@ const SIREN = {
 // again for `rearm` s after hiding. Its grip hurts `dps` a second and pulls the
 // player in at `speed` m/s.
 const GRAB = { r: 2.5, arc: 1.2, show: 2.5, back: 15, rearm: 4, dps: 6, speed: 4 };
+// Every enemy type. An attack with `ground` runs along the floor and covers
+// only that many metres up from the attacker's level, so a jump clears it;
+// any other covers the attacker's height (top) and 0.2 m (atkReaches).
 const EDEF = {
   husk: {
     name: "Husk",
@@ -2065,6 +2069,7 @@ const EDEF = {
         trig: 3.6,
         unb: true,
         w: 0.6,
+        ground: 0.4,
       },
     },
   },
@@ -2159,6 +2164,7 @@ const EDEF = {
         minTrig: 5,
         unb: true,
         radius: 5.4,
+        ground: 0.4,
       },
       charge: {
         style: "thrust",
@@ -2219,6 +2225,7 @@ const EDEF = {
         dmg: 26,
         radius: 3.5,
         unb: true,
+        ground: 0.4,
       },
       b1: {
         style: "thrust",
@@ -2264,6 +2271,7 @@ const EDEF = {
         arc: TAU,
         trig: 4.6,
         w: 2,
+        ground: 0.8,
       },
       roll: {
         kind: "roll",
@@ -3531,6 +3539,8 @@ function hitReact(e, o) {
 function hurtPlayer(dmg, e, atk) {
   const p = G.player,
     c = p.cls;
+  // a hit that passes over or under the player is nothing, not a dodge
+  if (!atkReaches(e, atk)) return "none";
   // a co-op host never judges a hit on a player: their own machine does
   if (p.remote) return "remote";
   // in a co-op run the dungeon does not pause, so a paused player can be hit
@@ -3673,6 +3683,8 @@ const HOLD = { max: 2, mash: 0.35, safe: 0.4, grace: 1.5, tick: 0.5 };
 // HOLD.max). They are apart from max and mash, which keep their meaning.
 function grabPlayer(e, { dps, tx, tz, speed, max = HOLD.max, mash = true, press, limit }) {
   const p = G.player;
+  // the attack it comes with must reach the player's height
+  if (!atkReaches(e, e.atk || {})) return false;
   if (
     (DEV && DEV.god) ||
     G.state !== "play" ||
@@ -3726,6 +3738,8 @@ function releaseHold() {
 // ends at 0, on releaseRoot(), or when the crawler (p.rootBy) dies.
 function rootPlayer(e, t) {
   const p = G.player;
+  // as a hold, only within the height its attack reaches
+  if (!atkReaches(e, e.atk || {})) return false;
   if (
     (DEV && DEV.god) ||
     G.state !== "play" ||
@@ -5674,13 +5688,22 @@ function walkRoute(e, spd, dt) {
   eStep(e, a.x, a.z, spd, dt);
   return false;
 }
+// An enemy's shot, from its mouth at angle a. It belongs to the level it is
+// fired on (lv) and climbs sl metres a second, to the player's middle unless
+// they stand on the ground at that level (shotClimb).
 function shoot(e, a, dmg, spd) {
+  const lv = e.lv || 0,
+    x = e.x + Math.sin(a) * (e.r + 0.3),
+    y = lv + 1.25 * e.def.sc,
+    z = e.z + Math.cos(a) * (e.r + 0.3);
   G.projs.push({
-    x: e.x + Math.sin(a) * (e.r + 0.3),
-    y: 1.25 * e.def.sc,
-    z: e.z + Math.cos(a) * (e.r + 0.3),
+    x,
+    y,
+    z,
     vx: Math.sin(a) * spd,
     vz: Math.cos(a) * spd,
+    lv,
+    sl: shotClimb(lv, x, y, z, spd),
     life: 2.6,
     own: "e",
     dmg,
@@ -6158,7 +6181,7 @@ function enemyUpdate(e, dt) {
             c: RED,
           });
           sparks(e.x, 0.3, e.z, 40, [1, 0.5, 0.2], 9, 0.6, 0.16);
-          if (a.after && e.phase >= a.after.from) waveStart(e.x, e.z, a.after);
+          if (a.after && e.phase >= a.after.from) waveStart(e.x, e.z, a.after, e.lv);
           if (Math.hypot(p.x - e.x, p.z - e.z) < a.radius)
             hurtPlayer(a.dmg, e, a);
           e.state = "rec";
@@ -6296,7 +6319,7 @@ function bombsUpdate(dt) {
         Math.hypot(p.x - b.x, p.z - b.z) < STICKY.r + 0.5 &&
         w.los(b.x, b.z, p.x, p.z)
       )
-        hurtPlayer(STICKY.dmg * STICKY.self, null, { px: b.x, pz: b.z });
+        hurtPlayer(STICKY.dmg * STICKY.self, null, { px: b.x, pz: b.z, lv: b.lv, r: STICKY.r });
     }
   }
   G.bombs = G.bombs.filter((b) => b.t > 0);
@@ -6841,7 +6864,7 @@ function cloudsUpdate(dt) {
         continue;
       }
       if (p.state !== "dead" && Math.hypot(p.x - c.x, p.z - c.z) < c.r)
-        hurtPlayer(CLOUD.dmg, null, { dmg: CLOUD.dmg, dot: true, px: c.x, pz: c.z });
+        hurtPlayer(CLOUD.dmg, null, { dmg: CLOUD.dmg, dot: true, px: c.x, pz: c.z, lv: c.lv, r: c.r });
       for (const o of G.enemies.slice())
         if (
           !o.dead &&
@@ -6862,17 +6885,18 @@ function shocksUpdate(dt) {
   G.shocks = G.shocks.filter((s) => s.t < s.dur);
 }
 // An aftershock of a slam (an attack's after, WARDEN2.wave): a ring rolling
-// out from (x, z), o.wait seconds after the landing, at o.speed up to o.reach.
-// Each page judges it on its own player (wavesUpdate); the host's player is a
-// placeholder, so there it hurts nobody.
-function waveStart(x, z, o) {
-  G.waves.push({ x, z, t: 0, o, hit: false });
+// out from (x, z) on the level lv, o.wait seconds after the landing, at
+// o.speed up to o.reach. Each page judges it on its own player (wavesUpdate);
+// the host's player is a placeholder, so there it hurts nobody.
+function waveStart(x, z, o, lv = 0) {
+  G.waves.push({ x, z, lv, t: 0, o, hit: false });
 }
 // A wave's radius now: where it is judged and where it is drawn.
 const waveR = (w) => (w.t - w.o.wait) * w.o.speed;
 // A wave hurts this player once, on the step its front edge (half a band
 // ahead of the radius) reaches them; hurtPlayer judges it, so a dodge, a
-// parry or a guard facing its centre answers it as they answer a slam.
+// parry or a guard facing its centre answers it as they answer a slam, and it
+// runs along the floor (o.ground), so a jump clears it.
 function wavesUpdate(dt) {
   if (!G.waves.length) return;
   const p = G.player;
@@ -6881,7 +6905,7 @@ function wavesUpdate(dt) {
     const o = w.o;
     if (!w.hit && waveR(w) >= Math.hypot(p.x - w.x, p.z - w.z) - o.band / 2) {
       w.hit = true;
-      hurtPlayer(o.dmg, null, { dmg: o.dmg, px: w.x, pz: w.z });
+      hurtPlayer(o.dmg, null, { dmg: o.dmg, px: w.x, pz: w.z, lv: w.lv, ground: o.ground });
     }
   }
   G.waves = G.waves.filter((w) => waveR(w) <= w.o.reach);
@@ -6910,9 +6934,13 @@ function projUpdate(dt) {
   const p = G.player,
     w = G.world;
   for (const pr of G.projs) {
+    const ox = pr.x,
+      oy = pr.y,
+      oz = pr.z;
     pr.life -= dt;
     pr.x += pr.vx * dt;
     pr.z += pr.vz * dt;
+    if (pr.sl) pr.y += pr.sl * dt;
     // a shot thrown from high up (the crocodile's plates) falls to yTo, and
     // one parried back up climbs to it
     if (pr.vy)
@@ -6920,6 +6948,16 @@ function projUpdate(dt) {
         pr.vy < 0
           ? Math.max(pr.yTo, pr.y + pr.vy * dt)
           : Math.min(pr.yTo, pr.y + pr.vy * dt);
+    // an enemy's shot stops at a block in its way, and at the floor
+    if (
+      pr.own === "e" &&
+      w.blocks.length &&
+      (blockRay(w, ox, oy, oz, pr.x, pr.y, pr.z) < 1 || pr.y < w.floorAt(pr.x, pr.z))
+    ) {
+      sparks(ox, oy, oz, 6, pr.c, 4, 0.3);
+      pr.life = -1;
+      continue;
+    }
     if (G.rifts.length === 2)
       riftShot(pr, pr.x - pr.vx * dt, pr.z - pr.vz * dt);
     const wall = w.fieldAt(pr.x, pr.z) < 0.12;
@@ -6947,7 +6985,8 @@ function projUpdate(dt) {
     // the other player's shot in a co-op run is only drawn here
     if (pr.own === "m") continue;
     if (pr.own === "e") {
-      if (Math.hypot(pr.x - p.x, pr.z - p.z) < 0.8) {
+      // a shot hits the player only where it passes through them
+      if (Math.hypot(pr.x - p.x, pr.z - p.z) < 0.8 && shotMeets(pr, p.y, p.y + JUMP.body)) {
         const res = hurtPlayer(pr.dmg, null, {
           px: pr.x - pr.vx,
           pz: pr.z - pr.vz,
@@ -6971,6 +7010,13 @@ function projUpdate(dt) {
             const live = s && !s.dead;
             pr.yTo = live ? s.y : pr.y;
             pr.vy = live ? ((s.y - pr.y) * 24) / Math.max(1, Math.hypot(s.x - pr.x, s.z - pr.z)) : 0;
+          }
+          // one that climbed to the player goes back down to the mouth it came from
+          if (pr.sl) {
+            const live = s && !s.dead;
+            pr.sl = live
+              ? (((s.lv || 0) + 1.25 * s.def.sc - pr.y) * 24) / Math.max(1, Math.hypot(s.x - pr.x, s.z - pr.z))
+              : 0;
           }
         } else if (res !== "none" || p.iframe <= 0) pr.life = -1;
       }

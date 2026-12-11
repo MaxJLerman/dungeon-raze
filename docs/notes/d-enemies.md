@@ -105,7 +105,8 @@ table runs exactly as before.
   It sets `e.safe` unless it is biting, recovering, flinching, staggered or
   glowing, so a hit only lands then. In a hunt, every `EEL.every` (8 s) it
   glows for `EEL.glow` (1.2 s) and then shocks its whole pool (`eelShock`): 22
-  to the player standing in the water of its body, and 22 and 20 posture to
+  to the player standing in the water of its body (with the jump on, not to
+  one more than `EEL.ground`, 0.4 m, over it: `height.md`, "Fights"), and 22 and 20 posture to
   every other enemy in it but eels (`aoe`, with `foe: true`, so the hit
   scores nothing for the player: `score.md`). Someone on the bank is safe. The
   shock goes in `G.shocks` and `drawShocks` lights the pool for `EEL.lit`
@@ -394,9 +395,13 @@ the exit, her growths, the swallow, the root lanes and the bad trip
     invulnerability or a stalk in the way takes all three. It plays
     `SFX.puff()` as it lands.
   - `sweep` `{ kind: "sweep", wind: 0.8, act: 0.25, rec: 0.8, dmg: 9, reach:
-    4.5, trig: 5 }`: the `act` hook reaches a player within `reach` of her
+    4.5, trig: 5, ground: 0.8 }`: the `act` hook reaches a player within `reach` of her
     middle on any step of the act, once, through `hurtPlayer` (blockable).
     So standing next to her is not safe; a dodge or stepping out stops it.
+  - **Height** (`height.md`, "Fights"): with the jump on, what runs along the
+    floor is a ground attack (`ground`): the sweep covers 0.8 m, the swallow
+    (`grabPlayer` asks it of her `e.atk`) and the lanes 0.4 m, so a jump clears
+    them. The burst covers her height.
   - `grow` `{ kind: "grow", from: 2, wind: 1.2, rec: 1.0, trig: 40 }`:
     `atkOk` picks it only while she has fewer living growths than
     `growCap[phase]`. Its act (on the act's first step, which ends the act:
