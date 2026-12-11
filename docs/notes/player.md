@@ -77,7 +77,11 @@
   responsive.
 - Melee attacks aim with `aimYaw`, which snaps to the lock target or a nearby
   enemy. Ranged attacks aim with `aimRanged`, which follows the camera with a
-  little assist.
+  little assist. With the jump on, `aimYaw` and the Execute prompt take only an
+  enemy a blow could land on (`blowReaches`), the lock and `aimRanged` only one
+  in view (`inSight`), at any height, and a shot climbs to its target
+  (`aimSlope`). A player come down on an enemy's head slides off it
+  (`height.md`, "Fights").
 - All damage to enemies goes through `hitEnemy`. All damage to the player goes
   through `hurtPlayer`, which handles invulnerability, perfect dodge, parry,
   block, guard break and class armour. With the jump on it first asks

@@ -258,7 +258,12 @@
   an attack with `ground`, up that many metres: a jump clears a ground attack
   and not a swing. An enemy's shot carries its level (`lv`) and a climb (`sl`).
   A new attack that runs along the floor takes a `ground`; a new hit with no
-  attacker passes `lv` and `r` (or `ground`) in its `atk`.
+  attacker passes `lv` and `r` (or `ground`) in its `atk`. The other way, the
+  player's blows land only where `blowReaches(e)` says, their shots climb to
+  their target and meet it where `shotMeets` says, bursts, mines and clouds
+  reach their `r` up and down from their level (`burstReaches`), and bodies push
+  apart only where their heights meet, enemy and enemy too (`separate`). **A new
+  way of hitting an enemy with the jump on asks one of these**, by `e.lv`.
 - **Water.** An `EDEF` entry may carry `wade`, a factor on its speed in
   water: below 1 slows it, above 1 speeds it. `wadeOf(def)` returns it, or
   `WATER.slow` when the entry has none, and E's types have none (the bloater

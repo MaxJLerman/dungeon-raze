@@ -41,7 +41,9 @@ function jumpOn() {
 // of, { x, z, t }, as it was over the ground; rode, how far a block has carried
 // them in this step, { x, y, z }; hang, the ledge held in "hang" and "climb",
 // else null (ledgeAt); ledgeOff, the last one let go of, as hang was;
-// ledgeCD, seconds until that one can be caught again; and, for drawing alone,
+// ledgeCD, seconds until that one can be caught again; slide, slideA and sepY,
+// the enemy whose head they came down on and which way they slide off it, and
+// the feet at the last separate (slidePush); and, for drawing alone,
 // stepY, how far the figure is still drawn over or under the feet after a step
 // they took at once (feetStep), and landT and landK, seconds left of a landing's
 // crouch and how deep it is, 0 to 1.
@@ -72,6 +74,8 @@ function heightClear(p, y = 0) {
   p.rode = { x: 0, y: 0, z: 0 };
   p.hang = p.ledgeOff = null;
   p.ledgeCD = p.stepY = p.landT = p.landK = 0;
+  p.slide = null;
+  p.sepY = y;
 }
 // The feet go to y at once, over a lip or down off one: the figure is drawn
 // where they were and follows (LAND.ease), no further off than a lip is high
@@ -720,4 +724,105 @@ function shotClimb(lv, x, y, z, spd) {
   const p = G.player;
   if (!jumpOn() || atLevel(p, lv)) return 0;
   return ((p.y + JUMP.body / 2 - y) * spd) / Math.max(1, Math.hypot(p.x - x, p.z - z));
+}
+
+// ---- the player's blows and bodies ----
+// An enemy's body runs from its level, e.lv, up its top (JUMP.body for a type
+// with none), its own leap counted as that level. The player's runs from the
+// feet up JUMP.body. Touching counts, as for an enemy's attack.
+
+// Whether an enemy's body meets the heights lo to hi: always with the jump off
+function bodyIn(e, lo, hi) {
+  if (!jumpOn()) return true;
+  const lv = e.lv || 0;
+  return lo <= lv + (e.def.top ?? JUMP.body) && hi >= lv;
+}
+// Whether a blow of the player's, covering lo to hi from the feet, can land on
+// e: on one level as on the flat, else where the band meets its body. The
+// melee aim, the Execute prompt and Blink's strike ask it too.
+function blowReaches(e, lo = -0.3, hi = 2.2) {
+  if (!jumpOn()) return true;
+  const p = G.player;
+  return atLevel(p, e.lv || 0) || bodyIn(e, p.y + lo, p.y + hi);
+}
+// Whether a burst, mine or cloud on the level lv, reaching r sideways, reaches
+// e's height: r up and down, as an enemy's cloud reaches the player
+// (atkReaches). Where it stands on the flat is the caller's to ask.
+const burstReaches = (e, lv, r) => bodyIn(e, lv - r, lv + r);
+// The level a shot of the player's bursts or sticks on where it stops at
+// (x, z): the one under it in a world of blocks, else the one it was fired on
+const stopLv = (w, x, z, pr) => (w.blocks.length ? supportAt(w, x, z, pr.y).y : pr.lv);
+// Whether a burst with its middle at (x, y, z) sees the middle of e's body: a
+// block between shields it, as a wall does (w.los alone in a world without blocks)
+function burstSees(x, y, z, e) {
+  const w = G.world;
+  if (!w.blocks.length) return w.los(x, z, e.x, e.z);
+  return sees3(w, x, y, z, e.x, (e.lv || 0) + (e.def.top ?? JUMP.body) / 2, e.z);
+}
+// The player's eyes over the feet, for what they can see
+const EYE_H = 1.6;
+// Whether the player can see e, its middle or its head, past walls and blocks
+// (w.los alone in a world without blocks): the lock and the ranged aim ask it
+function inSight(e) {
+  const p = G.player,
+    w = G.world;
+  if (!w.blocks.length) return w.los(p.x, p.z, e.x, e.z);
+  const y = p.y + EYE_H,
+    lv = e.lv || 0,
+    top = e.def.top ?? JUMP.body;
+  return sees3(w, p.x, y, p.z, e.x, lv + top / 2, e.z) || sees3(w, p.x, y, p.z, e.x, lv + top - 0.1, e.z);
+}
+// What a shot fired along yaw is aimed at: the lock, else the enemy in sight
+// within AIM.far nearest that line and within AIM.cone of it (wide enough for
+// a volley's outer arrows), or null
+const AIM = { far: 36, cone: 0.4 };
+function aimTarget(yaw) {
+  const p = G.player;
+  if (p.lock && !p.lock.dead) return p.lock;
+  let best = null,
+    bs = AIM.cone;
+  for (const e of G.enemies) {
+    if (e.dead || e.state === "fall" || e.hidden || e.safe) continue;
+    const d = Math.hypot(e.x - p.x, e.z - p.z);
+    if (d > AIM.far) continue;
+    const a = Math.abs(angDiff(yaw, Math.atan2(e.x - p.x, e.z - p.z)));
+    if (a <= bs && inSight(e)) {
+      bs = a;
+      best = e;
+    }
+  }
+  return best;
+}
+// The climb, metres a second, of a shot of the player's fired at speed from
+// from ({ x, y, z }) along yaw: to the middle of its target, 0 with none or for
+// one on the player's level, so that such a shot flies level as ever
+function aimSlope(yaw, speed, from) {
+  if (!jumpOn()) return 0;
+  const p = G.player,
+    t = aimTarget(yaw);
+  if (!t || atLevel(p, t.lv || 0)) return 0;
+  const y = (t.lv || 0) + (t.def.top ?? JUMP.body) / 2;
+  return ((y - from.y) * speed) / Math.max(1, Math.hypot(t.x - from.x, t.z - from.z));
+}
+// Whether the player's body and e's meet in height
+const bodiesMeet = (e) => bodyIn(e, G.player.y, G.player.y + JUMP.body);
+// How fast a player come down on an enemy's head slides off it, m/s, a first
+// guess: 0.1 m a step at 60 a second, so it is never thrown
+const BODY_SLIDE = 6;
+// The push that takes the player out of e, whose bodies meet: (dx, dz) from e
+// to them, d its length, m the sum of the radii. A player who came down on its
+// head (their feet over it at the last separate, p.sepY) slides off, at
+// BODY_SLIDE, the way they face away from if right over its middle; that goes
+// on, on the ground too, until they are clear of it. Else null: the push of
+// the flat. Returns { x, z }, the player's share alone.
+function slidePush(p, e, dx, dz, d, m, dt) {
+  if (!jumpOn()) return null;
+  if (p.slide !== e) {
+    if (p.sepY < (e.lv || 0) + (e.def.top ?? JUMP.body) - BLOCK_EPS) return null;
+    p.slide = e;
+    p.slideA = d > 1e-3 ? Math.atan2(dx, dz) : p.yaw + PI;
+  }
+  if (d > 1e-3) p.slideA = Math.atan2(dx, dz);
+  const k = Math.min(m - d, BODY_SLIDE * dt);
+  return { x: Math.sin(p.slideA) * k, z: Math.cos(p.slideA) * k };
 }

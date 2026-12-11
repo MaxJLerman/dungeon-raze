@@ -5,11 +5,12 @@ So far there is the switch, the keys, the controller button, the Jump bar on a
 phone, worlds that can hold solid blocks, the jump itself (the player has a
 height, stands on blocks and falls), the ledge grab, all that is seen and
 heard of them (the camera, the shadow, the poses and the sounds), and the test
-world with courses 1 to 7, the dev menu's steppers for the numbers, and enemies'
-attacks that know the player's height ("Fights"). The player's own attacks do not
-know of height yet, and enemies, the player's shots, Blink, Grapple, rifts
-and an execution's step in know of no block. Leap Shot's spring back is stopped
-by blocks but still goes over an edge, as a dodge does; it is to stop there.
+world with courses 1 to 7, the dev menu's steppers for the numbers, and fights
+that know of height both ways, with bodies solid in height ("Fights"). Enemies
+know of no level of their own yet (`e.lv` is set by hand alone) and are drawn on
+the floor. Enemies, Blink's step, Grapple, rifts and an execution's step in know
+of no block. Leap Shot's spring back is stopped by blocks but still goes over an
+edge, as a dodge does; it is to stop there.
 
 ## The switch
 
@@ -147,6 +148,7 @@ by blocks but still goes over an edge, as a dodge does; it is to stop there.
 | `hang` | the ledge held, in `"hang"` and `"climb"` alone, else null ("The ledge grab") |
 | `stepY`, `landT`, `landK` | for drawing alone: see "What is seen and heard" |
 | `ledgeOff`, `ledgeCD` | the ledge last let go of, as `hang` was, and the seconds until that one can be caught again |
+| `slide`, `slideA`, `sepY` | the enemy whose head they came down on and are sliding off, and which way; the feet at the last `separate` ("Fights") |
 
 - **Anything that puts the player somewhere calls `heightClear(p, y)`**, as
   `makePlayer`, `setClass`, `resetRun` and `respawn` do, or a flight or a block
@@ -515,9 +517,46 @@ by blocks but still goes over an edge, as a dodge does; it is to stop there.
   the Warden's volley, 2.69 m up, still meets a standing player. A block in the way,
   or the floor, stops an enemy's shot (`blockRay` from the step's start, asked only in
   a world of blocks). A parried one that climbed goes back toward its mouth.
-- The player's own shots, melee, blasts and aim do not know of height yet: they are
-  judged on the flat. `shotMeets` is meant for their shots too. A shot the player
-  parried does not stop at a block.
+- **The player's blows** (`blowReaches(e, lo, hi)`) cover from 0.3 m under the feet
+  to 2.2 m over them, and land where that band meets the enemy's body, from `e.lv`
+  up its `top` (touching counts). On one level, as on the flat. It judges the melee
+  loop, Blink's strike (and Blink takes no target its strike could not land on), the
+  melee aim (`aimYaw`), the cut's tear (`swingArcs`) and `nearestStaggered`, so the
+  Execute prompt and an execution only take a target a blow could land on; a light
+  at a staggered enemy out of reach is a plain swing.
+- **The player's shots** (`fire`) climb `sl` metres a second (`aimSlope(yaw, speed,
+  from)`) to the middle of their target: the lock, else the enemy in sight nearest
+  the line within `AIM.cone` (0.4 rad, a volley's outer arrows) and `AIM.far` (36 m).
+  `sl` is 0 with no target or one on the player's level, so such a shot flies level
+  as ever. An enemy is hit only where `shotMeets` says. **Every shot** stops at a
+  block or the floor (`blockRay` from the step's start), the player's own and a
+  parried one too; one of the player's that bursts or sticks does so there, on the
+  level under it (`supportAt`). A shot that bursts or sticks on an enemy does so on
+  that enemy's level, and one that ends its flight or meets a wall on the level
+  under where it stops.
+- **Bursts** (`explode(x, z, r, dmg, post, c, lv = G.player.y)`), the Sapper's mines
+  and wires, sticky bombs, Starfall and `G.pending`, and clouds to enemies, keep the
+  level they were made on and reach `r` up and down as they do sideways
+  (`burstReaches(e, lv, r)`: the band `[lv - r, lv + r]` meets the body, the same
+  band as a cloud's to the player). A block between the burst's middle (`lv` + 0.8)
+  and the middle of a body shields it, as a wall does (`burstSees`, `sees3`). A mine
+  goes off for a body within `MINE.trig` up and down of its level; a wire for one
+  between its two mines' levels. Starfall goes off on its target's level.
+- **The lock** (`pickLock`) takes a target at any height, at today's ranges, if it is
+  in view (`inSight`: `sees3` from the eyes, `EYE_H` 1.6 m over the feet, to the
+  middle or the head of the body), and holds it as before, whatever the height. The
+  ranged aim (`aimRanged`) takes only what is in view too.
+- **Bodies are solid in height** (`separate`). Two bodies push apart only where their
+  heights meet (`bodyIn`, `bodiesMeet`): so a jump stops at a husk and goes over a
+  rat (0.9 m), and an enemy on a block and one under it do not push. A lunge is
+  stopped only by a body it meets. **A player who comes down on an enemy's head
+  slides off it**: one whose feet were over its top at the last `separate`
+  (`p.sepY`) is moved out at `BODY_SLIDE` (6 m/s, a first guess, 0.1 m a step) the way
+  out from its middle (the way they face away from if right over it), alone, in the
+  air and on the ground, until clear (`p.slide`). The enemy does not move and is
+  never stood on. `heightClear` forgets the slide. A slide is not the push of the
+  flat and does not use the squeeze rule or `blockPush`: it moves the player with
+  `blockWalk`, as the push of the flat does.
 
 ## Known problems
 
@@ -540,6 +579,10 @@ by blocks but still goes over an edge, as a dodge does; it is to stop there.
   a fine mesh of the thinned wall covers most of the screen while they stand there.
 - A world's edge or rock behind the player stops the camera at once, by any distance.
 - The outer edge of a world of blocks is the end of its floor, with no wall drawn.
+- Some of the player's hits still know nothing of height: the Sapper's cave-in, a
+  Drop's landing and what it hits, Grapple's reach and pull, rifts, and the
+  Healer's guardian. A lock on a target out of reach makes Blink a plain one.
+- An enemy is drawn on the floor whatever its `e.lv`, which nothing but a test sets.
 
 - With a layout in use and a custom set remembered, a save made while the jump is
   off drops the jump's button from the remembered set. It comes back on Cross or
@@ -621,6 +664,25 @@ by blocks but still goes over an edge, as a dodge does; it is to stop there.
   hold passes under; with the switch off a player held 1.3 m up is hurt; and every
   `ground` is kept by a rank. Look at `shots/t62-swing.png` (a husk's swing at a player
   in the air) and `t62-bolt.png` (a spit climbing to a player on a block).
+- `JUMP=1 SCRIPT=$PWD/tests/t63.mjs node test.mjs smoke`: the player's attacks and
+  height, enemies placed on blocks with `e.lv` set by hand and held still. The
+  fighter's chain hits a husk on its block and one on a 1.3 m block from the floor,
+  not one on a 2.5 m block, and `blowReaches`' band to the centimetre; the ranger's
+  arrow, locked or not, climbs to a husk on a 2.5 m block and comes down to one on
+  the floor from it, a slab between stops it, and `aimSlope`'s number; on the flat a
+  level arrow hits a rat, a piercing one three husks, and t6's fight of every class,
+  seeded, is the same with the jump off and on; Nova and the orb on a 2.5 m block
+  hit a husk on it and not one standing under it 4 m below their middle, Nova on a
+  7.5 m block misses one on the floor whose head is 5.6 m down and hits one 3.5 m
+  down, a mine is not set off by a husk on a block over it; the lock takes a husk on
+  a 6 m block in view, not one behind a slab, and holds through a climb; a
+  staggered husk 2.5 m up has no prompt and a light swings; a jump stops at a husk
+  and goes over a rat, a player dropped on a brute's head (right over its middle or
+  0.2 m off) is clear within 0.5 s, no step over 0.15 m, never up or back, and bodies
+  2.5 m apart do not push. Look at `shots/t63-shot.png` (an arrow on its way to a
+  husk on a 2.5 m block; the husk is drawn on the floor, inside the block, until
+  enemies have levels) and `t63-lock.png` (the player on the wall they climbed,
+  still locked).
 - `tests/lib/jump.mjs` is the set-up the jump's scripts share: `jstep`, whose
   body has `world(list, opts)`, `at`, `tap`, `down`, `up`, `run`, `near`, `all` and `onScreen`.
   `tests/lib/course.mjs` adds the test world's helpers and the driver, for t60 and t61.

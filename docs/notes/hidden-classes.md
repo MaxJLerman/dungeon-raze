@@ -38,7 +38,9 @@
   `G.bombs`; it rides its enemy, falls to the floor where it is if the
   enemy dies or turns hidden (the crocodile going under) and
   blows after `STICKY.t`, hurting the player for `STICKY.self` of its damage
-  in range and in sight. The grapple (ability) yanks a light enemy (poise 0,
+  in range and in sight. It keeps the level it was stuck on (`lv`: its
+  enemy's, or the one under where it stopped), and with the jump on its blast
+  reaches `STICKY.r` up and down from there (`height.md`, "Fights"). The grapple (ability) yanks a light enemy (poise 0,
   not boss or dummy) with `e.yank`, or pulls the player to a heavier one in
   the `grapple` state. With no target it costs nothing. Either way the enemy
   reels in `hit` for `e.hitT` seconds (a flinch is 0.32), and a staggered
@@ -53,7 +55,10 @@
     `MINE.arm`, goes off when an enemy body is within `MINE.trig`, and a wire
     between two armed mines sets both off when an enemy crosses it. `boomMine`
     sets one off and `blowMine` blows it at once; a blast sets off the mines
-    inside it after `MINE.chain`.
+    inside it after `MINE.chain`. A mine keeps the level it was laid on
+    (`lv`): with the jump on, only a body within `MINE.trig` up and down of it
+    sets it off, a wire only one between its two mines' levels, and its blast
+    reaches `MINE.r` up and down (`height.md`, "Fights").
     Past `MINE.cap` the oldest goes quiet. The player never sets one off.
   - **Cave-in** (ability) is an entry in `G.caveins`. `startCaveIn(x, z)`
     lands a charge and finds the ridge: a capsule `CAVEIN.thick` in radius
