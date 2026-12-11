@@ -268,7 +268,7 @@
   - `R.setSee(a, b, k)`: `k` (`cam.thin`, 0 if not given) adds the prop's own tube
     round the segment, `k` of its radius. It is 1 while a block is on the line to the
     eye or within 0.3 m of the camera, eased, so that a face the camera nears opens
-    up wide. At rest it is 0: with the tube always on, a wall beside the player was
+    up wide. At rest clear of blocks it is 0: with the tube always on, a wall beside the player was
     full of holes.
   - Nothing at or under the feet is thinned (or under the camera, if that is lower),
     nor anything further off on the flat than the player. So the ground they stand

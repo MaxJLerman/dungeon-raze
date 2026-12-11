@@ -228,7 +228,7 @@ Notes: `world.md` (the camera), `rendering.md`.
 - [ ] **Step 1: Write the failing test** `tests/t59.mjs` (smoke):
   - "no bob": over a jump on the spot `cam.y` moves under 0.1 m.
   - "keeps up": climbing 2 m and falling 10 m, `abs(cam.py - p.y)` is under 0.3 within 0.6 s of landing, and the player is on screen in every frame.
-  - "blocks are walls": with a slab behind the player `blockGap` at the camera is at least 0.3 at rest, and under that for no longer than 0.3 s on end in a full turn.
+  - "blocks are walls": with a slab behind the player `blockGap` at the camera is at least 0.3 at rest, and under that for no longer than 0.3 s on end in a full turn, where the slab leaves the camera 2.2 m; where it does not, the camera is 2.2 m off all the same.
   - "no dive": walking under and out of a 4 m wide slab 3 m up, at pitches 0, 0.3 and 0.6, `cam.cd` never falls below 1.5.
   - "the shadow": over a block topped at 2 m the player's `R.blob` call has height 2.12 within 0.01 while `p.y` is 3; past its edge it is the floor's.
   - "drawn at height": with `p.y` 5, the root node, ghosts, the class's weapon tips, Berserk's ring and the Healer's field are all drawn 5 m higher than with 0.

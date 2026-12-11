@@ -471,8 +471,8 @@ function finishRebind(code) {
 // them (CAM_SIGHT). Only the camera's own spot needs the room. Asked of the
 // whole line, a wall beside the player (the pivot sits 0.6 m to their right)
 // pulled the camera in to its least distance with nothing between the two, at
-// every tight corner. Among blocks there is no least distance, as the camera is
-// to rest clear of them, and the answer is to the centimetre, as it follows it.
+// every tight corner. Among blocks the least distance is camRest's, and the answer
+// is to the centimetre, as the camera follows it.
 const CAM_ROOM = 0.4,
   CAM_SIGHT = 0.05,
   CAM_MIN = 0.6;
@@ -523,8 +523,8 @@ function camShoulder(w, x, z, yaw, pitch, D, py = 0) {
 const CAM_UP = 1.5,
   CAM_DOWN = 0.3,
   // the furthest it lags, for each metre the camera is off: a long fall would
-  // leave it behind, with the player off the screen
-  CAM_LAG = 0.15,
+  // leave it behind, with the player off the screen (as 0.15 did from CAM_LEAST)
+  CAM_LAG = 0.1,
   // the most it moves in a second beyond the player's own rise or fall
   CAM_RISE = 8;
 function camFollow(p, dt) {
@@ -544,18 +544,21 @@ const CAM_PULL = 25,
   CAM_TURN = 5.4,
   // what a radian up or down from the player's own pitch must gain, more to look
   // over a wall than in under a slab, and what the pitch it has counts for (camRest)
-  CAM_OVER = 3.5,
-  CAM_UNDER = 2.5,
-  CAM_STICK = 0.3;
+  CAM_OVER = 5.6,
+  CAM_UNDER = 2.4,
+  CAM_STICK = 0.5,
+  // the nearest to the player a block may bring it, in metres
+  CAM_LEAST = 2.2;
 // Where it rests: the shoulder offset so, the distance d, and tilt, how far the
 // view is raised or lowered to look over a block or in under one. The pitch is the
 // player's own when no block cuts the distance there, else the one, of that and
-// every 0.05 rad, that gives the most distance for its change, a metre counting for
-// more the nearer the camera is. cam.aim, the one of the frame before, counts for
-// CAM_STICK more, so that two as good do not take turns. near is the world with the
-// blocks about the pivot, bare with none.
+// every 0.05 rad, that gives the most distance for its change. cam.aim, the one of
+// the frame before, counts for CAM_STICK more, so that two as good do not take turns.
+// Blocks never bring it nearer than CAM_LEAST: where they leave less it rests there
+// all the same, in one or past it, thinned out. Rock, the vault and the floor do. near
+// is the world with the blocks about the pivot, bare with none.
 function camRest(near, bare, D) {
-  const good = (w, v) => Math.sqrt(D * camReach(w, cam.px, cam.pz, cam.yaw, v, D, cam.py)),
+  const good = (w, v) => Math.max(CAM_LEAST, camReach(w, cam.px, cam.pz, cam.yaw, v, D, cam.py)),
     stick = (v) => (Math.abs(v - cam.aim) < 0.06 ? CAM_STICK : 0),
     own = cam.pitch,
     most = good(bare, own);
@@ -575,12 +578,9 @@ function camRest(near, bare, D) {
     }
   }
   cam.aim = pitch;
-  const so = camShoulder(near, cam.px, cam.pz, cam.yaw, pitch, D, cam.py);
-  return {
-    tilt: pitch - cam.pitch,
-    so,
-    d: camReach(near, cam.px - Math.cos(cam.yaw) * so, cam.pz + Math.sin(cam.yaw) * so, cam.yaw, pitch, D, cam.py),
-  };
+  const so = camShoulder(near, cam.px, cam.pz, cam.yaw, pitch, D, cam.py),
+    reach = (w) => camReach(w, cam.px - Math.cos(cam.yaw) * so, cam.pz + Math.sin(cam.yaw) * so, cam.yaw, pitch, D, cam.py);
+  return { tilt: pitch - cam.pitch, so, d: Math.max(reach(near), Math.min(CAM_LEAST, reach(bare))) };
 }
 // Moves cam.tilt, cam.so and cam.cd toward it. The floor and rock stop the camera
 // at once, as they do where there are no blocks, for they are not thinned out.

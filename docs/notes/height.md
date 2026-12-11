@@ -339,14 +339,11 @@ by blocks but still goes over an edge, as a dodge does; it is to stop there.
 
 ## Known problems
 
-- **With a tall wall close behind, the player can be off the screen.** At rest the
-  camera keeps 0.4 m from a block, so within about 1 m of one too high to look
-  over (flush against it, 3.5 m and up) it comes in to the head and sees past
-  them, for 0.6% of the frames of a run through tidy random blocks. No place 0.3 m
-  from the wall shows them. As blocks thin out, a least distance of about 1 m, in
-  the wall, would: the owner's call.
-- In about 1 of 450 such runs the camera stays within 0.3 m of a block for longer than
-  0.3 s (0.37 s), following along a 4.6 m one while the player moves past it.
+- About 1 in 450 runs through tidy random blocks kept the camera within 0.3 m of a
+  block for 0.37 s, over the 0.3 s, along a 4.6 m one the player moved past. Accepted
+  as it is. With the least distance (`CAM_LEAST`) the camera may rest in such a place.
+- Backing up to a block of about 2.2 to 3 m, the view goes up to look over it, then
+  comes back down and in as the player gets close to it.
 - A world's edge or rock behind the player stops the camera at once, by any distance.
 - The outer edge of a world of blocks is the end of its floor, with no wall drawn.
 
@@ -383,12 +380,11 @@ by blocks but still goes over an edge, as a dodge does; it is to stop there.
   every call of the renderer and wants each 5 m higher: **a new effect drawn at a
   fixed height fails it.** The camera's steps share `watch` and `smooth`: no frame
   moves the camera over 1 m beyond the player's own move or turns the view over
-  0.1 rad, it is within 0.3 m of a block for 0.3 s on end at most, and never once all
-  has been still for 0.5 s. They ask it under slabs, off ledges, from a start close
+  0.1 rad. Where blocks leave it its least distance (`roomy`) it is within 0.3 m of
+  one for 0.3 s on end at most, and never once all has been still for 0.5 s. They ask it under slabs, off ledges, from a start close
   by, backing up to a low block, catching a ledge with a platform behind, under a
   slab that moves, turning, and in tidy random worlds. **No step holds an allowance:
-  do not write one in.** Off the screen (Known problems) is asked where no tall wall
-  stands behind.
+  do not write one in.** The player is on the screen in every frame of them all.
   Look at `shots/t59-<class>.png` (each pose from behind
   in the game's view, and under it from the side), `t59-camera.png` (the shadow and
   the camera) and `t59-cave.png`. Run it with `FIGS=rigged` too.

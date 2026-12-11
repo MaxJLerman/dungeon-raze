@@ -79,14 +79,14 @@
   gives them `cam.py`. `camFollow` moves that: to the feet's height on the
   ground, and in the air to the level they left until they are `CAM_UP` (1.5 m)
   over it or `CAM_DOWN` (0.3 m) under it, at rate 12 and never further behind than
-  `CAM_LAG` (0.15) of the camera's distance, or a long fall takes the player off
+  `CAM_LAG` (0.1) of the camera's distance, or a long fall takes the player off
   the screen. Nobody in the air: it is 0 and the camera is where it always was.
 - **The camera among blocks.** With `G.world.blocks` empty none of this runs, and
   the camera is the same to the last bit. Three rules:
   - **It has a place to rest, worked out from where the pivot is now**
     (`camRest`). Blocks are walls there: it is `CAM_ROOM` (0.4 m)
     from every one, with a clear line to the eye (`camReach`, to the centimetre
-    among blocks, and with no least distance).
+    among blocks), but for the least distance below.
   - **It goes there at a capped speed** (`camEase`): the distance by `CAM_PULL`
     (25 m/s), the view's raise or lowering `cam.tilt` by `CAM_TURN` (5.4 rad/s),
     the pivot's height by `CAM_RISE` (8 m/s) beyond the player's own
@@ -95,16 +95,19 @@
     Anything new that moves the camera here must be capped too.
   - **On its way it may pass behind or through a block, and that block is thinned
     out** (`rendering.md`, "Blocks"). `cam.thin` is how far, 0 to 1.
+  - **No block brings it nearer to the player than `CAM_LEAST` (2.2 m).** The design's
+    "may never dive at the player's back" comes before "blocks are walls". With one
+    too tall to look over close behind, it rests in that block, or past a thin one,
+    which is thinned out. So the 0.4 m and the clear line hold only where blocks leave
+    it 2.2 m. Rock, the vault, the floor and the edge of the world still bring it in.
   - The pitch at rest is the player's own where no block cuts the distance, else the
-    one, of that and every 0.05 rad from -0.3 to 1.3, with the best of `sqrt(5.6 d)`
-    (d the distance, so a metre counts for more near the head) less `CAM_OVER` (3.5)
-    for a radian up or `CAM_UNDER` (2.5) for one down. So the view goes up over a low
-    block behind and down under a slab, and with a tall wall close behind the camera
-    comes in instead: from 3.5 m up with the wall flush, from 4 to 6 m or so with it 0.5 to
-    3 m off. Near that height it can do either, by where it came from (`cam.aim`).
-  - The pitch it rested at the frame before (`cam.aim`) counts for `CAM_STICK` (0.3)
-    more. Without that the view went up and down between two that were as good, twice
-    as often in random worlds.
+    one, of that and every 0.05 rad from -0.3 to 1.3, with the most distance (2.2 m
+    at least) less `CAM_OVER` (5.6 m) for a radian up or `CAM_UNDER` (2.4 m) for one
+    down. So the view goes up over a low block behind, by about 0.6 rad at most, and down
+    under a slab, and stays as it is before a tall wall. Scored without the least
+    distance it flew up to look over a 6 m wall in a turn, and back down.
+  - The pitch it rested at the frame before (`cam.aim`) counts for `CAM_STICK` (0.5 m)
+    more. Without that the view went up and down between two that were as good.
   - The player's own look up or down is followed at once as far as the place allows
     (`cam.seen`), or a look down under a slab takes the camera up into it first.
   - The floor and rock still stop the camera at once, as they are not thinned out.
