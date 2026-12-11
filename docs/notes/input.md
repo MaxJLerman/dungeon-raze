@@ -17,6 +17,10 @@
   (`P:0`) is bound to nothing, kept for the jump. Dodge is Space on the
   keyboard. With the jump on, which no published build has, `P:0` and Space
   are Jump and Dodge is C (`height.md`).
+- **Text that names a key reads it from the bindings** (`actKey`, `keyName`,
+  `padName`), never writes it out: the hint line, How to play's Jump line, the
+  class screen, the prompts. Jump is named only while it works (`jumpOn()`;
+  `height.md`, "The words").
   The plaques release had dodge on B and Interact on Space; `loadOpt` moves a
   save holding exactly that pair to Space and G, unless G is taken.
   In the hall, a free player at a plaque opens it with `interact` before

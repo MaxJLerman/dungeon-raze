@@ -223,6 +223,7 @@ function openMenu(which, why) {
     renderPicker();
     classRender();
   } else if (which === "coop") renderPicker();
+  else if (which === "howto") howtoJump();
   show(which);
   // only a screen that shows can be measured
   cardsReveal();
@@ -271,6 +272,23 @@ const both = (kb, touch, pad = kb) =>
   '</span><span class="lk-pad">' +
   pad +
   "</span>";
+// How to play's Jump line, shown only while the jump works (jumpOn): the
+// jump's and Dodge's keys as bound, for a keyboard, a touch screen and both
+// pad families. With the jump off the screen is today's.
+function howtoJump() {
+  const li = $("howJump"),
+    on = jumpOn(),
+    pad = (a) =>
+      '<span class="ps">' + padName(PAD_BIND[a], "ps") + '</span><span class="xb">' + padName(PAD_BIND[a], "xb") + "</span>";
+  li.hidden = !on;
+  li.innerHTML = on
+    ? "<b>Jump</b> with <b>" +
+      both(keyName(BIND.jump), "the Jump bar", pad("jump")) +
+      "</b>, <b>dodge</b> with <b>" +
+      both(keyName(BIND.dodge), "the Dodge button", pad("dodge")) +
+      "</b>. A jump clears a slam along the floor, not a swing. Push into a ledge you just miss to hang from it; push on, or jump, to climb, and pull away to drop."
+    : "";
+}
 // On a phone on its side the cards are one line that scrolls sideways (the
 // template's short-screen rules). This brings the chosen card into it,
 // clear of the side padding. A grid, or a hidden line, is left as it is.

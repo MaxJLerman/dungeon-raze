@@ -718,6 +718,8 @@ const HUD = (() => {
       " guard, tap to parry · " +
       k("dodge") +
       " dodge · " +
+      // the jump only while it works (height.md)
+      (jumpOn() ? k("jump") + " jump · " : "") +
       k("lock") +
       " lock on · " +
       k("special") +

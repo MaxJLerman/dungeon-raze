@@ -267,6 +267,9 @@ Unlike the small cave it is drawn in pieces (below).
 - Run `tests/t20.mjs` after any change to `fieldFns` rock or the Sapper's
   cave-in: `SCRIPT=$PWD/tests/t20.mjs node test.mjs smoke`. It checks rock
   on a hand-built corridor, then cave-ins in a tunnel of cave 99.
+- Blocks, `floorAt` and the camera among blocks are held by the jump's scripts,
+  run with `JUMP=1` (`height.md`, "Tests"): `t56` the blocks' functions and
+  fields, `t59` the camera, `t60` the test world, `t64` a level's field.
 - Run `tests/t5.mjs` after any change to cave generation and `tests/t6.mjs`
   after any change to classes or combat rules.
 - Run `tests/t31.mjs` and `tests/t22.mjs` after any change to the big cave:

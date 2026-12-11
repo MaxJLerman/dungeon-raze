@@ -866,6 +866,101 @@
     has no fixed home.
   - Every number in `SIREN` for it is a first guess. Not done, and the
     owner's: how it plays, and how the leap looks.
+- Branch `feat/jump` (2026-12-10 to 12-11, off `main` at `e5b494e`) is project 1
+  of the jump: the jump, height in the world and in fights, and the test world.
+  The design is `docs/superpowers/specs/2026-12-10-jump-and-height-design.md`, the
+  plan `docs/superpowers/plans/2026-12-10-jump-and-height.md`; the detail is in
+  `height.md`, with pointers from `world.md`, `player.md`, `enemies.md`,
+  `input.md`, `touch.md`, `controller.md`, `zones.md`, `dev-menu.md`,
+  `rendering.md` and `characters.md`. What it built, in 14 tasks:
+  - A switch the dev file turns on (`jumpBuild()`, `jumpOn()`): a plain build has
+    the jump, `?jump=0` and the dev menu's Jump button turn it off, a release build
+    cannot have it and a co-op run has it off. With it on, Jump is Space (Dodge
+    moves to C), Cross or A on a pad, and a wide Jump bar under the touch buttons
+    with the cluster nudged up; a save keeps the keys a release build reads. How to
+    play and the hint line name Jump only then.
+  - Solid blocks a world can hold, still or moving, and a floor of any height
+    (`03h_blocks.js`): one function for each question, empty and free of cost in
+    every existing world. t22's hashes, t31's `GOLD` and a fight's hash (t57) did
+    not move.
+  - The jump (1.3 m, 0.7 s, the same at 30, 60 and 120 steps a second), falls,
+    lips, riding moving blocks, a late and an early press, the left thumb's run
+    kept for a jump, and the ledge grab and climb (walls to 2.9 m from a stand).
+  - The camera, the shadow, poses for every block figure, and sounds. The rigged
+    Tanker flies and lands on three clips of the pack.
+  - A test world of eight courses (`03i_course.js`, `06j_course.js`) with every
+    size on a sign, a rising floor, moving platforms and a fight among blocks
+    with a slam to jump, opened from the dev menu, and steppers there for seven
+    of `JUMP`'s numbers, kept on the device, with a line of them to send back.
+    The frame test has a fourth scene in it, at the tower.
+  - Height in fights both ways: a ground attack is jumped, a swing still lands
+    on a player in the air, shots climb and can be jumped, bursts reach up and
+    down, bodies are solid in height and a player slides off a head. Enemies keep
+    to their own level, walk round blocks and take cover from a player out of
+    their reach. The classes' moves stop at an edge or a block and may cross gaps.
+  - Tests: `t54` to `t65`; steps added to `t13`, `t26`, `t26-build`, `t50`,
+    `t50-sheet` and others where the jump touched them. The harness opens every
+    page with `jump=0` unless `JUMP=1` is set, so the old scripts play today's
+    game.
+  - Rulings made during the build that changed the design, each in `height.md` or
+    `world.md`:
+    - **The camera** does not foretell blocks: on its way to rest it eases at a
+      capped speed and may pass through a block, which is drawn see-through. It
+      keeps 2.2 m from the player (`CAM_LEAST`) even if that leaves it inside a
+      block too tall to look over. The foretelling camera it replaced is in git at
+      `8442715`.
+    - **A gap that must need the hands is 7.5 m or more.** The late jump lets the
+      fastest class clear 7.4 m on its feet, so the Tanker needs its hands for
+      the test world's `hands` gaps (5.5 and 6 m) and faster classes may land
+      them on their feet.
+    - **The rigged Tanker hangs and climbs on its fallback** (the block figure's
+      pose), as no pack has a hang or mantle clip; `ClimbUp_1m` is a running hop
+      up a step. A clip waits for Stage 2.
+    - **A Drop falls from 18 m at most** (`DROP.high`) over the level it lands on,
+      or from a slab's underside or the ceiling if lower. Every cave's ceiling is
+      lower, so caves are as before.
+    - A knock off the ground is held to a sprint, and a jump off a sinking block
+      still gets its full height. The Jump bar hides under an open plaque's card
+      on the iPhone SE, the iPhone 16 and the Moto G4.
+  - **Waiting on the owner** (the design's last test: nothing goes live before it):
+    - Play the courses on keyboard, controller and phone, run the frame test with
+      its new `course` scene on the phone, and send back the tuning line.
+    - The camera: a block seen through for a moment; the 2.2 m least distance with
+      a wall at the back (through a fine mesh if the wall is thin); the view
+      swinging up and down by a wall 2.2 to 3 m high (about 15 a minute moving
+      about there, `height.md`, "Known problems"); the view staying level after
+      stopping just outside a low slab.
+    - The shadow leaves the screen from about 2.5 m up, seen from behind. No
+      automatic tilt was added: it would take up to 0.6 rad, a choice of feel.
+    - The poses: a deep landing reads as a lunge, robes show the legs, the climb's
+      poses look alike, the rigged Tanker hangs on its fallback, and a landing
+      while running plants its feet for 0.2 s. No sound has been heard.
+    - A light attack pressed in a sprint jump lands as the chain, not the dash; a
+      knock off a ledge may feel short.
+    - Whether every number of `JUMP`, `LEDGE`, `COVER` and the courses is right.
+  - The last task ran every script in `CLAUDE.md`'s table in its mode, `t54` to
+    `t65` with `JUMP=1`, `t26-build` and `touch-all` with `t14`, `t15`, `t19` and
+    `t55` (`JUMP=1`), four at a time, then each failure alone. All passed but
+    `t42`. Seen failing under that load and passing alone: `t8`'s "the title
+    backdrop animates", `t16`'s "leaving fullscreen pauses on desktop", `t39`'s
+    "a pause holds them" (real frames), and `coop-relay`, whose relay port was
+    held by `coop-e2e` running beside it. Checks named flaky during the build:
+    `t33`'s fade step and `t39` under load, `t41` and `t16`; all passed in this
+    run.
+  - **Older than this branch:** `t42`'s "figures grow on screen only" fails, a
+    name tag moving 2 to 3 px as the trip grows the figures. It fails the same on
+    `e5b494e`, this branch's base and `main` (run there on 2026-12-11), so it is
+    not a flake and not this branch's.
+  - The release build matches `main`'s: at 1280 by 720, at 905 by 412 and as a
+    905 by 412 touch phone, the Controls screen (both tabs), How to play, the
+    hall and a seeded fight are the same to the pixel and the hint lines read the
+    same. Only the build stamp `COOP_BUILD` differs. (The menus were compared with
+    the title's backdrop hidden, as it moves on real time in both.)
+  - The minors the reviews left are in the build's own ledger, for the review
+    of the whole branch.
+  - Next: the owner's verdict above, then project 2 (co-op with height, the bosses
+    retuned for a jump, the test world as a training room, the jump published),
+    which gets its own design.
 
 ## Backlog, roughly in the order discussed
 
@@ -887,19 +982,19 @@
    world generation, loot and progression, rendering and effects, HUD, touch
    layout, touch input, tests.
    Agree shared data shapes (`CLASSES`, `MOVES`, `EDEF`) before fanning out.
-7. A jump. The owner first asked for it on Space and A or Cross, with dodge
-   on B. Dodge has since gone back to Space and Interact to G, so the
-   keyboard key for a jump needs asking again (not Ctrl: Ctrl+W closes the
-   tab). On a pad the button is ready: both controller layouts
-   (`feat/controller-layouts`) keep Cross or A free for it, and Interact
-   is on the attack button, so the jump shares its button with nothing. The
-   Controller layout tab already shows Cross as "Jump (not built yet)";
-   take that note out of `padDrawSvg` when the jump is bound. A player
-   with a custom set from before the layouts has Interact on Cross, so the
-   jump will load unbound for them (`controller.md`). What the
-   jump is for in a fight (movement, clearing slam shockwaves, jump attacks,
-   invulnerability) is undecided; ask the owner before building it. The floor is flat, so there is nothing to
-   jump onto. A touch Jump button must fit the owner's honeycomb layout.
+7. The jump. Project 1 is built (`feat/jump`, recorded above), in plain builds
+   only: Space (Dodge on C), Cross or A, and a Jump bar on a phone. Next is the
+   owner's verdict on its feel, from the courses of the test world, with the
+   tuning line sent back. Then project 2, with a design of its own: co-op with
+   height (on the wire, judged by the host), the bosses a jump makes easier
+   retuned (the Warden first), the test world as a training room off the hall
+   for every player (looks, signs, a timer and best times), and the jump
+   switched on in the published game. Left for later by the design: a crouch,
+   air attacks and plunges, enemies that jump or climb, a sprint slide, wall
+   jump or bounce pad, fall damage, slopes and hills (`floorAt` is where they
+   go), a chase course, and blocks in the cave, the sewer, the Grove or the
+   hall. TODO's Agility zone (rising platforms over a rising floor) can be
+   built on it.
 8. Hidden classes and joke classes. See `docs/ideas/joke-classes.md`. All
    three plaque classes are built. Still to come: the joke classes, quests on
    the plaques that open portals D to S to a class, and the in-game hunt that

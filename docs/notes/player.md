@@ -480,6 +480,12 @@ marks in `RIG_CLIPS` (`characters.md`, "Recipe: add a clip for a move"); a move
 whose timing changes keeps its clip, since the marks are fitted to `wind`, `act`
 and `rec` each frame.
 
+A move that moves, places or hits must also keep the rules of height
+(`height.md`, "Fights" and "Classes' moves"): a slide stops at an edge
+(`bodyMove`'s `edge`, `groundReach`), a placing ends where `standAt` says
+and goes through no block (`bodyPasses`), and a hit asks `blowReaches`,
+`shotMeets` or `burstReaches`. Run t63 and t65 with `JUMP=1`.
+
 ## Recipe: add a class
 
 1. Add an entry to `CLASSES` in `06_game.js`, copying an existing one. Give it

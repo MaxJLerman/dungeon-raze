@@ -40,6 +40,9 @@
     iPhone 16, Moto G4) the card covers the bar, and the bar is not drawn
     until the plaque closes. A shorter card, ending above the bar, was tried:
     it cut an unlocked class's text on the iPhone 16.
+  - Either thumb may press it: the run the left thumb let go of is kept for
+    `JUMP.carry` (0.25 s, a first guess) for the jump alone (`runKeep`,
+    `height.md`).
 - `TOUCH` is the controller. A finger belongs to the control it first touched
   (`TOUCH.owners`, keyed by pointer id) until it lifts: a button, the pause
   square, the stick or the camera. A second finger in the stick area turns the
@@ -262,7 +265,9 @@
   https://maxjlerman.github.io/dungeon-raze/.
 - Touch was checked only in Chromium device emulation. Fullscreen, the
   orientation lock and the Back gesture in particular have not run on a real
-  phone or on Safari.
+  phone or on Safari. Nor has the Jump bar: whether a thumb finds it without
+  looking, and whether the left thumb's run carries over as it should, are the
+  owner's to judge on the phone.
 - A swipe to switch lock target picks the next target without regard to the
   direction of the swipe.
 - The tap that opens the ledger from the lectern's prompt: in Chromium's

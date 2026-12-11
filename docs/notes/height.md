@@ -1,15 +1,28 @@
 # The jump and height (`src/06i_height.js`)
 
-The design is `docs/superpowers/specs/2026-12-10-jump-and-height-design.md`.
-So far there is the switch, the keys, the controller button, the Jump bar on a
-phone, worlds that can hold solid blocks, the jump itself (the player has a
-height, stands on blocks and falls), the ledge grab, all that is seen and
-heard of them (the camera, the shadow, the poses and the sounds), and the test
-world with its eight courses, the dev menu's steppers for the numbers, fights
-that know of height both ways, with bodies solid in height ("Fights"), and
-enemies that keep to a level of their own among blocks and take cover from a
-player out of their reach ("Enemies on their level"), and the classes' own
-moves among blocks and over gaps ("Classes' moves").
+The design is `docs/superpowers/specs/2026-12-10-jump-and-height-design.md`,
+project 1 of two (branch `feat/jump`). It is built: the switch, the keys, the
+controller button, the Jump bar on a phone and the words that name them;
+worlds that can hold solid blocks; the jump itself (the player has a height,
+stands on blocks and falls); the ledge grab; all that is seen and heard of them
+(the camera, the shadow, the poses and the sounds); the test world with its
+eight courses and the dev menu's steppers for the numbers; fights that know of
+height both ways, with bodies solid in height ("Fights"); enemies that keep to
+a level of their own among blocks and take cover from a player out of their
+reach ("Enemies on their level"); and the classes' own moves among blocks and
+over gaps ("Classes' moves").
+
+It is in the owner's own builds only, and nothing of it goes live before the
+owner has played the courses and passed the feel. Project 2 (co-op with
+height, bosses retuned for a jump, the test world as a training room for every
+player, the jump in the published game) gets a design of its own. **Every
+number here is a first guess** until the owner's tuning line comes back.
+
+- **Height is asked only through the functions of `03h_blocks.js` and
+  `06i_height.js`** (`supportAt`, `roomAt`, `blockWalk`, `sees3`, `levelOf`,
+  `atkReaches`, `blowReaches`, `shotMeets`, `burstReaches` and the rest, below),
+  never by reading `w.blocks` or comparing `y` by hand. Each answers as the
+  flat world did when there are no blocks and the jump is off.
 
 ## The switch
 
@@ -56,6 +69,22 @@ moves among blocks and over gaps ("Classes' moves").
 - The older moves in `loadOpt` (the plaques release's B and Space, the pad sets
   from before the layouts) run first, unchanged. A pad set that uses Cross keeps
   it, and Jump loads unbound.
+
+## The words
+
+- **Only while the jump works (`jumpOn()`), and always by the bound key.** How
+  to play has a Jump line (`#howJump`, filled by `howtoJump()` in `09_main.js`
+  each time the screen opens): Jump's and Dodge's keys for the keyboard, "the
+  Jump bar" and "the Dodge button" for touch, and the buttons of both pad
+  families, shown by the same `lk-*` classes as the rest, then what a jump
+  clears and how a ledge is caught. The hint line at the bottom of the play
+  screen (`HUD.hint`) names Jump's key after Dodge's. With the jump off, or in
+  a co-op run, neither names it and How to play is today's screen, so a release
+  build shows what it always did. Dodge's key is always read from `BIND`, never
+  written as Space or C.
+- The Controls screen and the controller picture follow `jumpBuild()` ("The
+  keys and the save"; `controller.md`). The class screen names no Dodge or Jump
+  key.
 
 ## The Jump bar
 
@@ -758,69 +787,13 @@ moves among blocks and over gaps ("Classes' moves").
 - **Seen, not only on the flat.** The guardian (`wardSees`), Grapple's target and
   Starfall's pick without a lock ask `inSight`: past blocks as past walls.
 
-## Known problems
-
-- A rider lifted into a still block above is not counted as squeezed:
-  `courseSqueezed` skips blocks going up, as they carry the feet. No course has a
-  still block over a lift's way.
-- About 1 in 450 runs through tidy random blocks kept the camera within 0.3 m of a
-  block for 0.37 s, over the 0.3 s, along a 4.6 m one the player moved past. Accepted
-  as it is. With the least distance (`CAM_LEAST`) the camera may rest in such a place.
-- **The view still swings up and down by a wall 2.2 to 3.5 m high.** About 0.5 to
-  2.5 m from one there is a line: on one side the view looks over the wall, on the
-  other it stays level at 2.2 m in it. Crossing that line turns the view by 0.5 to
-  0.65 rad, and the distance goes from 5.6 to 2.2 m. `CAM_STICK` widens the line and
-  `CAM_TURN` slows the turn. Left: in random worlds a swing of 0.2 rad or more about
-  every 8 s (7.4 a minute), 10 a minute locked on and circling, 14 to 16 moving about
-  by a 2.2 to 3 m wall. Going 0.5 m to and fro, it swings over and over in 29 of 153
-  places beside a 2.2 m wall, 5 by a 2.6 m one. t59 counts these. Backing up to such
-  a block, the view goes up to look over it, then comes back down and in.
-- With a wall about 1 m thick or less at the player's back, the camera is past it and
-  a fine mesh of the thinned wall covers most of the screen while they stand there.
-- A world's edge or rock behind the player stops the camera at once, by any distance.
-- The outer edge of a world of blocks is the end of its floor, with no wall drawn.
-- A light grapple yanks a target on another level, but only to the edge of its own
-  level ("Enemies on their level").
-- Blink, the rifts and the reel ask lines of the body's middle (`bodyPasses`) or a
-  column at each step (`colClear`): a block beside the way, within the body's radius
-  of Blink's line, does not stop it, as long as the end has room.
-- A cave-in thrown within `CAVEIN.thick` of an edge, across the throw, still hangs
-  over it, and its rock stands there at every height.
-- **The shield of a block is not everywhere.** Nova's burst spares a husk under a
-  slab (`burstSees`), but a cloud against enemies (`cloudsUpdate`) and an enemy's
-  burst or cloud against the player ask no line, so a bloater bursting on a slab
-  hurts a player under it. The melee hit loop still asks the flat line (`w.los`),
-  not `sees3`.
-- **Levels are coarse and fixed.** A level's walls are the blocks reaching into
-  `lv` to `lv + JUMP.body` (1.8 m), so a brute (2.8 m) walks under a slab 2 m over its
-  level. Its field is made once, so rubble (the Sapper's cave-in) written into the
-  world's field later is not in it. A floor of two heights is taken as flat (asked at
-  the grid's middle); no world has one.
-- **`canReach` does not ask whether the ground connects.** It asks only whether the
-  player stands within reach of ground of the enemy's level, not whether that ground
-  is the ground the enemy stands on. A player on a block beside another of the same
-  height, or by a wall the enemy cannot get round, counts as reachable: the enemy
-  waits at the edge of its own ground, hunting, and never takes cover.
-- An enemy that cannot reach the player still winds up and swings at one over it,
-  until it takes cover. The cover spot is a grid point: by a block or a wall a body
-  may stand closer and be hidden where no grid point is.
-- Effects of D types and bosses drawn in `07b` to `07f` (a siren's song, the Pale
-  Mother's) and the boss's slam rings (`G.rings` without `y`) know nothing of `e.lv`;
-  none of them is ever put in a world of blocks.
-
-- With a layout in use and a custom set remembered, a save made while the jump is
-  off drops the jump's button from the remembered set. It comes back on Cross or
-  A, or unbound if the set uses that.
-- With the jump on, Dodge on B and Interact on Space with nothing else on G
-  reads as the plaques release's pair at the next load, as it does without the
-  jump, and Interact goes back to G.
-
 ## Tests
 
 - `JUMP=1 SCRIPT=$PWD/tests/t54.mjs node test.mjs title`: the tables on and off,
   old saves, there and back, a save that reads right without the jump, old pad
-  sets, the Controls screen and the dev button. Look at
-  `shots/jump-controls-pad.png`.
+  sets, the Controls screen, How to play's Jump line and the hint line (on, off,
+  rebound and in co-op) and the dev button. Look at
+  `shots/jump-controls-pad.png` and `shots/jump-howto.png`.
 - `JUMP=1 node tests/touch-all.mjs tests/t55.mjs`: the Jump bar with real
   touches on every device (`touch.md`).
 - `JUMP=1 SCRIPT=$PWD/tests/t56.mjs node test.mjs smoke`: every function of the
@@ -961,3 +934,62 @@ moves among blocks and over gaps ("Classes' moves").
   `tests/lib/course.mjs` adds the test world's helpers and the driver, for t60 and t61.
 - `node tests/t26-build.mjs` opens the release page with a save a jump build
   wrote and checks that no jump shows and that Dodge is on Space.
+
+## Known problems
+
+- A rider lifted into a still block above is not counted as squeezed:
+  `courseSqueezed` skips blocks going up, as they carry the feet. No course has a
+  still block over a lift's way.
+- About 1 in 450 runs through tidy random blocks kept the camera within 0.3 m of a
+  block for 0.37 s, over the 0.3 s, along a 4.6 m one the player moved past. Accepted
+  as it is. With the least distance (`CAM_LEAST`) the camera may rest in such a place.
+- **The view still swings up and down by a wall 2.2 to 3.5 m high.** About 0.5 to
+  2.5 m from one there is a line: on one side the view looks over the wall, on the
+  other it stays level at 2.2 m in it. Crossing that line turns the view by 0.5 to
+  0.65 rad, and the distance goes from 5.6 to 2.2 m. `CAM_STICK` widens the line and
+  `CAM_TURN` slows the turn. Left: in random worlds a swing of 0.2 rad or more about
+  every 8 s (7.4 a minute), 10 a minute locked on and circling, 14 to 16 moving about
+  by a 2.2 to 3 m wall. Going 0.5 m to and fro, it swings over and over in 29 of 153
+  places beside a 2.2 m wall, 5 by a 2.6 m one. t59 counts these. Backing up to such
+  a block, the view goes up to look over it, then comes back down and in.
+- With a wall about 1 m thick or less at the player's back, the camera is past it and
+  a fine mesh of the thinned wall covers most of the screen while they stand there.
+- A world's edge or rock behind the player stops the camera at once, by any distance.
+- The outer edge of a world of blocks is the end of its floor, with no wall drawn.
+- A light grapple yanks a target on another level, but only to the edge of its own
+  level ("Enemies on their level").
+- Blink, the rifts and the reel ask lines of the body's middle (`bodyPasses`) or a
+  column at each step (`colClear`): a block beside the way, within the body's radius
+  of Blink's line, does not stop it, as long as the end has room.
+- A cave-in thrown within `CAVEIN.thick` of an edge, across the throw, still hangs
+  over it, and its rock stands there at every height.
+- **The shield of a block is not everywhere.** Nova's burst spares a husk under a
+  slab (`burstSees`), but a cloud against enemies (`cloudsUpdate`) and an enemy's
+  burst or cloud against the player ask no line, so a bloater bursting on a slab
+  hurts a player under it. The melee hit loop still asks the flat line (`w.los`),
+  not `sees3`.
+- **Levels are coarse and fixed.** A level's walls are the blocks reaching into
+  `lv` to `lv + JUMP.body` (1.8 m), so a brute (2.8 m) walks under a slab 2 m over its
+  level. Its field is made once, so rubble (the Sapper's cave-in) written into the
+  world's field later is not in it. A floor of two heights is taken as flat (asked at
+  the grid's middle); no world has one.
+- **`canReach` does not ask whether the ground connects.** It asks only whether the
+  player stands within reach of ground of the enemy's level, not whether that ground
+  is the ground the enemy stands on. A player on a block beside another of the same
+  height, or by a wall the enemy cannot get round, counts as reachable: the enemy
+  waits at the edge of its own ground, hunting, and never takes cover.
+- An enemy that cannot reach the player still winds up and swings at one over it,
+  until it takes cover. The cover spot is a grid point: by a block or a wall a body
+  may stand closer and be hidden where no grid point is.
+- Effects of D types and bosses drawn in `07b` to `07f` (a siren's song, the Pale
+  Mother's) and the boss's slam rings (`G.rings` without `y`) know nothing of `e.lv`;
+  none of them is ever put in a world of blocks.
+- With a layout in use and a custom set remembered, a save made while the jump is
+  off drops the jump's button from the remembered set. It comes back on Cross or
+  A, or unbound if the set uses that.
+- With the jump on, Dodge on B and Interact on Space with nothing else on G
+  reads as the plaques release's pair at the next load, as it does without the
+  jump, and Interact goes back to G.
+- With Jump unbound (a pad set from before the layouts that uses Cross), How to
+  play's line and the hint line call its key "Unbound", as the Controls screen
+  does.

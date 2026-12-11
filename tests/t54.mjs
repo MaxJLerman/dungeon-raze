@@ -161,6 +161,38 @@ export default [
   c.again = label() === "A Jump" && !!row();
   DF.show("title");
   return { ...all(c), label: label() };`),
+  // How to play's Jump line and the hint line at the bottom of the play
+  // screen name the bound keys, the jump only with it on, Dodge always by its key
+  step("How to play and the hint line", `
+  const c = {}, got = {}, line = () => q("#howJump");
+  const names = (s) => [...line().querySelectorAll(s)].map((e) => e.textContent.trim());
+  const howto = () => { DF.show("title"); DF.openMenu("howto"); const l = line();
+    return l && !l.hidden && l.getClientRects().length > 0 ? { kb: names(".lk-mouse"), touch: names(".lk-touch"), ps: names(".lk-pad .ps"), xb: names(".lk-pad .xb") } : null; };
+  const hint = () => { DF.HUD.hint(); return q("#hint").textContent; };
+  got.on = howto(); got.hintOn = hint();
+  c.on = eq(got.on, { kb: ["Space", "C"], touch: ["the Jump bar", "the Dodge button"], ps: ["✕", "○"], xb: ["A", "B"] });
+  c.hintOn = got.hintOn.includes(" · C dodge · Space jump · ");
+  // rebound, the line follows the keys
+  DF.setBind("dodge", "KeyX"); DF.setBind("jump", "KeyB"); DF.setPadBind("jump", "P:3");
+  got.moved = howto(); got.hintMoved = hint();
+  c.moved = eq(got.moved, { kb: ["B", "X"], touch: ["the Jump bar", "the Dodge button"], ps: ["△", "○"], xb: ["Y", "B"] });
+  c.hintMoved = got.hintMoved.includes(" · X dodge · B jump · ");
+  // off, no line and no jump in the hint, and Dodge on its own key again
+  DF.setJump(false);
+  got.off = howto(); got.hintOff = hint();
+  c.off = got.off === null && !line().textContent.includes("Space") && !got.hintOff.includes("jump") && got.hintOff.includes(" · Space dodge · ");
+  DF.setBind("dodge", "KeyZ");
+  got.hintOffMoved = hint();
+  c.offMoved = got.hintOffMoved.includes(" · Z dodge · ") && howto() === null;
+  // in a co-op run the jump does nothing, so neither names it
+  DF.setJump(true);
+  const was = G.manual; G.manual = true;
+  DF.coopSolo({ seed: 99 });
+  got.coop = [howto(), hint().includes("jump")];
+  DF.enterHub(); DF.show("title"); G.manual = was;
+  c.coop = eq(got.coop, [null, false]);
+  DF.show("title");
+  return { ...all(c), got };`),
   step("the dev menu's button", `
   const b = q("#devJump"), c = {};
   DF.show("title"); DF.openMenu("dev");
@@ -172,4 +204,6 @@ export default [
   // for the eye: the Controls screen and the pad drawing with the jump
   step("the pictures", `DF.show("title"); DF.openMenu("controls"); q("#tabLayout").click(); await new Promise((r) => setTimeout(r, 300));
   return { pass: DF.jumpBuild() };`, { shot: "jump-controls-pad" }),
+  step("How to play's picture", `DF.show("title"); DF.openMenu("howto"); await new Promise((r) => setTimeout(r, 300));
+  return { pass: !q("#howJump").hidden };`, { shot: "jump-howto" }),
 ];

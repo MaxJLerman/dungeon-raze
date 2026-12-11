@@ -421,6 +421,9 @@ wailcap's scream's wind-up), `ROOT.max` (how long a snare holds), `SPORE`
   or `fieldFns`. It uses `smoke`. `DF.fieldFns` lets a test build a small
   field by hand, which is how the route tests make walls and gaps of an exact
   width.
+- With the jump on (`JUMP=1`, `height.md`): `t62` for enemies' attacks and
+  height, `t64` for an enemy on its level, cover and the fight course. A change
+  to an attack's band, a shot, `separate` or `enemyUpdate`'s walking runs both.
 
 ## Known problems
 
@@ -429,3 +432,7 @@ wailcap's scream's wind-up), `ROOT.max` (how long a snare holds), `SPORE`
 - Enemies only route when the player is out of view. In view they still
   steer straight, so a wide enemy can catch on a corner the line of sight
   just clears.
+- Enemies among blocks: what they cannot do yet (a level's field made once,
+  `canReach` that does not ask whether the ground connects, a swing at a player
+  out of reach) is in `height.md`, "Known problems". No enemy jumps or climbs:
+  the design leaves that for later.

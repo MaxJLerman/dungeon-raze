@@ -20,8 +20,10 @@ Run `node build.mjs`, then open `dist/index.html` in a recent desktop Chrome,
 Edge, Firefox or Safari. It runs straight from disk with no server. On a
 desktop it needs a keyboard and a mouse, or a controller. The keys are listed
 under Controls in the game and can be rebound there. Dodge is Space and Interact
-is G. (A plain build, as here, also has the keys of a jump still being built:
-Jump is Space and Dodge is C. Add `?jump=0` to the address to leave it out.)
+is G. (A plain build, as here, also has a jump, which the published page does
+not have yet: Jump is Space and Dodge is C, Cross or A on a controller, and a
+Jump bar under the touch buttons. Add `?jump=0` to the address to leave it out.
+The dev menu opens a test world of eight courses for it.)
 
 The page opens on the main menu:
 
@@ -85,8 +87,8 @@ Controls menu rebinds every button, sets the camera speed of the stick and turns
 vibration off. Its Controller layout tab offers two layouts, Shoulder attacks
 (strike with R1 and R2, the default) and Face attacks (strike with Square and
 Triangle), and draws the controller with what every button does. Interact is on
-the attack button, and Cross or A and the D-pad are left empty for a jump and
-for abilities to come. Chrome and Edge recognise the most controllers. When a pad is
+the attack button, and Cross or A and the D-pad are left empty for a jump (a
+plain build puts Jump on Cross or A) and for abilities to come. Chrome and Edge recognise the most controllers. When a pad is
 connected on a touch device the on-screen buttons are hidden, unless that setting
 is turned off.
 
@@ -223,7 +225,11 @@ the cave for now), jumps to the Warden or Old Sluicejaw from the last rest
 point before them, and toggles god mode: no damage, no grabs, health,
 flasks, tool charges and focus kept full and guard posture kept empty
 (dodge, parry and block still work). Nothing it does is saved: a boss killed in a run it started, or
-under god mode, does not count as a cleared grade. Any copy of the page that
+under god mode, does not count as a cleared grade. It also turns the jump off
+and on, opens the test world at any of its eight courses (steps, gaps, sprint
+gaps, ledges, a tower, moving platforms, a rising floor and a fight among
+blocks), and has steppers for seven of the jump's numbers with a line of their
+values to send back; those numbers are the one thing it keeps on the device. Any copy of the page that
 is published must be built with `node build.mjs --release`.
 
 ## Deploy
@@ -341,7 +347,8 @@ with what to check in a first session with a friend.
 | `src/03c_sewer.js`   | `genSewer(seed)`: the E gate's sewer: rooms, tunnels, water, floor, walls and vault       |
 | `src/03d_sewerdress.js` | `dressSewer()`: the sewer's ribs, lamps, grates, pipes, heaps, arrival, rest points and boss cavern set |
 | `src/03e_sewerview.js` | `sewerPieces()` and `visiblePieces()`: the sewer cut into pieces, and the pieces to draw each frame |
-| `src/03h_blocks.js`  | Solid blocks over a world's map, the questions asked of them (`supportAt`, `roomAt`, `blockPush`, `sees3` and the rest), and `blockWorld()`, a world made only of them |
+| `src/03h_blocks.js`  | Solid blocks over a world's map, the questions asked of them (`supportAt`, `roomAt`, `blockPush`, `sees3` and the rest), `levelOf()`, the ground at one height for the enemies on it, and `blockWorld()`, a world made only of them |
+| `src/03i_course.js`  | `genCourse()`: the test world, its eight courses and their sizes (`COURSE_SIZES`)              |
 | `src/04_audio.js`    | `SFX`: synthesized sound effects and ambient drone                                          |
 | `src/05_figures.js`  | Player and enemy figures, base pose, enemy attack poses                                     |
 | `src/06_game.js`     | Game state `G`, key bindings, classes, moves, combat rules, enemy AI, projectiles           |
@@ -353,13 +360,14 @@ with what to check in a first session with a friend.
 | `src/06c_coopwire.js`, `src/06d_coophost.js` | Co-op: the wire format, the fake link, the host and its Worker driver (built into the host copy) |
 | `src/07c_coopclient.js` | Co-op: the client, its puppets, and the Worker and relay links                           |
 | `src/08e_coopui.js`  | Co-op: the room screen and the co-op HUD                                                     |
+| `src/07l_blocks.js`  | `drawBlocks()` and `drawRise()`: the moving blocks and the test world's rising floor          |
 | `src/07h_clip.js`, `src/07i_gltf.js`, `src/07j_skin.js`, `src/07k_rig.js` | The character pipeline, page only: the clip player, the glTF reader and the files' loader `ASSETS`, the skinned draw `SKIN`, and the rigged Tanker, its clips and the stand-in crowd |
-| `src/06i_height.js`  | `JUMP`, the jump's numbers, and whether there is a jump: `jumpBuild()` and `jumpOn()`        |
-| `src/06j_course.js`  | `enterBlocks()`: goes into a world of blocks                                                  |
+| `src/06i_height.js`  | `JUMP`, the jump's numbers, and whether there is a jump (`jumpBuild()`, `jumpOn()`); the player's height, jump, fall and ledge grab; how high attacks, blows, shots and bursts reach; enemies on their level and cover; the classes' moves among blocks |
+| `src/06j_course.js`  | `enterBlocks()` and `enterCourse()`: into a world of blocks and the test world; its resets, rising floor, squeeze rule, fight and trap |
 | `src/09_main.js`     | Input events, menus, camera, main loop, test hook `window.DF`                               |
 | `src/dev/10_dev.js`  | The dev menu, left out of release builds                                                    |
 | `src/dev/20_lagdial.js` | The co-op lag dial: a co-op run alone over a fake link with ping, jitter and loss        |
-| `src/dev/30_jump.js` | `setJump()`: turns the jump on or off, and the dev menu's button for it                  |
+| `src/dev/30_jump.js` | `setJump()`: turns the jump on or off; the dev menu's Jump button, Test world row and tuning steppers |
 | `assets/`            | The model files the page fetches (bodies, clip sets, `manifest.json`, `CREDITS.md`), committed, made only by `tools/assets/` |
 | `tools/assets/`      | The asset step: raw packs in, `assets/` out (`npm run assets`); the only code that may use npm packages |
 | `relay/`             | The co-op relay, a Cloudflare Worker, not part of the page build                            |
@@ -515,7 +523,7 @@ Screenshots go to `shots/`.
 | `tests/t51.mjs` | A rigged figure on a page opened from a file: with `figs` rigged and the Tanker picked, its body is `"failed"`, no rig is made, nothing is queued, the block figure is drawn and no error is logged. Takes `shots/rig-file-blocks.png`. Run with `FILE=1` in `hub` mode |
 | `tests/t52.mjs` | The stand-in crowd (`rigCrowd` in `src/07k_rig.js`, the dev menu's Stand-in crowd): in cave 99 and the big cave as the Tanker, every upright enemy in view drawn as the stand-in body, at most 12 near, two frames posing each near figure twice and each far one once, figure triangles in budget, fewer draws than block figures, a far figure following its enemy on a frame it is not posed, the figures past a full joint texture drawn as block figures, only the player skinned with the crowd off; the frame test on a rigged scene with the crowd (its Stand-ins and figure triangles what was drawn), a stand-in file that failed (the row marked, the last line not saying the crowd is on), figures at blocks with the switch on, a Tanker whose files failed (the line `figures blocks` with its note), and two scenes whose files do not come within a shortened wait not timed, each marked and named on the last line. Takes `shots/crowd-cave.png` and `crowd-big.png`. Run with `FIGS=rigged` in `smoke` mode |
 | `tests/t53.mjs` | A rigged Tanker in Glowcap Grove: once its files are in, drawn rigged in a world that draws with the see-through program (`R.seeing`), one skinned draw a mesh, every joint matrix finite and no logged error; and under a bad trip of 0.75, the frame's trip non-zero round the flush and put back after it, the body drawn true (as the block player is). Takes `shots/rig-grove.png` and `rig-grove-trip.png`. Run with `FIGS=rigged` in `smoke` mode |
-| `tests/t54.mjs` | The jump's switch: the key and pad tables with it on and off, the keys an old save gives, there and back, a save that a build without it reads right, old pad sets, the Controls screen and the dev menu's button, with a screenshot. Run with `JUMP=1` in `title` mode |
+| `tests/t54.mjs` | The jump's switch: the key and pad tables with it on and off, the keys an old save gives, there and back, a save that a build without it reads right, old pad sets, the Controls screen, How to play's Jump line and the hint line, and the dev menu's button, with screenshots. Run with `JUMP=1` in `title` mode |
 | `tests/t55.mjs` | The Jump bar on a phone, with real touches: drawn in its box at the other buttons' opacity, pressed in its middle and at its points and not off its slanted corners, held with the stick under the other thumb, gone in a co-op run with the buttons where they were, never over an open plaque's card, let go when it hides and by a blur, a pause and a cancel, and today's layout with the jump off, with a screenshot. Run with `JUMP=1` on every device: `JUMP=1 node tests/touch-all.mjs tests/t55.mjs` |
 | `tests/t56.mjs` | Blocks: what a body stands on, its room, the push out of a side, a corner, a seam and a gap too narrow, walking (kept out of slots too narrow, along walls, round corners), lines and sight at a height, what only touches and what has no crack, the gap to the nearest, and moving blocks on a clock that starts over; every world with an empty list and its floor at 0, and seeing as it did; a world of blocks with every field the cave has, its mesh (light tops, dark sides, a bright rim), and its zone: no run, map or score, dying there, the way home, and a co-op run ended by it, with two screenshots. Run with `JUMP=1` in `smoke` mode |
 | `tests/t57.mjs` | The jump: its height and length at 30, 60 and 120 steps a second, one press one jump, presses just too late and too early, what is refused in the air and fires on landing, from a dodge's tail and an attack's recovery, steering, a dodge, a knock and every class's lunges at an edge, falls on thin floors and in every state, lips, heads and narrow gaps, noise, when it is refused, water, leaving in mid-air, the left thumb, moving blocks, jumps and dodges off them that end at the same place at any rate, random play among blocks, and seeded fights that are the same with the jump on and off and as they were before it. Run with `JUMP=1` in `smoke` mode |

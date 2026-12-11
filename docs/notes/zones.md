@@ -722,7 +722,8 @@
    air differs, an entry in `GATE_ENV`. A gate with neither gets the cave.
    The new generator must return the same shape as `genWorld` and
    `genHub`, including `waterAt`, `bodyAt`, `bodies`, `grates`,
-   `wallTunnels`, `shafts`, `pieces`, `heart`, `stalks` and `props`.
+   `wallTunnels`, `shafts`, `pieces`, `heart`, `stalks`, `props`,
+   `blocks` and `floorAt` (`height.md`).
    Set `big` only for a gate whose generator takes `big` as its second
    argument.
 3. Set `live` only when its enemies and boss are finished (the sewer went

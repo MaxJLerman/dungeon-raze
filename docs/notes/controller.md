@@ -62,7 +62,8 @@
   `tspan.pname`; it is not `.key`, which How to play styles. A button
   holding nothing has no
   label, except that while `layout` is not `custom` Cross or A reads "Jump
-  (not built yet)" and the D-pad reads "Empty, kept for later abilities",
+  (not built yet)" with the jump off (it reads "Jump" with it on, as it holds
+  it) and the D-pad reads "Empty, kept for later abilities",
   both dim. Bound D-pad directions get a line each round the D-pad's leader,
   and View or Create and the touchpad or Share get a line each under the
   pad with no leader. One shape serves both families and only the names
