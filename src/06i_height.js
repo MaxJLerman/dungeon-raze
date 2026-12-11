@@ -41,8 +41,7 @@ function jumpOn() {
 // of, { x, z, t }, as it was over the ground; rode, how far a block has carried
 // them in this step, { x, y, z }; hang, the ledge held in "hang" and "climb",
 // else null (ledgeAt); ledgeOff, the last one let go of, as hang was;
-// ledgeCD, seconds until that one can be caught again; goX and goZ, the speed the
-// stick asks for, which the camera foretells by (camAhead); and, for drawing alone,
+// ledgeCD, seconds until that one can be caught again; and, for drawing alone,
 // stepY, how far the figure is still drawn over or under the feet after a step
 // they took at once (feetStep), and landT and landK, seconds left of a landing's
 // crouch and how deep it is, 0 to 1.
@@ -72,7 +71,6 @@ function heightClear(p, y = 0) {
   p.runMem = { x: 0, z: 0, t: 0 };
   p.rode = { x: 0, y: 0, z: 0 };
   p.hang = p.ledgeOff = null;
-  p.goX = p.goZ = 0;
   p.ledgeCD = p.stepY = p.landT = p.landK = 0;
 }
 // The feet go to y at once, over a lip or down off one: the figure is drawn

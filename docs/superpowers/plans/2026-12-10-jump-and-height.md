@@ -228,13 +228,13 @@ Notes: `world.md` (the camera), `rendering.md`.
 - [ ] **Step 1: Write the failing test** `tests/t59.mjs` (smoke):
   - "no bob": over a jump on the spot `cam.y` moves under 0.1 m.
   - "keeps up": climbing 2 m and falling 10 m, `abs(cam.py - p.y)` is under 0.3 within 0.6 s of landing, and the player is on screen in every frame.
-  - "blocks are walls": with a slab behind the player `blockGap` at the camera is at least 0.3 in every frame of a full turn.
+  - "blocks are walls": with a slab behind the player `blockGap` at the camera is at least 0.3 at rest, and under that for no longer than 0.3 s on end in a full turn.
   - "no dive": walking under and out of a 4 m wide slab 3 m up, at pitches 0, 0.3 and 0.6, `cam.cd` never falls below 1.5.
   - "the shadow": over a block topped at 2 m the player's `R.blob` call has height 2.12 within 0.01 while `p.y` is 3; past its edge it is the floor's.
   - "drawn at height": with `p.y` 5, the root node, ghosts, the class's weapon tips, Berserk's ring and the Healer's field are all drawn 5 m higher than with 0.
 - [ ] **Step 2: Run** it; expected: FAIL. **Step 3: Implement.**
   - In the air the camera's target height stays the take-off level until the player is more than 1.5 m above it or 0.3 m below, then follows.
-  - Where blocks leave under 2.2 m, raise the view's pitch in steps of 0.1, to 0.6 more at most, and take the first that leaves it, eased in; only if none does, come in.
+  - The camera goes to its place of rest at a capped speed, and a block in the way meanwhile is thinned out. The view is raised or lowered, eased and capped, where that gains more distance than it costs; else it comes in.
   - Poses (all nine classes, over the class's arms): take-off knees bent 0.1 s; rising, one knee up; falling, legs trailing and arms out; landing a 0.12 s crouch deepened by the drop; hanging, both arms straight up and the body flush to the wall; climbing, arms pressing down as the body rises.
   - The shadow in the air keeps at least 0.4 of its strength and shrinks by no more than a third.
 - [ ] **Step 4: Run** t59, t22, t9, t11 and t35; expected: all passed, and the cave's camera steps unmoved. Look at screenshots of take-off, fall, hang and climb for every class at `shots/t59-*.png`.

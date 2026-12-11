@@ -377,7 +377,7 @@ function blockWorld({
     for (let i = 0; i <= W; i++)
       F[j * (W + 1) + i] = Math.max(-3, half - Math.max(Math.abs(i - edge), Math.abs(j - edge)));
   const blocks = makeBlocks(list),
-    { P, C } = blockMesh(blocks, half, floor);
+    { P, C, M } = blockMesh(blocks, half, floor);
   return {
     seed: 0,
     nodes: [],
@@ -405,7 +405,7 @@ function blockWorld({
     big: false,
     pos: new Float32Array(P),
     col: new Uint8Array(C),
-    mat: null,
+    mat: blocks.length ? new Uint8Array(M) : null,
     lights: [],
     halos: [],
     shrines: [],
@@ -421,22 +421,25 @@ function blockWorld({
     labels,
   };
 }
-// Its mesh: the floor in tiles, and the blocks that do not move
+// Its mesh: the floor in tiles, and the blocks that do not move. A block's faces are
+// MAT.BLOCK and go round anticlockwise seen from outside, as the shader draws no
+// inside of one.
 function blockMesh(blocks, half, floor) {
   const K = BLOCK_LOOK,
     sink = meshSink(),
-    quad = (a, b, c, d, col, glow) => {
-      sink.tri(a, b, c, col, glow);
-      sink.tri(a, c, d, col, glow);
+    quad = (a, b, c, d, col, glow, mat = MAT.BLOCK) => {
+      sink.tri(a, b, c, col, glow, mat);
+      sink.tri(a, c, d, col, glow, mat);
     },
-    // a level rectangle at y, and an upright one over the line from a to b
-    flat = (x0, z0, x1, z1, y, col, glow) =>
-      x1 > x0 && z1 > z0 && quad([x0, y, z0], [x0, y, z1], [x1, y, z1], [x1, y, z0], col, glow),
+    // a level rectangle at y that faces up, and an upright one over the line from a
+    // to b, which faces +z when b is at more x and -x when it is at more z
+    flat = (x0, z0, x1, z1, y, col, glow, mat) =>
+      x1 > x0 && z1 > z0 && quad([x0, y, z0], [x0, y, z1], [x1, y, z1], [x1, y, z0], col, glow, mat),
     wall = (ax, az, bx, bz, y0, y1, col, glow) =>
       y1 > y0 && quad([ax, y0, az], [bx, y0, bz], [bx, y1, bz], [ax, y1, az], col, glow);
   for (let i = 0, x = -half; x < half; i++, x += K.tile)
     for (let j = 0, z = -half; z < half; j++, z += K.tile)
-      flat(x, z, Math.min(x + K.tile, half), Math.min(z + K.tile, half), floor, K.floor[(i + j) % 2]);
+      flat(x, z, Math.min(x + K.tile, half), Math.min(z + K.tile, half), floor, K.floor[(i + j) % 2], 0, 0);
   for (const { x0, x1, y0, y1, z0, z1, mv } of blocks) {
     if (mv) continue;
     const rx = Math.min(K.rim, (x1 - x0) / 2),
@@ -447,12 +450,12 @@ function blockMesh(blocks, half, floor) {
     flat(x0, z1 - rz, x1, z1, y1, K.edge, K.glow);
     flat(x0, z0 + rz, x0 + rx, z1 - rz, y1, K.edge, K.glow);
     flat(x1 - rx, z0 + rz, x1, z1 - rz, y1, K.edge, K.glow);
-    flat(x0, z0, x1, z1, y0, K.under);
+    quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], K.under);
     for (const [ax, az, bx, bz, col] of [
-      [x0, z0, x1, z0, K.side],
+      [x1, z0, x0, z0, K.side],
       [x0, z1, x1, z1, K.side],
       [x0, z0, x0, z1, K.sideZ],
-      [x1, z0, x1, z1, K.sideZ],
+      [x1, z1, x1, z0, K.sideZ],
     ]) {
       wall(ax, az, bx, bz, y0, yr, col);
       wall(ax, az, bx, bz, yr, y1, K.edge, K.glow);

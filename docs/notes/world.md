@@ -82,45 +82,34 @@
   `CAM_LAG` (0.15) of the camera's distance, or a long fall takes the player off
   the screen. Nobody in the air: it is 0 and the camera is where it always was.
 - **The camera among blocks.** With `G.world.blocks` empty none of this runs, and
-  the camera is the same to the last bit. A block stops the line (`blockRay`) and
-  the camera keeps `CAM_ROOM` from it (`blockGap`); there `CAM_MIN` gives way, as a
-  camera inside a block sees nothing. The rest is one rule: **see the block coming,
-  then turn and come in a little each frame.**
-  - `camAhead` gives the pivot's place now and at the moments of `CAM_TIMES` (to
-    0.9 s): by its speed, by **the speed the stick asks for** (`p.goX`, `p.goZ`, set
-    in `playerUpdate`), by the fall or the landing to come, and by the turn of the
-    view. For a player who stands it also gives a start at a run each of four ways,
-    as nothing tells of one a frame before it. **In a hop it must give the height the
-    camera keeps** (`camFollow`), not the feet's, or the view bobs.
-  - `camTilt` picks the change of pitch: the least that leaves the whole distance
-    at all of them, else 4 m, else `CAM_LEAST` (2.2 m). It raises by `CAM_TILT` (0.6)
-    at most and **lowers as far as it must**, as a player may look down at any pitch
-    under a slab. Lowered comes first for a block over the eye. A tall wall gets no
-    change for more distance, only for the last 2.2 m.
-  - It keeps to its side of a block, so coming out from under a slab the view stays
-    low until the slab is out of its way. Backing under one, it must pass from over
-    it to under it, and comes in to `CAM_PASS` (1.5 m) or so as it does.
-  - `camKeep` works backward from the last moment: how far off the camera may be now
-    at each pitch, for it to keep clear later with the view turned by `CAM_TURN`
-    (4.8 rad/s, 0.08 in a frame) and the camera brought in by `CAM_PULL` (30 m/s) at
-    most. `camLean` takes the next step of the turn if that allows it. If not it
-    waits, and comes in (`CAM_JUMP`, 45 m/s at most) to where the turn can go on.
-    **Standing and moving must use the same test** (`camStep`), or a hop moves the
-    view.
-  - A block overhead counts as in the way from `CAM_ROOM` off, any other only where
-    it cuts the line: with room asked of all, a wall beside the player held the
-    camera at their head. Under a slab lower than that over the eye, less is asked:
-    without it the camera sat in the head under anything below 2.02 m.
-  - The line may skim an edge too closely for the camera to stop there. `camUpdate`
-    then steps in past it, or waits, or after `CAM_KEPT` (0.5 s) steps out past it
-    once. Without the last, a low wall behind kept the camera at the head.
-  - `cam.pitch` stays the player's own and `cam.tilt` is added. Their look up or
-    down is followed as far as the place allows (`cam.seen`): without that, looking
-    down under a slab took the camera to 0.17 m.
-  - A wall behind, a turn beside one and a row of random blocks can still cut the
-    distance in one frame, as the cave's walls do. Only blocks near the line are
-    asked (`camStrip`). Every number is a first guess. What it costs and what it
-    cannot do are in `height.md`.
+  the camera is the same to the last bit. Three rules:
+  - **It has a place to rest, worked out from where the pivot is now**
+    (`camRest`). Blocks are walls there: it is `CAM_ROOM` (0.4 m)
+    from every one, with a clear line to the eye (`camReach`, to the centimetre
+    among blocks, and with no least distance).
+  - **It goes there at a capped speed** (`camEase`): the distance by `CAM_PULL`
+    (25 m/s), the view's raise or lowering `cam.tilt` by `CAM_TURN` (5.4 rad/s),
+    the pivot's height by `CAM_RISE` (8 m/s) beyond the player's own
+    (`camFollow`). So nothing can make it jump, and **nothing is foretold. Do not
+    add a look ahead:** two rounds of one brought a new fault with each cure.
+    Anything new that moves the camera here must be capped too.
+  - **On its way it may pass behind or through a block, and that block is thinned
+    out** (`rendering.md`, "Blocks"). `cam.thin` is how far, 0 to 1.
+  - The pitch at rest is the player's own where no block cuts the distance, else the
+    one, of that and every 0.05 rad from -0.3 to 1.3, with the best of `sqrt(5.6 d)`
+    (d the distance, so a metre counts for more near the head) less `CAM_OVER` (3.5)
+    for a radian up or `CAM_UNDER` (2.5) for one down. So the view goes up over a low
+    block behind and down under a slab, and with a tall wall close behind the camera
+    comes in instead: from 3.5 m up with the wall flush, from 4 to 6 m or so with it 0.5 to
+    3 m off. Near that height it can do either, by where it came from (`cam.aim`).
+  - The pitch it rested at the frame before (`cam.aim`) counts for `CAM_STICK` (0.3)
+    more. Without that the view went up and down between two that were as good, twice
+    as often in random worlds.
+  - The player's own look up or down is followed at once as far as the place allows
+    (`cam.seen`), or a look down under a slab takes the camera up into it first.
+  - The floor and rock still stop the camera at once, as they are not thinned out.
+  - `cam.pitch` stays the player's own and `cam.tilt` is added. Every number is a
+    first guess. What it costs and what it cannot do are in `height.md`.
 - **Rock.** `world.addRock(ax, az, bx, bz, r)` writes a capsule of rock into
   the field and returns an id; `removeRock(id)` and `clearRocks()` take it
   out again. `fieldFns` keeps a copy of the base field on the first rock, and

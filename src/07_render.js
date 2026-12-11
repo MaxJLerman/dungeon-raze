@@ -1394,8 +1394,8 @@ function render() {
   R.env.glow = darkMul();
   R.env.ambK = darkK(WARDEN2.dark.amb);
   buildLights();
-  // a prop between the camera and the player is thinned out (rendering.md)
-  R.setSee(R.cam, { x: p.x, y: bodyY(p) + 1.1, z: p.z });
+  // a prop or a block between the camera and the player is thinned out (rendering.md)
+  R.setSee(R.cam, { x: p.x, y: bodyY(p) + 1.1, z: p.z }, cam.thin);
   // the bad trip (07f_trip.js): the world and the rest warped by it, the
   // player and a mate drawn true, the enemies darker and larger on screen
   const tk = tripAmount(),
