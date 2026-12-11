@@ -539,42 +539,136 @@ function camWorld(w, x, y, z, D) {
   near.blocks = w.blocks.filter((b) => blockFar(b, x, z) < r && b.y1 > y - r && b.y0 < y + r);
   return near;
 }
-// How far the view should be raised (or lowered, less than 0) where blocks leave
-// the camera less than CAM_LEAST behind the player: the least of steps of 0.1,
-// up to 0.6, that gives it that much: raised first, as over a low wall behind them,
-// but lowered first where what is in the way hangs over the eye, as a slab does.
-// Once it is either, that way is kept as long as it will do, so that the view
-// seldom swings over. null when none does: the camera comes in.
-const CAM_LEAST = 2.2;
-function camTilt(w, x, z, yaw, pitch, D, py) {
-  if (!w.blocks.length) return 0;
-  const ok = (t) => camReach(w, x, z, yaw, pitch + t, D, py) >= Math.min(CAM_LEAST, D);
-  if (ok(0)) return 0;
-  const y = py + 1.62,
-    r = Math.cos(pitch) * D,
-    to = [x - Math.sin(yaw) * r, y + Math.sin(pitch) * D, z - Math.cos(yaw) * r],
-    over = (b) => b.y0 >= y && blockLine(b, 0, x, y, z, ...to) < 1,
-    way = Math.abs(cam.tilt) > 0.05 ? Math.sign(cam.tilt) : w.blocks.some(over) ? -1 : 1;
-  for (const s of [way, -way])
-    for (let i = 1; i <= 6; i++) {
-      const t = s * 0.1 * i;
-      if (pitch + t <= 1.3 && pitch + t >= -0.4 && ok(t)) return t;
+// Where the pivot is and where it will be in the next CAM_AHEAD seconds at its
+// speed, as [x, y, z] with y the height it follows: a view turned or brought in
+// only once a block is in the way has to do it in one frame. No further than
+// CAM_FAR, nor into a block.
+const CAM_AHEAD = 0.6,
+  CAM_FAR = 4;
+function camAhead(w) {
+  const p = G.player,
+    out = [[cam.px, cam.py, cam.pz]];
+  // the pivot follows at rate 18, so this is its speed
+  let dx = (p.x - cam.px) * 18 * CAM_AHEAD,
+    dz = (p.z - cam.pz) * 18 * CAM_AHEAD;
+  const d = Math.hypot(dx, dz),
+    y = cam.py + 1.62;
+  let k = d > CAM_FAR ? CAM_FAR / d : 1;
+  if (d > 0.01) k = Math.min(k, Math.max(0, blockRay(w, cam.px, y, cam.pz, cam.px + dx, y, cam.pz + dz) - CAM_ROOM / d));
+  dx *= k;
+  dz *= k;
+  const falls = p.air && !p.hang;
+  if (d * k < 0.05 && !falls && Math.abs(cam.py - p.y) < 0.01) return out;
+  for (let i = 1; i <= 4; i++) {
+    const x = cam.px + (dx * i) / 4,
+      z = cam.pz + (dz * i) / 4,
+      t = (CAM_AHEAD * i) / 4;
+    let py = p.y;
+    if (falls) {
+      const fy = p.y + p.vy * t - (gravity() * t * t) / 2,
+        ly = supportAt(w, x, z, p.y).y;
+      py = p.vy <= 0 && fy <= ly ? ly : clamp(cam.py, fy - CAM_UP, fy + CAM_DOWN);
     }
-  return null;
+    out.push([x, py, z]);
+  }
+  return out;
 }
-// Moves cam.tilt toward what camTilt wants and returns it: eased, but where that
-// would let the camera in closer than it is and than CAM_LEAST, on at once by the
-// least of six steps that does not, as the shoulder is
+// How far the view should be raised (or lowered, less than 0) so that blocks leave
+// the camera its whole distance, or else 4 m, or else CAM_LEAST, now and where the
+// pivot is going (camAhead): the least of steps of CAM_STEP. Raised, no more than
+// CAM_TILT; lowered, as far as it must, as a player under a slab may look down at
+// any pitch. Lowered first where what is in the way hangs over the eye. It keeps
+// to its side of a block: where the view is will do before one that cannot be
+// turned to without coming in to under 4 m on the way, and one that is needed may
+// take it in to CAM_PASS. When none gives even CAM_LEAST, the one that gives most.
+// Returns that and the distance it gives.
+const CAM_LEAST = 2.2,
+  CAM_PASS = 1.5,
+  CAM_TILT = 0.6,
+  CAM_STEP = 0.05;
+function camTilt(w, D) {
+  const spots = camAhead(w),
+    at = (q, t) => camReach(w, q[0], q[2], cam.yaw, cam.pitch + t, D, q[1]),
+    soonAt = (t) => spots.reduce((m, q) => (m > 0 ? Math.min(m, at(q, t)) : 0), D),
+    full = D - 0.2;
+  if (!cam.tilt && soonAt(0) >= full) return [0, D];
+  const kept = (f) => {
+      const m = new Map();
+      return (i) => (m.has(i) || m.set(i, f(i * CAM_STEP)), m.get(i));
+    },
+    soon = kept(soonAt),
+    now = kept((t) => at(spots[0], t)),
+    from = cam.tilt / CAM_STEP,
+    // the least distance on the way from here to step i
+    way = (i) => {
+      let m = D;
+      for (let j = i; i > from ? j > from : j < from; j += i > from ? -1 : 1) m = Math.min(m, now(j));
+      return m;
+    },
+    flat = soon(0) * Math.cos(cam.pitch),
+    // along a wall a steeper line is longer and gains nothing: only one that gets
+    // the camera further off on the flat is past what was in the way
+    past = (i) => !i || soon(i) * Math.cos(cam.pitch + i * CAM_STEP) > flat + 0.5,
+    r = Math.cos(cam.pitch) * D,
+    over = (q) => {
+      const y = q[1] + 1.62,
+        to = [q[0] - Math.sin(cam.yaw) * r, y + Math.sin(cam.pitch) * D, q[2] - Math.cos(cam.yaw) * r];
+      return w.blocks.some((b) => b.y0 >= y && blockLine(b, -CAM_ROOM, q[0], y, q[2], ...to) < 1);
+    },
+    steps = [0];
+  for (const s of spots.some(over) ? [-1, 1] : [1, -1])
+    for (let i = 1; i <= 32; i++) {
+      const t = s * i * CAM_STEP;
+      if (t > CAM_TILT + 1e-6 || cam.pitch + t > 1.3 || cam.pitch + t < -0.35) break;
+      steps.push(s * i);
+    }
+  const needs = [full, 4, CAM_LEAST],
+    fits = (i, need) => soon(i) >= need && (need === CAM_LEAST || past(i));
+  for (const need of needs) {
+    const here = soonAt(cam.tilt) >= need,
+      room = here ? Math.min(4, need) : CAM_PASS;
+    for (const i of steps) if (fits(i, need) && way(i) >= room) return [i * CAM_STEP, soon(i)];
+    if (here) return [cam.tilt, soonAt(cam.tilt)];
+  }
+  for (const need of needs) for (const i of steps) if (fits(i, need)) return [i * CAM_STEP, soon(i)];
+  let best = 0;
+  for (const i of steps) if (past(i) && soon(i) > soon(best) + 0.2) best = i;
+  return [best * CAM_STEP, soon(best)];
+}
+// Moves cam.tilt toward what camTilt wants, eased and no faster than CAM_TURN, and
+// returns how far off the camera may be meanwhile. Where the next step of the turn
+// would cut the view's line it waits, while the camera comes in at CAM_PULL. The
+// player's own look up or down (since cam.seen, the pitch of the frame before) is
+// followed as far as the place allows it and no further.
+const CAM_TURN = 4.8,
+  CAM_PULL = 36;
 function camLean(w, D, dt) {
-  const to = camTilt(w, cam.px, cam.pz, cam.yaw, cam.pitch, D, cam.py),
-    want = to || 0;
-  if (!want && !cam.tilt) return 0;
+  const held = cam.tilt + cam.seen - cam.pitch;
+  cam.seen = cam.pitch;
+  if (!G.world.blocks.length) cam.tilt = 0;
+  if (!w.blocks.length && !cam.tilt) return D;
+  const [want, far] = camTilt(w, D);
+  if (!want && !cam.tilt && far >= D - 0.2) return D;
   const reach = (t) => camReach(w, cam.px, cam.pz, cam.yaw, cam.pitch + t, D, cam.py),
-    from = damp(cam.tilt, want, 8, dt),
-    need = Math.min(cam.cd, CAM_LEAST) - 0.05;
-  let t = Math.abs(from - want) < 1e-3 ? want : from;
-  if (to !== null) for (let i = 1; i <= 6 && reach(t) < need; i++) t = lerp(from, want, i / 6);
-  return (cam.tilt = t);
+    from = clamp(want, Math.min(cam.tilt, held), Math.max(cam.tilt, held)),
+    max = CAM_TURN * dt,
+    step = Math.abs(want - from) < 2e-3 ? want - from : clamp(damp(from, want, 20, dt) - from, -max, max),
+    least = Math.max(CAM_MIN, cam.cd - CAM_PULL * dt);
+  // the least distance on the way there: it comes in to that as it turns
+  let way = D;
+  for (let i = 1, n = Math.ceil(Math.abs(want - from) / CAM_STEP); i <= n; i++) way = Math.min(way, reach(lerp(from, want, i / n)));
+  const off = Math.max(least, Math.min(way, far < D - 0.2 ? Math.max(far, CAM_LEAST) : D));
+  // nor does it turn the camera up against a block it is clear of
+  const gap = (t) => {
+      const d = cam.cd * Math.cos(cam.pitch + t);
+      return blockGap(w, cam.px - Math.sin(cam.yaw) * d, cam.py + 1.62 + Math.sin(cam.pitch + t) * cam.cd, cam.pz - Math.cos(cam.yaw) * d);
+    },
+    room = Math.min(gap(from), CAM_ROOM);
+  for (const k of [1, 0.5, 0.25])
+    if (reach(from + step * k) >= least && gap(from + step * k) >= Math.min(room, 0.32)) return (cam.tilt = from + step * k), off;
+  // where it is cut there too, on with the turn
+  cam.tilt = reach(from) < least ? from + step : from;
+  return off;
 }
 function camUpdate(dt) {
   const p = G.player;
@@ -612,7 +706,8 @@ function camUpdate(dt) {
     rz = fx;
   const D = cam.dist * (p.lock && p.lock.def.boss ? 1.35 : 1),
     w = camWorld(G.world, cam.px, cam.py + 1.62, cam.pz, D),
-    pitch = cam.pitch + camLean(w, D, dt),
+    off = camLean(w, D, dt),
+    pitch = cam.pitch + cam.tilt,
     cp = Math.cos(pitch),
     sp = Math.sin(pitch),
     want = camShoulder(w, cam.px, cam.pz, cam.yaw, pitch, D, cam.py),
@@ -644,14 +739,23 @@ function camUpdate(dt) {
   const pvx = cam.px + rx * so,
     pvy = cam.py + 1.62,
     pvz = cam.pz + rz * so;
+  const most = allow,
+    was = cam.cd;
+  allow = Math.min(allow, off);
   cam.cd = allow < cam.cd ? allow : damp(cam.cd, allow, 5, dt);
-  // on its way out it goes past a spot too near a block in one step
-  for (let i = 0, d = cam.cd; i <= 6; i++) {
-    cam.cd = lerp(d, allow, i / 6);
-    cam.x = pvx - fx * cp * cam.cd;
-    cam.y = pvy + sp * cam.cd;
-    cam.z = pvz - fz * cp * cam.cd;
-    if (blockGap(w, cam.x, cam.y, cam.z) >= 0.3) break;
+  const place = (d) => {
+    cam.x = pvx - fx * cp * d;
+    cam.y = pvy + sp * d;
+    cam.z = pvz - fz * cp * d;
+    return blockGap(w, cam.x, cam.y, cam.z) >= 0.3;
+  };
+  if (!place(cam.cd)) {
+    // a spot too near a block is gone past in one step, unless that is a long one
+    // and the camera has a place to wait at
+    let d = cam.cd;
+    for (let i = 1; i <= 6; i++) if (place((d = lerp(cam.cd, most, i / 6)))) break;
+    if (d - was > 0.75 && was >= CAM_LEAST && was <= most && place(was)) d = was;
+    place((cam.cd = d));
   }
   G.shake = Math.max(0, G.shake - dt * 2.6);
   const sh = G.shake * G.shake * (RM ? 0.04 : 0.22);

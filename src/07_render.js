@@ -445,7 +445,8 @@ function armsOut(f, k) {
 // on the way up, and past the top the legs trailing and the arms out
 function airPose(f, p) {
   const v = leapV(),
-    off = p.leapt ? 1 - sat(p.t / 0.1) : 0,
+    // told by the speed left, as a hit in mid-jump begins the state anew
+    off = p.leapt ? sat(1 + (p.vy - v) / (gravity() * 0.1)) : 0,
     in_ = smooth(p.t / 0.12),
     // 0 on the way up, 1 falling
     k = smooth((0.35 * v - p.vy) / (0.8 * v)) * in_,
@@ -487,7 +488,7 @@ function ledgePose(f, p) {
     clear = Math.max(0, p.y - supportAt(G.world, p.x, p.z, p.y, p.r - BLOCK_EPS).y),
     down = Math.min(sh + o.al - JUMP.reach, clear) * low,
     near = Math.max(0, p.r - o.d / 2 - LEDGE_FLUSH) * (1 - in_) * smooth(h.t / 0.1),
-    L = f.ledge || (f.ledge = { x: 0, y: 0, z: 0, t: 0 });
+    L = f.ledge || (f.ledge = { x: 0, y: 0, z: 0, t: 0, from: 0, at: 0 });
   L.x = -h.nx * near;
   L.y = -down;
   L.z = -h.nz * near;
@@ -511,16 +512,27 @@ function ledgePose(f, p) {
   f.armL.r[2] = 0.04;
   if (f.cape) f.cape.r[0] = 0.1;
 }
-// Adds how far the figure is drawn off its place on a ledge, and takes it back
-// over 0.15 s once the ledge is gone
+// Adds how far the figure is drawn off its place on a ledge, and takes it back once
+// the ledge is gone: to the side over 0.15 s, and up by half of what the body falls,
+// so that the figure only ever goes down (L.at is where it was drawn last). One that
+// is stood up, as by a lift, is eased up to its feet.
 function ledgeEase(f, p) {
-  const L = f.ledge;
+  const L = f.ledge,
+    q = f.root.p;
   if (!L) return;
-  const k = p.hang ? 1 : 1 - (G.t - L.t) / 0.15;
-  if (!(k > 0 && k <= 1)) return;
-  f.root.p[0] += L.x * k;
-  f.root.p[1] += L.y * k;
-  f.root.p[2] += L.z * k;
+  const k = p.hang ? 1 : 1 - sat((G.t - L.t) / 0.15);
+  q[0] += L.x * k;
+  q[2] += L.z * k;
+  if (p.hang) {
+    L.from = p.y;
+    q[1] += L.y;
+  } else if (p.air) {
+    q[1] += Math.min(0, L.y + Math.max(0, L.from - p.y) / 2);
+    if (k === 0 && q[1] <= L.at && p.y <= L.from + 2 * L.y) f.ledge = null;
+    q[1] = Math.max(Math.min(q[1], L.at), supportAt(G.world, p.x, p.z, p.y).y);
+  } else if (k > 0) q[1] += L.y * k;
+  else f.ledge = null;
+  L.at = q[1];
 }
 // The Healer's book is held by its bottom edge at the end of the left hand
 // (f.book's origin), its cover on the hand's side and its pages on its -Z.

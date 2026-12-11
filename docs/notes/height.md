@@ -301,9 +301,13 @@ by blocks but still goes over an edge, as a dodge does; it is to stop there.
   on landing hides it. `LAND.t` is the crouch, 0.12 s, deepest from `LAND.deep`, 6 m.
 - **On a ledge the figure is drawn off its place:** flush to the wall and let down
   to the arms' length, as `p.y` is only `JUMP.reach` under the top. `f.ledge`
-  holds how far, and `ledgeEase` takes it back in 0.15 s. The hands are within
+  holds how far, and `ledgeEase` takes it back: to the side in 0.15 s, and up by half of
+  what the body falls. **A figure let go of never rises:** it is drawn 0.5 m under
+  `p.y`, and easing that back by time lifted it before it fell. The hands are within
   0.08 m of the edge in every class. A weapon in the hand points back over the
   head.
+- The take-off's crouch is told by the speed up, not by `p.t`: a hit in mid-jump
+  begins the state `"air"` again.
 - The rigged Tanker has no clips for these yet. It follows the block figure, its
   fallback for any state without one, at `bodyY`.
 - **The camera** is in `world.md`. It keeps the take-off's level through a hop.
@@ -336,8 +340,8 @@ by blocks but still goes over an edge, as a dodge does; it is to stop there.
   hides or thins the figure there.
 - Over a low wall (2.2 m, 1.5 m behind) the raised view clears the player's head
   but the wall hides the rest of them: only the line to the eye is asked for.
-- Walking under a slab with a steep pitch the view still swings, and the distance
-  steps by up to 3.3 m in a frame, as it goes under the slab's edge and out.
+- Backing under a slab 2.2 m up at a pitch of 1.1 the camera comes in to 1.6 m for a
+  moment, and to 1.4 m at the steepest pitch.
 
 - The outer edge of a world of blocks is the end of its floor, with no wall drawn.
 
@@ -372,7 +376,10 @@ by blocks but still goes over an edge, as a dodge does; it is to stop there.
 - `JUMP=1 SCRIPT=$PWD/tests/t59.mjs node test.mjs smoke`: what is seen and heard.
   "drawn at height" plays every class's moves at 0 and on a block 5 m up, logs
   every call of the renderer and wants each 5 m higher: **a new effect drawn at a
-  fixed height fails it.** Look at `shots/t59-<class>.png` (each pose from behind
+  fixed height fails it.** "no dive or jolt" walks and sprints under slabs 2.2 to 5 m
+  up and off ledges, at pitches from -0.2 to 1.1: no frame may move the camera over
+  1 m beyond the player's own move, turn it over 0.1 rad, or bring it within 1.5 m.
+  Look at `shots/t59-<class>.png` (each pose from behind
   in the game's view, and under it from the side), `t59-camera.png` (the shadow and
   the camera) and `t59-cave.png`. Run it with `FIGS=rigged` too.
 - `tests/lib/jump.mjs` is the set-up the jump's scripts share: `jstep`, whose

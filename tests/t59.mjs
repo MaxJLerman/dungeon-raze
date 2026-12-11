@@ -22,6 +22,12 @@ const K = `
   const sheet = (cols, rows, cells, cut = 0.33) => { const old = document.getElementById("sheet"); if (old) old.remove(); const S = document.createElement("canvas"); S.id = "sheet"; S.width = innerWidth; S.height = innerHeight; S.style.cssText = "position:fixed;left:0;top:0;z-index:99999"; const c = S.getContext("2d"), src = document.querySelector("canvas"), W = S.width / cols, H = S.height / rows; c.font = "13px sans-serif"; cells.forEach(([name, how], i) => { how(); const w0 = src.width * cut, h0 = Math.min(src.height, (w0 * H) / W), w1 = (h0 * W) / H; c.drawImage(src, (src.width - w1) / 2, (src.height - h0) / 2, w1, h0, (i % cols) * W, Math.floor(i / cols) * H, W - 2, H - 2); c.fillStyle = "#fff"; c.fillText(name, (i % cols) * W + 6, Math.floor(i / cols) * H + 16); }); document.body.append(S); return { pass: true }; };
   // the game's own view, and one from the player's right side
   const view = () => DF.render(), side = (y = p.y) => { R.setCam(p.x - 3.6, y + 1.3, p.z, p.x, y + 1, p.z, 1.0); DF.render(); };
+
+  // a walk or a run past blocks: the largest move of the camera's place beyond the player's own and turn of the view in a frame, its least distance and room
+  const pass = (list, x, y, z, pitch, keys, secs) => { still(); world(list); at(x, y, z); settle(pitch); for (const k of keys) if (k !== "jump") down(k); const o = { move: 0, turn: 0, least: 99, gap: 99 }, now = () => [cam.x, cam.y, cam.z, p.x, p.y, p.z, cam.tilt]; let a = now();
+    frames(secs, Object.assign(() => {}, { after: (i) => { const b = now(), d = b.map((v, j) => v - a[j]); o.move = Math.max(o.move, Math.min(Math.hypot(d[0], d[1], d[2]), Math.hypot(d[0] - d[3], d[1] - d[4], d[2] - d[5]))); o.turn = Math.max(o.turn, Math.abs(d[6])); o.least = Math.min(o.least, cam.cd); o.gap = Math.min(o.gap, gap()); a = b; if (i === 20 && keys.includes("jump")) tap("jump"); } })); still(); o.went = Math.hypot(p.x - x, p.z - z); return o; };
+  const WAYS = { in: [0, -8, ["fwd"]], back: [0, 8, ["back"]], right: [8, 0, ["right"]], left: [-8, 0, ["left"]], slant: [6, -6, ["fwd", "right"]], "slant back": [-6, 6, ["back", "left"]], "by the middle": [0.4, -8, ["fwd"]], "by the edge": [1.9, -8, ["fwd"]] };
+  const note = (out, o, k) => { for (const q of ["move", "turn"]) if (!out[q] || o[q] > out[q][0]) out[q] = [+o[q].toFixed(3), k]; for (const q of ["least", "gap"]) if (!out[q] || o[q] < out[q][0]) out[q] = [+o[q].toFixed(3), k]; };
 `;
 const step = (name, body, shot) => jstep(name, K + body, shot);
 
@@ -46,10 +52,36 @@ export default [
     for (const back of [0.46, 0.8, 1.5, 3]) for (const pitch of [-0.2, 0.3, 0.8]) { still(); world([[0, 6, -back - 0.5, 12, 6, 1]]); at(0, 0, 0); settle(pitch); let least = gap(); for (let i = 0; i < 240; i++) { cam.yaw += (Math.PI * 2) / 240; DF.camUpdate(1 / 60); least = Math.min(least, gap()); } out[back + " " + pitch] = least; c[back + " " + pitch] = least >= 0.3 - 1e-9; }
     still(); world([[0, 6, -1.5, 12, 6, 1], [1.5, 6, 0, 1, 6, 4]]); at(0, 0, 0); settle(0.3); let least = gap(); for (let i = 0; i < 240; i++) { cam.yaw += (Math.PI * 2) / 240; DF.camUpdate(1 / 60); least = Math.min(least, gap()); } out.corner = least; c.corner = least >= 0.3 - 1e-9;
     return all(c, out);`),
-  step("no dive", `
-    const c = {}, out = {};
-    for (const [name, h] of [["under 3 m", 0.5], ["under 2.6 m", 0.4]]) for (const pitch of [0, 0.3, 0.6]) for (const a of ["fwd", "back"]) { still(); const top = name === "under 3 m" ? 3.5 : 3; world([[0, top, 0, 4, h, 4]]); at(0, 0, a === "fwd" ? -7 : 7); settle(pitch); down(a); let least = 99, turn = 0, was = cam.tilt, jump = 0, cd = cam.cd; frames(3.5, Object.assign(() => {}, { after: () => { least = Math.min(least, cam.cd); turn = Math.max(turn, Math.abs(cam.tilt - was)); jump = Math.max(jump, Math.abs(cam.cd - cd)); was = cam.tilt; cd = cam.cd; } })); still(); const k = name + " " + pitch + " " + a; out[k] = [least, turn, jump].map((v) => +v.toFixed(2)); c[k] = least >= 1.5 && Math.abs(p.z) > 3; }
+  // under slabs and off ledges, at every pitch, walking and sprinting, in, out, across and at a slant: in no frame does the
+  // camera's place move over 1 m beyond the player's own move, the view turn over 0.1 rad, or the camera come within 1.5 m
+  ...[2.2, 2.6, 3, 4, 5].map((under) =>
+    step("no dive or jolt under " + under + " m", `
+    const out = {}, c = {};
+    for (const wide of [4, 8]) for (const pitch of [0, 0.3, 0.6, 0.9, 1.1]) for (const way in WAYS) for (const fast of [false, true]) {
+      const [x, z, keys] = WAYS[way], far = wide === 8 ? 1.2 : 1, o = pass([[0, ${under} + 0.4, 0, wide, 0.4, wide]], x * far, 0, z * far, pitch, fast ? [...keys, "sprint"] : keys, fast ? 3 : 4.5), k = [way, pitch, wide, fast ? "sprint" : "walk"].join(" ");
+      note(out, o, k); if (!(o.move <= 1 && o.turn <= 0.1 && o.least >= 1.5 && o.gap >= 0.3 && o.went > 12)) c[k] = [o.move, o.turn, o.least, o.gap, o.went].map((v) => +v.toFixed(2)).join(" ");
+    }
+    return all(c, out);`)),
+  step("no dive or jolt off a ledge", `
+    const out = {}, c = {};
+    for (const high of [2, 3, 5, 10]) { const o1 = (out[high] = {}); for (const pitch of [-0.2, 0, 0.3, 0.6, 0.9, 1.1]) for (const keys of [["fwd"], ["back"], ["right"], ["left"], ["fwd", "right"], ["back", "left"], ["fwd", "jump"]]) for (const fast of [false, true]) {
+      const o = pass([[0, high, 0, 6, high, 6]], 0, high, 0, pitch, fast ? [...keys, "sprint"] : keys, 3), k = [high, keys.join("+"), pitch, fast ? "sprint" : "walk"].join(" ");
+      note(o1, o, k); if (!(o.move <= 1 && o.turn <= 0.1 && o.least >= 1.5 && o.gap >= 0.3 && p.y === 0)) c[k] = [o.move, o.turn, o.least, o.gap, p.y].map((v) => +v.toFixed(2)).join(" ");
+    } }
     return all(c, out);`),
+  step("look about under a slab", `
+    // standing under one, the player's own look down and up, slow and fast, never takes the camera in to them, into the slab or into the floor
+    const c = {}, out = {};
+    for (const under of [2.2, 2.6, 3.5]) for (const n of [4, 12, 60]) { still(); world([[0, under + 0.4, 0, 8, 0.4, 8]]); at(0, 0, 0); settle(0); let least = 99, low = 99, g = 99, down1 = 0, turn = 0, v = cam.pitch + cam.tilt; const look = { after: () => { least = Math.min(least, cam.cd); low = Math.min(low, cam.y); g = Math.min(g, gap()); const q = cam.pitch + cam.tilt; turn = Math.max(turn, Math.abs(q - v)); v = q; } };
+      for (const to of [1.1, 0, 1.1, -0.2]) { const from = cam.pitch; frames(n / 60, Object.assign((i) => { DF.mouse.dy += (to - from) / n / (cam.sens * DF.OPT.sens); }, look)); frames(0.5, Object.assign(() => {}, look)); if (Math.abs(cam.pitch - to) > 0.01) down1++; }
+      const k = under + " in " + n; out[k + " "] = [least, low, g, turn, down1].map((q) => +q.toFixed(2)).join(" "); c[k] = least > 3 && low > 0.3 && g >= 0.3 && !down1; }
+    return all(c, out);`),
+  step("the view comes to rest", `
+    // among blocks set at random, after running about in them: no swinging between two views
+    const c = {}; let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    for (let j = 0; j < 40; j++) { still(); world(Array.from({ length: 25 }, () => [r() * 24 - 12, 0.6 + r() * 6, r() * 24 - 12, 1 + r() * 5, 0.3 + r() * 1.2, 1 + r() * 5])); at(r() * 20 - 10, 0, r() * 20 - 10, r() * 6.28); settle(r() * 1.3 - 0.2); for (let i = 0; i < 3; i++) { still(); down(["fwd", "back", "left", "right"][(r() * 4) | 0]); if (r() < 0.5) down("sprint"); if (r() < 0.4) tap("jump"); frames(0.8); }
+      still(); frames(2.5); let was = [cam.x, cam.y, cam.z], sum = 0; frames(0.5, Object.assign(() => {}, { after: () => { sum += Math.hypot(cam.x - was[0], cam.y - was[1], cam.z - was[2]); was = [cam.x, cam.y, cam.z]; } })); if (sum > 0.05) c[j] = sum; }
+    return all(c);`),
   step("the shadow", `
     const c = {}, out = {}; world([[0, 2, 0, 4, 2, 4]]);
     const shade = (x, y, z) => { at(x, y, z); p.air = y !== 2 && y !== 0; p.state = p.air ? "air" : "free"; const was = R.blob, got = []; R.blob = (...a) => { got.push(a); was(...a); }; try { DF.render(); } finally { R.blob = was; } return got.length === 1 ? { s: got[0][2], a: got[0][3], y: got[0][6] === undefined ? 0.12 : got[0][6] } : null; };
@@ -92,6 +124,21 @@ export default [
     for (const id of IDS) { still(); world([[0, 2.8, 11, 8, 2.8, 20]]); DF.setClass(id); p = G.player; at(0, 0, 0.4); settle(0.3); down("fwd"); run(1 / 60); tap("jump"); run(1, () => p.state !== "hang"); still(); run(0.5); DF.render(); const f = p.fig, h = [f.handR, f.handL].map((q) => R.nodePos(q, 0, 0, 0)), ch = R.nodePos(f.chest, 0, 0.3, 0); out[id] = { hands: h.map((q) => [+(q[1] - 2.8).toFixed(2), +(q[2] - 1).toFixed(2)]), chest: +(1 - ch[2] - f.o.d / 2).toFixed(2) }; c[id] = p.state === "hang" && h.every((q) => Math.abs(q[1] - 2.8) <= 0.15 && Math.abs(q[2] - 1) <= 0.25) && 1 - ch[2] - f.o.d / 2 >= 0 && 1 - ch[2] - f.o.d / 2 < 0.2;
       let was = null, most = 0; const go = (s) => run(s, () => { DF.render(); const y = f.root.p[1]; if (was !== null) most = Math.max(most, Math.abs(y - was)); was = y; }); go(0.1); tap("dodge"); go(0.4); run(1); c[id + " let go"] = most < 0.17; out[id].most = +most.toFixed(3); }
     return all(c, out);`),
+  step("let go", `
+    // a figure let go of a ledge, by a press, by a hit and by dying there, goes down and never up until it lands
+    const c = {}, out = {};
+    for (const high of [2, 2.8]) for (const id of IDS) for (const how of ["drop", "hit", "die"]) { still(); world([[0, high, 11, 8, high, 20]]); DF.setClass(id); p = G.player; p.hp = p.maxHp; at(0, 0, 0.4); settle(0.3); down("fwd"); run(1 / 60); tap("jump"); run(1, () => p.state !== "hang"); still(); run(0.5); DF.render(); const f = p.fig, hung = p.state === "hang"; let was = f.root.p[1], up = 0, low = 9, last = was;
+      if (how === "drop") tap("dodge"); else if (how === "hit") DF.hurtPlayer(5, null, { dmg: 5, px: 0, pz: 0 }); else DF.hurtPlayer(99999, null, { dmg: 99999, px: 0, pz: 0 });
+      run(1, () => { DF.render(); const y = f.root.p[1]; if (p.air) { up = Math.max(up, y - was); low = Math.min(low, y); } last = y; was = y; }); const k = [high, id, how].join(" "); c[k] = hung && !p.air && !p.hang && up <= 1e-9 && low >= -1e-9 && near(last, how === "die" ? 0.16 : 0, 0.17); if (c[k] !== true) out[k + " "] = [hung, p.state, up, low, last]; }
+    return all(c, out);`),
+  step("hit in the air", `
+    // a hit in the middle of a jump goes back to the air, and nobody crouches there for a take-off again
+    const c = {}; for (const id of IDS) { still(); world([]); DF.setClass(id); p = G.player; p.hp = p.maxHp; at(0, 0, 0); settle(0.3); DF.render(); const leg = p.fig.o.leg; tap("jump"); run(0.034); DF.render(); const first = p.fig.hips.p[1]; run(0.2); DF.hurtPlayer(5, null, { dmg: 5, px: 0, pz: 0 }); const hit = p.state === "hit"; p.vy = 4; let low = 9, seen = 0; run(1.2, () => { if (p.state === "air" && seen < 8) { seen++; DF.render(); low = Math.min(low, p.fig.hips.p[1]); } }); c[id] = first < leg - 0.02 && hit && seen > 3 && low >= leg - 1e-6 ? true : [first, leg, hit, seen, low]; }
+    return all(c);`),
+  step("a song", `
+    // a siren's rings end at the singer's prey, at their height
+    const c = {}; DF.setClass("fighter"); const top = (y) => { world(y ? [[0, y, 0, 6, y, 6]] : []); at(0, y, 0); const e = DF.makeEnemy({ type: "siren", x: 0, z: 9, yaw: Math.PI, node: -1 }); e.vis = true; e.sing = 1; G.enemies = [e]; let most = 0, was = R.ribbon; R.ribbon = (...a) => { for (let i = 0; i < 20; i++) { const q = a[1](i / 20, 0); if (q[2] < 1) most = Math.max(most, q[1]); } was(...a); }; try { for (let i = 0; i < 40; i++) { G.t = 10 + i / 30; DF.render(); } } finally { R.ribbon = was; } G.enemies = []; return most; };
+    const a = top(0), b = top(5); c.floor = a > 1 && a < 2; c.high = b - a > 4.2 && b - a < 5.1; return all(c, { a, b });`),
   step("the sounds", `
     const c = {}, S = DF.SFX, log = [], was = {}; for (const k of ["jump", "land", "catchLedge", "climb"]) { was[k] = S[k]; S[k] = (...a) => { log.push([k, ...a]); was[k](...a); }; }
     try { const names = () => log.map((q) => q[0]).join(" "), fresh = (list, y, z) => { still(); world(list); DF.setClass("tanker"); p = G.player; at(0, y, z); run(0.1); log.length = 0; };
@@ -117,8 +164,8 @@ export default [
   step("look at the shadow and the camera", `
       DF.setClass("fighter"); const c = [];
       c.push(["on a block", () => { world([[0, 2, 0, 4, 2, 4]]); at(0, 2, 0); settle(0.3); view(); }], ["over the block, jumping", () => { tap("jump"); frames(0.35); view(); }], ["past its edge, side", () => { world([[0, 2, -2, 4, 2, 4]]); at(0, 2, -0.5); settle(0.3); down("fwd"); down("sprint"); tap("jump"); frames(0.4); still(); R.setCam(p.x - 7, p.y + 2, p.z, p.x, 1.2, p.z - 1, 1.0); DF.render(); }], ["20 m up", () => { world([]); at(0, 20, 0); settle(0.5); p.air = true; p.state = "air"; frames(0.05); view(); }], ["5 m up, side", () => { world([]); at(0, 5, 0); settle(0.5); p.air = true; p.state = "air"; frames(0.05); R.setCam(p.x - 7, p.y + 2, p.z - 5, p.x, 2, p.z, 1.0); DF.render(); }]);
-      c.push(["under a slab 2.6 m up, pitch 0.6", () => { world([[0, 3, 0, 6, 0.4, 6]]); at(0, 0, 1.5); settle(0.6); view(); }], ["come out from under it", () => { at(0, 0, 4); settle(0.6); view(); }], ["a wall 1.5 m behind", () => { world([[0, 6, -2, 12, 6, 1]]); at(0, 0, 0); settle(0.3); view(); }], ["a wall at the back", () => { world([[0, 6, -0.96, 12, 6, 1]]); at(0, 0, 0); settle(0.3); view(); }], ["a low wall behind", () => { world([[0, 2.2, -2, 12, 2.2, 1]]); at(0, 0, 0); settle(0.2); view(); }], ["falling 10 m, half way", () => { world([[0, 10, -9, 8, 1, 20]]); at(0, 10, 0.5); settle(0.3); down("fwd"); frames(3, () => p.y > 5); still(); view(); }], ["just landed", () => { down("fwd"); frames(2, () => p.air); frames(0.05); still(); view(); }]);
-      return sheet(4, 3, c, 1);`, "t59-camera"),
+      c.push(["under a slab 2.6 m up, pitch 0.6", () => { world([[0, 3, 0, 6, 0.4, 6]]); at(0, 0, 1.5); settle(0.6); view(); }], ["under it, looking down at 1.1", () => { at(0, 0, 0); settle(1.1); view(); }], ["come out from under it", () => { at(0, 0, 4); settle(0.6); view(); }], ["a wall 1.5 m behind", () => { world([[0, 6, -2, 12, 6, 1]]); at(0, 0, 0); settle(0.3); view(); }], ["a wall at the back", () => { world([[0, 6, -0.96, 12, 6, 1]]); at(0, 0, 0); settle(0.3); view(); }], ["a low wall behind", () => { world([[0, 2.2, -2, 12, 2.2, 1]]); at(0, 0, 0); settle(0.2); view(); }], ["falling 10 m, half way", () => { world([[0, 10, -9, 8, 1, 20]]); at(0, 10, 0.5); settle(0.3); down("fwd"); frames(3, () => p.y > 5); still(); view(); }], ["just landed", () => { down("fwd"); frames(2, () => p.air); frames(0.05); still(); view(); }]);
+      return sheet(4, 4, c, 1);`, "t59-camera"),
   step("look at a cave", `
       DF.setClass("fighter"); DF.newRun(99); DF.show("play"); p = G.player; w = G.world; G.enemies = []; const c = [["standing", () => { settle(0.3); view(); }], ["top of a jump", () => { tap("jump"); frames(0.35); view(); }], ["falling", () => { frames(0.22); view(); }], ["landing", () => { frames(1, () => p.air); frames(0.03); view(); }]];
       return sheet(2, 2, c, 1);`, "t59-cave"),

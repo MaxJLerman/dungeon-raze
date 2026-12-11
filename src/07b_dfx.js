@@ -118,7 +118,7 @@ function drawSongs() {
       const k = (G.t * 0.8 + i / 4) % 1,
         cx = e.x + dx * k,
         cz = e.z + dz * k,
-        cy = lerp(0.65, 1.15, k),
+        cy = lerp(0.65, feetY(p) + 1.15, k),
         rr = lerp(0.75, 0.3, k),
         a = 0.55 * Math.sin(PI * k);
       R.ribbon(

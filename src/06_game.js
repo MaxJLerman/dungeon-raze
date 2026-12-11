@@ -105,10 +105,12 @@ const cam = {
   px: 0,
   pz: 0,
   // the height the pivot stands on, and the level it keeps through a hop
-  // (camFollow); and how far the view is raised over a block (camTilt)
+  // (camFollow); how far the view is raised or lowered for a block (camTilt);
+  // and the player's own pitch a frame ago (camLean)
   py: 0,
   lv: 0,
   tilt: 0,
+  seen: 0,
   sens: 0.0024,
 };
 const tap = (c) => {
