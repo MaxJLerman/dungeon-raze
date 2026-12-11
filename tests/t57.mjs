@@ -41,10 +41,10 @@ export default [
     DF.setJump(false); tap("dodge"); run(0.1); c.off = !p.air && p.state === "dodge"; run(1); DF.setJump(true);
     return all(c, { n });`),
   step("late and early", `
-    const c = {}, hz = 100, top = 3;
+    const c = {}, top = 3;
     // off the edge at z 0, then the press n steps after the ground went
-    const late = (n) => { world([[0, top, -10, 10, 1, 20]]); DF.setClass("tanker"); at(0, top, -2); down("fwd"); let i = 0; while (!p.air && i++ < 200) step(hz); run((n - 1) / hz, null, hz); const y = p.y; tap("jump"); step(hz); const r = p.vy > 0 && p.y > y; still(); return r; };
-    c.late = late(8) && late(1); c.tooLate = !late(13);
+    const late = (n, hz = 100) => { world([[0, top, -10, 10, 1, 20]]); DF.setClass("tanker"); at(0, top, -2); down("fwd"); let i = 0; while (!p.air && i++ < 400) step(hz); run((n - 1) / hz, null, hz); const y = p.y; tap("jump"); step(hz); const r = p.vy > 0 && p.y > y; still(); return r; };
+    c.late = late(8) && late(1); c.tooLate = !late(13); c.late30 = late(1, 30) && late(2, 30) && !late(4, 30); c.late60 = late(1, 60) && late(5, 60) && !late(8, 60);
     // down from 2 m: the press n steps before the one that lands
     const early = (n, h) => { world([]); const drop = () => { at(0, 2, 0); step(h); }; drop(); const N = fly(h); drop(); let hop = false; run((N + 8) / h, (i) => { if (i === N - n) tap("jump"); hop = hop || p.vy > 0; }, h); return hop; };
     c.early = early(8, 100) && early(2, 30) && early(4, 60); c.tooEarly = !early(20, 100) && !early(6, 30) && !early(12, 60);
@@ -95,6 +95,20 @@ export default [
       still(); tried++; if (z !== null) far = Math.max(far, z - run_ * 0.8);
       if (!left && back < 2 || fastest > run_ + 1e-6 || (z !== null && z > run_ * 0.8 + 0.5)) bad.push([id, hz, back, wait, left, fastest, z]); }
     return { pass: !bad.length && far > 0, tried, far, bad: bad.slice(0, 6) };`),
+  step("a knock off the ground", `
+    // off the ground nobody goes faster than their sprint, a knock included; on it a knock is as ever
+    const c = {}, out = {}; let quick = 0;
+    const go = (hz, each) => { let i = 0; while (i++ < 400) { const air = p.air, x = p.x, z = p.z; if (each) each(i); step(hz); if (air) quick = Math.max(quick, Math.hypot(p.x - x, p.z - z) * hz - p.cls.run); if (air && !p.air) return; } };
+    for (const id of ["tanker", "ranger"]) for (const hz of HZ) { const key = id + hz, C = DF.CLASSES[id];
+      // shoved off an edge while hit
+      world([[0, 20, -10, 10, 1, 20]], { ceil: 60 }); DF.setClass(id); p = G.player; at(0, 20, -0.3); DF.hurtPlayer(5, null, { px: 0, pz: -3, kb: 14 }); G.hitstop = 0; const s0 = p.z; step(hz); const shove = (p.z - s0) * hz; let off = false; for (let i = 0; i < hz && !off; i++) { step(hz); off = p.air; } off = off && Math.hypot(p.kx, p.kz) <= C.run + 1e-6; const z0 = p.z; go(hz); c["shoved " + key] = off && shove > 8 && p.y === 0 && p.z - z0 > 0.3;
+      // in mid-jump and as it starts, along the flight, against it and across
+      const jump = (kx, kz, n) => { still(); world([], { half: 60 }); at(0, 0, -30); down("fwd"); down("sprint"); run(1.5, null, hz); const x = p.x, z = p.z; if (n === 0) { p.kx = kx; p.kz = kz; } tap("jump"); step(hz); go(hz, (i) => { if (i === n) { p.kx = kx; p.kz = kz; } }); still(); return [p.x - x, p.z - z]; };
+      const plain = jump(0, 0, 99)[1], along = [0, 5].map((n) => jump(0, 16, n)[1]), against = jump(0, -16, 5)[1], across = jump(16, 0, 5); out[key] = [plain, along, against, across];
+      c["along " + key] = along.every((l) => l <= C.run * (J.air + 1 / hz) + 1e-6 && l >= plain - 0.05); c["against " + key] = against < plain - 1.2; c["across " + key] = across[0] > 0.5 && across[1] < plain; }
+    // off a moving block the block's own speed is on top, and a knock adds nothing to that either
+    world([[0, 4, 0, 6, 1, 6, { ax: "z", amp: 2, per: 4, ph: 0 }]]); DF.setClass("tanker"); p = G.player; at(0, 4, -2.5); down("fwd"); down("sprint"); run(0.3); const vb = w.blocks[0].dz * 60; p.kz = 16; tap("jump"); step(); let most = 0; fly(60, () => { const z = p.z; most = Math.max(most, p.vz + p.kz); }); still();
+    c.moving = vb > 2.5 && near(most, p.cls.run + vb, 0.1); c.quick = quick <= 1e-6; return all(c, { out, most, vb, quick });`),
   step("lunges stay", `
     const bad = [], swing = (id) => Object.assign(p, { state: "attack", move: id, t: 0, aim: 0, hitSet: new Set(), arcDone: false, atk: 1, buf: null }); let n = 0;
     for (const id of IDS) { const C = DF.CLASSES[id], ids = new Set([C.heavy, C.dash, "trush"]); for (let m = C.chain; m && !ids.has("c" + m); m = DF.MOVES[m].next) { if (ids.has(m)) break; ids.add(m); }
@@ -168,7 +182,11 @@ export default [
     go(wet); tap("jump"); still(); step(); const slow = Math.hypot(p.vx, p.vz), y = fly(60, () => { c.up = c.up || p.y > 1.25; });
     c.wet = near(slow, 7.2 * 0.6, 0.05) && c.up; run(0.5); go(shore); waded = 0; tap("jump"); let over = false, least = 99, z0 = [p.x, p.z], n = 0;
     fly(60, () => { if (p.air) { n++; least = Math.min(least, p.speed); over = over || w.waterAt(p.x, p.z) > 0.5; } });
-    c.dry = over && near(least, 7.2, 0.05) && waded === 0; SFX.wade = wade; still(); return all(c, { wet, shore, slow, least, n });`),
+    c.dry = over && near(least, 7.2, 0.05) && waded === 0; SFX.wade = wade; still();
+    // hops in a row through water: each takes off at the same share of the dry speed, the stick held or let go at the first
+    const long = line(0, 12, (q) => q === 1), hops = (hold, touch) => { const T = DF.TOUCH, on = T.on; go(long); if (touch) { T.on = true; T.move.mag = T.move.y = 1; step(); } const v = []; for (let k = 0; k < 3; k++) { tap("jump"); step(); v.push(p.topV); if (!hold) { still(); T.move.mag = T.move.y = 0; } fly(60); } still(); T.move.mag = T.move.y = 0; T.on = on; return v; };
+    const held = long && hops(true), free = long && hops(false), thumb = long && hops(false, true); c.hops = !!long && [held, free, thumb].every((l) => l.length === 3 && l.every((v) => near(v, 7.2 * 0.6, 0.05)));
+    return all(c, { wet, shore, long, slow, least, n, held, free, thumb });`),
   step("leaving in mid-air", `
     const c = {}, top = () => { still(); p = G.player; tap("jump"); run(0.35); return p.air && p.y > 1.2; }, down_ = (y = 0) => { const q = G.player; return q.y === y && !q.air && q.vy === 0 && q.state === "free"; };
     world([]); c.up1 = top(); DF.enterHub(); c.hub = down_(); DF.show("play"); c.up2 = top(); DF.setClass("mage"); c.cls = down_(); step(); c.clsAfter = down_();
@@ -181,7 +199,18 @@ export default [
     const go = (wait, jump = true) => { world([]); DF.setClass("tanker"); p = G.player; at(0, 0, -10, 0.5); stick(0, 1); run(1); const v = [p.vx, p.vz], x = p.x, z = p.z; stick(0, 0); run(wait - 1 / 60); if (jump) DF.taps["T:jump"] = true; step(); const r = { v, u: [p.vx, p.vz], air: p.air }; run(1); r.far = Math.hypot(p.x - x, p.z - z); return r; };
     const a = go(0.2), b = go(0.3), s = go(0.3, false); DF.setJump(false); const t = go(0.3, false); DF.setJump(true);
     c.remembers = a.air && near(a.u[0], a.v[0], 0.01) && near(a.u[1], a.v[1], 0.01) && near(Math.hypot(...a.u), 7.2, 0.01); c.forgets = b.air && Math.hypot(...b.u) < 0.3;
-    c.stops = s.far < 0.6 && s.far === t.far; stick(0, 0); T.on = on; return all(c, { a, b, s });`),
+    c.stops = s.far < 0.6 && s.far === t.far;
+    // let go so far before an edge and pressed so long after, at each rate: on the ground or just off it, the run is kept
+    const slow = [], lates = {}; for (const hz of HZ) { lates[hz] = 0; for (const [before, wait] of [[1, 0.15], [1, 0.2], [0.2, 0.15], [0.2, 0.2], [0.1, 0.1], [0.1, 0.15], [0, 0.07], [0, 0.1], [0, 0.13]]) {
+      world([[0, 10, 0, 20, 1, 40]]); DF.setClass("tanker"); p = G.player; at(0, 10, 5); stick(0, 1); let i = 0, gone = 0; while (p.z < 20 - before && i++ < 900) step(hz); stick(0, 0);
+      run(Math.round(wait * hz - 1) / hz, () => { if (p.air) gone += 1 / hz; }, hz); if (p.air) gone += 1 / hz; DF.taps["T:jump"] = true; step(hz); const v = Math.hypot(p.vx, p.vz), up_ = p.vy > 5;
+      if (up_ && gone > 0) lates[hz]++; if (up_ ? !near(v, 7.2, 0.01) || !near(p.topV, 7.2, 0.01) : gone < J.late - 1e-6) slow.push([hz, before, wait, gone, up_, v]); } }
+    c.edge = !slow.length && HZ.every((hz) => lates[hz] >= 3);
+    // off a moving block the block's speed is kept with it
+    world([[0, 10, 0, 20, 1, 20, { ax: "x", amp: 2, per: 4, ph: 0 }]]); p = G.player; at(0, 10, 0); stick(0, 1); while (p.z < 10) step(); const vb = w.blocks[0].dx * 60; stick(0, 0); run(0.1); const off = p.air; DF.taps["T:jump"] = true; step(); c.block = off && p.vy > 5 && near(p.vz, 7.2, 0.01) && Math.abs(vb) > 0.5 && near(p.vx, vb, 0.3);
+    // read at a plaque for a while, it is forgotten
+    DF.enterHub(); DF.show("play"); p = G.player; const q = G.world.plaques[0], f = DF.plaqueFront(q, 2.2); p.x = f.x; p.z = f.z; cam.yaw = p.yaw = Math.atan2(q.x - p.x, q.z - p.z); stick(0, 0.9); run(0.1); stick(0, 0); tap("interact"); step(); const read = p.state === "inspect"; run(1); tap("interact"); let k = 0; do step(); while (p.state === "inspect" && k++ < 120); DF.taps["T:jump"] = true; step(); c.plaque = read && p.air && Math.hypot(p.vx, p.vz) < 0.01;
+    stick(0, 0); T.on = on; return all(c, { a, b, s, lates, slow, vb });`),
   step("moving blocks", `
     const c = {}; DF.setClass("tanker"); let worst = 0;
     // carried sideways and up and down, for a whole period
@@ -205,13 +234,16 @@ export default [
         if (p.air && !was && p.vy > 0) jumps++; if (!p.air && was) landed++; was = p.air; const sound = [p.x, p.y, p.z, p.vx, p.vy, p.vz].every(Number.isFinite), g = DF.blockGap(w, p.x, p.y + 0.9, p.z); if (fixed) { deepest = Math.min(deepest, g); in_ = inside() ? in_ + 1 : 0; } if (!sound || p.y < -1e-6 || p.y > 7.21 || Math.abs(p.x) > 12 || Math.abs(p.z) > 12 || (fixed && g < 0) || in_ > 1) { bad.push([k, i, p.x, p.y, p.z, g, p.state]); return false; } }, hz); }
     still(); return { pass: !bad.length && jumps > 200 && landed > 100, jumps, landed, deepest, bad: bad.slice(0, 5) };`),
   step("the same fight", `
-    // a seeded fight with the jump off twice and on once, never pressed: every step the same
+    // a seeded fight with the jump off twice and on once, never pressed: every step the same.
+    // GOLD is the first one's hash on cf8bfa7, the build before the player had a height. A change
+    // that means to change fights works it out anew, on a build of its own code with the jump off.
+    const GOLD = 1390365120, hash = (log) => { let h = 0; for (const l of log) for (let i = 0; i < l.length; i++) h = (Math.imul(h, 31) + l.charCodeAt(i)) | 0; return h; }; let gold = null;
     const real = Math.random, fight = (seed, gate, id) => { still(); DF.setClass(id); DF.newRun(seed, gate); run(0.1); let s = 12345; Math.random = () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
       DF.newRun(seed, gate); DF.show("play"); p = G.player; p.maxHp = p.hp = 400; cam.pitch = 0.3; G.t = 0; const log = [], seen = new Set(); let near_ = G.enemies.filter((e) => !e.def.boss && !e.hidden).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]; p.x = near_.x - 4; p.z = near_.z; G.world.resolve(p, 0.6);
       const A = ["light", "light", "heavy", "dodge", "tool", "special", "heal", "light", "dodge"]; run(20, (i) => { if (i % 20 === 0) { for (const a of ["fwd", "left", "right", "back", "sprint", "guard"]) up(a); const r = Math.random(); down(r < 0.5 ? "fwd" : r < 0.65 ? "left" : r < 0.8 ? "right" : "back"); if (Math.random() < 0.4) down("sprint"); if (Math.random() < 0.15) down("guard"); const e = G.enemies.filter((q) => !q.dead).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]; if (e) cam.yaw = Math.atan2(e.x - p.x, e.z - p.z); } if (i % 9 === 0) tap(A[Math.floor(Math.random() * A.length)]);
         seen.add(p.state); log.push([p.x, p.z, p.yaw, p.hp, p.focus, p.state, p.vx, p.kx, p.walk, G.kills, G.projs.length, ...G.enemies.flatMap((e) => [e.x, e.z, e.hp, e.state])].join()); if (p.state === "dead") return false; });
       still(); Math.random = real; return { log, seen: [...seen], kills: G.kills, hurt: 400 - Math.round(p.hp) }; };
-    const out = [], c = {}; for (const [seed, gate, id] of [[99, "cave", "tanker"], [5, "sewer", "healer"], [5, "grove", "ranger"], [7, "cave", "fighter"]]) { DF.setJump(false); const a = fight(seed, gate, id), b = fight(seed, gate, id); DF.setJump(true); const d = fight(seed, gate, id), first = a.log.findIndex((l, i) => l !== d.log[i]);
+    const out = [], c = {}; for (const [seed, gate, id] of [[99, "cave", "tanker"], [5, "sewer", "healer"], [5, "grove", "ranger"], [7, "cave", "fighter"]]) { DF.setJump(false); const a = fight(seed, gate, id), b = fight(seed, gate, id); DF.setJump(true); const d = fight(seed, gate, id), first = a.log.findIndex((l, i) => l !== d.log[i]); if (gold === null) gold = hash(a.log);
       if (first >= 0) out.push(a.log.findIndex((l, i) => l !== b.log[i]), a.log[first].slice(0, 400), d.log[first].slice(0, 400)); c[gate + " " + id] = a.log.length === b.log.length && a.log.every((l, i) => l === b.log[i]) && first < 0 && a.log.length === d.log.length && a.seen.length > 3; out.push([gate, id, a.log.length, a.kills, a.hurt, a.seen.join(), first]); }
-    return all(c, { out });`),
+    c.asBefore = gold === GOLD; return all(c, { gold, out });`),
 ];

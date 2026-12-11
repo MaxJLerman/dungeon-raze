@@ -6,7 +6,8 @@ phone, worlds that can hold solid blocks, and the jump itself: the player has a
 height, stands on blocks and falls. Nothing shows it yet: the figure, the shadow
 and the camera stay on the floor, and there is no sound. Ledges cannot be
 caught. Fights do not know of height, and enemies, shots, Blink, Grapple, rifts
-and an execution's step in know of no block.
+and an execution's step in know of no block. Leap Shot's spring back is stopped
+by blocks but still goes over an edge, as a dodge does; it is to stop there.
 
 ## The switch
 
@@ -135,8 +136,9 @@ and an execution's step in know of no block.
 | `jumpT` | seconds a pressed jump still waits |
 | `topY`, `leapt` | the highest since leaving the ground, and whether a jump left it |
 | `topV` | the speed they left it at, which steering may not pass |
+| `ride` | the speed of the block they left, `{ x, z }`, 0 for the floor |
 | `noise` | seconds a landing is still heard (`enemyUpdate`) |
-| `runMem` | the run the left thumb let go of, `{ x, z, t }` |
+| `runMem` | the run the left thumb let go of, `{ x, z, t }`, over the ground and as the water slowed it |
 
 - **Anything that puts the player somewhere calls `heightClear(p, y)`**, as
   `makePlayer`, `setClass`, `resetRun` and `respawn` do, or a flight or a block
@@ -166,10 +168,19 @@ and an execution's step in know of no block.
   `frame` in `09_main.js`.
 - **Speed.** A jump keeps the speed the player has, slowed by water as their walk
   is, no more than `cls.run`, plus the block's own. So does a fall off an edge, so
-  a dodge cannot beat a jump. A knock (`kx`, `kz`) is on top and fades as ever.
+  a dodge cannot beat a jump. **A knock (`kx`, `kz`) is held to it too:** off the
+  ground `knockHold` cuts from the knock what would take flight and knock
+  together past a sprint, over the block's own speed (`ride`). On the ground a
+  knock is as it always was.
   Stick held, the flight bends at `JUMP.steer` up to the take-off speed or a
   walk, whichever is more. No stick, it goes on unchanged, but for a block flown
   into, which takes speed and never gives any.
+- **`vx` and `vz` mean two things.** On the ground they are the speed before the
+  water slows it, in the air the real speed. `launch` is given the slowed speed
+  and `land` turns it back, so that water counts once in each of a row of hops.
+- **A block's rise adds to a jump, its sinking takes nothing.** A jump's height
+  is always the same at least: off a block going down, the player still gets
+  their 1.3 m from where they left it.
 - **The same at any frame rate:** height is worked out exactly (`y += vy dt -
   g dt² / 2`), and the flat speed of a step is the mean of before and after. Add
   no plain `v += a * dt; x += v * dt` to a flight.
@@ -191,8 +202,9 @@ and an execution's step in know of no block.
   for `NOISE_T` (0.2 s) as a sprint is, 7.5 m from behind. `landed(p, drop)` is
   the place for its sound.
 - **Left thumb.** On a touch screen `runKeep` remembers the run for `JUMP.carry`
-  after the stick is let go, for `tryJump` alone: without a jump the player stops
-  as ever.
+  after the stick is let go, for `tryJump` alone, on the ground and just past an
+  edge alike: without a jump the player stops as ever. The time runs in every
+  state, so a plaque or a hold outlasts it.
 - The hall's gates do not ask their question of a player in the air.
 
 ## A world of blocks
@@ -239,8 +251,10 @@ and an execution's step in know of no block.
   must stand out from sides and from the floor beyond them.
 - `JUMP=1 SCRIPT=$PWD/tests/t57.mjs node test.mjs smoke`: the jump. Its last step
   plays seeded fights with the jump off and on and asks for the same numbers in
-  every step: **a fight without a jump must not change by it.** A change to
-  `playerUpdate`'s moves should be held to the build before it the same way.
+  every step: **a fight without a jump must not change by it.** It also holds one
+  fight's hash, `GOLD`, worked out on cf8bfa7, the build before the jump. Only a
+  change that means to change fights (an enemy's numbers, a new draw from
+  `Math.random`) may replace it, and says so in its commit.
 - `tests/lib/jump.mjs` is the set-up the jump's scripts share: `jstep`, whose
   body has `world(list, opts)`, `at`, `tap`, `down`, `up`, `run` and `near`.
 - `node tests/t26-build.mjs` opens the release page with a save a jump build

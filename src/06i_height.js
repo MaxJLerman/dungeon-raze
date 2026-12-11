@@ -34,10 +34,11 @@ function jumpOn() {
 // ---- the player's own height ----
 // On the player: y, the feet; vy; air, off the ground in any state; on, the
 // block stood on, or null; topY, the highest since leaving the ground; leapt,
-// whether a jump left it; topV, the speed they left it at; coyT, seconds left
-// in which a jump still works after the ground went; jumpT, seconds a pressed
-// jump still waits; noise, seconds a landing is still heard; and runMem, the
-// run the left thumb has let go of, { x, z, t }.
+// whether a jump left it; topV, the speed they left it at; ride, the speed of
+// the block they left, { x, z }; coyT, seconds left in which a jump still works
+// after the ground went; jumpT, seconds a pressed jump still waits; noise,
+// seconds a landing is still heard; and runMem, the run the left thumb has let
+// go of, { x, z, t }, as it was over the ground.
 const gravity = () => (8 * JUMP.h) / JUMP.air ** 2,
   leapV = () => (4 * JUMP.h) / JUMP.air;
 // How long a press waits for its moment on the ground, as any other does, and
@@ -57,6 +58,7 @@ function heightClear(p, y = 0) {
   p.vy = p.topV = p.coyT = p.jumpT = p.noise = 0;
   p.air = p.leapt = false;
   p.on = null;
+  p.ride = { x: 0, z: 0 };
   p.runMem = { x: 0, z: 0, t: 0 };
 }
 // A press of Jump waits: in the air for a landing, on the ground for a state
@@ -68,7 +70,7 @@ function jumpPress(p) {
 // recovery, or just after the ground went
 function jumpFrom(p) {
   if (p.root > 0) return false;
-  if (p.air) return p.state === "air" && p.coyT > 0;
+  if (p.air) return p.state === "air" && p.coyT > 1e-6;
   if (p.state === "attack") return p.t > MOVES[p.move].wind + MOVES[p.move].act;
   return p.state === "free" || p.state === "dtail";
 }
@@ -77,15 +79,16 @@ function jumpFrom(p) {
 function tryJump(p) {
   if (!(p.jumpT > 0) || !jumpFrom(p)) return false;
   let up = 0;
+  // the left thumb may have just left the stick to press it
+  const m = p.runMem,
+    kept = m.t > 0 && TOUCH.move.mag === 0;
   if (!p.air) {
-    // the left thumb has just left the stick to press it
-    const m = p.runMem,
-      run = m.t > 0 && TOUCH.move.mag === 0 ? m : { x: p.vx, z: p.vz },
-      wade = wadeMul(G.world.waterAt(p.x, p.z), WATER.slow);
+    const wade = wadeUnder(p);
     // a block going up adds to the jump; one going down takes nothing off it
     if (p.on) up = Math.max(0, blockSpeed(G.world, p.on, "y"));
-    launch(p, run.x * wade, run.z * wade);
-  }
+    if (kept) launch(p, m.x, m.z, p.cls.run * wade);
+    else launch(p, p.vx * wade, p.vz * wade);
+  } else if (kept) setOff(p, m.x, m.z);
   p.vy = leapV() + up;
   p.leapt = true;
   p.topY = p.y;
@@ -96,15 +99,26 @@ function tryJump(p) {
   p.t = 0;
   return true;
 }
-// Off the ground at the player's own speed, held to a sprint, and that of the
-// block they stood on
-function launch(p, vx, vz) {
-  const w = G.world,
-    b = p.on,
-    k = Math.min(1, p.cls.run / Math.max(Math.hypot(vx, vz), 1e-9));
-  p.vx = vx * k + (b ? blockSpeed(w, b, "x") : 0);
-  p.vz = vz * k + (b ? blockSpeed(w, b, "z") : 0);
+// How much of the player's speed the water they stand in leaves them
+function wadeUnder(p) {
+  return wadeMul(G.world.waterAt(p.x, p.z), WATER.slow);
+}
+// The flight's speed: the player's own, held to max, and that of the block they
+// left
+function setOff(p, vx, vz, max = p.cls.run) {
+  const k = Math.min(1, max / Math.max(Math.hypot(vx, vz), 1e-9));
+  p.vx = vx * k + p.ride.x;
+  p.vz = vz * k + p.ride.z;
   p.topV = Math.hypot(p.vx, p.vz);
+}
+// Off the ground at the player's own speed over it, held to max, and that of the
+// block they stood on
+function launch(p, vx, vz, max) {
+  const w = G.world,
+    b = p.on;
+  p.ride.x = b ? blockSpeed(w, b, "x") : 0;
+  p.ride.z = b ? blockSpeed(w, b, "z") : 0;
+  setOff(p, vx, vz, max);
   p.vy = 0;
   p.topY = p.y;
   p.air = true;
@@ -136,15 +150,28 @@ function airSteer(p, ix, iz, il, dt) {
   }
   return [(x + p.vx) / 2, (z + p.vz) / 2];
 }
+// Off the ground, takes from a knock (kx, kz) what would move the player faster
+// than a sprint past the block they left; vx and vz are the flight's speed
+function knockHold(p, vx, vz) {
+  if (!p.kx && !p.kz) return;
+  const ox = vx - p.ride.x,
+    oz = vz - p.ride.z,
+    max = Math.max(p.cls.run, Math.hypot(ox, oz)),
+    k = Math.min(1, max / Math.max(Math.hypot(ox + p.kx, oz + p.kz), 1e-9));
+  if (k === 1) return;
+  p.kx = (ox + p.kx) * k - ox;
+  p.kz = (oz + p.kz) * k - oz;
+}
 // Remembers the run of a player on a touch screen for JUMP.carry after the
-// thumb leaves the stick, for a jump alone (tryJump)
-function runKeep(p, dt) {
-  const m = p.runMem;
-  if (TOUCH.move.mag > 0 && (p.state === "free" || p.state === "air")) {
-    m.x = p.vx;
-    m.z = p.vz;
-    m.t = JUMP.carry;
-  } else if (m.t > 0) m.t -= dt;
+// thumb leaves the stick, for a jump alone (tryJump). playerUpdate counts it
+// down, in every state.
+function runKeep(p) {
+  if (!(TOUCH.move.mag > 0) || (p.state !== "free" && p.state !== "air")) return;
+  const wade = p.air ? 1 : wadeUnder(p),
+    m = p.runMem;
+  m.x = p.vx * wade - (p.air ? p.ride.x : 0);
+  m.z = p.vz * wade - (p.air ? p.ride.z : 0);
+  m.t = JUMP.carry;
 }
 
 // The room over the player's head, less than 0 when there is none
@@ -236,10 +263,9 @@ function bodyMove(p, dx, dz, dt, edge) {
     hit = hit || b;
     fallStep(p, dt / n, vx, vz);
     if (p.air && !air) {
-      // no speed beyond a sprint leaves the ground
-      const k = Math.min(1, (p.cls.run * dt) / Math.max(Math.hypot(dx, dz), 1e-9));
-      dx *= k;
-      dz *= k;
+      // the rest of the step goes at the speed that left the ground
+      dx = (p.vx + p.kx) * dt;
+      dz = (p.vz + p.kz) * dt;
     }
   }
   return hit;
@@ -258,6 +284,7 @@ function fallStep(p, dt, vx = 0, vz = 0) {
       p.on = s.b;
     } else {
       launch(p, vx, vz);
+      knockHold(p, p.vx, p.vz);
       p.coyT = JUMP.late;
       toAir(p);
     }
@@ -302,6 +329,17 @@ function land(p, s) {
   if (s.b) {
     p.vx -= blockSpeed(w, s.b, "x");
     p.vz -= blockSpeed(w, s.b, "z");
+  }
+  if (p.runMem.t > 0) {
+    p.runMem.x = p.vx;
+    p.runMem.z = p.vz;
+  }
+  // on the ground vx and vz are the speed before the water slows it
+  const wade = wadeUnder(p);
+  if (wade < 1) {
+    const k = Math.min(1 / wade, Math.max(1, p.cls.run / Math.max(Math.hypot(p.vx, p.vz), 1e-9)));
+    p.vx *= k;
+    p.vz *= k;
   }
   if (p.state === "air") p.state = "free";
   // a press that came in time jumps on the next step, however long that is

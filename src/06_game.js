@@ -4772,6 +4772,7 @@ function playerUpdate(dt) {
   rideStep(p);
   p.flash = Math.max(0, p.flash - dt * 5);
   if (p.noise > 0) p.noise -= dt;
+  if (p.runMem.t > 0) p.runMem.t -= dt;
   p.toolCD -= dt;
   p.parryCD -= dt;
   p.restCD -= dt;
@@ -5436,6 +5437,7 @@ function playerUpdate(dt) {
   // knockback + integrate
   p.kx = damp(p.kx, 0, 9, dt);
   p.kz = damp(p.kz, 0, 9, dt);
+  if (p.air) knockHold(p, mvx, mvz);
   // dspeed is the speed before the wade, which the sprint attack reads
   p.dspeed = Math.hypot(mvx, mvz);
   // off the ground the player is not in the water
@@ -5452,7 +5454,7 @@ function playerUpdate(dt) {
     p.vx = clamp((p.x - x0) / dt - p.kx, Math.min(p.vx, 0), Math.max(p.vx, 0));
     p.vz = clamp((p.z - z0) / dt - p.kz, Math.min(p.vz, 0), Math.max(p.vz, 0));
   }
-  if (TOUCH.on) runKeep(p, dt);
+  if (TOUCH.on && jumpOn()) runKeep(p);
   p.speed = Math.hypot(mvx, mvz);
   if (!p.air) p.walk += p.speed * dt * 2.1;
   // each stride in water is a wade, not a step
