@@ -697,7 +697,9 @@ function atkReaches(e, atk) {
   let lo = lv,
     hi;
   if (atk.ground) hi = lv + atk.ground;
-  else if (e) hi = lv + e.def.top + 0.2;
+  // a type with no top (none in EDEF has none) is taken as a standing body,
+  // never as reaching nothing
+  else if (e) hi = lv + (e.def.top ?? JUMP.body) + 0.2;
   else {
     const r = atk.r ?? Infinity;
     lo = lv - r;

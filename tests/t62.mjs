@@ -148,6 +148,21 @@ export default [
     // a ground hold (her swallow) passes under one at the top of a jump
     G.grabGrace = 0; p.iframe = 0; e.atk = E.mother.atks.swallow; e.state = "hold"; top(); out.under = DF.grabPlayer(e, { dps: 0, tx: e.x, tz: e.z, speed: 0 }); c.under = !out.under && p.state !== "held";
     return all(c, out);`),
+  step("clouds keep to their level", `
+    // a puffer's spore cloud blots a player standing in it and not one held 1.5 m over it (it reaches r, 1.2 m,
+    // up and down); a bloater's poison the same. Both clouds carry the level they were made on
+    const c = {}, out = {}; cave("fighter", 5, "grove");
+    const cloud = (type, y) => { G.enemies = []; G.clouds = []; G.blots = []; p.hp = p.maxHp; p.iframe = 0; DF.heightClear(p, y); p.state = y > 0 ? "air" : "free";
+      const e = DF.makeEnemy({ type, x: p.x, z: p.z, yaw: 0, node: -1 }); DF.EBEH[type].death(e); const lv = G.clouds[0].lv;
+      run(1.2, () => { if (y > 0) { p.y = y; p.vy = 0; p.air = true; p.state = "air"; } });
+      return { lv, blots: G.blots.length, lost: p.maxHp - p.hp }; };
+    out.sporeStand = cloud("puffer", 0); out.sporeOver = cloud("puffer", 1.5); out.poisonStand = cloud("bloater", 0); out.poisonOver = cloud("bloater", 1.6);
+    c.spore = out.sporeStand.lv === 0 && out.sporeStand.blots > 0 && out.sporeOver.blots === 0;
+    c.poison = out.poisonStand.lv === 0 && out.poisonStand.lost > 0 && out.poisonOver.lost === 0;
+    // a type with no top is taken as a standing body (JUMP.body), not as reaching nothing
+    const e = DF.makeEnemy({ type: "husk", x: p.x, z: p.z + 2, yaw: 0, node: -1 }); e.def = { ...E.husk, top: undefined }; DF.heightClear(p, 1.9); p.air = true;
+    out.noTop = [DF.atkReaches(e, {}), (p.y = 2.1, DF.atkReaches(e, {}))]; c.noTop = out.noTop[0] === true && out.noTop[1] === false;
+    return all(c, out);`),
   step("off means off", `
     // with the switch off, height counts for nothing: a player held 1.3 m up is hurt by the slam
     const c = {}, out = {}; DF.setJump(false); try { cave(); const e = alone("warden", 8); out.held = slam(e, "held"); } finally { DF.setJump(true); }

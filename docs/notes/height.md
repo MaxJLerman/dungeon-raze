@@ -291,7 +291,8 @@ by blocks but still goes over an edge, as a dodge does; it is to stop there.
   as `y` on a rift. **`lv` is mostly for drawing so far:** no blast, mine or rift
   asks for it when it judges whom it reaches an enemy. Only a sticky bomb's `lv`
   is read, for how high its blast reaches the thrower ("Fights"). Enemies' own
-  things are at 0, but for their shots, which climb ("Fights").
+  things are at their maker's `e.lv` (0 until enemies stand on blocks): their
+  shots, which climb, and their clouds ("Fights").
 - Sparks bounce on what is under the spot they start from (`fl`).
 - **Steps of the feet are smoothed, landings are not.** Where the feet go at once,
   up a lip, down off one or in over one at a climb's end, `feetStep` keeps how far
@@ -486,7 +487,8 @@ by blocks but still goes over an edge, as a dodge does; it is to stop there.
   no perfect dodge, focus or score, and breaks no combo. `hurtPlayer` returns
   `"none"` for it, so a grab that follows a hit is not tried. A grab or root asks it
   of `e.atk`. The attack's band runs from `lv` up `atk.ground` for a ground attack,
-  else up the attacker's `top` and 0.2 m, and must meet `[p.y, p.y + JUMP.body]`
+  else up the attacker's `top` (`JUMP.body` for a type with none, never "reaches
+  nothing") and 0.2 m, and must meet `[p.y, p.y + JUMP.body]`
   (touching counts). With no attacker, `atk.lv` is the level and `atk.r` the reach
   up and down, every height if not given. A holder always reaches the one it holds.
 - **Ground attacks** (`ground`, first guesses as the design gives them): 0.4 m on the
@@ -498,7 +500,9 @@ by blocks but still goes over an edge, as a dodge does; it is to stop there.
   jump, and the shins of one on a 1.3 m block, not one on a 2.5 m block; a brute
   (2.8 m) reaches higher.
 - **Things with no attacker:** the aftershock (`waveStart(x, z, o, lv)`) and her lanes
-  run along the floor; a bloater's cloud reaches its `r` up and down; a sticky bomb
+  run along the floor; a cloud, a bloater's poison or a puffer's spores, keeps the
+  level it was made on (`lv`) and reaches its `r` up and down, its damage and its
+  blots alike; a sticky bomb
   reaches its thrower within `STICKY.r` up and down of its `lv`; the crocodile's
   falling ceiling reaches every height (`r: Infinity`).
 - **An enemy's shot** (`shoot`) belongs to its shooter's level (`lv`) and starts at
@@ -611,7 +615,9 @@ by blocks but still goes over an edge, as a dodge does; it is to stop there.
   2.5 m one does not; the spitter's real shot is jumped, one at a player on a 2.5 m
   block climbs and hits, and a wall between stops it; a cleared slam gains nothing,
   not even inside a dodge's invulnerability (the same on the ground is a perfect
-  dodge); a hold takes a jumping player, who falls and lands once let go, and a ground
+  dodge); a spore cloud blots a player standing in it and not one 1.5 m over it,
+  and a bloater's poison the same, and a type with no `top` reaches as a standing
+  body; a hold takes a jumping player, who falls and lands once let go, and a ground
   hold passes under; with the switch off a player held 1.3 m up is hurt; and every
   `ground` is kept by a rank. Look at `shots/t62-swing.png` (a husk's swing at a player
   in the air) and `t62-bolt.png` (a spit climbing to a player on a block).

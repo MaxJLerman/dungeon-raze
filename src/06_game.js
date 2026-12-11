@@ -57,7 +57,7 @@ const G = {
   // the Riftwalker's open rift ends, oldest first, and its Drop holes
   rifts: [],
   holes: [],
-  // poison clouds left by bloaters, { x, z, r, t, tick }
+  // poison clouds left by bloaters and spore clouds by puffers, { kind, x, z, lv, r, t, tick }
   clouds: [],
   // the ink blots on this player's screen (06f_blots.js), and the screen's
   // shape and whether motion is reduced, which the main file keeps
@@ -6860,7 +6860,13 @@ function cloudsUpdate(dt) {
     while (c.tick >= (spore ? SPORE.tick : CLOUD.tick) - 1e-9) {
       c.tick -= spore ? SPORE.tick : CLOUD.tick;
       if (spore) {
-        if (p.state !== "dead" && Math.hypot(p.x - c.x, p.z - c.z) < c.r) blotPlayer(1);
+        // it reaches its r up and down from its level, as the poison does
+        if (
+          p.state !== "dead" &&
+          Math.hypot(p.x - c.x, p.z - c.z) < c.r &&
+          atkReaches(null, { lv: c.lv, r: c.r })
+        )
+          blotPlayer(1);
         continue;
       }
       if (p.state !== "dead" && Math.hypot(p.x - c.x, p.z - c.z) < c.r)

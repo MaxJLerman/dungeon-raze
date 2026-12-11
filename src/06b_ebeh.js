@@ -214,7 +214,7 @@ EBEH.bloater = {
   foot: waterFoot,
   goal: waterGoal,
   death(e) {
-    G.clouds.push({ x: e.x, z: e.z, r: CLOUD.r, t: 0, tick: 0 });
+    G.clouds.push({ x: e.x, z: e.z, lv: e.lv || 0, r: CLOUD.r, t: 0, tick: 0 });
   },
 };
 // The eel lives in one body of water (foot) and waits at the shore nearest the

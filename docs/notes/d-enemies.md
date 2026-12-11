@@ -231,7 +231,9 @@ types (`grove.md`, **Spawns**).
 - **The spore cloud** is a `G.clouds` entry with `kind: "spore"` (`SPORE`:
   radius 1.2 m, 3 s, a tick every 0.5 s). `cloudsUpdate` reads the kind: each
   tick with the player inside it calls `blotPlayer(1)` and nothing else, so it
-  hurts nobody, the player or any enemy. A cloud with no `kind` is the
+  hurts nobody, the player or any enemy. Both kinds keep their maker's level
+  (`lv`), and with the jump on reach the player only within `r` up and down of
+  it (`height.md`, "Fights"). A cloud with no `kind` is the
   bloater's, as before (`CLOUD`). `drawClouds` draws a spore cloud as the
   bloater's, in a dusty yellow-green with its ring on the floor (the bloater's
   colours and ring are unchanged). Blots refuse in god mode and off play
