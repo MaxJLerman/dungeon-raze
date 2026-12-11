@@ -311,6 +311,17 @@ by blocks but still goes over an edge, as a dodge does; it is to stop there.
 - The rigged Tanker has no clips for these yet. It follows the block figure, its
   fallback for any state without one, at `bodyY`.
 - **The camera** is in `world.md`. It keeps the take-off's level through a hop.
+  What `camUpdate` costs on the owner's Mac, headless, at 60 frames a second, in ms (not
+  measured on a phone):
+
+  | Blocks | Mean, pitch 0.3 | Mean, pitch 0.9 | Worst frame |
+  | --- | --- | --- | --- |
+  | none | 0.003 | 0.003 | 0.1 |
+  | 100 in a wide grid | 0.07 | 0.10 | 0.4 |
+  | 400 in a wide grid | 0.07 | 0.11 | 0.4 |
+  | the same, standing still | 0.12 | 0.16 | 0.3 |
+  | 100, all near | 0.20 | 0.25 | 0.5 |
+  | 400, all near | 0.64 | 0.81 | 1.2 |
 - **Sounds:** `SFX.jump`, `SFX.land(drop)`, `SFX.catchLedge`, `SFX.climb`
   (`04_audio.js`). A step down off a lip is silent; a jump always lands with one.
 
@@ -340,9 +351,16 @@ by blocks but still goes over an edge, as a dodge does; it is to stop there.
   hides or thins the figure there.
 - Over a low wall (2.2 m, 1.5 m behind) the raised view clears the player's head
   but the wall hides the rest of them: only the line to the eye is asked for.
-- Backing under a slab 2.2 m up at a pitch of 1.1 the camera comes in to 1.6 m for a
-  moment, and to 1.4 m at the steepest pitch.
-
+- From a standing start 1 m from the edge of a low slab (2.2 m up, at times 3 m), going
+  in under it sideways or backing at a slant, the camera can still jump by 1.2 to 1.7 m
+  in a frame and come in to the head: the line is cut before the view can be down. 13
+  of the 960 starts of `t59` do, and about 1 in 1000 random ones.
+- **Moving slabs overhead are not foretold:** `camAhead` moves the pivot, not the
+  blocks. One coming over the player can cut the distance in one frame.
+- A player who stops just outside a low slab keeps the flat view they had under it
+  until they walk on or turn.
+- Wedged between a wall and a slab there can be two places for the camera to rest, and
+  a hop may take it from one to the other (1 of 281 random hops).
 - The outer edge of a world of blocks is the end of its floor, with no wall drawn.
 
 - With a layout in use and a custom set remembered, a save made while the jump is
@@ -379,6 +397,10 @@ by blocks but still goes over an edge, as a dodge does; it is to stop there.
   fixed height fails it.** "no dive or jolt" walks and sprints under slabs 2.2 to 5 m
   up and off ledges, at pitches from -0.2 to 1.1: no frame may move the camera over
   1 m beyond the player's own move, turn it over 0.1 rad, or bring it within 1.5 m.
+  The steps after it do the same from a standing start 1 and 3 m from an edge, for a
+  slow and a fast class off ledges, and in a stop, start and weave. The starts that
+  cannot be met (Known problems) are counted, 13 at most: **do not raise that.** A hop
+  beside blocks may not change the camera's distance by 0.1 m.
   Look at `shots/t59-<class>.png` (each pose from behind
   in the game's view, and under it from the side), `t59-camera.png` (the shadow and
   the camera) and `t59-cave.png`. Run it with `FIGS=rigged` too.

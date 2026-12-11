@@ -111,6 +111,11 @@ const cam = {
   lv: 0,
   tilt: 0,
   seen: 0,
+  // seconds it has waited beyond a block it should be nearer than (camUpdate)
+  kept: 0,
+  // how fast it is being turned, and its yaw a frame ago (camUpdate)
+  spin: 0,
+  from: 0,
   sens: 0.0024,
 };
 const tap = (c) => {
@@ -5047,8 +5052,10 @@ function playerUpdate(dt) {
         run = padMove ? PAD.sprint && PAD.move.mag >= 0.6 : held("sprint");
       p.sprint = run && il > 0;
       const sp = p.sprint ? c.run : (p.lock ? c.walk * 0.88 : c.walk) * im;
-      p.vx = damp(p.vx, ix * sp, 14, dt);
-      p.vz = damp(p.vz, iz * sp, 14, dt);
+      p.goX = ix * sp;
+      p.goZ = iz * sp;
+      p.vx = damp(p.vx, p.goX, 14, dt);
+      p.vz = damp(p.vz, p.goZ, 14, dt);
       mvx = p.vx;
       mvz = p.vz;
       if (p.lock && !p.sprint) p.yaw = dampAng(p.yaw, lockYaw, 16, dt);
@@ -5075,8 +5082,10 @@ function playerUpdate(dt) {
         p.state = "free";
         break;
       }
-      p.vx = damp(p.vx, ix * 2.4, 14, dt);
-      p.vz = damp(p.vz, iz * 2.4, 14, dt);
+      p.goX = ix * 2.4;
+      p.goZ = iz * 2.4;
+      p.vx = damp(p.vx, p.goX, 14, dt);
+      p.vz = damp(p.vz, p.goZ, 14, dt);
       mvx = p.vx;
       mvz = p.vz;
       p.yaw = dampAng(p.yaw, p.lock ? lockYaw : cam.yaw, 16, dt);
@@ -5484,6 +5493,12 @@ function playerUpdate(dt) {
   if (p.air) knockHold(p, mvx, mvz);
   // dspeed is the speed before the wade, which the sprint attack reads
   p.dspeed = Math.hypot(mvx, mvz);
+  // the speed they are after: on the ground the stick's, else the one they have. The
+  // camera looks ahead by it (camAhead).
+  if (p.state !== "free" && p.state !== "guard") {
+    p.goX = mvx;
+    p.goZ = mvz;
+  }
   // off the ground the player is not in the water
   const wade = p.air ? 1 : wadeMul(G.world.waterAt(p.x, p.z), WATER.slow);
   mvx *= wade;

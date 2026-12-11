@@ -24,7 +24,7 @@ const K = `
   const view = () => DF.render(), side = (y = p.y) => { R.setCam(p.x - 3.6, y + 1.3, p.z, p.x, y + 1, p.z, 1.0); DF.render(); };
 
   // a walk or a run past blocks: the largest move of the camera's place beyond the player's own and turn of the view in a frame, its least distance and room
-  const pass = (list, x, y, z, pitch, keys, secs) => { still(); world(list); at(x, y, z); settle(pitch); for (const k of keys) if (k !== "jump") down(k); const o = { move: 0, turn: 0, least: 99, gap: 99 }, now = () => [cam.x, cam.y, cam.z, p.x, p.y, p.z, cam.tilt]; let a = now();
+  const pass = (list, x, y, z, pitch, keys, secs, yaw = 0) => { still(); world(list); at(x, y, z, yaw); settle(pitch); for (const k of keys) if (k !== "jump") down(k); const o = { move: 0, turn: 0, least: 99, gap: 99 }, now = () => [cam.x, cam.y, cam.z, p.x, p.y, p.z, cam.tilt]; let a = now();
     frames(secs, Object.assign(() => {}, { after: (i) => { const b = now(), d = b.map((v, j) => v - a[j]); o.move = Math.max(o.move, Math.min(Math.hypot(d[0], d[1], d[2]), Math.hypot(d[0] - d[3], d[1] - d[4], d[2] - d[5]))); o.turn = Math.max(o.turn, Math.abs(d[6])); o.least = Math.min(o.least, cam.cd); o.gap = Math.min(o.gap, gap()); a = b; if (i === 20 && keys.includes("jump")) tap("jump"); } })); still(); o.went = Math.hypot(p.x - x, p.z - z); return o; };
   const WAYS = { in: [0, -8, ["fwd"]], back: [0, 8, ["back"]], right: [8, 0, ["right"]], left: [-8, 0, ["left"]], slant: [6, -6, ["fwd", "right"]], "slant back": [-6, 6, ["back", "left"]], "by the middle": [0.4, -8, ["fwd"]], "by the edge": [1.9, -8, ["fwd"]] };
   const note = (out, o, k) => { for (const q of ["move", "turn"]) if (!out[q] || o[q] > out[q][0]) out[q] = [+o[q].toFixed(3), k]; for (const q of ["least", "gap"]) if (!out[q] || o[q] < out[q][0]) out[q] = [+o[q].toFixed(3), k]; };
@@ -68,6 +68,61 @@ export default [
       const o = pass([[0, high, 0, 6, high, 6]], 0, high, 0, pitch, fast ? [...keys, "sprint"] : keys, 3), k = [high, keys.join("+"), pitch, fast ? "sprint" : "walk"].join(" ");
       note(o1, o, k); if (!(o.move <= 1 && o.turn <= 0.1 && o.least >= 1.5 && o.gap >= 0.3 && p.y === 0)) c[k] = [o.move, o.turn, o.least, o.gap, p.y].map((v) => +v.toFixed(2)).join(" ");
     } }
+    return all(c, out);`),
+  step("under a slab just over the head", `
+    // the eye then has less room over it than the camera asks of a block: at rest and walking the distance holds
+    const c = {}, out = {};
+    for (const under of [1.85, 1.95, 2.05]) { const o1 = (out[under] = {}); for (const pitch of [0, 0.3, 0.6, 1.1]) {
+      still(); world([[0, under + 0.4, 0, 8, 0.4, 8]]); at(0, 0, 0); settle(pitch); if (!(cam.cd > 4 && gap() >= 0.3)) c["rest " + under + " " + pitch] = cam.cd;
+      for (const way in WAYS) { const [x, z, keys] = WAYS[way], o = pass([[0, under + 0.4, 0, 4, 0.4, 4]], x, 0, z, pitch, keys, 3), k = [way, under, pitch].join(" "); note(o1, o, k); if (!(o.move <= 1 && o.turn <= 0.1 && o.least >= 1.5 && o.gap >= 0.3)) c[k] = [o.move, o.turn, o.least, o.gap].map((v) => +v.toFixed(2)).join(" "); }
+    } }
+    return all(c, out);`),
+  step("a hop beside blocks is flat", `
+    // on the spot and at a run, on and beside blocks, the view neither turns nor comes in and goes out: the distance holds, not the height alone
+    const c = {}, out = {}; let s = 21, most = 0, n = 0; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    const hop = (k, secs, keys = []) => { const d0 = cam.cd, t0 = cam.tilt; let d = 0, t = 0, top = p.y; const y0 = p.y; for (const q of keys) down(q); frames(secs, Object.assign((i) => { if (i === 5 || i === 60) tap("jump"); }, { after: () => { d = Math.max(d, Math.abs(cam.cd - d0)); t = Math.max(t, Math.abs(cam.tilt - t0)); top = Math.max(top, p.y); } })); still(); most = Math.max(most, d, t); n++; if (!(d < 0.1 && t < 0.05 && top > y0 + 1.2)) c[k] = [d, t, top - y0].map((v) => +v.toFixed(2)).join(" "); };
+    for (const pitch of [0, 0.3, 0.6]) { world([[-5, 1, 0, 2, 1, 2]]); at(0, 0, 0); settle(pitch); hop("a block 5 m to the side, " + pitch, 1.8); world([[0, 2, 0, 30, 2, 60]]); at(0, 2, -20); settle(pitch); hop("along a wide block, " + pitch, 1.8, ["fwd", "sprint"]); }
+    for (let j = 0; j < 80; j++) { const h = 1 + r() * 4, size = 3 + r() * 7, on = r() < 0.4, lim = on ? size / 2 - 0.2 : size / 2 + 4; still(); world([[0, h + 0.4, 0, size, on ? h + 0.4 : 0.4, size], [size / 2 + 2, 1 + r() * 4, 0, 2, 1, 4]]); at((r() * 2 - 1) * lim, on ? h + 0.4 : 0, (r() * 2 - 1) * lim, r() * 6.28); const pitch = r() * 0.9; if (DF.blockGap(w, p.x, p.y + 0.9, p.z) < 0.5 || !DF.roomAt(w, p.x, p.z, p.y, p.r, 3.5)) continue; settle(pitch); hop(j + (on ? " on" : " beside"), 1.8); }
+    c.n = n > 50; return all(c, { most, n });`),
+  step("a start close to a slab", `
+    // from rest, the edge 1 and 3 m off, at a slant to the slab and backing in too: nothing but the stick tells of it.
+    // One kind cannot all be met, and is held to what it is: the edge of a low slab 1 m off, gone in under sideways or
+    // backing at a slant, where the line is cut before the view can be down (13 of the 960 passes, none over 1.75 m)
+    let late = 0; const c = {}, out = {}, turn = { fwd: 0, "fwd left": 1, left: 2, "back left": 3, back: 4, "back right": 5, right: 6, "fwd right": 7 };
+    for (const under of [2.2, 3, 4]) { const o1 = (out[under] = {}); for (const yaw of [0.4, 0.8]) for (const off of [1, 3]) for (const pitch of [0, 0.3, 0.6, 0.9, 1.1]) for (const way in turn) for (const fast of [false, true]) {
+      const go = yaw + (turn[way] * Math.PI) / 4, d = off + 4 / Math.max(Math.abs(Math.sin(go)), Math.abs(Math.cos(go))), keys = way.split(" ");
+      const o = pass([[0, under + 0.4, 0, 8, 0.4, 8]], -Math.sin(go) * d, 0, -Math.cos(go) * d, pitch, fast ? [...keys, "sprint"] : keys, fast ? 1.5 : 2.2, yaw), k = [way, under, yaw, off, pitch, fast ? "sprint" : "walk"].join(" ");
+      note(o1, o, k); if (o.move > 1 && o.move <= 1.75 && off === 1 && under <= 3 && !/fwd/.test(way)) { late++; o.move = 0; }
+      if (!(o.move <= 1 && o.turn <= 0.1 && o.gap >= 0.3 && o.went > 6)) c[k] = [o.move, o.turn, o.least, o.gap, o.went].map((v) => +v.toFixed(2)).join(" ");
+    } }
+    out.late = late; c.late = late <= 13; return all(c, out);`),
+  step("a start close to a ledge", `
+    // looking level or a little up, the slowest class and the fastest
+    const c = {}, out = {};
+    for (const id of ["tanker", "assassin"]) { const o1 = (out[id] = {}); DF.setClass(id); for (const high of [3, 6]) for (const off of [1, 3]) for (const pitch of [-0.2, -0.1, 0, 0.05, 0.1]) for (const fast of [false, true]) {
+      const o = pass([[0, high, -10, 8, high, 20]], 0, high, -off, pitch, fast ? ["fwd", "sprint"] : ["fwd"], 3), k = [id, high, off, pitch, fast ? "sprint" : "walk"].join(" ");
+      note(o1, o, k); if (!(o.move <= 1 && o.turn <= 0.1 && o.least >= 1.5 && o.gap >= 0.3 && p.y === 0)) c[k] = [o.move, o.turn, o.least, o.gap, p.y].map((v) => +v.toFixed(2)).join(" ");
+    } }
+    DF.setClass("fighter"); return all(c, out);`),
+  step("stop, start and weave under a slab", `
+    const c = {}, out = {}; let s = 5; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, one = () => ["fwd", "back", "left", "right"][(r() * 4) | 0];
+    for (let j = 0; j < 60; j++) { still(); world([[0, 2.6 + r() * 2.8, 0, 3 + r() * 7, 0.4, 3 + r() * 7]]); at((r() - 0.5) * 12, 0, (r() - 0.5) * 12, r() * 6.28); settle(r() * 1.1); let a = [cam.x, cam.y, cam.z, p.x, p.y, p.z, cam.tilt]; const o = { move: 0, turn: 0, least: 99, gap: 99 };
+      frames(7, Object.assign((i) => { if (i % 45 === 0) { still(); if (r() < 0.5) down("sprint"); if (r() < 0.8) down(one()); if (r() < 0.3) down(one()); } cam.yaw += Math.sin(i / 60) * 0.01; }, { after: () => { const b = [cam.x, cam.y, cam.z, p.x, p.y, p.z, cam.tilt], d = b.map((v, q) => v - a[q]); o.move = Math.max(o.move, Math.hypot(d[0], d[1], d[2]) - Math.hypot(d[3], d[4], d[5])); o.turn = Math.max(o.turn, Math.abs(d[6])); o.least = Math.min(o.least, cam.cd); o.gap = Math.min(o.gap, gap()); a = b; } }));
+      note(out, o, j); if (!(o.move <= 1 && o.turn <= 0.1 && o.gap >= 0.3)) c[j] = [o.move, o.turn, o.least, o.gap].map((v) => +v.toFixed(2)).join(" "); }
+    still(); return all(c, out);`),
+  step("a low wall behind is seen over", `const c = {}, out = {};
+    // at rest with a wall behind that the raised view clears: the line skims its top edge, so the camera must get past
+    // the stretch too near it and not stay at the head
+    for (const [top, back, pitch] of [[2, 1, 0.3], [2.2, 1, 0.3], [2.2, 1.5, 0], [2.2, 1.5, 0.3], [2.5, 1.5, 0.3], [2.5, 2.5, 0], [3, 1.5, 0.3]]) {
+      still(); world([[0, top, -back - 0.5, 12, top, 1]]); at(0, 0, 0); settle(pitch);
+      const k = top + " " + back + " " + pitch; out[k] = +cam.cd.toFixed(2); c[k] = cam.cd > 4 && DF.blockGap(G.world, cam.x, cam.y, cam.z) >= 0.3;
+    }
+    return all(c, out);`),
+  step("turning beside a wall", `
+    // a full turn on the spot beside one low enough for the view to rise over: frames where the camera's place goes over 1 m,
+    // and those with it at the head, which only a level look at the higher one from close by may have
+    const c = {}, out = {};
+    for (const top of [1.5, 2.2]) for (const off of [0.5, 1]) { let far = 0, head = 0; for (const pitch of [0, 0.3, 0.6]) for (const secs of [2, 4, 12]) { still(); world([[0, top, off + 2, 8, top, 4]]); at(0, 0, 0); settle(pitch); let a = [cam.x, cam.y, cam.z]; frames(secs, Object.assign(() => { cam.yaw += (Math.PI * 2) / (secs * 60); }, { after: () => { const b = [cam.x, cam.y, cam.z]; if (Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) > 1) far++; if (cam.cd < 1.2) head++; a = b; } })); } out[top + " " + off] = { far, head }; c[top + " " + off] = top === 2.2 && off === 0.5 ? far <= 2 && head <= 400 : !far && !head; }
     return all(c, out);`),
   step("look about under a slab", `
     // standing under one, the player's own look down and up, slow and fast, never takes the camera in to them, into the slab or into the floor
