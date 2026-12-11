@@ -519,12 +519,13 @@ const rigPose = (() => {
           poseMask(o, o, rig.pA, rig.upper);
         } else rigSample(r, ct, o, oh);
       }
-      // the root: the block root's place, yaw and scale, sunk as it is in
-      // water, never tilted or lifted (the clip lies the body down itself)
+      // the root: the block root's place, yaw and scale, at the height of the
+      // body and sunk as it is in water, never tilted or lifted (the clip lies
+      // the body down itself)
       const rp = f.root,
         sc = rig.look.sc;
-      sinkNd.root.p[1] = 0;
-      sinkInWater(sinkNd, rp.p[0], rp.p[2]);
+      sinkNd.root.p[1] = bodyY(ent);
+      sinkInWater(sinkNd, rp.p[0], rp.p[2], feetY(ent));
       M4.trs(rig.rootM, rp.p[0], sinkNd.root.p[1], rp.p[2], 0, rp.r[1], 0, rp.s[0] * sc, rp.s[1] * sc, rp.s[2] * sc);
     }
     // held in [0, 1]: a clock that went back never blends past the old pose,

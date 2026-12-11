@@ -7,9 +7,16 @@ function setEm(f, r, g, b) {
   }
 }
 // Drawing only: a body in water stands WATER.sink lower, in step with how
-// wet the spot under it is. Nothing else reads it.
-function sinkInWater(f, x, z) {
-  f.root.p[1] -= WATER.sink * sat(G.world.waterAt(x, z));
+// wet the spot under it is, and less so as its feet, y over the floor, leave it.
+// Nothing else reads it.
+function sinkInWater(f, x, z, y = 0) {
+  f.root.p[1] -= WATER.sink * sat(G.world.waterAt(x, z)) * (1 - sat(y / (2 * WATER.sink)));
+}
+// The height the player's figure and all that is round their body are drawn at:
+// their feet's, and what is left of a step they took at once (feetStep). A co-op
+// partner has neither and stays at 0.
+function bodyY(p) {
+  return feetY(p) + (p.stepY || 0);
 }
 // Ripples round the feet of whatever walks in water: one ring a stride, from
 // the foot that has just come down.
@@ -38,6 +45,7 @@ function posePlayer(p) {
     id = p.clsId;
   poseBase(f, p.walk, 0.8 * mv, 0.06 + mv * 0.24);
   f.root.p[0] = p.x;
+  f.root.p[1] = bodyY(p);
   f.root.p[2] = p.z;
   f.root.r[1] = p.yaw;
   // hidden while the camera is up close to a plaque
@@ -393,17 +401,126 @@ function posePlayer(p) {
       ch[0] = 0.5 * u;
       break;
     }
+    case "air":
+      airPose(f, p);
+      break;
+    case "hang":
+    case "climb":
+      if (p.hang) ledgePose(f, p);
+      break;
     case "dead": {
       const k = smooth(p.t / 0.6);
       f.root.r[0] = (-PI / 2) * k;
-      f.root.p[1] = 0.16 * k;
+      f.root.p[1] += 0.16 * k;
       A[2] = -0.8 * k;
       B[2] = 0.8 * k;
       break;
     }
   }
+  if (p.landT > 0 && (p.state === "free" || p.state === "guard")) landPose(f, p);
+  ledgeEase(f, p);
   if (f.book) aimBook(f, bookT);
-  sinkInWater(f, p.x, p.z);
+  sinkInWater(f, p.x, p.z, feetY(p));
+}
+// ---- the jump's poses (block figures) ----
+// They go over the class's own arms, which posePlayer has set. A leg has no knee:
+// a bend is the hips lowered by d with the legs apart, so that the feet stay on
+// the ground; k is how far over what the legs do already.
+function bendKnees(f, d, k = 1) {
+  const a = Math.acos(clamp(1 - d / f.o.leg, -1, 1));
+  f.hips.p[1] = lerp(f.hips.p[1], f.o.leg - d, k);
+  f.legR.r[0] = lerp(f.legR.r[0], -a, k);
+  f.legL.r[0] = lerp(f.legL.r[0], a, k);
+}
+// The arms spread and the cape up, k of the way: a fall
+function armsOut(f, k) {
+  const A = f.armR.r,
+    B = f.armL.r;
+  A[0] = lerp(A[0], A[0] * 0.5 + 0.1, k);
+  B[0] = lerp(B[0], B[0] * 0.5 + 0.1, k);
+  A[2] = lerp(A[2], -1.15, k);
+  B[2] = lerp(B[2], 1.15, k);
+}
+// In the air: off the ground with the knees bent (0.1 s), then the right knee up
+// on the way up, and past the top the legs trailing and the arms out
+function airPose(f, p) {
+  const v = leapV(),
+    off = p.leapt ? 1 - sat(p.t / 0.1) : 0,
+    in_ = smooth(p.t / 0.12),
+    // 0 on the way up, 1 falling
+    k = smooth((0.35 * v - p.vy) / (0.8 * v)) * in_,
+    up = (1 - k) * in_,
+    fast = sat(-p.vy / JUMP.fall);
+  f.legR.r[0] = lerp(f.legR.r[0], lerp(-1.05, 0.5, k), in_);
+  f.legL.r[0] = lerp(f.legL.r[0], lerp(0.45, 0.2, k), in_);
+  f.chest.r[0] = lerp(f.chest.r[0], lerp(0.12, 0.28, k), in_);
+  f.headN.r[0] = 0.15 * k;
+  // the arm across from the raised knee swings forward with it
+  f.armL.r[0] = lerp(f.armL.r[0], f.armL.r[0] - 0.6, up);
+  f.armR.r[0] = lerp(f.armR.r[0], f.armR.r[0] + 0.3, up);
+  armsOut(f, k);
+  if (f.cape) f.cape.r[0] = lerp(f.cape.r[0], 0.9 + 1.3 * fast, k);
+  if (off > 0) bendKnees(f, 0.24, off);
+}
+// The landing's crouch: down and up again in LAND.t, deeper from higher up, the
+// arms coming in from the fall
+function landPose(f, p) {
+  const u = 1 - sat(p.landT / LAND.t),
+    k = Math.sin(PI * Math.sqrt(u));
+  bendKnees(f, lerp(0.16, 0.34, p.landK), k);
+  f.chest.r[0] += lerp(0.2, 0.6, p.landK) * k;
+  armsOut(f, 1 - u);
+}
+// On a ledge the hands are at its edge, whatever the feet do: hanging, the arms
+// straight up with the body let down to their length (but not into what is under
+// it) and close to the wall; climbing, they press down as the body rises past.
+// The body's place (p) stays where it is: f.ledge is how far off it is drawn.
+const LEDGE_FLUSH = 0.08;
+function ledgePose(f, p) {
+  const h = p.hang,
+    o = f.o,
+    sh = o.leg + o.th * 0.93,
+    climb = p.state === "climb",
+    in_ = sat(h.k / (p.r + LEDGE.in_)),
+    // how much of the body hangs from the hands
+    low = smooth(h.y / JUMP.reach) * smooth(h.t / 0.1),
+    clear = Math.max(0, p.y - supportAt(G.world, p.x, p.z, p.y, p.r - BLOCK_EPS).y),
+    down = Math.min(sh + o.al - JUMP.reach, clear) * low,
+    near = Math.max(0, p.r - o.d / 2 - LEDGE_FLUSH) * (1 - in_) * smooth(h.t / 0.1),
+    L = f.ledge || (f.ledge = { x: 0, y: 0, z: 0, t: 0 });
+  L.x = -h.nx * near;
+  L.y = -down;
+  L.z = -h.nz * near;
+  L.t = G.t;
+  // up over the edge: bent forward over the hands, a foot brought up onto it
+  const over = climb ? Math.sin(PI * sat((1 - h.y / JUMP.reach) * 0.55 + in_ * 0.45)) : 0;
+  bendKnees(f, 0.04 + 0.3 * over * in_, 1);
+  f.legR.r[0] = lerp(0.06 + 0.05 * Math.sin(G.t * 2.1), -1.2, over);
+  f.legL.r[0] = lerp(-0.04 - 0.05 * Math.sin(G.t * 2.1), 0.35, over);
+  const c = (f.chest.r[0] = 0.55 * over);
+  f.headN.r[0] = climb ? -0.3 * (1 - in_) : -0.35;
+  // from the shoulder to the edge: up, and forward
+  const dy = h.y + down - (f.hips.p[1] + o.th * 0.93 * Math.cos(c)),
+    dz = p.r - h.k - near - o.th * 0.93 * Math.sin(c),
+    a = Math.max(-0.35, Math.atan2(dz, -dy)) + c;
+  for (const q of [f.armR.r, f.armL.r]) {
+    q[0] = -a;
+    q[1] = 0;
+  }
+  f.armR.r[2] = -0.04;
+  f.armL.r[2] = 0.04;
+  if (f.cape) f.cape.r[0] = 0.1;
+}
+// Adds how far the figure is drawn off its place on a ledge, and takes it back
+// over 0.15 s once the ledge is gone
+function ledgeEase(f, p) {
+  const L = f.ledge;
+  if (!L) return;
+  const k = p.hang ? 1 : 1 - (G.t - L.t) / 0.15;
+  if (!(k > 0 && k <= 1)) return;
+  f.root.p[0] += L.x * k;
+  f.root.p[1] += L.y * k;
+  f.root.p[2] += L.z * k;
 }
 // The Healer's book is held by its bottom edge at the end of the left hand
 // (f.book's origin), its cover on the hand's side and its pages on its -Z.
@@ -657,7 +774,7 @@ function buildLights() {
     L = [];
   L.push({
     x: p.x + Math.sin(p.yaw) * 0.4,
-    y: 2.5,
+    y: bodyY(p) + 2.5,
     z: p.z + Math.cos(p.yaw) * 0.4,
     c: [0.72, 0.86, 1],
     i: 1.55 * darkK(WARDEN2.dark.lamp),
@@ -678,7 +795,7 @@ function buildLights() {
   if (G.flashWhite > 0.05)
     L.push({
       x: p.x,
-      y: 1.6,
+      y: bodyY(p) + 1.6,
       z: p.z,
       c: [1, 0.95, 0.85],
       i: 4 * G.flashWhite,
@@ -779,7 +896,8 @@ const MINE_FIG = (() => {
 // the heal runs, fading over its last half second. Additive sprites and rings.
 function drawMendFx(p) {
   const reading = p.state === "mend",
-    k = p.mend ? sat(p.mend.left / 0.5) : 0;
+    k = p.mend ? sat(p.mend.left / 0.5) : 0,
+    by = bodyY(p);
   if (!reading && !p.mend) return;
   if (reading) {
     const u = sat(p.t / HEALER.mendRead),
@@ -789,16 +907,16 @@ function drawMendFx(p) {
       const w = (G.t * 0.9 + i / 6) % 1;
       R.sprite(q[0] + Math.sin(i * 2.4) * 0.25, q[1] + w * 0.8, q[2] + Math.cos(i * 2.4) * 0.25, 0.12, 0.5, 1, 0.6, 0.8 * (1 - w) * u);
     }
-    R.ring(p.x, 0.12, p.z, 0.9 - 0.3 * u, 1.0 - 0.3 * u, 0.4, 1, 0.55, 0.5 * u);
+    R.ring(p.x, by + 0.12, p.z, 0.9 - 0.3 * u, 1.0 - 0.3 * u, 0.4, 1, 0.55, 0.5 * u);
     return;
   }
   const pul = 0.75 + 0.25 * Math.sin(G.t * 5);
-  R.ring(p.x, 0.12, p.z, 0.5, 1.0, 0.4, 1, 0.55, 0.7 * k * pul);
-  R.sprite(p.x, 0.25, p.z, 1.9, 0.3, 1, 0.45, 0.28 * k * pul);
+  R.ring(p.x, by + 0.12, p.z, 0.5, 1.0, 0.4, 1, 0.55, 0.7 * k * pul);
+  R.sprite(p.x, by + 0.25, p.z, 1.9, 0.3, 1, 0.45, 0.28 * k * pul);
   for (let i = 0; i < 7; i++) {
     const w = (G.t * 0.45 + i / 7) % 1,
       an = i * 2.4 + G.t * 0.8;
-    R.sprite(p.x + Math.cos(an) * 0.55, 0.1 + w * 1.9, p.z + Math.sin(an) * 0.55, 0.14, 0.5, 1, 0.6, 0.85 * Math.sin(w * PI) * k);
+    R.sprite(p.x + Math.cos(an) * 0.55, by + 0.1 + w * 1.9, p.z + Math.sin(an) * 0.55, 0.14, 0.5, 1, 0.6, 0.85 * Math.sin(w * PI) * k);
   }
 }
 // The Healer's Stillness (p.veilK, 0 to 1 over HEALER.fadeT): a faint shimmer
@@ -852,7 +970,8 @@ function drawWard(p, W, k) {
     rx = cm.rx / rl,
     rz = cm.rz / rl,
     H = 2.3,
-    y0 = W.y + Math.sin(G.t * 1.7) * 0.06;
+    by = bodyY(p),
+    y0 = by + W.y + Math.sin(G.t * 1.7) * 0.06;
   if (k <= 0) return;
   // the lean into a strike, strongest at the far end of the dash
   let lx = 0,
@@ -910,7 +1029,8 @@ function drawWard(p, W, k) {
       an = i * 2.4 + G.t;
     R.sprite(W.x + Math.cos(an) * 0.3, y0 + 0.3 + w * 2.2, W.z + Math.sin(an) * 0.3, 0.08, c[0], c[1], c[2], 0.8 * Math.sin(w * PI) * k);
   }
-  R.flat(W.x, 0.05, W.z, 0.55, c[0], c[1], c[2], 0.12 * k);
+  // its pool lies on what is below it
+  R.flat(W.x, supportAt(G.world, W.x, W.z, feetY(p)).y + 0.05, W.z, 0.55, c[0], c[1], c[2], 0.12 * k);
   // the strike: a streak from its chest to what it struck, bright as it lands
   if (W.aim) {
     const a = W.aim,
@@ -934,18 +1054,19 @@ function drawWard(p, W, k) {
 function drawMines() {
   for (const m of G.mines) {
     MINE_FIG.p[0] = m.x;
+    MINE_FIG.p[1] = m.lv;
     MINE_FIG.p[2] = m.z;
     R.drawNode(MINE_FIG);
     const armed = m.t >= MINE.arm,
       on = armed || m.t % 0.25 < 0.12,
       c = HAZARD;
-    if (on) R.sprite(m.x, 0.17, m.z, armed ? 0.22 : 0.16, c[0], c[1], c[2], armed ? 1.2 : 1.8);
+    if (on) R.sprite(m.x, m.lv + 0.17, m.z, armed ? 0.22 : 0.16, c[0], c[1], c[2], armed ? 1.2 : 1.8);
     for (const o of m.links) {
       if (o.x < m.x || (o.x === m.x && o.z < m.z)) continue; // once per wire
       const k = armed && o.t >= MINE.arm ? 0.9 : 0.35;
       R.ribbon(
         1,
-        (t, s) => [lerp(m.x, o.x, t), 0.32 + 0.035 * s, lerp(m.z, o.z, t)],
+        (t, s) => [lerp(m.x, o.x, t), lerp(m.lv, o.lv, t) + 0.32 + 0.035 * s, lerp(m.z, o.z, t)],
         c[0],
         c[1],
         c[2],
@@ -980,6 +1101,7 @@ function drawRifts() {
       ux = Math.cos(e.yaw),
       uz = -Math.sin(e.yaw);
     RIFT_FIG.p[0] = e.x;
+    RIFT_FIG.p[1] = e.y;
     RIFT_FIG.p[2] = e.z;
     RIFT_FIG.r[1] = e.yaw;
     RIFT_FIG.s = [open, 1, 1];
@@ -989,16 +1111,16 @@ function drawRifts() {
         12,
         (t, s) => {
           const d = riftEdge(e, i, t) * open + (s ? 0.05 : -0.05) * i;
-          return [e.x + ux * d, 0.1 + t * RIFT.tall, e.z + uz * d];
+          return [e.x + ux * d, e.y + 0.1 + t * RIFT.tall, e.z + uz * d];
         },
         c[0],
         c[1],
         c[2],
         (t) => glow * (0.4 + 0.6 * Math.sin(t * PI)),
       );
-    R.sprite(e.x, 1.2, e.z, 1.1 * open, c[0], c[1], c[2], 0.25 * glow);
+    R.sprite(e.x, e.y + 1.2, e.z, 1.1 * open, c[0], c[1], c[2], 0.25 * glow);
     if (e.flash > 0)
-      R.sprite(e.x, 1.2, e.z, 2.2, c[0], c[1], c[2], e.flash * 2);
+      R.sprite(e.x, e.y + 1.2, e.z, 2.2, c[0], c[1], c[2], e.flash * 2);
   });
   if (paired) {
     // a faint thread on the floor between the two ends
@@ -1006,7 +1128,7 @@ function drawRifts() {
       k = 0.25 * sat(Math.min(a.t, b.t) / 0.25);
     R.ribbon(
       16,
-      (t, s) => [lerp(a.x, b.x, t), 0.06, lerp(a.z, b.z, t) + (s ? 0.03 : -0.03)],
+      (t, s) => [lerp(a.x, b.x, t), lerp(a.y, b.y, t) + 0.06, lerp(a.z, b.z, t) + (s ? 0.03 : -0.03)],
       MAGENTA[0],
       MAGENTA[1],
       MAGENTA[2],
@@ -1020,9 +1142,9 @@ function drawHoles() {
   for (const h of G.holes) {
     const k = sat(h.t / DROP.fuse),
       c = MAGENTA;
-    R.blob(h.x, h.z, DROP.r * (0.4 + 0.6 * k), 0.85 * k);
-    R.ring(h.x, 0.08, h.z, DROP.r * k - 0.12, DROP.r * k, c[0], c[1], c[2], 1.4 * k);
-    R.ring(h.x, 0.08, h.z, DROP.r * k * 0.55 - 0.06, DROP.r * k * 0.55, c[0], c[1], c[2], 0.6 * k);
+    R.blob(h.x, h.z, DROP.r * (0.4 + 0.6 * k), 0.85 * k, 0, 1, h.lv + 0.12);
+    R.ring(h.x, h.lv + 0.08, h.z, DROP.r * k - 0.12, DROP.r * k, c[0], c[1], c[2], 1.4 * k);
+    R.ring(h.x, h.lv + 0.08, h.z, DROP.r * k * 0.55 - 0.06, DROP.r * k * 0.55, c[0], c[1], c[2], 0.6 * k);
   }
   for (const e of G.enemies) {
     if (!(e.fallH > 0) || e.y <= 0.05) continue;
@@ -1040,7 +1162,7 @@ function drawCaveIns() {
       const k = sat((CAVEIN.fuse - c.t) / 0.4),
         x = lerp(c.fx, c.x, k),
         z = lerp(c.fz, c.z, k),
-        y = 0.25 + 1.2 * Math.sin(k * PI) + (1 - k) * 1.1,
+        y = c.lv + 0.25 + 1.2 * Math.sin(k * PI) + (1 - k) * 1.1,
         on = k < 1 || c.t % 0.2 < 0.1;
       R.sprite(x, y, z, 0.16, 0.35, 0.3, 0.25, 1);
       if (on) R.sprite(x, y + 0.05, z, 0.34, HAZARD[0], HAZARD[1], HAZARD[2], 1.6);
@@ -1049,10 +1171,11 @@ function drawCaveIns() {
     const fall = c.phase === "fuse" ? sat(1 - c.t / 0.3) : 1;
     if (fall <= 0) continue;
     if (!c.node) c.node = makeRubble(c);
+    c.node.p[1] = c.lv;
     const crumble =
       c.phase === "stand" ? sat(1 - c.t / CAVEIN.crumble) : 0;
     for (const q of c.node.ch) {
-      q.p[1] = lerp(c.ceil, q.ty, fall * fall) - crumble * crumble * q.ty;
+      q.p[1] = lerp(c.ceil - c.lv, q.ty, fall * fall) - crumble * crumble * q.ty;
       // shaking as it gives way
       q.p[0] = q.hx + (Math.random() - 0.5) * 0.08 * crumble;
       q.p[2] = q.hz + (Math.random() - 0.5) * 0.08 * crumble;
@@ -1197,6 +1320,15 @@ function drawSewerSet(w) {
     }
   }
 }
+// The player's shadow, on whatever is straight below them (supportAt): how a
+// landing is judged, so in the air it fades and shrinks only a little, at most
+// to 0.4 of its strength and two thirds of its size, SHADE_FAR m up and over
+const SHADE_FAR = 8;
+function drawShadow(p) {
+  const y = supportAt(G.world, p.x, p.z, feetY(p)).y,
+    k = sat((feetY(p) - y) / SHADE_FAR);
+  R.blob(p.x, p.z, 0.8 * (1 - k / 3), 0.55 * (1 - 0.7 * (p.veilK || 0)) * (1 - 0.6 * k), 0, 1, y + 0.12);
+}
 // the Healer's force field: a sphere of light round the body, held while
 // the guard is up and flashed by a block (0.6) or a parry (1). Additive
 // rings and glints only, so the figure reads through it.
@@ -1206,7 +1338,7 @@ function drawField(p) {
       p.state === "guard" ? 0.45 * Math.min(1, p.guardT * 8) : 0,
       p.shieldFx,
     ),
-    cy = 1.0,
+    cy = bodyY(p) + 1.0,
     SR = 1.2,
     cc = p.cls.col,
     cm = R.cam;
@@ -1251,7 +1383,7 @@ function render() {
   R.env.ambK = darkK(WARDEN2.dark.amb);
   buildLights();
   // a prop between the camera and the player is thinned out (rendering.md)
-  R.setSee(R.cam, { x: p.x, y: 1.1, z: p.z });
+  R.setSee(R.cam, { x: p.x, y: bodyY(p) + 1.1, z: p.z });
   // the bad trip (07f_trip.js): the world and the rest warped by it, the
   // player and a mate drawn true, the enemies darker and larger on screen
   const tk = tripAmount(),
@@ -1351,8 +1483,8 @@ function render() {
   drawDust();
   // ---- fx ----
   if (p.state !== "dead") {
-    R.blob(p.x, p.z, 0.8, 0.55 * (1 - 0.7 * (p.veilK || 0)));
-    drawWading(p.x, p.z, p.yaw, p.walk, p.speed, 0);
+    drawShadow(p);
+    drawWading(p.x, p.z, p.yaw, p.walk, p.speed, feetY(p));
   }
   for (const e of G.enemies) {
     if (!e.vis || e.hidden) continue;
@@ -1430,7 +1562,8 @@ function render() {
     );
   }
   if (p.fig.root.vis && p.state !== "dead") {
-    const cc = p.cls.col;
+    const cc = p.cls.col,
+      by = bodyY(p);
     // a hidden figure's weapon tips do not glow
     if (solid) for (const [h, z] of p.fig.tips) {
       const q = R.nodePos(h, 0, -0.03, z);
@@ -1448,7 +1581,7 @@ function render() {
     if (p.buff === "berserk") {
       R.sprite(
         p.x,
-        1.1,
+        by + 1.1,
         p.z,
         1.5,
         1,
@@ -1456,12 +1589,12 @@ function render() {
         0.1,
         0.35 + 0.15 * Math.sin(G.t * 14),
       );
-      R.ring(p.x, 0.15, p.z, 0.7, 1.1, 1, 0.4, 0.12, 0.7);
+      R.ring(p.x, by + 0.15, p.z, 0.7, 1.1, 1, 0.4, 0.12, 0.7);
     }
     if (p.buff === "fortress") {
-      R.sprite(p.x, 1.1, p.z, 1.6, 1, 0.85, 0.45, 0.3);
-      R.ring(p.x, 0.15, p.z, 0.9, 1.3, 1, 0.85, 0.45, 0.9);
-      R.ring(p.x, 1.2, p.z, 0.95, 1.1, 1, 0.85, 0.45, 0.5);
+      R.sprite(p.x, by + 1.1, p.z, 1.6, 1, 0.85, 0.45, 0.3);
+      R.ring(p.x, by + 0.15, p.z, 0.9, 1.3, 1, 0.85, 0.45, 0.9);
+      R.ring(p.x, by + 1.2, p.z, 0.95, 1.1, 1, 0.85, 0.45, 0.5);
     }
     drawField(p);
   }
@@ -1475,7 +1608,7 @@ function render() {
     for (let i = 0; i < 5; i++)
       R.sprite(
         q.x,
-        y + i * 0.7,
+        q.lv + y + i * 0.7,
         q.z,
         1.1 - i * 0.18,
         q.c[0],
@@ -1594,7 +1727,7 @@ function render() {
     const a = 0.7 * (1 - g.t / 0.35),
       c = g.c || CYAN;
     for (const y of [0.45, 1.0, 1.55])
-      R.sprite(g.x, y, g.z, 0.55, c[0], c[1], c[2], a);
+      R.sprite(g.x, g.y + y, g.z, 0.55, c[0], c[1], c[2], a);
   }
   // plaques: an unlocked class glows in its colour, a live locked one faintly
   for (const q of G.world.plaques || []) {
@@ -1667,7 +1800,7 @@ function render() {
         for (let j = 0; j < 3; j++)
           R.sprite(
             pr.x + nx * i * 0.32 - pr.vx * 0.012 * Math.abs(i),
-            0.25 + j * 0.5,
+            pr.y - 0.25 + j * 0.5,
             pr.z + nz * i * 0.32 - pr.vz * 0.012 * Math.abs(i),
             0.45 - j * 0.08,
             c[0],
@@ -1716,14 +1849,14 @@ function render() {
         (t, s) => {
           const j = (((t * 8) | 0) % 2 ? 1 : -1) * 0.07,
             wd = (s ? 1 : -1) * 0.05 * Math.sin(t * PI) + j;
-          return [a.x + rx * wd, 0.5 + t * 1.6, a.z + rz * wd];
+          return [a.x + rx * wd, a.y - 0.7 + t * 1.6, a.z + rz * wd];
         },
         c[0],
         c[1],
         c[2],
         (t) => al * Math.sin(t * PI) * 1.8,
       );
-      R.sprite(a.x, 1.3, a.z, 0.5, c[0], c[1], c[2], al * 0.6);
+      R.sprite(a.x, a.y + 0.1, a.z, 0.5, c[0], c[1], c[2], al * 0.6);
     }
     if (a.lance) {
       const head = Math.min(1, k * 2.6),
@@ -1767,11 +1900,12 @@ function render() {
   }
   for (const r of G.rings) {
     const k = r.t / r.dur,
-      c = r.c;
+      c = r.c,
+      lv = r.y || 0;
     if (r.kind === "warn") {
       R.ring(
         r.x,
-        0.16,
+        lv + 0.16,
         r.z,
         r.r - 0.5,
         r.r,
@@ -1780,14 +1914,14 @@ function render() {
         c[2],
         0.6 + 0.4 * Math.sin(G.t * 30),
       );
-      R.ring(r.x, 0.15, r.z, 0, r.r * k, c[0], c[1], c[2], 0.22);
+      R.ring(r.x, lv + 0.15, r.z, 0, r.r * k, c[0], c[1], c[2], 0.22);
     } else if (r.kind === "ripple") {
       // a ring spreading on the water's face
       const rr = r.r * (0.15 + 0.85 * k);
       R.ring(r.x, r.y + 0.03, r.z, rr - 0.05, rr, c[0], c[1], c[2], 0.6 * (1 - k));
     } else {
       const rr = r.r * (0.2 + 0.8 * k);
-      R.ring(r.x, 0.2, r.z, rr - 1.2, rr, c[0], c[1], c[2], 1.4 * (1 - k));
+      R.ring(r.x, lv + 0.2, r.z, rr - 1.2, rr, c[0], c[1], c[2], 1.4 * (1 - k));
     }
   }
   // an aftershock, at the radius wavesUpdate judges, o.band deep

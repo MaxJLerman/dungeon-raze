@@ -45,7 +45,8 @@
   batched and drawn after the solid pass: blobs darken the ground, everything
   else is additive. `R.blob(x, z, s, a, yaw, len, y)` takes an optional
   heading, a stretch along it (an ellipse `len` times as long as wide) and
-  a height (0.12 by default).
+  a height (0.12 by default). What is the player's is drawn at their height
+  (`bodyY`) and their shadow on what is below them (`height.md`).
 - **The Healer's force field** (`07_render.js`, with the player's buff
   auras). While `p.cls.counter` and the player is in `guard`, or
   `p.shieldFx > 0`, a sphere of radius 1.2 m centred 1 m up in `c.col`:
@@ -210,8 +211,8 @@
 - **See-through props** (`MAT.PROP`, the Grove's scenery, `grove.md`). The
   renderer has no alpha-blended mesh, so a prop between the camera and the
   player is thinned out, not faded: a fragment with `vMat > 2.5` whose
-  distance to the segment from `uSeeA` (the camera) to `uSeeB` (the player at
-  y 1.1) is under `uSeeR` (`SEE_R`, 1.1 m), with its projection `t` on the
+  distance to the segment from `uSeeA` (the camera) to `uSeeB` (the player,
+  1.1 m over their feet) is under `uSeeR` (`SEE_R`, 1.1 m), with its projection `t` on the
   segment between 0 and 1 (so not behind the camera or past the player),
   keeps one pixel of each 2 by 2 square of `gl_FragCoord` and discards the
   other three. The player shows through; what lies behind the prop and off

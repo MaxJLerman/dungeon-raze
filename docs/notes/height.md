@@ -3,9 +3,9 @@
 The design is `docs/superpowers/specs/2026-12-10-jump-and-height-design.md`.
 So far there is the switch, the keys, the controller button, the Jump bar on a
 phone, worlds that can hold solid blocks, the jump itself (the player has a
-height, stands on blocks and falls) and the ledge grab. Nothing shows it yet: the
-figure, the shadow and the camera stay on the floor, hanging and climbing have no
-pose, and there is no sound. Fights do not know of height, and enemies, shots, Blink, Grapple, rifts
+height, stands on blocks and falls), the ledge grab, and all that is seen and
+heard of them: the camera, the shadow, the poses and the sounds. Fights do not
+know of height, and enemies, shots, Blink, Grapple, rifts
 and an execution's step in know of no block. Leap Shot's spring back is stopped
 by blocks but still goes over an edge, as a dodge does; it is to stop there.
 
@@ -141,6 +141,7 @@ by blocks but still goes over an edge, as a dodge does; it is to stop there.
 | `runMem` | the run the left thumb let go of, `{ x, z, t }`, over the ground and as the water slowed it |
 | `rode` | how far a block has carried them in this step, `{ x, y, z }` |
 | `hang` | the ledge held, in `"hang"` and `"climb"` alone, else null ("The ledge grab") |
+| `stepY`, `landT`, `landK` | for drawing alone: see "What is seen and heard" |
 | `ledgeOff`, `ledgeCD` | the ledge last let go of, as `hang` was, and the seconds until that one can be caught again |
 
 - **Anything that puts the player somewhere calls `heightClear(p, y)`**, as
@@ -209,7 +210,7 @@ by blocks but still goes over an edge, as a dodge does; it is to stop there.
   overlap it for some steps. The rule that sends them back is not built.
 - **Noise.** A landing from a jump, or from `JUMP.noise` (1 m) or more, is heard
   for `NOISE_T` (0.2 s) as a sprint is, 7.5 m from behind. `landed(p, drop)` is
-  the place for its sound.
+  the one place for it, for the landing's sound and for its crouch.
 - **Left thumb.** On a touch screen `runKeep` remembers the run for `JUMP.carry`
   after the stick is let go, for `tryJump` alone, on the ground and just past an
   edge alike: without a jump the player stops as ever. The time runs in every
@@ -267,8 +268,47 @@ by blocks but still goes over an edge, as a dodge does; it is to stop there.
   jump is meant to forgive, so the fastest class can cover 7.4 m on its feet with a
   press 0.1 s after the edge (6.65 m with the press on the block), the tanker 6.1 m
   (5.5 m). With the hands they reach 8.3 and 6.9 m.
-- `hangState(p, state)` is the place for the sounds of the catch and the climb.
+- `hangState(p, state)` plays the sounds of the catch and the climb.
 - With the jump switched off no ledge is caught.
+
+## What is seen and heard
+
+- **Draw nothing of the player's at a fixed height.** `feetY(p)` (`06_game.js`) is
+  the feet's height, 0 for a co-op partner, and what the simulation makes at the
+  player (a ghost, sparks, a shot, a ring) adds it once and stays where it was
+  made. `bodyY(p)` (`07_render.js`) is the height the figure is drawn at, and what
+  is drawn round the body each frame (auras, the field, the lamp, the see-through
+  centre) adds that.
+- **What lies on the ground is at the level of what is under it.** `layY(x, z)` is
+  that level where the player lays something: a Meteor, a cave-in, a hole, a rift.
+  It is kept as `lv` on a shot, bomb, mine, cave-in, hole and pending blast, and
+  as `y` on a rift. **`lv` is only for drawing so far:** no blast, mine or rift
+  asks for it when it judges whom it reaches. Enemies' own things are still at 0.
+- Sparks bounce on what is under the spot they start from (`fl`).
+- **Steps of the feet are smoothed, landings are not.** Where the feet go at once,
+  up a lip, down off one or in over one at a climb's end, `feetStep` keeps how far
+  that was in `p.stepY`, and the figure makes it up at rate `LAND.ease` (18). It is
+  never more than `JUMP.step`. A landing from a fall is drawn exactly where the feet
+  are. `lookStep` runs both timers; no rule of the game may read them.
+- **The shadow** (`drawShadow`) lies on `supportAt` straight below the player, 0.12 m
+  up. It is how a landing is judged, so in the air it keeps at least 0.4 of its
+  strength and two thirds of its size, least at `SHADE_FAR` (8 m) up. From about
+  2.5 m up it is under the edge of the screen at the usual pitch.
+- **Poses** are for block figures (`airPose`, `landPose`, `ledgePose`), over the
+  class's own arms. A leg has no knee, so a bend is the hips lowered with the legs
+  apart (`bendKnees`): a deep landing looks like a lunge, and the legs come out
+  through a robe's skirt. `landPose` plays only in `free` and `guard`; a move begun
+  on landing hides it. `LAND.t` is the crouch, 0.12 s, deepest from `LAND.deep`, 6 m.
+- **On a ledge the figure is drawn off its place:** flush to the wall and let down
+  to the arms' length, as `p.y` is only `JUMP.reach` under the top. `f.ledge`
+  holds how far, and `ledgeEase` takes it back in 0.15 s. The hands are within
+  0.08 m of the edge in every class. A weapon in the hand points back over the
+  head.
+- The rigged Tanker has no clips for these yet. It follows the block figure, its
+  fallback for any state without one, at `bodyY`.
+- **The camera** is in `world.md`. It keeps the take-off's level through a hop.
+- **Sounds:** `SFX.jump`, `SFX.land(drop)`, `SFX.catchLedge`, `SFX.climb`
+  (`04_audio.js`). A step down off a lip is silent; a jump always lands with one.
 
 ## A world of blocks
 
@@ -290,6 +330,14 @@ by blocks but still goes over an edge, as a dodge does; it is to stop there.
   that should not score must have no `slot` (`scorePays`).
 
 ## Known problems
+
+- With a wall close behind the player the camera comes in to the head and the
+  figure fills the view; flush against one, only the weapon is seen. Nothing
+  hides or thins the figure there.
+- Over a low wall (2.2 m, 1.5 m behind) the raised view clears the player's head
+  but the wall hides the rest of them: only the line to the eye is asked for.
+- Walking under a slab with a steep pitch the view still swings, and the distance
+  steps by up to 3.3 m in a frame, as it goes under the slab's edge and out.
 
 - The outer edge of a world of blocks is the end of its floor, with no wall drawn.
 
@@ -321,6 +369,12 @@ by blocks but still goes over an edge, as a dodge does; it is to stop there.
 - `JUMP=1 SCRIPT=$PWD/tests/t58.mjs node test.mjs smoke`: the ledge grab. Its
   invariant: a hanging or climbing player always has room where they are, but for
   a lip beside them going in (`clear`), also in random play among moving blocks.
+- `JUMP=1 SCRIPT=$PWD/tests/t59.mjs node test.mjs smoke`: what is seen and heard.
+  "drawn at height" plays every class's moves at 0 and on a block 5 m up, logs
+  every call of the renderer and wants each 5 m higher: **a new effect drawn at a
+  fixed height fails it.** Look at `shots/t59-<class>.png` (each pose from behind
+  in the game's view, and under it from the side), `t59-camera.png` (the shadow and
+  the camera) and `t59-cave.png`. Run it with `FIGS=rigged` too.
 - `tests/lib/jump.mjs` is the set-up the jump's scripts share: `jstep`, whose
   body has `world(list, opts)`, `at`, `tap`, `down`, `up`, `run` and `near`.
 - `node tests/t26-build.mjs` opens the release page with a save a jump build

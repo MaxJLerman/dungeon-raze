@@ -71,7 +71,8 @@
   attack still starts the class dash while wading (`p.speed` is the slowed
   speed). Wading draws the body sunk by `WATER.sink` scaled by `waterAt`
   (`07_render.js`) and plays ripples and a wade sound. That depth is drawing
-  only: collision, hits, shots and the camera stay on the flat floor.
+  only: collision, hits, shots and the camera stay on the flat floor. A player
+  in the air sinks less, and not at all from 0.6 m up.
 - Presses are buffered for 0.3 seconds in `p.buf` so chained inputs feel
   responsive.
 - Melee attacks aim with `aimYaw`, which snaps to the lock target or a nearby

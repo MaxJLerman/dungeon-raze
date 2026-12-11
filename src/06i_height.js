@@ -40,14 +40,20 @@ function jumpOn() {
 // seconds a landing is still heard; runMem, the run the left thumb has let go
 // of, { x, z, t }, as it was over the ground; rode, how far a block has carried
 // them in this step, { x, y, z }; hang, the ledge held in "hang" and "climb",
-// else null (ledgeAt); ledgeOff, the last one let go of, as hang was; and
-// ledgeCD, seconds until that one can be caught again.
+// else null (ledgeAt); ledgeOff, the last one let go of, as hang was;
+// ledgeCD, seconds until that one can be caught again; and, for drawing alone,
+// stepY, how far the figure is still drawn over or under the feet after a step
+// they took at once (feetStep), and landT and landK, seconds left of a landing's
+// crouch and how deep it is, 0 to 1.
 const gravity = () => (8 * JUMP.h) / JUMP.air ** 2,
   leapV = () => (4 * JUMP.h) / JUMP.air;
 // How long a press waits for its moment on the ground, as any other does, and
 // how long a landing is heard
 const PRESS_T = 0.3,
   NOISE_T = 0.2;
+// How long a landing's crouch lasts, the fall that gives the deepest, and how
+// fast the drawn figure makes up a step of the feet (a rate, as damp takes)
+const LAND = { t: 0.12, deep: 6, ease: 18 };
 // The furthest a body goes along an axis before what it meets is asked again
 const PART = 0.25;
 // The states gravity leaves alone, and those that become "air" when the ground
@@ -65,7 +71,18 @@ function heightClear(p, y = 0) {
   p.runMem = { x: 0, z: 0, t: 0 };
   p.rode = { x: 0, y: 0, z: 0 };
   p.hang = p.ledgeOff = null;
-  p.ledgeCD = 0;
+  p.ledgeCD = p.stepY = p.landT = p.landK = 0;
+}
+// The feet go to y at once, over a lip or down off one: the figure is drawn
+// where they were and follows (LAND.ease), no further off than a lip is high
+function feetStep(p, y) {
+  p.stepY = clamp(p.stepY + p.y - y, -JUMP.step, JUMP.step);
+  p.y = y;
+}
+// One step of what is for drawing alone
+function lookStep(p, dt) {
+  if (p.stepY) p.stepY = Math.abs(p.stepY) < 0.001 ? 0 : damp(p.stepY, 0, LAND.ease, dt);
+  if (p.landT > 0) p.landT -= dt;
 }
 // A press of Jump waits: in the air for a landing, on the ground for a state
 // that allows it
@@ -106,6 +123,7 @@ function tryJump(p, dt) {
   p.tailGuard = false;
   p.state = "air";
   p.t = 0;
+  SFX.jump();
   return true;
 }
 // How much of the player's speed the water they stand in leaves them
@@ -312,7 +330,7 @@ function fallStep(p, dt, vx = 0, vz = 0, ry = 0) {
     if (!w.blocks.length && p.y === w.floorAt(p.x, p.z)) return;
     const s = footing(w, p);
     if (s) {
-      p.y = s.y;
+      if (s.y !== p.y) feetStep(p, s.y);
       p.on = s.b;
     } else {
       launch(p, vx, vz);
@@ -354,6 +372,8 @@ function fallStep(p, dt, vx = 0, vz = 0, ry = 0) {
 // The feet come down on s (supportAt), and the flight is over
 function land(p, s) {
   const w = G.world;
+  // up onto a lip, or down off the one a climb went in over
+  if (s.y > p.y || p.state === "climb") feetStep(p, s.y);
   p.y = s.y;
   p.vy = 0;
   p.air = false;
@@ -380,9 +400,14 @@ function land(p, s) {
   landed(p, p.topY - s.y);
 }
 // A landing, drop metres under the highest the feet have been: heard, from a
-// jump or from far enough up (enemyUpdate)
+// jump or from far enough up (enemyUpdate). One that is no step down off a lip
+// has its sound and bends the knees.
 function landed(p, drop) {
   if (p.leapt || drop >= JUMP.noise) p.noise = NOISE_T;
+  if (!p.leapt && drop <= JUMP.step + BLOCK_EPS) return;
+  p.landT = LAND.t;
+  p.landK = sat(drop / LAND.deep);
+  SFX.land(drop);
 }
 // What the step of the blocks does to the player, before their own: the one
 // stood on or held to carries them, and one that came up past falling feet
@@ -554,6 +579,8 @@ function ledgeCatch(p, ix, iz, dt) {
 function hangState(p, state) {
   p.state = state;
   p.t = 0;
+  if (state === "climb") SFX.climb();
+  else SFX.catchLedge();
 }
 // Puts the player where p.hang says, when there is room there. Returns whether
 // there was.

@@ -50,7 +50,7 @@
   take it at the point they ask about and assume nothing about its shape.
 - **The camera against the world** (`camUpdate`, `09_main.js`). It sits on
   a line back from a pivot at eye height, and `camReach(w, vx, vz, yaw,
-  pitch, D)` says how far: the furthest of 32 samples with room for the
+  pitch, D, py)` says how far: the furthest of 32 samples with room for the
   camera (`CAM_ROOM`, 0.4 m from rock, the vault and the floor) that the
   line reaches without passing through any of them (`CAM_SIGHT`, 0.05 m),
   never under `CAM_MIN` (0.6 m). Only the camera's own spot needs the
@@ -74,6 +74,23 @@
   299 to 222 (sewers); what is left is a wall really behind or between
   them. `tests/t22.mjs` places its culling views with `camShoulder` and
   `camReach`, so the two cannot drift apart.
+- **The camera at a height** (the jump, `height.md`). `camReach` and
+  `camShoulder` take `py`, the height the pivot's 1.62 m is over, and `camUpdate`
+  gives them `cam.py`. `camFollow` moves that: to the feet's height on the
+  ground, and in the air to the level they left until they are `CAM_UP` (1.5 m)
+  over it or `CAM_DOWN` (0.3 m) under it, at rate 12 and never further behind than
+  `CAM_LAG` (0.15) of the camera's distance, or a long fall takes the player off
+  the screen. Nobody in the air: it is 0 and the camera is where it always was.
+- **The camera among blocks.** With `w.blocks` empty none of this runs. A block
+  stops the line (`blockRay`) and the camera keeps `CAM_ROOM` from it
+  (`blockGap`); there `CAM_MIN` gives way, as a camera inside a block sees
+  nothing. Where that leaves under `CAM_LEAST` (2.2 m), `camTilt` changes the
+  pitch by the least of steps of 0.1 up to 0.6 that gives 2.2 m: raised over a
+  wall behind, but lowered first under a slab over the eye, as raising the view
+  there runs it into the slab. `camLean` eases it (rate 8), and steps on at once
+  where easing would bring the camera in. `cam.pitch` stays the player's own.
+  Only blocks near the camera are asked (`camWorld`). Every number is a first
+  guess.
 - **Rock.** `world.addRock(ax, az, bx, bz, r)` writes a capsule of rock into
   the field and returns an id; `removeRock(id)` and `clearRocks()` take it
   out again. `fieldFns` keeps a copy of the base field on the first rock, and

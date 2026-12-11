@@ -104,6 +104,11 @@ const cam = {
   fov: 1.08,
   px: 0,
   pz: 0,
+  // the height the pivot stands on, and the level it keeps through a hop
+  // (camFollow); and how far the view is raised over a block (camTilt)
+  py: 0,
+  lv: 0,
+  tilt: 0,
   sens: 0.0024,
 };
 const tap = (c) => {
@@ -2610,6 +2615,8 @@ function snapCam() {
   cam.pitch = 0.3;
   cam.px = G.player.x;
   cam.pz = G.player.z;
+  cam.py = cam.lv = feetY(G.player);
+  cam.tilt = 0;
 }
 // Starts a dungeon of the gate gid from a seed. Tests call this directly. big
 // builds the big cave, and only for a gate with big: any other gate's
@@ -2848,11 +2855,20 @@ function respawn() {
   else spawnEnemies();
   cam.px = p.x;
   cam.pz = p.z;
+  cam.py = cam.lv = p.y;
+  cam.tilt = 0;
   G.state = "play";
 }
 
 // ---- fx helpers ----
+// What is made at the player is made at the height of their feet (p.y, which a
+// co-op partner has not), and stays there.
+const feetY = (p) => p.y || 0;
+// The level of what the player lays on the ground at (x, z), seen from theirs
+const layY = (x, z) => supportAt(G.world, x, z, feetY(G.player)).y;
 function sparks(x, y, z, n, col, spd = 6, life = 0.4, size = 0.12) {
+  // they bounce off what is under them
+  const fl = supportAt(G.world, x, z, y).y + 0.05;
   for (let i = 0; i < n && G.parts.length < 700; i++) {
     const a = Math.random() * TAU,
       u = Math.random() * 2 - 1,
@@ -2870,6 +2886,7 @@ function sparks(x, y, z, n, col, spd = 6, life = 0.4, size = 0.12) {
       size,
       c: col,
       g: 9,
+      fl,
     });
   }
 }
@@ -2953,14 +2970,15 @@ function groveSoundsUpdate(dt) {
   if (Math.random() < r.puff * dt) SFX.puff();
 }
 function ghost(p) {
-  G.ghosts.push({ x: p.x, z: p.z, t: 0, c: p.cls.col });
+  G.ghosts.push({ x: p.x, y: feetY(p), z: p.z, t: 0, c: p.cls.col });
 }
-function explode(x, z, r, dmg, post, c) {
+// lv is the level it goes off on: where it is drawn
+function explode(x, z, r, dmg, post, c, lv = 0) {
   post *= G.player.cls.blastPost || 1;
   // a co-op client shows its blast to the other player
   if (NET) NET.onBlast(x, z, r, c);
-  G.rings.push({ x, z, r, t: 0, dur: 0.4, kind: "shock", c });
-  sparks(x, 0.8, z, 30, c, 9, 0.6, 0.15);
+  G.rings.push({ x, y: lv, z, r, t: 0, dur: 0.4, kind: "shock", c });
+  sparks(x, lv + 0.8, z, 30, c, 9, 0.6, 0.15);
   G.shake = Math.max(G.shake, r > 4.5 ? 0.9 : 0.45);
   SFX.slam();
   for (const e of G.enemies) {
@@ -3535,7 +3553,7 @@ function hurtPlayer(dmg, e, atk) {
   if (p.state === "guard" && facing && !atk.dot && (!atk.unb || fort)) {
     if (p.guardT <= p.parryWin || fort) {
       SFX.parry();
-      sparks(p.x + kdx * 0.7, 1.3, p.z + kdz * 0.7, 18, WHITE, 9, 0.35);
+      sparks(p.x + kdx * 0.7, feetY(p) + 1.3, p.z + kdz * 0.7, 18, WHITE, 9, 0.35);
       G.slowT = Math.max(G.slowT, 0.16);
       G.shake = Math.max(G.shake, 0.35);
       G.flashWhite = 0.5;
@@ -3576,7 +3594,7 @@ function hurtPlayer(dmg, e, atk) {
     p.kx = -kdx * 4;
     p.kz = -kdz * 4;
     SFX.block();
-    sparks(p.x + kdx * 0.6, 1.2, p.z + kdz * 0.6, 6, WHITE, 5, 0.25);
+    sparks(p.x + kdx * 0.6, feetY(p) + 1.2, p.z + kdz * 0.6, 6, WHITE, 5, 0.25);
     G.shake = Math.max(G.shake, 0.3);
     if (c.counter) p.shieldFx = Math.max(p.shieldFx, 0.6);
     if (p.posture >= p.maxPosture) {
@@ -3616,7 +3634,7 @@ function hurtPlayer(dmg, e, atk) {
     p.kx = -kdx * kb;
     p.kz = -kdz * kb;
   }
-  sparks(p.x, 1.2, p.z, atk.dot ? 5 : 10, RED, 5);
+  sparks(p.x, feetY(p) + 1.2, p.z, atk.dot ? 5 : 10, RED, 5);
   if (p.hp <= 0) {
     playerDie();
     return "hit";
@@ -3879,12 +3897,14 @@ function fire(spec, a, extra) {
     s = Object.assign({}, spec, extra);
   G.projs.push({
     x: p.x + Math.sin(a) * 0.7,
-    y: s.y || 1.25,
+    y: feetY(p) + (s.y || 1.25),
     z: p.z + Math.cos(a) * 0.7,
     vx: Math.sin(a) * s.speed,
     vz: Math.cos(a) * s.speed,
     life: s.life || 1.2,
     own: "p",
+    // the level it was fired on
+    lv: feetY(p),
     dmg: s.dmg,
     post: s.post,
     kind: s.kind,
@@ -3949,7 +3969,7 @@ function startDodge(ix, iz, il, free) {
   ghost(p);
   if (d.warp) {
     SFX.blink();
-    sparks(p.x, 1.1, p.z, 12, p.cls.col, 4, 0.4);
+    sparks(p.x, feetY(p) + 1.1, p.z, 12, p.cls.col, 4, 0.4);
   } else SFX.dodge();
   if (G.world.waterAt(p.x, p.z) > 0.5) {
     splash(p.x, p.z);
@@ -4032,7 +4052,7 @@ function startBlink(ix, iz, il) {
   p.buf = null;
   SFX.blink();
   ghost(p);
-  sparks(p.x, 1.1, p.z, 14, CYAN, 4, 0.5);
+  sparks(p.x, feetY(p) + 1.1, p.z, 14, CYAN, 4, 0.5);
   return true;
 }
 // The hall plaque the player is at: within 2.6 m of its face and roughly in
@@ -4298,7 +4318,7 @@ function useSpecial(ix, iz, il) {
     p.buff = "berserk";
     p.buffT = 8;
     SFX.roar();
-    sparks(p.x, 1.2, p.z, 30, ORANGE, 7, 0.6);
+    sparks(p.x, feetY(p) + 1.2, p.z, 30, ORANGE, 7, 0.6);
     G.shake = 0.6;
     say("BERSERK", "crit", 1);
   } else if (sp.id === "fortress") {
@@ -4306,7 +4326,7 @@ function useSpecial(ix, iz, il) {
     p.buffT = 6;
     SFX.shrine();
     SFX.parry();
-    sparks(p.x, 1.2, p.z, 30, GOLD, 6, 0.6);
+    sparks(p.x, feetY(p) + 1.2, p.z, 30, GOLD, 6, 0.6);
     say("FORTRESS", "good", 1);
   } else if (sp.id === "meteor") {
     let tx, tz;
@@ -4345,8 +4365,10 @@ function useSpecial(ix, iz, il) {
       }
       p.yaw = a;
     }
+    const lv = layY(tx, tz);
     G.rings.push({
       x: tx,
+      y: lv,
       z: tz,
       r: 5.5,
       t: 0,
@@ -4362,6 +4384,7 @@ function useSpecial(ix, iz, il) {
       dmg: 75,
       post: 60,
       c: VIOLET,
+      lv,
       beam: true,
     });
     SFX.tele(true);
@@ -4403,7 +4426,7 @@ function useSpecial(ix, iz, il) {
     G.ward = { t: HEALER.wardT, cd: 0, first: 0, x: p.x, z: p.z, y: HEALER.wardY, aim: null, dash: 0 };
     wardPlace(G.ward, p);
     SFX.shrine();
-    sparks(G.ward.x, 1.4, G.ward.z, 24, wardPale(p.cls.col), 4, 0.7);
+    sparks(G.ward.x, feetY(p) + 1.4, G.ward.z, 24, wardPale(p.cls.col), 4, 0.7);
     say("GUARDIAN", "good", 1);
   } else if (sp.id === "volley") {
     const a = aimRanged();
@@ -4636,7 +4659,7 @@ function useTool(ix, iz, il) {
   } else if (id === "nova") {
     p.throwT = 0.35;
     p.iframe = Math.max(p.iframe, 0.25);
-    explode(p.x, p.z, 5, 12, 32, VIOLET);
+    explode(p.x, p.z, 5, 12, 32, VIOLET, feetY(p));
   } else if (id === "sticky") {
     const a = p.lock ? Math.atan2(p.lock.x - p.x, p.lock.z - p.z) : aimRanged();
     p.yaw = a;
@@ -4667,7 +4690,7 @@ function useTool(ix, iz, il) {
     p.yaw = a;
     p.throwT = 0.25;
   } else if (id === "mine") {
-    plantMine(p.x, p.z);
+    plantMine(p.x, p.z, feetY(p));
     p.throwT = 0.3;
     SFX.mine();
   } else if (id === "leap") {
@@ -4698,7 +4721,7 @@ function swingArcs(p, m) {
     G.arcs.push({
       lance: true,
       x: p.x,
-      y: 1.2,
+      y: feetY(p) + 1.2,
       z: p.z,
       yaw: p.yaw,
       len: m.range + 0.3,
@@ -4724,7 +4747,7 @@ function swingArcs(p, m) {
       sz = Math.sin(p.yaw) * 0.5 * m.dir;
     G.arcs.push({
       x: p.x + Math.sin(p.yaw) * d + sx,
-      y: 1.2,
+      y: feetY(p) + 1.2,
       z: p.z + Math.cos(p.yaw) * d + sz,
       yaw: p.yaw,
       tilt: m.tilt,
@@ -4741,7 +4764,7 @@ function swingArcs(p, m) {
     const wd = m.wide || 1;
     G.arcs.push({
       x: p.x,
-      y: 1.2,
+      y: feetY(p) + 1.2,
       z: p.z,
       yaw: p.yaw,
       tilt: m.tilt,
@@ -4756,7 +4779,7 @@ function swingArcs(p, m) {
     if (m.dbl)
       G.arcs.push({
         x: p.x,
-        y: 1.2,
+        y: feetY(p) + 1.2,
         z: p.z,
         yaw: p.yaw,
         tilt: -m.tilt,
@@ -4775,6 +4798,7 @@ function playerUpdate(dt) {
     w = G.world,
     c = p.cls;
   rideStep(p);
+  lookStep(p, dt);
   p.flash = Math.max(0, p.flash - dt * 5);
   if (p.noise > 0) p.noise -= dt;
   if (p.runMem.t > 0) p.runMem.t -= dt;
@@ -4843,7 +4867,7 @@ function playerUpdate(dt) {
     else if (Math.random() < dt * 14)
       sparks(
         p.x,
-        0.4 + Math.random() * 1.2,
+        feetY(p) + 0.4 + Math.random() * 1.2,
         p.z,
         1,
         p.buff === "berserk" ? ORANGE : GOLD,
@@ -5111,6 +5135,7 @@ function playerUpdate(dt) {
             b.dmg,
             b.post,
             c.col,
+            feetY(p),
           );
           SFX.thud(true);
         } else if (m.proj) {
@@ -5200,7 +5225,7 @@ function playerUpdate(dt) {
         // or one the player did not press, does not
         p.state = p.dFree || p.pdUsed ? "free" : "dtail";
         p.t = 0;
-        if (c.dodge.warp) sparks(p.x, 1.1, p.z, 10, c.col, 4, 0.4);
+        if (c.dodge.warp) sparks(p.x, feetY(p) + 1.1, p.z, 10, c.col, 4, 0.4);
       }
       break;
     }
@@ -5258,7 +5283,7 @@ function playerUpdate(dt) {
         p.flasks--;
         p.hp = Math.min(p.maxHp, p.hp + 45);
         SFX.heal();
-        sparks(p.x, 1.2, p.z, 14, [0.4, 1, 0.5], 3, 0.7);
+        sparks(p.x, feetY(p) + 1.2, p.z, 14, [0.4, 1, 0.5], 3, 0.7);
       }
       if (p.t > 0.9) p.state = "free";
       if (p.buf === "dodge" && p.t < 0.4) doAct("dodge");
@@ -5276,7 +5301,7 @@ function playerUpdate(dt) {
         // online, the host judges who else it reaches (never this player again)
         if (NET) NET.onMend();
         SFX.heal();
-        sparks(p.x, 1.2, p.z, 14, [0.4, 1, 0.5], 3, 0.7);
+        sparks(p.x, feetY(p) + 1.2, p.z, 14, [0.4, 1, 0.5], 3, 0.7);
       }
       break;
     }
@@ -5308,7 +5333,7 @@ function playerUpdate(dt) {
         G.arcs.push({
           lance: true,
           x: p.x,
-          y: sniper ? 1.45 : 1.2,
+          y: feetY(p) + (sniper ? 1.45 : 1.2),
           z: p.z,
           yaw: p.yaw,
           len: sniper ? Math.hypot(e.x - p.x, e.z - p.z) : 3.5,
@@ -5347,6 +5372,7 @@ function playerUpdate(dt) {
             dmg: 50,
             post: 50,
             c: c.col,
+            lv: feetY(p),
           });
           SFX.thud(true);
           SFX.mine();
@@ -5415,7 +5441,7 @@ function playerUpdate(dt) {
         p.x = p.bx;
         p.z = p.bz;
         if (p.bT) p.yaw = Math.atan2(p.bT.x - p.x, p.bT.z - p.z);
-        sparks(p.x, 1.1, p.z, 14, CYAN, 4, 0.5);
+        sparks(p.x, feetY(p) + 1.1, p.z, 14, CYAN, 4, 0.5);
         ghost(p);
       }
       if (p.bT && p.t >= 0.2 && !p.bHit) {
@@ -5424,7 +5450,7 @@ function playerUpdate(dt) {
         G.arcs.push({
           lance: true,
           x: p.x,
-          y: 1.2,
+          y: feetY(p) + 1.2,
           z: p.z,
           yaw: p.yaw,
           len: 3,
@@ -6221,10 +6247,11 @@ function enemyUpdate(e, dt) {
 // spot, it goes off after STICKY.t seconds and hurts the thrower too, at
 // STICKY.self of the damage, through hurtPlayer.
 const STICKY = { t: 3, r: 3.5, dmg: 45, post: 40, self: 0.5 };
-function plantBomb(x, z, e) {
+function plantBomb(x, z, e, lv = 0) {
   G.bombs.push({
     x,
-    y: e ? 1.1 : 0.4,
+    y: lv + (e ? 1.1 : 0.4),
+    lv,
     z,
     e,
     ox: e ? x - e.x : 0,
@@ -6241,7 +6268,7 @@ function bombsUpdate(dt) {
     // it drops where it is
     if (b.e && (b.e.dead || b.e.hidden || b.e.aloft)) {
       b.e = null;
-      b.y = 0.4;
+      b.y = b.lv + 0.4;
     }
     if (b.e) {
       b.x = b.e.x + b.ox;
@@ -6253,7 +6280,7 @@ function bombsUpdate(dt) {
     b.t -= dt;
     if (b.t > 0 && Math.floor(b.t / per) !== was) SFX.beep();
     if (b.t <= 0) {
-      explode(b.x, b.z, STICKY.r, STICKY.dmg, STICKY.post, CRIMSON);
+      explode(b.x, b.z, STICKY.r, STICKY.dmg, STICKY.post, CRIMSON, b.lv);
       if (
         Math.hypot(p.x - b.x, p.z - b.z) < STICKY.r + 0.5 &&
         w.los(b.x, b.z, p.x, p.z)
@@ -6328,6 +6355,7 @@ function startCaveIn(tx, tz) {
     yaw,
     t: CAVEIN.fuse,
     phase: "fuse",
+    lv: layY(tx, tz),
     fx: p.x,
     fz: p.z,
     ax: tx - ux * ea,
@@ -6350,7 +6378,7 @@ function crumbleCave(c) {
   for (const e of G.enemies) e.route = null;
   SFX.crumble();
   for (let s = 0; s <= 1; s += 0.1)
-    sparks(lerp(c.ax, c.bx, s), 0.8, lerp(c.az, c.bz, s), 3, [0.55, 0.5, 0.45], 3, 0.8, 0.22);
+    sparks(lerp(c.ax, c.bx, s), c.lv + 0.8, lerp(c.az, c.bz, s), 3, [0.55, 0.5, 0.45], 3, 0.8, 0.22);
   c.gone = true;
 }
 function caveImpact(c) {
@@ -6398,7 +6426,7 @@ function caveImpact(c) {
   for (let s = 0; s <= 1; s += 0.1)
     sparks(
       lerp(c.ax, c.bx, s),
-      0.6,
+      c.lv + 0.6,
       lerp(c.az, c.bz, s),
       4,
       [0.55, 0.5, 0.45],
@@ -6421,7 +6449,7 @@ function caveUpdate(dt) {
     } else if (c.t <= 0) crumbleCave(c);
     else if (c.t < CAVEIN.crumble && Math.random() < dt * 12) {
       const s = Math.random();
-      sparks(lerp(c.ax, c.bx, s), 1.2, lerp(c.az, c.bz, s), 2, [0.55, 0.5, 0.45], 1.5, 0.6, 0.15);
+      sparks(lerp(c.ax, c.bx, s), c.lv + 1.2, lerp(c.az, c.bz, s), 2, [0.55, 0.5, 0.45], 1.5, 0.6, 0.15);
     }
   }
   G.caveins = G.caveins.filter((c) => !c.gone);
@@ -6442,9 +6470,10 @@ const MINE = {
   cap: 8,
   chain: 0.12,
 };
-function plantMine(x, z) {
+// lv is the level it lies on
+function plantMine(x, z, lv = 0) {
   const w = G.world,
-    m = { x, z, t: 0, links: [], fuse: null };
+    m = { x, z, lv, t: 0, links: [], fuse: null };
   let best = null,
     bd = MINE.link;
   for (const o of G.mines) {
@@ -6515,7 +6544,7 @@ function minesUpdate(dt) {
 function blowMine(m) {
   const w = G.world;
   dropMine(m);
-  explode(m.x, m.z, MINE.r, MINE.dmg, MINE.post, HAZARD);
+  explode(m.x, m.z, MINE.r, MINE.dmg, MINE.post, HAZARD, m.lv);
   for (const o of G.mines)
     if (
       o.fuse === null &&
@@ -6560,7 +6589,7 @@ function openRift(x, z, yaw) {
     uz = -Math.sin(yaw);
   for (let d = -RIFT.half; d <= RIFT.half + 1e-6; d += RIFT.half / 3)
     if (w.fieldAt(x + ux * d, z + uz * d) < 0.3) return "room";
-  const e = { x, z, yaw, t: 0, life: RIFT.life, id: ++riftId };
+  const e = { x, y: layY(x, z), z, yaw, t: 0, life: RIFT.life, id: ++riftId };
   // the oldest goes; a pair is never more than two
   while (G.rifts.length >= 2) G.rifts.shift();
   G.rifts.push(e);
@@ -6718,7 +6747,7 @@ function dropSpot(x, z) {
 }
 function startDrop(x, z) {
   const [lx, lz] = dropSpot(x, z),
-    h = { x, z, t: 0, lx, lz };
+    h = { x, z, lv: layY(x, z), t: 0, lx, lz };
   G.holes.push(h);
   SFX.hole();
   return h;
@@ -6885,7 +6914,7 @@ function projUpdate(dt) {
     const wall = w.fieldAt(pr.x, pr.z) < 0.12;
     if (pr.kind === "sticky" && (wall || pr.life <= 0)) {
       // it sticks where it stopped, a step back from a wall
-      plantBomb(pr.x - pr.vx * dt, pr.z - pr.vz * dt, null);
+      plantBomb(pr.x - pr.vx * dt, pr.z - pr.vz * dt, null, pr.lv);
       pr.life = -1;
       continue;
     }
@@ -6898,6 +6927,7 @@ function projUpdate(dt) {
           pr.dmg,
           pr.post,
           pr.c,
+          pr.lv,
         );
       else if (wall) sparks(pr.x, pr.y, pr.z, 6, pr.c, 4, 0.3);
       pr.life = -1;
@@ -6953,7 +6983,7 @@ function projUpdate(dt) {
             break;
           }
           if (pr.aoe) {
-            explode(pr.x, pr.z, pr.aoe, pr.dmg, pr.post, pr.c);
+            explode(pr.x, pr.z, pr.aoe, pr.dmg, pr.post, pr.c, pr.lv);
             // a burst passes over one up in the wall, so the shot that
             // struck it lands its damage on it itself
             if (e.aloft)
@@ -7084,7 +7114,7 @@ function update(dt) {
   for (const q of G.pending) {
     q.t -= dt;
     if (q.t <= 0) {
-      explode(q.x, q.z, q.r, q.dmg, q.post, q.c);
+      explode(q.x, q.z, q.r, q.dmg, q.post, q.c, q.lv);
       G.flashWhite = 0.4;
     }
   }
