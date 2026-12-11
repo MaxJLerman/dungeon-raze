@@ -30,6 +30,19 @@ export default [
   const god = DF.DEV.god, more = G.enemies.length > a.enemies;
   DF.devGod(false); DF.enterHub();
   return { pass: a.scene === "cave" && a.enemies > 0 && a.near > 0 && b.near > 0 && more && god && G.world !== big0, a, b };`),
+  step("the course scene stands the player at the tower's foot", `
+  // the test world's scene (docs/notes/dev-menu.md): last of the default scenes, the tower's pad, no enemies, no god mode
+  const god = DF.DEV.god, c = {};
+  c.listed = DF.DEV_FRAME_SCENES.join() === "hall,cave,big,course";
+  const a = DF.devFrameScene("course"), k = DF.courseOf(G.world, "tower"), p = G.player;
+  c.scene = a.scene === "course" && a.enemies === 0 && a.near === 0 && G.state === "play" && G.zone === "course";
+  c.foot = G.course.at === "tower" && Math.abs(p.x - k.pad.x) < 0.01 && Math.abs(p.z - k.pad.z) < 0.01 && p.y === k.pad.y && !p.air;
+  c.god = DF.DEV.god === god;
+  c.label = $("#devFrame").textContent === "Frame test (about 130 s)";
+  const r = await DF.devFrameTest({ secs: 0.3, settle: 0, scenes: ["course"] }), row = r.rows[0];
+  c.row = r.rows.length === 1 && row.scene === "course" && row.n >= 1 && row.med > 0 && row.paused === false && row.tris > 0 && row.enemies === 0 && !/NaN|undefined|paused/.test($("#devFrames").textContent);
+  DF.devGod(false); DF.enterHub();
+  return { pass: Object.values(c).every(Boolean), ...c, row };`),
   step("a frame test returns a row a scene and shows it", `
   const r = await DF.devFrameTest({ secs: 0.2, settle: 0, scenes: ["hall"] });
   const row = r.rows[0], cells = $("#devFrames").textContent;

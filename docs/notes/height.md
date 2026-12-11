@@ -5,7 +5,7 @@ So far there is the switch, the keys, the controller button, the Jump bar on a
 phone, worlds that can hold solid blocks, the jump itself (the player has a
 height, stands on blocks and falls), the ledge grab, all that is seen and
 heard of them (the camera, the shadow, the poses and the sounds), and the test
-world with courses 1 to 7. Fights do not
+world with courses 1 to 7, and the dev menu's steppers for the numbers. Fights do not
 know of height, and enemies, shots, Blink, Grapple, rifts
 and an execution's step in know of no block. Leap Shot's spring back is stopped
 by blocks but still goes over an edge, as a dodge does; it is to stop there.
@@ -446,6 +446,30 @@ by blocks but still goes over an edge, as a dodge does; it is to stop there.
   1.97 s for the ranger. With 2 m steps the ranger ran past them and died on the
   last climb.
 
+## Tuning (`src/dev/30_jump.js`)
+
+- Seven numbers of `JUMP` have steppers on the dev screen, under the test world's row:
+  `h`, `air`, `steer`, `late`, `early`, `reach` and `climb`. They act at once (`gravity()`
+  and `leapV()` read `JUMP` each step), are kept on the device under
+  `dungeon-raze.jumptune` until "Reset the numbers", and a line of text lists all seven for
+  the owner to send back (`dev-menu.md`, "Tuning"). The others (`step`, `fall`, `foot`, ...)
+  are not offered: the courses' sizes were drawn against them.
+- Only the dev file lays the values over `JUMP`; core code reads `JUMP` and nothing else.
+  A release build has no trace, and in a co-op run the jump is off.
+- **Changing a number can break a course.** The courses are sized for the slowest class
+  with the first guesses (`h` 1.3, `air` 0.7, `reach` 1.6). t60's and t61's drivers run
+  with whatever `JUMP` holds, so run them with the numbers reset (a fresh browser has).
+- **`tests/lib/course.mjs`** holds what t60 and t61 share on top of `jstep`: the page
+  helpers (`course(id)`, `atPad`, `snap`, `until`, ...) and `drive(cls, id, each)`, the
+  driver that plays a class through a course on keys alone (the camera turned to the next
+  point, the stick, sprint, a jump at an edge or before a higher block, `wait` points) and
+  puts the class back to the tanker when it is done. `each()` runs after every step. t61
+  steps the camera there and reads `cam.cd` and `onScreen()` (`lib/jump.mjs`).
+- **The camera on the way** (t61): the tanker through all seven courses and the other eight
+  classes through `sprint`, `ledges` and `movers`, each within 90 s of play, the camera never
+  within 1.5 m of the player (`cam.cd`: 5.6 m on the flat, 2.2 m, `CAM_LEAST`, at the tower)
+  and the player in view in every step.
+
 ## Known problems
 
 - A rider lifted into a still block above is not counted as squeezed:
@@ -525,7 +549,16 @@ by blocks but still goes over an edge, as a dodge does; it is to stop there.
   Look at `shots/t60-<course>.png`, `t60-movers-moving.png` and
   `t60-rise-floor.png`: every top edge must stand out from its side and from the
   floor beyond it.
+- `JUMP=1 SCRIPT=$PWD/tests/t61.mjs node test.mjs smoke`: the tuning and the run through
+  the courses. "The slowest class gets round" and "and the others" are the driver of
+  `lib/course.mjs` with the camera watched (Tuning, above). "Tuning": `h` up one step
+  raises the next jump's top by 0.05 within 0.02, each of the seven moves by its step both
+  ways, a kept tuning is read again by `devTuneLoad`, bad kept data is ignored, the
+  reset brings back 1.3 and keeps nothing, the buttons work. Look at `shots/t61-tune.png`.
+  `t26` has a step for the frame test's `course` scene, and `t26-build` that a release
+  build has no trace of the tuning.
 - `tests/lib/jump.mjs` is the set-up the jump's scripts share: `jstep`, whose
-  body has `world(list, opts)`, `at`, `tap`, `down`, `up`, `run` and `near`.
+  body has `world(list, opts)`, `at`, `tap`, `down`, `up`, `run`, `near`, `all` and `onScreen`.
+  `tests/lib/course.mjs` adds the test world's helpers and the driver, for t60 and t61.
 - `node tests/t26-build.mjs` opens the release page with a save a jump build
   wrote and checks that no jump shows and that Dodge is on Space.

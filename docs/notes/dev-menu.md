@@ -73,11 +73,28 @@
   `devCourse(id = null)` (on `DF`) runs the core `enterCourse(id)`, the course's pad
   or the middle with none, and plays (`height.md`, "The test world"). The zone
   records nothing, so it sets no `DEV.run`. It works with the jump switched off too.
-- **Frame test** (`#devFrame` "Frame test (about 100 s)", `devFrameTest(opts)`,
+- **Tuning** (the rows under Test world, `src/dev/30_jump.js`): a minus, the number and
+  a plus for each of seven numbers of `JUMP` (`JUMP_TUNE`): `h` 0.05, `air` 0.05, `steer` 1,
+  `late` 0.02, `early` 0.02, `reach` 0.1 and `climb` 0.05, each with its range, then a line of
+  the values (`devTuneText()`: `h 1.3, air 0.7, ...`, a moved one marked with `*`) to send back
+  and "Reset the numbers". `devTune(key, dir)` (on `DF`) moves one a step at once, within
+  its range, and returns it (`null` for a key not listed); `devTuneReset()` and
+  `devTuneLoad()` are on `DF` too. **Unlike the rest of the menu this is saved:** the values
+  that differ from the core's, under `dungeon-raze.jumptune` in localStorage, read at every
+  load (`devTuneLoad`: the core's numbers first, then the kept ones that are numbers in
+  range; anything else is ignored) inside the `devHost` check, so only a local page reads
+  it. Core never reads it and a release build has no dev file, so no tuning reaches a
+  published page (`t26-build` looks for `jumptune` there); a co-op run has the jump off, and
+  every height rule asks `jumpOn()`, so the numbers are not used there. A page with no
+  storage keeps a change for that page only. t61 tests it (`height.md`).
+- **Frame test** (`#devFrame` "Frame test (about 130 s)", `devFrameTest(opts)`,
   `devFrameScene(name)`, `frameStats(ms)`, `DEV_FRAME_SCENES`, all on `DF`; the
-  button and the table `#devFrames` are under Unlock hidden classes and God mode) times frames in three
+  button and the table `#devFrames` are under Unlock hidden classes and God mode) times frames in four
   fixed scenes to take a baseline on a phone: `hall` (`enterHub`), `cave`
-  (`enterCave("cave", 99)`) and `big` (the same seed, `big`). In a cave
+  (`enterCave("cave", 99)`), `big` (the same seed, `big`) and `course`
+  (`enterCourse("tower")`: the test world, the player at the tower's pad, its foot,
+  looking along its lane, with no enemy and no god mode; the jump need not be on).
+  `DEV_FRAME_SCENES` lists them in that order. In a cave
   `devFrameScene` sets `DEV.run`, turns god mode on and stands the player on the
   node of `world.path` with the most living enemies (neither `dead` nor `gone`)
   within 25 m, facing their mean position. `devFrameTest({ secs = 30, settle = 3,

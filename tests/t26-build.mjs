@@ -130,6 +130,8 @@ try {
   check("the release build has no Warden for two row", !rel.includes("devWarden") && !rel.includes("data-dev-w2"));
   check("the dev build has the jump's switch", dev.includes("setJump"));
   check("the release build has no switch for the jump", !rel.includes("setJump") && !rel.includes("devJump"));
+  check("the dev build has the jump's tuning", dev.includes("devTune") && dev.includes("dungeon-raze.jumptune"));
+  check("the release build has no trace of the jump's tuning", !rel.includes("devTune") && !rel.includes("jumptune") && !rel.includes("JUMP_TUNE") && !rel.includes("JUMP_BASE"));
   check("the release build keeps the inert seam", rel.includes("let DEV = null"));
   check("the release build carries the co-op host copy", rel.includes("const COOP_HOST_SRC = "));
   check(

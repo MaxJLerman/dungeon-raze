@@ -16,6 +16,8 @@
 //                       Returns the steps run
 //   near(a, b, e)       a is within e (0.01) of b
 //   all(c, more)        a result that passes when every value of c is true
+//   onScreen()          the player's middle (1 m over the feet) is inside the view as last set by
+//                       the camera's step
 export const jstep = (name, body, shot) => ({
   name,
   shot,
@@ -25,6 +27,7 @@ export const jstep = (name, body, shot) => ({
   const tap = (a) => { DF.taps[DF.BIND[a]] = true; }, down = (a) => { DF.keys[DF.BIND[a]] = true; }, up = (a) => { DF.keys[DF.BIND[a]] = false; };
   const run = (s, each, hz = 60) => { const n = Math.round(s * hz); for (let i = 0; i < n; i++) { if (each && each(i) === false) return i; DF.update(1 / hz); for (const k in DF.taps) DF.taps[k] = false; } return n; };
   const near = (a, b, e = 0.01) => Math.abs(a - b) <= e;
+  const onScreen = () => { const s = DF.R.toScreen(p.x, p.y + 1, p.z), c = document.querySelector("canvas"); return !!s && s[0] > 0 && s[0] < c.clientWidth && s[1] > 0 && s[1] < c.clientHeight; };
   const all = (c, more) => ({ pass: Object.values(c).every((v) => v === true), ...c, ...more });
   ${body} })()`,
 });
