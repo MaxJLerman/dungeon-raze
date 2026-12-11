@@ -41,9 +41,9 @@ function jumpOn() {
 // of, { x, z, t }, as it was over the ground; rode, how far a block has carried
 // them in this step, { x, y, z }; hang, the ledge held in "hang" and "climb",
 // else null (ledgeAt); ledgeOff, the last one let go of, as hang was;
-// ledgeCD, seconds until that one can be caught again; slide, slideA and sepY,
-// the enemy whose head they came down on and which way they slide off it, and
-// the feet at the last separate (slidePush); and, for drawing alone,
+// ledgeCD, seconds until that one can be caught again; slide, slideStuck and
+// sepY, the enemy whose head they came down on, the way off it that made no
+// headway, and the feet at the last separate (slidePush); and, for drawing alone,
 // stepY, how far the figure is still drawn over or under the feet after a step
 // they took at once (feetStep), and landT and landK, seconds left of a landing's
 // crouch and how deep it is, 0 to 1.
@@ -74,7 +74,7 @@ function heightClear(p, y = 0) {
   p.rode = { x: 0, y: 0, z: 0 };
   p.hang = p.ledgeOff = null;
   p.ledgeCD = p.stepY = p.landT = p.landK = 0;
-  p.slide = null;
+  p.slide = p.slideStuck = null;
   p.sepY = y;
 }
 // The feet go to y at once, over a lip or down off one: the figure is drawn
@@ -750,8 +750,14 @@ function blowReaches(e, lo = -0.3, hi = 2.2) {
 // (atkReaches). Where it stands on the flat is the caller's to ask.
 const burstReaches = (e, lv, r) => bodyIn(e, lv - r, lv + r);
 // The level a shot of the player's bursts or sticks on where it stops at
-// (x, z): the one under it in a world of blocks, else the one it was fired on
-const stopLv = (w, x, z, pr) => (w.blocks.length ? supportAt(w, x, z, pr.y).y : pr.lv);
+// (x, z): with the jump on the one under it, so an orb that runs out in the air
+// bursts over where it is; with it off the one it was fired on, as ever
+const stopLv = (w, x, z, pr) => (jumpOn() || w.blocks.length ? supportAt(w, x, z, pr.y).y : pr.lv);
+// Whether a shot that went from (ox, oy, oz) to where it is now stops: at a
+// block in its way, or, with the jump on in any world, under the floor
+const shotStops = (w, pr, ox, oy, oz) =>
+  (w.blocks.length > 0 && blockRay(w, ox, oy, oz, pr.x, pr.y, pr.z) < 1) ||
+  (jumpOn() && pr.y < w.floorAt(pr.x, pr.z));
 // Whether a burst with its middle at (x, y, z) sees the middle of e's body: a
 // block between shields it, as a wall does (w.los alone in a world without blocks)
 function burstSees(x, y, z, e) {
@@ -809,20 +815,40 @@ const bodiesMeet = (e) => bodyIn(e, G.player.y, G.player.y + JUMP.body);
 // How fast a player come down on an enemy's head slides off it, m/s, a first
 // guess: 0.1 m a step at 60 a second, so it is never thrown
 const BODY_SLIDE = 6;
+// The way off e nearest the angle a whose way out, just clear of it on its
+// level, has room for the player (walls, the ceiling, blocks), but the way that
+// last made no headway (p.slideStuck); null if there is none. Sixteen ways,
+// nearest first, so the way kept from step to step does not flicker.
+function slideWay(p, e, a, m) {
+  const w = G.world,
+    lv = e.lv || 0;
+  for (let i = 0; i <= 8; i++)
+    for (const s of i && i < 8 ? [1, -1] : [1]) {
+      const b = a + (s * i * PI) / 8;
+      if (p.slideStuck !== null && Math.abs(angDiff(b, p.slideStuck)) < 0.2) continue;
+      if (roomAt(w, e.x + Math.sin(b) * (m + 0.05), e.z + Math.cos(b) * (m + 0.05), lv, p.r, JUMP.body)) return b;
+    }
+  return null;
+}
 // The push that takes the player out of e, whose bodies meet: (dx, dz) from e
 // to them, d its length, m the sum of the radii. A player who came down on its
-// head (their feet over it at the last separate, p.sepY) slides off, at
-// BODY_SLIDE, the way they face away from if right over its middle; that goes
-// on, on the ground too, until they are clear of it. Else null: the push of
-// the flat. Returns { x, z }, the player's share alone.
+// head (their feet over it at the last separate, p.sepY) slides off at
+// BODY_SLIDE, straight out from its middle (the way they face away from if
+// right over it), or the nearest way with room if a wall or a block is there
+// (slideWay); that goes on, on the ground too, until they are clear of it.
+// Else null: the push of the flat, and so too with no way out. Returns
+// { x, z }, the player's share alone.
 function slidePush(p, e, dx, dz, d, m, dt) {
   if (!jumpOn()) return null;
   if (p.slide !== e) {
     if (p.sepY < (e.lv || 0) + (e.def.top ?? JUMP.body) - BLOCK_EPS) return null;
     p.slide = e;
-    p.slideA = d > 1e-3 ? Math.atan2(dx, dz) : p.yaw + PI;
+    p.slideStuck = null;
   }
-  if (d > 1e-3) p.slideA = Math.atan2(dx, dz);
-  const k = Math.min(m - d, BODY_SLIDE * dt);
-  return { x: Math.sin(p.slideA) * k, z: Math.cos(p.slideA) * k };
+  const b = slideWay(p, e, d > 1e-3 ? Math.atan2(dx, dz) : p.yaw + PI, m);
+  if (b === null) return null;
+  // how far along b takes them clear: |(dx, dz) + t (sin b, cos b)| = m
+  const u = dx * Math.sin(b) + dz * Math.cos(b),
+    k = Math.min(-u + Math.sqrt(Math.max(0, u * u - d * d + m * m)), BODY_SLIDE * dt);
+  return { x: Math.sin(b) * k, z: Math.cos(b) * k };
 }

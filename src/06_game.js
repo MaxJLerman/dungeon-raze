@@ -6981,10 +6981,7 @@ function projUpdate(dt) {
           : Math.min(pr.yTo, pr.y + pr.vy * dt);
     // a shot stops at a block in its way, and at the floor. One of the
     // player's that bursts or sticks does so there, on the level under it
-    if (
-      w.blocks.length &&
-      (blockRay(w, ox, oy, oz, pr.x, pr.y, pr.z) < 1 || pr.y < w.floorAt(pr.x, pr.z))
-    ) {
+    if (shotStops(w, pr, ox, oy, oz)) {
       if (pr.own === "p" && pr.kind === "sticky") plantBomb(ox, oz, null, supportAt(w, ox, oz, oy).y);
       else if (pr.own === "p" && pr.aoe) explode(ox, oz, pr.aoe, pr.dmg, pr.post, pr.c, supportAt(w, ox, oz, oy).y);
       else sparks(ox, oy, oz, 6, pr.c, 4, 0.3);
@@ -7148,8 +7145,15 @@ function separate(dt = 1 / 60) {
         m = a.r + p.r,
         // come down on its head: only the player moves, and a little a step
         sl = d < m ? slidePush(p, a, dx, dz, d, m, dt) : null;
-      if (sl) blockWalk(w, p, sl.x, sl.z, p.r, p.y, JUMP.body, JUMP.step);
-      else if (d < m && d > 1e-4) {
+      if (sl) {
+        const x0 = p.x,
+          z0 = p.z;
+        blockWalk(w, p, sl.x, sl.z, p.r, p.y, JUMP.body, JUMP.step);
+        w.resolve(p, p.r);
+        // no headway that way (a wall, a block): the next step tries another
+        if (Math.hypot(p.x - x0, p.z - z0) < 0.5 * Math.hypot(sl.x, sl.z))
+          p.slideStuck = Math.atan2(sl.x, sl.z);
+      } else if (d < m && d > 1e-4) {
         // a rooted player is not shoved: an ordinary enemy gives way. The
         // dummy, a boss and a bound body never yield, rooted or not
         const k = (m - d) / d,

@@ -112,13 +112,15 @@ export default [
     const c = {}, husk = DF.makeEnemy({ type: "husk", x: 0, z: -2, yaw: 0, node: -1 }), atk = Object.values(husk.def.atks)[0];
     const on = (climb) => { wall(2.8); DF.setClass("tanker"); p = G.player; hangAt(); run(0.5); if (climb) { down("fwd"); run(0.2); still(); } G.hitstop = 0; return p.state === (climb ? "climb" : "hang"); };
     const fell = () => { const a = p.hang === null && p.air; run(1.5); return a && p.y === 0 && !p.air && p.state === "free"; };
+    // each attacker stands level with the player's feet as it strikes, so its reach in height is no question here
+    const lv = (o) => { o.lv = p.y; return o; };
     for (const climb of [false, true]) { const k = climb ? "climb " : "hang ";
-      c[k + "hit"] = on(climb) && DF.hurtPlayer(5, husk, atk) === "hit" && p.state === "hit" && fell();
-      c[k + "armour"] = on(climb); p.buff = "berserk"; p.buffT = 9; DF.hurtPlayer(5, husk, atk); c[k + "armour"] = c[k + "armour"] && p.state === "air" && fell();
+      c[k + "hit"] = on(climb) && DF.hurtPlayer(5, lv(husk), atk) === "hit" && p.state === "hit" && fell();
+      c[k + "armour"] = on(climb); p.buff = "berserk"; p.buffT = 9; DF.hurtPlayer(5, lv(husk), atk); c[k + "armour"] = c[k + "armour"] && p.state === "air" && fell();
       // damage over time throws nobody
-      c[k + "dot"] = on(climb) && DF.hurtPlayer(1, husk, { dmg: 1, dot: true }) === "hit" && p.state === (climb ? "climb" : "hang");
-      const e = { state: "hold", dead: false, x: 0, z: -3, def: { atks: {} } }; c[k + "grab"] = on(climb) && (p.iframe = 0, G.grabGrace = 0, DF.grabPlayer(e, { dps: 0, tx: 0, tz: -2, speed: 6 })) && p.state === "held" && p.hang === null; run(1); c[k + "grab"] = c[k + "grab"] && p.y === 0 && p.z < -1; run(2); c[k + "freed"] = p.state === "free" && !p.air;
-      c[k + "root"] = on(climb) && DF.rootPlayer({ dead: false }, 0.5) && p.state === "air" && fell();
+      c[k + "dot"] = on(climb) && DF.hurtPlayer(1, lv(husk), { dmg: 1, dot: true }) === "hit" && p.state === (climb ? "climb" : "hang");
+      const e = { state: "hold", dead: false, x: 0, z: -3, def: { atks: {} } }; c[k + "grab"] = on(climb) && (p.iframe = 0, G.grabGrace = 0, DF.grabPlayer(lv(e), { dps: 0, tx: 0, tz: -2, speed: 6 })) && p.state === "held" && p.hang === null; run(1); c[k + "grab"] = c[k + "grab"] && p.y === 0 && p.z < -1; run(2); c[k + "freed"] = p.state === "free" && !p.air;
+      c[k + "root"] = on(climb) && DF.rootPlayer(lv({ dead: false, def: {} }), 0.5) && p.state === "air" && fell();
       // and whatever else takes the state: a guard broken, a close-up, a blink
       for (const s of ["gbreak", "inspect"]) { c[k + s] = on(climb); p.state = s; p.t = 0; step(); c[k + s] = c[k + s] && p.hang === null && fell(); } }
     return all(c);`),

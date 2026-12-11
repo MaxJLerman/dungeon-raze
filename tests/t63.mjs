@@ -67,6 +67,13 @@ export default [
     play("ranger", [...upL, [0, 3.5, 5, 4, 3.5, 0.3]]); at(0, 0, 0, 0); const e = add("husk", 0, 8.6, 2.5); const h0 = e.hp; let far = 0;
     tap("light"); run2(1, () => { for (const q of G.projs) if (q.own === "p") far = Math.max(far, q.z); });
     out.slab = { lost: h0 - e.hp, far: +far.toFixed(2) }; c.slab = out.slab.lost === 0 && far > 0 && far < 5;
+    // with no blocks, the jump on: a shot fired down from the air that misses stops at the floor, and an orb that runs
+    // out in the air bursts on the level under it
+    play("ranger", []); at(0, 3, 0, 0); p.air = true; p.state = "air"; add("husk", 0, 6, 0); DF.fire({ speed: 46, dmg: 13, post: 9, kind: "arrow" }, 0);
+    const pr = G.projs[G.projs.length - 1]; let low = Infinity; only(); const sl0 = pr.sl; run(1, () => { if (!G.projs.includes(pr)) return false; low = Math.min(low, pr.y); });
+    out.floor = { sl: +sl0.toFixed(2), low: +low.toFixed(3), gone: !G.projs.includes(pr) }; c.floor = sl0 < 0 && out.floor.gone && low >= 0;
+    play("mage", []); at(0, 3, 0, 0); p.air = true; p.state = "air"; DF.fire({ speed: 16, dmg: 26, post: 30, kind: "orb", aoe: 3.6, life: 0.3 }, 0); G.rings = [];
+    run(0.5); const ring = G.rings.find((r) => r.kind === "shock"); out.orb = ring ? ring.y : null; c.orb = out.orb === 0;
     // the aim's slope: 0 for a target on the player's level, toward the middle of one above
     play("ranger", upL); at(0, 0, 0, 0); const t = add("husk", 0, 8.6, 2.5); const from = { x: 0, y: 1.25, z: 0.7 };
     out.slope = DF.aimSlope(0, 46, from); t.lv = 0; out.flat = DF.aimSlope(0, 46, from);
@@ -143,13 +150,21 @@ export default [
       return { most: +most.toFixed(2), z: +p.z.toFixed(2), jumped }; };
     out.husk = leap("husk"); out.rat = leap("rat");
     c.husk = out.husk.jumped && out.husk.most < 3 - 0.5; c.rat = out.rat.jumped && out.rat.z > 3 + 1;
-    // a player dropped on a brute's head slides off: clear within 0.5 s, no step over 0.15 m, never up
-    const slide = (dx) => { play("fighter", []); const b = add("brute", 0, 0, 0); at(dx, b.def.top, 0, 0); const m = b.r + p.r; let n = 0, clear = null, most = 0, up_ = 0, back = 0, x = p.x, z = p.z, y = p.y, d = Math.hypot(p.x, p.z);
-      run2(1, () => { if (n > 0) { most = Math.max(most, Math.hypot(p.x - x, p.z - z)); up_ = Math.max(up_, p.y - y); const dd = Math.hypot(p.x, p.z); if (dd < d - 1e-6) back++; d = dd; if (clear === null && dd >= m - 1e-6) clear = n / 60; }
+    // a player dropped on a body's head slides off: clear within 0.5 s, no step over 0.15 m, never up or back toward
+    // it, and the body is not moved. It is staggered (or the dummy), so it stands still with nothing holding it
+    const slide = (type, px, pz, list = [], bz = 0, yaw = 0) => { play("fighter", list); const b = DF.makeEnemy({ type, x: 0, z: bz, yaw: Math.PI, node: -1 }); G.enemies = [b];
+      if (type !== "dummy") { b.state = "stagger"; b.t = 0; b.dur = 9; } at(px, b.def.top, bz + pz, yaw); const m = b.r + p.r;
+      let n = 0, clear = null, most = 0, up_ = 0, back = 0, x = p.x, z = p.z, y = p.y, d = Math.hypot(p.x - b.x, p.z - b.z);
+      run(1, () => { if (n > 0) { most = Math.max(most, Math.hypot(p.x - x, p.z - z)); up_ = Math.max(up_, p.y - y); const dd = Math.hypot(p.x - b.x, p.z - b.z); if (dd < d - 1e-6) back++; d = dd; if (clear === null && dd >= m - 1e-6) clear = n / 60; }
         x = p.x; z = p.z; y = p.y; n++; });
-      return { clear, most: +most.toFixed(3), up: +up_.toFixed(3), back, y: p.y, moved: +Math.hypot(b.x, b.z).toFixed(3) }; };
-    out.centre = slide(0); out.off = slide(0.2);
-    for (const k of ["centre", "off"]) { const o = out[k]; c[k] = o.clear !== null && o.clear <= 0.5 && o.most <= 0.15 && o.up <= 0 && o.back === 0 && o.y === 0; }
+      return { clear, most: +most.toFixed(3), up: +up_.toFixed(3), back, y: +p.y.toFixed(3), moved: +Math.hypot(b.x, b.z - bz).toFixed(4) }; };
+    const fine = (o) => o.clear !== null && o.clear <= 0.5 && o.most <= 0.15 && o.up <= 0 && o.back === 0 && o.y === 0 && o.moved === 0;
+    out.centre = slide("brute", 0, 0); out.off = slide("brute", 0.2, 0); out.dummy = slide("dummy", 0, 0.1); out.huskSlide = slide("husk", 0.2, 0);
+    // against a wall: right over the middle the way out behind them is a block's face 0.05 m off the brute; 0.2 m off
+    // the middle toward it, the same; and the world's edge (a wall of the field) 0.05 m behind the brute, facing in
+    const wall = [[0, 4, -3, 8, 4, 4]];
+    out.wall = slide("brute", 0, 0, wall); out.wallOff = slide("brute", 0, -0.2, wall); out.edge = slide("brute", 0, 0, [], 39.1, Math.PI);
+    for (const k of ["centre", "off", "dummy", "huskSlide", "wall", "wallOff", "edge"]) c["slide " + k] = fine(out[k]);
     // bodies 2.5 m apart in height do not push: a husk on a 2.5 m block and one on the floor at its foot, and the player under one
     play("fighter", [[0, 2.5, -2, 4, 2.5, 4]]); at(5, 0, 5, 0); const a = add("husk", 0, -0.3, 2.5), b2 = add("husk", 0.5, 0.5, 0); DF.separate();
     out.pair = [a.x, a.z, b2.x, b2.z].map((v) => +v.toFixed(3)); c.pair = out.pair.join() === "0,-0.3,0.5,0.5";

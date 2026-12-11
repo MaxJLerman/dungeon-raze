@@ -148,7 +148,7 @@ edge, as a dodge does; it is to stop there.
 | `hang` | the ledge held, in `"hang"` and `"climb"` alone, else null ("The ledge grab") |
 | `stepY`, `landT`, `landK` | for drawing alone: see "What is seen and heard" |
 | `ledgeOff`, `ledgeCD` | the ledge last let go of, as `hang` was, and the seconds until that one can be caught again |
-| `slide`, `slideA`, `sepY` | the enemy whose head they came down on and are sliding off, and which way; the feet at the last `separate` ("Fights") |
+| `slide`, `slideStuck`, `sepY` | the enemy whose head they came down on and are sliding off, and the way off it that made no headway; the feet at the last `separate` ("Fights") |
 
 - **Anything that puts the player somewhere calls `heightClear(p, y)`**, as
   `makePlayer`, `setClass`, `resetRun` and `respawn` do, or a flight or a block
@@ -529,11 +529,13 @@ edge, as a dodge does; it is to stop there.
   the line within `AIM.cone` (0.4 rad, a volley's outer arrows) and `AIM.far` (36 m).
   `sl` is 0 with no target or one on the player's level, so such a shot flies level
   as ever. An enemy is hit only where `shotMeets` says. **Every shot** stops at a
-  block or the floor (`blockRay` from the step's start), the player's own and a
-  parried one too; one of the player's that bursts or sticks does so there, on the
-  level under it (`supportAt`). A shot that bursts or sticks on an enemy does so on
-  that enemy's level, and one that ends its flight or meets a wall on the level
-  under where it stops.
+  block (`blockRay` from the step's start) and, with the jump on, at the floor in
+  every world (`shotStops`), the player's own and a parried one too; one of the
+  player's that bursts or sticks does so there, on the level under it
+  (`supportAt`). A shot that bursts or sticks on an enemy does so on that enemy's
+  level. One that ends its flight or meets a wall does so on the level under where
+  it stops with the jump on (`stopLv`; so an orb that runs out in the air bursts on
+  the floor under it), and on the level it was fired on with the jump off.
 - **Bursts** (`explode(x, z, r, dmg, post, c, lv = G.player.y)`), the Sapper's mines
   and wires, sticky bombs, Starfall and `G.pending`, and clouds to enemies, keep the
   level they were made on and reach `r` up and down as they do sideways
@@ -551,10 +553,13 @@ edge, as a dodge does; it is to stop there.
   rat (0.9 m), and an enemy on a block and one under it do not push. A lunge is
   stopped only by a body it meets. **A player who comes down on an enemy's head
   slides off it**: one whose feet were over its top at the last `separate`
-  (`p.sepY`) is moved out at `BODY_SLIDE` (6 m/s, a first guess, 0.1 m a step) the way
+  (`p.sepY`) is moved out at `BODY_SLIDE` (6 m/s, a first guess, 0.1 m a step) straight
   out from its middle (the way they face away from if right over it), alone, in the
-  air and on the ground, until clear (`p.slide`). The enemy does not move and is
-  never stood on. `heightClear` forgets the slide. A slide is not the push of the
+  air and on the ground, until clear (`p.slide`). If the spot just clear of it that
+  way has no room (a wall, the world's edge, a block), the nearest of sixteen ways
+  that has is taken (`slideWay`); a way that made no headway in a step is passed
+  over after (`p.slideStuck`); with no way out it is the push of the flat. The
+  enemy does not move and is never stood on. `heightClear` forgets the slide. A slide is not the push of the
   flat and does not use the squeeze rule or `blockPush`: it moves the player with
   `blockWalk`, as the push of the flat does.
 
@@ -582,6 +587,11 @@ edge, as a dodge does; it is to stop there.
 - Some of the player's hits still know nothing of height: the Sapper's cave-in, a
   Drop's landing and what it hits, Grapple's reach and pull, rifts, and the
   Healer's guardian. A lock on a target out of reach makes Blink a plain one.
+- **The shield of a block is not everywhere.** Nova's burst spares a husk under a
+  slab (`burstSees`), but a cloud against enemies (`cloudsUpdate`) and an enemy's
+  burst or cloud against the player ask no line, so a bloater bursting on a slab
+  hurts a player under it. The melee hit loop, Starfall's unlocked pick and
+  Grapple's target check still ask the flat line (`w.los`), not `sees3`.
 - An enemy is drawn on the floor whatever its `e.lv`, which nothing but a test sets.
 
 - With a layout in use and a custom set remembered, a save made while the jump is
@@ -678,8 +688,11 @@ edge, as a dodge does; it is to stop there.
   a 6 m block in view, not one behind a slab, and holds through a climb; a
   staggered husk 2.5 m up has no prompt and a light swings; a jump stops at a husk
   and goes over a rat, a player dropped on a brute's head (right over its middle or
-  0.2 m off) is clear within 0.5 s, no step over 0.15 m, never up or back, and bodies
-  2.5 m apart do not push. Look at `shots/t63-shot.png` (an arrow on its way to a
+  0.2 m off, a husk, the dummy, a brute against a block's face and against the
+  world's edge) is clear within 0.5 s, no step over 0.15 m, never up or back, the
+  body not moved, and bodies 2.5 m apart do not push. With no blocks, a shot fired
+  down from the air stops at the floor, and an orb that runs out in the air bursts
+  on the floor under it. Look at `shots/t63-shot.png` (an arrow on its way to a
   husk on a 2.5 m block; the husk is drawn on the floor, inside the block, until
   enemies have levels) and `t63-lock.png` (the player on the wall they climbed,
   still locked).
