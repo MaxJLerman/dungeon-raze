@@ -195,8 +195,12 @@ Each is explained in the notes file named.
 - Rubble is only ever a change to the field, and water is read only through
   `waterAt` and `bodyAt`. Readers get no rubble or zone checks. (`world.md`)
 - Height is asked only through the functions of `03h_blocks.js` and
-  `06i_height.js`, never by reading `w.blocks` or comparing heights by hand,
-  and never assuming the floor is at 0. (`height.md`)
+  `06i_height.js`: every comparison of heights goes through one of their band
+  helpers (`sameLevel`, `bandMeets`, `bodyIn`, `atLevel` and the rest), never
+  by hand, and the floor is never assumed to be at 0. Outside those files and
+  `06j_course.js`, `w.blocks` is read only as a fast path for a world without
+  blocks (`w.blocks.length`), to draw the blocks or to pick those near the
+  camera. (`height.md`)
 - Every world generator returns the same shape. Seeded generators draw in a
   fixed order, and t22 holds hashes of the results. (`world.md`, `sewer.md`)
 - New per-run state is cleared in `resetRun()`, and in `respawn` too if it must

@@ -268,6 +268,9 @@
   phone or on Safari. Nor has the Jump bar: whether a thumb finds it without
   looking, and whether the left thumb's run carries over as it should, are the
   owner's to judge on the phone.
+- At button size 1.2 the Jump bar is 141 to 155 px long on Moto G4, iPhone SE
+  and iPhone 16. The design asks 170 px at the default size; its 90 px floor
+  over all sizes is met.
 - A swipe to switch lock target picks the next target without regard to the
   direction of the swipe.
 - The tap that opens the ledger from the lectern's prompt: in Chromium's

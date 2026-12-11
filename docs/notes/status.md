@@ -956,8 +956,8 @@
     hall and a seeded fight are the same to the pixel and the hint lines read the
     same. Only the build stamp `COOP_BUILD` differs. (The menus were compared with
     the title's backdrop hidden, as it moves on real time in both.)
-  - The minors the reviews left are in the build's own ledger, for the review
-    of the whole branch.
+  - The minors the reviews left are in `height.md`'s "Known problems" (the Jump
+    bar's length in `touch.md`'s).
   - Next: the owner's verdict above, then project 2 (co-op with height, the bosses
     retuned for a jump, the test world as a training room, the jump published),
     which gets its own design.

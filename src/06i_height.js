@@ -682,9 +682,15 @@ function hangSag(p, dt) {
 // its own leap counts as that level), and hits only if the band meets the
 // player's body, [p.y, p.y + JUMP.body] (docs/notes/height.md, "Fights").
 
+// Two heights are one level: within BLOCK_EPS. Every comparison of levels asks
+// it, never Math.abs by hand
+const sameLevel = (a, b) => Math.abs(a - b) <= BLOCK_EPS;
+// Whether the heights lo to hi meet the band bot to top: touching counts, with
+// BLOCK_EPS to spare. A point is a band with lo and hi the same.
+const bandMeets = (lo, hi, bot, top) => lo <= top + BLOCK_EPS && hi >= bot - BLOCK_EPS;
 // The player stands on the ground at level lv
 function atLevel(p, lv) {
-  return !p.air && Math.abs(p.y - lv) <= BLOCK_EPS;
+  return !p.air && sameLevel(p.y, lv);
 }
 // Whether an enemy's attack reaches the player's height. The band runs up
 // atk.ground from the attacker's level for a ground attack, else up its own
@@ -715,7 +721,7 @@ function atkReaches(e, atk) {
 // whose head is at top: on the flat as ever for a body at the level it was
 // fired on (pr.lv), else only where it passes through it
 function shotMeets(pr, lv, top) {
-  return !jumpOn() || Math.abs(lv - (pr.lv || 0)) <= BLOCK_EPS || (pr.y >= lv && pr.y <= top);
+  return !jumpOn() || sameLevel(lv, pr.lv || 0) || (pr.y >= lv && pr.y <= top);
 }
 // The climb of an enemy's shot fired from (x, y, z) at spd, metres a second, to
 // the player's middle where they are now; none at a player on the ground at

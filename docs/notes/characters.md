@@ -133,10 +133,11 @@ holds all of this in temporary folders: never try it on the repository.
 ## The phone baseline
 
 Stage 1 changes what a figure costs to draw, so the phone's frame times are taken
-before it. The dev menu's frame test (`dev-menu.md`) does it: three scenes of
-30 s each after 3 s to settle (the hall, the small cave and the big cave, each
-cave from seed 99 with the player on the route node with the most enemies near
-it), about 100 s in all.
+before it. The dev menu's frame test (`dev-menu.md`) does it: four scenes of
+30 s each after 3 s to settle (the hall, the small cave, the big cave, each cave
+from seed 99 with the player on the route node with the most enemies near it, and
+the test world at the tower's pad, `course`), about 130 s in all. The baseline of
+2026-12-02 was taken before the `course` scene was added, on the first three.
 
 To run it:
 
@@ -149,7 +150,7 @@ To run it:
 
 Conditions that change the numbers, so set them the same each time:
 
-- The phone's auto-lock set to Never for the run. The test takes about 100 s
+- The phone's auto-lock set to Never for the run. The test takes about 130 s
   and touching the screen to keep it awake steers the camera.
 - Low power mode or battery saver off.
 - Landscape, with hands off the screen.
@@ -237,7 +238,7 @@ The steps stay as the way to run it again.
    tells the two apart: `crowd off` with no note means the switch was off; `crowd off`
    with a note in brackets means it was on and no stand-in was drawn.
 4. Plug the phone in, set auto-lock to Never and battery saver off, and take your hands off the
-   screen for about 100 s (30 s a scene, 3 s to settle, and the scene's files first). The
+   screen for about 130 s (30 s a scene, 3 s to settle, and the scene's files first). The
    table appears on the dev screen. Copy it, with the line under it, or take a screenshot.
 5. Check the build on the last line against the stamp `node build.mjs` printed in step 1
    (`co-op build` and 8 hex characters). The phone may show an older page it kept from
@@ -250,7 +251,9 @@ The steps stay as the way to run it again.
 
 **The pass mark** (from the baseline of 2026-12-02, whose three scenes all read 16.6 and
 16.7): in each of the three scenes a **median of at most 19.1 ms** (16.6 times 1.15) and a
-**95th percentile under 33 ms**. Both are guesses and the owner may change them.
+**95th percentile under 33 ms**. Both are guesses and the owner may change them. The
+fourth scene, `course` (added with the jump, `height.md`), is outside this mark: its row is
+read on its own.
 
 **First, the refresh rate.** The baseline's phone capped every frame at one 60 Hz refresh,
 16.6 ms, and its Shortest ms read 16.4. Confirm Shortest ms reads about 16.4 again. If it

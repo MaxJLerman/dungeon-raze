@@ -20,9 +20,19 @@ number here is a first guess** until the owner's tuning line comes back.
 
 - **Height is asked only through the functions of `03h_blocks.js` and
   `06i_height.js`** (`supportAt`, `roomAt`, `blockWalk`, `sees3`, `levelOf`,
-  `atkReaches`, `blowReaches`, `shotMeets`, `burstReaches` and the rest, below),
-  never by reading `w.blocks` or comparing `y` by hand. Each answers as the
-  flat world did when there are no blocks and the jump is off.
+  `atkReaches`, `blowReaches`, `shotMeets`, `burstReaches` and the rest, below).
+  Each answers as the flat world did when there are no blocks and the jump is off.
+  - Every comparison of two heights goes through a band helper of `06i`, never
+    by hand: `sameLevel(a, b)` (two levels are one, within `BLOCK_EPS`, 1 mm),
+    `bandMeets(lo, hi, bot, top)` (two bands of height meet, touching counts,
+    within `BLOCK_EPS`; a point is a band with `lo` equal to `hi`), and those
+    built on them or alike (`atLevel`, `bodyIn`, `bodiesMeet`, `atkReaches`,
+    `riftMeets`). A caller keeps no tolerance of its own, such as 0.05 m.
+  - Outside `03h`, `06i` and `06j`, `w.blocks` is read only as a fast path for a
+    world without blocks (`w.blocks.length`), to draw the blocks (`07l`) or to
+    pick those near the camera (`camEase`). In a world without blocks every level
+    is the floor's, 0 in every world built, so the band helpers answer there as
+    the old flat checks did.
 
 ## The switch
 
@@ -756,9 +766,9 @@ number here is a first guess** until the owner's tuning line comes back.
     level, with the jump on) and comes out of the other end that much higher or lower
     (`riftDy`). The player keeps standing or flying as they went in and needs room at
     the far end (`roomAt`), else the end is air to them; with no ground there they
-    fall. An enemy crosses only between two ends on its own level, onto its ground
+    fall. An enemy crosses only between two ends on its own level (`sameLevel`), onto its ground
     there; else the end is air to it. A shot keeps its height over the end's level.
-- **Drop.** A hole is on a level (`h.lv`) and takes only the bodies on it. Where they
+- **Drop.** A hole is on a level (`h.lv`) and takes only the bodies on it (`sameLevel`). Where they
   land (`dropSpot`: the far end of a pair, on its `y`, or the spot, on the hole's
   level) becomes their level: `dropEnemy` sets `e.lv`, puts the spot on that level's
   ground (its `resolve`, then `blockPush`) and remembers it for `levelKeep`. The body
@@ -777,8 +787,8 @@ number here is a first guess** until the owner's tuning line comes back.
   must lie on its own ground: it also stops where it would come within
   `CAVEIN.thick` of its level's edge or of a block on it, with nothing `into` that.
   It hits, staggers and pushes out only bodies that reach from its level to the roof
-  (`bodyIn(e, c.lv, c.ceil)`, the player alike), and blows only mines at or over its
-  level. An enemy pushed out goes to the other side of the ridge if its own side has
+  (`bodyIn(e, c.lv, c.ceil)`, the player alike by `bandMeets`), and blows only mines
+  from its level to the roof (`bandMeets`). An enemy pushed out goes to the other side of the ridge if its own side has
   no ground of its level; the player is moved by `blockWalk` and falls if pushed off
   a block. The rock coming and going forgets the world's levels (`levelsStale`), so
   each is made again when next asked, rubble included, and enemies on a level walk
@@ -937,6 +947,33 @@ number here is a first guess** until the owner's tuning line comes back.
 
 ## Known problems
 
+- `blockPush` gives up at the first pass that would take the middle across
+  another block: 253 of 30,392 overlapped starts were left inside a block.
+- `blockWalk` does not shorten a refused step, so a body stops up to 0.41 m short
+  of a block in a tight spot (0.25 m parts).
+- `blockWalk` asks only blocks, so a gap between a block and a cave wall is not
+  held shut (no world has one).
+- `blocksLine` costs about 0.5 ms a line along 30 or more joined blocks.
+- The camera costs 1.2 to 1.7 ms with 400 blocks all near the lens. What the
+  see-through discard costs on a phone is not measured.
+- Since the camera's tuning (`CAM_STICK`, `CAM_TURN`, `CAM_LAG`) the lens is inside
+  a block for more frames in all; the longest stretch is still 30 frames.
+- `shotMeets` does not ask `p.air`: a player whose feet are still within `BLOCK_EPS`
+  of the level a shot was fired on, as at the take-off of a jump, is hit as on the
+  flat.
+- `rigFlight` holds the take-off crouch while `vy` is over `leapV()`, as `airPose`
+  does.
+- `devTune(key, 0)` steps the number up, as `devTune(key, 1)` does.
+- The dev menu builds a whole test world (`genCourse()`) when it loads, only to read
+  the courses' names.
+- The course `rise` ends 0.6 m from the edge of the world.
+- With the jump off in a world of blocks, the player's shots no longer stop at the
+  floor (none can reach it there).
+- Latent, as no world has them: `respawn` stands the player at the world's `spawnY`,
+  not on what is under the checkpoint; an enemy spawned under a slab with no `lv`
+  of its own is put on the slab's top (`supportAt(w, x, z, Infinity)`).
+- t59's 4 m case of the swing step cannot see a swing: it counted none on every
+  version of the camera it was run on.
 - A rider lifted into a still block above is not counted as squeezed:
   `courseSqueezed` skips blocks going up, as they carry the feet. No course has a
   still block over a lift's way.

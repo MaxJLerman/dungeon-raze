@@ -2608,6 +2608,8 @@ function resetRun() {
     G.player.veilK = 0;
     G.player.root = 0;
     G.player.rootBy = null;
+    // Leap Shot's edge window (useTool) does not outlive the run
+    G.player.dEdge = 0;
     heightClear(G.player, G.world.spawnY || 0);
   }
   G.ward = null;
@@ -2851,6 +2853,7 @@ function respawn() {
     veilK: 0,
     root: 0,
     rootBy: null,
+    dEdge: 0,
   });
   heightClear(p, G.world.spawnY || 0);
   unveil(p);
@@ -6566,7 +6569,7 @@ function caveImpact(c) {
   // the rock comes down from the roof onto its level: what is under that
   // level is not under it
   const under = (e) => !bodyIn(e, c.lv, c.ceil),
-    pUnder = jumpOn() && (p.y + JUMP.body < c.lv - BLOCK_EPS || p.y > c.ceil);
+    pUnder = jumpOn() && !bandMeets(p.y, p.y + JUMP.body, c.lv, c.ceil);
   for (const e of G.enemies) {
     if (e.dead || e.aloft || ridgeD(c, e.x, e.z) > th + e.r + 0.4 || under(e)) continue;
     hitEnemy(e, CAVEIN.dmg, CAVEIN.post, {
@@ -6581,7 +6584,7 @@ function caveImpact(c) {
   }
   // mines under the ridge go off now, before the rock would bury their blast
   for (const m of [...G.mines])
-    if (ridgeD(c, m.x, m.z) < th + 0.5 && !(jumpOn() && m.lv < c.lv - 0.05)) blowMine(m);
+    if (ridgeD(c, m.x, m.z) < th + 0.5 && (!jumpOn() || bandMeets(m.lv, m.lv, c.lv, c.ceil))) blowMine(m);
   c.id = w.addRock(c.ax, c.az, c.bx, c.bz, th);
   levelsStale(w);
   // nobody is left inside: out along the throw to the side they are on; one
@@ -6904,7 +6907,7 @@ function riftBodies(prev) {
       lv = e.lv || 0,
       // only between two ends on its own level, and onto its ground there
       may = (A, B, x, z) =>
-        Math.abs(A.y - lv) <= 0.05 && Math.abs(B.y - lv) <= 0.05 && (!w.blocks.length || eWorld(e).fieldAt(x, z) >= 0);
+        sameLevel(A.y, lv) && sameLevel(B.y, lv) && (!w.blocks.length || eWorld(e).fieldAt(x, z) >= 0);
     if (!q || !riftMove(e, q[0], q[1], e.r, may)) continue;
     [e.kx, e.kz] = riftTurn(e.kx || 0, e.kz || 0, riftA);
     e.route = null;
@@ -6930,7 +6933,7 @@ function riftShot(pr, ox, oz) {
 // Whether the heights lo to hi meet the tear of the end A, RIFT.tall from its
 // level: always with the jump off
 function riftMeets(A, lo, hi) {
-  return !jumpOn() || (lo <= A.y + RIFT.tall && hi >= A.y - BLOCK_EPS);
+  return !jumpOn() || bandMeets(lo, hi, A.y, A.y + RIFT.tall);
 }
 function riftsUpdate(dt) {
   const p = G.player;
@@ -7140,7 +7143,7 @@ function holesUpdate(dt) {
         e.state !== "fall" &&
         Math.hypot(e.x - h.x, e.z - h.z) < DROP.r + e.r &&
         // a hole in the floor of its own level
-        Math.abs((e.lv || 0) - h.lv) <= 0.05,
+        sameLevel(e.lv || 0, h.lv),
     );
     fall.forEach((e, i) => dropEnemy(e, h.lx, h.lz, i, fall.length, false, h.llv));
     h.done = true;
