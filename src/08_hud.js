@@ -112,7 +112,7 @@ const HUD = (() => {
   // looking down, which puts an enemy straight ahead above the screen centre.
   // The box grows with the enemy's size on screen. This only reads.
   function looked(e, s) {
-    const m = R.toScreen(e.x, e.y + e.def.top * 0.55, e.z);
+    const m = R.toScreen(e.x, (e.lv || 0) + e.y + e.def.top * 0.55, e.z);
     if (!m) return false;
     const W = canvas.clientWidth,
       H = canvas.clientHeight,
@@ -197,7 +197,7 @@ const HUD = (() => {
     // lock reticle
     const L =
       p.lock && !p.lock.dead
-        ? R.toScreen(p.lock.x, p.lock.def.top * 0.55 + p.lock.y, p.lock.z)
+        ? R.toScreen(p.lock.x, p.lock.def.top * 0.55 + (p.lock.lv || 0) + p.lock.y, p.lock.z)
         : null;
     if (L) {
       el.ret.style.display = "block";
@@ -216,7 +216,7 @@ const HUD = (() => {
       // a disguised one is drawn while hidden (vis) but has no tag
       if (n >= ebars.length || e.dead || !e.vis || e.hidden || e === boss) return;
       if (Math.hypot(e.x - p.x, e.z - p.z) > 26) return;
-      const s = R.toScreen(e.x, e.def.top + 0.25, e.z);
+      const s = R.toScreen(e.x, (e.lv || 0) + e.def.top + 0.25, e.z);
       if (!s) return;
       // the name shows while looked at or locked, and fades after; the bars
       // show once it has noticed the player or been hurt

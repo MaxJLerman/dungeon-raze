@@ -165,12 +165,13 @@ export default [
     const wall = [[0, 4, -3, 8, 4, 4]];
     out.wall = slide("brute", 0, 0, wall); out.wallOff = slide("brute", 0, -0.2, wall); out.edge = slide("brute", 0, 0, [], 39.1, Math.PI);
     for (const k of ["centre", "off", "dummy", "huskSlide", "wall", "wallOff", "edge"]) c["slide " + k] = fine(out[k]);
-    // bodies 2.5 m apart in height do not push: a husk on a 2.5 m block and one on the floor at its foot, and the player under one
-    play("fighter", [[0, 2.5, -2, 4, 2.5, 4]]); at(5, 0, 5, 0); const a = add("husk", 0, -0.3, 2.5), b2 = add("husk", 0.5, 0.5, 0); DF.separate();
-    out.pair = [a.x, a.z, b2.x, b2.z].map((v) => +v.toFixed(3)); c.pair = out.pair.join() === "0,-0.3,0.5,0.5";
-    only(); const hi = add("husk", 0, -0.3, 2.5); at(0, 0, 0.6, 0); DF.separate(); out.player = [p.x, p.z, hi.x, hi.z].map((v) => +v.toFixed(3));
-    c.player = out.player.join() === "0,0.6,0,-0.3";
+    // bodies 2.5 m apart in height do not push: a husk on a 2.5 m block and one on the floor at its foot, and the player under one.
+    // Each stands where its level keeps it: on the block no nearer its edge than its radius, on the floor clear of the block
+    play("fighter", [[0, 2.5, -2, 4, 2.5, 4]]); at(5, 0, 5, 0); const a = add("husk", 0, -0.5, 2.5), b2 = add("husk", 0.5, 0.5, 0); DF.separate();
+    out.pair = [a.x, a.z, b2.x, b2.z].map((v) => +v.toFixed(3)); c.pair = out.pair.join() === "0,-0.5,0.5,0.5";
+    only(); const hi = add("husk", 0, -0.5, 2.5); at(0, 0, 0.4, 0); DF.separate(); out.player = [p.x, p.z, hi.x, hi.z].map((v) => +v.toFixed(3));
+    c.player = out.player.join() === "0,0.4,0,-0.5";
     // on one level they do
-    only(); at(5, 0, 5, 0); const s1 = add("husk", 0, -0.3, 0), s2 = add("husk", 0.5, 0.5, 0); DF.separate(); c.level = Math.hypot(s1.x - s2.x, s1.z - s2.z) > Math.hypot(0.5, 0.8) + 0.01;
+    only(); at(5, 0, 5, 0); const s1 = add("husk", 0, 2.7, 0), s2 = add("husk", 0.5, 3.5, 0); DF.separate(); c.level = Math.hypot(s1.x - s2.x, s1.z - s2.z) > Math.hypot(0.5, 0.8) + 0.01;
     return all(c, out);`),
 ];

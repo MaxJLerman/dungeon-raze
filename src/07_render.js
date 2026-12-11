@@ -818,7 +818,7 @@ function buildLights() {
     if (e.def.boss && !e.dead && !e.hidden && Math.hypot(e.x - p.x, e.z - p.z) < 40)
       L.push({
         x: e.x,
-        y: 2.4 + e.y,
+        y: 2.4 + (e.lv || 0) + e.y,
         z: e.z,
         c: e.def.light || [1, 0.3, 0.15],
         i: e.phase >= 2 ? 2.2 : 1.2,
@@ -1460,6 +1460,9 @@ function render() {
     const e = ens[i];
     if (!e.vis) continue;
     poseEnemy(e);
+    // an enemy stands on its level (e.lv): every pose puts its root at e.y
+    // over 0, and everything drawn from its nodes (eyes, glows) follows
+    if (e.lv) e.fig.root.p[1] += e.lv;
     if (crowd && rigStandIn(e)) {
       const s = e.fig.root.s,
         s0 = s[0],
@@ -1504,11 +1507,12 @@ function render() {
   for (const e of G.enemies) {
     if (!e.vis || e.hidden) continue;
     const f = e.fig,
-      sc = f.o.sc;
+      sc = f.o.sc,
+      lv = e.lv || 0;
     if (!e.dead) {
-      R.blob(e.x, e.z, e.r * 1.7, 0.55);
+      R.blob(e.x, e.z, e.r * 1.7, 0.55, 0, 1, lv + 0.12);
       if (!e.def.dummy && e.state !== "fall")
-        drawWading(e.x, e.z, e.yaw, e.walk, e.speed, e.y);
+        drawWading(e.x, e.z, e.yaw, e.walk, e.speed, lv + e.y);
     }
     if (e.dead && e.t > 0.6) continue;
     const ey = f.eye,
@@ -1542,8 +1546,8 @@ function render() {
     }
     if (e.state === "stagger") {
       const pu2 = 0.6 + 0.4 * Math.sin(G.t * 10);
-      R.sprite(e.x, e.def.top * 0.62, e.z, 1.5 * sc, 1, 0.6, 0.15, 0.5 * pu2);
-      R.ring(e.x, 0.15, e.z, e.r + 0.5, e.r + 0.9, 1, 0.6, 0.15, 0.9 * pu2);
+      R.sprite(e.x, lv + e.def.top * 0.62, e.z, 1.5 * sc, 1, 0.6, 0.15, 0.5 * pu2);
+      R.ring(e.x, lv + 0.15, e.z, e.r + 0.5, e.r + 0.9, 1, 0.6, 0.15, 0.9 * pu2);
     }
     if (f.core) {
       // in the boss's own light's colour, if it has one
@@ -1554,7 +1558,7 @@ function render() {
   }
   if (p.lock && !p.lock.dead) {
     const e = p.lock;
-    R.ring(e.x, 0.14, e.z, e.r + 0.25, e.r + 0.5, 0.9, 0.95, 1, 0.7);
+    R.ring(e.x, (e.lv || 0) + 0.14, e.z, e.r + 0.25, e.r + 0.5, 0.9, 0.95, 1, 0.7);
   }
   // weapon glints + buff auras
   // the grapple's line, from the hand to its target

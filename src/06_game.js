@@ -2443,13 +2443,18 @@ function setClass(id) {
   G.ward = null;
 }
 function makeEnemy(s) {
-  const d = (G.edef || EDEF)[s.type];
+  const d = (G.edef || EDEF)[s.type],
+    w = G.world;
   return {
     type: s.type,
     node: s.node,
     def: d,
     x: s.x,
     z: s.z,
+    // its level, the height of the ground it keeps to (height.md): the
+    // spawn's, else what stands highest under it, 0 in a world of no blocks.
+    // y is its own leap over that
+    lv: s.lv ?? (w && w.blocks.length ? supportAt(w, s.x, s.z, Infinity).y : 0),
     y: 0,
     yaw: s.yaw,
     hx: s.x,
@@ -2518,6 +2523,11 @@ function makeEnemy(s) {
     okz: s.z,
     // an ambush type starts out of sight
     hidden: !!d.ambush,
+    // cover (06i_height.js): seconds the player has been out of its reach,
+    // the spot it hides at and the time to ask about it again
+    nrT: 0,
+    cov: null,
+    ct: 0,
   };
 }
 function spawnEnemies() {
@@ -3076,15 +3086,16 @@ function takeToken(e) {
 }
 
 // True when e can see the player: alive, not hidden from it by the Healer's
-// Stillness (unseen), within hunting sight range and with a clear line.
-// Facing does not matter to an enemy that is already hunting.
+// Stillness (unseen), within hunting sight range and with a clear line, past
+// blocks too (eSees). Facing does not matter to an enemy that is already
+// hunting.
 function canSee(e) {
   const p = G.player;
   return (
     p.state !== "dead" &&
     !unseen(e) &&
     Math.hypot(p.x - e.x, p.z - e.z) <= e.def.sight * PURSUIT.seeMul &&
-    G.world.los(e.x, e.z, p.x, p.z)
+    eSees(e)
   );
 }
 // How far from its post a regular enemy will hunt.
@@ -5656,16 +5667,17 @@ function eStep(e, dx, dz, spd, dt) {
   e.speed = spd;
   e.walk += (spd * dt * 2.0) / e.def.sc;
 }
-// Gives e a route to (x, z). A point nothing can route to becomes a straight
-// walk, so an enemy never stands still for want of a route. At most two
-// routes are found per update; false means ask again next step.
+// Gives e a route to (x, z), on its level (eWorld). A point nothing can route
+// to becomes a straight walk, so an enemy never stands still for want of a
+// route. At most two routes are found per update; false means ask again next
+// step.
 function setRoute(e, x, z) {
   if (G.routeN >= 2) return false;
   G.routeN++;
   const fb = EBEH[e.type];
   // a body held to its footing walks straight, sliding on it (eStep)
   e.route =
-    fb && fb.foot ? [{ x, z }] : G.world.route(e.x, e.z, x, z, e.r) || [{ x, z }];
+    fb && fb.foot ? [{ x, z }] : eWorld(e).route(e.x, e.z, x, z, e.r) || [{ x, z }];
   e.rgx = x;
   e.rgz = z;
   e.ri = 0;
@@ -5743,8 +5755,10 @@ function stageTempo(e) {
   return d.stageTm ? d.stageTm[e.phase - 1] : e.phase >= 2 ? 0.85 : 1;
 }
 function enemyUpdate(e, dt) {
+  // w is the ground of its level (eWorld): what it walks on, is pushed out of
+  // and asks a way across, its type's hooks too. What it sees is eSees
   const p = G.player,
-    w = G.world,
+    w = eWorld(e),
     d = e.def;
   e.flash = Math.max(0, e.flash - dt * 6);
   e.speed = 0;
@@ -5863,7 +5877,7 @@ function enemyUpdate(e, dt) {
     const front = Math.abs(angDiff(e.yaw, toP)) < 1.75,
       // a sprint is heard, and so is a landing from a jump or far enough up
       rad = front ? d.sight : p.sprint || p.noise > 0 ? 7.5 : p.state === "attack" ? 0 : 3.0;
-    if (dist < rad && w.los(e.x, e.z, p.x, p.z)) alertE(e);
+    if (dist < rad && eSees(e)) alertE(e);
   }
   // sight memory, in every state, for a regular enemy that is hunting. One
   // in the boss's fight knows where the player is in the boss chamber, as
@@ -5898,6 +5912,8 @@ function enemyUpdate(e, dt) {
   const b = EBEH[e.type],
     c = b ? { p, w, dx, dz, dist, toP, alive } : null;
   if (b && b.step && b.step(e, dt, c)) return;
+  // no sniping from a ledge: time out of reach, and to cover (06i_height.js)
+  if (coverable(e)) coverTick(e, dt);
   switch (e.state) {
     case "idle":
       // shoved off the post, for example by one walking past: go back
@@ -5978,9 +5994,10 @@ function enemyUpdate(e, dt) {
         ux = gd > 0.3 ? gx / gd : 0;
         uz = gd > 0.3 ? gz / gd : 0;
       }
-      if (d.boss) {
+      if (d.boss || (G.world.blocks.length && !goal)) {
         // the boss always knows where the player is; with rock in the way
-        // it walks round, planning again at most twice a second
+        // it walks round, planning again at most twice a second. So does
+        // any enemy in a world of blocks, round a block on its level
         if (w.los(e.x, e.z, p.x, p.z)) e.route = null;
         else {
           e.rt -= dt;
@@ -6009,7 +6026,7 @@ function enemyUpdate(e, dt) {
             d.speed * 0.8,
             dt,
           );
-        else if (dist > 14 || !w.los(e.x, e.z, p.x, p.z))
+        else if (dist > 14 || !eSees(e))
           eStep(e, ux, uz, d.speed, dt);
         else eStep(e, tx, tz, d.speed * 0.35, dt);
         if (
@@ -6017,7 +6034,7 @@ function enemyUpdate(e, dt) {
           dist < 17 &&
           dist > 3 &&
           Math.abs(angDiff(e.yaw, toP)) < 0.5 &&
-          w.los(e.x, e.z, p.x, p.z) &&
+          eSees(e) &&
           mayAtk
         ) {
           e.atk = d.atks.shot;
@@ -6286,6 +6303,9 @@ function enemyUpdate(e, dt) {
         e.posture = 0;
         e.cd = 0.4;
       }
+      break;
+    case "cover":
+      coverUpdate(e, dt, spdMul);
       break;
     case "roar":
       // def.roarT: the roar's length by the phase entered, else 1.2 s
@@ -7164,8 +7184,15 @@ function separate(dt = 1 / 60) {
         a.z -= dz * k * (1 - wp);
       }
     }
-    // the dummy stays on its spot, even inside a cave-in's rubble
-    if (a.y < 0.5 && !a.def.dummy) w.resolve(a, a.r);
+    // the dummy stays on its spot, even inside a cave-in's rubble. Any other
+    // is kept on the ground of its level, and out of its blocks exactly: the
+    // level's field, on a grid of 1 m, makes a block's outer corner up to
+    // 0.15 m too far
+    if (a.y < 0.5 && !a.def.dummy) {
+      const L = eWorld(a);
+      L.resolve(a, a.r);
+      if (L !== w) blockPush(w, a, a.r, a.lv || 0, JUMP.body, 0);
+    }
   }
   w.resolve(p, p.r);
   // a slide ends once the player is clear of that body

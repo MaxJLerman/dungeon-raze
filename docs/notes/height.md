@@ -5,12 +5,13 @@ So far there is the switch, the keys, the controller button, the Jump bar on a
 phone, worlds that can hold solid blocks, the jump itself (the player has a
 height, stands on blocks and falls), the ledge grab, all that is seen and
 heard of them (the camera, the shadow, the poses and the sounds), and the test
-world with courses 1 to 7, the dev menu's steppers for the numbers, and fights
-that know of height both ways, with bodies solid in height ("Fights"). Enemies
-know of no level of their own yet (`e.lv` is set by hand alone) and are drawn on
-the floor. Enemies, Blink's step, Grapple, rifts and an execution's step in know
-of no block. Leap Shot's spring back is stopped by blocks but still goes over an
-edge, as a dodge does; it is to stop there.
+world with its eight courses, the dev menu's steppers for the numbers, fights
+that know of height both ways, with bodies solid in height ("Fights"), and
+enemies that keep to a level of their own among blocks and take cover from a
+player out of their reach ("Enemies on their level"). Blink's step, Grapple,
+rifts and an execution's step in know of no block. Leap Shot's spring back is
+stopped by blocks but still goes over an edge, as a dodge does; it is to stop
+there.
 
 ## The switch
 
@@ -88,6 +89,7 @@ edge, as a dodge does; it is to stop there.
 | `blockRay(w, ax, ay, az, bx, by, bz)` | how far along the line the first block stands, 0 to 1; 1 is none. 0 from inside one |
 | `sees3(w, ax, ay, az, bx, by, bz)` | `w.los` on the flat and no block between |
 | `blockGap(w, x, y, z)` | metres to the nearest block, less than 0 inside one, or `Infinity` |
+| `levelOf(w, lv)` | the ground at the height `lv`, for the bodies on it: `{ fieldAt, resolve, los, route }` over a field of its own, and every other field of `w` through it; `w` itself with no blocks ("Enemies on their level") |
 
 - **Touching is not meeting.** Heights and gaps within `BLOCK_EPS`, 1 mm, count
   as touching. So `supportAt` finds a top up to 1 mm over `y` (feet resting on it
@@ -358,11 +360,13 @@ edge, as a dodge does; it is to stop there.
   side has two lanes, 5 m either side of its middle, and a course runs out along
   each lane from a start block 4 m long, level with the middle and against it, with
   its pad 2 m in. In order round the middle: `steps` and `gaps` north, `sprint` and
-  `ledges` east, `tower` and `movers` south, `rise` west at -z; the west lane at +z
-  is left for `fight` (Task 11). **The ids and their order are fixed:** Task 8
-  drives every course from its `way`.
-- A course is `{ id, name, pad: { x, y, z, yaw }, box, kill, way, marks }`, and
-  `rise` has `climbs`. `courseOf(w, id)` and `courseAt(w, x, z)` (by `box`) find
+  `ledges` east, `tower` and `movers` south, `rise` west at -z and `fight` west at
+  +z. **The ids and their order are fixed:** the tests drive every course from its
+  `way`.
+- A course is `{ id, name, pad: { x, y, z, yaw }, box, kill, way, marks }`, `rise`
+  has `climbs`, and `fight` has `foes` and `trap`. A course's `build` may return
+  its own `box` (the fight's is wider than its lane, toward +z, where nothing
+  lies). `courseOf(w, id)` and `courseAt(w, x, z)` (by `box`) find
   one. A course is built in its lane's own axes (`courseLane`: `u` out from the
   middle, `v` to the right), so its blocks and a mover's axis come out straight to
   the map's.
@@ -372,9 +376,10 @@ edge, as a dodge does; it is to stop there.
   block is where it is at the clock's 0: add the block's travel since. `wait` is:
   stand at the point before until this one, where its block has taken it, is within
   2.5 m on the flat and `JUMP.step` in height, then walk to it.
-- **`marks`** are the sizes, `{ kind, size, a, b, x, y, z }`: `kind` a key of
-  `COURSE_SIZES`, `a` and `b` the blocks before and after (a gap is between their
-  faces, a step or wall `b`'s top over `a`'s, a drop the other way), `x, y, z` the
+- **`marks`** are the sizes, `{ kind, size, a, b, x, y, z }`: `kind` what is
+  measured, a key of `COURSE_SIZES` or one of `ferry`, `lift`, `across` and `tread`,
+  `a` and `b` the blocks before and after (a gap is between their faces, a step,
+  wall or fight block `b`'s top over `a`'s, a drop the other way), `x, y, z` the
   middle of the edge or gap. Its sign is 1.2 m over that and 1 m to a side, the
   sides taken in turn so that signs in a row do not cover each other. A size a
   moving block takes the player over (the ferry, the lift, the jump between the two
@@ -391,19 +396,22 @@ edge, as a dodge does; it is to stop there.
   (3.1 m/s at most), a lift up 5 m (2.6 m/s), and two platforms going side to side
   together (2.6 m/s) with a 2.5 m gap between them to jump; 7 `rise`, three climbs
   of four 1 m steps, each 3.2 m long, to a landing 5 m up. The fastest class's
-  walking jump up 1 m lands about 3 m on, so 3.2 m leaves every class room to land.
+  walking jump up 1 m lands about 3 m on, so 3.2 m leaves every class room to land;
+  8 `fight` ("The fight", below).
 - **`hands` are gaps** (the design: "gaps of 5.5 and 6 m caught by the hands"),
   between level tops. The tanker needs its hands for both; faster classes may land
   on their feet, as the design sizes gaps for the slowest class. No course has a
   gap meant for the hands of every class: that would take 7.5 m (the ledge grab).
-- **`G.course`** is `{ at, rise }` in the test world and `null` in every other
+- **`G.course`** is `{ at, rise, trap }` in the test world and `null` in every other
   (`resetRun`). `at` is the course last stood in (by its `box`, asked only on the
-  ground, so a fall keeps it), `null` on the middle. `enterCourse(id = null)` opens a
-  fresh test world at that course's pad, or the spawn.
+  ground, so a fall keeps it), `null` on the middle. `trap` is the fight's (below),
+  `null` elsewhere. `enterCourse(id = null)` opens a fresh test world at that
+  course's pad, or the spawn.
 - **Starting over.** `courseReset()` puts the moving blocks at their clock's 0
   (`blocksReset`), the rising floor at its start, and a fresh player (`makePlayer`,
   as a respawn there always made) at the pad of `at`, or the spawn: full health,
-  nothing of the last go, nothing recorded. `courseUpdate` calls it when the feet are
+  nothing of the last go, nothing recorded, and the course's enemies made anew
+  (`courseFoes`) and its trap's clock at 0. `courseUpdate` calls it when the feet are
   under the course's `kill` (`w.midKill`, -3, on the middle), when the rising floor
   touches them, or when they are squeezed; `respawn` calls it on a death there.
 - **`courseUpdate(dt)` runs after the blocks' step and before the player's**
@@ -434,6 +442,21 @@ edge, as a dodge does; it is to stop there.
   sides, 30 m deep, `MAT.BLOCK` and outward-wound as a block, glowing.
 - Leaving a course is a fall off it, which puts the player at its pad on the middle.
   The courses' ends do not lead back.
+- **The fight** (`fight`, 8): a pen 24 by 10 m at 0, past a gap of 1 m from its start
+  so that its foes keep to it, with a block 1.3 m high and one 2.5 m high beside it
+  (the way climbs both), and a second 1.3 m block deeper in. Its `marks` have the
+  kind `fight` (`COURSE_SIZES.fight`, 1.3 and 2.5). `foes` are two husks (one up on
+  the 2.5 m block), a brute and a spitter, as spawns with their level `lv`, each
+  posted over 15 m from the pad, out of a husk's sight from it; `courseFoes(id)`
+  makes them, with no `slot` (they pay no score), when the player walks into the
+  course and at its every start, and takes them away when the player walks out.
+  So every other course, and the frame test's scene at the tower, has none. `trap`
+  is the spot `{ x, y, z }` where a slam comes down every `COURSE_TRAP.every` (4 s),
+  warned `warn` (1 s) before by the Warden's red ring, `r` 2.5 m round and `dmg` 20
+  (first guesses), judged by `hurtPlayer(dmg, null, { dmg, px, pz, lv, ground:
+  0.4 })`, so a jump clears it and standing in it hurts. `G.course.trap` is `{ t,
+  x, z, lv }`, its clock run by `trapStep` in `courseUpdate`. Its sign says "Slam
+  every 4 s"; nothing else marks the spot between slams.
 - The dev menu's row under Jump opens it: "Test world" and a button for each course
   (`devCourse(id)`, `dev-menu.md`).
 - **Measured** on the owner's Mac, headless, a step of the game and the camera
@@ -445,8 +468,10 @@ edge, as a dodge does; it is to stop there.
   player on screen in every frame, the camera never nearer the player than 2.2 m,
   and a block within 0.3 m of it for 0.03 s at most.
 - **Every class through every course.** t60 drives all nine classes through all
-  seven courses on keys alone, with no class tool (its "every class" step), each in
-  3.5 to 22 s. On `rise` it reports the margin of each climb: the least time, at the
+  eight courses on keys alone, with no class tool (its "every class" step), each in
+  3.5 to 22 s. On `fight` the driver takes its foes and its trap away first, as keys
+  alone cannot fight: it proves the blocks can be climbed by every class; the foes
+  and the trap are t64's. On `rise` it reports the margin of each climb: the least time, at the
   floor's speed, between the floor and the feet over it. At 0.5, 1 and 1.6 m/s it
   is 7.35, 3.35 and 1.72 s for the tanker, the least, and up to 7.47, 3.47 and
   1.97 s for the ranger. With 2 m steps the ranger ran past them and died on the
@@ -471,7 +496,7 @@ edge, as a dodge does; it is to stop there.
   point, the stick, sprint, a jump at an edge or before a higher block, `wait` points) and
   puts the class back to the tanker when it is done. `each()` runs after every step. t61
   steps the camera there and reads `cam.cd` and `onScreen()` (`lib/jump.mjs`).
-- **The camera on the way** (t61): the tanker through all seven courses and the other eight
+- **The camera on the way** (t61): the tanker through all eight courses (the fight's foes and trap taken away) and the other eight
   classes through `sprint`, `ledges` and `movers`, each within 90 s of play, the camera never
   within 1.5 m of the player (`cam.cd`: 5.6 m on the flat, 2.2 m, `CAM_LEAST`, at the tower)
   and the player in view in every step.
@@ -481,9 +506,9 @@ edge, as a dodge does; it is to stop there.
 - **On one level, nothing changes.** With the jump off, or the player on the ground
   at the attacker's level (`atLevel`), every hit is judged on the flat as ever. Only
   in the air, or on another level, are heights compared.
-- **An enemy's level is `e.lv`**, its floor, 0 unless set (nothing sets it yet).
-  `e.y` stays its lift above that: its own leap (the Warden's, the siren's, the
-  crocodile's) counts as the level it leapt from.
+- **An enemy's level is `e.lv`**, its floor, set by `makeEnemy` ("Enemies on their
+  level"). `e.y` stays its lift above that: its own leap (the Warden's, the siren's,
+  the crocodile's) counts as the level it leapt from.
 - **`atkReaches(e, atk)`** is asked first in `hurtPlayer`, `grabPlayer` and
   `rootPlayer`, before the invulnerability check, so a hit that passes under gives
   no perfect dodge, focus or score, and breaks no combo. `hurtPlayer` returns
@@ -563,6 +588,70 @@ edge, as a dodge does; it is to stop there.
   flat and does not use the squeeze rule or `blockPush`: it moves the player with
   `blockWalk`, as the push of the flat does.
 
+## Enemies on their level (`src/03h_blocks.js`, `src/06i_height.js`)
+
+- **`e.lv`** is set by `makeEnemy`: the spawn's `lv`, else the highest top under its
+  spot (`supportAt` from `Infinity`), and 0 in a world with no blocks. Readers still
+  write `e.lv || 0`, as stand-ins in tests may have none.
+- **An enemy keeps to its level.** `eWorld(e)` is `levelOf(G.world, e.lv)`: the ground
+  there as a field of its own (`fieldFns` over `w`'s grid of 1 m), holding the
+  distance inside the tops at `lv` (and the floor, where it is at `lv`) less every
+  still block whose top is over `lv` and that reaches into `lv` to `lv + JUMP.body`,
+  and no more than `w`'s own field; true to `LEVEL_OUT` (6 m) outside, so a body
+  pushed off is pulled back. The edges are worked out as segments (each side of a top
+  or wall, cut where others cross it, kept where ground meets not ground), then
+  measured at each point of the grid. Made on first asking and kept on the world
+  (`w.levels`, made again when the list of blocks changes length); moving blocks are
+  left out. **With no blocks it is `w` itself**, so every existing world is as it was.
+- `enemyUpdate`'s `w` is `eWorld(e)`: what it walks on, a charge's stop, a slam's
+  landing spot, its yank and its kick, and its type's hooks' `c.w`. `setRoute` asks
+  the level's `route`, and `separate` resolves each enemy against its level, and
+  then, in a world of blocks, pushes it out of its blocks exactly (`blockPush`):
+  the field, on a grid of 1 m, makes a block's outer corner up to 0.15 m too far.
+  In a world of blocks an enemy hunting with its level's line to the player blocked
+  routes round, as the boss does (planned at most twice a second).
+- **What it sees is in three dimensions.** `eSees(e)` is `sees3` from its eyes (`lv +
+  e.y + E_EYE` (0.85) of its `top`) to the player's chest (`CHEST_H`, 1.3 m), both
+  first guesses; `w.los` alone with no blocks. `canSee`, the sight wake-up and the
+  ranged chase (whether to close in and whether to shoot) ask it, so a husk sees over
+  a 1.3 m block and a spitter on the floor shoots at a player on a ledge.
+- **`canReach(e)`**: its swing's band meets the player's body (`atkReaches(e, {})`),
+  and the player stands within its longest `reach` of ground it can stand on
+  (`eWorld(e).fieldAt(p) >= e.r - reach`). So a husk reaches a player on a 3 m wide
+  1.3 m block from its foot, not one in the middle of a 6 m wide one.
+- **Cover: no sniping from a ledge** (`COVER = { after: 3, stay: 8, look: 14 }`, the
+  design's 3 and 8). In a world of blocks, an enemy that is not a boss, the dummy, a
+  ranged type or bound (`coverable`) counts `e.nrT`, the seconds it has been hunting
+  (`aware`) while it could not reach the player, not while the player is in the air;
+  it is 0 the moment it can. At `COVER.after`, from `chase`, `search` or an attack's
+  wind-up or recovery (`COVER_FROM`), it goes to the state `"cover"` (`coverTick`,
+  before the state switch). `coverSpot(e)` takes, of the grid points of its level
+  within `COVER.look` that a body its size (`e.r + 0.25`, as a route needs) can walk to
+  from where it is, the nearest the player's eyes cannot see (`eyesSee`, as
+  `inSight`), or with none the one furthest from the player (`seen` true).
+  `coverUpdate` walks there by `walkRoute`, and so `eStep`, and faces the player once
+  there. Every `COVER_ASK` (0.5 s) it asks again: a hidden spot the player now sees,
+  or, with nowhere to hide, a player who has moved `COVER_MOVED` (2 m), gives a new
+  spot. It goes back to `chase` the moment it can reach the player, and gives up
+  (`giveUp`, home) after `COVER.stay`, or when `huntOver`. Hit on its way, it flinches
+  to `chase` and, still out of reach, straight back to cover; woken on its way home
+  the same. While the player stays out of reach and in view, one that gave up wakes
+  again on its way home and hides again.
+- `"cover"` is not in co-op's list of states (`COOP_ES`): co-op has no blocks, so no
+  enemy there takes cover.
+- **Drawn on its level.** The render adds `e.lv` to the root after every pose
+  (`poseEnemy`, and so `EPOSE`'s and the stand-in crowd's), so the eyes and wind-up
+  glows, read from its nodes, follow; its shadow, wading, stagger glow and ring, the
+  lock's ring and a boss's light add it too, as do its bar and name on the HUD
+  (`08_hud.js`).
+- **Measured** on the owner's Mac, headless (t64's "cost" step): `levelOf` builds the
+  test world's levels 0, 1.3 and 2.5 in about 4 ms together, each 75 kB of field (139
+  by 139 points of 4 bytes; a route's buffers, about 310 kB, come on the first route
+  asked). A step of the game in the fight with its four foes hunting a player on the
+  2.5 m block, two or three of them in cover, is 0.024 ms on average and 3.6 ms at
+  worst (a step that also routes). One `coverSpot` there takes 0.06 ms. Not measured
+  on a phone.
+
 ## Known problems
 
 - A rider lifted into a still block above is not counted as squeezed:
@@ -592,7 +681,17 @@ edge, as a dodge does; it is to stop there.
   burst or cloud against the player ask no line, so a bloater bursting on a slab
   hurts a player under it. The melee hit loop, Starfall's unlocked pick and
   Grapple's target check still ask the flat line (`w.los`), not `sees3`.
-- An enemy is drawn on the floor whatever its `e.lv`, which nothing but a test sets.
+- **Levels are coarse and fixed.** A level's walls are the blocks reaching into
+  `lv` to `lv + JUMP.body` (1.8 m), so a brute (2.8 m) walks under a slab 2 m over its
+  level. Its field is made once, so rubble (the Sapper's cave-in) written into the
+  world's field later is not in it. A floor of two heights is taken as flat (asked at
+  the grid's middle); no world has one.
+- An enemy that cannot reach the player still winds up and swings at one over it,
+  until it takes cover. The cover spot is a grid point: by a block or a wall a body
+  may stand closer and be hidden where no grid point is.
+- Effects of D types and bosses drawn in `07b` to `07f` (a siren's song, the Pale
+  Mother's) and the boss's slam rings (`G.rings` without `y`) know nothing of `e.lv`;
+  none of them is ever put in a world of blocks.
 
 - With a layout in use and a custom set remembered, a save made while the jump is
   off drops the jump's button from the remembered set. It comes back on Cross or
@@ -646,8 +745,9 @@ edge, as a dodge does; it is to stop there.
   ferry and a lift, the squeeze (under the lift, in the air under it, pinned from
   the side and pushed along, and waiting at the edge of the block before the lift
   as it comes down: kept, and moved under `p.r`), a jump off a mover 1.4 m longer,
-  the movers' and the tower's sizes and speeds on their signs, every class through
-  every course with `rise`'s margins, and the frame cost.
+  the movers' and the tower's sizes and speeds on their signs, the fight's blocks of
+  1.3 and 2.5 m, every class through every course with `rise`'s margins (the fight's
+  foes and trap taken away), and the frame cost.
   Look at `shots/t60-<course>.png`, `t60-movers-moving.png` and
   `t60-rise-floor.png`: every top edge must stand out from its side and from the
   floor beyond it.
@@ -696,6 +796,21 @@ edge, as a dodge does; it is to stop there.
   husk on a 2.5 m block; the husk is drawn on the floor, inside the block, until
   enemies have levels) and `t63-lock.png` (the player on the wall they climbed,
   still locked).
+- `JUMP=1 SCRIPT=$PWD/tests/t64.mjs node test.mjs smoke`: enemies on their level and
+  the fight. A level's field (inside 2, a block on it -1, 4 m and 40 m out -4 and -6,
+  kept on the world, the world itself with no blocks); `makeEnemy`'s `lv`; a husk
+  reaches a player behind a 4 m block 2.5 and 1.3 m high and its body is never in it;
+  a husk and a brute on a 2.5 m block, chased round, struck by every class's heavy and
+  a burst, never leave it; a husk that sees the ranger on a 2.5 m block takes cover
+  after 3 s (within 0.2), is out of sight within 6 s of it, goes home after 8 s,
+  comes back to the chase within 0.2 s of the player landing beside it, and hit on
+  its way to cover or home takes cover again; with nowhere to hide it goes to the
+  furthest point; a spitter stays and shoots; in cave 99 no enemy takes cover in a
+  minute; the trap warns at 3 s, hurts one standing at 4 s and not one at the top of
+  a jump; the fight's four foes at their posts at full health on entering, after a
+  fall and on walking in, and none on the tower; a husk on a 5 m block drawn there;
+  the cost (reported). Look at `shots/t64-fight.png`: the pen from its entrance, the
+  two blocks, a husk up on the 2.5 m one.
 - `tests/lib/jump.mjs` is the set-up the jump's scripts share: `jstep`, whose
   body has `world(list, opts)`, `at`, `tap`, `down`, `up`, `run`, `near`, `all` and `onScreen`.
   `tests/lib/course.mjs` adds the test world's helpers and the driver, for t60 and t61.

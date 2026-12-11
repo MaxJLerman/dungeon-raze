@@ -6,7 +6,9 @@ table runs exactly as before.
 
 - **`EBEH`** holds optional hooks per type. The header of `06b_ebeh.js` lists
   them with their arguments; `c` is what `enemyUpdate` already worked out
-  (`{ p, w, dx, dz, dist, toP, alive }`).
+  (`{ p, w, dx, dz, dist, toP, alive }`). `c.w` is the ground of the enemy's
+  level (`eWorld(e)`, `height.md`), the world itself with no blocks: resolve
+  the enemy on it, and the player on `G.world`.
   - `step(e, dt, c)` runs each awake step, before the state switch, and true
     skips the switch. `chase(e, dt, c)` runs in `chase` before the shared
     steering and true means it handled the step.

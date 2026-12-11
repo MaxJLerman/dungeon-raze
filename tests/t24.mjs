@@ -271,7 +271,7 @@ export default [
     DF.newRun(99); DF.show("play"); G.state = "play";
     const W = 16, H = 12, F = new Float32Array(17 * 13);
     for (let j = 0; j <= H; j++) for (let i = 0; i <= W; i++) F[j * 17 + i] = j !== 6 ? 2 : i === 3 ? 0.8 : i === 12 || i === 13 ? 2 : -1;
-    const f = DF.fieldFns(F, 0, 0, W, H), real = G.world;
+    const f = { ...DF.fieldFns(F, 0, 0, W, H), blocks: [] }, real = G.world;
     DF.EDEF.__w = { ...DF.EDEF.husk, bound: "water", r: 0.9 }; DF.EBEH.__w = { foot: () => true };
     const run = (type) => { G.world = f; G.routeN = 0; const e = DF.makeEnemy({ type, x: 3, z: 2, yaw: 0, node: -1 }); e.r = 0.9; const ok = DF.setRoute(e, 3, 10); G.world = real; return { ok, n: e.route.length, e }; };
     const a = run("__w"), b = run("husk");
@@ -392,7 +392,7 @@ export default [
     // a route round a corner still has more than one point for both
     const W = 16, H = 12, F = new Float32Array(17 * 13);
     for (let j = 0; j <= H; j++) for (let i = 0; i <= W; i++) F[j * 17 + i] = j !== 6 ? 2 : i === 3 ? 0.8 : i === 12 || i === 13 ? 2 : -1;
-    const f = DF.fieldFns(F, 0, 0, W, H), real = G.world;
+    const f = { ...DF.fieldFns(F, 0, 0, W, H), blocks: [] }, real = G.world;
     for (const type of ["husk", "rat"]) { G.world = f; G.routeN = 0; const e = DF.makeEnemy({ type, x: 3, z: 2, yaw: 0, node: -1 }); e.r = 0.9; DF.setRoute(e, 3, 10); G.world = real; out[type + "Route"] = e.route.length > 1; }
     return { pass: Object.values(out).every(Boolean), out };`),
   // ---- being held ----

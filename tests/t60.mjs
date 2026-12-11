@@ -1,5 +1,6 @@
 // The test world: its courses built to the design's sizes and signed, the
 // tower, starting a course over (a fall, the rising floor, a squeeze, a death),
+// the fight's blocks of 1.3 and 2.5 m (its foes and trap are t64's),
 // the pads all reached from the middle, pausing on a moving platform and a
 // jump off one (docs/notes/height.md, "The test world").
 // Run with: JUMP=1 SCRIPT=$PWD/tests/t60.mjs node test.mjs smoke
@@ -21,9 +22,9 @@ export default [
     const c = {}, out = {}, gap = (a, b) => Math.max(b.x0 - a.x1, a.x0 - b.x1, b.z0 - a.z1, a.z0 - b.z1);
     w = DF.genCourse();
     c.order = w.courses.map((k) => k.id).join() === IDS.join();
-    for (const key of ["steps", "drops", "gaps", "sprint", "walls", "hands"]) {
+    for (const key of ["steps", "drops", "gaps", "sprint", "walls", "hands", "fight"]) {
       const ms = w.courses.flatMap((k) => k.marks).filter((m) => m.kind === key),
-        got = ms.map((m) => { const a = w.blocks[m.a], b = w.blocks[m.b]; return key === "steps" || key === "walls" ? b.y1 - a.y1 : key === "drops" ? a.y1 - b.y1 : gap(a, b); });
+        got = ms.map((m) => { const a = w.blocks[m.a], b = w.blocks[m.b]; return key === "steps" || key === "walls" || key === "fight" ? b.y1 - a.y1 : key === "drops" ? a.y1 - b.y1 : gap(a, b); });
       out[key] = got.map((v) => +v.toFixed(3));
       c[key] = got.length === S[key].length && got.every((v, i) => near(v, S[key][i]) && near(ms[i].size, S[key][i]));
       // a gap is between level tops, face to face
@@ -165,6 +166,7 @@ export default [
     ["tower", 0, 0.45],
     ["movers", 1, 0.35],
     ["rise", 0, 0.4],
+    ["fight", 1, 0.3],
   ].map(([id, i, pitch]) => look(id, i, pitch)),
   // the platforms on their way, and the rising floor come up over the first two steps, seen from the fourth looking back
   look("movers", 8, 0.35, "movers-moving", 10, "run(1.4);"),

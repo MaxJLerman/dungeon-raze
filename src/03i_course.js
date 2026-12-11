@@ -5,7 +5,8 @@
 // The sizes the courses are built to, from the design. Gaps are the clear
 // distance between two blocks, the rest heights; rise is the rising floor's
 // speed on each of its three climbs, m/s. hands are gaps the slowest class
-// crosses only with its hands.
+// crosses only with its hands. fight are the heights of the blocks in the
+// fight's pen.
 const COURSE_SIZES = {
   steps: [0.3, 0.6, 0.9, 1.2],
   drops: [1, 3, 6],
@@ -14,11 +15,17 @@ const COURSE_SIZES = {
   walls: [1.6, 2, 2.4, 2.8],
   hands: [5.5, 6],
   rise: [0.5, 1, 1.6],
+  fight: [1.3, 2.5],
 };
 // The rest of the layout, every number a first guess. mid: the middle
 // platform's half width. lane: a course's half width. kill: how far under the
 // middle the player starts over from it.
 const COURSE_LOOK = { mid: 10, lane: 2, kill: -3, half: 66, floor: -12, ceil: 40 };
+// The fight's trap: a slam every every seconds at its spot, warned warn seconds
+// before by the Warden's red ring, r metres round and dmg strong, judged as a
+// ground attack (0.4 m), so a jump clears it. every and warn are the design's,
+// r and dmg first guesses.
+const COURSE_TRAP = { every: 4, warn: 1, r: 2.5, dmg: 20 };
 
 // A course's own axes: u from the middle's edge outward along (fx, fz), v to
 // the right of that, (-fz, fx). The courses all lie straight to the map's axes.
@@ -45,8 +52,8 @@ function courseLane(ox, oz, fx, fz) {
   };
 }
 // The test world (blockWorld): a middle platform at 0 with a course off each
-// side's two lanes, and room on the last for a fight. Its courses are
-// [{ id, name, pad: { x, y, z, yaw }, box, kill, way, marks, climbs }]:
+// side's two lanes, the last a fight. Its courses are
+// [{ id, name, pad: { x, y, z, yaw }, box, kill, way, marks, climbs, foes, trap }]:
 // - box, { x0, x1, z0, z1 }, is where the player is in it; kill the height
 //   under which they start it over;
 // - way is the line through it, [{ x, y, z, how, b }]: how is how to get to the
@@ -55,10 +62,14 @@ function courseLane(ox, oz, fx, fz) {
 //   block is where it is at the clock's 0. "wait" means: stand at the point
 //   before until this one, where its block has taken it, is within 2.5 m on
 //   the flat and JUMP.step in height, then walk to it;
-// - marks are the sizes it is built to, [{ kind, size, a, b, x, y, z }]: kind a
-//   key of COURSE_SIZES, a and b the blocks before and after, x, y, z the middle
-//   of the edge or gap, its sign 1.2 m over it and 1 m to a side;
-// - climbs, on "rise" alone, the rising floor of each climb.
+// - marks are the sizes it is built to, [{ kind, size, a, b, x, y, z }]: kind
+//   what is measured, a key of COURSE_SIZES or one of ferry, lift, across and
+//   tread, a and b the blocks before and after, x, y, z the middle of the edge
+//   or gap, its sign 1.2 m over it and 1 m to a side;
+// - climbs, on "rise" alone, the rising floor of each climb;
+// - foes and trap, on "fight" alone: its enemies as spawns, each with its
+//   level, lv, which courseFoes makes, and { x, y, z }, the spot where a slam
+//   comes down (COURSE_TRAP).
 function genCourse() {
   const K = COURSE_LOOK,
     list = [],
@@ -278,6 +289,36 @@ function genCourse() {
       c.sign(u0 + 1, 0, y0 + 2.6, "Floor " + v + " m/s");
     });
     return { climbs };
+  });
+  // 8. Fight ledges: a pen past a gap of 1 m, so that its foes keep to it,
+  // with blocks of 1.3 and 2.5 m on its floor, two husks (one up on the 2.5 m
+  // block), a brute and a spitter, each posted over 15 m from the pad, out of
+  // a husk's sight, and a spot where a slam comes down every few seconds
+  course("fight", "8 Fight ledges", courseLane(-K.mid, K.mid / 2, -1, 0), 30, 4, K.kill, (c) => {
+    const pen = c.add(5, 29, -7, 3, 0),
+      low = c.add(11, 14, -1, 2, 1.3, 0),
+      high = c.add(14, 20, -4, 2, 2.5, 0);
+    // a block to be struck from the floor over, as a husk's swing reaches it
+    c.add(22, 24, -6, -4, 1.3, 0);
+    c.go(7, 0.5, pen, "jump");
+    c.go(12.5, 0.5, low, "jump");
+    c.go(17, -1, high, "jump");
+    c.go(18.5, -1, high, "walk");
+    c.mark("fight", COURSE_SIZES.fight[0], pen, low, 11, "Block 1.3 m", { v: 0.5 });
+    c.mark("fight", COURSE_SIZES.fight[1], pen, high, 17, "Block 2.5 m", { v: -4 });
+    const yaw = c.L.yaw + PI,
+      foe = (type, u, v, lv) => {
+        const [x, z] = c.L.at(u, v);
+        return { type, x, z, yaw, node: -1, lv };
+      },
+      [tx, tz] = c.L.at(8, -4.5);
+    c.sign(8, -4.5, 2, "Slam every " + COURSE_TRAP.every + " s");
+    return {
+      // wider than a lane's, toward +z, where nothing else lies
+      box: c.L.area(0, 30, -8, 4),
+      foes: [foe("husk", 24.5, 1, 0), foe("husk", 18.5, -2, 2.5), foe("brute", 26, -3, 0), foe("spit", 27, 1.5, 0)],
+      trap: { x: tx, y: 0, z: tz },
+    };
   });
   const w = blockWorld({
     half: K.half,

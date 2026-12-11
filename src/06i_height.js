@@ -767,17 +767,19 @@ function burstSees(x, y, z, e) {
 }
 // The player's eyes over the feet, for what they can see
 const EYE_H = 1.6;
-// Whether the player can see e, its middle or its head, past walls and blocks
-// (w.los alone in a world without blocks): the lock and the ranged aim ask it
-function inSight(e) {
+// Whether the player's eyes see the middle or the head of a body top high
+// standing at (x, z) on the level lv, past walls and blocks (w.los alone in a
+// world without blocks)
+function eyesSee(x, z, lv, top) {
   const p = G.player,
     w = G.world;
-  if (!w.blocks.length) return w.los(p.x, p.z, e.x, e.z);
-  const y = p.y + EYE_H,
-    lv = e.lv || 0,
-    top = e.def.top ?? JUMP.body;
-  return sees3(w, p.x, y, p.z, e.x, lv + top / 2, e.z) || sees3(w, p.x, y, p.z, e.x, lv + top - 0.1, e.z);
+  if (!w.blocks.length) return w.los(p.x, p.z, x, z);
+  const y = p.y + EYE_H;
+  return sees3(w, p.x, y, p.z, x, lv + top / 2, z) || sees3(w, p.x, y, p.z, x, lv + top - 0.1, z);
 }
+// Whether the player can see e: the lock and the ranged aim ask it, and cover
+// hides from it
+const inSight = (e) => eyesSee(e.x, e.z, e.lv || 0, e.def.top ?? JUMP.body);
 // What a shot fired along yaw is aimed at: the lock, else the enemy in sight
 // within AIM.far nearest that line and within AIM.cone of it (wide enough for
 // a volley's outer arrows), or null
@@ -851,4 +853,174 @@ function slidePush(p, e, dx, dz, d, m, dt) {
   const u = dx * Math.sin(b) + dz * Math.cos(b),
     k = Math.min(-u + Math.sqrt(Math.max(0, u * u - d * d + m * m)), BODY_SLIDE * dt);
   return { x: Math.sin(b) * k, z: Math.cos(b) * k };
+}
+
+// ---- enemies on their level ----
+// An enemy keeps to its level, e.lv (makeEnemy): it walks, routes and is
+// pushed on the ground there (levelOf), which a block standing on it is not
+// part of, so it goes round one and never off an edge. What it sees is in
+// three dimensions. With no blocks its level is the world itself, and all is
+// as it ever was (docs/notes/height.md, "Enemies on their level").
+
+// The ground e moves on
+const eWorld = (e) => levelOf(G.world, e.lv || 0);
+// An enemy's eyes, as a share of its height over its feet, and the player's
+// chest over theirs, which it looks for: first guesses
+const E_EYE = 0.85,
+  CHEST_H = 1.3;
+// Whether e sees the player: no wall on the flat and no block between its eyes
+// and the player's chest (w.los alone in a world without blocks)
+function eSees(e) {
+  const p = G.player,
+    w = G.world;
+  if (!w.blocks.length) return w.los(e.x, e.z, p.x, p.z);
+  const y = (e.lv || 0) + (e.y || 0) + (e.def.top ?? JUMP.body) * E_EYE;
+  return sees3(w, e.x, y, e.z, p.x, p.y + CHEST_H, p.z);
+}
+// The longest reach of e's attacks, 0 for one that has none
+function reachOf(e) {
+  let r = 0;
+  for (const k in e.def.atks) r = Math.max(r, e.def.atks[k].reach || 0);
+  return r;
+}
+// Whether e could reach the player: its swing's band meets their body
+// (atkReaches), and they are within its reach of ground it can stand on
+const canReach = (e) => atkReaches(e, {}) && eWorld(e).fieldAt(G.player.x, G.player.z) >= e.r - reachOf(e);
+
+// ---- cover: no sniping from a ledge ----
+// A regular enemy that hunts, has no ranged attack and has not been able to
+// reach the player for COVER.after seconds (e.nrT, which does not count while
+// the player is in the air) breaks off: state "cover", to the nearest spot of
+// its level within COVER.look that the player cannot see, or with none the
+// one furthest from them. It comes back to the chase the moment it can reach
+// them, and gives up its hunt after COVER.stay. Seconds and metres, first
+// guesses but the design's 3 and 8.
+const COVER = { after: 3, stay: 8, look: 14 };
+// Whether e ever takes cover: in a world of blocks, never a boss, the dummy,
+// a ranged type or one bound to its footing
+const coverable = (e) => G.world.blocks.length > 0 && !e.def.boss && !e.def.dummy && !e.def.ranged && !bound(e);
+// The states an enemy that hunts breaks off from: the chase, the search, and
+// an attack wound up or done, which could not reach anyway
+const COVER_FROM = { chase: 1, search: 1, wind: 1, rec: 1 };
+// Each step, before e's state's own: counts the time out of reach, and sends
+// one that hunts to cover once it is long enough
+function coverTick(e, dt) {
+  const p = G.player;
+  if (canReach(e)) e.nrT = 0;
+  else if (e.aware && !p.air) e.nrT += dt;
+  if (e.nrT >= COVER.after && COVER_FROM[e.state] && p.state !== "dead") {
+    e.state = "cover";
+    e.t = 0;
+    e.atk = null;
+    e.token = false;
+    e.plan = null;
+    e.route = null;
+    e.fails = 0;
+    e.cov = null;
+    e.ct = 0;
+  }
+}
+// The spot e takes cover at: { x, z, seen, px, pz }, a point of its level's
+// grid that a body its size can walk to from where it is, within COVER.look:
+// the nearest the player's eyes cannot see, else the one furthest from the
+// player (seen true). px, pz are where the player was.
+function coverSpot(e) {
+  const p = G.player,
+    w = G.world,
+    L = eWorld(e),
+    lv = e.lv || 0,
+    top = e.def.top ?? JUMP.body,
+    need = e.r + 0.25,
+    n = Math.ceil(COVER.look),
+    S = 2 * n + 1,
+    ci = Math.round(e.x - w.minX),
+    cj = Math.round(e.z - w.minZ),
+    ok = new Uint8Array(S * S),
+    pt = (a) => ({ x: ci + (a % S) - n + w.minX, z: cj + ((a / S) | 0) - n + w.minZ });
+  for (let b = 0; b < S; b++)
+    for (let a = 0; a < S; a++) {
+      const i = ci + a - n,
+        j = cj + b - n;
+      if (i < 0 || j < 0 || i > w.W || j > w.H) continue;
+      const x = i + w.minX,
+        z = j + w.minZ;
+      ok[b * S + a] = Math.hypot(x - e.x, z - e.z) <= COVER.look && L.fieldAt(x, z) >= need ? 1 : 0;
+    }
+  // from the nearest point it can stand on, as a route starts, over every way
+  // but a diagonal past a corner
+  let start = -1,
+    sd = 2.5;
+  for (let b = n - 2; b <= n + 2; b++)
+    for (let a = n - 2; a <= n + 2; a++) {
+      const q = pt(b * S + a),
+        dd = Math.hypot(q.x - e.x, q.z - e.z);
+      if (ok[b * S + a] && dd < sd) {
+        sd = dd;
+        start = b * S + a;
+      }
+    }
+  const here = { x: e.x, z: e.z, seen: true, px: p.x, pz: p.z };
+  if (start < 0) return here;
+  const seen = new Uint8Array(S * S),
+    got = [start];
+  seen[start] = 1;
+  for (let h = 0; h < got.length; h++) {
+    const k = got[h],
+      a = k % S,
+      b = (k / S) | 0;
+    for (let db = -1; db <= 1; db++)
+      for (let da = -1; da <= 1; da++) {
+        const a2 = a + da,
+          b2 = b + db,
+          k2 = b2 * S + a2;
+        if ((!da && !db) || a2 < 0 || b2 < 0 || a2 >= S || b2 >= S || seen[k2] || !ok[k2]) continue;
+        if (da && db && (!ok[b * S + a2] || !ok[b2 * S + a])) continue;
+        seen[k2] = 1;
+        got.push(k2);
+      }
+  }
+  const pts = got.map(pt);
+  for (const q of pts) q.d = Math.hypot(q.x - e.x, q.z - e.z);
+  pts.sort((u, v) => u.d - v.d);
+  for (const q of pts) if (!eyesSee(q.x, q.z, lv, top)) return { x: q.x, z: q.z, seen: false, px: p.x, pz: p.z };
+  let far = pts[0];
+  for (const q of pts) if (Math.hypot(q.x - p.x, q.z - p.z) > Math.hypot(far.x - p.x, far.z - p.z)) far = q;
+  return { x: far.x, z: far.z, seen: true, px: p.x, pz: p.z };
+}
+// How often, seconds, an enemy in cover asks whether its spot still hides it,
+// and how far the player must have moved for one with nowhere to hide to look
+// again: first guesses
+const COVER_ASK = 0.5,
+  COVER_MOVED = 2;
+// The state "cover": back to the chase once e can reach the player (coverTick
+// has just asked), home after COVER.stay, and else to its spot, a new one when
+// the player can see the old (or has moved, if it had nowhere to hide). Every
+// move is through walkRoute, and so eStep.
+function coverUpdate(e, dt, spd) {
+  const p = G.player,
+    d = e.def;
+  e.t += dt;
+  if (huntOver(e) || e.t >= COVER.stay) return giveUp(e);
+  if (e.nrT === 0) {
+    e.state = "chase";
+    e.route = null;
+    e.t = 0;
+    return;
+  }
+  e.ct -= dt;
+  const c = e.cov,
+    stale =
+      !c ||
+      (e.ct <= 0 &&
+        (c.seen ? Math.hypot(p.x - c.px, p.z - c.pz) > COVER_MOVED : eyesSee(c.x, c.z, e.lv || 0, d.top ?? JUMP.body)));
+  if (e.ct <= 0) e.ct = COVER_ASK;
+  if (stale) {
+    e.cov = coverSpot(e);
+    e.route = null;
+  }
+  const q = e.cov;
+  if (Math.hypot(q.x - e.x, q.z - e.z) > 0.6) {
+    if (!e.route && !setRoute(e, q.x, q.z)) return;
+    if (walkRoute(e, d.speed * spd, dt)) e.route = null;
+  } else e.yaw = turnTo(e.yaw, Math.atan2(p.x - e.x, p.z - e.z), d.turn * dt);
 }

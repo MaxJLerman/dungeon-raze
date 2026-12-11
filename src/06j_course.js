@@ -27,10 +27,12 @@ function enterBlocks(w) {
 }
 
 // ---- the test world (genCourse, 03i_course.js) ----
-// G.course is { at, rise } there and null in every other world (resetRun): at,
-// the id of the course the player last stood in, null on the middle platform;
-// rise, on the rising floor's course alone, { y, v, on, i }: its top, its
-// speed, whether it is rising and which climb it is under.
+// G.course is { at, rise, trap } there and null in every other world
+// (resetRun): at, the id of the course the player last stood in, null on the
+// middle platform; rise, on the rising floor's course alone, { y, v, on, i }:
+// its top, its speed, whether it is rising and which climb it is under; trap,
+// on the fight's alone, { t, x, z, lv }: the seconds since its last slam, its
+// spot and its level.
 
 // Opens the test world, with the player at the course id's pad, or at the
 // middle with none
@@ -43,6 +45,16 @@ function enterCourse(id = null) {
 function riseFresh(c, i = 0) {
   const k = c.climbs[i];
   return { y: k.from, v: k.v, on: false, i };
+}
+// The trap of the course c, at the start of its clock, or null with none
+const trapFresh = (c) => (c && c.trap ? { t: 0, x: c.trap.x, z: c.trap.z, lv: c.trap.y } : null);
+// The enemies of the course id (the one the player is at if not given), made
+// anew at their posts on their levels: the fight's foes, none on any other.
+// Made when the player walks into the course and at its every start; they
+// have no slot, so they pay no score (scorePays).
+function courseFoes(id = G.course && G.course.at) {
+  const c = courseOf(G.world, id);
+  G.enemies = c && c.foes ? c.foes.map((s) => makeEnemy(s)) : [];
 }
 // Starts the course the player is at over: its moving blocks at the start of
 // their clock, its rising floor at its start, and the player at its pad, or
@@ -62,8 +74,9 @@ function courseReset() {
   heightClear(p, pad.y);
   G.checkpoint = null;
   spawnEnemies();
+  if (c && c.foes) courseFoes(at);
   snapCam();
-  G.course = { at, rise: c && c.climbs ? riseFresh(c) : null };
+  G.course = { at, rise: c && c.climbs ? riseFresh(c) : null, trap: trapFresh(c) };
 }
 // One step of the test world, after the blocks' and before the player's: a
 // player squeezed by a moving block, under a course's kill height or touched
@@ -78,12 +91,19 @@ function courseUpdate(dt) {
   // the course stood in, and its rising floor
   if (!p.air) {
     const c = courseAt(w, p.x, p.z),
-      id = c ? c.id : null;
-    if (id !== k.at) k.rise = c && c.climbs ? riseFresh(c) : null;
+      id = c ? c.id : null,
+      was = courseOf(w, k.at);
+    if (id !== k.at) {
+      k.rise = c && c.climbs ? riseFresh(c) : null;
+      k.trap = trapFresh(c);
+    }
     k.at = id;
+    // walking into the fight makes its foes; out of it, they go
+    if (c !== was && ((c && c.foes) || (was && was.foes))) courseFoes();
   }
   const c = courseOf(w, k.at);
   if (p.y < (c ? c.kill : w.midKill)) return courseReset();
+  if (k.trap) trapStep(k.trap, dt);
   const r = k.rise;
   if (!r) return;
   const inside = (a) => p.x >= a.x0 && p.x <= a.x1 && p.z >= a.z0 && p.z <= a.z1;
@@ -99,6 +119,24 @@ function courseUpdate(dt) {
   if (!r.on && p.air && p.leapt && (inside(cl) || inside(cl.land))) r.on = true;
   if (r.on) r.y = Math.min(cl.to, r.y + r.v * dt);
   if (inside(cl) && p.y <= r.y) courseReset();
+}
+// One step of the fight's trap: the red ring COURSE_TRAP.warn before each slam,
+// and the slam, which hurts a player within its r as a ground attack does
+function trapStep(tr, dt) {
+  const T = COURSE_TRAP,
+    p = G.player,
+    was = tr.t;
+  tr.t += dt;
+  if (was < T.every - T.warn && tr.t >= T.every - T.warn)
+    G.rings.push({ x: tr.x, z: tr.z, y: tr.lv, r: T.r, t: 0, dur: T.warn, kind: "warn", c: RED });
+  if (tr.t < T.every) return;
+  tr.t -= T.every;
+  SFX.slam();
+  G.shake = Math.max(G.shake, 0.6);
+  G.rings.push({ x: tr.x, z: tr.z, y: tr.lv, r: T.r, t: 0, dur: 0.45, kind: "shock", c: RED });
+  sparks(tr.x, tr.lv + 0.3, tr.z, 30, [1, 0.5, 0.2], 9, 0.6, 0.16);
+  if (Math.hypot(p.x - tr.x, p.z - tr.z) < T.r)
+    hurtPlayer(T.dmg, null, { dmg: T.dmg, px: tr.x, pz: tr.z, lv: tr.lv, ground: 0.4 });
 }
 // How far into a body a moving block must be before it counts as in it
 const SQUEEZE_IN = 0.01;

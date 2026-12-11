@@ -416,7 +416,8 @@ EBEH.siren = {
     const s = Math.min(room, SIREN.pull * dt);
     p.x -= (c.dx / c.dist) * s;
     p.z -= (c.dz / c.dist) * s;
-    c.w.resolve(p, p.r);
+    // the player against the world's walls, not her level's ground (c.w)
+    G.world.resolve(p, p.r);
     e.sing = true;
   },
 };

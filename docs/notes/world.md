@@ -23,7 +23,9 @@
   but in a world of blocks), and `floorAt(x, z)`, the height of its floor (0 but
   there). `blockWorld` (`03h_blocks.js`) makes a world of blocks, of the same
   shape with `labels`, `spawnY` and `blockT` added. Read both only as
-  `height.md` says.
+  `height.md` says. `levelOf(w, lv)` makes the ground at one height a field of
+  its own, for an enemy on it, kept on `w` as `w.levels`; with no blocks it is
+  `w` (`height.md`, "Enemies on their level").
 - **Four fields the Grove brought** are on every world: `heart` (`null`
   but in the Grove, where it is the heart glade, `{ node, x, z, r }`),
   `stalks` (`[]` but in the Grove, its solid columns,

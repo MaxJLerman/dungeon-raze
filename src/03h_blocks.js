@@ -339,6 +339,105 @@ function blockGap(w, x, y, z) {
   return g;
 }
 
+// ---- a level: the ground at one height, for the bodies on it ----
+// An enemy keeps to its level (e.lv): it walks, routes and is pushed out of
+// what it meets on the ground there, never off it (docs/notes/height.md,
+// "Enemies on their level").
+
+// How far outside its ground a level's field is true, metres; further out it
+// stays at -LEVEL_OUT
+const LEVEL_OUT = 6;
+// The level lv of the world w, as fieldFns makes of a field: { fieldAt,
+// resolve, los, route }, and everything else of w through it. Its field holds,
+// at each point of w's grid, the distance inside the ground at lv (the tops at
+// lv, and the floor where it is at lv) less every block that stands in a
+// body's way there (a top over lv that reaches into lv to lv + JUMP.body), and
+// no more than w's own field (walls, rock); true to LEVEL_OUT outside. Moving
+// blocks are left out. Made once a level and kept on w (w.levels), anew when
+// w's list of blocks grows or shrinks. With no blocks it is w itself.
+function levelOf(w, lv) {
+  if (!w.blocks.length) return w;
+  let L = w.levels;
+  if (!L || L.n !== w.blocks.length) L = w.levels = { n: w.blocks.length, m: new Map() };
+  const k = Math.round(lv * 1000) / 1000;
+  let f = L.m.get(k);
+  if (!f) L.m.set(k, (f = levelMake(w, k)));
+  return f;
+}
+function levelMake(w, lv) {
+  const { minX, minZ, W, H } = w,
+    W1 = W + 1,
+    e = BLOCK_EPS,
+    still = w.blocks.filter((b) => !b.mv),
+    tops = still.filter((b) => Math.abs(b.y1 - lv) <= e),
+    walls = still.filter((b) => b.y1 > lv + e && blockMeets(b, lv, lv + JUMP.body));
+  // the floor, where it is at lv, as one top over the whole grid. It is taken
+  // as flat, asked at the grid's middle: no world has a floor of two heights
+  if (Math.abs(w.floorAt(minX + W / 2, minZ + H / 2) - lv) <= e)
+    tops.push({ x0: minX - 1, x1: minX + W + 1, z0: minZ - 1, z1: minZ + H + 1 });
+  const ground = (x, z) =>
+    tops.some((b) => x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1) &&
+    !walls.some((b) => x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1);
+  // The edges of the ground, as segments: every side of a top or a wall, cut
+  // where the side of another crosses it, and of the pieces those whose two
+  // sides are not both ground nor both not
+  const segs = [],
+    all = [...tops, ...walls],
+    d = 1e-4;
+  for (const b of all)
+    for (const [ax, at, lo, hi] of [
+      ["x", b.x0, b.z0, b.z1],
+      ["x", b.x1, b.z0, b.z1],
+      ["z", b.z0, b.x0, b.x1],
+      ["z", b.z1, b.x0, b.x1],
+    ]) {
+      // a side at x = at (ax "x"), running in z from lo to hi, or the other way
+      const o = ax === "x" ? "z" : "x",
+        cuts = [lo, hi];
+      for (const c of all)
+        if (c[ax + "0"] <= at + e && c[ax + "1"] >= at - e)
+          for (const v of [c[o + "0"], c[o + "1"]]) if (v > lo && v < hi) cuts.push(v);
+      cuts.sort((p, q) => p - q);
+      for (let i = 0; i + 1 < cuts.length; i++) {
+        const a = cuts[i],
+          c = cuts[i + 1];
+        if (c - a < e) continue;
+        const m = (a + c) / 2,
+          gin = ax === "x" ? ground(at - d, m) : ground(m, at - d),
+          gout = ax === "x" ? ground(at + d, m) : ground(m, at + d);
+        if (gin !== gout) segs.push(ax === "x" ? [at, a, at, c] : [a, at, c, at]);
+      }
+    }
+  // the distance to the nearest edge, out to LEVEL_OUT
+  const D = new Float32Array(W1 * (H + 1)).fill(LEVEL_OUT);
+  for (const [x0, z0, x1, z1] of segs) {
+    const i0 = Math.max(0, Math.floor(x0 - LEVEL_OUT - minX)),
+      i1 = Math.min(W, Math.ceil(x1 + LEVEL_OUT - minX)),
+      j0 = Math.max(0, Math.floor(z0 - LEVEL_OUT - minZ)),
+      j1 = Math.min(H, Math.ceil(z1 + LEVEL_OUT - minZ));
+    for (let j = j0; j <= j1; j++) {
+      const z = j + minZ,
+        dz = Math.max(z0 - z, 0, z - z1);
+      for (let i = i0; i <= i1; i++) {
+        const x = i + minX,
+          q = Math.hypot(Math.max(x0 - x, 0, x - x1), dz),
+          k = j * W1 + i;
+        if (q < D[k]) D[k] = q;
+      }
+    }
+  }
+  const F = new Float32Array(W1 * (H + 1));
+  for (let j = 0; j <= H; j++)
+    for (let i = 0; i <= W; i++) {
+      const x = i + minX,
+        z = j + minZ,
+        k = j * W1 + i;
+      F[k] = Math.min(ground(x, z) ? D[k] : -D[k], w.fieldAt(x, z));
+    }
+  const f = fieldFns(F, minX, minZ, W, H);
+  return Object.assign(Object.create(w), { lv, F, fieldAt: f.fieldAt, resolve: f.resolve, los: f.los, route: f.route });
+}
+
 // ---- a world made only of blocks ----
 // The look of its mesh, a first guess: plain greys, every edge of a top marked
 // by a bright rim on the top and down the side. side is for the faces along x,

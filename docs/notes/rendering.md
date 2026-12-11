@@ -46,7 +46,10 @@
   else is additive. `R.blob(x, z, s, a, yaw, len, y)` takes an optional
   heading, a stretch along it (an ellipse `len` times as long as wide) and
   a height (0.12 by default). What is the player's is drawn at their height
-  (`bodyY`) and their shadow on what is below them (`height.md`).
+  (`bodyY`) and their shadow on what is below them (`height.md`). An enemy is
+  drawn on its level: `e.lv` is added to its root after its pose, and to its
+  shadow, wading, stagger glow and ring and the lock's ring (`height.md`,
+  "Enemies on their level").
 - **The Healer's force field** (`07_render.js`, with the player's buff
   auras). While `p.cls.counter` and the player is in `guard`, or
   `p.shieldFx > 0`, a sphere of radius 1.2 m centred 1 m up in `c.col`:

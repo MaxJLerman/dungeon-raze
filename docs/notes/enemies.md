@@ -4,7 +4,9 @@
 
 - State machine in `enemyUpdate`: `idle`, `alert`, `chase`, `search`, `wind`,
   `act`, `rec`, `hit`, `recoil`, `stagger`, `roar`, `return`, `dead`, and
-  two more that only some enemies use: `fall` (Drop) and `hold` (a grab, below).
+  three more that only some enemies use: `fall` (Drop), `hold` (a grab, below)
+  and `cover` (hiding from a player out of reach on a ledge, only in a world of
+  blocks: `height.md`, "Enemies on their level").
   The switch has no case for `hold`: the enemy stands while its hook (D's
   grabbers) or the co-op host (the Warden for two's seize, `coop.md`) drives
   it. Nothing before the switch moves a boss in `hold` (it has poise 2, so
@@ -26,8 +28,9 @@
 - `aware` means "hunting the player": true in `chase` and `search`, false in
   `idle` and `return`.
 - **Sight.** A regular enemy that is hunting follows the player only while
-  `canSee(e)` holds: the line is clear and the player is within `sight` times
-  `PURSUIT.seeMul`, in any direction. While it can see, it records where the
+  `canSee(e)` holds: the line is clear (`eSees`, past blocks too, from its eyes
+  to the player's chest; `w.los` with no blocks) and the player is within
+  `sight` times `PURSUIT.seeMul`, in any direction. While it can see, it records where the
   player is and how they are moving (`lsx`, `lsz`, `lvx`, `lvz`). `lost` is
   the time since. A hit, or a neighbour's wake-up, also sets the last-seen
   spot.
@@ -264,6 +267,11 @@
   reach their `r` up and down from their level (`burstReaches`), and bodies push
   apart only where their heights meet, enemy and enemy too (`separate`). **A new
   way of hitting an enemy with the jump on asks one of these**, by `e.lv`.
+  **An enemy keeps to its level** (`height.md`, "Enemies on their level"): `e.lv`
+  is set by `makeEnemy`, `enemyUpdate`'s `w` (and so its hooks' `c.w`) is the
+  ground there (`eWorld(e)`), routes are asked on it and `separate` keeps it on it.
+  With no blocks that ground is the world itself. A new way of moving an enemy
+  asks `eWorld(e)`, never `G.world`, for walls and routes.
 - **Water.** An `EDEF` entry may carry `wade`, a factor on its speed in
   water: below 1 slows it, above 1 speeds it. `wadeOf(def)` returns it, or
   `WATER.slow` when the entry has none, and E's types have none (the bloater
