@@ -4,6 +4,7 @@
 // Every pose is taken three quarters from the mace side (the tower shield hides the body from the
 // front), and each move's hit frame again from the game's own camera, behind the player.
 // Run with: node build.mjs && FIGS=rigged JUMP=1 SCRIPT=$PWD/tests/t50-sheet.mjs node test.mjs smoke
+// (without JUMP=1 the real hang and climb pass as skipped; the flight and landing shots are set by hand)
 const step = (name, body, extra = {}) => ({
   name,
   eval: `(async () => { const { G, R, ASSETS, cam } = DF; G.manual = true;
@@ -65,7 +66,7 @@ export default [
   // on a ledge, on the fallback: a real catch of a 2.8 m wall, hanging, then halfway up the climb,
   // from the side and from the game's camera behind
   step("a wall caught", `
-    if (!DF.jumpOn()) return { pass: false, why: "run with JUMP=1" };
+    if (!DF.jumpOn()) return { pass: true, skipped: "jump off: run with JUMP=1" };
     DF.enterBlocks(DF.blockWorld({ half: 40, floor: 0, ceil: 30, list: [[0, 2.8, 11, 8, 2.8, 20]] })); DF.show("play");
     DF.setClass("tanker"); const q = G.player; q.x = 0; q.z = 0.4; DF.heightClear(q, 0); q.yaw = cam.yaw = 0;
     const run = (s, until) => { for (let i = 0; i < Math.round(s * 60); i++) { if (until && until()) return; DF.update(1 / 60); DF.camUpdate(1 / 60);
@@ -74,11 +75,11 @@ export default [
     run(1, () => q.state === "hang"); DF.keys[DF.BIND.fwd] = false; run(0.5); DF.render();
     return { pass: q.state === "hang" && !!q.fig.rig && q.fig.rig.onClip === false, state: q.state };`),
   ...[["hang", 0], ["climb", 0.22]].flatMap(([name, s]) => [
-    step(`sheet ${name}`, `const q = G.player;
+    step(`sheet ${name}`, `const q = G.player; if (!DF.jumpOn()) return { pass: true, skipped: "jump off: run with JUMP=1" };
       if (${s}) { cam.yaw = q.yaw; DF.keys[DF.BIND.fwd] = true; for (let i = 0; i < Math.round(${s} * 60); i++) DF.update(1 / 60); DF.keys[DF.BIND.fwd] = false; }
       cam.yaw = q.yaw + Math.PI * 0.55; for (let i = 0; i < 60; i++) DF.camUpdate(1 / 60); DF.render();
       return { pass: q.state === ${JSON.stringify(name)} && q.fig.rig.onClip === false, state: q.state };`, { wait: 700, shot: `sheet-tanker-${name}` }),
-    step(`sheet ${name} from behind`, `const q = G.player; cam.yaw = q.yaw; for (let i = 0; i < 60; i++) DF.camUpdate(1 / 60); DF.render();
+    step(`sheet ${name} from behind`, `const q = G.player; if (!DF.jumpOn()) return { pass: true, skipped: "jump off: run with JUMP=1" }; cam.yaw = q.yaw; for (let i = 0; i < 60; i++) DF.camUpdate(1 / 60); DF.render();
       return { pass: q.state === ${JSON.stringify(name)}, state: q.state };`, { wait: 700, shot: `sheet-tanker-${name}-cam` }),
   ]),
 ];

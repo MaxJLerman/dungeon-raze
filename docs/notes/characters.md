@@ -1307,7 +1307,8 @@ Fighter's move (the fallback), `dodge`, `hit`, `dead` and `held`.
   the fallback): the arms straight, no grip of the fingers, and the climb is the block's
   lean and raised knee, not a mantle. They wait for a clip (Stage 2).
 
-**Tests.** `tests/t50.mjs` (`FIGS=rigged`, `hub`), after the finite-matrices step:
+**Tests.** `tests/t50.mjs` (`FIGS=rigged JUMP=1`, `hub`; without `JUMP=1` the jump's steps
+pass as skipped), after the finite-matrices step:
 the table (every move the Tanker can start, its chain from `cls.chain` along `next`,
 `cls.heavy`, `cls.dash` and `trush`, as `attack:<id>`, and the states `free`, `dodge`,
 `guard`, `parry`, `hit`, `held`, `gbreak`, `heal`, `execute`, `dead`, each on a clip or
@@ -1326,8 +1327,8 @@ exactly `shield_idle` at `guardT`); and the blend (a change a frame after the la
 is between the two poses, `RIG_FADE` later it is the new pose, and a change after a
 second unseen, or with the clock standing still, is the new pose at once). The table
 and the finite-matrices step take in `air`, `hang` and `climb` (32 states and moves).
-After the hall's shots, the jump's steps (they need `JUMP=1` and fail without it, and
-enter worlds of blocks): the clips (`air` is `jump_start` then `jump_loop`, the seam 0 up
+After the hall's shots, the jump's steps (they need `JUMP=1`, pass as skipped without
+it, and enter worlds of blocks): the clips (`air` is `jump_start` then `jump_loop`, the seam 0 up
 to sign; the landing `jump_land` for 0.2 s; `hang` and `climb` on `RIG_FALLBACK` with a
 reason naming `ClimbUp_1m`, on no clip, and no `climb_up` in the sets); the air set by
 hand (a jump 0.03, 0.25, 1.0 and 1.6 s after its take-off is the start's or the loop's
@@ -1531,6 +1532,9 @@ WebP images.
 | Near enemies drawn at once | 12 | `RIG_NEAR` is 12; `t52` reads at most 12 in both caves | inside. Off-screen upright enemies may take near slots, so a measurement is slightly pessimistic |
 | The Tanker's first download | 3 MB | manifest 4,066 + `tanker` 542,956 + `core` 339,024 + `tankerclips` 247,748 = 1,133,794 bytes, 1.08 MB. A local run (`dist/` over http, the harness's server, which does not compress) transferred 1,134,994 bytes for the same four files, 300 bytes each more for headers | inside, at about a third of the budget |
 | Everything in `assets/` | 12 MB | 1,389,360 bytes, 1.32 MB (the two bodies 728,844, the three clip sets 655,796, the manifest and credits 4,720) | inside, at about a ninth |
+
+Both byte rows are as of 2026-12-02; since the jump's clips (2026-12-11) they are
+1,231,072 and 1,486,638 bytes (the next paragraph, and "Clips").
 
 Since the jump's clips (2026-12-11): `core` 435,984 and the manifest 4,384, so the
 Tanker's first download is 1,231,072 bytes (1.17 MB, about two fifths of its budget) and

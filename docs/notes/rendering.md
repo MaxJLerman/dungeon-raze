@@ -458,7 +458,8 @@ through their usual paths. `flush()` never throws out of a frame: if anything
 in it throws it empties the queue, unbinds the vertex array and texture, puts
 back the trip values and `R.useProg(null)`, and dies the same way.
 `SKIN.dead()` says which. `ready()` throws (and stays alive) only when there is
-no context yet. `t50` holds both: `BADSHADER=1` (the build refused: the Tanker
+no context yet. `t50` holds both (`FIGS=rigged`, with `JUMP=1` for its jump steps,
+which pass as skipped without it): `BADSHADER=1` (the build refused: the Tanker
 in blocks, one warning, no error, ten frames drawn) and its last step (a draw
 that throws inside the flush).
 

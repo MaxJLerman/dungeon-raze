@@ -5,9 +5,11 @@
 // its clips (RIG_CLIPS: the table, the marks, the tip at the hit, the death, the step, the layers
 // and the blend), the read-backs following it, a class change, and screenshots.
 // Run with: node build.mjs && FIGS=rigged JUMP=1 SCRIPT=$PWD/tests/t50.mjs node test.mjs hub
-// and again in a fresh page with the Tanker's file missing (Review Focus 1):
+// (without JUMP=1 the jump's steps pass as skipped; JUMP=1 is the full run)
+// and again in a fresh page with the Tanker's file missing (Review Focus 1), the jump off or on:
 //   MISSING=1 FIGS=rigged SCRIPT=$PWD/tests/t50.mjs node test.mjs hub
-// and in a fresh page whose skinned program will not build (blocks, one warning, no error):
+// and in a fresh page whose skinned program will not build (blocks, one warning, no error), the
+// jump off or on:
 //   BADSHADER=1 FIGS=rigged SCRIPT=$PWD/tests/t50.mjs node test.mjs hub
 // Every step returns an object with a boolean `pass`.
 import fs from "node:fs";
@@ -241,10 +243,11 @@ const pose = (state, t, move) => `const p = G.player;
     p.speed = 0; p.flash = 0; p.guardT = 1; p.yaw = DF.cam.yaw + Math.PI * 0.8; DF.render();
     return { pass: !!p.fig.rig && R.stats.skinDraws === ASSETS.body("tanker").lods.main.length, state: p.state };`;
 
-// The jump's steps (run with JUMP=1): jstep's set-up (world, at, tap, down, up, run) with the rig's
+// The jump's steps (run with JUMP=1; with the jump off, as the harness opens the page without it,
+// they pass as skipped, so the old run is as it was): jstep's set-up (world, at, tap, down, up, run) with the rig's
 // helpers. The rig's root is rootM's translation; rig.onClip says whether the last pose was a clip's
 // (false: rigFallback), rig.landS the seconds into the landing clip (-1: none).
-const JPRE = `const { R, ASSETS } = DF; if (!DF.jumpOn()) return { pass: false, why: "run with JUMP=1" }; ${RIG} ${CLIPS}
+const JPRE = `const { R, ASSETS } = DF; if (!DF.jumpOn()) return { pass: true, skipped: "jump off: run with JUMP=1" }; ${RIG} ${CLIPS}
   const g = (8 * DF.JUMP.h) / DF.JUMP.air ** 2, v = (4 * DF.JUMP.h) / DF.JUMP.air;
   const sample = (c, t) => DF.clipSample(c, t, c.loop, new Float32Array(c.rot.length / c.frames), [0, 0, 0]);
   // the most any joint's quaternion differs, up to its sign (q and -q are the same turn)
@@ -291,7 +294,8 @@ const JUMPED = [
       last = { state: p.state, landS: rig.landS, onClip: rig.onClip }; });
     return all({ flew: n.air >= 36 && n.airFb === 0 && airOff <= 0.01,
       landed: n.land >= 11 && n.land <= 13 && n.landFb === 0 && landOff <= 0.01,
-      // the feet come down over RIG_FADE from the flight's tucked legs (0.14 m up at the landing) and
+      // a regression guard on the measured values (0.053 m settled, 0.125 m at the touch-down,
+      // 2026-12-11), not a margin of its own: the feet come down over RIG_FADE from the flight's tucked legs (0.14 m up at the landing) and
       // then stay down (the clip's own balls are 0.01 to 0.06 m up), never under the floor; the knees bend
       feet: feet <= 0.06 && lows.every((y) => y >= -0.02 && y <= 0.15), bends: deepest < 0.75,
       after: last.state === "free" && last.landS === -1 && last.onClip === true },
