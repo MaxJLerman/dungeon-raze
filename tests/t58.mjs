@@ -15,14 +15,19 @@ const K = `
   // whether a body that hangs or climbs has room where it is, as it always must
   // beside a face in the air at the height y, the stick pushed in until it catches and then let go
   const grab = (x, y, hz = 60, z = 0.55) => { at(x, y, z); p.state = "free"; down("fwd"); until(() => p.state === "hang", hz, hz / 6); still(); return p.state === "hang"; };
-  const clear = () => (p.state !== "hang" && p.state !== "climb") || DF.roomAt(w, p.x, p.z, p.y, p.r - 0.002, J.body - 0.002);
+  // going in over the top it may touch a lip it could walk over, as a walking body does, but never with its middle
+  const off = (b) => Math.hypot(Math.max(b.x0 - p.x, 0, p.x - b.x1), Math.max(b.z0 - p.z, 0, p.z - b.z1));
+  const clear = () => (p.state !== "hang" && p.state !== "climb") || DF.roomAt(w, p.x, p.z, p.y, p.r - 0.002, J.body - 0.002) ||
+    (p.hang.k > 0 && w.blocks.every((b) => b.y0 >= p.y + J.body - 0.002 || b.y1 <= p.y + 0.002 || off(b) >= (b.y1 <= p.hang.b.y1 + J.step + 0.002 ? J.foot : p.r) - 0.002));
 `;
 const step = (name, body) => jstep(name, K + body);
 
 export default [
   step("walls", `
     const c = {}, go = (id, h, hz) => { wall(h); DF.setClass(id); p = G.player; at(0, 0, 0); down("fwd"); run(0.5, null, hz); tap("jump"); let hung = false, room = true; run(2, () => { hung = hung || p.state === "hang"; room = room && clear(); }, hz); still(); return [p.y === h && p.state === "free" && !p.air && p.on === w.blocks[0], hung, room]; };
-    for (const hz of HZ) { for (const h of [1.6, 2, 2.4, 2.8]) c[h + " at " + hz] = go("tanker", h, hz).every(Boolean); const no = go("tanker", 3.1, hz); c["3.1 at " + hz] = !no[0] && !no[1] && p.y === 0; }
+    for (const hz of HZ) { for (const h of [1.6, 2, 2.4, 2.8]) c[h + " at " + hz] = go("tanker", h, hz).every(Boolean); const no = go("tanker", 3.1, hz); c["3.1 at " + hz] = !no[0] && !no[1] && p.y === 0;
+      // the very top of the flight counts, wherever the steps fall
+      c["2.9 at " + hz] = go("tanker", 2.9, hz).every(Boolean); const most = go("tanker", 2.95, hz); c["2.95 at " + hz] = !most[0] && !most[1]; }
     for (const id of IDS) c[id] = go(id, 2.8, 60).every(Boolean) && !go(id, 3.1, 60)[0];
     return all(c);`),
   step("gaps", `
@@ -33,7 +38,10 @@ export default [
       run(2, () => { if (p.z > gap - let_) still(); hung = hung || p.state === "hang"; room = room && clear(); feet = feet || p.on === w.blocks[1]; }, hz); still(); return { from, on, hung, room, feet, y: p.y, st: p.state }; };
     for (const hz of HZ) for (const gap of [5.5, 6]) for (const off of [0, 0.2]) { const r = go("tanker", gap, hz, off, -99); out[[gap, hz, off]] = r; c[gap + " at " + hz + " from " + off] = r.on && (r.hung || (gap === 5.5 && off > 0)) && r.room && r.feet && r.y === top && r.st === "free"; }
     for (const hz of HZ) for (const let_ of [99, 3, 1]) { const r = go("ranger", 7, hz, 0.2, let_); c["no hands " + hz + " " + let_] = r.on && !r.hung && !r.feet && r.y === 0; }
-    return all(c, { out });`),
+    // the widest gap the hands catch, off the same place at the same speed, is the same at any rate
+    const catches = (gap, hz) => { still(); world([[0, top, -15, 8, 1, 30], [0, top, gap + 15, 8, 1, 30]], { half: 60 }); DF.setClass("tanker"); p = G.player; at(0, top, 0.15); down("fwd"); down("sprint"); p.vz = 7.2; tap("jump"); let hung = false; run(1.5, () => { hung = hung || p.state === "hang"; }, hz); still(); return hung && p.y === top; };
+    const widest = HZ.map((hz) => { let lo = 6, hi = 8; if (!catches(lo, hz) || catches(hi, hz)) return -hz; while (hi - lo > 0.002) { const m = (lo + hi) / 2; if (catches(m, hz)) lo = m; else hi = m; } return lo; }); c.widest = widest.every((g) => g > 6) && Math.max(...widest) - Math.min(...widest) < 0.05;
+    return all(c, { widest, out });`),
   step("hang, then choose", `
     const c = {}, hang = (h = 2.8) => { wall(h); DF.setClass("tanker"); p = G.player; return hangAt(); }, stays = (s) => { let ok = true; run(s, () => { ok = ok && p.state === "hang"; }); return ok && p.state === "hang"; };
     c.hangs = hang() && stays(2) && near(p.y, 1.2, 0.001) && near(p.z, 1 - p.r, 0.001) && p.air && p.vy === 0 && near(Math.cos(p.yaw), 1);
@@ -66,7 +74,21 @@ export default [
     const c = {};
     // caught half a metre under the top and let go with the stick still in: the same ledge is still in reach when the time is out
     for (const hz of HZ) { wall(2.8); DF.setClass("tanker"); p = G.player; const first = grab(0, 2.35, hz); down("fwd"); tap("dodge"); step(hz); const off = p.state === "air"; let n = 1; while (p.state === "air" && n++ < hz) step(hz); c["at " + hz] = first && off && p.state === "hang" && (n - 1) / hz >= 0.3 - 1e-6 && (n - 1) / hz <= 0.3 + 2 / hz + 1e-6; still(); }
+    // a wall of tiles is one ledge, so sliding onto the next does not catch either
+    for (const hz of HZ) { still(); world([-1, 0, 1, 2].map((x) => [x, 2.8, 2, 1, 2.8, 2])); let ok = grab(-0.42, 2.35, hz) && p.hang.b === w.blocks[1]; down("fwd"); down("right"); tap("dodge"); step(hz); ok = ok && p.state === "air"; let n = 1; while (p.state === "air" && n++ < hz) step(hz); c["tiles " + hz] = ok && p.state === "hang" && p.hang.b !== w.blocks[1] && (n - 1) / hz >= 0.3 - 1e-6; still(); }
+    // any other ledge is caught at once: the lower top of a wall facing it, 1 m away, pulling back off the first
+    for (const hz of HZ) { still(); world([[0, 4, 11, 8, 4, 20], [0, 3.5, -10, 8, 3.5, 20]]); let ok = grab(0, 3.2, hz); run(0.5, null, hz); ok = ok && near(p.y, 2.4, 0.001); down("back"); step(hz); ok = ok && p.state === "air"; const n = until(() => p.state === "hang" || !p.air, hz, hz); c["across " + hz] = ok && p.state === "hang" && p.hang.b === w.blocks[1] && n / hz < 0.3; still(); }
     return all(c);`),
+  step("lips on the top", `
+    // a lip the player could walk over is no bar, wherever it lies; they end standing where the feet rest and stay there
+    const c = {}, out = {}; const go = (more, hz = 60) => { wall(2.8, more); DF.setClass("tanker"); p = G.player; at(0, 0, 0.4); down("fwd"); step(hz); tap("jump"); let hung = false, room = true; until(() => { hung = hung || p.state === "hang"; room = room && clear(); return hung && p.state !== "hang" && p.state !== "climb"; }, hz, 2 * hz); still(); const y = p.y, st = p.state; run(0.3, null, hz); return { hung, room, y, st, after: p.y, z: p.z }; };
+    for (const hz of HZ) for (const h of [0.1, 0.2, 0.35]) for (const back of [0.1, 0.5, 0.8]) { const r = go([[0, 2.8 + h, 11 + back, 8, h, 20]], hz), y = back < 0.7 ? 2.8 + h : 2.8; out[[h, back, hz]] = r; c[h + " at " + back + " " + hz] = r.hung && r.room && r.st === "free" && near(r.y, y, 1e-6) && r.after === r.y && near(r.z, 1.5, 0.01); }
+    const rim = go([[0, 3, 1.2, 8, 0.2, 0.1]]); c.rim = rim.hung && rim.room && rim.st === "free" && rim.y === 2.8;
+    const no = (more) => { const r = go(more); return !r.hung && r.y === 0; };
+    c.high = no([[0, 3.3, 11.3, 8, 0.5, 20]]); c.stairs = no([[0, 3.1, 11.2, 8, 0.3, 20], [0, 3.4, 11.5, 8, 0.6, 20]]); c.slab = no([[0, 3, 11.3, 8, 0.2, 20], [0, 4.9, 11, 8, 0.2, 20]]); c.slabHigh = !no([[0, 3, 11.3, 8, 0.2, 20], [0, 5.1, 11, 8, 0.2, 20]]);
+    // one flush with the face is the wall's own top: no hands between the two
+    c.flush = no([[0, 3.1, 11, 8, 0.3, 20]]); wall(2.5, [[0, 2.8, 11, 8, 0.3, 20]]); c.upper = hangAt() && p.hang.b === w.blocks[1];
+    return all(c, { rim, out });`),
   step("no room", `
     // put beside the edge with the stick in, for half a second
     const c = {}, caught = (list, x = 0, z = 0.55) => { still(); world(list); DF.setClass("tanker"); p = G.player; at(x, 1.6, z); down("fwd"); let hung = false; run(0.5, () => { hung = hung || p.state === "hang"; }); still(); return hung; }, B = [0, 2, 11, 8, 2, 20];
@@ -82,6 +104,8 @@ export default [
     wall(2, [[-8, 2, 0, 8, 0.5, 1.2]]); at(-7, 2, 0.3, Math.PI / 2); down("fwd"); down("sprint"); let hung = false; run(1.2, () => { hung = hung || p.state === "hang"; }); c.past = !hung && p.y === 0 && p.x > -2; still();
     // on the way up it waits until the rise is slower than 2 m/s
     wall(1.9); for (const hz of HZ) { at(0, 0, 0.4); down("fwd"); step(hz); tap("jump"); let vy = 99; until(() => { if (p.state === "hang") return true; vy = p.vy; return false; }, hz, hz); const g = (8 * J.h) / J.air ** 2; c["rising " + hz] = p.state === "hang" && vy <= 2 + g / hz && vy > 2 - 2 * g / hz; still(); run(1); p.state = "free"; }
+    // passed at the fastest fall, wherever the steps fall
+    for (const hz of HZ) { let missed = 0; for (let k = 0; k < 20; k++) { wall(2.8, [], { floor: -60, ceil: 90 }); at(0, 3.2 + k * 0.05, 0.55); p.air = true; p.state = "air"; p.vy = -25; down("fwd"); until(() => p.state === "hang" || p.y < -2, hz); still(); if (p.state !== "hang") missed++; } c["falling " + hz] = missed === 0; }
     // the jump switched off, no ledge is caught
     DF.setJump(false); c.off = !by(0); DF.setJump(true); return all(c);`),
   step("a hit knocks off", `
@@ -98,6 +122,15 @@ export default [
       // and whatever else takes the state: a guard broken, a close-up, a blink
       for (const s of ["gbreak", "inspect"]) { c[k + s] = on(climb); p.state = s; p.t = 0; step(); c[k + s] = c[k + s] && p.hang === null && fell(); } }
     return all(c);`),
+  step("a lift from below", `
+    // one that rises under a hanging player takes them on its top, its edge to the side or behind them at any distance, and never throws them
+    const c = {}, bad = []; let n = 0, rode = 0, aside = 0;
+    for (const hz of HZ) for (const v of [0.5, 1, 2]) for (const ph of [-0.25, -0.2]) for (const in_ of [-0.4, -0.3, -0.15, -0.05, 0.05, 0.2, 0.4, 1]) for (const side of ["x", "z"]) { still(); const per = 8, amp = (v * per) / (2 * Math.PI), top = 5 - 1.6, W = 3;
+      world([[0, 5, 4, 8, 14, 6], side === "x" ? [W / 2 - in_, top, 0.5 - 1, W, 0.4, 2.999, { ax: "y", amp, per, ph }] : [0, top, 0.999 - (0.45 + in_) / 2, 4, 0.4, 0.45 + in_, { ax: "y", amp, per, ph }]], { floor: -9 }); DF.setClass("tanker"); p = G.player; const lift = w.blocks[1]; if (side === "x") { lift.z1 = 0.999; lift.z0 = -2; }
+      if (!grab(0, 4.5, hz)) { bad.push(["no grab", hz, v, ph, in_, side]); continue; } n++; let most = 0, on = false, x = p.x, z = p.z; run(per / 2, () => { most = Math.max(most, Math.hypot(p.x - x, p.z - z)); x = p.x; z = p.z; on = on || p.on === lift; }, hz); if (on) rode++;
+      // past where feet can stand, it may only ease them aside
+      if (in_ < -0.2) { aside = Math.max(aside, most); if (most > 0.1) bad.push([hz, v, ph, in_, side, most]); } else if (!on || most > 0.02 || p.on !== lift || p.state !== "free") bad.push([hz, v, ph, in_, side, most, on, p.state, p.y]); }
+    return { pass: !bad.length && rode > 100, n, rode, aside, fails: bad.length, bad: bad.slice(0, 6) };`),
   step("a moving ledge", `
     const c = {}, out = {}; let worst = 0, far = 0;
     for (const ax of ["x", "y", "z"]) for (const hz of HZ) { still(); world([[0, 3, 4, 4, 1, 6, { ax, amp: 2, per: 4, ph: 0.5 }]], { floor: -9 }); DF.setClass("tanker"); p = G.player; const b = w.blocks[0]; const key = ax + hz; c[key] = grab(0.3, 2.2, hz); run(0.5, null, hz);

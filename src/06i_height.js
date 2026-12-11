@@ -40,7 +40,8 @@ function jumpOn() {
 // seconds a landing is still heard; runMem, the run the left thumb has let go
 // of, { x, z, t }, as it was over the ground; rode, how far a block has carried
 // them in this step, { x, y, z }; hang, the ledge held in "hang" and "climb",
-// else null (ledgeAt); and ledgeCD, seconds until one can be caught again.
+// else null (ledgeAt); ledgeOff, the last one let go of, as hang was; and
+// ledgeCD, seconds until that one can be caught again.
 const gravity = () => (8 * JUMP.h) / JUMP.air ** 2,
   leapV = () => (4 * JUMP.h) / JUMP.air;
 // How long a press waits for its moment on the ground, as any other does, and
@@ -63,7 +64,7 @@ function heightClear(p, y = 0) {
   p.ride = { x: 0, z: 0 };
   p.runMem = { x: 0, z: 0, t: 0 };
   p.rode = { x: 0, y: 0, z: 0 };
-  p.hang = null;
+  p.hang = p.ledgeOff = null;
   p.ledgeCD = 0;
 }
 // A press of Jump waits: in the air for a landing, on the ground for a state
@@ -283,10 +284,12 @@ function bodyMove(p, dx, dz, dt, edge, ix = 0, iz = 0) {
       b = air ? airPart(w, p, dx / n, dz / n) : groundPart(w, p, dx / n, dz / n, edge);
     hit = hit || b;
     if (air && (ix || iz)) {
-      // how much of the part was made before something stopped it
-      const way = (dx * dx + dz * dz) / n,
-        k = way > 0 ? clamp(((p.x - x) * dx + (p.z - z) * dz) / way, 0, 1) : 0;
-      if (ledgeCatch(p, ix, iz, (k * dt) / n)) return hit;
+      // how much of the part was made before something stopped it, on either axis
+      const made = (d, m) => (d ? clamp((m * n) / d, 0, 1) : 1),
+        met = dx || dz ? (Math.min(made(dx, p.x - x), made(dz, p.z - z)) * dt) / n : 0,
+        // the top of the flight counts too, if it lies in what is left of the part
+        top = p.vy / gravity();
+      if (ledgeCatch(p, ix, iz, met) || (top > met && top <= dt / n && ledgeCatch(p, ix, iz, top))) return hit;
     }
     fallStep(p, dt / n, vx, vz, ry / n);
     if (p.air && !air) {
@@ -386,9 +389,11 @@ function landed(p, drop) {
 // catches them. p.rode is how far they were carried, which a catch is not.
 function rideStep(p) {
   const { x, y, z } = p,
-    k = p.hang || !p.air ? 1 : 0;
+    stood = !p.air;
   if (p.hang) hangRide(p);
-  else standRide(p);
+  // a lift that rose past hanging feet has ended the hang, and catches them now
+  if (!p.hang) standRide(p);
+  const k = p.hang || stood ? 1 : 0;
   p.rode.x = (p.x - x) * k;
   p.rode.y = (p.y - y) * k;
   p.rode.z = (p.z - z) * k;
@@ -421,7 +426,7 @@ function standRide(p) {
 // held; and how far the feet are under the top now. In "climb", up is the y it
 // began at and k how far in over the top the player is.
 
-// How far in from the edge a climb ends, and how far past touching a face may
+// How far in over the edge a climb ends, and how far past touching a face may
 // still be caught; the cosine of how far off straight the stick may point; and
 // how fast a body caught high slides down to the length of its arms, m/s
 const LEDGE = { in_: 0.5, near: 0.05, aim: Math.cos(PI / 3), sag: 5 },
@@ -439,7 +444,7 @@ const ledgePush = (h, ix, iz) => -(ix * h.nx + iz * h.nz);
 // JUMP.step to JUMP.reach over the feet, with room to climb up and stand there.
 // Of several it is the one pushed at most squarely and most in front of them.
 function ledgeAt(p, ix, iz) {
-  if (!jumpOn() || p.state !== "air" || p.ledgeCD > 1e-6 || p.vy > JUMP.grabV) return null;
+  if (!jumpOn() || p.state !== "air" || p.vy > JUMP.grabV) return null;
   let best = null,
     most = -1;
   for (const b of G.world.blocks) {
@@ -455,16 +460,51 @@ function ledgeAt(p, ix, iz) {
       const x = nx ? (nx > 0 ? b.x1 : b.x0) + nx * p.r : p.x,
         z = nz ? (nz > 0 ? b.z1 : b.z0) + nz * p.r : p.z,
         h = { b, nx, nz, ox: x - b.x0, oz: z - b.z0, t: 0, y, up: 0, k: 0 };
-      if (!ledgeTop(p, h)) continue;
+      if ((p.ledgeCD > 1e-6 && ledgeSame(p.ledgeOff, h)) || !ledgeTop(p, h)) continue;
       best = h;
       most = square;
     }
   }
   return best;
 }
+// Whether h is the ledge a, as p.hang: the same block, or one that carries on
+// its edge, face and top level and no gap between, as tiles of a wall do
+function ledgeSame(a, h) {
+  if (a.nx !== h.nx || a.nz !== h.nz) return false;
+  const face = (a.nx ? "x" : "z") + (a.nx + a.nz > 0 ? 1 : 0),
+    lo = a.nx ? "z0" : "x0",
+    hi = a.nx ? "z1" : "x1",
+    level = (b) => Math.abs(b[face] - a.b[face]) <= BLOCK_EPS && Math.abs(b.y1 - a.b.y1) <= BLOCK_EPS;
+  if (!level(h.b)) return false;
+  let from = a.b[lo],
+    to = a.b[hi];
+  for (let more = true; more; ) {
+    more = false;
+    for (const b of G.world.blocks)
+      if (b[lo] <= to + BLOCK_EPS && b[hi] >= from - BLOCK_EPS && (b[lo] < from || b[hi] > to) && level(b)) {
+        from = Math.min(from, b[lo]);
+        to = Math.max(to, b[hi]);
+        more = true;
+      }
+  }
+  return h.b[lo] >= from && h.b[hi] <= to;
+}
+// Whether the player fits with their feet at y, where a lip is no bar
+// that is no more than JUMP.step over them and over the edge, whose height is
+// top: it is walked over, as on the ground
+function ledgeRoom(w, x, z, y, r, top) {
+  const lip = clamp(top + JUMP.step - y, 0, JUMP.step);
+  return (
+    w.fieldAt(x, z) >= r &&
+    w.ceilAt(x, z) >= y + JUMP.body - BLOCK_EPS &&
+    blockFree(w, { x, z }, r, y, JUMP.body, lip)
+  );
+}
 // Where a player holding h comes to stand, as { x, z, y, b, over }: the place,
-// what is under it (supportAt) and the height they go in at. Null when there is
-// no longer something to stand on or room all the way from where they are.
+// what their feet rest on there (supportAt), up to JUMP.step over or under the
+// edge, and the height they go in at, that of the highest lip they pass over.
+// Null when there is nothing to stand on, no edge to hold, or no room all the way
+// from where they are.
 function ledgeTop(p, h) {
   const w = G.world,
     b = h.b,
@@ -474,12 +514,19 @@ function ledgeTop(p, h) {
     far = r + LEDGE.in_,
     x = x0 - h.nx * far,
     z = z0 - h.nz * far;
-  if (!standAt(w, x, z, b.y1, r)) return null;
-  const s = supportAt(w, x, z, b.y1 + 0.05),
-    over = Math.max(b.y1, s.y);
+  const s = supportAt(w, x, z, b.y1 + JUMP.step);
+  if (s.y < b.y1 - JUMP.step - BLOCK_EPS || !ledgeRoom(w, x, z, s.y, r, b.y1)) return null;
+  // a block flush with the face on top of this one leaves no edge between them
+  const ex = x0 - h.nx * r,
+    ez = z0 - h.nz * r;
+  for (const c of w.blocks)
+    if (c !== b && blockMeets(c, b.y1, b.y1 + JUMP.step) && blockFar(c, ex, ez) <= BLOCK_EPS) return null;
+  let over = Math.max(b.y1, s.y);
+  for (let k = h.k; k < far; k += PART)
+    over = Math.max(over, supportAt(w, x0 - h.nx * k, z0 - h.nz * k, b.y1 + JUMP.step).y);
   if (h.k === 0 && !roomAt(w, x0, z0, b.y1 - h.y, r, h.y + over - b.y1 + JUMP.body)) return null;
   for (let k = h.k; k < far; k += PART)
-    if (!roomAt(w, x0 - h.nx * k, z0 - h.nz * k, over, r, JUMP.body)) return null;
+    if (!ledgeRoom(w, x0 - h.nx * k, z0 - h.nz * k, over, r, b.y1)) return null;
   return { x, z, y: s.y, b: s.b, over };
 }
 // Takes hold of a ledge if there is one, dt into a part of a flight (bodyMove),
@@ -515,8 +562,9 @@ function hangPlace(p) {
     h = p.hang,
     x = h.b.x0 + h.ox - h.nx * h.k,
     z = h.b.z0 + h.oz - h.nz * h.k,
-    y = h.b.y1 - h.y;
-  if (y < w.floorAt(x, z) - BLOCK_EPS || !roomAt(w, x, z, y, p.r, JUMP.body)) return false;
+    y = h.b.y1 - h.y,
+    room = h.k > 0 ? ledgeRoom(w, x, z, y, p.r, h.b.y1) : roomAt(w, x, z, y, p.r, JUMP.body);
+  if (y < w.floorAt(x, z) - BLOCK_EPS || !room) return false;
   p.x = x;
   p.z = z;
   p.y = p.topY = y;
@@ -528,6 +576,7 @@ function hangPlace(p) {
 function hangDrop(p) {
   if (!p.hang) return;
   launch(p, 0, 0);
+  p.ledgeOff = p.hang;
   p.hang = null;
   p.ledgeCD = JUMP.letGo;
   if (p.state === "hang" || p.state === "climb") {

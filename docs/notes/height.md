@@ -141,7 +141,7 @@ by blocks but still goes over an edge, as a dodge does; it is to stop there.
 | `runMem` | the run the left thumb let go of, `{ x, z, t }`, over the ground and as the water slowed it |
 | `rode` | how far a block has carried them in this step, `{ x, y, z }` |
 | `hang` | the ledge held, in `"hang"` and `"climb"` alone, else null ("The ledge grab") |
-| `ledgeCD` | seconds until a ledge can be caught again |
+| `ledgeOff`, `ledgeCD` | the ledge last let go of, as `hang` was, and the seconds until that one can be caught again |
 
 - **Anything that puts the player somewhere calls `heightClear(p, y)`**, as
   `makePlayer`, `setClass`, `resetRun` and `respawn` do, or a flight or a block
@@ -223,13 +223,18 @@ by blocks but still goes over an edge, as a dodge does; it is to stop there.
   (within `LEDGE.near`), the player's middle no more than `JUMP.foot` past its
   ends; the stick within 60 degrees of straight into it; a rise no faster than
   `JUMP.grabV`; the top `JUMP.step` to `JUMP.reach` over the feet; and room
-  (`ledgeTop`). The height is the one at the moment the face was met, so the
-  widest gap caught is the same at any frame rate, within 5 cm.
+  (`ledgeTop`). It is asked at the height of the moment the face was met, and at
+  the top of the flight if that comes later in the part. So the widest gap and
+  the highest wall (2.9 m from a stand) are the same at any frame rate.
 - **`ledgeTop(p, h)` is the one question of room**, for the catch and for every
-  step of the hang and the climb: `standAt` 0.5 m in from the edge
-  (`LEDGE.in_`), and room all the way there. It has no skip for lips: a lip of
-  0.1 m less than 1 m behind an edge makes it no ledge. When the answer turns to
-  no, the player lets go.
+  step of the hang and the climb: something to stand on 0.5 m in from the edge
+  (`LEDGE.in_`), up to `JUMP.step` over or under it, and room all the way there.
+  When the answer turns to no, the player lets go.
+- **A lip is no bar** up to `JUMP.step` over the edge, wherever it lies: the climb
+  goes in over the highest one on its way and ends where the feet rest. As in
+  walking, the body may touch a lip beside it, never with its middle
+  (`ledgeRoom`). A higher step the body would meet refuses. So does a block flush
+  with the face on top of the one held, as there is no edge between the two.
 - `p.hang` is `{ b, nx, nz, ox, oz, t, y, up, k }`: the block, the outward normal
   of the face, the place from the block's `x0` and `z0`, seconds held, how far the
   feet are under the top, what `y` was as the climb began, and how far in over the
@@ -249,11 +254,19 @@ by blocks but still goes over an edge, as a dodge does; it is to stop there.
   choice. Every other press waits in the buffer, as in the air, since `p.air` is
   true in both states.
 - **`hangDrop(p)` ends every hang** but a climb's end: at rest but for the block's
-  speed, `p.ledgeCD` at `JUMP.letGo` (for every ledge, not that one alone), and
-  `"hang"` or `"climb"` turned to `"air"`. `hurtPlayer` calls it for a hit that
+  speed, `p.ledgeCD` at `JUMP.letGo`, and `"hang"` or `"climb"` turned to `"air"`. `hurtPlayer` calls it for a hit that
   throws the player (armour does not help; a `dot` hit throws nobody), and so do
   `grabPlayer`, `rootPlayer` and `playerDie`. Whatever else takes the state is
   caught by `rideStep` at the next step.
+- **The time after letting go is for that ledge alone** (`ledgeSame`). Blocks that
+  carry on its edge, face and top level and no gap between, are the same ledge, so
+  sliding along a wall of tiles does not catch at once. Any other is caught.
+- **A lift that rises under hanging feet takes them on its top:** `rideStep` asks
+  `standRide` in the same step in which the hang ends.
+- **For dungeon makers: a gap that must need the hands is 7.5 m or more.** The late
+  jump is meant to forgive, so the fastest class can cover 7.4 m on its feet with a
+  press 0.1 s after the edge (6.65 m with the press on the block), the tanker 6.1 m
+  (5.5 m). With the hands they reach 8.3 and 6.9 m.
 - `hangState(p, state)` is the place for the sounds of the catch and the climb.
 - With the jump switched off no ledge is caught.
 
@@ -279,10 +292,6 @@ by blocks but still goes over an edge, as a dodge does; it is to stop there.
 ## Known problems
 
 - The outer edge of a world of blocks is the end of its floor, with no wall drawn.
-- The fastest class clears a 7 m gap on its feet with a late jump: up to 6.65 m with
-  the press on the block, but 7.4 m with one 0.1 s after the edge (the tanker 5.5
-  and 6.1). With the hands they reach 8.3 and 6.9 m. The design says 7 m is not
-  cleared without hands, and also asks for the late jump; the owner has not chosen.
 
 - With a layout in use and a custom set remembered, a save made while the jump is
   off drops the jump's button from the remembered set. It comes back on Cross or
@@ -310,8 +319,8 @@ by blocks but still goes over an edge, as a dodge does; it is to stop there.
   change that means to change fights (an enemy's numbers, a new draw from
   `Math.random`) may replace it, and says so in its commit.
 - `JUMP=1 SCRIPT=$PWD/tests/t58.mjs node test.mjs smoke`: the ledge grab. Its
-  invariant: a hanging or climbing player always has room where they are
-  (`clear`), also in random play among moving blocks.
+  invariant: a hanging or climbing player always has room where they are, but for
+  a lip beside them going in (`clear`), also in random play among moving blocks.
 - `tests/lib/jump.mjs` is the set-up the jump's scripts share: `jstep`, whose
   body has `world(list, opts)`, `at`, `tap`, `down`, `up`, `run` and `near`.
 - `node tests/t26-build.mjs` opens the release page with a save a jump build
