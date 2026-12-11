@@ -648,6 +648,8 @@ function frame(now) {
       const n = sim > 0.022 ? 2 : 1;
       for (let i = 0; i < n; i++) update(sim / n);
     }
+    // a jump pressed while a hit holds the world still is kept for after it
+    else if (jumpOn() && hit("jump")) jumpPress(G.player);
     for (const k in taps) taps[k] = false;
   }
   // nothing is simulated on the title, but its backdrop should still move
@@ -1051,6 +1053,7 @@ window.DF = {
   JUMP,
   jumpBuild,
   jumpOn,
+  heightClear,
   makeBlocks,
   supportAt,
   roomAt,

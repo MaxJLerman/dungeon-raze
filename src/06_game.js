@@ -2310,7 +2310,7 @@ function threatOf(e) {
 function makePlayer(id) {
   const w = G.world,
     c = CLASSES[id];
-  return {
+  const p = {
     cls: c,
     clsId: id,
     x: w.spawn.x,
@@ -2373,6 +2373,9 @@ function makePlayer(id) {
     root: 0,
     rootBy: null,
   };
+  // the feet's height and everything of a jump (06i_height.js)
+  heightClear(p, w.spawnY || 0);
+  return p;
 }
 function setClass(id) {
   if (!CLASSES[id]) return;
@@ -2413,6 +2416,8 @@ function setClass(id) {
     root: 0,
     rootBy: null,
   });
+  // on the ground straight below them, a block's top included
+  heightClear(p, supportAt(G.world, p.x, p.z, p.y).y);
   unveil(p);
   G.ward = null;
 }
@@ -2566,6 +2571,7 @@ function resetRun() {
     G.player.veilK = 0;
     G.player.root = 0;
     G.player.rootBy = null;
+    heightClear(G.player, G.world.spawnY || 0);
   }
   G.ward = null;
   G.bossDead = false;
@@ -2804,6 +2810,7 @@ function respawn() {
     root: 0,
     rootBy: null,
   });
+  heightClear(p, G.world.spawnY || 0);
   unveil(p);
   G.ward = null;
   G.grabGrace = 0;
@@ -3617,6 +3624,7 @@ function hurtPlayer(dmg, e, atk) {
     p.state = "hit";
     p.t = 0;
     p.buf = null;
+    p.jumpT = 0;
   }
   return "hit";
 }
@@ -3646,6 +3654,7 @@ function grabPlayer(e, { dps, tx, tz, speed, max = HOLD.max, mash = true, press,
   unveil(p);
   p.hold = { by: e, t: 0, tick: 0, jolt: 0, dps, tx, tz, speed, max, mash, press, limit };
   p.buf = null;
+  p.jumpT = 0;
   p.lock = null;
   p.sprint = false;
   SFX.hurt();
@@ -3730,8 +3739,7 @@ function heldUpdate(dt) {
     d = Math.hypot(dx, dz),
     s = Math.min(d, h.speed * dt);
   if (s > 0) {
-    p.x += (dx / d) * s;
-    p.z += (dz / d) * s;
+    blockWalk(G.world, p, (dx / d) * s, (dz / d) * s, p.r, p.y, JUMP.body, JUMP.step);
     G.world.resolve(p, p.r);
   }
   const by = h.by;
@@ -4147,6 +4155,7 @@ function openPlaque(q) {
   p.vx = p.vz = 0;
   p.sprint = false;
   p.buf = null;
+  p.jumpT = 0;
   p.lock = null;
   // a stick already pushed must come back to rest before it counts
   G.insp = { q, k: 0, dir: 1, syms: [], stick: PAD.move.mag >= 0.2 };
@@ -4760,7 +4769,9 @@ function playerUpdate(dt) {
   const p = G.player,
     w = G.world,
     c = p.cls;
+  rideStep(p);
   p.flash = Math.max(0, p.flash - dt * 5);
+  if (p.noise > 0) p.noise -= dt;
   p.toolCD -= dt;
   p.parryCD -= dt;
   p.restCD -= dt;
@@ -4787,18 +4798,27 @@ function playerUpdate(dt) {
   rootStep(p, dt);
   if (p.state === "dead") {
     p.t += dt;
+    fallStep(p, dt);
     return;
   }
   // a landed Mend runs on whatever the player is doing, a hold or a close-up too
   mendStep(p, dt);
+  // a press of Jump is dropped in these, or it could jump as they end
+  if (p.state === "inspect" || p.state === "held") {
+    hit("jump");
+    p.jumpT = 0;
+  }
   if (p.state === "inspect") {
     inspectUpdate(dt);
+    fallStep(p, dt);
     return;
   }
   if (p.state === "held") {
     heldUpdate(dt);
+    fallStep(p, dt);
     return;
   }
+  toAir(p);
   // a close-up lasts only while the player is in it: whatever moved them out
   // (a hit, a bomb going off) puts the camera back at once
   if (G.insp) closePlaque(true);
@@ -4865,6 +4885,9 @@ function playerUpdate(dt) {
       return;
     }
     if (!q && lecternAt() && hit("interact")) {
+      // a jump pressed with it does not start under the book, nor as it closes
+      hit("jump");
+      p.jumpT = 0;
       ledgerOpen();
       return;
     }
@@ -4895,10 +4918,13 @@ function playerUpdate(dt) {
     p.lock = null;
   const guardPress = hit("guard"),
     guardHeld = held("guard");
+  // of a jump and another press both waiting, the later one counts
   if (act) {
     p.buf = act;
     p.bufT = 0.3;
+    p.jumpT = 0;
   }
+  if (jumpOn() && hit("jump")) jumpPress(p);
   if (p.buf) {
     p.bufT -= dt;
     if (p.bufT <= 0) p.buf = null;
@@ -4909,6 +4935,8 @@ function playerUpdate(dt) {
   // running start is judged from the update before
   const wasSprint = p.sprint;
   const doAct = (a) => {
+    // in the air a press waits for the ground
+    if (p.air) return false;
     if (a === "light") {
       const e = nearestStaggered();
       if (e) {
@@ -4956,7 +4984,15 @@ function playerUpdate(dt) {
   let mvx = 0,
     mvz = 0;
   p.sprint = false;
+  if (p.jumpT > 0 && !(jumpOn() && tryJump(p)) && !p.air) p.jumpT -= dt;
   switch (p.state) {
+    case "air": {
+      p.t += dt;
+      [mvx, mvz] = airSteer(p, ix, iz, il > 0 ? im : 0, dt);
+      if (p.lock && p.topV <= c.walk) p.yaw = dampAng(p.yaw, lockYaw, 16, dt);
+      else if (tl > 0) p.yaw = dampAng(p.yaw, Math.atan2(tx, tz), 14, dt);
+      break;
+    }
     case "free": {
       if (guardPress || guardHeld) {
         startGuard();
@@ -5103,7 +5139,7 @@ function playerUpdate(dt) {
       const tr = t - m.wind - m.act;
       if (tr > 0) {
         if (p.buf === "dodge" && doAct("dodge")) break;
-        if (tr > m.rec * 0.3) {
+        if (tr > m.rec * 0.3 && !p.air) {
           if (p.buf === "light") {
             const e = nearestStaggered();
             if (e) {
@@ -5390,6 +5426,8 @@ function playerUpdate(dt) {
   }
   // the Healer's Stillness, once this step's move input and state are known
   if (c.still) stillUpdate(p, dt, il, wasMend || p.state === "mend");
+  // the ground went from under an attack: it runs on where the player falls
+  if (p.air && p.state === "attack") mvx = mvz = p.vx = p.vz = 0;
   // rooted: nothing moves the feet, a lunge or a knock included
   if (p.root > 0) {
     mvx = mvz = 0;
@@ -5400,13 +5438,23 @@ function playerUpdate(dt) {
   p.kz = damp(p.kz, 0, 9, dt);
   // dspeed is the speed before the wade, which the sprint attack reads
   p.dspeed = Math.hypot(mvx, mvz);
-  const wade = wadeMul(G.world.waterAt(p.x, p.z), WATER.slow);
+  // off the ground the player is not in the water
+  const wade = p.air ? 1 : wadeMul(G.world.waterAt(p.x, p.z), WATER.slow);
   mvx *= wade;
   mvz *= wade;
-  p.x += (mvx + p.kx) * dt;
-  p.z += (mvz + p.kz) * dt;
+  const x0 = p.x,
+    z0 = p.z,
+    // an attack's lunge ends where the ground does (bodyMove)
+    met = bodyMove(p, (mvx + p.kx) * dt, (mvz + p.kz) * dt, dt, p.state === "attack");
+  // flown into a block with no stick held, the flight keeps what speed the block
+  // left it, and gets none from a block that moved into it
+  if (met && p.state === "air" && !(il > 0)) {
+    p.vx = clamp((p.x - x0) / dt - p.kx, Math.min(p.vx, 0), Math.max(p.vx, 0));
+    p.vz = clamp((p.z - z0) / dt - p.kz, Math.min(p.vz, 0), Math.max(p.vz, 0));
+  }
+  if (TOUCH.on) runKeep(p, dt);
   p.speed = Math.hypot(mvx, mvz);
-  p.walk += p.speed * dt * 2.1;
+  if (!p.air) p.walk += p.speed * dt * 2.1;
   // each stride in water is a wade, not a step
   const stride = Math.floor(p.walk / PI);
   if (stride !== p.stride) {
@@ -5715,7 +5763,8 @@ function enemyUpdate(e, dt) {
     (d.boss || e.state !== "return" || inTerritory(e))
   ) {
     const front = Math.abs(angDiff(e.yaw, toP)) < 1.75,
-      rad = front ? d.sight : p.sprint ? 7.5 : p.state === "attack" ? 0 : 3.0;
+      // a sprint is heard, and so is a landing from a jump or far enough up
+      rad = front ? d.sight : p.sprint || p.noise > 0 ? 7.5 : p.state === "attack" ? 0 : 3.0;
     if (dist < rad && w.los(e.x, e.z, p.x, p.z)) alertE(e);
   }
   // sight memory, in every state, for a regular enemy that is hunting. One
@@ -6959,8 +7008,7 @@ function separate() {
         const k = (m - d) / d,
           firm = a.def.dummy || a.def.boss || bound(a),
           wp = p.root > 0 && !firm ? 0 : a.def.poise || bound(a) ? 1 : 0.6;
-        p.x += dx * k * wp;
-        p.z += dz * k * wp;
+        blockWalk(w, p, dx * k * wp, dz * k * wp, p.r, p.y, JUMP.body, JUMP.step);
         a.x -= dx * k * (1 - wp);
         a.z -= dz * k * (1 - wp);
       }
@@ -6990,6 +7038,7 @@ function update(dt) {
   }
   if (G.grabGrace > 0) G.grabGrace = Math.max(0, G.grabGrace - dt);
   const prev = riftSnap();
+  blocksStep(G.world, dt);
   // a co-op host has no player of its own, and steps its enemies itself
   if (!(NET && NET.host)) playerUpdate(dt);
   if (NET) NET.enemies(dt);
@@ -7097,6 +7146,7 @@ function update(dt) {
     else if (NET && !NET.asks()) NET.onPortal(at.gate);
     // only on the play screen: in a co-op run update runs under a pause
     // or a menu too, and the question waits for play to come back
-    else if (!G.askOff && G.state === "play") gateAsk(at);
+    // nor in mid-jump, where "Stay out" could not throw them clear
+    else if (!G.askOff && !p.air && G.state === "play") gateAsk(at);
   }
 }

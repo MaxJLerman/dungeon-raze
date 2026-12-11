@@ -2,9 +2,11 @@
 
 The design is `docs/superpowers/specs/2026-12-10-jump-and-height-design.md`.
 So far there is the switch, the keys, the controller button, the Jump bar on a
-phone, and worlds that can hold solid blocks. Pressing Jump does nothing yet,
-the player has no height, and nothing but the functions below knows of a block:
-the player walks through them.
+phone, worlds that can hold solid blocks, and the jump itself: the player has a
+height, stands on blocks and falls. Nothing shows it yet: the figure, the shadow
+and the camera stay on the floor, and there is no sound. Ledges cannot be
+caught. Fights do not know of height, and enemies, shots, Blink, Grapple, rifts
+and an execution's step in know of no block.
 
 ## The switch
 
@@ -119,8 +121,79 @@ the player walks through them.
   the last step's travel. **To start over call `blocksReset(w)`**, never set the
   clock yourself: it puts the clock at 0 and every block at its place for that,
   with `dx, dy, dz` 0, so nobody is carried by the jump back. `enterBlocks` does
-  it, and so a respawn there. **`update` does not call
-  `blocksStep` yet**, and a moving block is not drawn: it is not in the mesh.
+  it, and so a respawn there. `blockSpeed(w, b, ax)` is how fast one goes along an
+  axis now. A moving block is not drawn yet: it is not in the mesh.
+
+## The player's height (`src/06i_height.js`)
+
+| On the player | Holds |
+| --- | --- |
+| `y`, `vy` | the feet's height and the speed up |
+| `air` | off the ground, **in any state**: ask this, not the state `"air"` |
+| `on` | the block stood on, or null |
+| `coyT` | seconds left in which a jump still works after the ground went |
+| `jumpT` | seconds a pressed jump still waits |
+| `topY`, `leapt` | the highest since leaving the ground, and whether a jump left it |
+| `topV` | the speed they left it at, which steering may not pass |
+| `noise` | seconds a landing is still heard (`enemyUpdate`) |
+| `runMem` | the run the left thumb let go of, `{ x, z, t }` |
+
+- **Anything that puts the player somewhere calls `heightClear(p, y)`**, as
+  `makePlayer`, `setClass`, `resetRun` and `respawn` do, or a flight or a block
+  from the old place goes with them. `setClass` gives the height of what is
+  straight below them, the others the world's `spawnY`.
+- **Flat moves of the player go through `bodyMove` in `playerUpdate` and through
+  `blockWalk` elsewhere** (a hold's pull, `separate`), never `p.x +=`. `bodyMove`
+  splits the step so that no part goes over `PART` (0.25 m) on any axis, and each
+  part moves flat and then falls (`fallStep`). With no blocks and the feet on the
+  floor it is the two additions it replaced.
+- **Gravity runs in every state** but those of `AFLOAT` (`blink`, `grapple`,
+  `execute`, `hang`, `climb`; the last two are not built). A branch of
+  `playerUpdate` that returns early must call `fallStep` itself, as `dead`,
+  `inspect` and `held` do. `free`, `guard`, `dodge` and `dtail` become `"air"`
+  when the ground goes (`TO_AIR`); any other state runs on while the player falls,
+  and an attack then moves them no more. `"air"` becomes `free` on landing.
+- **In the air `doAct` refuses everything**, so a press stays in `p.buf` and
+  fires on landing if it is still fresh. A new action must go through `doAct` or
+  ask `p.air`. Guard is not buffered, as on the ground, but held it comes up on
+  landing.
+- **The jump.** `jumpPress` starts `p.jumpT`: `JUMP.early` in the air, `PRESS_T`
+  (0.3 s, as other presses) on the ground. `tryJump` takes it from `free`,
+  `dtail`, an attack's recovery, or the air while `coyT` runs. Of a jump and
+  another press both waiting, the later one counts. A hit, a hold and opening a
+  plaque or the ledger forget it, and a press during a hold or a close-up is
+  dropped. One made while a hit holds the world still (`G.hitstop`) is kept, by
+  `frame` in `09_main.js`.
+- **Speed.** A jump keeps the speed the player has, slowed by water as their walk
+  is, no more than `cls.run`, plus the block's own. So does a fall off an edge, so
+  a dodge cannot beat a jump. A knock (`kx`, `kz`) is on top and fades as ever.
+  Stick held, the flight bends at `JUMP.steer` up to the take-off speed or a
+  walk, whichever is more. No stick, it goes on unchanged, but for a block flown
+  into, which takes speed and never gives any.
+- **The same at any frame rate:** height is worked out exactly (`y += vy dt -
+  g dt² / 2`), and the flat speed of a step is the mean of before and after. Add
+  no plain `v += a * dt; x += v * dt` to a flight.
+- **A lunge stays on the ground.** In `attack` the move ends where the ground at
+  the player's level does (`bodyMove`'s `edge`). A lip of `JUMP.step` is no edge.
+- **Lips.** Up to `JUMP.step` is walked over, up and down, if there is room over
+  it. In the air a top that close over the feet pushes the body out little by
+  little, from `JUMP.foot` to its radius, so that nobody leaving an edge is
+  thrown off it. A body may be in such a block for one step as it falls past.
+- **A gap narrower than the body** does not swallow it: `jamOn` finds the top
+  beside it, and the player walks over it and lands on it.
+- **Riding.** `update` calls `blocksStep` before `playerUpdate`, which begins with
+  `rideStep`: the block stood on takes the player with it, and one that came up
+  past falling feet catches them. This must come before support is asked for, as
+  `supportAt` ignores a top over the feet.
+- **A player crushed by a moving block** is pushed out, and stays finite, but may
+  overlap it for some steps. The rule that sends them back is not built.
+- **Noise.** A landing from a jump, or from `JUMP.noise` (1 m) or more, is heard
+  for `NOISE_T` (0.2 s) as a sprint is, 7.5 m from behind. `landed(p, drop)` is
+  the place for its sound.
+- **Left thumb.** On a touch screen `runKeep` remembers the run for `JUMP.carry`
+  after the stick is let go, for `tryJump` alone: without a jump the player stops
+  as ever.
+- The hall's gates do not ask their question of a player in the air.
 
 ## A world of blocks
 
@@ -137,7 +210,7 @@ the player walks through them.
 - `enterBlocks(w)` (`src/06j_course.js`) goes there: it ends a co-op run as
   `enterHub` does, starts the blocks' clock, and sets `G.zone` to `"course"`, the
   air (`ENV_COURSE`) and a fresh `resetRun`. What `"course"` means is in
-  `zones.md`. It does not give the player the height `spawnY` yet.
+  `zones.md`. The player starts at the height `spawnY`.
 - **No boss may be put there:** `bossFell` needs a gate and a chamber. An enemy
   that should not score must have no `slot` (`scorePays`).
 
@@ -164,6 +237,10 @@ the player walks through them.
   blocks, moving blocks, the fields of every world, the mesh, and the `"course"`
   zone in and out. Look at `shots/blocks.png` and `shots/blocks-up.png`: tops
   must stand out from sides and from the floor beyond them.
+- `JUMP=1 SCRIPT=$PWD/tests/t57.mjs node test.mjs smoke`: the jump. Its last step
+  plays seeded fights with the jump off and on and asks for the same numbers in
+  every step: **a fight without a jump must not change by it.** A change to
+  `playerUpdate`'s moves should be held to the build before it the same way.
 - `tests/lib/jump.mjs` is the set-up the jump's scripts share: `jstep`, whose
   body has `world(list, opts)`, `at`, `tap`, `down`, `up`, `run` and `near`.
 - `node tests/t26-build.mjs` opens the release page with a save a jump build

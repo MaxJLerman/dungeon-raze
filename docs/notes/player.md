@@ -3,7 +3,11 @@
 ## Player (`playerUpdate` in `06_game.js`)
 
 - State machine in `playerUpdate`: `free`, `guard`, `attack`, `dodge`,
-  `dtail`, `hit`, `gbreak`, `heal`, `mend`, `execute`, `blink`, `grapple`, `inspect`, `held`, `dead`.
+  `dtail`, `hit`, `gbreak`, `heal`, `mend`, `execute`, `blink`, `grapple`, `inspect`, `held`, `dead`,
+  and `air`, off the ground. **`p.air` says whether the player is off it, in any
+  state**; jumps, falls, edges and what is refused in the air are in `height.md`.
+  A new branch that returns early must call `fallStep`, and a new way to move or
+  place the player uses `blockWalk` or `heightClear`, never `p.x +=`.
 - **`held`.** A grabbing enemy calls `grabPlayer(e, { dps, tx, tz, speed })`
   and sets its own state to `hold`. It refuses (false) in the dodge's
   invulnerability, during `G.grabGrace`, and when the player is `dead`,

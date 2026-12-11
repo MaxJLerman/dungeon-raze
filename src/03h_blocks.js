@@ -69,6 +69,12 @@ function blocksStep(w, dt) {
   w.blockT = (w.blockT || 0) + dt;
   for (const b of w.blocks) if (b.mv) blockPlace(b, w.blockT);
 }
+// How fast a block moves along the axis ax ("x", "y" or "z") at its clock's time
+function blockSpeed(w, b, ax) {
+  if (!b.mv || b.mv.ax !== ax) return 0;
+  const { amp, per, ph } = b.mv;
+  return ((amp * TAU) / per) * Math.cos(TAU * (w.blockT / per + ph));
+}
 // How far (x, z) is from a block's footprint on the flat, 0 over it
 function blockFar(b, x, z) {
   return Math.hypot(Math.max(b.x0 - x, 0, x - b.x1), Math.max(b.z0 - z, 0, z - b.z1));
