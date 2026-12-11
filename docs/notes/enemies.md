@@ -302,8 +302,8 @@
   that has not noticed the player gets the tag alone (`nobar`).
 - A slot shows when the enemy is aware, hurt, or its name is showing, within
   26 metres. "Looked at" is `looked` in `08_hud.js`: the enemy's body is
-  inside a box around the screen centre and `world.los` from the player is
-  clear. The box is tall because the resting camera looks down, so an enemy
+  inside a box around the screen centre and the player sees it (`inSight`:
+  `world.los` with no blocks, past blocks in three dimensions with them). The box is tall because the resting camera looks down, so an enemy
   straight ahead sits above the centre. The HUD only reads enemies; looking
   never wakes one.
 - **Name tags.** The name shows only while the enemy is looked at or locked,

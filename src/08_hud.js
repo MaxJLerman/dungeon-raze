@@ -119,7 +119,8 @@ const HUD = (() => {
       hh = Math.abs(m[1] - s[1]);
     if (Math.abs(m[0] - W / 2) > 0.1 * H + 0.5 * hh) return false;
     if (Math.abs(m[1] - H / 2) > 0.28 * H + hh) return false;
-    return G.world.los(G.player.x, G.player.z, e.x, e.z);
+    // past walls and blocks (inSight; the flat line with no blocks)
+    return inSight(e);
   }
   function update(dt) {
     const p = G.player;

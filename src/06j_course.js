@@ -53,8 +53,14 @@ const trapFresh = (c) => (c && c.trap ? { t: 0, x: c.trap.x, z: c.trap.z, lv: c.
 // Made when the player walks into the course and at its every start; they
 // have no slot, so they pay no score (scorePays).
 function courseFoes(id = G.course && G.course.at) {
-  const c = courseOf(G.world, id);
+  const c = courseOf(G.world, id),
+    p = G.player;
   G.enemies = c && c.foes ? c.foes.map((s) => makeEnemy(s)) : [];
+  // nothing of the player's may hold on to a foe that is gone
+  if (p) {
+    p.lock = null;
+    p.gT = null;
+  }
 }
 // Starts the course the player is at over: its moving blocks at the start of
 // their clock, its rising floor at its start, and the player at its pad, or

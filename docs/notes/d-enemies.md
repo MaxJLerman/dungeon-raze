@@ -8,7 +8,8 @@ table runs exactly as before.
   them with their arguments; `c` is what `enemyUpdate` already worked out
   (`{ p, w, dx, dz, dist, toP, alive }`). `c.w` is the ground of the enemy's
   level (`eWorld(e)`, `height.md`), the world itself with no blocks: resolve
-  the enemy on it, and the player on `G.world`.
+  the enemy on it, and the player on `G.world`. One a hook makes (a rat, a
+  bloater, a growth of the Pale Mother's) is made with its maker's `lv`.
   - `step(e, dt, c)` runs each awake step, before the state switch, and true
     skips the switch. `chase(e, dt, c)` runs in `chase` before the shared
     steering and true means it handled the step.

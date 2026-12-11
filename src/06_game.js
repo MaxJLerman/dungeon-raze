@@ -2528,6 +2528,9 @@ function makeEnemy(s) {
     nrT: 0,
     cov: null,
     ct: 0,
+    // the last spot it stood on its level's ground (levelKeep)
+    onX: s.x,
+    onZ: s.z,
   };
 }
 function spawnEnemies() {
@@ -3169,6 +3172,8 @@ function toSearch(e) {
 // The hunt is over: forget the player and walk back to the post.
 function giveUp(e) {
   e.aware = false;
+  // woken again, it hunts COVER.after before it may hide again
+  e.nrT = 0;
   e.state = "return";
   e.token = false;
   e.plan = null;
@@ -3332,7 +3337,7 @@ function noticeHit(e, post, o = {}) {
 // no focus. It still counts as an attack on the enemy.
 function blockHit(e, post, o) {
   noticeHit(e, post, o);
-  sparks(e.x, 1.0 * e.def.sc + 0.2, e.z, 7, WHITE, 5, 0.25);
+  sparks(e.x, (e.lv || 0) + 1.0 * e.def.sc + 0.2, e.z, 7, WHITE, 5, 0.25);
   SFX.block();
   if (e.state !== "stagger" && e.state !== "roar" && e.posture >= e.def.posture)
     stagger(e);
@@ -3365,7 +3370,7 @@ function hitEnemy(e, dmg, post, o = {}) {
   if (p.pdT > 0 && post > 0 && !o.ward && !o.foe && !o.dot && !o.pre) {
     post *= DODGE.counterMul;
     p.pdT = 0;
-    sparks(e.x, 1.2 * e.def.sc, e.z, 14, c.col, 6, 0.35);
+    sparks(e.x, (e.lv || 0) + 1.2 * e.def.sc, e.z, 14, c.col, 6, 0.35);
   }
   let mult = 1;
   const back = Math.abs(angDiff(e.yaw, Math.atan2(p.x - e.x, p.z - e.z))) > 2.1;
@@ -3496,7 +3501,7 @@ function hitShow(e, o, mult) {
   dz /= dl;
   sparks(
     e.x - dx * e.r * 0.6,
-    1.0 * e.def.sc + 0.2,
+    (e.lv || 0) + 1.0 * e.def.sc + 0.2,
     e.z - dz * e.r * 0.6,
     o.dot ? 3 : o.heavy ? 16 : 9,
     mult > 1 ? AMBER : o.ward ? wardPale(c.col) : close ? WHITE : c.col,
@@ -4329,9 +4334,11 @@ function startGrapple() {
   p.gT = e;
   SFX.hook();
   if (grappleLight(e)) {
+    // pulled toward the Enforcer, as far as its own level reaches that way
+    const to = levelReach(e, p.x + Math.sin(a) * gap, p.z + Math.cos(a) * gap);
     e.yank = {
-      tx: p.x + Math.sin(a) * gap,
-      tz: p.z + Math.cos(a) * gap,
+      tx: to.x,
+      tz: to.z,
       t: 0.25,
     };
     p.throwT = 0.3;
@@ -7191,7 +7198,10 @@ function separate(dt = 1 / 60) {
     if (a.y < 0.5 && !a.def.dummy) {
       const L = eWorld(a);
       L.resolve(a, a.r);
-      if (L !== w) blockPush(w, a, a.r, a.lv || 0, JUMP.body, 0);
+      if (L !== w) {
+        blockPush(w, a, a.r, a.lv || 0, JUMP.body, 0);
+        levelKeep(a, L);
+      }
     }
   }
   w.resolve(p, p.r);

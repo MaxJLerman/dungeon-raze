@@ -610,6 +610,16 @@ there.
   the field, on a grid of 1 m, makes a block's outer corner up to 0.15 m too far.
   In a world of blocks an enemy hunting with its level's line to the player blocked
   routes round, as the boss does (planned at most twice a second).
+- **A grapple's yank keeps it on its level.** A light grapple aims its pull at
+  `levelReach(e, x, z)`: the furthest point toward the Enforcer, on the straight line,
+  where the level's field is at least `e.r`, so a husk on a block comes to its edge
+  and no further (the point it was aimed at with no blocks). The backstop, in
+  `separate` after the push onto its level (`levelKeep`): an enemy on its level's
+  ground is remembered there (`e.onX`, `e.onZ`, its spawn at first), and one whose
+  level's field is at `-LEVEL_OUT` or below, where nothing pulls it back, goes back
+  to that spot. Before this a yank from 9 m dragged a husk 6 m off a 2.5 m block to
+  hang there, and from 13.5 m left it floating 11 m out (t64, "a yank keeps its
+  level").
 - **What it sees is in three dimensions.** `eSees(e)` is `sees3` from its eyes (`lv +
   e.y + E_EYE` (0.85) of its `top`) to the player's chest (`CHEST_H`, 1.3 m), both
   first guesses; `w.los` alone with no blocks. `canSee`, the sight wake-up and the
@@ -630,13 +640,19 @@ there.
   from where it is, the nearest the player's eyes cannot see (`eyesSee`, as
   `inSight`), or with none the one furthest from the player (`seen` true).
   `coverUpdate` walks there by `walkRoute`, and so `eStep`, and faces the player once
-  there. Every `COVER_ASK` (0.5 s) it asks again: a hidden spot the player now sees,
+  there. Every `COVER_ASK` (0.5 s), stretched by 0 to 3 quarters by its place in
+  `G.enemies` (index mod 4) so foes that hid together search in different steps, it
+  asks again: a hidden spot the player now sees,
   or, with nowhere to hide, a player who has moved `COVER_MOVED` (2 m), gives a new
   spot. It goes back to `chase` the moment it can reach the player, and gives up
   (`giveUp`, home) after `COVER.stay`, or when `huntOver`. Hit on its way, it flinches
-  to `chase` and, still out of reach, straight back to cover; woken on its way home
-  the same. While the player stays out of reach and in view, one that gave up wakes
-  again on its way home and hides again.
+  to `chase` and, still out of reach, straight back to cover. `giveUp` sets `nrT` to
+  0, so one woken on its way home (hit, or seeing the player) hunts `COVER.after`
+  afresh before it hides again. While the player stays out of reach and in view, one
+  that gave up wakes again on its way home, hunts 3 s and hides again.
+- **Only with the jump on.** `coverable` asks `jumpOn()`, as every height check does:
+  with it off (or in co-op) blocks are a world's dressing and nobody hides. Today no
+  world has blocks with the jump off.
 - `"cover"` is not in co-op's list of states (`COOP_ES`): co-op has no blocks, so no
   enemy there takes cover.
 - **Drawn on its level.** The render adds `e.lv` to the root after every pose
@@ -649,7 +665,13 @@ there.
   by 139 points of 4 bytes; a route's buffers, about 310 kB, come on the first route
   asked). A step of the game in the fight with its four foes hunting a player on the
   2.5 m block, two or three of them in cover, is 0.024 ms on average and 3.6 ms at
-  worst (a step that also routes). One `coverSpot` there takes 0.06 ms. Not measured
+  worst (a step that also routes). One `coverSpot` there takes 0.06 ms. With nowhere
+  to hide, a search tries every point within `COVER.look` (up to 841, each an
+  `eyesSee`), and a player who keeps moving makes it again every `COVER_ASK`: on a
+  room wider than `look`, seen whole from a thin pillar, one search took 0.23 to
+  0.28 ms (more under load), so four asking in one step would take about 1 ms. Foes
+  that hid together would ask together, so the asks are staggered (above): after the
+  first, four such foes search in four different steps. The search itself is left uncapped. Not measured
   on a phone.
 
 ## Known problems
@@ -676,6 +698,8 @@ there.
 - Some of the player's hits still know nothing of height: the Sapper's cave-in, a
   Drop's landing and what it hits, Grapple's reach and pull, rifts, and the
   Healer's guardian. A lock on a target out of reach makes Blink a plain one.
+  A light grapple's pull stops at the edge of its target's level (above), but a
+  target on another level is still taken.
 - **The shield of a block is not everywhere.** Nova's burst spares a husk under a
   slab (`burstSees`), but a cloud against enemies (`cloudsUpdate`) and an enemy's
   burst or cloud against the player ask no line, so a bloater bursting on a slab
@@ -686,6 +710,11 @@ there.
   level. Its field is made once, so rubble (the Sapper's cave-in) written into the
   world's field later is not in it. A floor of two heights is taken as flat (asked at
   the grid's middle); no world has one.
+- **`canReach` does not ask whether the ground connects.** It asks only whether the
+  player stands within reach of ground of the enemy's level, not whether that ground
+  is the ground the enemy stands on. A player on a block beside another of the same
+  height, or by a wall the enemy cannot get round, counts as reachable: the enemy
+  waits at the edge of its own ground, hunting, and never takes cover.
 - An enemy that cannot reach the player still winds up and swings at one over it,
   until it takes cover. The cover spot is a grid point: by a block or a wall a body
   may stand closer and be hidden where no grid point is.
@@ -804,13 +833,16 @@ there.
   a burst, never leave it; a husk that sees the ranger on a 2.5 m block takes cover
   after 3 s (within 0.2), is out of sight within 6 s of it, goes home after 8 s,
   comes back to the chase within 0.2 s of the player landing beside it, and hit on
-  its way to cover or home takes cover again; with nowhere to hide it goes to the
-  furthest point; a spitter stays and shoots; in cave 99 no enemy takes cover in a
+  its way to cover takes cover again within 1 s, and woken on its way home hides
+  again only after 3 s more; a husk on a 2.5 m block grappled from 9 m and from
+  13.5 m comes to the block's edge and is never off it, and one put where its level
+  is flat goes back; with nowhere to hide it goes to the furthest point; a spitter stays and shoots; in cave 99 no enemy takes cover in a
   minute; the trap warns at 3 s, hurts one standing at 4 s and not one at the top of
   a jump; the fight's four foes at their posts at full health on entering, after a
   fall and on walking in, and none on the tower; a husk on a 5 m block drawn there;
-  the cost (reported). Look at `shots/t64-fight.png`: the pen from its entrance, the
-  two blocks, a husk up on the 2.5 m one.
+  the cost (reported, with one search where there is nowhere to hide). Look at
+  `shots/t64-fight.png`: from the 2.5 m block, the husk beside the player, and the
+  brute, a husk and the spitter on the floor beyond, the last two tagged.
 - `tests/lib/jump.mjs` is the set-up the jump's scripts share: `jstep`, whose
   body has `world(list, opts)`, `at`, `tap`, `down`, `up`, `run`, `near`, `all` and `onScreen`.
   `tests/lib/course.mjs` adds the test world's helpers and the driver, for t60 and t61.

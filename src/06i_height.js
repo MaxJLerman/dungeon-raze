@@ -877,6 +877,37 @@ function eSees(e) {
   const y = (e.lv || 0) + (e.y || 0) + (e.def.top ?? JUMP.body) * E_EYE;
   return sees3(w, e.x, y, e.z, p.x, p.y + CHEST_H, p.z);
 }
+// The furthest point toward (x, z), on the straight line from e, that e can
+// stand on at its level, as { x, z }: (x, z) itself with no blocks. A light
+// grapple's yank asks it, so a pull never takes an enemy off an edge.
+function levelReach(e, x, z) {
+  const L = eWorld(e);
+  if (L === G.world) return { x, z };
+  const d = Math.hypot(x - e.x, z - e.z),
+    n = Math.ceil(d / 0.1);
+  let to = { x: e.x, z: e.z };
+  for (let i = 1; i <= n; i++) {
+    const qx = e.x + ((x - e.x) * i) / n,
+      qz = e.z + ((z - e.z) * i) / n;
+    if (L.fieldAt(qx, qz) < e.r) break;
+    to = { x: qx, z: qz };
+  }
+  return to;
+}
+// The backstop, after e is pushed onto its level (separate): one that stands
+// on its ground there is remembered (onX, onZ); one so far off it that the
+// level's field no longer pulls it back (-LEVEL_OUT) goes back there
+function levelKeep(e, L) {
+  const f = L.fieldAt(e.x, e.z);
+  if (f >= 0) {
+    e.onX = e.x;
+    e.onZ = e.z;
+  } else if (f <= -LEVEL_OUT + 0.01) {
+    e.x = e.onX;
+    e.z = e.onZ;
+    e.kx = e.kz = 0;
+  }
+}
 // The longest reach of e's attacks, 0 for one that has none
 function reachOf(e) {
   let r = 0;
@@ -896,9 +927,11 @@ const canReach = (e) => atkReaches(e, {}) && eWorld(e).fieldAt(G.player.x, G.pla
 // them, and gives up its hunt after COVER.stay. Seconds and metres, first
 // guesses but the design's 3 and 8.
 const COVER = { after: 3, stay: 8, look: 14 };
-// Whether e ever takes cover: in a world of blocks, never a boss, the dummy,
-// a ranged type or one bound to its footing
-const coverable = (e) => G.world.blocks.length > 0 && !e.def.boss && !e.def.dummy && !e.def.ranged && !bound(e);
+// Whether e ever takes cover: in a world of blocks with the jump on (a height
+// check, as every other), never a boss, the dummy, a ranged type or one bound
+// to its footing
+const coverable = (e) =>
+  jumpOn() && G.world.blocks.length > 0 && !e.def.boss && !e.def.dummy && !e.def.ranged && !bound(e);
 // The states an enemy that hunts breaks off from: the chase, the search, and
 // an attack wound up or done, which could not reach anyway
 const COVER_FROM = { chase: 1, search: 1, wind: 1, rec: 1 };
@@ -1013,7 +1046,9 @@ function coverUpdate(e, dt, spd) {
       !c ||
       (e.ct <= 0 &&
         (c.seen ? Math.hypot(p.x - c.px, p.z - c.pz) > COVER_MOVED : eyesSee(c.x, c.z, e.lv || 0, d.top ?? JUMP.body)));
-  if (e.ct <= 0) e.ct = COVER_ASK;
+  // asked again every COVER_ASK, each foe a quarter of it later than the one
+  // before it in the list, so foes that hid together do not search in one step
+  if (e.ct <= 0) e.ct = COVER_ASK * (1 + (G.enemies.indexOf(e) % 4) / 4);
   if (stale) {
     e.cov = coverSpot(e);
     e.route = null;

@@ -173,7 +173,7 @@ EBEH.brood = {
     e.birthT = 0;
     // behind her, away from the player
     const k = c.dist > 0.01 ? 1.4 / c.dist : 0,
-      r = makeEnemy({ type: "rat", x: e.x - c.dx * k, z: e.z - c.dz * k, yaw: e.yaw, node: e.node });
+      r = makeEnemy({ type: "rat", x: e.x - c.dx * k, z: e.z - c.dz * k, yaw: e.yaw, node: e.node, lv: e.lv });
     c.w.resolve(r, r.r);
     r.hx = e.hx;
     r.hz = e.hz;
@@ -1771,7 +1771,7 @@ function crocBloat(e, w, i) {
   const m = W[i === undefined ? (Math.random() * W.length) | 0 : i],
     q = crocFallSpot(w, m);
   if (!q) return null;
-  const b = makeEnemy({ type: "bloater", x: q.x, z: q.z, yaw: m.yaw, node: e.node });
+  const b = makeEnemy({ type: "bloater", x: q.x, z: q.z, yaw: m.yaw, node: e.node, lv: e.lv });
   b.inArena = true;
   b.fromFall = true;
   G.enemies.push(b);

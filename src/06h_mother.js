@@ -145,7 +145,7 @@ function motherGrow(e, c) {
       type = t;
       break;
     }
-    const g = makeEnemy({ type, x, z, yaw: Math.atan2(c.p.x - x, c.p.z - z), node: e.node });
+    const g = makeEnemy({ type, x, z, yaw: Math.atan2(c.p.x - x, c.p.z - z), node: e.node, lv: e.lv });
     Object.assign(g, { grown: true, mom: e, inArena: true, safe: true, rise: MOTHER.rise, y: -g.def.top });
     G.enemies.push(g);
     n++;

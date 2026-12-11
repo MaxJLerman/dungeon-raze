@@ -1402,6 +1402,8 @@ window.DF = {
   CROC_SHADOW_FADE,
   drawMouths,
   grappleTarget,
+  startGrapple,
+  levelReach,
   nearestStaggered,
   EFIG,
   EPOSE,

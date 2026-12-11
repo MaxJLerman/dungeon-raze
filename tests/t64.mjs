@@ -2,8 +2,9 @@
 // a ledge, and course 8, "fight" (docs/notes/height.md, "Enemies on their
 // level" and "The test world").
 // Run with: JUMP=1 SCRIPT=$PWD/tests/t64.mjs node test.mjs smoke
-// Then look at shots/t64-fight.png: the pen, its blocks, and the four foes, one
-// of them up on the 2.5 m block and drawn there.
+// Then look at shots/t64-fight.png: from the 2.5 m block, the husk up there
+// beside the player, and past it the brute, the husk and the spitter on the
+// pen's floor, the last two tagged (a tag shows only for a foe in sight).
 import { jstep } from "./lib/jump.mjs";
 
 // on top of jstep:
@@ -93,9 +94,31 @@ export default [
     out.toCover = [going, hit, +again.toFixed(2)]; c.toCover = going && hit === "hit" && again >= 0 && again < 1;
     // hit on its way home
     e = setup(); run(C.after + C.stay + 0.2, () => { keep(); at(0, 2.5, 0, 0); }); const ret = e.state === "return" && !e.aware;
-    DF.hitEnemy(e, 1, 1); again = -1;
-    run(2, (i) => { keep(); at(0, 2.5, 0, 0); if (again < 0 && e.state === "cover") again = i / 60; });
-    out.homeHit = [ret, +again.toFixed(2)]; c.homeHit = ret && again >= 0 && again < 1.5;
+    // woken, it hunts COVER.after afresh before it hides again (giveUp let go of what it had counted)
+    DF.hitEnemy(e, 1, 1); again = -1; const nr = e.nrT;
+    run(C.after + 2, (i) => { keep(); at(0, 2.5, 0, 0); if (again < 0 && e.state === "cover") again = i / 60; });
+    out.homeHit = [ret, nr, +again.toFixed(2)]; c.homeHit = ret && nr === 0 && again >= C.after - 0.5 && again < C.after + 1.5;
+    return all(c, out);`),
+  step("a yank keeps its level", `
+    // the Enforcer on the floor grapples a husk up on a 4 m block at 2.5 m (z -2 to 2), from 9 m and from 13.5 m:
+    // it comes as far as the block's edge and no further, and never hangs off it
+    const c = {}, out = {};
+    for (const d of [9, 13.5]) {
+      play("enforcer", [[0, 2.5, 0, 4, 2.5, 4]], { floor: -12 }); at(0, 0, -1.5 + d, Math.PI);
+      const e = add("husk", 0, -1.5, 2.5); p.lock = e; const L = DF.eWorld(e);
+      const went = DF.startGrapple() !== false && !!e.yank, to = e.yank && [+e.yank.tx.toFixed(2), +e.yank.tz.toFixed(2)];
+      let worst = Infinity, z = -Infinity;
+      run(3, () => { keep(); worst = Math.min(worst, L.fieldAt(e.x, e.z)); z = Math.max(z, e.z); });
+      out[d] = { to, z: +z.toFixed(2), worst: +worst.toFixed(3), lv: e.lv };
+      c["pulled" + d] = went && z > 1 && e.lv === 2.5;
+      c["on" + d] = worst > -0.05;
+    }
+    // the backstop: one put where its level's field is flat (-LEVEL_OUT) goes back to where it last stood on it
+    play("fighter", [[0, 2.5, 0, 4, 2.5, 4]], { floor: -12 }); at(0, 0, 20, Math.PI);
+    const e = add("husk", 0, 1, 2.5), L = DF.eWorld(e); run(0.2, keep); const was = [e.x, e.z];
+    e.x = 0; e.z = 12.9; const off = L.fieldAt(e.x, e.z); run(1 / 60, keep);
+    out.back = [+off.toFixed(2), +e.x.toFixed(2), +e.z.toFixed(2)];
+    c.back = off <= -5.99 && Math.hypot(e.x - was[0], e.z - was[1]) < 0.2 && L.fieldAt(e.x, e.z) >= 0;
     return all(c, out);`),
   step("nowhere to hide", `
     // the player on a thin pillar over a level the size of a room sees all of it: the husk goes to its furthest point
@@ -174,11 +197,18 @@ export default [
     out.step = { mean: +(t / n).toFixed(3), most: +most.toFixed(2), coverSteps: cov };
     // and what picking a spot costs, each foe ten times where it is now
     const t2 = performance.now(); for (const e of G.enemies) for (let i = 0; i < 10; i++) DF.coverSpot(e); out.spotMs = +((performance.now() - t2) / (10 * G.enemies.length)).toFixed(3);
+    // nowhere to hide from a player who keeps moving: each foe's spot is then sought again every COVER_ASK, and on a
+    // room the player sees all of (a thin pillar in a room wider than COVER.look) a search tries every point there is
+    play("ranger", [[0, 0, 0, 40, 1, 40], [0, 2.5, 0, 1, 2.5, 1]], { floor: -12 }); at(0, 2.5, 0, 0);
+    const h = add("husk", 3, 3, 0); hunt(h); let sp = null; const t4 = performance.now(); for (let i = 0; i < 40; i++) sp = DF.coverSpot(h);
+    const one = (performance.now() - t4) / 40;
+    out.open = { seen: sp.seen, ms: +one.toFixed(3), fourAtOnce: +(4 * one).toFixed(2) };
     return { pass: true, ...out };`),
   {
     ...step("look at the fight", `
-      still(); DF.enterCourse("fight"); DF.show("play"); p = G.player; w = G.world; const k = DF.courseOf(w, "fight"), a = k.way[1];
-      at(a.x, a.y, a.z, k.pad.yaw); cam.pitch = 0.3; for (let i = 0; i < 240; i++) DF.camUpdate(1 / 60); DF.render(); return { pass: true, foes: G.enemies.map((e) => [e.type, e.lv]) };`, "t64-fight"),
+      still(); DF.enterCourse("fight"); DF.show("play"); p = G.player; w = G.world; const k = DF.courseOf(w, "fight"), a = k.way[3];
+      // from the 2.5 m block, looking down the pen past the husk beside the player to the three on the floor
+      at(a.x, a.y, a.z, k.pad.yaw); cam.pitch = 0.45; for (let i = 0; i < 240; i++) DF.camUpdate(1 / 60); DF.render(); return { pass: true, foes: G.enemies.map((e) => [e.type, e.lv]) };`, "t64-fight"),
     wait: 1500,
   },
 ];
