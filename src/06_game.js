@@ -4008,7 +4008,8 @@ function startMove(id, base) {
   return true;
 }
 // How long the speed Leap Shot's spring back leaves (damped at 14 a second)
-// still stops at an edge after it: by then under 1 cm is left of it
+// still stops at an edge after it, unless the player steers: by then under
+// 1 cm is left of it
 const LEAP_EDGE_T = 0.3;
 function startDodge(ix, iz, il, free) {
   const p = G.player,
@@ -4084,8 +4085,12 @@ function startBlink(ix, iz, il) {
     e = pickLock();
     if (e && Math.hypot(e.x - p.x, e.z - p.z) > 16) e = null;
   }
-  // among blocks it goes only to a target in view, never through a block
-  if (e && blk && !inSight(e)) e = null;
+  // among blocks it goes only to a target in view, never through a block: a
+  // lock out of view refuses (one picked is always in view)
+  if (e && blk && !inSight(e)) {
+    say("Not in sight", "bad", 0.8);
+    return false;
+  }
   let spot = null;
   if (e) {
     const lv = e.lv || 0;
@@ -5622,7 +5627,9 @@ function playerUpdate(dt) {
     // an attack's lunge, and Leap Shot's spring back to its last step, end
     // where the ground does (bodyMove)
     met = bodyMove(p, (mvx + p.kx) * dt, (mvz + p.kz) * dt, dt, p.state === "attack" || p.dEdge > 0, ix, iz);
-  if (p.state !== "dodge" && p.dEdge > 0) p.dEdge = Math.max(0, p.dEdge - dt);
+  // out of the dodge however it ended (its end, a light, a hit), the window is
+  // LEAP_EDGE_T at most, and over as soon as the player steers
+  if (p.state !== "dodge" && p.dEdge > 0) p.dEdge = il > 0 ? 0 : Math.max(0, Math.min(p.dEdge, LEAP_EDGE_T) - dt);
   // flown into a block with no stick held, the flight keeps what speed the block
   // left it, and gets none from a block that moved into it
   if (met && p.state === "air" && !(il > 0)) {
@@ -6949,6 +6956,10 @@ const DROP = {
   impact: { r: 1.6, dmg: 14, post: 20 },
   // the blast an execution's body lands in
   exec: { r: 3.2, dmg: 45, post: 45 },
+  // the highest over its level a body falls from, a first guess: over every
+  // cave's ceiling (the sewer's top is 16 m), so only a world of blocks with a
+  // high one feels it
+  high: 18,
 };
 // where something dropped at (x, z) on the level lv lands, as [x, z, level]:
 // under the end of an open pair further from it, on that end's level,
@@ -6987,8 +6998,10 @@ function dropEnemy(e, lx, lz, i, n, kill, lv = e.lv || 0) {
   e.lv = lv;
   e.onX = o.x;
   e.onZ = o.z;
-  // e.y is its height over its level; it falls at least a little
-  e.y = Math.max(0.5, w.ceilAt(o.x, o.z) - 0.6 - lv);
+  // e.y is its height over its level: out of the ceiling, or the underside of
+  // a block over the spot, no higher than DROP.high, and at least a little
+  const top = Math.min(w.ceilAt(o.x, o.z), lv + DROP.high, blockUnder(w, o.x, o.z, lv, e.r));
+  e.y = Math.max(0.5, top - 0.6 - lv);
   e.vy = 0;
   e.fallH = e.y;
   e.token = false;

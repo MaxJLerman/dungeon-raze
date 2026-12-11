@@ -681,9 +681,11 @@ moves among blocks and over gaps ("Classes' moves").
   - Rush is an attack, so its lunge already did (`bodyMove`'s `edge`).
   - Leap Shot's spring back: `useTool` sets `p.dEdge` after `startDodge`, and
     `bodyMove` stops at the edge for every step of that dodge, and for
-    `LEAP_EDGE_T` (0.3 s) after it, while the speed it leaves runs out in `free`;
-    a walk toward an edge in that time stops there too. No other dodge stops: one
-    off an edge is a fall, as the design says.
+    `LEAP_EDGE_T` (0.3 s) after it, while the speed it leaves runs out in `free`.
+    However the dodge ends (its end, a light that cancels it, a hit), the window
+    after it is `LEAP_EDGE_T` at most, and it ends at once when the player steers
+    (`il > 0`), so a walk off an edge straight after it goes. No other dodge stops:
+    one off an edge is a fall, as the design says.
   - An execution's step in, or the Enforcer's step back: `groundReach(p, x, z)`,
     the furthest point on the straight line, in parts of `PART`, clear of blocks (a
     lip of `JUMP.step` is no bar) and with footing at the player's level. The
@@ -697,8 +699,9 @@ moves among blocks and over gaps ("Classes' moves").
     a wall (the field) or a block in the way ends the scan. Under 2 m it refuses,
     as ever. So it crosses a 5 m gap to ground at the same level, and stops at the
     near edge if the far side is lower or higher.
-  - **Blink to a target** takes one in view only (`inSight`; else it is a blink with
-    no target). Of its five spots behind the target, the first that is ground of the
+  - **Blink to a target** takes one in view only (`inSight`). A locked target out of
+    view is refused ("Not in sight"), focus unspent; one picked is in view already.
+    Of its five spots behind the target, the first that is ground of the
     target's level with room, reached from the target with no block between
     (`besideClear`). It ends at that level (`p.by`), so its strike lands on a target
     the player could not reach from where they stood. A locked target with no such
@@ -727,7 +730,10 @@ moves among blocks and over gaps ("Classes' moves").
   land (`dropSpot`: the far end of a pair, on its `y`, or the spot, on the hole's
   level) becomes their level: `dropEnemy` sets `e.lv`, puts the spot on that level's
   ground (its `resolve`, then `blockPush`) and remembers it for `levelKeep`. The body
-  falls from the ceiling over that level, at least 0.5 m. The landing's impact
+  falls from the lowest of the ceiling, the underside of a block over the spot
+  (`blockUnder`) and `DROP.high` (18 m, a first guess) over that level, less 0.6 m,
+  and at least 0.5 m. Every cave's ceiling is under `DROP.high` (the sewer's top is
+  16 m), so caves fall as before. The landing's impact
   reaches `DROP.impact.r` up and down from it (`burstReaches`). An execution's body is
   dropped the same way.
 - **The Sapper's execution** kicks the body only as far as the ground of its level
@@ -777,8 +783,6 @@ moves among blocks and over gaps ("Classes' moves").
   of Blink's line, does not stop it, as long as the end has room.
 - A cave-in thrown within `CAVEIN.thick` of an edge, across the throw, still hangs
   over it, and its rock stands there at every height.
-- A Drop's body falls from the ceiling over its level: 30 m up in the test world,
-  which kills most.
 - **The shield of a block is not everywhere.** Nova's burst spares a husk under a
   slab (`burstSees`), but a cloud against enemies (`cloudsUpdate`) and an enemy's
   burst or cloud against the player ask no line, so a bloater bursting on a slab
@@ -929,10 +933,14 @@ moves among blocks and over gaps ("Classes' moves").
   0.5 m wall 3 m off; Blink crosses a 5 m gap, stops at the near edge when the far
   side is 2 m lower, and refuses under 2 m; the Assassin blinks to, and the Enforcer
   grapples to, a brute on a 2.5 m block and stand on it (the blink's strike lands),
-  and with no room by it both refuse with focus unspent; rift ends at 0 and 1.3 across
+  and with no room by it both refuse with focus unspent, as a Blink locked on a brute
+  behind a wall does; Leap Shot's edge window ends 0.4 s after the dodge however it
+  ended (its end, a light, a hit) and at once on steering, so a walk off goes; rift ends at 0 and 1.3 across
   a 6 m gap carry the player both ways at each end's height, a husk only between ends
   on its level; a Drop lands a husk back on its block, or at a pair's far end on the
-  floor's level, where it stays, its impact hurting a husk beside it on the floor and
+  floor's level, where it stays, falling from `DROP.high`, a slab's underside or a low
+  ceiling, whichever is lowest, with every cave's highest ceiling (seeds of each) at or
+  under `DROP.high`, its impact hurting a husk beside it on the floor and
   not one up on a block, and a hole on a block takes nobody from the floor; the
   Sapper's kick and its blast stay on the block; a cave-in on a block keeps its ridge
   there, buries and moves only the husks up there, onto the block; the guardian and

@@ -134,7 +134,7 @@
   press (`startDodge(..., true)`: a gate's "no", Leap Shot) sets `p.dFree`:
   it keeps its own invulnerability (Leap sets 0.36 s), has no tail and is
   never a perfect dodge. Leap Shot's also sets `p.dEdge`, so it, and for 0.3 s
-  the speed it leaves, stops at an edge (`height.md`, "Classes' moves"). `dtail` is not on the wire's state list, so the
+  the speed it leaves (until the player steers), stops at an edge (`height.md`, "Classes' moves"). `dtail` is not on the wire's state list, so the
   other page sees it as `free`.
 
 ## Roots (`rootPlayer`, `releaseRoot`, `rootStep` in `06_game.js`, beside the holds)

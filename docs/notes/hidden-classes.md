@@ -126,7 +126,8 @@
     the end of an open pair further from it, on that end's level, or the spot
     itself). After `DROP.fuse`, `holesUpdate` sends every regular enemy over it
     on its level to `dropEnemy`, which makes the landing's level its own: it appears under the
-    ceiling (`ceilAt`) over its spot in state `fall`, out of the fight until
+    ceiling (`ceilAt`) over its spot, or under a block over it, at most
+    `DROP.high` over its level, in state `fall`, out of the fight until
     `landEnemy`, which hurts it by the height fallen (an `aoe` hit, so no
     ambush bonus), forces a stagger by the Sapper's rule, sets `e.rest` to
     the stagger plus `RIFT.rest` so it does not walk straight back through

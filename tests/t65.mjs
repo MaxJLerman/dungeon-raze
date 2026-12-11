@@ -72,7 +72,14 @@ export default [
     // Leap Shot: the shot fired away from the edge, the spring back toward it
     play("ranger", list, opts); at(0, 0, 8, Math.PI); n = p.tool; tap("tool"); let shot = false; run(1.2, () => { shot = shot || G.projs.some((q) => q.own === "p"); });
     out.leap = [r3(p.z), r3(p.y), p.air, n - p.tool, shot]; c.leap = foot(p) && p.y === 0 && p.z <= 10.2 && p.z > 9 && n - p.tool === 1 && shot;
-    // the Enforcer's execution steps back 4.5 m past the husk, over the edge
+    // the window after Leap Shot ends however the dodge does (its end, a light, a hit): 0.4 s on, a walk goes off the
+    // edge; and steering ends it at once, so a walk off straight after the spring back goes within 0.25 s
+    const leap = (how) => { play("ranger", list, opts); at(0, 0, 8, Math.PI); tap("tool"); let did = false, went = false;
+      run(1.2, () => { went = went || p.state === "dodge"; if (went && p.state !== "dodge") return false;
+        if (!did && p.state === "dodge" && p.t / p.ddur > 0.8) { did = true; if (how === "light") tap("light"); if (how === "hit") { p.iframe = 0; DF.hurtPlayer(5, null, { dmg: 5, px: p.x, pz: p.z + 2 }); } } });
+      if (how !== "steer") run(0.4); cam.yaw = 0; down("fwd"); let off = false; run(how === "steer" ? 0.25 : 1.5, () => { off = off || p.air || p.y < -0.1; }); still();
+      return [how, did, r3(p.dEdge), off]; };
+    out.window = ["end", "light", "hit", "steer"].map(leap); c.window = out.window.every((r) => r[1] && r[2] === 0 && r[3] === true);
     play("enforcer", list, opts); at(0, 0, 8, Math.PI); const e = add("husk", 0, 6, 0, 0); e.state = "stagger"; e.t = 0; e.dur = 3;
     DF.startExecute(e); run(1);
     out.exec = [r3(p.z), r3(p.y), p.air, e.dead]; c.exec = foot(p) && p.y === 0 && p.z <= 10.2 && p.z > 9 && e.dead;
@@ -83,6 +90,9 @@ export default [
     // Blink with no target
     play("assassin", list); at(0, 0, 0, 0); tap("special"); run(0.5);
     out.blink = [r3(p.z), p.focus]; c.blink = p.z < short && p.z > 1.5 && p.focus === 75;
+    // Blink at a lock behind the wall: no blink at all, focus unspent
+    play("assassin", list); at(0, 0, 0, 0); const hb = add("brute", 0, 6, 0, Math.PI); p.lock = hb; tap("special"); run(0.5);
+    out.blinkHidden = [r3(p.z), p.focus, p.state]; c.blinkHidden = p.z === 0 && p.focus === 100 && p.state === "free";
     // Rush, and Leap Shot's spring back
     play("tanker", list); at(0, 0, 0, 0); tap("tool"); run(1); out.rush = r3(p.z); c.rush = p.z < short && p.z > 1;
     play("ranger", list); at(0, 0, 0, Math.PI); tap("tool"); run(1); out.leap = r3(p.z); c.leap = p.z < short && p.z > 1;
@@ -164,6 +174,15 @@ export default [
     out.pair = [landed, r3(h.x), r3(h.z), h.lv, r3(h.y), u0 - hi.hp, l0 - lo.hp, Math.hypot(h.x - B.x, h.z - B.z) < 3];
     c.pair = fell && h.lv === 0 && h.y === 0 && Math.hypot(h.x - B.x, h.z - B.z) < 3 && !inside(w.blocks[0], h);
     c.impact = l0 - lo.hp > 0 && u0 === hi.hp;
+    // the fall is from the ceiling, the underside of a slab over the spot, or DROP.high over the level, the lowest;
+    // every cave's ceiling is under DROP.high, so caves fall as ever
+    const fallFrom = (list2, o2) => { play("riftwalker", list2, o2); at(0, 0, 9, Math.PI); const d = add("husk", 0, 0, 0); p.lock = d; tap("special"); let H = null;
+      run(1, () => { if (H === null && d.state === "fall") H = d.fallH; }); return r3(H); };
+    out.falls = [fallFrom([], { ceil: 30 }), fallFrom([[0, 6, 0, 6, 2, 6]], { ceil: 30 }), fallFrom([], { ceil: 8 })];
+    c.falls = out.falls[0] === r3(DF.DROP.high - 0.6) && out.falls[1] === r3(4 - 0.6) && out.falls[2] === r3(8 - 0.6);
+    const roofs = []; const most = (w2) => { let m = 0; for (let x = w2.minX; x <= w2.minX + w2.W; x += 1) for (let z = w2.minZ; z <= w2.minZ + w2.H; z += 1) if (w2.fieldAt(x, z) > 0) m = Math.max(m, w2.ceilAt(x, z)); return r3(m); };
+    for (const sd of [1, 5, 99]) { DF.newRun(sd); roofs.push(most(G.world)); } for (const sd of [1, 5, 9]) roofs.push(most(DF.genSewer(sd))); for (const sd of [1, 7, 99]) roofs.push(most(DF.genGrove(sd)));
+    out.roofs = roofs; c.roofs = roofs.every((r) => r <= DF.DROP.high);
     // the hole takes only who stand at its level: a husk on the floor beside the block stays
     play("riftwalker", list, opts); at(0, 0, 9, Math.PI); h = add("husk", 0, 0, 2.5); const floor = add("husk", 3.8, 0, 0); p.lock = h; tap("special"); fell = false;
     run(1, () => { fell = fell || floor.state === "fall"; }); out.level = [h.state, floor.state]; c.level = !fell;
