@@ -86,19 +86,24 @@ function genCourse() {
           const [x, z] = L.at(u, v);
           labels.push({ x, y, z, text, range: 14, rank: null });
         },
-        mark(kind, size, a, b, u, text) {
+        // by, for a size a moving block takes the player over, is its index, and
+        // its top speed goes on the mark and its sign
+        mark(kind, size, a, b, u, text, { v = 0, by = null } = {}) {
           const y = Math.max(top(a), top(b)),
-            [x, z] = L.at(u, 0);
-          marks.push({ kind, size, a, b, x, y, z });
+            [x, z] = L.at(u, v),
+            m = by === null ? null : list[by][6],
+            speed = m ? +((Math.abs(m.amp) * TAU) / m.per).toFixed(1) : null;
+          marks.push({ kind, size, a, b, x, y, z, by, speed });
           // to each side in turn, so that signs one behind another do not cover each other
-          this.sign(u, marks.length % 2 ? 1 : -1, y + 1.2, text);
+          this.sign(u, v + (marks.length % 2 ? 1 : -1), y + 1.2, text + (m ? ", " + speed + " m/s" : ""));
         },
       },
       start = c.add(0, 4, -K.lane, K.lane, 0, -1),
       pu = 2,
       [px, pz] = L.at(pu, 0);
     c.go(pu, 0, start, "walk");
-    c.sign(pu, 0, 2.4, name);
+    // high, so that the signs further on are not under it as seen from the pad
+    c.sign(pu, 0, 3.2, name);
     const more = build(c, start) || {};
     courses.push({
       id,
@@ -203,11 +208,17 @@ function genCourse() {
       n = 21,
       rise = 0.6,
       at = (i, j) => [mu + i * cell, j * cell];
+    const treads = [];
     for (let k = 0; k < n; k++) {
       const [u, v] = at(...ring[k % 8]),
         b = c.add(u - tread / 2, u + tread / 2, v - tread / 2, v + tread / 2, rise * (k + 1), rise * (k + 1) - 0.5);
       c.go(u, v, b, "jump");
+      treads.push(b);
     }
+    // the rise of a tread, between the first two
+    const [u0, v0] = at(...ring[0]),
+      [, v1] = at(...ring[1]);
+    c.mark("tread", rise, treads[0], treads[1], u0, "Treads " + rise + " m up", { v: (v0 + v1) / 2 });
     const [u, v] = at(0, 0),
       core = c.add(u - tread / 2, u + tread / 2, v - tread / 2, v + tread / 2, rise * (n + 1), -1);
     c.go(u, v, core, "jump");
@@ -235,27 +246,30 @@ function genCourse() {
     c.go(27.5, 0, d, "wait");
     c.go(33, 0, e, "jump");
     c.go(36.7, 0, f, "walk");
-    c.sign(9.7, 0, 1.6, "Ferry");
-    c.sign(20.1, 0, 6.6, "Lift");
-    c.sign(30.25, 0, 6.4, "Jump across");
+    c.mark("ferry", 10.4, s, b, 9.2, "Ferry over 10.4 m", { by: ferry });
+    c.mark("lift", 5, b, cc, 20.1, "Lift 5 m", { by: lift });
+    c.mark("across", 2.5, d, e, 30.25, "Jump 2.5 m", { by: d });
   });
   // 7. Rising floor: three climbs of four 1 m steps to a landing 5 m up, each
   // with a floor that rises behind once its first jump is made, at 0.5, 1 and
   // 1.6 m/s. It starts 3 m under the landing before and stops 0.5 m under the
-  // one after.
-  course("rise", "7 Rising floor", courseLane(-K.mid, -K.mid / 2, -1, 0), 41, 4, K.kill, (c) => {
+  // one after. A step is 3.2 m long: the fastest walk's jump up 1 m lands about
+  // 3 m on, so every class has room to land and run up to the next.
+  const T = 3.2,
+    climb = 4 * T + 4;
+  course("rise", "7 Rising floor", courseLane(-K.mid, -K.mid / 2, -1, 0), 4 + 3 * climb + 1, 4, K.kill, (c) => {
     const climbs = [];
     COURSE_SIZES.rise.forEach((v, k) => {
-      const u0 = 4 + 12 * k,
+      const u0 = 4 + climb * k,
         y0 = 5 * k;
       for (let j = 0; j < 4; j++) {
-        const i = c.add(u0 + 2 * j, u0 + 2 * j + 2, -W, W, y0 + j + 1);
-        c.go(u0 + 2 * j + 1, 0, i, "jump");
+        const i = c.add(u0 + T * j, u0 + T * (j + 1), -W, W, y0 + j + 1);
+        c.go(u0 + T * (j + 0.5), 0, i, "jump");
       }
-      const next = c.add(u0 + 8, u0 + 12, -W, W, y0 + 5);
-      c.go(u0 + 9.5, 0, next, "jump");
+      const next = c.add(u0 + 4 * T, u0 + 4 * T + 4, -W, W, y0 + 5);
+      c.go(u0 + 4 * T + 1.5, 0, next, "jump");
       climbs.push({
-        ...c.L.area(u0, u0 + 8, -W - 0.5, W + 0.5),
+        ...c.L.area(u0, u0 + 4 * T, -W - 0.5, W + 0.5),
         land: c.L.area(u0 - 4, u0, -W, W),
         from: y0 - 3,
         to: y0 + 4.5,

@@ -266,7 +266,7 @@
   - **Moving blocks** are not in the world's mesh (it cannot move). `drawBlocks`
     (`07l_blocks.js`, called once in `render` after `drawWorld`) gives each its own
     mesh, made once per world with `blockFaces` at the middle of its way, through
-    `R.worldMesh(pos, col, mat)`, and draws it with `R.drawMesh(m, x, y, z)` moved to
+    `R.mesh(pos, col, mat)`, and draws it with `R.drawMesh(m, x, y, z)` moved to
     where its clock puts it: the world's program and uniforms, so the material, the
     turning and the see-through rule are the still blocks'. `R.freeMesh` frees them
     when the world changes. A world whose blocks all move gets one empty triangle of

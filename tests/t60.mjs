@@ -42,6 +42,15 @@ export default [
       if (["gaps", "sprint", "hands"].includes(key)) c[key + " level"] = ms.every((m) => w.blocks[m.a].y1 === w.blocks[m.b].y1);
       c[key + " signed"] = ms.every((m) => w.labels.some((l) => Math.hypot(l.x - m.x, l.y - m.y, l.z - m.z) <= 2 && l.text.includes(String(m.size))));
     }
+    // the movers' and the tower's: the ferry's gap, the lift's height, the jump between the two that go side to side (at their middle
+    // place, where they are level and face to face) and a tread's rise, each with its sign, and a mover's top speed on its sign
+    const want = { ferry: ["gap", 10.4], lift: ["up", 5], across: ["gap", 2.5], tread: ["up", 0.6] }, ms = w.courses.flatMap((k) => k.marks);
+    for (const [key, [how, v]] of Object.entries(want)) { const m = ms.find((q) => q.kind === key);
+      if (!m) { c[key] = false; continue; } const a = w.blocks[m.a], b = w.blocks[m.b], got = how === "gap" ? gap(a, b) : b.y1 - a.y1;
+      out[key + " is"] = +got.toFixed(3); c[key] = near(got, v) && m.size === v && (how === "up" || a.y1 === b.y1);
+      const mv = m.by === null ? null : w.blocks[m.by].mv, speed = mv ? +((Math.abs(mv.amp) * Math.PI * 2) / mv.per).toFixed(1) : null;
+      if (mv) out[key + " m/s"] = speed;
+      c[key + " signed"] = (key === "tread" || (!!mv && m.speed === speed)) && w.labels.some((l) => Math.hypot(l.x - m.x, l.y - m.y, l.z - m.z) <= 2.5 && l.text.includes(String(v) + " m") && (!mv || l.text.includes(speed + " m/s"))); }
     // every point of every way stands on its block, as it is at the clock's 0
     c.ways = w.courses.every((k) => k.way.length > 2 && k.way.every((q) => { const b = w.blocks[q.b]; return q.y === b.y1 && q.x >= b.x0 && q.x <= b.x1 && q.z >= b.z0 && q.z <= b.z1 && ["walk", "sprint", "jump", "sprintjump", "grab", "wait"].includes(q.how); }));
     // each pad in its course's box and on its start, level with the middle; no two boxes meet, nor the middle
@@ -132,12 +141,46 @@ export default [
       const me = cur(); at(px, y, pz); let gone = false, most = 0;
       run(3, () => { if (G.player !== me) { gone = true; return false; } most = Math.max(most, Math.abs(ax === "x" ? p.x - px : p.z - pz)); }); cur(); return { gone, most: +most.toFixed(3) }; };
     const pin = side(true); c.pinned = pin.gone && atPad(k) && pin.most < 0.06; const push = side(false); c.pushed = !push.gone && push.most > 0.5; out.pin = pin; out.push = push;
+    // waiting for the lift at the edge of the block before it, as it comes down past them: some of the body under it, the middle not.
+    // Never sent back, and moved out from under it by less than the body's width
+    for (const inset of [0.05, 0.1, 0.25, 0.4]) { course("movers"); const b = w.blocks[k.way[4].b], lift = w.blocks[k.way[6].b],
+        ax = lift.z0 >= b.z1 || lift.z1 <= b.z0 ? "z" : "x", dir = lift[ax + "0"] >= b[ax + "1"] ? 1 : -1, [bx, bz] = mid(b);
+      run(10, () => !(lift.y0 > 3.5 && lift.dy > 0)); const e = dir > 0 ? b[ax + "1"] - inset : b[ax + "0"] + inset, me = cur();
+      at(ax === "x" ? e : bx, b.y1, ax === "z" ? e : bz); let gone = false, most = 0, under = false;
+      run(6, () => { if (G.player !== me) { gone = true; return false; } most = Math.max(most, Math.abs(p[ax] - e)); if (lift.y0 < p.y + J.body - 0.5) under = true; });
+      out["edge " + inset] = { gone, most: +most.toFixed(3) }; c["edge " + inset] = !gone && under && most < p.r; }
     return all(c, out);`),
   step("a mover's push", `
     // a walking jump off a slab going 2 m/s the way of the jump is 2 * 0.7 m longer than off a still one
     const go = (mv) => { still(); world([[0, 2, 0, 16, 1, 4, mv]], { half: 40 }); at(-7, 2, 0, Math.PI / 2); DF.setClass("tanker"); p = G.player; down("fwd"); run(0.5); const x0 = p.x; tap("jump"); step(); until(() => !p.air, 120); still(); return p.x - x0; };
     const per = 3 * Math.PI, still_ = go(null), moving = go({ ax: "x", amp: 3, per, ph: -0.5 / per });
     return { pass: near(moving - still_, 2 * 0.7, 0.1), still: still_, moving, more: moving - still_ };`),
+  step("every class through every course", `
+    // keys alone and no class tool, as a player would: the camera turned to the next point of the way, the stick held, sprint where
+    // the way says, and a jump at an edge, or short of a higher block: 1.5 m short of one against the block stood on, 0.75 m of
+    // another. "wait" stands at the point before until the next comes within 2.5 m and a step. On rise, the margin of each climb: the least time, at the floor's speed, between it and the feet over it.
+    const c = {}, out = {}, B0 = DF.genCourse().blocks, CLS = Object.keys(DF.CLASSES);
+    const place = (q) => { const b = w.blocks[q.b], b0 = B0[q.b]; return { x: q.x + b.x0 - b0.x0, y: q.y + b.y1 - b0.y1, z: q.z + b.z0 - b0.z0 }; };
+    const off = (b, x, z) => Math.hypot(Math.max(b.x0 - x, 0, x - b.x1), Math.max(b.z0 - z, 0, z - b.z1)), gap = (a, b) => Math.max(b.x0 - a.x1, a.x0 - b.x1, b.z0 - a.z1, a.z0 - b.z1);
+    for (const cls of CLS) for (const id of IDS) {
+      still(); DF.setClass(cls); const k = course(id), way = k.way, me = p, margin = [Infinity, Infinity, Infinity]; let why = "", t = 0;
+      const frame = () => { step(); t += 1 / 60; if (G.player !== me) return false; const r = G.course.rise;
+        if (r && r.on) { const cl = k.climbs[r.i]; if (p.x >= cl.x0 && p.x <= cl.x1 && p.z >= cl.z0 && p.z <= cl.z1) margin[r.i] = Math.min(margin[r.i], (p.y - r.y) / r.v); } return true; };
+      for (let i = 1; i < way.length && !why; i++) { const q = way[i], b = w.blocks[q.b]; let n = 0, ok = false;
+        if (q.how === "wait") while (n++ < 900) { const a = place(q), h = place(way[i - 1]); if (Math.hypot(a.x - p.x, a.z - p.z) < 2.5 && Math.abs(a.y - p.y) <= J.step && !p.air) break;
+          still(); if (Math.hypot(h.x - p.x, h.z - p.z) > 0.3) { cam.yaw = Math.atan2(h.x - p.x, h.z - p.z); down("fwd"); } if (!frame()) break; }
+        n = 0;
+        while (G.player === me && n++ < 900) { const a = place(q), dx = a.x - p.x, dz = a.z - p.z, d = Math.hypot(dx, dz);
+          if (!p.air && (d < 0.4 || (q.how !== "wait" && q.how !== "walk" && p.on === b && i < way.length - 1)) && Math.abs(p.y - a.y) < 0.05) { ok = true; break; }
+          still(); if (d > 0.25) { cam.yaw = Math.atan2(dx, dz); down("fwd"); }
+          if (q.how === "sprint" || q.how === "sprintjump") down("sprint");
+          if (!p.air && ["jump", "sprintjump", "grab"].includes(q.how) && d > 0.3) { const ux = dx / d, uz = dz / d;
+            if (DF.supportAt(w, p.x + ux * 0.3, p.z + uz * 0.3, p.y + 0.01).y < p.y - J.step || (a.y > p.y + J.step && off(b, p.x, p.z) <= (p.on && gap(p.on, b) < 0.05 ? 1.5 : 0.75))) tap("jump"); }
+          if (!frame()) break; }
+        if (!ok) why = i + " " + q.how + (G.player !== me ? " reset" : " stuck"); }
+      still(); c[cls + " " + id] = !why; out[cls + " " + id] = why || +t.toFixed(1);
+      if (id === "rise") out[cls + " margins"] = margin.map((m) => +m.toFixed(2)); }
+    return all(c, out);`),
   step("frame cost", `
     // the time of a step of the game and the camera along each course's way, stood at each point and walking on (reported, not judged)
     const out = {}; for (const id of IDS) { const k = course(id); let n = 0, t = 0, most = 0;

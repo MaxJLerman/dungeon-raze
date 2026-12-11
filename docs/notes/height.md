@@ -370,16 +370,22 @@ by blocks but still goes over an edge, as a dodge does; it is to stop there.
   `COURSE_SIZES`, `a` and `b` the blocks before and after (a gap is between their
   faces, a step or wall `b`'s top over `a`'s, a drop the other way), `x, y, z` the
   middle of the edge or gap. Its sign is 1.2 m over that and 1 m to a side, the
-  sides taken in turn so that signs in a row do not cover each other. Each course
-  has its name on a sign over its pad. Signs use the world's `labels` and the HUD's
+  sides taken in turn so that signs in a row do not cover each other. A size a
+  moving block takes the player over (the ferry, the lift, the jump between the two
+  going side to side) also has the block (`by`) and its top speed, amp times 2π
+  over its period (`speed`, m/s), which its sign ends with. The tower's mark is the
+  rise of its first tread. Each course has its name on a sign 3.2 m over its pad,
+  above the signs further on as seen from there. Signs use the world's `labels` and the HUD's
   slots.
 - The courses: 1 `steps`, up 0.3 to 1.2 m and down 1, 3 and 6 m, to -7; 2 `gaps`;
   3 `sprint`, each gap with 7 m to run up on; 4 `ledges`, walls one on another to
   8.8 m, then the two gaps `hands` at that height; 5 `tower`, 21 treads round a
   column, each 0.6 m over the last, eight to a turn, so the way passes 4.8 m over
-  itself, and the column's top at 13.2 m; 6 `movers`, a ferry over a 9.4 m gap, a
-  lift up 5 m, and two platforms going side to side together with a 2.5 m gap
-  between them to jump; 7 `rise`, three climbs of four 1 m steps to a landing 5 m up.
+  itself, and the column's top at 13.2 m; 6 `movers`, a ferry over a 10.4 m gap
+  (3.1 m/s at most), a lift up 5 m (2.6 m/s), and two platforms going side to side
+  together (2.6 m/s) with a 2.5 m gap between them to jump; 7 `rise`, three climbs
+  of four 1 m steps, each 3.2 m long, to a landing 5 m up. The fastest class's
+  walking jump up 1 m lands about 3 m on, so 3.2 m leaves every class room to land.
 - **`hands` are gaps** (the design: "gaps of 5.5 and 6 m caught by the hands"),
   between level tops. The tanker needs its hands for both; faster classes may land
   on their feet, as the design sizes gaps for the slowest class. No course has a
@@ -401,10 +407,15 @@ by blocks but still goes over an edge, as a dodge does; it is to stop there.
   step's push out of a block is what threw a body aside. A moving block that is a
   wall to the body (its top over `JUMP.step` above the feet, so a lift's top or a
   lip never is) and `SQUEEZE_IN` (0.01 m) into it is followed: from the side, the
-  body must have room just past the block's face, else it is squeezed; coming down,
-  a body in the air (in no state of `AFLOAT`) is put just under it, with no more
-  upward speed than the block's, and one on the ground, or with ground in the way,
-  is squeezed. It never moves a body sideways.
+  body must have room just past the block's face, else it is squeezed. Coming down
+  on a body whose middle is outside its footprint (`blockFar` over 0), as on one
+  waiting for the lift at the edge of the block before it, the body must have room
+  at the nearest place clear of it (straight out from its edge, `p.r` from it),
+  else it is squeezed; with room, the player's own step pushes them there, less
+  than `p.r`. Coming down on a body whose middle is under it, a body in the air (in
+  no state of `AFLOAT`) is put just under it, with no more upward speed than the
+  block's, and one on the ground, or with ground in the way, is squeezed. The rule
+  itself never moves a body sideways.
 - **The rising floor.** `G.course.rise` is `{ y, v, on, i }`: its top, speed, whether
   it rises, and which climb it is under (`climbs[i]`: the footprint, `land` the
   landing before, `from`, `to`, `v`). It starts 3 m under the landing before the
@@ -426,15 +437,20 @@ by blocks but still goes over an edge, as a dodge does; it is to stop there.
 - A rough driver (keys only, the camera turned to the next point, a jump at an edge
   or a face) took the tanker through every course in 4 to 22 s of play, with the
   player on screen in every frame, the camera never nearer the player than 2.2 m,
-  and a block within 0.3 m of it for 0.03 s at most. The ranger through `ledges`
-  and `movers` too; it died on `rise`'s last climb, overshooting the 2 m steps.
+  and a block within 0.3 m of it for 0.03 s at most.
+- **Every class through every course.** t60 drives all nine classes through all
+  seven courses on keys alone, with no class tool (its "every class" step), each in
+  3.5 to 22 s. On `rise` it reports the margin of each climb: the least time, at the
+  floor's speed, between the floor and the feet over it. At 0.5, 1 and 1.6 m/s it
+  is 7.35, 3.35 and 1.72 s for the tanker, the least, and up to 7.47, 3.47 and
+  1.97 s for the ranger. With 2 m steps the ranger ran past them and died on the
+  last climb.
 
 ## Known problems
 
-- `rise` at 1.6 m/s leaves the tanker about half a second at the fourth step, and
-  a fast class that runs past the 2 m steps loses its lead (the rough driver failed
-  there with the ranger). First guesses: the start depth and the steps' length are
-  what to change.
+- A rider lifted into a still block above is not counted as squeezed:
+  `courseSqueezed` skips blocks going up, as they carry the feet. No course has a
+  still block over a lift's way.
 - About 1 in 450 runs through tidy random blocks kept the camera within 0.3 m of a
   block for 0.37 s, over the 0.3 s, along a 4.6 m one the player moved past. Accepted
   as it is. With the least distance (`CAM_LEAST`) the camera may rest in such a place.
@@ -502,7 +518,10 @@ by blocks but still goes over an edge, as a dodge does; it is to stop there.
   of the movers and the floor, the rising floor's start, rate, touch, stop and
   three speeds, every pad walked to from the middle with no jump, a pause on a
   ferry and a lift, the squeeze (under the lift, in the air under it, pinned from
-  the side and pushed along), a jump off a mover 1.4 m longer, and the frame cost.
+  the side and pushed along, and waiting at the edge of the block before the lift
+  as it comes down: kept, and moved under `p.r`), a jump off a mover 1.4 m longer,
+  the movers' and the tower's sizes and speeds on their signs, every class through
+  every course with `rise`'s margins, and the frame cost.
   Look at `shots/t60-<course>.png`, `t60-movers-moving.png` and
   `t60-rise-floor.png`: every top edge must stand out from its side and from the
   floor beyond it.

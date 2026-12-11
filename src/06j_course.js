@@ -105,17 +105,29 @@ const SQUEEZE_IN = 0.01;
 // Whether a moving block has come into the player with nowhere for them to go,
 // asked after the blocks' step and before the player's, so before anything has
 // pushed them out of it. Out is the way the block goes: a body it comes into
-// from the side has room past the block's face, one it comes down on in the air
-// has room under it, and is put there now. Lips (JUMP.step) are no wall, so a
-// player beside a lift's top, or riding one, is never squeezed.
+// from the side has room past the block's face; one it comes down on with its
+// middle outside it has room just off its edge, where the player's own step
+// pushes it; one it comes down on with its middle under it, in the air, has
+// room under it, and is put there now. Lips (JUMP.step) are no wall, so a player
+// beside a lift's top, or riding one, is never squeezed.
 function courseSqueezed(w, p) {
+  const roomFor = (o) => blockFree(w, o, p.r - SQUEEZE_IN, p.y, JUMP.body, JUMP.step) && w.fieldAt(o.x, o.z) >= p.r;
   for (const b of w.blocks) {
-    if (!b.mv || !blockWall(b, p.y, JUMP.body, JUMP.step) || blockFar(b, p.x, p.z) >= p.r - SQUEEZE_IN) continue;
+    const far = blockFar(b, p.x, p.z);
+    if (!b.mv || !blockWall(b, p.y, JUMP.body, JUMP.step) || far >= p.r - SQUEEZE_IN) continue;
     const ax = b.mv.ax,
       d = b["d" + ax];
     if (ax === "y") {
       // a block going up is under the feet: it carries them
       if (d >= 0) continue;
+      if (far > 0) {
+        // the nearest place clear of it, straight out from its edge
+        const x = clamp(p.x, b.x0, b.x1),
+          z = clamp(p.z, b.z0, b.z1),
+          k = p.r / far;
+        if (roomFor({ x: x + (p.x - x) * k, z: z + (p.z - z) * k })) continue;
+        return true;
+      }
       const y = b.y0 - JUMP.body - BLOCK_EPS;
       if (!p.air || AFLOAT[p.state] || y < supportAt(w, p.x, p.z, p.y).y) return true;
       p.y = y;
@@ -124,7 +136,7 @@ function courseSqueezed(w, p) {
     }
     const o = { x: p.x, z: p.z };
     o[ax] = d > 0 ? b[ax + "1"] + p.r : b[ax + "0"] - p.r;
-    if (!blockFree(w, o, p.r - SQUEEZE_IN, p.y, JUMP.body, JUMP.step) || w.fieldAt(o.x, o.z) < p.r) return true;
+    if (!roomFor(o)) return true;
   }
   return false;
 }

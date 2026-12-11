@@ -590,17 +590,15 @@ const R = (() => {
       stats.tris += q.count / 3;
     }
   }
-  // A mesh of the world's own kind (position, colour, material), drawn on its
-  // own and moved: moving blocks and the rising floor (07l_blocks.js)
-  function worldMesh(pos, col, mat) {
-    return mesh(pos, col, mat);
-  }
+  // mesh(pos, col, mat) is also on R, for meshes of the world's own kind drawn
+  // on their own and moved (drawMesh): moving blocks and the rising floor
+  // (07l_blocks.js). freeMesh frees one.
   function freeMesh(m) {
     gl.deleteVertexArray(m.vao);
     for (const b of m.bufs) gl.deleteBuffer(b);
   }
   const _T = new Float32Array(ID);
-  // draws a worldMesh moved by (x, y, z), lit as the world is
+  // draws a mesh moved by (x, y, z), lit as the world is
   function drawMesh(m, x, y, z) {
     const u = lit.u;
     _T[12] = x;
@@ -808,7 +806,7 @@ const R = (() => {
     setLights,
     begin,
     drawWorld,
-    worldMesh,
+    mesh,
     freeMesh,
     drawMesh,
     boxVisible,

@@ -27,7 +27,7 @@ function blockDraws(w) {
     mid[ax + "0"] = lo;
     mid[ax + "1"] = hi;
     blockFaces(sink, mid);
-    d.movers.push({ b, mesh: R.worldMesh(new Float32Array(sink.P), new Uint8Array(sink.C), new Uint8Array(sink.M)) });
+    d.movers.push({ b, mesh: R.mesh(new Float32Array(sink.P), new Uint8Array(sink.C), new Uint8Array(sink.M)) });
   }
   const c = courseOf(w, "rise");
   if (c)
@@ -46,7 +46,7 @@ function blockDraws(w) {
       quad([x0, y0, z1], [x1, y0, z1], [x1, 0, z1], [x0, 0, z1], K.side);
       quad([x0, y0, z0], [x0, y0, z1], [x0, 0, z1], [x0, 0, z0], K.side);
       quad([x1, y0, z1], [x1, y0, z0], [x1, 0, z0], [x1, 0, z1], K.side);
-      d.rises.push({ k, mesh: R.worldMesh(new Float32Array(sink.P), new Uint8Array(sink.C), new Uint8Array(sink.M)) });
+      d.rises.push({ k, mesh: R.mesh(new Float32Array(sink.P), new Uint8Array(sink.C), new Uint8Array(sink.M)) });
     }
   return d;
 }
