@@ -8,10 +8,8 @@ heard of them (the camera, the shadow, the poses and the sounds), and the test
 world with its eight courses, the dev menu's steppers for the numbers, fights
 that know of height both ways, with bodies solid in height ("Fights"), and
 enemies that keep to a level of their own among blocks and take cover from a
-player out of their reach ("Enemies on their level"). Blink's step, Grapple,
-rifts and an execution's step in know of no block. Leap Shot's spring back is
-stopped by blocks but still goes over an edge, as a dodge does; it is to stop
-there.
+player out of their reach ("Enemies on their level"), and the classes' own
+moves among blocks and over gaps ("Classes' moves").
 
 ## The switch
 
@@ -291,12 +289,12 @@ there.
   centre) adds that.
 - **What lies on the ground is at the level of what is under it.** `layY(x, z)` is
   that level where the player lays something: a Meteor, a cave-in, a hole, a rift.
-  It is kept as `lv` on a shot, bomb, mine, cave-in, hole and pending blast, and
-  as `y` on a rift. **`lv` is mostly for drawing so far:** no blast, mine or rift
-  asks for it when it judges whom it reaches an enemy. Only a sticky bomb's `lv`
-  is read, for how high its blast reaches the thrower ("Fights"). Enemies' own
-  things are at their maker's `e.lv` (0 until enemies stand on blocks): their
-  shots, which climb, and their clouds ("Fights").
+  Thrown at the lock, a hole or a cave-in takes `aimLay(x, z)`, the same seen from
+  the lock's level if that is higher, so one thrown at a foe up on a block opens up
+  there. It is kept as `lv` on a shot, bomb, mine, cave-in, hole and pending blast,
+  and as `y` on a rift, and blasts, mines, holes, cave-ins and rifts judge by it whom
+  they reach ("Fights", "Classes' moves"). Enemies' own things are at their maker's
+  `e.lv`: their shots, which climb, and their clouds ("Fights").
 - Sparks bounce on what is under the spot they start from (`fl`).
 - **Steps of the feet are smoothed, landings are not.** Where the feet go at once,
   up a lip, down off one or in over one at a climb's end, `feetStep` keeps how far
@@ -545,8 +543,8 @@ there.
 - **The player's blows** (`blowReaches(e, lo, hi)`) cover from 0.3 m under the feet
   to 2.2 m over them, and land where that band meets the enemy's body, from `e.lv`
   up its `top` (touching counts). On one level, as on the flat. It judges the melee
-  loop, Blink's strike (and Blink takes no target its strike could not land on), the
-  melee aim (`aimYaw`), the cut's tear (`swingArcs`) and `nearestStaggered`, so the
+  loop, Blink's strike (judged where it lands, on its target's level: "Classes'
+  moves"), the melee aim (`aimYaw`), the cut's tear (`swingArcs`) and `nearestStaggered`, so the
   Execute prompt and an execution only take a target a blow could land on; a light
   at a staggered enemy out of reach is a plain swing.
 - **The player's shots** (`fire`) climb `sl` metres a second (`aimSlope(yaw, speed,
@@ -674,6 +672,83 @@ there.
   first, four such foes search in four different steps. The search itself is left uncapped. Not measured
   on a phone.
 
+## Classes' moves (`src/06i_height.js`, `src/06_game.js`)
+
+- **In a world without blocks every move is as it was**, with the jump on or off:
+  each rule below asks `w.blocks.length` first (t65, "on the flat").
+- **Slides stop at an edge**, as a lunge does, and at a block; they never refuse for
+  an edge, and their charge or hit is spent as ever.
+  - Rush is an attack, so its lunge already did (`bodyMove`'s `edge`).
+  - Leap Shot's spring back: `useTool` sets `p.dEdge` after `startDodge`, and
+    `bodyMove` stops at the edge for every step of that dodge, and for
+    `LEAP_EDGE_T` (0.3 s) after it, while the speed it leaves runs out in `free`;
+    a walk toward an edge in that time stops there too. No other dodge stops: one
+    off an edge is a fall, as the design says.
+  - An execution's step in, or the Enforcer's step back: `groundReach(p, x, z)`,
+    the furthest point on the straight line, in parts of `PART`, clear of blocks (a
+    lip of `JUMP.step` is no bar) and with footing at the player's level. The
+    `execute` state moves along that line, so the point must be on it.
+- **Placings end on ground with room to stand** (`standAt`) and go through no block
+  (`bodyPasses`: lines a lip's height, a body's middle and just under the head over
+  the feet). With nowhere to end they refuse and spend nothing. The end is
+  `standHere(p, y)`: `heightClear` at `y`, and `p.on` from what is under.
+  - **Blink with no target** scans along the stick, 0.5 to 7.5 m in steps of 0.5,
+    and keeps the last spot to stand on at the player's level: a gap is passed over,
+    a wall (the field) or a block in the way ends the scan. Under 2 m it refuses,
+    as ever. So it crosses a 5 m gap to ground at the same level, and stops at the
+    near edge if the far side is lower or higher.
+  - **Blink to a target** takes one in view only (`inSight`; else it is a blink with
+    no target). Of its five spots behind the target, the first that is ground of the
+    target's level with room, reached from the target with no block between
+    (`besideClear`). It ends at that level (`p.by`), so its strike lands on a target
+    the player could not reach from where they stood. A locked target with no such
+    spot is refused ("No room there"), focus unspent; one only picked for being in
+    front is passed over for a blink with no target, as every target with no spot is
+    without blocks.
+  - **Grapple to a heavy target** (`reelTo(e, a, gap)`): from `gap` short of it
+    toward the player, nearer in steps of 0.1 m until the two bodies would touch, the
+    first spot of its level to stand on whose way is clear (`reelClear`). The way goes
+    straight up first if the end is higher, across at the higher of the two heights,
+    and down at the end, all with room for the body and under the ceiling
+    (`colClear`). `reelStep` moves the player along it by time, over the 0.3 s of the
+    reel (`p.g0` where it began, `p.gx`, `p.gy`, `p.gz` the end). With no spot,
+    "No room there" and nothing spent. The target must be in view (`inSight`), a
+    light one too, whose yank stops at the edge of its level (`levelReach`, "Enemies
+    on their level").
+  - **Rifts.** The tool's scan is Blink's, from `RIFT.near` to `RIFT.far` along the
+    camera, and the end is opened at the player's level (its `y`). A body crosses an
+    end only where its heights meet the tear (`riftMeets`: `RIFT.tall` over the end's
+    level, with the jump on) and comes out of the other end that much higher or lower
+    (`riftDy`). The player keeps standing or flying as they went in and needs room at
+    the far end (`roomAt`), else the end is air to them; with no ground there they
+    fall. An enemy crosses only between two ends on its own level, onto its ground
+    there; else the end is air to it. A shot keeps its height over the end's level.
+- **Drop.** A hole is on a level (`h.lv`) and takes only the bodies on it. Where they
+  land (`dropSpot`: the far end of a pair, on its `y`, or the spot, on the hole's
+  level) becomes their level: `dropEnemy` sets `e.lv`, puts the spot on that level's
+  ground (its `resolve`, then `blockPush`) and remembers it for `levelKeep`. The body
+  falls from the ceiling over that level, at least 0.5 m. The landing's impact
+  reaches `DROP.impact.r` up and down from it (`burstReaches`). An execution's body is
+  dropped the same way.
+- **The Sapper's execution** kicks the body only as far as the ground of its level
+  goes (`eWorld(e).fieldAt`), and the blast goes off on that level. Among blocks a
+  kicked body is pushed out of blocks exactly and kept on its level (`levelKeep`), as
+  `separate` keeps the living.
+- **Cave-in.** It comes down on a level, `c.lv`. Its rock stands in the field at
+  every height (rubble is only ever a change to the field), so among blocks the ridge
+  must lie on its own ground: it also stops where it would come within
+  `CAVEIN.thick` of its level's edge or of a block on it, with nothing `into` that.
+  It hits, staggers and pushes out only bodies that reach from its level to the roof
+  (`bodyIn(e, c.lv, c.ceil)`, the player alike), and blows only mines at or over its
+  level. An enemy pushed out goes to the other side of the ridge if its own side has
+  no ground of its level; the player is moved by `blockWalk` and falls if pushed off
+  a block. The rock coming and going forgets the world's levels (`levelsStale`), so
+  each is made again when next asked, rubble included, and enemies on a level walk
+  round it; `resetRun` and `respawn` forget them as they clear the rock. Making a
+  level again costs about 1.4 ms (Task 11's measure, three in 4.1 ms).
+- **Seen, not only on the flat.** The guardian (`wardSees`), Grapple's target and
+  Starfall's pick without a lock ask `inSight`: past blocks as past walls.
+
 ## Known problems
 
 - A rider lifted into a still block above is not counted as squeezed:
@@ -695,16 +770,20 @@ there.
   a fine mesh of the thinned wall covers most of the screen while they stand there.
 - A world's edge or rock behind the player stops the camera at once, by any distance.
 - The outer edge of a world of blocks is the end of its floor, with no wall drawn.
-- Some of the player's hits still know nothing of height: the Sapper's cave-in, a
-  Drop's landing and what it hits, Grapple's reach and pull, rifts, and the
-  Healer's guardian. A lock on a target out of reach makes Blink a plain one.
-  A light grapple's pull stops at the edge of its target's level (above), but a
-  target on another level is still taken.
+- A light grapple yanks a target on another level, but only to the edge of its own
+  level ("Enemies on their level").
+- Blink, the rifts and the reel ask lines of the body's middle (`bodyPasses`) or a
+  column at each step (`colClear`): a block beside the way, within the body's radius
+  of Blink's line, does not stop it, as long as the end has room.
+- A cave-in thrown within `CAVEIN.thick` of an edge, across the throw, still hangs
+  over it, and its rock stands there at every height.
+- A Drop's body falls from the ceiling over its level: 30 m up in the test world,
+  which kills most.
 - **The shield of a block is not everywhere.** Nova's burst spares a husk under a
   slab (`burstSees`), but a cloud against enemies (`cloudsUpdate`) and an enemy's
   burst or cloud against the player ask no line, so a bloater bursting on a slab
-  hurts a player under it. The melee hit loop, Starfall's unlocked pick and
-  Grapple's target check still ask the flat line (`w.los`), not `sees3`.
+  hurts a player under it. The melee hit loop still asks the flat line (`w.los`),
+  not `sees3`.
 - **Levels are coarse and fixed.** A level's walls are the blocks reaching into
   `lv` to `lv + JUMP.body` (1.8 m), so a brute (2.8 m) walks under a slab 2 m over its
   level. Its field is made once, so rubble (the Sapper's cave-in) written into the
@@ -843,6 +922,24 @@ there.
   the cost (reported, with one search where there is nowhere to hide). Look at
   `shots/t64-fight.png`: from the 2.5 m block, the husk beside the player, and the
   brute, a husk and the spitter on the floor beyond, the last two tagged.
+- `JUMP=1 SCRIPT=$PWD/tests/t65.mjs node test.mjs smoke`: the classes' moves among
+  blocks. Rush, Leap Shot and the Enforcer's execution step aimed over an edge 2 m off
+  end on the block, charge or hit spent; Blink, Rush, Leap Shot, Grapple (behind a
+  3 m wall, and behind a 1 m one it is seen over) and a rift's far end stop short of a
+  0.5 m wall 3 m off; Blink crosses a 5 m gap, stops at the near edge when the far
+  side is 2 m lower, and refuses under 2 m; the Assassin blinks to, and the Enforcer
+  grapples to, a brute on a 2.5 m block and stand on it (the blink's strike lands),
+  and with no room by it both refuse with focus unspent; rift ends at 0 and 1.3 across
+  a 6 m gap carry the player both ways at each end's height, a husk only between ends
+  on its level; a Drop lands a husk back on its block, or at a pair's far end on the
+  floor's level, where it stays, its impact hurting a husk beside it on the floor and
+  not one up on a block, and a hole on a block takes nobody from the floor; the
+  Sapper's kick and its blast stay on the block; a cave-in on a block keeps its ridge
+  there, buries and moves only the husks up there, onto the block; the guardian and
+  Starfall take nothing behind a block; and on the flat, seeded, t6's fight of every
+  class, an execution by each, a Blink, the rifts with a crossing and a Drop, a
+  cave-in and a kick, the guardian, a grapple and Starfall are the same with the jump
+  off and on.
 - `tests/lib/jump.mjs` is the set-up the jump's scripts share: `jstep`, whose
   body has `world(list, opts)`, `at`, `tap`, `down`, `up`, `run`, `near`, `all` and `onScreen`.
   `tests/lib/course.mjs` adds the test world's helpers and the driver, for t60 and t61.

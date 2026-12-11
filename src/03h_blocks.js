@@ -364,6 +364,11 @@ function levelOf(w, lv) {
   if (!f) L.m.set(k, (f = levelMake(w, k)));
   return f;
 }
+// Forgets w's levels, so each is made again when next asked: after its field
+// changes (a cave-in's rock, as it comes down and as it goes)
+function levelsStale(w) {
+  if (w.levels) w.levels = null;
+}
 function levelMake(w, lv) {
   const { minX, minZ, W, H } = w,
     W1 = W + 1,

@@ -2573,7 +2573,10 @@ function resetRun() {
   G.lastRun = r.score > 0 || r.mate ? { score: r.score, best: r.best, mate: r.mate } : null;
   G.run = runFresh();
   G.atkN = 0;
-  if (G.world && G.world.clearRocks) G.world.clearRocks();
+  if (G.world && G.world.clearRocks) {
+    G.world.clearRocks();
+    levelsStale(G.world);
+  }
   G.caveins = [];
   G.mines = [];
   G.rifts = [];
@@ -2855,6 +2858,7 @@ function respawn() {
   G.grabGrace = 0;
   // the same cave again: its rubble has to come out of the field
   G.world.clearRocks();
+  levelsStale(G.world);
   G.caveins = [];
   G.mines = [];
   G.rifts = [];
@@ -2898,6 +2902,13 @@ function respawn() {
 const feetY = (p) => p.y || 0;
 // The level of what the player lays on the ground at (x, z), seen from theirs
 const layY = (x, z) => supportAt(G.world, x, z, feetY(G.player)).y;
+// The same for something thrown at the lock: what is under (x, z) from the
+// lock's level, if that is over the player's feet, so a hole or a cave-in
+// thrown at one up on a block opens up there
+const aimLay = (x, z) => {
+  const p = G.player;
+  return supportAt(G.world, x, z, Math.max(feetY(p), p.lock ? p.lock.lv || 0 : -Infinity)).y;
+};
 function sparks(x, y, z, n, col, spd = 6, life = 0.4, size = 0.12) {
   // they bounce off what is under them
   const fl = supportAt(G.world, x, z, y).y + 0.05;
@@ -3996,6 +4007,9 @@ function startMove(id, base) {
   if (m.ifr) p.iframe = Math.max(p.iframe, m.ifr);
   return true;
 }
+// How long the speed Leap Shot's spring back leaves (damped at 14 a second)
+// still stops at an edge after it: by then under 1 cm is left of it
+const LEAP_EDGE_T = 0.3;
 function startDodge(ix, iz, il, free) {
   const p = G.player,
     d = p.cls.dodge;
@@ -4006,6 +4020,8 @@ function startDodge(ix, iz, il, free) {
   // a dodge the player did not press (a gate's answer, Leap Shot) keeps its
   // own invulnerability, ends without a tail and is never a perfect dodge
   p.dFree = !!free;
+  // Leap Shot's spring back stops at an edge (useTool); no other dodge does
+  p.dEdge = 0;
   p.t = 0;
   p.pdUsed = false;
   p.buf = null;
@@ -4042,34 +4058,43 @@ function startExecute(e) {
   p.exT = e;
   p.exDone = false;
   // the Enforcer steps back and finishes with a sniper shot. Rooted feet stay
-  // where they are (nearestStaggered keeps the target within reach)
-  const back = e.r + (p.clsId === "enforcer" ? 4.5 : 1.0);
-  p.exX = p.root > 0 ? p.x : e.x + Math.sin(a) * back;
-  p.exZ = p.root > 0 ? p.z : e.z + Math.cos(a) * back;
+  // where they are (nearestStaggered keeps the target within reach). Among
+  // blocks the step ends where the ground at the player's level does, or at a
+  // block (groundReach)
+  const back = e.r + (p.clsId === "enforcer" ? 4.5 : 1.0),
+    to = groundReach(p, e.x + Math.sin(a) * back, e.z + Math.cos(a) * back);
+  p.exX = p.root > 0 ? p.x : to.x;
+  p.exZ = p.root > 0 ? p.z : to.z;
   p.iframe = 0.9;
   p.buf = null;
   e.dur = Math.max(e.dur, e.t + 1.0);
   ghost(p);
 }
+// Among blocks Blink ends on ground with room to stand: behind its target on
+// that one's level, or along the stick on the player's own, crossing a gap if
+// there is ground beyond it, short of any wall or block (height.md, "Classes'
+// moves"). p.by is the height it ends at.
 function startBlink(ix, iz, il) {
   const p = G.player,
-    w = G.world;
+    w = G.world,
+    blk = w.blocks.length > 0;
   if (p.root > 0) return false;
   let e = p.lock;
   if (!e) {
     e = pickLock();
     if (e && Math.hypot(e.x - p.x, e.z - p.z) > 16) e = null;
   }
-  // one its strike could not land on: a blink without a target
-  if (e && !blowReaches(e)) e = null;
+  // among blocks it goes only to a target in view, never through a block
+  if (e && blk && !inSight(e)) e = null;
   let spot = null;
   if (e) {
+    const lv = e.lv || 0;
     for (const off of [PI, PI - 0.9, PI + 0.9, PI - 1.6, PI + 1.6]) {
       const a = e.yaw + off,
         tx = e.x + Math.sin(a) * (e.r + 1.15),
         tz = e.z + Math.cos(a) * (e.r + 1.15);
-      if (w.fieldAt(tx, tz) > 0.55) {
-        spot = [tx, tz];
+      if (w.fieldAt(tx, tz) > 0.55 && (!blk || besideClear(e, tx, tz, lv))) {
+        spot = [tx, tz, lv];
         break;
       }
     }
@@ -4081,6 +4106,11 @@ function startBlink(ix, iz, il) {
     }
     p.focus -= 40;
     p.bT = e;
+  } else if (e && blk && e === p.lock) {
+    // a locked target with no room to stand by it: nothing, rather than a
+    // blink elsewhere. One only picked for being in front is passed over
+    say("No room there", "bad", 0.8);
+    return false;
   } else {
     if (p.focus < 25) {
       say("Not enough focus", "bad", 0.8);
@@ -4088,14 +4118,19 @@ function startBlink(ix, iz, il) {
     }
     const dx = il > 0 ? ix : Math.sin(p.yaw),
       dz = il > 0 ? iz : Math.cos(p.yaw);
+    // the last spot to stand on; a gap is passed over, a wall or a block ends it
     let ok = 0;
     for (let d = 0.5; d <= 7.5; d += 0.5) {
-      if (w.fieldAt(p.x + dx * d, p.z + dz * d) > 0.6) ok = d;
-      else break;
+      const x = p.x + dx * d,
+        z = p.z + dz * d;
+      if (w.fieldAt(x, z) <= 0.6) break;
+      if (!blk) ok = d;
+      else if (!bodyPasses(w, p.x, p.z, x, z, p.y)) break;
+      else if (standAt(w, x, z, p.y, p.r)) ok = d;
     }
     if (ok < 2) return false;
     p.focus -= 25;
-    spot = [p.x + dx * ok, p.z + dz * ok];
+    spot = [p.x + dx * ok, p.z + dz * ok, p.y];
     p.bT = null;
     if (!p.lock) p.yaw = Math.atan2(dx, dz);
   }
@@ -4103,6 +4138,7 @@ function startBlink(ix, iz, il) {
   p.t = 0;
   p.bx = spot[0];
   p.bz = spot[1];
+  p.by = spot[2];
   p.bDone = false;
   p.bHit = false;
   p.iframe = 0.5;
@@ -4300,7 +4336,7 @@ function grappleTarget() {
       !e.hidden &&
       !e.aloft &&
       Math.hypot(e.x - p.x, e.z - p.z) <= 14 &&
-      w.los(p.x, p.z, e.x, e.z);
+      inSight(e);
   if (p.lock) return ok(p.lock) ? p.lock : null;
   const a = aimRanged();
   let best = null,
@@ -4329,11 +4365,18 @@ function startGrapple() {
     return false;
   }
   const a = Math.atan2(e.x - p.x, e.z - p.z),
-    gap = e.r + 1.2;
+    gap = e.r + 1.2,
+    light = grappleLight(e),
+    // pulled to a heavy one: by it, on its level, where there is room (reelTo)
+    to = light ? null : reelTo(e, a, gap);
+  if (!light && !to) {
+    say("No room there", "bad", 0.8);
+    return false;
+  }
   p.yaw = a;
   p.gT = e;
   SFX.hook();
-  if (grappleLight(e)) {
+  if (light) {
     // pulled toward the Enforcer, as far as its own level reaches that way
     const to = levelReach(e, p.x + Math.sin(a) * gap, p.z + Math.cos(a) * gap);
     e.yank = {
@@ -4346,8 +4389,10 @@ function startGrapple() {
   } else {
     p.state = "grapple";
     p.t = 0;
-    p.gx = e.x - Math.sin(a) * gap;
-    p.gz = e.z - Math.cos(a) * gap;
+    p.gx = to.x;
+    p.gz = to.z;
+    p.gy = to.y;
+    p.g0 = { x: p.x, y: p.y, z: p.z };
     p.buf = null;
     p.gLine = 0.35;
     if (!e.def.dummy && !e.def.boss && e.state !== "stagger") {
@@ -4411,7 +4456,7 @@ function useSpecial(ix, iz, il) {
           d < 30 &&
           Math.abs(angDiff(a, Math.atan2(e.x - p.x, e.z - p.z))) < 0.2 &&
           d < bd &&
-          w.los(p.x, p.z, e.x, e.z)
+          inSight(e)
         ) {
           bd = d;
           best = e;
@@ -4463,10 +4508,12 @@ function useSpecial(ix, iz, il) {
       if (w.fieldAt(p.x + Math.sin(a) * d, p.z + Math.cos(a) * d) > 0.3) ok = d;
       else break;
     }
+    const x = p.x + Math.sin(a) * ok,
+      z = p.z + Math.cos(a) * ok;
     p.yaw = a;
     p.throwT = 0.4;
     SFX.whoosh(true);
-    startCaveIn(p.x + Math.sin(a) * ok, p.z + Math.cos(a) * ok);
+    startCaveIn(x, z, aimLay(x, z));
   } else if (sp.id === "drop") {
     // the floor opens at the lock target or along the camera, short of walls
     const a = p.lock ? Math.atan2(p.lock.x - p.x, p.lock.z - p.z) : cam.yaw,
@@ -4478,9 +4525,11 @@ function useSpecial(ix, iz, il) {
       if (w.fieldAt(p.x + Math.sin(a) * d, p.z + Math.cos(a) * d) > 0.3) ok = d;
       else break;
     }
+    const x = p.x + Math.sin(a) * ok,
+      z = p.z + Math.cos(a) * ok;
     p.yaw = a;
     p.throwT = 0.3;
-    startDrop(p.x + Math.sin(a) * ok, p.z + Math.cos(a) * ok);
+    startDrop(x, z, aimLay(x, z));
   } else if (sp.id === "grapple") {
     if (!startGrapple()) return false;
   } else if (sp.id === "ward") {
@@ -4629,11 +4678,10 @@ function wardStrike(e, cancel) {
 function wardCan(e) {
   return !e.dead && e.state !== "fall" && !e.hidden && !e.aloft && !e.safe;
 }
-// and only what the healer has a clear line to: it never strikes, or wakes,
-// what is behind rock. Asked last, after the cheaper tests and the reach.
+// and only what the healer can see: it never strikes, or wakes, what is behind
+// rock or a block (inSight). Asked last, after the cheaper tests and the reach.
 function wardSees(e) {
-  const p = G.player;
-  return G.world.los(p.x, p.z, e.x, e.z);
+  return inSight(e);
 }
 // Its plain target: the lock within wardLock of the healer, else the enemy
 // the player last hit within wardLock, else the nearest hunter within
@@ -4729,17 +4777,23 @@ function useTool(ix, iz, il) {
     fire({ speed: 22, dmg: 0, post: 0, kind: "sticky", life: 0.9 }, a);
     SFX.knife();
   } else if (id === "rift") {
-    // along the camera, the furthest spot with room, from near to far
+    // along the camera, the furthest spot with room, from near to far. Among
+    // blocks, the furthest the player could stand on at their level, over a
+    // gap if there is ground beyond it, short of any block in the way
     const a = cam.yaw,
-      w = G.world;
+      w = G.world,
+      blk = w.blocks.length > 0;
     let ok = 0;
     for (let d = RIFT.near; d <= RIFT.far + 1e-6; d += 0.25) {
-      if (w.fieldAt(p.x + Math.sin(a) * d, p.z + Math.cos(a) * d) < RIFT.room)
-        break;
-      ok = d;
+      const x = p.x + Math.sin(a) * d,
+        z = p.z + Math.cos(a) * d;
+      if (w.fieldAt(x, z) < RIFT.room) break;
+      if (!blk) ok = d;
+      else if (!bodyPasses(w, p.x, p.z, x, z, p.y)) break;
+      else if (standAt(w, x, z, p.y, p.r)) ok = d;
     }
     const r = ok
-      ? openRift(p.x + Math.sin(a) * ok, p.z + Math.cos(a) * ok, a + PI)
+      ? openRift(p.x + Math.sin(a) * ok, p.z + Math.cos(a) * ok, a + PI, blk ? p.y : undefined)
       : "room";
     if (typeof r === "string") {
       say(
@@ -4761,6 +4815,7 @@ function useTool(ix, iz, il) {
     fire({ speed: 46, dmg: 18, post: 20, kind: "arrow", heavy: true }, a);
     SFX.knife();
     startDodge(-Math.sin(a), -Math.cos(a), 1, true);
+    p.dEdge = Infinity;
     p.iframe = 0.36;
   } else if (id === "mend") {
     // a read from the book, rooted; the charge goes when it lands (playerUpdate)
@@ -5288,6 +5343,9 @@ function playerUpdate(dt) {
         // or one the player did not press, does not
         p.state = p.dFree || p.pdUsed ? "free" : "dtail";
         p.t = 0;
+        // Leap Shot's spring back: the speed it leaves stops at an edge too,
+        // until it has run out
+        if (p.dEdge) p.dEdge = LEAP_EDGE_T;
         if (c.dodge.warp) sparks(p.x, feetY(p) + 1.1, p.z, 10, c.col, 4, 0.4);
       }
       break;
@@ -5415,10 +5473,13 @@ function playerUpdate(dt) {
           const heavy = e.def.boss || e.def.dummy || bound(e),
             a = Math.atan2(e.x - p.x, e.z - p.z);
           if (!heavy) {
+            // as far as the ground of its level goes (eWorld): a kick never
+            // takes it off its block
+            const L = eWorld(e);
             let d = 0;
             while (
               d < 4 &&
-              G.world.fieldAt(
+              L.fieldAt(
                 e.x + Math.sin(a) * (d + 0.25),
                 e.z + Math.cos(a) * (d + 0.25),
               ) > 0.5
@@ -5427,6 +5488,7 @@ function playerUpdate(dt) {
             bx = e.x + Math.sin(a) * d;
             bz = e.z + Math.cos(a) * d;
           }
+          // it goes off where the body lands, on its level
           G.pending.push({
             t: 0.45,
             x: bx,
@@ -5435,7 +5497,7 @@ function playerUpdate(dt) {
             dmg: 50,
             post: 50,
             c: c.col,
-            lv: feetY(p),
+            lv: e.lv || 0,
           });
           SFX.thud(true);
           SFX.mine();
@@ -5468,8 +5530,8 @@ function playerUpdate(dt) {
           if (rift && !bound(e)) {
             // the floor opens under it: it falls out of the roof over the
             // other end of a pair, or back onto the spot, and lands hard
-            const [lx, lz] = dropSpot(e.x, e.z);
-            dropEnemy(e, lx, lz, 0, 1, true);
+            const [lx, lz, lv] = dropSpot(e.x, e.z, e.lv || 0);
+            dropEnemy(e, lx, lz, 0, 1, true, lv);
             SFX.hole();
           }
           if (sapper && !bound(e)) {
@@ -5488,9 +5550,14 @@ function playerUpdate(dt) {
       p.t += dt;
       p.vx = p.vz = 0;
       p.iframe = Math.max(p.iframe, 0.1);
-      const k = Math.min(1, dt / Math.max(dt, 0.3 - p.t + dt));
-      p.x += (p.gx - p.x) * k;
-      p.z += (p.gz - p.z) * k;
+      if (w.blocks.length) {
+        // up, across and down, to its level (reelStep)
+        reelStep(p, Math.min(1, p.t / 0.3));
+      } else {
+        const k = Math.min(1, dt / Math.max(dt, 0.3 - p.t + dt));
+        p.x += (p.gx - p.x) * k;
+        p.z += (p.gz - p.z) * k;
+      }
       w.resolve(p, p.r);
       if (p.gT && !p.gT.dead) p.yaw = Math.atan2(p.gT.x - p.x, p.gT.z - p.z);
       if (p.t >= 0.3) p.state = "free";
@@ -5503,6 +5570,7 @@ function playerUpdate(dt) {
         p.bDone = true;
         p.x = p.bx;
         p.z = p.bz;
+        if (w.blocks.length) standHere(p, p.by);
         if (p.bT) p.yaw = Math.atan2(p.bT.x - p.x, p.bT.z - p.z);
         sparks(p.x, feetY(p) + 1.1, p.z, 14, CYAN, 4, 0.5);
         ghost(p);
@@ -5551,8 +5619,10 @@ function playerUpdate(dt) {
   mvz *= wade;
   const x0 = p.x,
     z0 = p.z,
-    // an attack's lunge ends where the ground does (bodyMove)
-    met = bodyMove(p, (mvx + p.kx) * dt, (mvz + p.kz) * dt, dt, p.state === "attack", ix, iz);
+    // an attack's lunge, and Leap Shot's spring back to its last step, end
+    // where the ground does (bodyMove)
+    met = bodyMove(p, (mvx + p.kx) * dt, (mvz + p.kz) * dt, dt, p.state === "attack" || p.dEdge > 0, ix, iz);
+  if (p.state !== "dodge" && p.dEdge > 0) p.dEdge = Math.max(0, p.dEdge - dt);
   // flown into a block with no stick held, the flight keeps what speed the block
   // left it, and gets none from a block that moved into it
   if (met && p.state === "air" && !(il > 0)) {
@@ -5793,6 +5863,12 @@ function enemyUpdate(e, dt) {
       e.z += e.kick.vz * dt;
       e.kick.t -= dt;
       w.resolve(e, e.r);
+      // among blocks, out of them exactly and kept on its level, as separate
+      // keeps the living
+      if (w !== G.world) {
+        blockPush(G.world, e, e.r, e.lv || 0, JUMP.body, 0);
+        levelKeep(e, w);
+      }
     }
     // an execution's body falling out of the roof; it lands in a blast
     if (e.y > 0 && e.fallH > 0) {
@@ -6407,9 +6483,15 @@ function inRubble(x, z) {
     if (c.phase === "stand" && ridgeD(c, x, z) < CAVEIN.thick + 0.3) return true;
   return false;
 }
-function startCaveIn(tx, tz) {
+// lv is the level it comes down on, what is under (tx, tz) from the player's
+// feet if not given. Among blocks its ridge keeps to that level's ground
+// (levelOf), so its rock, which stands in the field at every height, lies on
+// nothing else: it stops where it would come within CAVEIN.thick of that
+// ground's edge or of a block on it
+function startCaveIn(tx, tz, lv = layY(tx, tz)) {
   const p = G.player,
     w = G.world,
+    L = levelOf(w, lv),
     yaw =
       Math.hypot(tx - p.x, tz - p.z) > 0.5
         ? Math.atan2(tx - p.x, tz - p.z)
@@ -6424,6 +6506,8 @@ function startCaveIn(tx, tz) {
       const x = tx + ux * s * (d + 0.25),
         z = tz + uz * s * (d + 0.25);
       if (w.fieldAt(x, z) < 0.3 && !inRubble(x, z)) break;
+      // the level's own edge, not the rock it shares with the world
+      if (L !== w && !inRubble(x, z) && L.fieldAt(x, z) < Math.min(CAVEIN.thick, w.fieldAt(x, z) - 0.01)) return d;
       d += 0.25;
     }
     return d + CAVEIN.into;
@@ -6436,7 +6520,7 @@ function startCaveIn(tx, tz) {
     yaw,
     t: CAVEIN.fuse,
     phase: "fuse",
-    lv: layY(tx, tz),
+    lv,
     fx: p.x,
     fz: p.z,
     ax: tx - ux * ea,
@@ -6456,6 +6540,7 @@ function startCaveIn(tx, tz) {
 }
 function crumbleCave(c) {
   G.world.removeRock(c.id);
+  levelsStale(G.world);
   for (const e of G.enemies) e.route = null;
   SFX.crumble();
   for (let s = 0; s <= 1; s += 0.1)
@@ -6471,8 +6556,12 @@ function caveImpact(c) {
     // which side of the ridge a point is on, along the throw
     off = (o) => (o.x - c.x) * nx + (o.z - c.z) * nz,
     thrown = Math.sign((c.fx - c.x) * nx + (c.fz - c.z) * nz) || -1;
+  // the rock comes down from the roof onto its level: what is under that
+  // level is not under it
+  const under = (e) => !bodyIn(e, c.lv, c.ceil),
+    pUnder = jumpOn() && (p.y + JUMP.body < c.lv - BLOCK_EPS || p.y > c.ceil);
   for (const e of G.enemies) {
-    if (e.dead || e.aloft || ridgeD(c, e.x, e.z) > th + e.r + 0.4) continue;
+    if (e.dead || e.aloft || ridgeD(c, e.x, e.z) > th + e.r + 0.4 || under(e)) continue;
     hitEnemy(e, CAVEIN.dmg, CAVEIN.post, {
       src: "aoe",
       heavy: true,
@@ -6485,24 +6574,36 @@ function caveImpact(c) {
   }
   // mines under the ridge go off now, before the rock would bury their blast
   for (const m of [...G.mines])
-    if (ridgeD(c, m.x, m.z) < th + 0.5) blowMine(m);
+    if (ridgeD(c, m.x, m.z) < th + 0.5 && !(jumpOn() && m.lv < c.lv - 0.05)) blowMine(m);
   c.id = w.addRock(c.ax, c.az, c.bx, c.bz, th);
+  levelsStale(w);
   // nobody is left inside: out along the throw to the side they are on; one
   // on the line goes to the player's side, and the player to where it threw
   // from. The dummy stays pinned.
   const po = off(p),
     pside = Math.abs(po) < 0.05 ? thrown : Math.sign(po);
-  const out = (o, r, side) => {
+  // Among blocks an enemy goes to the other side if its own has no ground of
+  // its level there, and the player is moved as a body is (blockWalk)
+  const out = (o, r, side, L) => {
     if (ridgeD(c, o.x, o.z) >= th + r) return;
-    const d = off(o),
-      s = Math.abs(d) < 0.05 ? side : Math.sign(d),
+    const d = off(o);
+    let s = Math.abs(d) < 0.05 ? side : Math.sign(d),
       to = s * (th + r + 0.15) - d;
-    o.x += nx * to;
-    o.z += nz * to;
+    if (L && L !== w && L.fieldAt(o.x + nx * to, o.z + nz * to) < r - 0.05) {
+      const t2 = -s * (th + r + 0.15) - d;
+      if (L.fieldAt(o.x + nx * t2, o.z + nz * t2) >= r - 0.05) to = t2;
+    }
+    if (o === p && w.blocks.length) {
+      const n = Math.ceil(Math.abs(to) / 0.2);
+      for (let i = 0; i < n; i++) blockWalk(w, p, (nx * to) / n, (nz * to) / n, p.r, p.y, JUMP.body, JUMP.step);
+    } else {
+      o.x += nx * to;
+      o.z += nz * to;
+    }
     w.resolve(o, r);
   };
-  out(p, 0.6, pside);
-  for (const e of G.enemies) if (!e.def.dummy && !e.aloft) out(e, e.r, pside);
+  if (!pUnder) out(p, 0.6, pside);
+  for (const e of G.enemies) if (!e.def.dummy && !e.aloft && !under(e)) out(e, e.r, pside, eWorld(e));
   for (const e of G.enemies) e.route = null;
   for (let s = 0; s <= 1; s += 0.1)
     sparks(
@@ -6663,8 +6764,9 @@ const RIFT = {
   cd: 0.25,
 };
 let riftId = 0;
-// the end, or why not: "close" to the other end, or no "room"
-function openRift(x, z, yaw) {
+// the end, or why not: "close" to the other end, or no "room". y is the level
+// it stands on, what is under it from the player's feet if not given
+function openRift(x, z, yaw, y = layY(x, z)) {
   const w = G.world;
   // the oldest of a full pair is about to go, so only the newer one counts
   for (const o of G.rifts.length >= 2 ? G.rifts.slice(1) : G.rifts)
@@ -6674,7 +6776,7 @@ function openRift(x, z, yaw) {
     uz = -Math.sin(yaw);
   for (let d = -RIFT.half; d <= RIFT.half + 1e-6; d += RIFT.half / 3)
     if (w.fieldAt(x + ux * d, z + uz * d) < 0.3) return "room";
-  const e = { x, y: layY(x, z), z, yaw, t: 0, life: RIFT.life, id: ++riftId };
+  const e = { x, y, z, yaw, t: 0, life: RIFT.life, id: ++riftId };
   // the oldest goes; a pair is never more than two
   while (G.rifts.length >= 2) G.rifts.shift();
   G.rifts.push(e);
@@ -6691,13 +6793,18 @@ function riftTurn(x, z, a) {
     s = Math.sin(a);
   return [x * c + z * s, -x * s + z * c];
 }
-// the angle the last crossing turned its mover by
-let riftA = 0;
+// the angle the last crossing turned its mover by, and how far it rose (the
+// far end's level less the near one's)
+let riftA = 0,
+  riftDy = 0;
 // Did o, moving from (ox, oz) to where it is now, cross an end of a pair? If
 // so it comes out of the other end, offset and heading turned by
 // yaw_B - yaw_A + PI, on the side that turn puts it, clear of the line by
 // its radius r, and put through resolve (r 0 for a shot: no resolve).
-function riftMove(o, ox, oz, r) {
+// may(A, B, x, z), if given, says whether o may go from A to come out at
+// (x, z) of B; if not, A is air to it. Moving o up or down by riftDy is the
+// caller's.
+function riftMove(o, ox, oz, r, may) {
   if (G.rifts.length < 2) return false;
   for (const A of G.rifts) {
     const B = riftPair(A),
@@ -6715,14 +6822,18 @@ function riftMove(o, ox, oz, r) {
       [dx, dz] = riftTurn(o.x - ox, o.z - oz, a),
       bx = Math.sin(B.yaw),
       bz = Math.cos(B.yaw),
-      sd = dx * bx + dz * bz >= 0 ? 1 : -1;
-    o.x = B.x + rx + bx * sd * (r + 0.15);
-    o.z = B.z + rz + bz * sd * (r + 0.15);
+      sd = dx * bx + dz * bz >= 0 ? 1 : -1,
+      tx = B.x + rx + bx * sd * (r + 0.15),
+      tz = B.z + rz + bz * sd * (r + 0.15);
+    if (may && !may(A, B, tx, tz)) continue;
+    o.x = tx;
+    o.z = tz;
     if ("vx" in o) [o.vx, o.vz] = riftTurn(o.vx, o.vz, a);
     if ("yaw" in o) o.yaw += a;
     if (r > 0) G.world.resolve(o, r);
     A.flash = B.flash = 1;
     riftA = a;
+    riftDy = B.y - A.y;
     return true;
   }
   return false;
@@ -6740,7 +6851,8 @@ function riftSnap() {
 // gets the trait. A regular enemy that comes out rests: ends are air to it
 // for RIFT.rest. The boss, the dummy, a falling or airborne enemy never cross.
 function riftBodies(prev) {
-  const p = G.player;
+  const p = G.player,
+    w = G.world;
   if (
     p.state !== "dead" &&
     p.state !== "execute" &&
@@ -6748,9 +6860,16 @@ function riftBodies(prev) {
     p.state !== "held" &&
     !p.hang &&
     !(p.riftCD > 0) &&
-    riftMove(p, prev.p[0], prev.p[1], p.r)
+    riftMove(p, prev.p[0], prev.p[1], p.r, (A, B, x, z) => riftMeets(A, p.y, p.y + JUMP.body) && (!w.blocks.length || roomAt(w, x, z, p.y + B.y - A.y, p.r, JUMP.body)))
   ) {
     const a = riftA;
+    // out of the far end at its own height, standing or in flight as they went in
+    if (riftDy) {
+      p.y += riftDy;
+      p.topY += riftDy;
+      p.sepY += riftDy;
+      p.on = null;
+    }
     [p.ddx, p.ddz] = riftTurn(p.ddx || 0, p.ddz || 0, a);
     [p.kx, p.kz] = riftTurn(p.kx || 0, p.kz || 0, a);
     if (p.aim !== undefined) p.aim += a;
@@ -6774,8 +6893,12 @@ function riftBodies(prev) {
     )
       continue;
     if (e.rest > 0 || e.y > 0.3) continue;
-    const q = prev.e.get(e);
-    if (!q || !riftMove(e, q[0], q[1], e.r)) continue;
+    const q = prev.e.get(e),
+      lv = e.lv || 0,
+      // only between two ends on its own level, and onto its ground there
+      may = (A, B, x, z) =>
+        Math.abs(A.y - lv) <= 0.05 && Math.abs(B.y - lv) <= 0.05 && (!w.blocks.length || eWorld(e).fieldAt(x, z) >= 0);
+    if (!q || !riftMove(e, q[0], q[1], e.r, may)) continue;
     [e.kx, e.kz] = riftTurn(e.kx || 0, e.kz || 0, riftA);
     e.route = null;
     e.rest = RIFT.rest;
@@ -6786,13 +6909,21 @@ function riftBodies(prev) {
 // tear were air.
 function riftShot(pr, ox, oz) {
   if (pr.src && pr.src.def && pr.src.def.boss) return;
-  if (!riftMove(pr, ox, oz, 0)) return;
+  // at the height of the tear, and out of the other at the same height over it
+  if (!riftMove(pr, ox, oz, 0, (A) => riftMeets(A, pr.y, pr.y))) return;
+  pr.y += riftDy;
+  if (pr.lv !== undefined) pr.lv += riftDy;
   if (pr.own === "e") {
     pr.own = "p";
     pr.post = 20;
     pr.c = MAGENTA;
     pr.life = Math.max(pr.life, 1.2);
   }
+}
+// Whether the heights lo to hi meet the tear of the end A, RIFT.tall from its
+// level: always with the jump off
+function riftMeets(A, lo, hi) {
+  return !jumpOn() || (lo <= A.y + RIFT.tall && hi >= A.y - BLOCK_EPS);
 }
 function riftsUpdate(dt) {
   const p = G.player;
@@ -6819,35 +6950,45 @@ const DROP = {
   // the blast an execution's body lands in
   exec: { r: 3.2, dmg: 45, post: 45 },
 };
-// where something dropped at (x, z) lands: under the end of an open pair
-// further from it, otherwise back on the spot
-function dropSpot(x, z) {
+// where something dropped at (x, z) on the level lv lands, as [x, z, level]:
+// under the end of an open pair further from it, on that end's level,
+// otherwise back on the spot
+function dropSpot(x, z, lv) {
   if (G.rifts.length === 2) {
-    const [a, b] = G.rifts;
-    return Math.hypot(a.x - x, a.z - z) > Math.hypot(b.x - x, b.z - z)
-      ? [a.x, a.z]
-      : [b.x, b.z];
+    const [a, b] = G.rifts,
+      e = Math.hypot(a.x - x, a.z - z) > Math.hypot(b.x - x, b.z - z) ? a : b;
+    return [e.x, e.z, e.y];
   }
-  return [x, z];
+  return [x, z, lv];
 }
-function startDrop(x, z) {
-  const [lx, lz] = dropSpot(x, z),
-    h = { x, z, lv: layY(x, z), t: 0, lx, lz };
+// A hole on the level lv, what is under (x, z) from the player's feet if not
+// given. It takes only the bodies on that level (holesUpdate)
+function startDrop(x, z, lv = layY(x, z)) {
+  const [lx, lz, llv] = dropSpot(x, z, lv),
+    h = { x, z, lv, t: 0, lx, lz, llv };
   G.holes.push(h);
   SFX.hole();
   return h;
 }
-// e drops out of the ceiling over the i-th of n spots round (lx, lz). It is
-// out of the fight (state "fall") until it lands. kill: an execution's body.
-function dropEnemy(e, lx, lz, i, n, kill) {
+// e drops out of the ceiling over the i-th of n spots round (lx, lz), onto the
+// level lv (its own if not given), which becomes its level: its spot is put on
+// that level's ground. It is out of the fight (state "fall") until it lands.
+// kill: an execution's body.
+function dropEnemy(e, lx, lz, i, n, kill, lv = e.lv || 0) {
   const w = G.world,
+    L = levelOf(w, lv),
     a = (i / Math.max(1, n)) * TAU,
     rr = n > 1 ? 0.9 + e.r : 0,
     o = { x: lx + Math.sin(a) * rr, z: lz + Math.cos(a) * rr };
-  for (let k = 0; k < 4; k++) w.resolve(o, e.r);
+  for (let k = 0; k < 4; k++) L.resolve(o, e.r);
+  if (L !== w) blockPush(w, o, e.r, lv, JUMP.body, 0);
   e.x = o.x;
   e.z = o.z;
-  e.y = w.ceilAt(o.x, o.z) - 0.6;
+  e.lv = lv;
+  e.onX = o.x;
+  e.onZ = o.z;
+  // e.y is its height over its level; it falls at least a little
+  e.y = Math.max(0.5, w.ceilAt(o.x, o.z) - 0.6 - lv);
   e.vy = 0;
   e.fallH = e.y;
   e.token = false;
@@ -6862,16 +7003,18 @@ function dropEnemy(e, lx, lz, i, n, kill) {
   sparks(o.x, e.y, o.z, 16, MAGENTA, 4, 0.5);
 }
 function landEnemy(e) {
+  const lv = e.lv || 0;
   e.y = 0;
   e.vy = 0;
   G.shake = Math.max(G.shake, 0.5);
   SFX.thud(true);
-  sparks(e.x, 0.2, e.z, 20, [0.6, 0.55, 0.5], 5, 0.5);
+  sparks(e.x, lv + 0.2, e.z, 20, [0.6, 0.55, 0.5], 5, 0.5);
   // an execution's body lands in one blast
   if (e.dead) {
-    explode(e.x, e.z, DROP.exec.r, DROP.exec.dmg, DROP.exec.post, MAGENTA, e.lv || 0);
+    explode(e.x, e.z, DROP.exec.r, DROP.exec.dmg, DROP.exec.post, MAGENTA, lv);
     return;
   }
+  // the impact reaches im.r up and down from its level, as a burst does
   const im = DROP.impact;
   for (const o of G.enemies)
     if (
@@ -6879,7 +7022,8 @@ function landEnemy(e) {
       !o.dead &&
       o.state !== "fall" &&
       !o.aloft &&
-      Math.hypot(o.x - e.x, o.z - e.z) < im.r + o.r
+      Math.hypot(o.x - e.x, o.z - e.z) < im.r + o.r &&
+      burstReaches(o, lv, im.r)
     )
       hitEnemy(o, im.dmg, im.post, { src: "aoe", heavy: true, fx: e.x, fz: e.z });
   e.state = "idle";
@@ -6981,9 +7125,11 @@ function holesUpdate(dt) {
         !e.hidden &&
         !e.aloft &&
         e.state !== "fall" &&
-        Math.hypot(e.x - h.x, e.z - h.z) < DROP.r + e.r,
+        Math.hypot(e.x - h.x, e.z - h.z) < DROP.r + e.r &&
+        // a hole in the floor of its own level
+        Math.abs((e.lv || 0) - h.lv) <= 0.05,
     );
-    fall.forEach((e, i) => dropEnemy(e, h.lx, h.lz, i, fall.length));
+    fall.forEach((e, i) => dropEnemy(e, h.lx, h.lz, i, fall.length, false, h.llv));
     h.done = true;
   }
   G.holes = G.holes.filter((h) => !h.done);

@@ -238,7 +238,7 @@ export default [
     return { pass: !b.fell && h.fell, b, h };`),
   cls("a rift pair across a bound type leaves it on its side", "riftwalker", `
     const run = (type) => { const e = mk(type, 6), o = DF.makeEnemy({ type: "husk", x: e.x, z: e.z, yaw: 0, node: -1 });
-      const A = { x: e.x, z: e.z + 0.5, yaw: 0, t: 0, life: 20, id: 901 }, B = { x: e.x + 12, z: e.z, yaw: 0, t: 0, life: 20, id: 902 };
+      const A = { x: e.x, y: 0, z: e.z + 0.5, yaw: 0, t: 0, life: 20, id: 901 }, B = { x: e.x + 12, y: 0, z: e.z, yaw: 0, t: 0, life: 20, id: 902 };
       G.rifts = [A, B]; const at = [e.x, e.z]; G.enemies = [e];
       DF.riftBodies({ p: [p.x, p.z], e: new Map([[e, [e.x, e.z + 1.2]]]) }); G.rifts = []; return Math.hypot(e.x - at[0], e.z - at[1]); };
     const b = run("__b"), h = run("husk");

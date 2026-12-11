@@ -82,6 +82,12 @@
   in view (`inSight`), at any height, and a shot climbs to its target
   (`aimSlope`). A player come down on an enemy's head slides off it
   (`height.md`, "Fights").
+- **The classes' moves among blocks** (`height.md`, "Classes' moves"): Rush,
+  Leap Shot's spring back and an execution's step in stop where the ground at
+  the player's level ends, or at a block; Blink, Grapple and the rifts end on
+  ground with room to stand, may cross a gap, never go through a block, and
+  with nowhere to end refuse and spend nothing. In a world without blocks each
+  is as it was.
 - All damage to enemies goes through `hitEnemy`. All damage to the player goes
   through `hurtPlayer`, which handles invulnerability, perfect dodge, parry,
   block, guard break and class armour. With the jump on it first asks
@@ -127,7 +133,8 @@
   doubled posture is what `coopHit` proposes. A dodge the player did not
   press (`startDodge(..., true)`: a gate's "no", Leap Shot) sets `p.dFree`:
   it keeps its own invulnerability (Leap sets 0.36 s), has no tail and is
-  never a perfect dodge. `dtail` is not on the wire's state list, so the
+  never a perfect dodge. Leap Shot's also sets `p.dEdge`, so it, and for 0.3 s
+  the speed it leaves, stops at an edge (`height.md`, "Classes' moves"). `dtail` is not on the wire's state list, so the
   other page sees it as `free`.
 
 ## Roots (`rootPlayer`, `releaseRoot`, `rootStep` in `06_game.js`, beside the holds)
@@ -296,10 +303,11 @@ tool `mend` and the ability `ward` (named "Guardian"). Both are built (below).
   - `wardTarget()`: `p.lock` within `wardLock` (6 m) of the healer, else
     `p.lastHit` within `wardLock`, else the nearest `aware` enemy within
     `wardNear` (5 m); each must pass `wardCan` and `wardSees`.
-  - `wardSees(e)`: `G.world.los` from the healer to the enemy is clear. It
+  - `wardSees(e)`: the healer can see the enemy (`inSight`: `G.world.los`
+    in a world without blocks, and past blocks too among them). It
     is asked after the reach (the dearer test last), in `wardTarget` and
     `wardFirst` alike, so the guardian never strikes, or wakes, anything
-    behind rock.
+    behind rock or a block.
   - `wardFirst()`: while `first` is 0, the one nearest enemy within `firstR`
     (4 m, centre to centre) that passes `wardCan` and `wardSees` and is in `"wind"` with an
     attack whose `kind` is not `"shot"` or `"volley"`, or in `"hold"` holding

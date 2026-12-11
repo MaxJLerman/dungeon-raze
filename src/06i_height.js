@@ -1059,3 +1059,129 @@ function coverUpdate(e, dt, spd) {
     if (walkRoute(e, d.speed * spd, dt)) e.route = null;
   } else e.yaw = turnTo(e.yaw, Math.atan2(p.x - e.x, p.z - e.z), d.turn * dt);
 }
+
+// ---- the classes' own moves among blocks ----
+// Those that slide along the ground (Rush, Leap Shot's spring back, an
+// execution's step in) stop where the ground at the player's level does, as a
+// lunge does, and at a block. Those that place the player elsewhere (Blink,
+// Grapple, the rifts) end on ground with room to stand, at the player's level
+// or their target's, may cross a gap to get there, and never go through a
+// block; with nowhere to end they refuse and spend nothing. In a world without
+// blocks each is as it ever was (docs/notes/height.md, "Classes' moves").
+
+// Whether a body with its feet at y goes straight on the flat from (ax, az) to
+// (bx, bz) through no block: a line just over a lip (JUMP.step), one at its
+// middle and one under its head. Always in a world without blocks.
+function bodyPasses(w, ax, az, bx, bz, y) {
+  if (!w.blocks.length) return true;
+  for (const h of [JUMP.step + 0.02, JUMP.body / 2, JUMP.body - 0.02])
+    if (blockRay(w, ax, y + h, az, bx, y + h, bz) < 1) return false;
+  return true;
+}
+// The furthest point toward (x, z), on the straight line from the player, that
+// they walk to at their level: short of a block that is a wall to them, and no
+// further than the ground goes (a lip of JUMP.step is no edge), within a part
+// of PART. (x, z) itself in a world without blocks. An execution's step in asks
+// it; the move itself is not walked, so it must not leave the line.
+function groundReach(p, x, z) {
+  const w = G.world;
+  if (!w.blocks.length) return { x, z };
+  const dx = x - p.x,
+    dz = z - p.z,
+    n = Math.ceil(Math.max(Math.abs(dx), Math.abs(dz)) / PART),
+    o = { x: p.x, z: p.z, y: p.y, r: p.r };
+  let to = { x: p.x, z: p.z };
+  for (let i = 1; i <= n; i++) {
+    o.x = p.x + (dx * i) / n;
+    o.z = p.z + (dz * i) / n;
+    if (!blockFree(w, o, p.r, o.y, JUMP.body, JUMP.step)) break;
+    const s = footing(w, o);
+    if (!s) break;
+    o.y = s.y;
+    to = { x: o.x, z: o.z };
+  }
+  return to;
+}
+// Puts the player's feet on the ground at y where they now are, at rest: the
+// end of a move that placed them (Blink, Grapple)
+function standHere(p, y) {
+  heightClear(p, y);
+  p.on = supportAt(G.world, p.x, p.z, y).b;
+}
+// Whether a column of room for the player stands at (x, z) from lo to hi:
+// clear of blocks (a top at lo is what the feet are on) and under the ceiling
+function colClear(w, x, z, lo, hi, r) {
+  return blockFree(w, { x, z }, r, lo, hi - lo, 0) && w.ceilAt(x, z) >= hi - BLOCK_EPS;
+}
+// Whether the player can stand at (x, z) on the level lv beside e, and get
+// there from it: Blink's spot by its target
+function besideClear(e, x, z, lv) {
+  const w = G.world;
+  return standAt(w, x, z, lv, G.player.r) && bodyPasses(w, e.x, e.z, x, z, lv);
+}
+// Where a grapple reels the player to by e, along a (their way to it), gap
+// short of its middle, as { x, z, y }. Among blocks: on e's level, as far from
+// it as gap or as near as the two bodies allow, where they can stand and the
+// reel has its way there (reelClear); else null. With no blocks, gap short of
+// it at the player's own height, as ever.
+function reelTo(e, a, gap) {
+  const p = G.player,
+    w = G.world,
+    sx = Math.sin(a),
+    sz = Math.cos(a);
+  if (!w.blocks.length) return { x: e.x - sx * gap, z: e.z - sz * gap, y: p.y };
+  const lv = e.lv || 0;
+  for (let d = gap; d >= e.r + p.r + 0.05; d -= 0.1) {
+    const x = e.x - sx * d,
+      z = e.z - sz * d;
+    if (standAt(w, x, z, lv, p.r) && reelClear(p, x, z, lv)) return { x, z, y: lv };
+  }
+  return null;
+}
+// A reel's way among blocks: straight up, if the end is higher, then across at
+// the higher of the two heights, then down. Whether the body has room all the
+// way to (x, z) with its feet at y.
+function reelClear(p, x, z, y) {
+  const w = G.world,
+    hi = Math.max(p.y, y),
+    n = Math.max(1, Math.ceil(Math.hypot(x - p.x, z - p.z) / 0.2));
+  if (!colClear(w, p.x, p.z, p.y, hi + JUMP.body, p.r) || !colClear(w, x, z, y, hi + JUMP.body, p.r)) return false;
+  for (let i = 1; i < n; i++) {
+    const qx = p.x + ((x - p.x) * i) / n,
+      qz = p.z + ((z - p.z) * i) / n;
+    if (!colClear(w, qx, qz, hi, hi + JUMP.body, p.r)) return false;
+  }
+  return true;
+}
+// A step of the reel among blocks, u of the way (0 to 1) by time along reelClear's
+// way from g0, where it began, to (gx, gy, gz); at its end the feet are on the
+// ground there
+function reelStep(p, u) {
+  const g = p.g0,
+    hi = Math.max(g.y, p.gy),
+    up = hi - g.y,
+    across = Math.hypot(p.gx - g.x, p.gz - g.z),
+    s = u * (up + across + hi - p.gy);
+  if (u >= 1) {
+    p.x = p.gx;
+    p.z = p.gz;
+    standHere(p, p.gy);
+    return;
+  }
+  // on the way, nothing carries them
+  p.on = null;
+  if (s <= up) {
+    p.x = g.x;
+    p.z = g.z;
+    p.y = g.y + s;
+  } else if (s <= up + across) {
+    const k = (s - up) / Math.max(across, 1e-9);
+    p.x = lerp(g.x, p.gx, k);
+    p.z = lerp(g.z, p.gz, k);
+    p.y = hi;
+  } else {
+    p.x = p.gx;
+    p.z = p.gz;
+    p.y = hi - (s - up - across);
+  }
+}
