@@ -488,7 +488,7 @@ function ledgePose(f, p) {
     clear = Math.max(0, p.y - supportAt(G.world, p.x, p.z, p.y, p.r - BLOCK_EPS).y),
     down = Math.min(sh + o.al - JUMP.reach, clear) * low,
     near = Math.max(0, p.r - o.d / 2 - LEDGE_FLUSH) * (1 - in_) * smooth(h.t / 0.1),
-    L = f.ledge || (f.ledge = { x: 0, y: 0, z: 0, t: 0, from: 0, at: 0 });
+    L = f.ledge || (f.ledge = { x: 0, y: 0, z: 0, t: 0, from: 0, at: 0, dy: 0 });
   L.x = -h.nx * near;
   L.y = -down;
   L.z = -h.nz * near;
@@ -514,12 +514,14 @@ function ledgePose(f, p) {
 }
 // Adds how far the figure is drawn off its place on a ledge, and takes it back once
 // the ledge is gone: to the side over 0.15 s, and up by half of what the body falls,
-// so that the figure only ever goes down (L.at is where it was drawn last). One that
+// so that the figure only ever goes down (L.at is where it was drawn last, L.dy how
+// far that is off where posePlayer had put it, which the rig's root adds). One that
 // is stood up, as by a lift, is eased up to its feet.
 function ledgeEase(f, p) {
   const L = f.ledge,
     q = f.root.p;
   if (!L) return;
+  const y0 = q[1];
   const k = p.hang ? 1 : 1 - sat((G.t - L.t) / 0.15);
   q[0] += L.x * k;
   q[2] += L.z * k;
@@ -533,6 +535,7 @@ function ledgeEase(f, p) {
   } else if (k > 0) q[1] += L.y * k;
   else f.ledge = null;
   L.at = q[1];
+  L.dy = q[1] - y0;
 }
 // The Healer's book is held by its bottom edge at the end of the left hand
 // (f.book's origin), its cover on the hand's side and its pages on its -Z.

@@ -479,7 +479,7 @@ the same task as the draw) were the same before and after the seam, under
 used, and a draw per mesh per figure: five for the Tanker (its five materials),
 one for a stand-in.
 
-`tests/t50.mjs` (`FIGS=rigged`, `hub`) queues the Tanker in its rest pose
+`tests/t50.mjs` (`FIGS=rigged JUMP=1`, `hub`) queues the Tanker in its rest pose
 beside the player and takes `shots/rig-rest.png`: the Ranger outfit, mustard-gold
 jacket and hood, dark olive-brown trousers and sleeves, brown boots and belt, a textured face and
 hands with fingers, in a T pose, lit and fogged like the hall, no holes or

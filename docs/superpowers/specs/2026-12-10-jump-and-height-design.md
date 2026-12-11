@@ -314,7 +314,8 @@ only when the player is in the air or the two stand at different levels.
 - **Poses** for take-off, rising, falling, landing, hanging and climbing, for
   all nine classes as block figures. The rigged Tanker uses the packs already
   in use: `Jump_Start`, `Jump_Loop` and `Jump_Land` from the Universal
-  Animation Library, `ClimbUp_1m` from its second part.
+  Animation Library. **Ruling (2026-12-11):** not `ClimbUp_1m`, a running hop
+  up a step; hanging and climbing stay on the block pose until Stage 2.
 - Everything drawn at or around a body (sparks, rings, ghosts, bars, names,
   the guardian, the force field) rises with it.
 - A sound for the jump, the landing (by height of fall), the catch and the

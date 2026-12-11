@@ -319,8 +319,11 @@ moves among blocks and over gaps ("Classes' moves").
   head.
 - The take-off's crouch is told by the speed up, not by `p.t`: a hit in mid-jump
   begins the state `"air"` again.
-- The rigged Tanker has no clips for these yet. It follows the block figure, its
-  fallback for any state without one, at `bodyY`.
+- **The rigged Tanker** (`characters.md`, "Clips and moves") flies on `jump_start` then
+  `jump_loop` and lands on `jump_land` over locomotion for 0.2 s, its root at `bodyY`
+  (`p.y` in the air and landing) plus what `ledgeEase` draws the block figure off it
+  (`f.ledge.dy`). Hanging and climbing it follows the block figure (`ledgePose`) on its
+  fallback, as no pack has a hang or mantle clip (a ruling, 2026-12-11).
 - **The camera** is in `world.md` ("The camera among blocks"). It keeps the
   take-off's level through a hop. What `camUpdate` costs on the owner's Mac,
   headless, with 400 blocks in a wide grid: 0.03 ms on average, running or still, at
@@ -948,6 +951,11 @@ moves among blocks and over gaps ("Classes' moves").
   class, an execution by each, a Blink, the rifts with a crossing and a Drop, a
   cave-in and a kick, the guardian, a grapple and Starfall are the same with the jump
   off and on.
+- `FIGS=rigged JUMP=1 SCRIPT=$PWD/tests/t50.mjs node test.mjs hub`: the rigged Tanker's
+  jump among its other steps (`characters.md`, "Clips and moves"): the air and the landing
+  on clips with the root at `p.y`, hanging and climbing on the fallback with the hands at
+  the edge and the root where the block figure is drawn. `t50-sheet` with `JUMP=1` takes
+  their shots.
 - `tests/lib/jump.mjs` is the set-up the jump's scripts share: `jstep`, whose
   body has `world(list, opts)`, `at`, `tap`, `down`, `up`, `run`, `near`, `all` and `onScreen`.
   `tests/lib/course.mjs` adds the test world's helpers and the driver, for t60 and t61.
