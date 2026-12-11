@@ -3,8 +3,9 @@
 The design is `docs/superpowers/specs/2026-12-10-jump-and-height-design.md`.
 So far there is the switch, the keys, the controller button, the Jump bar on a
 phone, worlds that can hold solid blocks, the jump itself (the player has a
-height, stands on blocks and falls), the ledge grab, and all that is seen and
-heard of them: the camera, the shadow, the poses and the sounds. Fights do not
+height, stands on blocks and falls), the ledge grab, all that is seen and
+heard of them (the camera, the shadow, the poses and the sounds), and the test
+world with courses 1 to 7. Fights do not
 know of height, and enemies, shots, Blink, Grapple, rifts
 and an execution's step in know of no block. Leap Shot's spring back is stopped
 by blocks but still goes over an edge, as a dodge does; it is to stop there.
@@ -123,7 +124,9 @@ by blocks but still goes over an edge, as a dodge does; it is to stop there.
   clock yourself: it puts the clock at 0 and every block at its place for that,
   with `dx, dy, dz` 0, so nobody is carried by the jump back. `enterBlocks` does
   it, and so a respawn there. `blockSpeed(w, b, ax)` is how fast one goes along an
-  axis now. A moving block is not drawn yet: it is not in the mesh.
+  axis now. A moving block is not in the world's mesh: `drawBlocks`
+  (`07l_blocks.js`) draws each from a mesh of its own, made as the still ones are
+  (`blockFaces`) and moved to where its clock puts it (`rendering.md`).
 
 ## The player's height (`src/06i_height.js`)
 
@@ -207,7 +210,9 @@ by blocks but still goes over an edge, as a dodge does; it is to stop there.
   past falling feet catches them. This must come before support is asked for, as
   `supportAt` ignores a top over the feet.
 - **A player crushed by a moving block** is pushed out, and stays finite, but may
-  overlap it for some steps. The rule that sends them back is not built.
+  overlap it for some steps and then be thrown up to 1.8 m. In the test world the
+  squeeze rule ("The test world") acts first; in any other world of blocks nothing
+  does.
 - **Noise.** A landing from a jump, or from `JUMP.noise` (1 m) or more, is heard
   for `NOISE_T` (0.2 s) as a sprint is, 7.5 m from behind. `landed(p, drop)` is
   the one place for it, for the landing's sound and for its crouch.
@@ -337,8 +342,99 @@ by blocks but still goes over an edge, as a dodge does; it is to stop there.
 - **No boss may be put there:** `bossFell` needs a gate and a chamber. An enemy
   that should not score must have no `slot` (`scorePays`).
 
+## The test world (`src/03i_course.js`, `src/06j_course.js`)
+
+- `genCourse()` makes it, a `blockWorld` with its floor at -12 and `courses`, in the
+  core sources and the co-op host copy. It draws nothing at random, so it is not in
+  t22. `COURSE_SIZES` holds the design's sizes; every other number is a first guess
+  (`COURSE_LOOK`, and the lengths in `genCourse`).
+- **Layout.** A middle platform 20 m square at 0, the spawn on it facing +z. Each
+  side has two lanes, 5 m either side of its middle, and a course runs out along
+  each lane from a start block 4 m long, level with the middle and against it, with
+  its pad 2 m in. In order round the middle: `steps` and `gaps` north, `sprint` and
+  `ledges` east, `tower` and `movers` south, `rise` west at -z; the west lane at +z
+  is left for `fight` (Task 11). **The ids and their order are fixed:** Task 8
+  drives every course from its `way`.
+- A course is `{ id, name, pad: { x, y, z, yaw }, box, kill, way, marks }`, and
+  `rise` has `climbs`. `courseOf(w, id)` and `courseAt(w, x, z)` (by `box`) find
+  one. A course is built in its lane's own axes (`courseLane`: `u` out from the
+  middle, `v` to the right), so its blocks and a mover's axis come out straight to
+  the map's.
+- **`way`** is the line through it, `{ x, y, z, how, b }`: `how` is how to get to the
+  point from the one before (`walk`, `sprint`, `jump`, `sprintjump`, `grab` or
+  `wait`), `b` the index in `w.blocks` of what it stands on. A point on a moving
+  block is where it is at the clock's 0: add the block's travel since. `wait` is:
+  stand at the point before until this one, where its block has taken it, is within
+  2.5 m on the flat and `JUMP.step` in height, then walk to it.
+- **`marks`** are the sizes, `{ kind, size, a, b, x, y, z }`: `kind` a key of
+  `COURSE_SIZES`, `a` and `b` the blocks before and after (a gap is between their
+  faces, a step or wall `b`'s top over `a`'s, a drop the other way), `x, y, z` the
+  middle of the edge or gap. Its sign is 1.2 m over that and 1 m to a side, the
+  sides taken in turn so that signs in a row do not cover each other. Each course
+  has its name on a sign over its pad. Signs use the world's `labels` and the HUD's
+  slots.
+- The courses: 1 `steps`, up 0.3 to 1.2 m and down 1, 3 and 6 m, to -7; 2 `gaps`;
+  3 `sprint`, each gap with 7 m to run up on; 4 `ledges`, walls one on another to
+  8.8 m, then the two gaps `hands` at that height; 5 `tower`, 21 treads round a
+  column, each 0.6 m over the last, eight to a turn, so the way passes 4.8 m over
+  itself, and the column's top at 13.2 m; 6 `movers`, a ferry over a 9.4 m gap, a
+  lift up 5 m, and two platforms going side to side together with a 2.5 m gap
+  between them to jump; 7 `rise`, three climbs of four 1 m steps to a landing 5 m up.
+- **`hands` are gaps** (the design: "gaps of 5.5 and 6 m caught by the hands"),
+  between level tops. The tanker needs its hands for both; faster classes may land
+  on their feet, as the design sizes gaps for the slowest class. No course has a
+  gap meant for the hands of every class: that would take 7.5 m (the ledge grab).
+- **`G.course`** is `{ at, rise }` in the test world and `null` in every other
+  (`resetRun`). `at` is the course last stood in (by its `box`, asked only on the
+  ground, so a fall keeps it), `null` on the middle. `enterCourse(id = null)` opens a
+  fresh test world at that course's pad, or the spawn.
+- **Starting over.** `courseReset()` puts the moving blocks at their clock's 0
+  (`blocksReset`), the rising floor at its start, and a fresh player (`makePlayer`,
+  as a respawn there always made) at the pad of `at`, or the spawn: full health,
+  nothing of the last go, nothing recorded. `courseUpdate` calls it when the feet are
+  under the course's `kill` (`w.midKill`, -3, on the middle), when the rising floor
+  touches them, or when they are squeezed; `respawn` calls it on a death there.
+- **`courseUpdate(dt)` runs after the blocks' step and before the player's**
+  (`update`), and does nothing with `G.course` null. Kill and the floor are judged on
+  the place the last step left, so at most a step late.
+- **The squeeze rule** (`courseSqueezed`) is asked before the player's step, as that
+  step's push out of a block is what threw a body aside. A moving block that is a
+  wall to the body (its top over `JUMP.step` above the feet, so a lift's top or a
+  lip never is) and `SQUEEZE_IN` (0.01 m) into it is followed: from the side, the
+  body must have room just past the block's face, else it is squeezed; coming down,
+  a body in the air (in no state of `AFLOAT`) is put just under it, with no more
+  upward speed than the block's, and one on the ground, or with ground in the way,
+  is squeezed. It never moves a body sideways.
+- **The rising floor.** `G.course.rise` is `{ y, v, on, i }`: its top, speed, whether
+  it rises, and which climb it is under (`climbs[i]`: the footprint, `land` the
+  landing before, `from`, `to`, `v`). It starts 3 m under the landing before the
+  climb, rises at `COURSE_SIZES.rise[i]` from the first jump made on that landing
+  or the climb, stops 0.5 m under the next landing, and resets a player in its
+  footprint whose feet are at or under its top. Standing on a later landing gives
+  that climb's floor, at its start. It is `null` off the `rise` course. It moves
+  only in `update`, so a pause stops it with everything else.
+- **Drawn** by `drawBlocks` and `drawRise` (`07l_blocks.js`): a hot top over dark red
+  sides, 30 m deep, `MAT.BLOCK` and outward-wound as a block, glowing.
+- Leaving a course is a fall off it, which puts the player at its pad on the middle.
+  The courses' ends do not lead back.
+- The dev menu's row under Jump opens it: "Test world" and a button for each course
+  (`devCourse(id)`, `dev-menu.md`).
+- **Measured** on the owner's Mac, headless, a step of the game and the camera
+  (`update` and `camUpdate`) walking each course's way: 0.02 to 0.05 ms on average,
+  0.2 to 0.4 ms at worst (t60's last step prints it). `blocksLine`'s crack filling did not
+  show: no line there crosses 30 joined blocks. Not measured on a phone.
+- A rough driver (keys only, the camera turned to the next point, a jump at an edge
+  or a face) took the tanker through every course in 4 to 22 s of play, with the
+  player on screen in every frame, the camera never nearer the player than 2.2 m,
+  and a block within 0.3 m of it for 0.03 s at most. The ranger through `ledges`
+  and `movers` too; it died on `rise`'s last climb, overshooting the 2 m steps.
+
 ## Known problems
 
+- `rise` at 1.6 m/s leaves the tanker about half a second at the fourth step, and
+  a fast class that runs past the 2 m steps loses its lead (the rough driver failed
+  there with the ranger). First guesses: the start depth and the steps' length are
+  what to change.
 - About 1 in 450 runs through tidy random blocks kept the camera within 0.3 m of a
   block for 0.37 s, over the 0.3 s, along a 4.6 m one the player moved past. Accepted
   as it is. With the least distance (`CAM_LEAST`) the camera may rest in such a place.
@@ -399,6 +495,17 @@ by blocks but still goes over an edge, as a dodge does; it is to stop there.
   Look at `shots/t59-<class>.png` (each pose from behind
   in the game's view, and under it from the side), `t59-camera.png` (the shadow and
   the camera) and `t59-cave.png`. Run it with `FIGS=rigged` too.
+- `JUMP=1 SCRIPT=$PWD/tests/t60.mjs node test.mjs smoke`: the test world. The
+  sizes measured on the blocks against `COURSE_SIZES` and signed within 2 m, the
+  ways on their blocks, the boxes apart, the tower's climb and crossings, a fall
+  off each course (and the middle) back at its pad within 0.1 s, a death, a reset
+  of the movers and the floor, the rising floor's start, rate, touch, stop and
+  three speeds, every pad walked to from the middle with no jump, a pause on a
+  ferry and a lift, the squeeze (under the lift, in the air under it, pinned from
+  the side and pushed along), a jump off a mover 1.4 m longer, and the frame cost.
+  Look at `shots/t60-<course>.png`, `t60-movers-moving.png` and
+  `t60-rise-floor.png`: every top edge must stand out from its side and from the
+  floor beyond it.
 - `tests/lib/jump.mjs` is the set-up the jump's scripts share: `jstep`, whose
   body has `world(list, opts)`, `at`, `tap`, `down`, `up`, `run` and `near`.
 - `node tests/t26-build.mjs` opens the release page with a save a jump build

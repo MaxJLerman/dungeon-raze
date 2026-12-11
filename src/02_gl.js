@@ -590,6 +590,32 @@ const R = (() => {
       stats.tris += q.count / 3;
     }
   }
+  // A mesh of the world's own kind (position, colour, material), drawn on its
+  // own and moved: moving blocks and the rising floor (07l_blocks.js)
+  function worldMesh(pos, col, mat) {
+    return mesh(pos, col, mat);
+  }
+  function freeMesh(m) {
+    gl.deleteVertexArray(m.vao);
+    for (const b of m.bufs) gl.deleteBuffer(b);
+  }
+  const _T = new Float32Array(ID);
+  // draws a worldMesh moved by (x, y, z), lit as the world is
+  function drawMesh(m, x, y, z) {
+    const u = lit.u;
+    _T[12] = x;
+    _T[13] = y;
+    _T[14] = z;
+    gl.uniformMatrix4fv(u.uM, false, _T);
+    gl.uniform3f(u.uTint, 1, 1, 1);
+    gl.uniform3f(u.uEmis, 0, 0, 0);
+    gl.uniform3f(u.uRim, 0, 0, 0);
+    gl.uniform1f(u.uToon, 0);
+    gl.bindVertexArray(m.vao);
+    gl.drawArrays(gl.TRIANGLES, 0, m.n);
+    stats.draws++;
+    stats.tris += m.n / 3;
+  }
   const _L = new Float32Array(16);
   function walk(n, pm, rim) {
     if (!n.vis) return;
@@ -782,6 +808,9 @@ const R = (() => {
     setLights,
     begin,
     drawWorld,
+    worldMesh,
+    freeMesh,
+    drawMesh,
     boxVisible,
     drawNode,
     placeNode,

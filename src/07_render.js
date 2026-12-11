@@ -1406,6 +1406,9 @@ function render() {
   SKIN.begin();
   R.trip(tk, th, 0);
   R.drawWorld(visiblePieces(w, R.cam.x, R.cam.z, p.x, p.z));
+  // what of the world moves (07l_blocks.js)
+  drawBlocks();
+  drawRise();
   R.trip(0, 0, 0);
   posePlayer(p);
   // the Healer's Stillness: the solid figure until it is half faded, then only

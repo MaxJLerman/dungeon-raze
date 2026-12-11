@@ -1,0 +1,160 @@
+// The test world: its courses built to the design's sizes and signed, the
+// tower, starting a course over (a fall, the rising floor, a squeeze, a death),
+// the pads all reached from the middle, pausing on a moving platform and a
+// jump off one (docs/notes/height.md, "The test world").
+// Run with: JUMP=1 SCRIPT=$PWD/tests/t60.mjs node test.mjs smoke
+// Then look at shots/t60-<course>.png: every top edge must stand out from its
+// side and from the floor beyond it.
+import { jstep } from "./lib/jump.mjs";
+
+const IDS = ["steps", "gaps", "sprint", "ledges", "tower", "movers", "rise"];
+// on top of jstep: the keys let go, one step, steps until, the test world at a
+// course (p and w follow it, as a reset makes a new player), and where blocks lie
+const K = `
+  const S = DF.COURSE_SIZES, J = DF.JUMP, IDS = ${JSON.stringify(IDS)};
+  const still = () => { for (const a of ["fwd", "back", "left", "right", "sprint", "guard", "jump"]) up(a); };
+  const step = (hz = 60) => run(1 / hz, null, hz), cur = () => { p = G.player; w = G.world; return p; };
+  const until = (ok, n = 600) => { let i = 0; while (!ok() && i < n) { step(); i++; } return i; };
+  const course = (id) => { still(); DF.enterCourse(id); DF.show("play"); cur(); return DF.courseOf(w, id); };
+  const snap = (list) => JSON.stringify(list.map((q) => [q.x0, q.x1, q.y0, q.y1, q.z0, q.z1, q.dx, q.dy, q.dz]));
+  const atPad = (k) => near(p.x, k.pad.x) && near(p.z, k.pad.z) && p.y === k.pad.y && !p.air && p.hp === p.maxHp && p.state === "free";
+  const mid = (b) => [(b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2];
+`;
+const step = (name, body, shot) => jstep(name, K + body, shot);
+// a screenshot of a course from behind the player at its way's point i, facing point j (the next if not given), after more
+const look = (id, i, pitch, name = id, j = i + 1, more = "") => ({
+  ...step("look at " + name, `
+    const k = course(${JSON.stringify(id)}), a = k.way[${i}], b = k.way[${j}]; at(a.x, a.y, a.z, Math.atan2(b.x - a.x, b.z - a.z)); ${more}
+    cam.pitch = ${pitch}; for (let i = 0; i < 240; i++) DF.camUpdate(1 / 60); DF.render(); return { pass: true };`, "t60-" + name),
+  wait: 1500,
+});
+export default [
+  step("the sizes", `
+    const c = {}, out = {}, gap = (a, b) => Math.max(b.x0 - a.x1, a.x0 - b.x1, b.z0 - a.z1, a.z0 - b.z1);
+    w = DF.genCourse();
+    c.order = w.courses.map((k) => k.id).join() === IDS.join();
+    for (const key of ["steps", "drops", "gaps", "sprint", "walls", "hands"]) {
+      const ms = w.courses.flatMap((k) => k.marks).filter((m) => m.kind === key),
+        got = ms.map((m) => { const a = w.blocks[m.a], b = w.blocks[m.b]; return key === "steps" || key === "walls" ? b.y1 - a.y1 : key === "drops" ? a.y1 - b.y1 : gap(a, b); });
+      out[key] = got.map((v) => +v.toFixed(3));
+      c[key] = got.length === S[key].length && got.every((v, i) => near(v, S[key][i]) && near(ms[i].size, S[key][i]));
+      // a gap is between level tops, face to face
+      if (["gaps", "sprint", "hands"].includes(key)) c[key + " level"] = ms.every((m) => w.blocks[m.a].y1 === w.blocks[m.b].y1);
+      c[key + " signed"] = ms.every((m) => w.labels.some((l) => Math.hypot(l.x - m.x, l.y - m.y, l.z - m.z) <= 2 && l.text.includes(String(m.size))));
+    }
+    // every point of every way stands on its block, as it is at the clock's 0
+    c.ways = w.courses.every((k) => k.way.length > 2 && k.way.every((q) => { const b = w.blocks[q.b]; return q.y === b.y1 && q.x >= b.x0 && q.x <= b.x1 && q.z >= b.z0 && q.z <= b.z1 && ["walk", "sprint", "jump", "sprintjump", "grab", "wait"].includes(q.how); }));
+    // each pad in its course's box and on its start, level with the middle; no two boxes meet, nor the middle
+    const inBox = (k, x, z) => x >= k.box.x0 && x <= k.box.x1 && z >= k.box.z0 && z <= k.box.z1;
+    c.pads = w.courses.every((k) => inBox(k, k.pad.x, k.pad.z) && DF.courseAt(w, k.pad.x, k.pad.z) === k && DF.supportAt(w, k.pad.x, k.pad.z, 0).y === 0);
+    const meet = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.z0 < b.z1 && b.z0 < a.z1, middle = { x0: -10, x1: 10, z0: -10, z1: 10 };
+    c.apart = w.courses.every((k, i) => !meet(k.box, middle) && w.courses.every((q, j) => i === j || !meet(k.box, q.box)));
+    // the rising floor's speeds
+    c.rise = JSON.stringify(DF.courseOf(w, "rise").climbs.map((q) => q.v)) === JSON.stringify(S.rise);
+    return all(c, out);`),
+  step("the tower", `
+    const k = DF.courseOf(DF.genCourse(), "tower"), way = k.way, ys = way.map((q) => q.y), climb = Math.max(...ys) - Math.min(...ys);
+    let over = 0; for (let i = 0; i < way.length; i++) for (let j = i + 1; j < way.length; j++) if (Math.hypot(way[i].x - way[j].x, way[i].z - way[j].z) < 1.5 && Math.abs(way[i].y - way[j].y) >= 3) over++;
+    return { pass: climb >= 12 && over >= 2, climb, over };`),
+  step("falling", `
+    const c = {}, out = {}, runs = DF.runsAll().length;
+    // dropped off the side of each course, and off the middle: back at its pad within 0.1 s of passing kill
+    const drop = (id, x, z, k) => { const old = cur(); at(x, 1, z); p.hp = 1; let passed = -1, back = -1;
+      run(6, (i) => { if (G.player !== old) { back = i; return false; } if (passed < 0 && old.y < k.kill) passed = i; }); cur();
+      out[id] = [passed, back]; return passed >= 0 && back >= 0 && (back - passed) / 60 <= 0.1 + 1e-9 && atPad(k) && G.course.at === k.id; };
+    for (const id of IDS) { const k = course(id); let spot = null;
+      for (let i = 0; i <= 40 && !spot; i++) for (let j = 0; j <= 40 && !spot; j++) { const x = k.box.x0 + ((k.box.x1 - k.box.x0) * i) / 40, z = k.box.z0 + ((k.box.z1 - k.box.z0) * j) / 40; if (DF.supportAt(w, x, z, 50, 0.6).b === null && DF.courseAt(w, x, z) === k) spot = { x, z }; }
+      c[id] = !!spot && drop(id, spot.x, spot.z, k); }
+    course(null); c.middle = drop("middle", -15, -15, { id: null, kill: w.midKill, pad: { x: w.spawn.x, y: 0, z: w.spawn.z } });
+    c.unrecorded = DF.runsAll().length === runs && G.zone === "course";
+    // a death there starts the course over too
+    const k = course("gaps"); at(k.way[2].x, 0, k.way[2].z); DF.respawn(); cur(); c.death = atPad(k) && G.course.at === "gaps";
+    return all(c, out);`),
+  step("a reset starts it over", `
+    const c = {}, k = course("movers"), made = snap(DF.genCourse().blocks);
+    run(3.3); cur(); c.moved = w.blockT > 3 && snap(w.blocks) !== made;
+    DF.courseReset(); cur(); c.movers = w.blockT === 0 && snap(w.blocks) === made && atPad(k);
+    const r = course("rise"); tap("jump"); run(2); c.rose = G.course.rise.on && G.course.rise.y > r.climbs[0].from + 0.9;
+    DF.courseReset(); cur(); const q = G.course.rise; c.floor = q.y === r.climbs[0].from && !q.on && q.v === S.rise[0] && q.i === 0 && atPad(r);
+    // the other courses have none, nor has any other world
+    course("steps"); c.none = G.course.rise === null; DF.enterHub(); c.hall = G.course === null;
+    return all(c);`),
+  step("the rising floor", `
+    const c = {}, out = {}, k = course("rise"), r = () => G.course.rise;
+    // it waits for the first jump: a walk does not start it
+    run(1); c.waits = !r().on && r().y === k.climbs[0].from;
+    // the jump is made in the player's step, after the floor's: it starts at the next
+    tap("jump"); step(); step(); c.starts = r().on; run(1); c.rate = near(r().y, k.climbs[0].from + 0.5 * (1 + 1 / 60), 0.002);
+    // on the first step it comes up to the feet, and the player is back at the pad
+    const s1 = k.way[1], old = cur(); at(s1.x, s1.y, s1.z); let met = null;
+    run(12, () => { if (G.player !== old) return false; met = r().y; }); cur(); out.met = met;
+    c.touched = G.player !== old && atPad(k) && met !== null && met >= s1.y - 0.5 / 60 - 1e-9 && met < s1.y + 1e-9 && !r().on && r().y === k.climbs[0].from;
+    // each climb has its own speed: stood on its landing, then the first jump
+    const lands = [0, 5, 10];
+    S.rise.forEach((v, i) => { const q = k.way[lands[i]]; at(q.x, q.y, q.z); step(); const was = r(); const fresh = was.i === i && !was.on && was.y === k.climbs[i].from && was.v === v;
+      tap("jump"); step(); step(); const y0 = r().y; run(1); out[i] = [was.i, +(r().y - y0).toFixed(4)]; c["climb " + i] = fresh && r().on && r().v === v && near(r().y - y0, v, 0.002); });
+    // it stops 0.5 m under the landing after it
+    course("rise"); tap("jump"); step(); step(); r().y = k.climbs[0].to - 0.1; run(1); c.stops = r().on && r().y === k.climbs[0].to && G.player === p;
+    return all(c, out);`),
+  step("any order", `
+    // walked straight from the middle with no jump, every pad is reached
+    const c = {}, out = {};
+    for (const id of IDS) { course(null); const pad = DF.courseOf(w, id).pad; let air = false;
+      const n = until(() => { const d = Math.hypot(pad.x - p.x, pad.z - p.z); if (d < 0.2) return true; cam.yaw = Math.atan2(pad.x - p.x, pad.z - p.z); down("fwd"); air = air || p.air; return false; }, 1200); still(); step();
+      out[id] = +(n / 60).toFixed(2); c[id] = n < 1200 && !air && !p.air && p.y === 0 && G.course.at === id && G.player === p; }
+    return all(c, out);`),
+  step("pausing", `
+    const c = {}, out = {}, k = course("movers");
+    for (const name of ["ferry", "lift"]) { const b = w.blocks[k.way[name === "ferry" ? 2 : 6].b], [x, z] = mid(b); DF.courseReset(); cur(); at(x, b.y1, z); step(); run(0.5);
+      const rel = () => [p.x - b.x0, p.y - b.y1, p.z - b.z0], t = w.blockT, me = [p.x, p.y, p.z], it = snap([b]), on = p.on === b;
+      G.manual = false; DF.show("pause"); await new Promise((r) => setTimeout(r, 2000)); G.manual = true; DF.show("play");
+      c[name + " paused"] = on && w.blockT === t && JSON.stringify([p.x, p.y, p.z]) === JSON.stringify(me) && snap([b]) === it;
+      // riding on for 10 s the player keeps their place on it
+      const r0 = rel(), who = p; let most = 0; run(10, () => { const r1 = rel(); most = Math.max(most, Math.hypot(r1[0] - r0[0], r1[1] - r0[1], r1[2] - r0[2])); });
+      out[name] = +most.toFixed(4); c[name + " ride"] = G.player === who && p.on === b && most < 0.05; }
+    return all(c, out);`),
+  step("squeezed", `
+    const c = {}, out = {}, k = course("movers"), lift = w.blocks[k.way[6].b], [lx, lz] = mid(lift), extra = (list) => { w.blocks.push(...DF.makeBlocks(list)); };
+    // stood under the lift as it comes down: back at the pad, and never thrown aside first
+    extra([[lx, -2, lz, 2.4, 1, 2.4]]); let old = cur(); at(lx, -2, lz); let aside = 0;
+    run(6, () => { if (G.player !== old) return false; aside = Math.max(aside, Math.hypot(old.x - lx, old.z - lz)); }); cur();
+    out.aside = +aside.toFixed(3); c.under = G.player !== old && atPad(k) && aside < 0.01;
+    // rising in the air into it as it comes down at full speed: taken down with it, never into it nor aside
+    course("movers"); old = cur(); run(3); at(lx, lift.y0 - J.body - 0.05, lz); p.air = true; p.vy = 2; let into = -9; aside = 0;
+    run(0.25, () => { if (G.player !== old) return false; aside = Math.max(aside, Math.hypot(p.x - lx, p.z - lz)); into = Math.max(into, p.y + J.body - lift.y0); });
+    out.inAir = [+aside.toFixed(3), +into.toFixed(4)]; c.air = G.player === old && aside < 0.01 && into <= 0.002 && p.air;
+    // pinned by a platform going side to side against a wall it comes up to: back at the pad; with no wall it pushes them
+    // along. They stand on a block put 1 m short of where its front goes, low enough for it to meet their body, and on past it
+    const side = (wall) => { course("movers"); const f = w.blocks[k.way[10].b], ax = f.mv.ax, dir = Math.sign(f.mv.amp), [fx, fz] = mid(f), y = f.y0 - 1,
+        P = (dir > 0 ? f.mv.hi : f.mv.lo) + dir * (Math.abs(f.mv.amp) - 1), pt = (v) => (ax === "x" ? [v, fz] : [fx, v]), size = (a, b) => (ax === "x" ? [a, b] : [b, a]),
+        [px, pz] = pt(P), [gx, gz] = pt(P + dir * 0.5), [wx, wz] = pt(P + dir * 1), [gw, gd] = size(4, 3), [ww, wd] = size(1, 4);
+      extra([[gx, y, gz, gw, 1, gd]]); if (wall) extra([[wx, y + 3, wz, ww, 4, wd]]);
+      const me = cur(); at(px, y, pz); let gone = false, most = 0;
+      run(3, () => { if (G.player !== me) { gone = true; return false; } most = Math.max(most, Math.abs(ax === "x" ? p.x - px : p.z - pz)); }); cur(); return { gone, most: +most.toFixed(3) }; };
+    const pin = side(true); c.pinned = pin.gone && atPad(k) && pin.most < 0.06; const push = side(false); c.pushed = !push.gone && push.most > 0.5; out.pin = pin; out.push = push;
+    return all(c, out);`),
+  step("a mover's push", `
+    // a walking jump off a slab going 2 m/s the way of the jump is 2 * 0.7 m longer than off a still one
+    const go = (mv) => { still(); world([[0, 2, 0, 16, 1, 4, mv]], { half: 40 }); at(-7, 2, 0, Math.PI / 2); DF.setClass("tanker"); p = G.player; down("fwd"); run(0.5); const x0 = p.x; tap("jump"); step(); until(() => !p.air, 120); still(); return p.x - x0; };
+    const per = 3 * Math.PI, still_ = go(null), moving = go({ ax: "x", amp: 3, per, ph: -0.5 / per });
+    return { pass: near(moving - still_, 2 * 0.7, 0.1), still: still_, moving, more: moving - still_ };`),
+  step("frame cost", `
+    // the time of a step of the game and the camera along each course's way, stood at each point and walking on (reported, not judged)
+    const out = {}; for (const id of IDS) { const k = course(id); let n = 0, t = 0, most = 0;
+      for (let i = 0; i + 1 < k.way.length; i++) { const a = k.way[i], b = k.way[i + 1]; if (w.blocks[a.b].mv) DF.courseReset(); cur(); at(a.x, a.y, a.z, Math.atan2(b.x - a.x, b.z - a.z)); p.state = "free"; for (let j = 0; j < 20; j++) DF.camUpdate(1 / 60); down("fwd");
+        for (let j = 0; j < 20; j++) { const t0 = performance.now(); DF.update(1 / 60); DF.camUpdate(1 / 60); const d = performance.now() - t0; t += d; n++; most = Math.max(most, d); } still(); if (G.player !== p) cur(); }
+      out[id] = { mean: +(t / n).toFixed(3), most: +most.toFixed(2) }; }
+    course(null); return { pass: true, ...out };`),
+  ...[
+    ["steps", 1, 0.35],
+    ["gaps", 0, 0.3],
+    ["sprint", 1, 0.3],
+    ["ledges", 0, 0.45],
+    ["tower", 0, 0.45],
+    ["movers", 1, 0.35],
+    ["rise", 0, 0.4],
+  ].map(([id, i, pitch]) => look(id, i, pitch)),
+  // the platforms on their way, and the rising floor come up over the first two steps, seen from the fourth looking back
+  look("movers", 8, 0.35, "movers-moving", 10, "run(1.4);"),
+  look("rise", 4, 0.45, "rise-floor", 1, "G.course.rise.on = true; G.course.rise.y = 2.4;"),
+];

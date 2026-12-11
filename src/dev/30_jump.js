@@ -16,12 +16,29 @@ function setJump(on = !DEV.jump) {
   devRender();
   return DEV.jump;
 }
+// Opens the test world (genCourse) at the course id's pad, or at the middle
+// with none, and plays
+function devCourse(id = null) {
+  enterCourse(id);
+  play();
+}
 if (devHost(location)) {
   const row = document.createElement("div");
   row.className = "row";
   row.innerHTML = '<button type="button" id="devJump"></button>';
   $("devFrames").after(row);
   $("devJump").addEventListener("click", () => setJump());
-  Object.assign(DF, { setJump });
+  // the test world, and a button for each of its courses
+  const courses = document.createElement("div");
+  courses.className = "row";
+  courses.innerHTML =
+    '<button type="button" data-dev-course="">Test world</button>' +
+    genCourse()
+      .courses.map((c) => '<button type="button" data-dev-course="' + c.id + '">' + c.name + "</button>")
+      .join("");
+  row.after(courses);
+  for (const b of courses.querySelectorAll("[data-dev-course]"))
+    b.addEventListener("click", () => devCourse(b.dataset.devCourse || null));
+  Object.assign(DF, { setJump, devCourse });
   setJump(new URLSearchParams(location.search).get("jump") !== "0");
 }

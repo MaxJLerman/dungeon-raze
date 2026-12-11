@@ -68,6 +68,11 @@
   `jumpBuild()` alone (`height.md`). On at each load unless the address says
   `jump=0`, and never saved. `setJump` runs at load, also in a browser with
   no WebGL 2, where `boot` has stopped early and `TOUCH.relayout` is `null`.
+- **Test world** (`[data-dev-course]`, the row under Jump, also in `30_jump.js`):
+  "Test world" and one button for each course of `genCourse()`, by its name.
+  `devCourse(id = null)` (on `DF`) runs the core `enterCourse(id)`, the course's pad
+  or the middle with none, and plays (`height.md`, "The test world"). The zone
+  records nothing, so it sets no `DEV.run`. It works with the jump switched off too.
 - **Frame test** (`#devFrame` "Frame test (about 100 s)", `devFrameTest(opts)`,
   `devFrameScene(name)`, `frameStats(ms)`, `DEV_FRAME_SCENES`, all on `DF`; the
   button and the table `#devFrames` are under Unlock hidden classes and God mode) times frames in three

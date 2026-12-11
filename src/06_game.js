@@ -46,6 +46,8 @@ const G = {
   zone: "cave",
   grade: null,
   gid: null,
+  // the test world's own state (enterCourse), null in every other world
+  course: null,
   // a running portal transition { t, gate, swapped }, and the black overlay
   // amount it drives, 0 to 1
   trans: null,
@@ -2615,6 +2617,7 @@ function resetRun() {
   G.routeN = 0;
   G.inBoss = false;
   G.edef = null;
+  G.course = null;
 }
 function snapCam() {
   cam.yaw = G.player.yaw;
@@ -2776,9 +2779,11 @@ function transUpdate(dt) {
   }
 }
 function respawn() {
-  // nor has a world of blocks: it starts over too
+  // nor has a world of blocks: it starts over too, the test world at the
+  // course the player was in
   if (G.zone === "course") {
-    enterBlocks(G.world);
+    if (G.course) courseReset();
+    else enterBlocks(G.world);
     G.state = "play";
     return;
   }
@@ -7095,6 +7100,7 @@ function update(dt) {
   if (G.grabGrace > 0) G.grabGrace = Math.max(0, G.grabGrace - dt);
   const prev = riftSnap();
   blocksStep(G.world, dt);
+  courseUpdate(dt);
   // a co-op host has no player of its own, and steps its enemies itself
   if (!(NET && NET.host)) playerUpdate(dt);
   if (NET) NET.enemies(dt);

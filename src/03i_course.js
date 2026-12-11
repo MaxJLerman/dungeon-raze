@@ -1,0 +1,291 @@
+// ---------- the test world: a middle platform and its courses ----------
+// docs/notes/height.md ("The test world"). In the co-op host copy (no DOM,
+// nothing of 05 or 07 on). Not seeded: it draws nothing at random.
+
+// The sizes the courses are built to, from the design. Gaps are the clear
+// distance between two blocks, the rest heights; rise is the rising floor's
+// speed on each of its three climbs, m/s. hands are gaps the slowest class
+// crosses only with its hands.
+const COURSE_SIZES = {
+  steps: [0.3, 0.6, 0.9, 1.2],
+  drops: [1, 3, 6],
+  gaps: [1, 2, 3],
+  sprint: [3.5, 4, 4.5, 5],
+  walls: [1.6, 2, 2.4, 2.8],
+  hands: [5.5, 6],
+  rise: [0.5, 1, 1.6],
+};
+// The rest of the layout, every number a first guess. mid: the middle
+// platform's half width. lane: a course's half width. kill: how far under the
+// middle the player starts over from it.
+const COURSE_LOOK = { mid: 10, lane: 2, kill: -3, half: 66, floor: -12, ceil: 40 };
+
+// A course's own axes: u from the middle's edge outward along (fx, fz), v to
+// the right of that, (-fz, fx). The courses all lie straight to the map's axes.
+function courseLane(ox, oz, fx, fz) {
+  const at = (u, v) => [ox + fx * u - fz * v, oz + fz * u + fx * v],
+    // the map's axis and its sign for each of the lane's
+    axis = fx ? { u: ["x", fx], v: ["z", fx], y: ["y", 1] } : { u: ["z", fz], v: ["x", -fz], y: ["y", 1] };
+  return {
+    at,
+    yaw: Math.atan2(fx, fz),
+    // the map's rectangle over u0..u1 and v0..v1, as { x0, x1, z0, z1 }
+    area(u0, u1, v0, v1) {
+      const [ax, az] = at(u0, v0),
+        [bx, bz] = at(u1, v1);
+      return { x0: Math.min(ax, bx), x1: Math.max(ax, bx), z0: Math.min(az, bz), z1: Math.max(az, bz) };
+    },
+    // a block over u0..u1 and v0..v1, its top at y, down to y0, as makeBlocks
+    // takes it; mv in the lane's axes, { ax: "u" | "v" | "y", amp, per, ph }
+    block(u0, u1, v0, v1, y, y0, mv) {
+      const a = this.area(u0, u1, v0, v1),
+        m = mv && { ax: axis[mv.ax][0], amp: mv.amp * axis[mv.ax][1], per: mv.per, ph: mv.ph || 0 };
+      return [(a.x0 + a.x1) / 2, y, (a.z0 + a.z1) / 2, a.x1 - a.x0, y - y0, a.z1 - a.z0, m];
+    },
+  };
+}
+// The test world (blockWorld): a middle platform at 0 with a course off each
+// side's two lanes, and room on the last for a fight. Its courses are
+// [{ id, name, pad: { x, y, z, yaw }, box, kill, way, marks, climbs }]:
+// - box, { x0, x1, z0, z1 }, is where the player is in it; kill the height
+//   under which they start it over;
+// - way is the line through it, [{ x, y, z, how, b }]: how is how to get to the
+//   point from the one before ("walk", "sprint", "jump", "sprintjump", "grab"
+//   or "wait"), b the index in blocks of what it is on. A point on a moving
+//   block is where it is at the clock's 0. "wait" means: stand at the point
+//   before until this one, where its block has taken it, is within 2.5 m on
+//   the flat and JUMP.step in height, then walk to it;
+// - marks are the sizes it is built to, [{ kind, size, a, b, x, y, z }]: kind a
+//   key of COURSE_SIZES, a and b the blocks before and after, x, y, z the middle
+//   of the edge or gap, its sign 1.2 m over it and 1 m to a side;
+// - climbs, on "rise" alone, the rising floor of each climb.
+function genCourse() {
+  const K = COURSE_LOOK,
+    list = [],
+    labels = [],
+    courses = [],
+    add = (b) => list.push(b) - 1,
+    top = (i) => list[i][1];
+  // the middle platform
+  add([0, 0, 0, K.mid * 2, 1, K.mid * 2]);
+  // Each course is built in its lane's axes (c.L) by build(c, start): blocks with
+  // c.add, which returns the index, sizes with c.mark, the way with c.go, signs
+  // with c.sign. start is its first block, level with the middle and against it.
+  // What build returns is added to the course.
+  const course = (id, name, L, len, wide, kill, build) => {
+    const way = [],
+      marks = [],
+      c = {
+        L,
+        add: (u0, u1, v0, v1, y, y0 = Math.min(-1, y - 1), mv) => add(L.block(u0, u1, v0, v1, y, y0, mv)),
+        go: (u, v, b, how) => {
+          const [x, z] = L.at(u, v);
+          way.push({ x, y: top(b), z, how, b });
+        },
+        sign: (u, v, y, text) => {
+          const [x, z] = L.at(u, v);
+          labels.push({ x, y, z, text, range: 14, rank: null });
+        },
+        mark(kind, size, a, b, u, text) {
+          const y = Math.max(top(a), top(b)),
+            [x, z] = L.at(u, 0);
+          marks.push({ kind, size, a, b, x, y, z });
+          // to each side in turn, so that signs one behind another do not cover each other
+          this.sign(u, marks.length % 2 ? 1 : -1, y + 1.2, text);
+        },
+      },
+      start = c.add(0, 4, -K.lane, K.lane, 0, -1),
+      pu = 2,
+      [px, pz] = L.at(pu, 0);
+    c.go(pu, 0, start, "walk");
+    c.sign(pu, 0, 2.4, name);
+    const more = build(c, start) || {};
+    courses.push({
+      id,
+      name,
+      pad: { x: px, y: 0, z: pz, yaw: L.yaw },
+      box: L.area(0, len, -wide, wide),
+      kill,
+      way,
+      marks,
+      ...more,
+    });
+  };
+  const W = K.lane;
+  // 1. Steps: up ledges of 0.3 to 1.2 m, then down drops of 1, 3 and 6 m
+  course("steps", "1 Steps", courseLane(-K.mid / 2, K.mid, 0, 1), 32, 4, -9.5, (c, s) => {
+    let u = 4,
+      y = 0,
+      was = s;
+    const S = COURSE_SIZES;
+    for (const h of S.steps) {
+      const i = c.add(u, u + 3, -W, W, (y += h));
+      c.mark("steps", h, was, i, u, "Step " + h + " m");
+      c.go(u + 1.5, 0, i, h <= JUMP.step ? "walk" : "jump");
+      was = i;
+      u += 3;
+    }
+    for (const h of S.drops) {
+      const len = h === 6 ? 6 : 3,
+        i = c.add(u, u + len, -W, W, (y -= h));
+      c.mark("drops", h, was, i, u, "Drop " + h + " m");
+      c.go(u + 1.5, 0, i, "walk");
+      was = i;
+      u += len;
+    }
+  });
+  // 2. Walking gaps of 1, 2 and 3 m
+  course("gaps", "2 Walking gaps", courseLane(K.mid / 2, K.mid, 0, 1), 30, 4, K.kill, (c, s) => {
+    let u = 4,
+      was = s;
+    for (const g of COURSE_SIZES.gaps) {
+      const i = c.add(u + g, u + g + 5, -W, W, 0);
+      c.mark("gaps", g, was, i, u + g / 2, "Gap " + g + " m");
+      c.go(u + g + 2.5, 0, i, "jump");
+      was = i;
+      u += g + 5;
+    }
+  });
+  // 3. Sprint gaps of 3.5 to 5 m, each with 7 m to run up on
+  course("sprint", "3 Sprint gaps", courseLane(K.mid, K.mid / 2, 1, 0), 58, 4, K.kill, (c, s) => {
+    // the start runs on for a run-up
+    let u = 9,
+      was = c.add(4, u, -W, W, 0, -1);
+    c.go(8, 0, was, "sprint");
+    for (const g of COURSE_SIZES.sprint) {
+      const i = c.add(u + g, u + g + 7, -W, W, 0);
+      c.mark("sprint", g, was, i, u + g / 2, "Sprint gap " + g + " m");
+      c.go(u + g + 6, 0, i, "sprintjump");
+      was = i;
+      u += g + 7;
+    }
+  });
+  // 4. Ledge grabs: walls of 1.6 to 2.8 m one on another, then gaps of 5.5 and
+  // 6 m at the top, which the slowest class crosses only with its hands
+  course("ledges", "4 Ledge grabs", courseLane(K.mid, -K.mid / 2, 1, 0), 52, 4, K.kill, (c, s) => {
+    let u = 4,
+      y = 0,
+      was = s;
+    const walls = COURSE_SIZES.walls;
+    walls.forEach((h, k) => {
+      // the last is long, to run up on for the first gap
+      const len = k === walls.length - 1 ? 9 : 3,
+        i = c.add(u, u + len, -W, W, (y += h));
+      c.mark("walls", h, was, i, u, "Wall " + h + " m");
+      c.go(u + (k === walls.length - 1 ? 6 : 1.5), 0, i, "grab");
+      was = i;
+      u += len;
+    });
+    for (const g of COURSE_SIZES.hands) {
+      const i = c.add(u + g, u + g + 9, -W, W, y);
+      c.mark("hands", g, was, i, u + g / 2, "Gap " + g + " m, hands");
+      c.go(u + g + 6, 0, i, "sprintjump");
+      was = i;
+      u += g + 9;
+    }
+  });
+  // 5. Tower: treads round a column, each 0.6 m over the last, so that the way
+  // goes over itself every turn, and the column's top at the end
+  course("tower", "5 Tower", courseLane(K.mid / 2, -K.mid, 0, -1), 13, 5, K.kill, (c) => {
+    const cell = 2.6,
+      tread = 2.2,
+      mu = 4 + cell * 1.5,
+      ring = [
+        [-1, 0],
+        [-1, 1],
+        [0, 1],
+        [1, 1],
+        [1, 0],
+        [1, -1],
+        [0, -1],
+        [-1, -1],
+      ],
+      n = 21,
+      rise = 0.6,
+      at = (i, j) => [mu + i * cell, j * cell];
+    for (let k = 0; k < n; k++) {
+      const [u, v] = at(...ring[k % 8]),
+        b = c.add(u - tread / 2, u + tread / 2, v - tread / 2, v + tread / 2, rise * (k + 1), rise * (k + 1) - 0.5);
+      c.go(u, v, b, "jump");
+    }
+    const [u, v] = at(0, 0),
+      core = c.add(u - tread / 2, u + tread / 2, v - tread / 2, v + tread / 2, rise * (n + 1), -1);
+    c.go(u, v, core, "jump");
+    c.sign(u, v, rise * (n + 1) + 1.2, "Top " + rise * (n + 1) + " m");
+  });
+  // 6. Moving platforms: a ferry across a gap too wide to jump, a lift up 5 m,
+  // and two that go side to side together, a jump from one to the other
+  course("movers", "6 Moving platforms", courseLane(-K.mid / 2, -K.mid, 0, -1), 40, 5, K.kill, (c, s) => {
+    c.go(3.6, 0, s, "walk");
+    const ferry = c.add(8.2, 11.2, -1.5, 1.5, 0, -0.6, { ax: "u", amp: 3, per: 6 }),
+      b = c.add(14.4, 18.4, -W, W, 0),
+      lift = c.add(18.6, 21.6, -1.5, 1.5, 2.5, 1.5, { ax: "y", amp: 2.5, per: 6 }),
+      cc = c.add(21.8, 25.8, -W, W, 5),
+      d = c.add(26, 29, -1.5, 1.5, 5, 4.4, { ax: "v", amp: 2.5, per: 6 }),
+      e = c.add(31.5, 34.5, -1.5, 1.5, 5, 4.4, { ax: "v", amp: 2.5, per: 6 }),
+      f = c.add(34.7, 38.7, -W, W, 5);
+    c.go(8.7, 0, ferry, "wait");
+    c.go(10.7, 0, ferry, "walk");
+    c.go(15.4, 0, b, "wait");
+    c.go(17.9, 0, b, "walk");
+    c.go(19.2, 0, lift, "wait");
+    c.go(21, 0, lift, "walk");
+    c.go(22.8, 0, cc, "wait");
+    c.go(25.3, 0, cc, "walk");
+    c.go(27.5, 0, d, "wait");
+    c.go(33, 0, e, "jump");
+    c.go(36.7, 0, f, "walk");
+    c.sign(9.7, 0, 1.6, "Ferry");
+    c.sign(20.1, 0, 6.6, "Lift");
+    c.sign(30.25, 0, 6.4, "Jump across");
+  });
+  // 7. Rising floor: three climbs of four 1 m steps to a landing 5 m up, each
+  // with a floor that rises behind once its first jump is made, at 0.5, 1 and
+  // 1.6 m/s. It starts 3 m under the landing before and stops 0.5 m under the
+  // one after.
+  course("rise", "7 Rising floor", courseLane(-K.mid, -K.mid / 2, -1, 0), 41, 4, K.kill, (c) => {
+    const climbs = [];
+    COURSE_SIZES.rise.forEach((v, k) => {
+      const u0 = 4 + 12 * k,
+        y0 = 5 * k;
+      for (let j = 0; j < 4; j++) {
+        const i = c.add(u0 + 2 * j, u0 + 2 * j + 2, -W, W, y0 + j + 1);
+        c.go(u0 + 2 * j + 1, 0, i, "jump");
+      }
+      const next = c.add(u0 + 8, u0 + 12, -W, W, y0 + 5);
+      c.go(u0 + 9.5, 0, next, "jump");
+      climbs.push({
+        ...c.L.area(u0, u0 + 8, -W - 0.5, W + 0.5),
+        land: c.L.area(u0 - 4, u0, -W, W),
+        from: y0 - 3,
+        to: y0 + 4.5,
+        v,
+      });
+      c.sign(u0 + 1, 0, y0 + 2.6, "Floor " + v + " m/s");
+    });
+    return { climbs };
+  });
+  const w = blockWorld({
+    half: K.half,
+    floor: K.floor,
+    ceil: K.ceil,
+    list,
+    spawn: { x: 0, z: 0, y: 0 },
+    spawnYaw: 0,
+    labels,
+  });
+  w.courses = courses;
+  // above the middle the player starts over at the spawn
+  w.midKill = K.kill;
+  return w;
+}
+// The course of the test world w with the id, or null
+function courseOf(w, id) {
+  return (id && w.courses && w.courses.find((c) => c.id === id)) || null;
+}
+// The course whose box holds (x, z), or null
+function courseAt(w, x, z) {
+  return (
+    (w.courses || []).find((c) => x >= c.box.x0 && x <= c.box.x1 && z >= c.box.z0 && z <= c.box.z1) || null
+  );
+}

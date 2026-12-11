@@ -20,7 +20,9 @@
   has no run and no run timer, records nothing and asks nothing on leaving, shows
   no minimap and no score, and has none of the hall's prompts or refills. It
   clears `G.gid` and `G.grade`, so Return to base there leads to the hall's own
-  start, and `respawn` starts the same world over. `G.gid` says which gate (an id of
+  start, and `respawn` starts the same world over (the test world: the course the
+  player was in, `courseReset`). `G.course` is the test world's own state, `null`
+  in every other world and cleared in `resetRun` (`height.md`). `G.gid` says which gate (an id of
   `GATES`) and `G.grade` its rank (`newRun` builds `G.edef` from it and
   `turnLimit` reads it: `enemies.md`, **Ranks**); both are the gate last entered, set by
   `newRun` and not cleared in the hall or by `resetRun` (`toBase` and the
