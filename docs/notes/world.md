@@ -79,7 +79,7 @@
   gives them `cam.py`. `camFollow` moves that: to the feet's height on the
   ground, and in the air to the level they left until they are `CAM_UP` (1.5 m)
   over it or `CAM_DOWN` (0.3 m) under it, at rate 12 and never further behind than
-  `CAM_LAG` (0.1) of the camera's distance, or a long fall takes the player off
+  `CAM_LAG` (0.07) of the camera's distance, or a long fall takes the player off
   the screen. Nobody in the air: it is 0 and the camera is where it always was.
 - **The camera among blocks.** With `G.world.blocks` empty none of this runs, and
   the camera is the same to the last bit. Three rules:
@@ -88,7 +88,7 @@
     from every one, with a clear line to the eye (`camReach`, to the centimetre
     among blocks), but for the least distance below.
   - **It goes there at a capped speed** (`camEase`): the distance by `CAM_PULL`
-    (25 m/s), the view's raise or lowering `cam.tilt` by `CAM_TURN` (5.4 rad/s),
+    (25 m/s), the view's raise or lowering `cam.tilt` by `CAM_TURN` (2.5 rad/s, since the block is thinned out on the way; at 5.4 it swung further),
     the pivot's height by `CAM_RISE` (8 m/s) beyond the player's own
     (`camFollow`). So nothing can make it jump, and **nothing is foretold. Do not
     add a look ahead:** two rounds of one brought a new fault with each cure.
@@ -106,8 +106,10 @@
     down. So the view goes up over a low block behind, by about 0.6 rad at most, and down
     under a slab, and stays as it is before a tall wall. Scored without the least
     distance it flew up to look over a 6 m wall in a turn, and back down.
-  - The pitch it rested at the frame before (`cam.aim`) counts for `CAM_STICK` (0.5 m)
-    more. Without that the view went up and down between two that were as good.
+  - The pitch it rested at the frame before (`cam.aim`) counts for `CAM_STICK` (1.5 m)
+    more. At 0.5 the view swung up and down beside a wall 2.2 to 3.5 m high as the
+    player went to and fro, a swing every 4 s in random worlds. At 2 it stayed up in
+    a slab over a player who looked down. Some swing is left (`height.md`).
   - The player's own look up or down is followed at once as far as the place allows
     (`cam.seen`), or a look down under a slab takes the camera up into it first.
   - The floor and rock still stop the camera at once, as they are not thinned out.

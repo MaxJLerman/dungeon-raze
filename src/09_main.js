@@ -523,8 +523,9 @@ function camShoulder(w, x, z, yaw, pitch, D, py = 0) {
 const CAM_UP = 1.5,
   CAM_DOWN = 0.3,
   // the furthest it lags, for each metre the camera is off: a long fall would
-  // leave it behind, with the player off the screen (as 0.15 did from CAM_LEAST)
-  CAM_LAG = 0.1,
+  // leave it behind, with the player off the screen (as 0.1 did, backing off a
+  // ledge with a wall at the back, seen from CAM_LEAST)
+  CAM_LAG = 0.07,
   // the most it moves in a second beyond the player's own rise or fall
   CAM_RISE = 8;
 function camFollow(p, dt) {
@@ -541,12 +542,14 @@ function camFollow(p, dt) {
 // and the player, or round it: that one is thinned out (R.setSee, rendering.md).
 // Every number is a first guess. CAM_PULL is in m/s, CAM_TURN in rad/s.
 const CAM_PULL = 25,
-  CAM_TURN = 5.4,
+  CAM_TURN = 2.5,
   // what a radian up or down from the player's own pitch must gain, more to look
-  // over a wall than in under a slab, and what the pitch it has counts for (camRest)
+  // over a wall than in under a slab, and what the pitch it has counts for (camRest):
+  // at 0.5 the view swung up and down by a wall 2.2 to 3.5 m high as the player went
+  // to and fro; at 2, it stayed up in a slab over a player looking down
   CAM_OVER = 5.6,
   CAM_UNDER = 2.4,
-  CAM_STICK = 0.5,
+  CAM_STICK = 1.5,
   // the nearest to the player a block may bring it, in metres
   CAM_LEAST = 2.2;
 // Where it rests: the shoulder offset so, the distance d, and tilt, how far the

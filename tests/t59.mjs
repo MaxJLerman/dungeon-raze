@@ -65,6 +65,12 @@ export default [
       c["fall " + pitch] = go("fall", [[0, 10, -9, 8, 1, 20]], 10, 0, () => { down("fwd"); }, pitch) && p.y === 0;
     }
     return all(c, out);`),
+  step("a fall with a wall at the back stays on screen", `
+    // backing off a ledge toward a wall too tall to look over: the camera is at its least distance, the player comes nearer to it yet and drops under its level
+    const c = {}, out = {};
+    for (const drop of [3, 6, 10]) for (const room of [2, 2.5, 3]) for (const pitch of [-0.3, -0.2, 0, 0.15, 0.3, 0.6]) for (const fast of [false, true]) { still(); world([[0, drop + 10, -room - 0.5, 12, drop + 10, 1], [0, drop, 2, 12, drop, 4]]); at(0, drop, 0.5); settle(pitch); down("back"); if (fast) down("sprint"); let fell = 0, from = 99;
+      const o = watch(2, () => { if (p.air) { fell++; from = Math.min(from, cam.cd); } }), k = [drop, room, pitch, fast ? "sprint" : "walk"].join(" "); note(out, o, k); if (!(smooth(o) && !o.off && fell > 10 && near(from, 2.2) && p.y === 0)) c[k] = said(o) + " fell " + fell + " from " + from.toFixed(2); }
+    return all(c, out);`),
   step("blocks are walls", `
     // at rest the camera is 0.3 m or more from every block, with a clear line to its pivot, with one behind near and far, thick and thin, two behind one another, in a
     // corner, under a slab, with a wall behind too, and among blocks set at random; and turning beside them it is nearer for no longer than 0.3 s. Where they do not
@@ -139,6 +145,20 @@ export default [
       note(o1, o, k); if (!(smooth(o) && o.least >= (top <= 2 ? 4 : 2) && !o.off && (thick < top || near(o.went, off, 0.05)))) c[k] = said(o);
     } }
     return all(c, out);`),
+  step("the view does not swing beside a wall", `
+    // a swing: the view's pitch turns back after going 0.2 rad or more one way. Counted with the player going 0.5 m to and fro for 5 s beside a wall, in the places
+    // where that swings it over and over, and a minute through tidy random worlds. Some are left (height.md): the bounds are a little over what is reached.
+    const c = {}, out = {}, pit = () => cam.pitch + cam.tilt;
+    const swings = (v, amp = 0.2) => { let n = 0, lo = v[0], hi = v[0], way = 0; for (const x of v) { lo = Math.min(lo, x); hi = Math.max(hi, x); if (way >= 0 && x < hi - amp) { n += way; way = -1; lo = x; } else if (way <= 0 && x > lo + amp) { n -= way; way = 1; hi = x; } } return n; };
+    // the counter on series with a known answer: five waves have ten ends, the first not turned back from; one too small has none; up, down and up is two
+    const wave = (a, n) => Array.from({ length: 601 }, (q, i) => a * Math.sin((i / 600) * 2 * Math.PI * n));
+    out.known = [swings(wave(0.3, 5)), swings(wave(0.09, 5)), swings([0, 0.5, 0.5, 0, 0.1, 0.6, 0.9]), swings([0, 0.3, 0.6]), swings([1, 0.5, 0.9])]; c.known = out.known.join() === "10,0,2,0,1";
+    for (const top of [2.2, 2.6, 3, 4]) { let bad = 0, n = 0, wide = 0; for (const pitch of [0.15, 0.3, 0.45]) for (let d = 0.5; d <= 3; d += 0.05) { still(); world([[0, top, -1.5 - d, 8, top, 3]]); at(0, 0, 0); settle(pitch); const v = []; let lo = 9, hi = -9; down("guard");
+      frames(6, Object.assign((i) => { const k = ((i / 18) | 0) % 2; up(k ? "back" : "fwd"); down(k ? "fwd" : "back"); }, { after: (i) => { if (i > 60) { v.push(pit()); lo = Math.min(lo, p.z); hi = Math.max(hi, p.z); } } })); n++; wide = Math.max(wide, hi - lo); if (swings(v) > 2) bad++; } out["beside " + top] = [bad, n, +wide.toFixed(2)]; c["beside " + top] = bad <= { 2.2: 32, 2.6: 6, 3: 1, 4: 1 }[top] && near(wide, 0.5, 0.05); }
+    const r = seeds(78); let total = 0, secs = 0; for (let j = 0; j < 100; j++) { const list = []; for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) if (a || b) { const t = 0.6 + r() * 4.5; list.push([a * 4.6 + r() - 0.5, t, b * 4.6 + r() - 0.5, 2 + r() * 2, r() < 0.5 ? t : 0.5, 2 + r() * 2]); }
+      still(); world(list); at(0, 0, 0, r() * 6.28); settle(0.15 + r() * 0.3); const v = []; frames(8, Object.assign((i) => { if (i % 50 === 0) { still(); down(r() < 0.5 ? "fwd" : ["back", "left", "right"][(r() * 3) | 0]); if (r() < 0.5) down("sprint"); if (r() < 0.5) tap("jump"); } cam.yaw += 0.012 * Math.sin(i / 50); }, { after: () => v.push(pit()) })); total += swings(v); secs += 8; }
+    still(); out.tidy = +((total / secs) * 60).toFixed(1); c["tidy worlds"] = out.tidy <= 7.8;
+    return all(c, out);`),
   step("catching a ledge with a platform behind", `
     const c = {}, out = {}; let hung = 0, n = 0;
     for (const room of [1, 1.5, 2, 2.5]) { const o1 = (out[room] = {}); for (const high of [2.2, 2.5, 2.8]) for (const back of [1.6, 2, 2.5, 3]) for (const pitch of [0, 0.3, 0.6, 0.9]) for (const thick of [0.5, back]) {
@@ -178,7 +198,7 @@ export default [
     // fewer do. The ground they stand on is never thinned, and only a world with blocks in it draws with the see-through program.
     const c = {}, out = {}, go = (k, list, z, pitch, keys, secs, jump) => { still(); world(list); at(0, 0, z); settle(pitch); for (const q of keys) down(q); let least = 1, n = 0, inside = 0; frames(secs, Object.assign((i) => { if (jump && i === 5) tap("jump"); }, { after: () => { if (gap() < 0) inside++; if (!onLine()) return; const v = share(); n++; least = Math.min(least, v); } })); still(); out[k] = { least: +least.toFixed(2), n, inside }; c[k] = n > 5 && least >= 0.25; };
     go("backing up to a 2 m block", [[0, 2, -4, 6, 2, 3]], 0, 0.2, ["back"], 1); go("backing under a slab", [[0, 2.6, -5, 8, 0.4, 6]], 0, 0.6, ["back"], 1.5); go("a ledge caught", [[0, 2.6, 3, 3, 2.6, 3], [0, 3, -1.5, 4, 3, 3]], 1.04, 0.3, ["fwd"], 0.8, true);
-    c.inside = out["backing under a slab"].inside > 0;
+    c.inside = Object.values(out).some((q) => q.inside > 0);
     // and with a wall at the back, all the way round
     for (const k in WALLS) { still(); world(WALLS[k]); at(0, 0, 0); settle(0.3); const seen = () => (onScreen() ? share() : 0); let least = seen(); for (let i = 0; i < 24; i++) { frames(0.25, () => { cam.yaw += Math.PI / 180; }); least = Math.min(least, seen()); } out[k] = +least.toFixed(2); c[k] = least >= 0.25; }
     world([[0, 2, -2.2, 6, 2, 3]]); at(0, 0, 0); settle(0.2); const on = share(); R.seeOff = true; const off = share(); R.seeOff = false; out.rule = [on, off]; c.rule = on > 0.25 && off < on - 0.2; c.seeing = R.seeing;

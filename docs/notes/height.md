@@ -342,8 +342,17 @@ by blocks but still goes over an edge, as a dodge does; it is to stop there.
 - About 1 in 450 runs through tidy random blocks kept the camera within 0.3 m of a
   block for 0.37 s, over the 0.3 s, along a 4.6 m one the player moved past. Accepted
   as it is. With the least distance (`CAM_LEAST`) the camera may rest in such a place.
-- Backing up to a block of about 2.2 to 3 m, the view goes up to look over it, then
-  comes back down and in as the player gets close to it.
+- **The view still swings up and down by a wall 2.2 to 3.5 m high.** About 0.5 to
+  2.5 m from one there is a line: on one side the view looks over the wall, on the
+  other it stays level at 2.2 m in it. Crossing that line turns the view by 0.5 to
+  0.65 rad, and the distance goes from 5.6 to 2.2 m. `CAM_STICK` widens the line and
+  `CAM_TURN` slows the turn. Left: in random worlds a swing of 0.2 rad or more about
+  every 8 s (7.4 a minute), 10 a minute locked on and circling, 14 to 16 moving about
+  by a 2.2 to 3 m wall. Going 0.5 m to and fro, it swings over and over in 29 of 153
+  places beside a 2.2 m wall, 5 by a 2.6 m one. t59 counts these. Backing up to such
+  a block, the view goes up to look over it, then comes back down and in.
+- With a wall about 1 m thick or less at the player's back, the camera is past it and
+  a fine mesh of the thinned wall covers most of the screen while they stand there.
 - A world's edge or rock behind the player stops the camera at once, by any distance.
 - The outer edge of a world of blocks is the end of its floor, with no wall drawn.
 
@@ -380,7 +389,9 @@ by blocks but still goes over an edge, as a dodge does; it is to stop there.
   every call of the renderer and wants each 5 m higher: **a new effect drawn at a
   fixed height fails it.** The camera's steps share `watch` and `smooth`: no frame
   moves the camera over 1 m beyond the player's own move or turns the view over
-  0.1 rad. Where blocks leave it its least distance (`roomy`) it is within 0.3 m of
+  0.1 rad, and the player is never off it, also when they back off a ledge with a
+  wall at the back. The view's swings beside a wall are counted against bounds a
+  little over what is reached (Known problems). Where blocks leave it its least distance (`roomy`) it is within 0.3 m of
   one for 0.3 s on end at most, and never once all has been still for 0.5 s. They ask it under slabs, off ledges, from a start close
   by, backing up to a low block, catching a ledge with a platform behind, under a
   slab that moves, turning, and in tidy random worlds. **No step holds an allowance:
