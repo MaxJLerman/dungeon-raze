@@ -1,3 +1,4 @@
+import "./env.js";
 import { OpenAPIHono } from "@hono/zod-openapi";
 import { notFoundHandler } from "./middlewares/notFound.js";
 import { onErrorHandler } from "./middlewares/onError.js";
