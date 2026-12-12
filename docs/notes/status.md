@@ -970,6 +970,29 @@
   buttons and the steppers, so the published page plays the first guesses.
   `t26-build` checks the release page with the jump on and with `jump=0`; t54
   has a step for the button.
+- Decided on 2026-12-12, with the owner: **no React (or other UI framework)
+  for now**, even with the Hono backend coming (`backend.md`). The reasons:
+  - The page's UI is eleven screens of fixed markup in the template, switched
+    by `show()`. What changes every frame (the HUD, the touch layer) is drawn
+    from the game loop, where a framework helps least.
+  - React needs JSX and a bundler, so the module build would have to come
+    first. That build is allowed (2026-12-01) but not started, and it touches
+    the host copy, `COOP_BUILD` and `t26-build`. It is a project of its own,
+    not a side effect of a UI choice.
+  - The game's state lives in `G` and changes 60 times a second, and core
+    opens screens from it. A framework would need a bridge to `G` and would
+    have to keep `ENTER_GUARD`, the frame loop's return to the play screen and
+    the rule that pointer lock, fullscreen and audio start in a click or key
+    handler (`zones.md`). The tests find screens by element id.
+  - Hono needs no client framework: the API is plain fetch calls. Its few
+    screens (the email code sign-in, a leaderboard, perhaps an account page)
+    are made the way the ledger is (`08f_ledger.js`). A server-drawn admin or
+    stats page can use Hono's own JSX (`hono/jsx`) with no React in the page.
+  - Revisit when the module build lands and the in-game UI grows into many
+    data-driven screens (inventory, shops, skill trees). Try Preact (the same
+    API at a tenth of the size) or a small `h()` helper first. A website of its
+    own for leaderboards and accounts, outside the game, may use any framework,
+    as it does not touch the game's build.
 - Branch `chore/frontend-folder` (2026-12-12, off `main` at `6ec861c`) moves
   the page project into `frontend/`, so that the backend can sit beside it in
   `backend/`: the sources, the template, `assets/`, `build.mjs`, `test.mjs`,
