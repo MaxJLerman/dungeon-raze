@@ -526,6 +526,30 @@ later release), because a Worker rollback does not undo the schema *(docs)*.
   `ALLOWED_ORIGINS` once more. Sessions are cookies on the old host, so
   players signed in on workers.dev sign in again.
 
+## Notes from `backend/` as built
+
+`backend/` is a Hono app on the `cf` CLI (no Wrangler), not the `api/` folder
+the parts above describe. Found on 2026-12-12, all *(local)*:
+
+- **`Env` comes from `cloudflare.config.ts` through
+  `.cloudflare/types/index.d.ts`, whose import of it has no file extension.**
+  Under `"moduleResolution": "NodeNext"` with `"type": "module"` that import
+  fails, `skipLibCheck` hides the error, and `Env` becomes `any`: every
+  `c.env.X` compiles, typo or not, and autocomplete offers nothing. Keep
+  `"module": "ESNext"` and `"moduleResolution": "Bundler"` in
+  `backend/tsconfig.json`. To check, hover a binding such as `c.env.MODE`: it
+  must show its values, not `any`.
+- **`LOG_LEVEL` is a text binding read from the shell** when the config is
+  evaluated: `LOG_LEVEL=trace npm run dev`, `LOG_LEVEL=warn npm run deploy`.
+  Unset, it is `debug` in development and `info` in production, and any value
+  that is not a pino level fails the build. It is fixed per deploy, so
+  changing production's level means deploying again.
+- **hono-pino ignores a logger passed beside a function.** With
+  `pino: (c) => ({ level })` it builds its own default `pino()` as the root, so
+  `rootLogger` (pretty in dev) goes unused. `backend/src/utils/pinoLogger.ts`
+  returns `rootLogger.child({}, { level: c.env.LOG_LEVEL })` instead; hono-pino
+  keeps the first logger that returns (0.10.3).
+
 ## Taking it all down
 
 `npx wrangler delete` in `api/` and again with `--env staging`;
