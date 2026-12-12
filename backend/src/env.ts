@@ -1,5 +1,5 @@
 import { env as workerEnv } from "cloudflare:workers";
-import { z } from "zod";
+import { z, ZodError } from "zod";
 
 const envSchema = z.object({
   LOG_LEVEL: z.enum([
@@ -13,5 +13,12 @@ const envSchema = z.object({
   ]),
 });
 
-//? Check only: read values from c.env, which stays current when a secret changes.
-envSchema.parse(workerEnv);
+try {
+  //? Check only: read values from c.env, which stays current when a secret changes.
+  envSchema.parse(workerEnv);
+} catch (err) {
+  const error = err as ZodError;
+  console.error("❌ Invalid ENVs:");
+  console.error(z.treeifyError(error));
+  throw err;
+}
