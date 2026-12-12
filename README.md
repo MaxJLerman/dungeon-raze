@@ -19,11 +19,11 @@ a finished game, and nothing in it is balanced by hand yet.
 Run `node build.mjs`, then open `dist/index.html` in a recent desktop Chrome,
 Edge, Firefox or Safari. It runs straight from disk with no server. On a
 desktop it needs a keyboard and a mouse, or a controller. The keys are listed
-under Controls in the game and can be rebound there. Dodge is Space and Interact
-is G. (A plain build, as here, also has a jump, which the published page does
-not have yet: Jump is Space and Dodge is C, Cross or A on a controller, and a
-Jump bar under the touch buttons. Add `?jump=0` to the address to leave it out.
-The dev menu opens a test world of eight courses for it.)
+under Controls in the game and can be rebound there. Jump is Space, Dodge is C
+and Interact is G. Jump is Cross or A on a controller and a Jump bar under the
+touch buttons. Add `?jump=0` to the address to leave the jump out, with Dodge
+back on Space. Play solo's class screen opens a test world of eight courses for
+it, beside Enter the hall.
 
 The page opens on the main menu:
 
@@ -87,8 +87,8 @@ Controls menu rebinds every button, sets the camera speed of the stick and turns
 vibration off. Its Controller layout tab offers two layouts, Shoulder attacks
 (strike with R1 and R2, the default) and Face attacks (strike with Square and
 Triangle), and draws the controller with what every button does. Interact is on
-the attack button, and Cross or A and the D-pad are left empty for a jump (a
-plain build puts Jump on Cross or A) and for abilities to come. Chrome and Edge recognise the most controllers. When a pad is
+the attack button, Jump is on Cross or A, and the D-pad is left empty for
+abilities to come. Chrome and Edge recognise the most controllers. When a pad is
 connected on a touch device the on-screen buttons are hidden, unless that setting
 is turned off.
 
@@ -362,12 +362,12 @@ with what to check in a first session with a friend.
 | `src/08e_coopui.js`  | Co-op: the room screen and the co-op HUD                                                     |
 | `src/07l_blocks.js`  | `drawBlocks()` and `drawRise()`: the moving blocks and the test world's rising floor          |
 | `src/07h_clip.js`, `src/07i_gltf.js`, `src/07j_skin.js`, `src/07k_rig.js` | The character pipeline, page only: the clip player, the glTF reader and the files' loader `ASSETS`, the skinned draw `SKIN`, and the rigged Tanker, its clips and the stand-in crowd |
-| `src/06i_height.js`  | `JUMP`, the jump's numbers, and whether there is a jump (`jumpBuild()`, `jumpOn()`); the player's height, jump, fall and ledge grab; how high attacks, blows, shots and bursts reach; enemies on their level and cover; the classes' moves among blocks |
+| `src/06i_height.js`  | `JUMP`, the jump's numbers, and whether there is a jump (`jumpSwitch`, `jumpBuild()`, `jumpOn()`); the player's height, jump, fall and ledge grab; how high attacks, blows, shots and bursts reach; enemies on their level and cover; the classes' moves among blocks |
 | `src/06j_course.js`  | `enterBlocks()` and `enterCourse()`: into a world of blocks and the test world; its resets, rising floor, squeeze rule, fight and trap |
 | `src/09_main.js`     | Input events, menus, camera, main loop, test hook `window.DF`                               |
 | `src/dev/10_dev.js`  | The dev menu, left out of release builds                                                    |
 | `src/dev/20_lagdial.js` | The co-op lag dial: a co-op run alone over a fake link with ping, jitter and loss        |
-| `src/dev/30_jump.js` | `setJump()`: turns the jump on or off; the dev menu's Jump button, Test world row and tuning steppers |
+| `src/dev/30_jump.js` | The dev menu's Jump button, Test world row and tuning steppers |
 | `assets/`            | The model files the page fetches (bodies, clip sets, `manifest.json`, `CREDITS.md`), committed, made only by `tools/assets/` |
 | `tools/assets/`      | The asset step: raw packs in, `assets/` out (`npm run assets`); the only code that may use npm packages |
 | `relay/`             | The co-op relay, a Cloudflare Worker, not part of the page build                            |

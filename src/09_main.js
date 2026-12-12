@@ -236,6 +236,8 @@ function classRender() {
   b.hidden = !classFor;
   b.toggleAttribute("data-padfirst", !!classFor);
   $("classSub").hidden = !!classFor;
+  // the test world, with the jump only (height.md)
+  $("btnCourse").hidden = !classFor || !jumpBuild();
 }
 // The forward button: into the hall. A solo start clears a line a co-op
 // run left on the main menu ("The host has left."), which would otherwise
@@ -244,6 +246,28 @@ function classGo() {
   if (classFor !== "solo") return;
   coopSay("");
   play();
+}
+// The class screen's Test world button: the test world's middle, whose pads
+// start its courses. Return to base leaves it for the hall.
+function courseGo() {
+  if (classFor !== "solo" || !jumpBuild()) return;
+  coopSay("");
+  enterCourse();
+  play();
+}
+// Turns the jump on or off: its keys and controller button, the Controls
+// screen, the touch layout and the class screen follow. Returns the new
+// setting, which is never saved. The page opens with it on unless the address
+// says jump=0 (boot).
+function setJump(on = !jumpSwitch) {
+  jumpSwitch = !!on;
+  jumpBinds(jumpSwitch);
+  loadOpt();
+  renderControls();
+  classRender();
+  // null when the browser has no WebGL 2, as boot stops before TOUCH.init
+  if (TOUCH.relayout) TOUCH.relayout();
+  return jumpSwitch;
 }
 // Play online on the main menu: straight to the room screen, where the
 // class is chosen once a room is up. A page that cannot play co-op at all
@@ -818,6 +842,9 @@ function boot() {
     $("btnSound").hidden = true;
     return;
   }
+  // the jump is on unless the address says jump=0, as the tests' does
+  jumpSwitch = new URLSearchParams(location.search).get("jump") !== "0";
+  jumpBinds(jumpSwitch);
   loadOpt();
   // an address may choose the figures (07k_rig.js), over the saved choice
   figsFromUrl(location.search);
@@ -1005,6 +1032,7 @@ function boot() {
   $("btnSolo").addEventListener("click", () => openMenu("class", "solo"));
   $("btnCoop").addEventListener("click", playOnline);
   $("btnPlay").addEventListener("click", classGo);
+  $("btnCourse").addEventListener("click", courseGo);
   $("btnResume").addEventListener("click", () => play());
   $("btnEnter").addEventListener("click", () => enterAnswer(true));
   $("btnStay").addEventListener("click", () => enterAnswer(false));
@@ -1205,6 +1233,7 @@ window.DF = {
   courseOf,
   courseAt,
   enterCourse,
+  setJump,
   courseReset,
   courseFoes,
   COURSE_TRAP,

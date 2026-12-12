@@ -1,20 +1,13 @@
-// ---------- the jump's switch: local builds only ----------
-// The jump (src/06i_height.js) is off in the core sources. This turns it on as
-// the page opens, unless the address says jump=0, as the tests' does
-// (docs/notes/height.md).
+// ---------- the jump's menu ----------
+// The jump's switch is core (setJump, 09_main.js): every build opens with it
+// on unless the address says jump=0, as the tests' does (docs/notes/height.md).
+// The menu turns it off and on, opens the test world's courses and tunes the
+// numbers.
 
-// Turns the jump on or off: its keys and controller button, the Controls
-// screen and the touch layout follow. Returns the new setting, which is never
-// saved.
-function setJump(on = !DEV.jump) {
-  DEV.jump = !!on;
-  jumpBinds(DEV.jump);
-  loadOpt();
-  renderControls();
-  // null when the browser has no WebGL 2, as boot stops before TOUCH.init
-  if (TOUCH.relayout) TOUCH.relayout();
+// The menu's Jump button: the switch, then the menu's own label
+function devJumpFlip() {
+  setJump();
   devRender();
-  return DEV.jump;
 }
 // Opens the test world (genCourse) at the course id's pad, or at the middle
 // with none, and plays
@@ -101,7 +94,7 @@ if (devHost(location)) {
   row.className = "row";
   row.innerHTML = '<button type="button" id="devJump"></button>';
   $("devFrames").after(row);
-  $("devJump").addEventListener("click", () => setJump());
+  $("devJump").addEventListener("click", devJumpFlip);
   // the test world, and a button for each of its courses
   const courses = document.createElement("div");
   courses.className = "row";
@@ -131,6 +124,5 @@ if (devHost(location)) {
   for (const b of tune.querySelectorAll("[data-dev-tune]")) b.addEventListener("click", () => devTune(b.dataset.devTune, +b.dataset.dir));
   $("devTuneReset").addEventListener("click", devTuneReset);
   devTuneShow();
-  Object.assign(DF, { setJump, devCourse, devTune, devTuneReset, devTuneText, devTuneLoad });
-  setJump(new URLSearchParams(location.search).get("jump") !== "0");
+  Object.assign(DF, { devCourse, devTune, devTuneReset, devTuneText, devTuneLoad });
 }

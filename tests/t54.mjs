@@ -1,6 +1,7 @@
 // The jump's switch, its keys and its controller button (docs/notes/height.md):
 // the tables with it on and off, what an old save gives, what a save made with
-// it on holds, the Controls screen, and the dev menu's button.
+// it on holds, the Controls screen, the class screen's Test world button and
+// the dev menu's button.
 // Run with: node build.mjs && JUMP=1 SCRIPT=$PWD/tests/t54.mjs node test.mjs title
 // Every step returns an object with a boolean `pass`.
 const HELP = `
@@ -27,9 +28,9 @@ const step = (name, body, extra = {}) => ({
 });
 
 export default [
-  step("the jump is on in a plain build, with its defaults", `
+  step("the jump is on as the page opens, with its defaults", `
   const c = {};
-  c.build = DF.jumpBuild() === true && DF.jumpOn() === true && DF.DEV.jump === true;
+  c.build = DF.jumpBuild() === true && DF.jumpOn() === true;
   c.keys = DF.DEFAULT_BINDS.jump === "Space" && DF.DEFAULT_BINDS.dodge === "KeyC";
   c.bound = eq(keys(), ["KeyC", "Space"]) && sound();
   c.pad = DF.DEFAULT_PAD.jump === "P:0" && DF.PAD_LAYOUTS.shoulder.jump === "P:0" && DF.PAD_LAYOUTS.face.jump === "P:0";
@@ -195,11 +196,27 @@ export default [
   return { ...all(c), got };`),
   step("the dev menu's button", `
   const b = q("#devJump"), c = {};
-  DF.show("title"); DF.openMenu("dev");
+  DF.setJump(false); DF.show("title"); DF.setJump(true); DF.openMenu("dev");
+  // the menu draws its labels as it shows (a MutationObserver)
+  await null;
   c.shown = !!b && b.getClientRects().length > 0 && b.textContent === "Jump: on";
   b.click(); c.off = DF.jumpBuild() === false && b.textContent === "Jump: off";
   b.click(); c.on = DF.jumpBuild() === true && b.textContent === "Jump: on";
   DF.show("title");
+  return all(c);`),
+  step("the class screen's Test world button", `
+  const b = q("#btnCourse"), c = {}, was = G.manual;
+  G.manual = true;
+  DF.show("title"); q("#btnSolo").click();
+  c.shown = b.getClientRects().length > 0 && b.textContent === "Test world";
+  DF.setJump(false); c.offHidden = b.hidden;
+  DF.setJump(true); c.onShown = !b.hidden;
+  b.click();
+  c.inCourse = G.zone === "course" && G.state === "play" && !!G.course && G.course.at === null;
+  DF.enterHub(); DF.show("title");
+  // from the pause screen the class screen has no way forward
+  DF.openMenu("class"); c.pauseHidden = b.hidden;
+  DF.show("title"); G.manual = was;
   return all(c);`),
   // for the eye: the Controls screen and the pad drawing with the jump
   step("the pictures", `DF.show("title"); DF.openMenu("controls"); q("#tabLayout").click(); await new Promise((r) => setTimeout(r, 300));

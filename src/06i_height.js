@@ -19,11 +19,14 @@ const JUMP = {
   grabV: 2, // a ledge is caught only while rising slower than this
   body: 1.8, // the player's height
 };
-// Whether this build has the jump at all: its action in the binds, on the
-// Controls screen and in the touch layout. Only the dev files switch it on
-// (DEV.jump), so a release build never has it.
+// The jump's switch: off until the page turns it on as it opens (09_main.js,
+// unless the address says jump=0), so the host copy never has it. Set only by
+// setJump.
+let jumpSwitch = false;
+// Whether the page has the jump at all: its action in the binds, on the
+// Controls screen and in the touch layout.
 function jumpBuild() {
-  return !!(DEV && DEV.jump);
+  return jumpSwitch;
 }
 // Whether the player can jump now, and whether height counts in a fight.
 // Co-op knows nothing of height yet.
