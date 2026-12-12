@@ -543,7 +543,18 @@ the parts above describe. Found on 2026-12-12, all *(local)*:
   evaluated: `LOG_LEVEL=trace npm run dev`, `LOG_LEVEL=warn npm run deploy`.
   Unset, it is `debug` in development and `info` in production, and any value
   that is not a pino level fails the build. It is fixed per deploy, so
-  changing production's level means deploying again.
+  changing production's level means deploying again. In development the
+  config also reads `backend/.env` itself (`loadEnvFile`), the shell winning.
+- **The Vite plugin fills only `bindings.secret()` from `.env` and
+  `.dev.vars`.** Its docs say "variables and secrets", but miniflare's
+  `resolveLocalBindings` (5.20261208.1) passes every other binding through
+  untouched, and copies only `CLOUDFLARE_*` names into `process.env`, so
+  neither a text binding nor the config sees the rest. That is why the config
+  loads `.env` for `LOG_LEVEL`. Secrets such as database credentials take the
+  built-in route: declare `bindings.secret()` and put the local value in
+  `.env` (ignored for secrets once a `.dev.vars` exists). A secret is never
+  written into the build. A Hyperdrive binding reads its local connection
+  string from `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_<NAME>`.
 - **hono-pino ignores a logger passed beside a function.** With
   `pino: (c) => ({ level })` it builds its own default `pino()` as the root, so
   `rootLogger` (pretty in dev) goes unused. `backend/src/utils/pinoLogger.ts`
