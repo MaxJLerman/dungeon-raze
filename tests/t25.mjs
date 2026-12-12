@@ -203,7 +203,7 @@ const crocSteps = [
   cstep("a sticky bomb on it drops off as it goes under", `
   begin(); until(() => e.mode === "land", 25); until(() => e.state === "chase", 3);
   // a bomb on its back with the fuse held off, then it dives
-  G.bombs = [{ x: e.x, y: 1.1, z: e.z, e, ox: 0, oz: 0, t: 60 }]; const b = G.bombs[0];
+  G.bombs = [{ x: e.x, y: 1.1, lv: 0, z: e.z, e, ox: 0, oz: 0, t: 60 }]; const b = G.bombs[0];
   DF.sim(0.2, keep); const rode = b.e === e && Math.hypot(b.x - e.x, b.z - e.z) < 1e-6;
   e.landT = 0; until(() => e.hidden, 6); DF.sim(1 / 60, keep);
   const at = { x: b.x, z: b.z }, off = { e: b.e, y: b.y, hidden: e.hidden };

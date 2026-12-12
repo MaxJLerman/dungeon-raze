@@ -1,6 +1,16 @@
 // Touch layout: honeycomb geometry, sizes, hit shapes, problem checks and the size sweep.
 // Run with: SCRIPT=$PWD/tests/t13.mjs node test.mjs title
 // Every step returns an object with a boolean `pass`.
+// the sizes the sweeps try: [W, H, insets]
+const CASES = `
+    const cases = [];
+    const phoneIns = (s) => [Z, { l: 24, r: 24, t: 0, b: 0 }, ...(s >= 320 ? [{ l: 47, r: 47, t: 0, b: 21 }] : [])];
+    for (let s = 280; s <= 499; s += 10)
+      for (const q of [16 / 9, 2, 19.5 / 9, 20 / 9, 22 / 9, 2.65])
+        for (const ins of phoneIns(s)) cases.push([Math.round(s * q), s, ins]);
+    for (let s = 500; s <= 1100; s += 10)
+      for (const q of [1.2, 4 / 3, 1.43, 1.5, 1.6])
+        for (const ins of [Z, { l: 0, r: 0, t: 0, b: 20 }]) cases.push([Math.round(s * q), s, ins]);`;
 const step = (name, body) => ({
   name,
   eval: `(() => { const { touchLayout, layoutProblems, hexContains } = DF;
@@ -127,15 +137,7 @@ export default [
     const r = { move: layoutProblems(a).some((x) => /score over move/.test(x)), btn: layoutProblems(b).some((x) => /over score/.test(x)),
       pause: layoutProblems(c).some((x) => /score/.test(x)) };
     return { pass: all(r), ...r };`),
-  step("sweep", `
-    const cases = [];
-    const phoneIns = (s) => [Z, { l: 24, r: 24, t: 0, b: 0 }, ...(s >= 320 ? [{ l: 47, r: 47, t: 0, b: 21 }] : [])];
-    for (let s = 280; s <= 499; s += 10)
-      for (const q of [16 / 9, 2, 19.5 / 9, 20 / 9, 22 / 9, 2.65])
-        for (const ins of phoneIns(s)) cases.push([Math.round(s * q), s, ins]);
-    for (let s = 500; s <= 1100; s += 10)
-      for (const q of [1.2, 4 / 3, 1.43, 1.5, 1.6])
-        for (const ins of [Z, { l: 0, r: 0, t: 0, b: 20 }]) cases.push([Math.round(s * q), s, ins]);
+  step("sweep", `${CASES}
     let n = 0, fails = [], minFlat = 1e9, minGap = 1e9, minMap = 1e9, minScale12 = 9, side = 0, minSide = 1e9;
     // the score box under the vitals, or beside them where the boss box is under them
     const scoreAt = (L) => { const s = L.score, v = L.vitals;
@@ -159,4 +161,60 @@ export default [
       if (size === 1.2) minScale12 = Math.min(minScale12, L.scale);
     }
     return { pass: fails.length === 0, cases: n, fails, minFlat, minGap, minMap, minScale12, side, minSide };`),
+  step("the jump bar", `
+    // a ninth button of a build with the jump (height.md): a long flat hexagon
+    // under Ability and left of Dodge, the rest nudged up to make room
+    const o = { size: 1, notch: true }, A = touchLayout(905, 412, Z, o), L = touchLayout(905, 412, Z, { ...o, jump: true }), j = L.jump || {};
+    const c = { x: near(j.x, 416, 1), y: near(j.y, 358, 1), w: near(j.w, 297, 1), h: near(j.h, 46, 1), eight: L.btns.length === 8,
+      up: A.btns.every((b) => near(b.y - by(L, b.act).y, 7, 1)), still: A.btns.every((b) => b.x === by(L, b.act).x && b.d === by(L, b.act).d) };
+    const shape = (dx, dy) => DF.barContains(j, j.x + dx, j.y + dy);
+    const p = 0.29 * 46, mid = { centre: shape(j.w / 2, 23), left: shape(1, 23), right: shape(j.w - 1, 23), top: shape(p + 1, 1), bottom: shape(j.w - p - 1, 45),
+      corners: [[3, 3], [j.w - 3, 3], [3, 43], [j.w - 3, 43]].every(([x, y]) => !shape(x, y)), out: !shape(-1, 23) && !shape(j.w + 1, 23) && !shape(j.w / 2, -1) && !shape(j.w / 2, 47) };
+    return { pass: all(c) && all(mid), ...c, ...mid, jump: L.jump };`),
+  step("the bar's rules", `${CASES}
+    let n = 0, fails = [], minW = 1e9, maxLift = 0, coverCard = 0;
+    const bottom = (b) => b.y + b.d * 0.433;
+    for (const [W, H, ins] of cases) for (const size of [0.8, 1, 1.2]) for (const notch of [true, false]) {
+      n++;
+      const L = touchLayout(W, H, ins, { size, notch, jump: true }), j = L.jump || {};
+      // the same size without the bar
+      const A = touchLayout(W, H, ins, { size: L.scale, notch });
+      const g = L.g, sp = by(L, "special"), dg = by(L, "dodge"), p = layoutProblems(L);
+      const q = L.close, over = q.x < j.x + j.w - 0.01 && j.x < q.x + q.w - 0.01 && q.y < j.y + j.h && j.y < q.y + q.h;
+      if (over) coverCard++;
+      const lift = by(A, "light").y - by(L, "light").y;
+      const c = { h: j.h === 46, y: near(j.y, bottom(sp) + g, 0.01), right: near(j.x + j.w, dg.x - dg.d / 2 - g, 0.01),
+        x: near(j.x, Math.max(L.move.x1 + g, 0.46 * W), 0.01), w: j.w >= 88, clean: p.length === 0,
+        scale: size > 1 || L.scale === size,
+        // the plaque card covers the bar only where it would else be too narrow
+        card: !over || j.x - g - (L.dpad.x + L.dpad.d / 2 + g) < 150,
+        // the whole cluster rises as one, only as far as the bar needs: its
+        // bottom is then as far from the edge as Dodge's is without it
+        lift: lift >= 0 && A.btns.every((q) => near(q.y - by(L, q.act).y, lift, 0.01) && q.x === by(L, q.act).x),
+        low: lift > 0.01 ? near(j.y + j.h, bottom(by(A, "dodge")), 0.01) : j.y + j.h <= bottom(by(A, "dodge")) + 0.01 };
+      if (!all(c) && fails.length < 10) fails.push({ W, H, ins, size, notch, scale: L.scale, p: p.slice(0, 3), bad: Object.keys(c).filter((k) => !c[k]) });
+      minW = Math.min(minW, j.w); maxLift = Math.max(maxLift, lift);
+    }
+    return { pass: fails.length === 0, cases: n, fails, minW, maxLift, coverCard };`),
+  step("problems catches the bar", `
+    const base = touchLayout(852, 393, Z, { size: 1, notch: true, jump: true });
+    const named = (f) => { const L = JSON.parse(JSON.stringify(base)); f(L.jump || {}, L); return layoutProblems(L).some((x) => /jump/.test(x)); };
+    const c = { base: !!base.jump && layoutProblems(base).length === 0,
+      dodge: named((j, L) => { j.x = by(L, "dodge").x - j.w; }),
+      ability: named((j, L) => { j.y -= 4; }),
+      stick: named((j, L) => { j.x = L.move.x1 - 20; }),
+      bottom: named((j, L) => { j.y = L.H - j.h + 5; }),
+      pause: named((j, L) => { L.pause = { ...j }; }),
+      prompt: named((j, L) => { L.prompt = { ...j }; }),
+      low: named((j) => { j.h = 40; }), narrow: named((j) => { j.x += j.w - 60; j.w = 60; }) };
+    return { pass: all(c), ...c, problems: layoutProblems(base) };`),
+  step("without the bar", `
+    // no jump asked for is today's layout, number for number
+    const out = {}, same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    for (const [W, H, ins] of [[905, 412, Z], [448, 280, Z], [667, 375, Z], [802, 293, Z], [667, 375, { l: 47, r: 47, t: 0, b: 21 }], [1180, 820, Z]])
+      for (const size of [0.8, 1, 1.2]) {
+        const a = touchLayout(W, H, ins, { size, notch: true }), b = touchLayout(W, H, ins, { size, notch: true, jump: false });
+        out[W + "x" + H + (ins.l ? "n" : "") + " " + size] = a.jump === null && same(a, b);
+      }
+    return { pass: all(out), ...out };`),
 ];

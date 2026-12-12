@@ -112,14 +112,15 @@ const HUD = (() => {
   // looking down, which puts an enemy straight ahead above the screen centre.
   // The box grows with the enemy's size on screen. This only reads.
   function looked(e, s) {
-    const m = R.toScreen(e.x, e.y + e.def.top * 0.55, e.z);
+    const m = R.toScreen(e.x, (e.lv || 0) + e.y + e.def.top * 0.55, e.z);
     if (!m) return false;
     const W = canvas.clientWidth,
       H = canvas.clientHeight,
       hh = Math.abs(m[1] - s[1]);
     if (Math.abs(m[0] - W / 2) > 0.1 * H + 0.5 * hh) return false;
     if (Math.abs(m[1] - H / 2) > 0.28 * H + hh) return false;
-    return G.world.los(G.player.x, G.player.z, e.x, e.z);
+    // past walls and blocks (inSight; the flat line with no blocks)
+    return inSight(e);
   }
   function update(dt) {
     const p = G.player;
@@ -197,7 +198,7 @@ const HUD = (() => {
     // lock reticle
     const L =
       p.lock && !p.lock.dead
-        ? R.toScreen(p.lock.x, p.lock.def.top * 0.55 + p.lock.y, p.lock.z)
+        ? R.toScreen(p.lock.x, p.lock.def.top * 0.55 + (p.lock.lv || 0) + p.lock.y, p.lock.z)
         : null;
     if (L) {
       el.ret.style.display = "block";
@@ -216,7 +217,7 @@ const HUD = (() => {
       // a disguised one is drawn while hidden (vis) but has no tag
       if (n >= ebars.length || e.dead || !e.vis || e.hidden || e === boss) return;
       if (Math.hypot(e.x - p.x, e.z - p.z) > 26) return;
-      const s = R.toScreen(e.x, e.def.top + 0.25, e.z);
+      const s = R.toScreen(e.x, (e.lv || 0) + e.def.top + 0.25, e.z);
       if (!s) return;
       // the name shows while looked at or locked, and fades after; the bars
       // show once it has noticed the player or been hurt
@@ -303,11 +304,11 @@ const HUD = (() => {
     el.vigW.style.opacity = (G.flashWhite * 0.35).toFixed(2);
     // only while playing: a menu opened mid-transition must not be blacked out
     el.fade.style.opacity = (G.state === "play" ? G.fade : 0).toFixed(2);
-    // the hall has nothing to explore, so it has no minimap
-    const hub = G.zone === "hub";
-    el.map.style.display = hub ? "none" : "";
+    // the hall and a world of blocks have nothing to explore, so no minimap
+    const cave = G.zone === "cave";
+    el.map.style.display = cave ? "" : "none";
     mapT -= dt;
-    if (mapT <= 0 && !hub) {
+    if (mapT <= 0 && cave) {
       mapT = 0.1;
       drawMap();
     }
@@ -317,7 +318,7 @@ const HUD = (() => {
     // that are near, in sight and in view. A shelf's or a mouth's letter is
     // sealed while its rank's mouth is.
     const on = [];
-    if (hub) {
+    if (G.zone === "hub") {
       const sees = G.world.losHigh || G.world.los;
       for (const q of G.world.portals) {
         const d = Math.hypot(q.x - p.x, q.z - p.z),
@@ -410,10 +411,10 @@ const HUD = (() => {
   // and while a break plays the block keeps what it showed.
   function scoreHud(dt) {
     const r = G.run,
-      hub = G.zone === "hub";
-    if (el.scHub !== hub) {
-      el.scHub = hub;
-      el.score.hidden = hub;
+      off = G.zone !== "cave";
+    if (el.scOff !== off) {
+      el.scOff = off;
+      el.score.hidden = off;
     }
     // a new run (or points taken back) shows at once; a gain counts up
     if (r.score < sc.shown) sc.shown = sc.from = sc.to = r.score;
@@ -717,6 +718,8 @@ const HUD = (() => {
       " guard, tap to parry · " +
       k("dodge") +
       " dodge · " +
+      // the jump only while it works (height.md)
+      (jumpOn() ? k("jump") + " jump · " : "") +
       k("lock") +
       " lock on · " +
       k("special") +

@@ -78,8 +78,8 @@
   },
   "clips": {
     "core": {
-      "file": "core.514f6f9d.glb",
-      "bytes": 339024,
+      "file": "core.df14a397.glb",
+      "bytes": 435984,
       "hip": 0.9491,
       "clips": {
         "stand": {
@@ -145,6 +145,21 @@
         "consume": {
           "dur": 1.3333,
           "frames": 41,
+          "loop": false
+        },
+        "jump_start": {
+          "dur": 1.3333,
+          "frames": 41,
+          "loop": false
+        },
+        "jump_loop": {
+          "dur": 2.5,
+          "frames": 76,
+          "loop": true
+        },
+        "jump_land": {
+          "dur": 1.2667,
+          "frames": 39,
           "loop": false
         }
       }

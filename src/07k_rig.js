@@ -146,8 +146,9 @@ function rigCheck(look, clsId) {
   else if (tab) {
     const names = [
       ...Object.values(tab.loco || {}),
-      ...Object.values(tab.states || {}).map((e) => e.clip),
+      ...Object.values(tab.states || {}).flatMap((e) => (e.start ? [e.clip, e.start] : [e.clip])),
       ...Object.values(tab.moves || {}).map((e) => e.clip),
+      ...(tab.land ? [tab.land.clip] : []),
     ];
     const miss = names.filter((n) => !rigClipOf(look, n));
     if (miss.length) why = "no set of " + look.clips.join(", ") + " holds " + miss.join(", ");
@@ -204,9 +205,17 @@ function rigMake(f, look) {
     kState: null,
     kMove: null,
     kPar: false,
+    kLand: false,
     kT: 0,
     drawnT: -Infinity,
     fadeT: -Infinity,
+    // whether the last pose was a clip's (false: rigFallback's); the landing:
+    // landT as last drawn, when the last one began (G.t) and the seconds into
+    // its clip this frame (-1: none)
+    onClip: false,
+    landT: 0,
+    landAt: -Infinity,
+    landS: -1,
   };
   rig.scM[0] = rig.scM[5] = rig.scM[10] = look.sc;
   rig.scM[15] = 1;
@@ -355,7 +364,11 @@ const rigFallback = (() => {
 // pelvis to locomotion, and `len`, the state's own length in the simulation
 // (a number, or a function of the class), onto which the clip is stretched;
 // a state with no `len` plays its clip at the clip's speed and holds its last
-// frame, or loops. `parry` is the guard inside its parry window. `moves`: a
+// frame, or loops. A state with a `start` plays that clip first, then its own
+// (`air`: the take-off, then the flight's loop). `parry` is the guard inside its
+// parry window. `land`: the clip a landing plays over locomotion (the whole
+// body in free, the legs under the guard's arms) for `len` seconds of G.t, its
+// first `to` seconds stretched onto them. `moves`: a
 // move's clip and its marks, [start, hit, end] in the clip's seconds, `hit`
 // the frame the hand that hits is fastest (node tools/assets/marks.mjs), so
 // clipTime puts the hit on screen as the active window opens.
@@ -375,7 +388,14 @@ const RIG_CLIPS = {
       gbreak: { clip: "shield_break", len: 1.0 },
       heal: { clip: "consume", upper: true, len: 0.9 },
       dead: { clip: "death" },
+      // a jump's take-off (timed by the speed left, as airPose tells it), then
+      // the loop; a walk off an edge has the loop alone
+      air: { clip: "jump_loop", start: "jump_start" },
     },
+    // the crouch and the rise back up (to frame 24 of 38, the pelvis back at
+    // its height), 4 times its speed so that the landing ends standing rather
+    // than at the bottom of the crouch
+    land: { clip: "jump_land", len: 0.2, to: 24 / 30 },
     moves: {
       t1: { clip: "sword_a", marks: [0, 7 / 30, 42 / 30] },
       t2: { clip: "sword_b", marks: [0, 7 / 30, 16 / 30] },
@@ -391,6 +411,11 @@ const RIG_FALLBACK = {
   tanker: {
     held: "no free clip: being seized, the arms thrown up against the grip (the Warden's seize also lifts the block root to its chest)",
     execute: "no free clip: the finishing blow's lunge and strike",
+    // a ruling (2026-12-11): UAL2's ClimbUp_1m, which the design named, is a
+    // running hop up a 1 m step that repeats, its hands at 1.1 m on frame 0,
+    // and no pack has a hang or a mantle; a clip for them waits for Stage 2
+    hang: "no hang clip in the packs (UAL2's ClimbUp_1m is a running hop up a 1 m step that repeats, its hands at 1.1 m on frame 0): the block's ledge pose, the hands at the edge and the body let down to them",
+    climb: "no mantle clip in the packs (UAL2's ClimbUp_1m is a running hop up a 1 m step that repeats): the block's climb, the hands pressing on the edge as the body rises past",
   },
 };
 // How long a change of state or move blends from the pose drawn before it,
@@ -425,6 +450,12 @@ const rigPose = (() => {
   function rigPh(rig, name, ph) {
     const r = rig.cl[name];
     return r ? ph * r.c.dur : 0;
+  }
+  // Seconds since a jump's take-off, told by the speed left as airPose tells it
+  // (a hit in mid-jump begins "air" again, so its time cannot be used), or -1
+  // for a flight no jump began (a walk off an edge, a ledge let go of)
+  function rigFlight(ent) {
+    return ent.leapt ? Math.max(0, (leapV() - rigNum(ent.vy)) / gravity()) : -1;
   }
   // o and oh blended toward the named clip at time ct by k
   function rigMix(rig, name, ct, k, o, oh) {
@@ -488,11 +519,22 @@ const rigPose = (() => {
       e = tab.states[par ? "parry" : "guard"] || null;
     } else if (tab && st !== "free") e = tab.states[st] || null;
     const onClip = !!tab && (st === "free" || !!e && !!rig.cl[e.clip]);
+    // a landing: landT rose since the last draw (a new one sets it to LAND.t,
+    // which lasts too short for the clip). It plays in free and guard, as the
+    // block figure's crouch does, for the clip's len of G.t
+    const now = G.t,
+      lt = rigNum(ent.landT),
+      ld = tab && tab.land && rig.cl[tab.land.clip] ? tab.land : null;
+    if (lt > rig.landT + 1e-9) rig.landAt = now - Math.max(0, LAND.t - lt);
+    rig.landT = lt;
+    const ls = now - rig.landAt,
+      land = !!ld && (st === "free" || st === "guard") && !ent.air && ls >= 0 && ls < ld.len;
+    rig.landS = land ? ls : -1;
+    rig.onClip = onClip;
     // a change of state or move, or the state begun again (its time went
     // back), blends from the pose last drawn if that was drawn just before
-    const now = G.t,
-      age = now - rig.drawnT;
-    if (st !== rig.kState || mv !== rig.kMove || par !== rig.kPar || (e && t < rig.kT)) {
+    const age = now - rig.drawnT;
+    if (st !== rig.kState || mv !== rig.kMove || par !== rig.kPar || land !== rig.kLand || (e && t < rig.kT)) {
       if (age > 0 && age <= RIG_STALE) {
         rig.from.set(rig.rot);
         for (let c = 0; c < 3; c++) rig.fromHip[c] = rig.hip[c];
@@ -501,6 +543,7 @@ const rigPose = (() => {
       rig.kState = st;
       rig.kMove = mv;
       rig.kPar = par;
+      rig.kLand = land;
     }
     rig.kT = t;
     rig.drawnT = now;
@@ -508,23 +551,35 @@ const rigPose = (() => {
     else {
       const o = rig.rot,
         oh = rig.hip;
-      if (!e || e.upper) rigLoco(rig, tab.loco, ent, cls, !!ent.lock || st === "guard", o, oh);
+      if (land) rigSample(rig.cl[ld.clip], (ls / ld.len) * ld.to, o, oh);
+      else if (!e || e.upper) rigLoco(rig, tab.loco, ent, cls, !!ent.lock || st === "guard", o, oh);
       if (e) {
-        const r = rig.cl[e.clip],
-          m = mv ? MOVES[mv] : null,
-          ln = typeof e.len === "function" ? (cls ? e.len(cls, ent) : 0) : rigNum(e.len),
-          ct = m ? clipTime(e.marks, m.wind, m.act, m.rec, t) : ln > 0 ? (t / ln) * r.c.dur : t;
+        let r = rig.cl[e.clip],
+          ct;
+        const m = mv ? MOVES[mv] : null,
+          ln = typeof e.len === "function" ? (cls ? e.len(cls, ent) : 0) : rigNum(e.len);
+        if (e.start) {
+          // the start clip from the take-off, then this one from the start's end
+          const r0 = rig.cl[e.start],
+            fl = rigFlight(ent);
+          if (r0 && fl >= 0 && fl < r0.c.dur) {
+            r = r0;
+            ct = fl;
+          } else ct = fl >= 0 ? fl - (r0 ? r0.c.dur : 0) : t;
+        } else ct = m ? clipTime(e.marks, m.wind, m.act, m.rec, t) : ln > 0 ? (t / ln) * r.c.dur : t;
         if (e.upper) {
           rigSample(r, ct, rig.pA, rig.hA);
           poseMask(o, o, rig.pA, rig.upper);
         } else rigSample(r, ct, o, oh);
       }
-      // the root: the block root's place, yaw and scale, sunk as it is in
-      // water, never tilted or lifted (the clip lies the body down itself)
+      // the root: the block root's place, yaw and scale, at the height of the
+      // body (let down as the block figure is while it eases off a ledge) and
+      // sunk as it is in water, never tilted or lifted (the clip lies the body
+      // down itself)
       const rp = f.root,
         sc = rig.look.sc;
-      sinkNd.root.p[1] = 0;
-      sinkInWater(sinkNd, rp.p[0], rp.p[2]);
+      sinkNd.root.p[1] = bodyY(ent) + (f.ledge ? f.ledge.dy : 0);
+      sinkInWater(sinkNd, rp.p[0], rp.p[2], feetY(ent));
       M4.trs(rig.rootM, rp.p[0], sinkNd.root.p[1], rp.p[2], 0, rp.r[1], 0, rp.s[0] * sc, rp.s[1] * sc, rp.s[2] * sc);
     }
     // held in [0, 1]: a clock that went back never blends past the old pose,

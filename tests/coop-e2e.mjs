@@ -19,6 +19,8 @@ const DIST = path.join(ROOT, "dist");
 const PORT = 8123;
 const PAGE = "http://localhost:" + PORT + "/";
 const RELAY = "ws://localhost:8787";
+// a plain build's jump is off here unless JUMP is set, as in test.mjs
+const opened = (url) => (process.env.JUMP ? url : url + (url.includes("?") ? "&" : "?") + "jump=0");
 const CODE_RE = /^[A-HJKMNP-Z2-9]{6}$/;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -142,7 +144,7 @@ async function openPage(name, { v0 = false } = {}) {
   p.on("pageerror", (e) => errs.push(name + ": PAGEERROR " + e.message));
   // Play online needs nothing in the address. A friend's page keeps the
   // old ?coop=1, which links already sent still carry and which does nothing.
-  await p.goto(PAGE + (/friend/i.test(name) ? "?coop=1" : ""));
+  await p.goto(opened(PAGE + (/friend/i.test(name) ? "?coop=1" : "")));
   await prep(p);
   pages.push(p);
   p.__name = name;
@@ -454,7 +456,7 @@ async function main() {
       return got.join();
     });
     assert.equal(link, PAGE + "?room=" + code);
-    await friend.goto(link);
+    await friend.goto(opened(link));
     await prep(friend);
     friend.__name = "friend";
     // the room screen, the code filled in, and nothing sent yet

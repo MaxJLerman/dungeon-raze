@@ -223,6 +223,7 @@ function openMenu(which, why) {
     renderPicker();
     classRender();
   } else if (which === "coop") renderPicker();
+  else if (which === "howto") howtoJump();
   show(which);
   // only a screen that shows can be measured
   cardsReveal();
@@ -271,6 +272,23 @@ const both = (kb, touch, pad = kb) =>
   '</span><span class="lk-pad">' +
   pad +
   "</span>";
+// How to play's Jump line, shown only while the jump works (jumpOn): the
+// jump's and Dodge's keys as bound, for a keyboard, a touch screen and both
+// pad families. With the jump off the screen is today's.
+function howtoJump() {
+  const li = $("howJump"),
+    on = jumpOn(),
+    pad = (a) =>
+      '<span class="ps">' + padName(PAD_BIND[a], "ps") + '</span><span class="xb">' + padName(PAD_BIND[a], "xb") + "</span>";
+  li.hidden = !on;
+  li.innerHTML = on
+    ? "<b>Jump</b> with <b>" +
+      both(keyName(BIND.jump), "the Jump bar", pad("jump")) +
+      "</b>, <b>dodge</b> with <b>" +
+      both(keyName(BIND.dodge), "the Dodge button", pad("dodge")) +
+      "</b>. A jump clears a slam along the floor, not a swing. Push into a ledge you just miss to hang from it; push on, or jump, to climb, and pull away to drop."
+    : "";
+}
 // On a phone on its side the cards are one line that scrolls sideways (the
 // template's short-screen rules). This brings the chosen card into it,
 // clear of the side padding. A grid, or a hidden line, is left as it is.
@@ -464,47 +482,147 @@ function finishRebind(code) {
   renderPicker();
 }
 
-// How far behind the pivot (vx, 1.62, vz) the camera may sit, up to D, looking
-// along yaw and pitch: the furthest spot with room for the camera (CAM_ROOM
-// from rock, the vault and the floor) that the line from the pivot reaches
-// without passing through any of them (CAM_SIGHT). Only the camera's own spot
-// needs the room. Asked of the whole line, a wall beside the player (the pivot
-// sits 0.6 m to their right) pulled the camera in to its least distance with
-// nothing between the two, at every tight corner.
+// How far behind the pivot (vx, py + 1.62, vz) the camera may sit, up to D,
+// looking along yaw and pitch (py is the height it follows, cam.py): the furthest
+// spot with room for the camera (CAM_ROOM from rock, the vault, the floor and
+// blocks) that the line from the pivot reaches without passing through any of
+// them (CAM_SIGHT). Only the camera's own spot needs the room. Asked of the
+// whole line, a wall beside the player (the pivot sits 0.6 m to their right)
+// pulled the camera in to its least distance with nothing between the two, at
+// every tight corner. Among blocks the least distance is camRest's, and the answer
+// is to the centimetre, as the camera follows it.
 const CAM_ROOM = 0.4,
   CAM_SIGHT = 0.05,
   CAM_MIN = 0.6;
-function camReach(w, vx, vz, yaw, pitch, D) {
+function camReach(w, vx, vz, yaw, pitch, D, py = 0) {
   const fx = Math.sin(yaw),
     fz = Math.cos(yaw),
     cp = Math.cos(pitch),
     sp = Math.sin(pitch),
-    N = 32;
+    N = 32,
+    y0 = py + 1.62,
+    n = w.blocks.length,
+    stop = n ? blockRay(w, vx, y0, vz, vx - fx * cp * D, y0 + sp * D, vz - fz * cp * D) : 1,
+    // 0 where the line is stopped, 2 where the camera has room, else 1
+    spot = (t) => {
+      const x = vx - fx * cp * D * t,
+        y = y0 + sp * D * t,
+        z = vz - fz * cp * D * t,
+        f = w.fieldAt(x, z),
+        c = w.ceilAt(x, z) - y,
+        up = y - w.floorAt(x, z);
+      if (f < CAM_SIGHT || c < CAM_SIGHT || up < CAM_SIGHT || t > stop) return 0;
+      return f >= CAM_ROOM && c >= CAM_ROOM && up >= 0.35 && (!n || blockGap(w, x, y, z) >= CAM_ROOM) ? 2 : 1;
+    };
   let best = 0;
-  for (let i = 1; i <= N; i++) {
-    const t = i / N,
-      x = vx - fx * cp * D * t,
-      y = 1.62 + sp * D * t,
-      z = vz - fz * cp * D * t,
-      f = w.fieldAt(x, z),
-      c = w.ceilAt(x, z) - y;
-    if (f < CAM_SIGHT || c < CAM_SIGHT || y < CAM_SIGHT) break;
-    if (f >= CAM_ROOM && c >= CAM_ROOM && y >= 0.35) best = t;
-  }
-  return Math.max(CAM_MIN, D * best);
+  for (let i = 1, s; i <= N && (s = spot(i / N)); i++) if (s === 2) best = i / N;
+  if (n && best < 1) for (let h = 0.5 / N; h > 1e-3; h /= 2) if (spot(best + h) === 2) best += h;
+  return Math.max(n ? 0 : CAM_MIN, D * best);
 }
 // The shoulder offset the camera wants at (x, z): CAM_SHOULDER to the right
 // when that pivot has room and its line reaches as far as the line from the
 // player's centre, else none. A corner on the right cut the shoulder's line
 // and pulled the camera in where the centre's line ran clear.
 const CAM_SHOULDER = 0.6;
-function camShoulder(w, x, z, yaw, pitch, D) {
+function camShoulder(w, x, z, yaw, pitch, D, py = 0) {
   const vx = x - Math.cos(yaw) * CAM_SHOULDER,
-    vz = z + Math.sin(yaw) * CAM_SHOULDER;
+    vz = z + Math.sin(yaw) * CAM_SHOULDER,
+    y = py + 1.62;
   if (w.fieldAt(vx, vz) < 0.5) return 0;
-  return camReach(w, vx, vz, yaw, pitch, D) >= camReach(w, x, z, yaw, pitch, D) - 0.05
+  if (w.blocks.length && (blockGap(w, vx, y, vz) < CAM_ROOM || blockRay(w, x, y, z, vx, y, vz) < 1)) return 0;
+  return camReach(w, vx, vz, yaw, pitch, D, py) >= camReach(w, x, z, yaw, pitch, D, py) - 0.05
     ? CAM_SHOULDER
     : 0;
+}
+// The height the camera follows (cam.py): the ground's under a player who
+// stands, hangs or climbs, and in the air the level they left (cam.lv) until
+// they are CAM_UP over it or CAM_DOWN under it. So a hop on the spot does not bob
+// the view, and a climb or a long fall is kept up with.
+const CAM_UP = 1.5,
+  CAM_DOWN = 0.3,
+  // the furthest it lags, for each metre the camera is off: a long fall would
+  // leave it behind, with the player off the screen (as 0.1 did, backing off a
+  // ledge with a wall at the back, seen from CAM_LEAST)
+  CAM_LAG = 0.07,
+  // the most it moves in a second beyond the player's own rise or fall
+  CAM_RISE = 8;
+function camFollow(p, dt) {
+  const y = feetY(p);
+  if (!p.air || p.hang) cam.lv = y;
+  const to = clamp(cam.lv, y - CAM_UP, y + CAM_DOWN),
+    lag = CAM_LAG * cam.cd,
+    max = (CAM_RISE + Math.abs(p.vy)) * dt;
+  cam.py += clamp(clamp(damp(cam.py, to, 12, dt), to - lag, to + lag) - cam.py, -max, max);
+}
+// Among blocks the camera has a place to rest, worked out from where the pivot is
+// now (camRest), and goes there at a capped speed (camEase). So nothing can make it
+// jump, and nothing is foretold. While it is on its way a block may be between it
+// and the player, or round it: that one is thinned out (R.setSee, rendering.md).
+// Every number is a first guess. CAM_PULL is in m/s, CAM_TURN in rad/s.
+const CAM_PULL = 25,
+  CAM_TURN = 2.5,
+  // what a radian up or down from the player's own pitch must gain, more to look
+  // over a wall than in under a slab, and what the pitch it has counts for (camRest):
+  // at 0.5 the view swung up and down by a wall 2.2 to 3.5 m high as the player went
+  // to and fro; at 2, it stayed up in a slab over a player looking down
+  CAM_OVER = 5.6,
+  CAM_UNDER = 2.4,
+  CAM_STICK = 1.5,
+  // the nearest to the player a block may bring it, in metres
+  CAM_LEAST = 2.2;
+// Where it rests: the shoulder offset so, the distance d, and tilt, how far the
+// view is raised or lowered to look over a block or in under one. The pitch is the
+// player's own when no block cuts the distance there, else the one, of that and
+// every 0.05 rad, that gives the most distance for its change. cam.aim, the one of
+// the frame before, counts for CAM_STICK more, so that two as good do not take turns.
+// Blocks never bring it nearer than CAM_LEAST: where they leave less it rests there
+// all the same, in one or past it, thinned out. Rock, the vault and the floor do. near
+// is the world with the blocks about the pivot, bare with none.
+function camRest(near, bare, D) {
+  const good = (w, v) => Math.max(CAM_LEAST, camReach(w, cam.px, cam.pz, cam.yaw, v, D, cam.py)),
+    stick = (v) => (Math.abs(v - cam.aim) < 0.06 ? CAM_STICK : 0),
+    own = cam.pitch,
+    most = good(bare, own);
+  let pitch = own,
+    best = good(near, own);
+  if (best < most) {
+    best += stick(own);
+    for (let i = -6; i <= 26; i++) {
+      const v = i * 0.05,
+        base = stick(v) - (v > own ? CAM_OVER * (v - own) : CAM_UNDER * (own - v));
+      if (most + base <= best) continue;
+      const s = Math.min(most, good(near, v)) + base;
+      if (s > best) {
+        best = s;
+        pitch = v;
+      }
+    }
+  }
+  cam.aim = pitch;
+  const so = camShoulder(near, cam.px, cam.pz, cam.yaw, pitch, D, cam.py),
+    reach = (w) => camReach(w, cam.px - Math.cos(cam.yaw) * so, cam.pz + Math.sin(cam.yaw) * so, cam.yaw, pitch, D, cam.py);
+  return { tilt: pitch - cam.pitch, so, d: Math.max(reach(near), Math.min(CAM_LEAST, reach(bare))) };
+}
+// Moves cam.tilt, cam.so and cam.cd toward it. The floor and rock stop the camera
+// at once, as they do where there are no blocks, for they are not thinned out.
+function camEase(D, dt) {
+  const near = Object.create(G.world),
+    bare = Object.create(G.world);
+  near.blocks = G.world.blocks.filter((b) => blockFar(b, cam.px, cam.pz) < D + 1);
+  bare.blocks = [];
+  const to = camRest(near, bare, D),
+    // the player's own look up or down (since cam.seen, the pitch of the frame
+    // before) turns the view only as far as the place allows
+    held = cam.tilt + cam.seen - cam.pitch,
+    from = clamp(to.tilt, Math.min(cam.tilt, held), Math.max(cam.tilt, held)),
+    turn = CAM_TURN * dt,
+    pull = CAM_PULL * dt;
+  cam.tilt = from + clamp(damp(from, to.tilt, 25, dt) - from, -turn, turn);
+  cam.so = damp(cam.so, to.so, 10, dt);
+  cam.cd = clamp(to.d < cam.cd ? to.d : damp(cam.cd, to.d, 8, dt), cam.cd - pull, cam.cd + pull);
+  const x = cam.px - Math.cos(cam.yaw) * cam.so,
+    z = cam.pz + Math.sin(cam.yaw) * cam.so;
+  cam.cd = Math.min(cam.cd, camReach(bare, x, z, cam.yaw, cam.pitch + cam.tilt, D, cam.py));
 }
 function camUpdate(dt) {
   const p = G.player,
@@ -536,43 +654,53 @@ function camUpdate(dt) {
   mouse.dx = mouse.dy = 0;
   cam.px = damp(cam.px, p.x, 18, dt);
   cam.pz = damp(cam.pz, p.z, 18, dt);
+  camFollow(p, dt);
   const fx = Math.sin(cam.yaw),
     fz = Math.cos(cam.yaw),
     rx = -fz,
     rz = fx;
-  const D = cam.dist * (p.lock && p.lock.def.boss ? 1.35 : 1),
-    cp = Math.cos(cam.pitch),
-    sp = Math.sin(cam.pitch),
-    want = camShoulder(w, cam.px, cam.pz, cam.yaw, cam.pitch, D),
-    reach = (o) => camReach(w, cam.px + rx * o, cam.pz + rz * o, cam.yaw, cam.pitch, D);
-  // the pivot slides to the shoulder it wants, in quickly and out slowly; if
-  // on its way it would pull the camera in where the wanted pivot would not,
-  // it steps toward that pivot at once, the least that keeps the distance: a
-  // short step sideways, not a dive at the player
-  let so = damp(cam.so, want, want < cam.so ? 10 : 2.5, dt),
-    allow = reach(so);
-  if (allow < cam.cd && so !== want) {
-    const a = reach(want),
-      need = Math.min(cam.cd, a) - 0.05;
-    if (a > allow)
-      for (let i = 1; i <= 6; i++) {
-        const o = i === 6 ? want : lerp(so, want, i / 6),
-          r = i === 6 ? a : reach(o);
-        if (r >= need || i === 6) {
-          so = o;
-          allow = r;
-          break;
+  const D = cam.dist * (p.lock && p.lock.def.boss ? 1.35 : 1);
+  if (w.blocks.length) camEase(D, dt);
+  else {
+    cam.tilt = 0;
+    const want = camShoulder(w, cam.px, cam.pz, cam.yaw, cam.pitch, D, cam.py),
+      reach = (o) => camReach(w, cam.px + rx * o, cam.pz + rz * o, cam.yaw, cam.pitch, D, cam.py);
+    // the pivot slides to the shoulder it wants, in quickly and out slowly; if
+    // on its way it would pull the camera in where the wanted pivot would not,
+    // it steps toward that pivot at once, the least that keeps the distance: a
+    // short step sideways, not a dive at the player
+    let so = damp(cam.so, want, want < cam.so ? 10 : 2.5, dt),
+      allow = reach(so);
+    if (allow < cam.cd && so !== want) {
+      const a = reach(want),
+        need = Math.min(cam.cd, a) - 0.05;
+      if (a > allow)
+        for (let i = 1; i <= 6; i++) {
+          const o = i === 6 ? want : lerp(so, want, i / 6),
+            r = i === 6 ? a : reach(o);
+          if (r >= need || i === 6) {
+            so = o;
+            allow = r;
+            break;
+          }
         }
-      }
+    }
+    cam.so = so;
+    cam.cd = allow < cam.cd ? allow : damp(cam.cd, allow, 5, dt);
   }
-  cam.so = so;
-  const pvx = cam.px + rx * so,
-    pvy = 1.62,
-    pvz = cam.pz + rz * so;
-  cam.cd = allow < cam.cd ? allow : damp(cam.cd, allow, 5, dt);
+  cam.seen = cam.pitch;
+  const cp = Math.cos(cam.pitch + cam.tilt),
+    sp = Math.sin(cam.pitch + cam.tilt),
+    pvx = cam.px + rx * cam.so,
+    pvy = cam.py + 1.62,
+    pvz = cam.pz + rz * cam.so;
   cam.x = pvx - fx * cp * cam.cd;
   cam.y = pvy + sp * cam.cd;
   cam.z = pvz - fz * cp * cam.cd;
+  // how far a block near the camera's line is thinned out, not only where it
+  // hides the player: while one is on the line or round the camera
+  if (w.blocks.length)
+    cam.thin = damp(cam.thin, blockRay(w, p.x, pvy, p.z, cam.x, cam.y, cam.z) < 1 || blockGap(w, cam.x, cam.y, cam.z) < 0.3 ? 1 : 0, 20, dt);
   G.shake = Math.max(0, G.shake - dt * 2.6);
   const sh = G.shake * G.shake * (RM ? 0.04 : 0.22);
   const sx = (Math.random() - 0.5) * sh,
@@ -648,6 +776,8 @@ function frame(now) {
       const n = sim > 0.022 ? 2 : 1;
       for (let i = 0; i < n; i++) update(sim / n);
     }
+    // a jump pressed while a hit holds the world still is kept for after it
+    else if (jumpOn() && hit("jump")) jumpPress(G.player);
     for (const k in taps) taps[k] = false;
   }
   // nothing is simulated on the title, but its backdrop should still move
@@ -981,6 +1111,8 @@ function boot() {
     Object.assign(BIND, DEFAULT_BINDS);
     Object.assign(PAD_BIND, DEFAULT_PAD);
     PAD_SAVE.custom = null;
+    JUMP_SAVE.dodge = "Space";
+    JUMP_SAVE.j = JUMP_SAVE.pad = null;
     PAD.endRebind();
     OPT.sens = 1;
     OPT.invY = false;
@@ -1045,6 +1177,45 @@ window.DF = {
   renderControls,
   setSound,
   DEFAULT_BINDS,
+  ACTIONS,
+  JUMP,
+  jumpBuild,
+  jumpOn,
+  heightClear,
+  atkReaches,
+  shotMeets,
+  waveStart,
+  eelShock,
+  makeBlocks,
+  supportAt,
+  roomAt,
+  standAt,
+  blockPush,
+  blockWalk,
+  blockUnder,
+  blockRay,
+  sees3,
+  blockGap,
+  blocksStep,
+  blocksReset,
+  blockWorld,
+  enterBlocks,
+  COURSE_SIZES,
+  genCourse,
+  courseOf,
+  courseAt,
+  enterCourse,
+  courseReset,
+  courseFoes,
+  COURSE_TRAP,
+  levelOf,
+  eWorld,
+  eSees,
+  canReach,
+  coverSpot,
+  COVER,
+  inSight,
+  blockFar,
   setPadBind,
   padName,
   keyName,
@@ -1053,6 +1224,7 @@ window.DF = {
   touchLayout,
   layoutProblems,
   hexContains,
+  barContains,
   hexGap,
   fieldFns,
   WATER,
@@ -1177,6 +1349,8 @@ window.DF = {
   DROP,
   startDrop,
   pickLock,
+  blowReaches,
+  aimSlope,
   aimYaw,
   aimRanged,
   explode,
@@ -1246,6 +1420,8 @@ window.DF = {
   CROC_SHADOW_FADE,
   drawMouths,
   grappleTarget,
+  startGrapple,
+  levelReach,
   nearestStaggered,
   EFIG,
   EPOSE,

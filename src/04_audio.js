@@ -180,6 +180,25 @@ const SFX = (() => {
     dodge() {
       noise(0.2, 400, 1700, 0.28, "bandpass", 0.8);
     },
+    // the jump, the landing from drop metres up (a soft step from a hop, a heavy
+    // thud from 6 m), the hands taking a ledge, and the pull up onto it
+    jump() {
+      noise(0.14, 350, 1300, 0.2, "bandpass", 0.9);
+      tone(0.1, 130, 210, 0.16, "sine");
+    },
+    land(drop) {
+      const k = sat(drop / 6);
+      tone(0.12 + 0.2 * k, 130 - 40 * k, 42, 0.3 + 0.6 * k, "sine");
+      noise(0.08 + 0.16 * k, 900, 160, 0.22 + 0.4 * k, "lowpass", 0.8);
+    },
+    catchLedge() {
+      noise(0.07, 1800, 700, 0.35, "bandpass", 1.2);
+      tone(0.09, 240, 120, 0.3, "triangle");
+    },
+    climb() {
+      noise(0.3, 500, 1100, 0.16, "bandpass", 1.1);
+      noise(0.1, 1300, 500, 0.2, "bandpass", 1.3, 0.28);
+    },
     hurt() {
       tone(0.25, 210, 70, 0.8, "sawtooth");
       noise(0.16, 900, 200, 0.6, "lowpass", 0.7);

@@ -3,7 +3,12 @@
 ## Player (`playerUpdate` in `06_game.js`)
 
 - State machine in `playerUpdate`: `free`, `guard`, `attack`, `dodge`,
-  `dtail`, `hit`, `gbreak`, `heal`, `mend`, `execute`, `blink`, `grapple`, `inspect`, `held`, `dead`.
+  `dtail`, `hit`, `gbreak`, `heal`, `mend`, `execute`, `blink`, `grapple`, `inspect`, `held`, `dead`,
+  `hang` and `climb`, on a ledge, and `air`, off the ground. **`p.air` says whether the player is off it, in any
+  state**; jumps, falls, edges and what is refused in the air are in `height.md`.
+  Whatever takes a hanging player's state calls `hangDrop` first.
+  A new branch that returns early must call `fallStep`, and a new way to move or
+  place the player uses `blockWalk` or `heightClear`, never `p.x +=`.
 - **`held`.** A grabbing enemy calls `grabPlayer(e, { dps, tx, tz, speed })`
   and sets its own state to `hold`. It refuses (false) in the dodge's
   invulnerability, during `G.grabGrace`, and when the player is `dead`,
@@ -66,15 +71,29 @@
   attack still starts the class dash while wading (`p.speed` is the slowed
   speed). Wading draws the body sunk by `WATER.sink` scaled by `waterAt`
   (`07_render.js`) and plays ripples and a wade sound. That depth is drawing
-  only: collision, hits, shots and the camera stay on the flat floor.
+  only: collision, hits, shots and the camera stay on the flat floor. A player
+  in the air sinks less, and not at all from 0.6 m up.
 - Presses are buffered for 0.3 seconds in `p.buf` so chained inputs feel
   responsive.
 - Melee attacks aim with `aimYaw`, which snaps to the lock target or a nearby
   enemy. Ranged attacks aim with `aimRanged`, which follows the camera with a
-  little assist.
+  little assist. With the jump on, `aimYaw` and the Execute prompt take only an
+  enemy a blow could land on (`blowReaches`), the lock and `aimRanged` only one
+  in view (`inSight`), at any height, and a shot climbs to its target
+  (`aimSlope`). A player come down on an enemy's head slides off it
+  (`height.md`, "Fights").
+- **The classes' moves among blocks** (`height.md`, "Classes' moves"): Rush,
+  Leap Shot's spring back and an execution's step in stop where the ground at
+  the player's level ends, or at a block; Blink, Grapple and the rifts end on
+  ground with room to stand, may cross a gap, never go through a block, and
+  with nowhere to end refuse and spend nothing. In a world without blocks each
+  is as it was.
 - All damage to enemies goes through `hitEnemy`. All damage to the player goes
   through `hurtPlayer`, which handles invulnerability, perfect dodge, parry,
-  block, guard break and class armour.
+  block, guard break and class armour. With the jump on it first asks
+  `atkReaches(e, atk)`, and so do `grabPlayer` and `rootPlayer`: a hit that
+  passes over or under the player is `"none"`, before any invulnerability, so
+  it gives no perfect dodge (`height.md`, "Fights").
 - **No stamina** (since `feat/guard-posture`, 2026-12-07; design in
   `docs/superpowers/specs/2026-12-07-guard-posture-design.md`). Attacking,
   heavies, sprinting and dodging cost nothing; the owner found one pool for
@@ -114,7 +133,8 @@
   doubled posture is what `coopHit` proposes. A dodge the player did not
   press (`startDodge(..., true)`: a gate's "no", Leap Shot) sets `p.dFree`:
   it keeps its own invulnerability (Leap sets 0.36 s), has no tail and is
-  never a perfect dodge. `dtail` is not on the wire's state list, so the
+  never a perfect dodge. Leap Shot's also sets `p.dEdge`, so it, and for 0.3 s
+  the speed it leaves (until the player steers), stops at an edge (`height.md`, "Classes' moves"). `dtail` is not on the wire's state list, so the
   other page sees it as `free`.
 
 ## Roots (`rootPlayer`, `releaseRoot`, `rootStep` in `06_game.js`, beside the holds)
@@ -283,10 +303,11 @@ tool `mend` and the ability `ward` (named "Guardian"). Both are built (below).
   - `wardTarget()`: `p.lock` within `wardLock` (6 m) of the healer, else
     `p.lastHit` within `wardLock`, else the nearest `aware` enemy within
     `wardNear` (5 m); each must pass `wardCan` and `wardSees`.
-  - `wardSees(e)`: `G.world.los` from the healer to the enemy is clear. It
+  - `wardSees(e)`: the healer can see the enemy (`inSight`: `G.world.los`
+    in a world without blocks, and past blocks too among them). It
     is asked after the reach (the dearer test last), in `wardTarget` and
     `wardFirst` alike, so the guardian never strikes, or wakes, anything
-    behind rock.
+    behind rock or a block.
   - `wardFirst()`: while `first` is 0, the one nearest enemy within `firstR`
     (4 m, centre to centre) that passes `wardCan` and `wardSees` and is in `"wind"` with an
     attack whose `kind` is not `"shot"` or `"volley"`, or in `"hold"` holding
@@ -458,6 +479,12 @@ forward while it fires. If you use a new `anim` name, add its pose to the
 marks in `RIG_CLIPS` (`characters.md`, "Recipe: add a clip for a move"); a move
 whose timing changes keeps its clip, since the marks are fitted to `wind`, `act`
 and `rec` each frame.
+
+A move that moves, places or hits must also keep the rules of height
+(`height.md`, "Fights" and "Classes' moves"): a slide stops at an edge
+(`bodyMove`'s `edge`, `groundReach`), a placing ends where `standAt` says
+and goes through no block (`bodyPasses`), and a hit asks `blowReaches`,
+`shotMeets` or `burstReaches`. Run t63 and t65 with `JUMP=1`.
 
 ## Recipe: add a class
 

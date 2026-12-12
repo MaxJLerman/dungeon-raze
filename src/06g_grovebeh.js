@@ -42,7 +42,7 @@ EBEH.puffer = {
     if (hurtPlayer(a.dmg, e, a) === "hit") blotPlayer(2);
   },
   death(e) {
-    G.clouds.push({ kind: "spore", x: e.x, z: e.z, r: SPORE.r, t: 0, tick: 0 });
+    G.clouds.push({ kind: "spore", x: e.x, z: e.z, lv: e.lv || 0, r: SPORE.r, t: 0, tick: 0 });
   },
 };
 

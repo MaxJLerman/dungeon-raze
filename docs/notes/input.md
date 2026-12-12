@@ -15,13 +15,18 @@
   Interact is not read and the press attacks. A pad player cannot swing in
   reach of a plaque or the lectern; the owner accepted that. Cross or A
   (`P:0`) is bound to nothing, kept for the jump. Dodge is Space on the
-  keyboard.
+  keyboard. With the jump on, which no published build has, `P:0` and Space
+  are Jump and Dodge is C (`height.md`).
+- **Text that names a key reads it from the bindings** (`actKey`, `keyName`,
+  `padName`), never writes it out: the hint line, How to play's Jump line, the
+  class screen, the prompts. Jump is named only while it works (`jumpOn()`;
+  `height.md`, "The words").
   The plaques release had dodge on B and Interact on Space; `loadOpt` moves a
   save holding exactly that pair to Space and G, unless G is taken.
   In the hall, a free player at a plaque opens it with `interact` before
   any other action is read, and at the library's lectern, with no plaque
-  in reach, `interact` opens the ledger the same way. The jump planned for
-  the same button must keep that priority.
+  in reach, `interact` opens the ledger the same way. A jump pressed
+  with it is dropped (`height.md`).
 - A touch button does not go through `BIND`. It sets `keys["T:" + action]`
   and `taps["T:" + action]`, and `held(a)` and `hit(a)` read that key beside
   the bound one. `hit` reads both taps so that both are consumed. The stick

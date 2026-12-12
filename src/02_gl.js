@@ -80,13 +80,15 @@ const R = (() => {
   // figTris and skinDraws are the skinned draws' share of tris and draws; js
   // is the milliseconds the last whole frame() took (09_main.js), never reset
   const stats = { draws: 0, tris: 0, figTris: 0, skinDraws: 0, js: 0 };
-  // the see-through segment (setSee), and how near it a prop is thinned out
+  // the see-through segment (setSee), how near it a prop is thinned out, and the
+  // share of that for blocks
   const SEE_R = 1.1,
     seeA = new Float32Array(3),
     seeB = new Float32Array(3);
+  let seeK = 0;
 
   // aMat is the world's material byte (MAT in 03_world.js): 0 plain, 1 brick,
-  // 2 water, 3 a prop. Anything without one reads 0.
+  // 2 water, 3 a prop, 4 a solid block. Anything without one reads 0.
   const VS_LIT = `#version 300 es
   layout(location=0) in vec3 aPos; layout(location=1) in vec4 aCol; layout(location=3) in float aMat;
   uniform mat4 uVP, uM; uniform vec3 uTint,uCam;
@@ -100,7 +102,7 @@ const R = (() => {
   #ifdef TEX
   uniform sampler2D uTex; in vec2 vUV;
   #endif
-  uniform vec3 uCam,uAmb,uFog,uEmis,uRim,uSeeA,uSeeB; uniform float uFogD,uToon,uTime,uGlow,uSeeR,uTrip,uTripHue,uTripDark;
+  uniform vec3 uCam,uAmb,uFog,uEmis,uRim,uSeeA,uSeeB; uniform float uFogD,uToon,uTime,uGlow,uSeeR,uSeeK,uTrip,uTripHue,uTripDark;
   uniform vec3 uLP[8]; uniform vec3 uLC[8]; uniform float uLR[8];
   out vec4 o;
   float hash(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
@@ -149,9 +151,22 @@ const R = (() => {
     // see-through: a prop within uSeeR of the segment from the camera
     // (uSeeA) to the player (uSeeB), between the two, keeps one pixel of each
     // 2 by 2. After the derivatives, which are not defined past a discard.
-    // Only in the program built with SEE, which a world with props uses.
+    // Only in the program built with SEE, which a world with props or blocks uses.
   #ifdef SEE
-    if(vMat>2.5){
+    if(vMat>3.5){
+      // a block: its inside is not drawn, so one round the camera is not seen. Of
+      // what is nearer than the player and over their feet (or the camera, if that
+      // is lower), so never what they stand on, the part that hides them is
+      // thinned (r: where the line of sight passes their middle, they being
+      // narrower than high), and while a block is on the segment what is within
+      // uSeeR*uSeeK of it too.
+      if(!gl_FrontFacing) discard;
+      vec3 ab=uSeeB-uSeeA, ap=vW-uSeeA; float t=dot(ap,ab)/max(dot(ab,ab),1e-6);
+      if(t>0.&&dot(ap.xz,ab.xz)<dot(ab.xz,ab.xz)&&vW.y>min(uSeeB.y-1.08,uSeeA.y)){
+        vec3 r=(ap/t-ab)*vec3(1.6,1.,1.6);
+        if(length(r)<uSeeR||length(ap-ab*t)<uSeeR*uSeeK){ ivec2 q=ivec2(gl_FragCoord.xy)&1; if(q.x+q.y>0) discard; }
+      }
+    } else if(vMat>2.5){
       vec3 ab=uSeeB-uSeeA, ap=vW-uSeeA; float t=dot(ap,ab)/max(dot(ab,ab),1e-6);
       if(t>0.&&t<1.&&length(ap-ab*t)<uSeeR){ ivec2 q=ivec2(gl_FragCoord.xy)&1; if(q.x+q.y>0) discard; }
     }
@@ -359,7 +374,7 @@ const R = (() => {
     });
     if (!gl) return false;
     // the lit program twice: without the see-through discard, which every
-    // world but one with props uses, and with it (setWorld picks)
+    // world but one with props or blocks uses, and with it (setWorld picks)
     litPlain = lit = prog(VS_LIT, FS_LIT);
     litSee = litProg(VS_LIT, ["SEE"]);
     fx = prog(VS_FX, FS_FX);
@@ -399,9 +414,9 @@ const R = (() => {
     world = mesh(pos, col, mat);
     world.pieces = pieces;
     // A discard in a program can cost every draw of it its early depth test
-    // on some GPUs, so only a world with a prop in it draws with the program
-    // that has the see-through rule.
-    lit = mat && mat.includes(MAT.PROP) ? litSee : litPlain;
+    // on some GPUs, so only a world with a prop or a block in it draws with the
+    // program that has the see-through rule.
+    lit = mat && (mat.includes(MAT.PROP) || mat.includes(MAT.BLOCK)) ? litSee : litPlain;
   }
   function resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
@@ -428,8 +443,10 @@ const R = (() => {
     cam.uz = V[9];
   }
   // The segment a prop between the camera and the player is thinned out
-  // along: a and b are { x, y, z }. Set before begin, which uploads it.
-  function setSee(a, b) {
+  // along: a and b are { x, y, z }. k, 0 to 1, is how far a block near it is too
+  // where it hides nothing. Set before begin, which uploads it.
+  function setSee(a, b, k = 0) {
+    seeK = k;
     seeA[0] = a.x;
     seeA[1] = a.y;
     seeA[2] = a.z;
@@ -491,6 +508,7 @@ const R = (() => {
       gl.uniform3fv(u.uSeeA, seeA);
       gl.uniform3fv(u.uSeeB, seeB);
       gl.uniform1f(u.uSeeR, api.seeOff ? 0 : SEE_R);
+      gl.uniform1f(u.uSeeK, seeK);
     }
   }
   // The only way the program changes in a frame: binds pr, or the world's lit
@@ -571,6 +589,30 @@ const R = (() => {
       stats.draws++;
       stats.tris += q.count / 3;
     }
+  }
+  // mesh(pos, col, mat) is also on R, for meshes of the world's own kind drawn
+  // on their own and moved (drawMesh): moving blocks and the rising floor
+  // (07l_blocks.js). freeMesh frees one.
+  function freeMesh(m) {
+    gl.deleteVertexArray(m.vao);
+    for (const b of m.bufs) gl.deleteBuffer(b);
+  }
+  const _T = new Float32Array(ID);
+  // draws a mesh moved by (x, y, z), lit as the world is
+  function drawMesh(m, x, y, z) {
+    const u = lit.u;
+    _T[12] = x;
+    _T[13] = y;
+    _T[14] = z;
+    gl.uniformMatrix4fv(u.uM, false, _T);
+    gl.uniform3f(u.uTint, 1, 1, 1);
+    gl.uniform3f(u.uEmis, 0, 0, 0);
+    gl.uniform3f(u.uRim, 0, 0, 0);
+    gl.uniform1f(u.uToon, 0);
+    gl.bindVertexArray(m.vao);
+    gl.drawArrays(gl.TRIANGLES, 0, m.n);
+    stats.draws++;
+    stats.tris += m.n / 3;
   }
   const _L = new Float32Array(16);
   function walk(n, pm, rim) {
@@ -764,6 +806,9 @@ const R = (() => {
     setLights,
     begin,
     drawWorld,
+    mesh,
+    freeMesh,
+    drawMesh,
     boxVisible,
     drawNode,
     placeNode,

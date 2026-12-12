@@ -173,7 +173,7 @@ EBEH.brood = {
     e.birthT = 0;
     // behind her, away from the player
     const k = c.dist > 0.01 ? 1.4 / c.dist : 0,
-      r = makeEnemy({ type: "rat", x: e.x - c.dx * k, z: e.z - c.dz * k, yaw: e.yaw, node: e.node });
+      r = makeEnemy({ type: "rat", x: e.x - c.dx * k, z: e.z - c.dz * k, yaw: e.yaw, node: e.node, lv: e.lv });
     c.w.resolve(r, r.r);
     r.hx = e.hx;
     r.hz = e.hz;
@@ -214,7 +214,7 @@ EBEH.bloater = {
   foot: waterFoot,
   goal: waterGoal,
   death(e) {
-    G.clouds.push({ x: e.x, z: e.z, r: CLOUD.r, t: 0, tick: 0 });
+    G.clouds.push({ x: e.x, z: e.z, lv: e.lv || 0, r: CLOUD.r, t: 0, tick: 0 });
   },
 };
 // The eel lives in one body of water (foot) and waits at the shore nearest the
@@ -269,7 +269,7 @@ function eelShock(e, w, p) {
   if (id < 0 || id === undefined) return;
   // it feels the player in its water, but not a still Healer (unseen)
   if (p.state !== "dead" && !unseen(e) && w.waterAt(p.x, p.z) > 0.5 && w.bodyAt(p.x, p.z) === id)
-    hurtPlayer(EEL.dmg, e, { dmg: EEL.dmg, unb: true });
+    hurtPlayer(EEL.dmg, e, { dmg: EEL.dmg, unb: true, ground: EEL.ground });
   for (const o of G.enemies.slice())
     if (
       o !== e &&
@@ -416,7 +416,8 @@ EBEH.siren = {
     const s = Math.min(room, SIREN.pull * dt);
     p.x -= (c.dx / c.dist) * s;
     p.z -= (c.dz / c.dist) * s;
-    c.w.resolve(p, p.r);
+    // the player against the world's walls, not her level's ground (c.w)
+    G.world.resolve(p, p.r);
     e.sing = true;
   },
 };
@@ -1684,7 +1685,8 @@ function crocChunkLand(w, k) {
     if (f1 < o.r && f1 < f - 1e-6) reached.add(o);
   }
   if (p.state !== "dead" && Math.hypot(p.x - k.x, p.z - k.z) < CROC.fallR)
-    hurtPlayer(CROC.fallDmg, null, { dmg: CROC.fallDmg, unb: true, px: k.x, pz: k.z });
+    // it falls from the ceiling, so it reaches every height
+    hurtPlayer(CROC.fallDmg, null, { dmg: CROC.fallDmg, unb: true, px: k.x, pz: k.z, r: Infinity });
   const out = (o, r) => {
     const sx = k.bx - k.ax,
       sz = k.bz - k.az,
@@ -1769,7 +1771,7 @@ function crocBloat(e, w, i) {
   const m = W[i === undefined ? (Math.random() * W.length) | 0 : i],
     q = crocFallSpot(w, m);
   if (!q) return null;
-  const b = makeEnemy({ type: "bloater", x: q.x, z: q.z, yaw: m.yaw, node: e.node });
+  const b = makeEnemy({ type: "bloater", x: q.x, z: q.z, yaw: m.yaw, node: e.node, lv: e.lv });
   b.inArena = true;
   b.fromFall = true;
   G.enemies.push(b);
@@ -2179,7 +2181,7 @@ const WARDEN2 = {
   roar: { 4: 2.2 },
   lines: { 2: "The Warden burns hotter", 3: "The Warden reaches for you", 4: "The way out is gone" },
   heed: { half: 4, lead: 1.3, every: 3 },
-  wave: { from: 2, wait: 0.35, speed: 11, reach: 24, band: 1.2, dmg: 14 },
+  wave: { from: 2, wait: 0.35, speed: 11, reach: 24, band: 1.2, dmg: 14, ground: 0.4 },
   seize: {
     from: 3,
     trig: 5,

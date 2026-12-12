@@ -32,7 +32,7 @@ export default [
   c.noPicker = $("#scr-title .picker") === null;
   c.row = JSON.stringify(row.map((b) => b.textContent.trim())) === JSON.stringify(["Play solo", "Play online", "How to play", "Controls"]);
   c.ids = !!row[0] && row[0].id === "btnSolo" && row[1].id === "btnCoop";
-  c.online = !!id("btnCoop") && id("btnCoop").hidden === false && location.search === "";
+  c.online = !!id("btnCoop") && id("btnCoop").hidden === false && ["", "?jump=0"].includes(location.search);
   c.noGate = typeof DF.coopButton === "undefined";
   c.padFirst = !!id("btnSolo") && id("btnSolo").hasAttribute("data-padfirst");
   c.noBlurb = !shown($("#scr-title .sub"));

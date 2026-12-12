@@ -45,7 +45,11 @@
   batched and drawn after the solid pass: blobs darken the ground, everything
   else is additive. `R.blob(x, z, s, a, yaw, len, y)` takes an optional
   heading, a stretch along it (an ellipse `len` times as long as wide) and
-  a height (0.12 by default).
+  a height (0.12 by default). What is the player's is drawn at their height
+  (`bodyY`) and their shadow on what is below them (`height.md`). An enemy is
+  drawn on its level: `e.lv` is added to its root after its pose, and to its
+  shadow, wading, stagger glow and ring and the lock's ring (`height.md`,
+  "Enemies on their level").
 - **The Healer's force field** (`07_render.js`, with the player's buff
   auras). While `p.cls.counter` and the player is in `guard`, or
   `p.shieldFx > 0`, a sphere of radius 1.2 m centred 1 m up in `c.col`:
@@ -209,9 +213,9 @@
   and a prop would have drawn as water.
 - **See-through props** (`MAT.PROP`, the Grove's scenery, `grove.md`). The
   renderer has no alpha-blended mesh, so a prop between the camera and the
-  player is thinned out, not faded: a fragment with `vMat > 2.5` whose
-  distance to the segment from `uSeeA` (the camera) to `uSeeB` (the player at
-  y 1.1) is under `uSeeR` (`SEE_R`, 1.1 m), with its projection `t` on the
+  player is thinned out, not faded: a fragment of material 3 whose
+  distance to the segment from `uSeeA` (the camera) to `uSeeB` (the player,
+  1.1 m over their feet) is under `uSeeR` (`SEE_R`, 1.1 m), with its projection `t` on the
   segment between 0 and 1 (so not behind the camera or past the player),
   keeps one pixel of each 2 by 2 square of `gl_FragCoord` and discards the
   other three. The player shows through; what lies behind the prop and off
@@ -232,8 +236,8 @@
   one source: `litPlain` without the block, and `litSee` with
   `#define SEE`, which the block sits under (`#ifdef SEE`). `R.setWorld`
   picks once per world: `litSee` only when the world's `mat` holds a
-  `MAT.PROP` byte (the Grove), `litPlain` otherwise (the cave, the big cave,
-  the sewer, the hall), and every draw of the frame (world and block figures)
+  `MAT.PROP` or `MAT.BLOCK` byte (the Grove, a world of blocks), `litPlain`
+  otherwise (the cave, the big cave, the sewer, the hall), and every draw of the frame (world and block figures)
   uses the one picked; a skinned figure draws with its own program, built
   without `SEE` ("The skinned program"). The uniforms are the same in both;
   the frame's uniforms upload the segment only when the program has `uSeeR`. `R.seeing` says which is in use,
@@ -254,6 +258,35 @@
   inside a prop, all of it near the eye is in the tube, so the whole view
   wears a fine haze of the prop's colour; the scene and the player read
   through it).
+- **Blocks** (`MAT.BLOCK`, 4, `03h_blocks.js`) have their own band in the same
+  program (`vMat > 3.5`) and their own rule, as a player stands on them and runs
+  beside them:
+  - **The inside of a block is never drawn** (`gl_FrontFacing`), so a camera in one
+    sees out of it, and no wall flashes up as it passes through. So every face of
+    one must go round anticlockwise seen from outside. Drawn both ways, the inside
+    filled the view. `blockFaces(sink, b)` writes a block's faces so; use it for any
+    new block mesh.
+  - **Moving blocks** are not in the world's mesh (it cannot move). `drawBlocks`
+    (`07l_blocks.js`, called once in `render` after `drawWorld`) gives each its own
+    mesh, made once per world with `blockFaces` at the middle of its way, through
+    `R.mesh(pos, col, mat)`, and draws it with `R.drawMesh(m, x, y, z)` moved to
+    where its clock puts it: the world's program and uniforms, so the material, the
+    turning and the see-through rule are the still blocks'. `R.freeMesh` frees them
+    when the world changes. A world whose blocks all move gets one empty triangle of
+    `MAT.BLOCK` in its mesh, as that byte is what picks the see-through program.
+    `drawRise` draws the test world's rising floor the same way (`height.md`).
+  - What hides the player is thinned as a prop is: what the line of sight to them
+    passes within 1.1 m over and under their middle and 0.7 m to each side.
+  - `R.setSee(a, b, k)`: `k` (`cam.thin`, 0 if not given) adds the prop's own tube
+    round the segment, `k` of its radius. It is 1 while a block is on the line to the
+    eye or within 0.3 m of the camera, eased, so that a face the camera nears opens
+    up wide. At rest clear of blocks it is 0: with the tube always on, a wall beside the player was
+    full of holes.
+  - Nothing at or under the feet is thinned (or under the camera, if that is lower),
+    nor anything further off on the flat than the player. So the ground they stand
+    on stays whole.
+  - `tests/t59.mjs` ("the player shows through a block") wants a quarter of the
+    player's own pixels in every frame; about half is the least measured.
 - **The bad trip** (the Pale Mother's, `grove.md`; `07f_trip.js`). One amount
   `k` (0 to 1, `tripAmount()`, `G.trip.k` from `tripUpdate` in
   `06h_mother.js`) warps what is drawn, inside the lit shader: no new pass,
@@ -425,7 +458,8 @@ through their usual paths. `flush()` never throws out of a frame: if anything
 in it throws it empties the queue, unbinds the vertex array and texture, puts
 back the trip values and `R.useProg(null)`, and dies the same way.
 `SKIN.dead()` says which. `ready()` throws (and stays alive) only when there is
-no context yet. `t50` holds both: `BADSHADER=1` (the build refused: the Tanker
+no context yet. `t50` holds both (`FIGS=rigged`, with `JUMP=1` for its jump steps,
+which pass as skipped without it): `BADSHADER=1` (the build refused: the Tanker
 in blocks, one warning, no error, ten frames drawn) and its last step (a draw
 that throws inside the flush).
 
@@ -446,7 +480,7 @@ the same task as the draw) were the same before and after the seam, under
 used, and a draw per mesh per figure: five for the Tanker (its five materials),
 one for a stand-in.
 
-`tests/t50.mjs` (`FIGS=rigged`, `hub`) queues the Tanker in its rest pose
+`tests/t50.mjs` (`FIGS=rigged JUMP=1`, `hub`) queues the Tanker in its rest pose
 beside the player and takes `shots/rig-rest.png`: the Ranger outfit, mustard-gold
 jacket and hood, dark olive-brown trousers and sleeves, brown boots and belt, a textured face and
 hands with fingers, in a T pose, lit and fogged like the hall, no holes or

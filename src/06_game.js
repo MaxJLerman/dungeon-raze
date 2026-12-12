@@ -38,13 +38,16 @@ const G = {
   msgs: [],
   noLock: false,
   seed: 1,
-  // "hub" is the hall, "cave" is a dungeon. gid is the gate last entered (an
+  // "hub" is the hall, "cave" is a dungeon, "course" is a world of blocks
+  // (enterBlocks), which clears the next two. gid is the gate last entered (an
   // id of GATES) and grade its rank; neither is cleared in the hall. grade is
   // the rank of the run: newRun builds G.edef from it (rankDefs) and
   // turnLimit reads it.
   zone: "cave",
   grade: null,
   gid: null,
+  // the test world's own state (enterCourse), null in every other world
+  course: null,
   // a running portal transition { t, gate, swapped }, and the black overlay
   // amount it drives, 0 to 1
   trans: null,
@@ -54,7 +57,7 @@ const G = {
   // the Riftwalker's open rift ends, oldest first, and its Drop holes
   rifts: [],
   holes: [],
-  // poison clouds left by bloaters, { x, z, r, t, tick }
+  // poison clouds left by bloaters and spore clouds by puffers, { kind, x, z, lv, r, t, tick }
   clouds: [],
   // the ink blots on this player's screen (06f_blots.js), and the screen's
   // shape and whether motion is reduced, which the main file keeps
@@ -63,7 +66,7 @@ const G = {
   rm: false,
   // the pools an eel has shocked, { body, room, t, dur }
   shocks: [],
-  // the aftershocks of the Warden for two's slam, { x, z, t, o, hit } (waveStart)
+  // the aftershocks of the Warden for two's slam, { x, z, lv, t, o, hit } (waveStart)
   waves: [],
   // chunks of the crocodile's cavern ceiling, falling and fallen (crocCeiling),
   // and the capsules of the Warden for two's seal
@@ -103,6 +106,17 @@ const cam = {
   fov: 1.08,
   px: 0,
   pz: 0,
+  // the height the pivot stands on, and the level it keeps through a hop
+  // (camFollow); how far the view is raised or lowered for a block (camRest);
+  // the pitch it was last to rest at (camRest); the player's own a frame ago
+  // (camEase); and how far blocks near the camera's line are thinned out, 0 to 1
+  // (camUpdate)
+  py: 0,
+  lv: 0,
+  tilt: 0,
+  aim: 0,
+  seen: 0,
+  thin: 0,
   sens: 0.0024,
 };
 const tap = (c) => {
@@ -153,10 +167,17 @@ const ACTIONS = [
   ["mute", "Sound on or off"],
 ];
 const BIND = Object.assign({}, DEFAULT_BINDS);
+// What the jump (06i_height.js) needs kept beside the tables. `dodge` is
+// Dodge's key without the jump, which "b" in the save holds even while there
+// is one, so that a build with no jump reads its own keys. `j` is the pair of
+// keys { dodge, jump } with it, saved under "j", and `pad` the jump's
+// controller button: both are kept while it is off, and null with none saved.
+const JUMP_SAVE = { dodge: "Space", j: null, pad: null };
 // controller buttons, as "P:" and the standard-mapping index. Movement has no
 // entry: it is the left stick. null is unbound. The default is the Shoulder
 // attacks layout. Interact shares the attack button, and both layouts leave
-// Cross or A (P:0) for the jump and the D-pad for the abilities to come.
+// Cross or A (P:0) for the jump (jumpBinds) and the D-pad for the abilities to
+// come.
 const DEFAULT_PAD = {
   light: "P:5",
   heavy: "P:7",
@@ -191,6 +212,55 @@ const PAD_BIND = Object.assign({}, DEFAULT_PAD);
 // the player's own bindings, kept while a layout is in use so that picking
 // Custom brings them back. null until the bindings have matched no layout.
 const PAD_SAVE = { custom: null };
+// Puts the jump into the tables above, or takes it out, in place: with it
+// Jump is Space (Cross or A on a pad) and Dodge moves to C. Nothing is saved.
+function jumpBinds(on) {
+  if (!!on === ("jump" in DEFAULT_BINDS)) return;
+  const at = ACTIONS.findIndex(([a]) => a === "dodge") + 1;
+  if (on) {
+    DEFAULT_BINDS.dodge = "KeyC";
+    DEFAULT_BINDS.jump = "Space";
+    ACTIONS.splice(at, 0, ["jump", "Jump"]);
+    for (const id in PAD_LAYOUTS) PAD_LAYOUTS[id].jump = "P:0";
+    PAD_BIND.jump = Object.values(PAD_BIND).includes("P:0") ? null : "P:0";
+    JUMP_SAVE.dodge = BIND.dodge;
+    jumpKeys();
+  } else {
+    DEFAULT_BINDS.dodge = "Space";
+    delete DEFAULT_BINDS.jump;
+    ACTIONS.splice(at, 1);
+    for (const id in PAD_LAYOUTS) delete PAD_LAYOUTS[id].jump;
+    delete PAD_BIND.jump;
+    BIND.dodge = jumpOffDodge();
+    delete BIND.jump;
+  }
+}
+// Binds Dodge and Jump while there is a jump: to the saved pair, or with none
+// to C and Space, a Dodge the player had moved staying where it is. A key
+// another action holds stays that action's. The one that wanted it takes the
+// first free of C, X, Z and B, or failing those of the default keys: there are
+// 16 of them for 16 actions, so one is always free.
+function jumpKeys() {
+  const own = JUMP_SAVE.dodge,
+    want = JUMP_SAVE.j || { dodge: own === "Space" ? "KeyC" : own, jump: "Space" },
+    used = new Set();
+  for (const a in BIND) if (a !== "dodge" && a !== "jump") used.add(BIND[a]);
+  for (const a of ["dodge", "jump"]) {
+    BIND[a] = [want[a], "KeyC", "KeyX", "KeyZ", "KeyB", ...Object.values(DEFAULT_BINDS)].find(
+      // a Dodge that falls does not take the key Jump wants
+      (c) => !used.has(c) && (c === want[a] || c !== want.jump),
+    );
+    used.add(BIND[a]);
+  }
+}
+// Dodge's key without the jump, asked while there is one. If another action
+// has been put on it since, it is the key Dodge has with the jump, which
+// nothing else holds.
+function jumpOffDodge() {
+  for (const a in BIND)
+    if (a !== "dodge" && a !== "jump" && BIND[a] === JUMP_SAVE.dodge) return BIND.dodge;
+  return JUMP_SAVE.dodge;
+}
 // P:9 pauses and is not bindable. The D-pad is bindable in play, and moves
 // menu focus on a menu.
 const PAD_CODES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 17].map(
@@ -335,18 +405,27 @@ function resetCleared() {
   saveOpt();
 }
 function saveOpt() {
+  const on = jumpBuild(),
+    b = Object.assign({}, BIND),
+    p = Object.assign({}, PAD_BIND);
+  if (on) {
+    b.dodge = jumpOffDodge();
+    delete b.jump;
+  } else if (JUMP_SAVE.pad && !Object.values(p).includes(JUMP_SAVE.pad)) p.jump = JUMP_SAVE.pad;
   try {
     localStorage.setItem(
       "dungeon-raze.v2",
       JSON.stringify({
-        b: BIND,
-        p: PAD_BIND,
+        b,
+        p,
         // the custom set, and the mark of a save made since the layouts
         pc: PAD_SAVE.custom,
         pv: 2,
         o: OPT,
         u: [...UNLOCKED],
         c: CLEARED,
+        // the keys with the jump; left out while there are none to keep
+        j: on ? { dodge: BIND.dodge, jump: BIND.jump } : JUMP_SAVE.j || undefined,
       }),
     );
   } catch (e) {
@@ -357,6 +436,8 @@ function loadOpt() {
   try {
     const d = JSON.parse(localStorage.getItem("dungeon-raze.v2") || "null");
     if (!d) return;
+    // "b" is read as it is without the jump, whose keys are laid over it after
+    if (jumpBuild()) BIND.dodge = JUMP_SAVE.dodge;
     for (const k in DEFAULT_BINDS)
       if (d.b && typeof d.b[k] === "string") BIND[k] = d.b[k];
     // the plaques release had dodge on B and Interact on Space: a save with
@@ -369,6 +450,15 @@ function loadOpt() {
     ) {
       BIND.dodge = "Space";
       BIND.interact = "KeyG";
+    }
+    JUMP_SAVE.j =
+      d.j && typeof d.j.dodge === "string" && typeof d.j.jump === "string"
+        ? { dodge: d.j.dodge, jump: d.j.jump }
+        : null;
+    JUMP_SAVE.pad = d.p && PAD_CODES.includes(d.p.jump) ? d.p.jump : null;
+    if (jumpBuild()) {
+      JUMP_SAVE.dodge = BIND.dodge;
+      jumpKeys();
     }
     // Controller bindings. A value counts only when the save holds the key
     // and it is unbound or a bindable code.
@@ -409,6 +499,9 @@ function loadOpt() {
           if (PAD_BIND[k] !== was[k]) same = false;
         }
         if (same) Object.assign(PAD_BIND, DEFAULT_PAD);
+        // the jump is newer than such a save: it takes no button in use
+        else if (jumpBuild() && Object.keys(was).some((k) => k !== "jump" && PAD_BIND[k] === "P:0"))
+          PAD_BIND.jump = null;
       } else {
         // an action the save does not hold comes from the layout the rest of
         // it matches, so a new action cannot take a player off their layout
@@ -442,7 +535,8 @@ function loadOpt() {
           if (!isLayout) PAD_SAVE.custom = made;
         }
       }
-      if (!PAD_SAVE.custom && padLayout() === "custom")
+      // (with the jump always: a set saved while it was off has not its button)
+      if ((!PAD_SAVE.custom || jumpBuild()) && padLayout() === "custom")
         PAD_SAVE.custom = Object.assign({}, PAD_BIND);
     }
     if (Array.isArray(d.u))
@@ -520,7 +614,8 @@ function applyPadLayout(id) {
 //    if they shared, goes with it
 //  - an action that had no button (Sound, by default) has none to give, so
 //    the holders take the first button nothing holds: no rebind leaves an
-//    action without a button. There is always one: 16 codes, 11 actions.
+//    action without a button. There is always one: 16 codes, 11 actions (12
+//    with the jump).
 function setPadBind(a, code) {
   const old = PAD_BIND[a],
     pair = a === "light" ? "interact" : a === "interact" ? "light" : null,
@@ -1540,8 +1635,9 @@ const BROOD = { every: 6, first: 3, cap: 4, keep: 7, close: 3, focus: 2 };
 const CLOUD = { r: 1.5, life: 3, tick: 0.5, dmg: 4 };
 // The eel's shock: every `every` s of a hunt it glows for `glow` s and then
 // shocks everything standing in its body of water for `dmg` (and `post`
-// posture, for an enemy). The pool is drawn lit for `lit` s.
-const EEL = { every: 8, glow: 1.2, dmg: 22, post: 20, lit: 0.4 };
+// posture, for an enemy). The pool is drawn lit for `lit` s. The shock runs
+// along the water, `ground` m up, so a jump clears it.
+const EEL = { every: 8, glow: 1.2, dmg: 22, post: 20, lit: 0.4, ground: 0.4 };
 // The siren: her lunge drags a caught player `drag` m past the shore into
 // her pool at `dragSpeed` m/s, hurting them `dps` a second, and she cannot
 // grab again for `grabCD` s after. Her song pulls the player toward her at
@@ -1585,6 +1681,9 @@ const SIREN = {
 // again for `rearm` s after hiding. Its grip hurts `dps` a second and pulls the
 // player in at `speed` m/s.
 const GRAB = { r: 2.5, arc: 1.2, show: 2.5, back: 15, rearm: 4, dps: 6, speed: 4 };
+// Every enemy type. An attack with `ground` runs along the floor and covers
+// only that many metres up from the attacker's level, so a jump clears it;
+// any other covers the attacker's height (top) and 0.2 m (atkReaches).
 const EDEF = {
   husk: {
     name: "Husk",
@@ -1970,6 +2069,7 @@ const EDEF = {
         trig: 3.6,
         unb: true,
         w: 0.6,
+        ground: 0.4,
       },
     },
   },
@@ -2064,6 +2164,7 @@ const EDEF = {
         minTrig: 5,
         unb: true,
         radius: 5.4,
+        ground: 0.4,
       },
       charge: {
         style: "thrust",
@@ -2124,6 +2225,7 @@ const EDEF = {
         dmg: 26,
         radius: 3.5,
         unb: true,
+        ground: 0.4,
       },
       b1: {
         style: "thrust",
@@ -2169,6 +2271,7 @@ const EDEF = {
         arc: TAU,
         trig: 4.6,
         w: 2,
+        ground: 0.8,
       },
       roll: {
         kind: "roll",
@@ -2228,7 +2331,7 @@ function threatOf(e) {
 function makePlayer(id) {
   const w = G.world,
     c = CLASSES[id];
-  return {
+  const p = {
     cls: c,
     clsId: id,
     x: w.spawn.x,
@@ -2291,6 +2394,9 @@ function makePlayer(id) {
     root: 0,
     rootBy: null,
   };
+  // the feet's height and everything of a jump (06i_height.js)
+  heightClear(p, w.spawnY || 0);
+  return p;
 }
 function setClass(id) {
   if (!CLASSES[id]) return;
@@ -2331,17 +2437,24 @@ function setClass(id) {
     root: 0,
     rootBy: null,
   });
+  // on the ground straight below them, a block's top included
+  heightClear(p, supportAt(G.world, p.x, p.z, p.y).y);
   unveil(p);
   G.ward = null;
 }
 function makeEnemy(s) {
-  const d = (G.edef || EDEF)[s.type];
+  const d = (G.edef || EDEF)[s.type],
+    w = G.world;
   return {
     type: s.type,
     node: s.node,
     def: d,
     x: s.x,
     z: s.z,
+    // its level, the height of the ground it keeps to (height.md): the
+    // spawn's, else what stands highest under it, 0 in a world of no blocks.
+    // y is its own leap over that
+    lv: s.lv ?? (w && w.blocks.length ? supportAt(w, s.x, s.z, Infinity).y : 0),
     y: 0,
     yaw: s.yaw,
     hx: s.x,
@@ -2410,6 +2523,14 @@ function makeEnemy(s) {
     okz: s.z,
     // an ambush type starts out of sight
     hidden: !!d.ambush,
+    // cover (06i_height.js): seconds the player has been out of its reach,
+    // the spot it hides at and the time to ask about it again
+    nrT: 0,
+    cov: null,
+    ct: 0,
+    // the last spot it stood on its level's ground (levelKeep)
+    onX: s.x,
+    onZ: s.z,
   };
 }
 function spawnEnemies() {
@@ -2452,7 +2573,10 @@ function resetRun() {
   G.lastRun = r.score > 0 || r.mate ? { score: r.score, best: r.best, mate: r.mate } : null;
   G.run = runFresh();
   G.atkN = 0;
-  if (G.world && G.world.clearRocks) G.world.clearRocks();
+  if (G.world && G.world.clearRocks) {
+    G.world.clearRocks();
+    levelsStale(G.world);
+  }
   G.caveins = [];
   G.mines = [];
   G.rifts = [];
@@ -2484,6 +2608,9 @@ function resetRun() {
     G.player.veilK = 0;
     G.player.root = 0;
     G.player.rootBy = null;
+    // Leap Shot's edge window (useTool) does not outlive the run
+    G.player.dEdge = 0;
+    heightClear(G.player, G.world.spawnY || 0);
   }
   G.ward = null;
   G.bossDead = false;
@@ -2516,12 +2643,15 @@ function resetRun() {
   G.routeN = 0;
   G.inBoss = false;
   G.edef = null;
+  G.course = null;
 }
 function snapCam() {
   cam.yaw = G.player.yaw;
   cam.pitch = 0.3;
   cam.px = G.player.x;
   cam.pz = G.player.z;
+  cam.py = cam.lv = feetY(G.player);
+  cam.tilt = 0;
 }
 // Starts a dungeon of the gate gid from a seed. Tests call this directly. big
 // builds the big cave, and only for a gate with big: any other gate's
@@ -2675,6 +2805,14 @@ function transUpdate(dt) {
   }
 }
 function respawn() {
+  // nor has a world of blocks: it starts over too, the test world at the
+  // course the player was in
+  if (G.zone === "course") {
+    if (G.course) courseReset();
+    else enterBlocks(G.world);
+    G.state = "play";
+    return;
+  }
   // the hall has no shrine to wake at; start it over
   if (!G.checkpoint) {
     enterHub();
@@ -2715,12 +2853,15 @@ function respawn() {
     veilK: 0,
     root: 0,
     rootBy: null,
+    dEdge: 0,
   });
+  heightClear(p, G.world.spawnY || 0);
   unveil(p);
   G.ward = null;
   G.grabGrace = 0;
   // the same cave again: its rubble has to come out of the field
   G.world.clearRocks();
+  levelsStale(G.world);
   G.caveins = [];
   G.mines = [];
   G.rifts = [];
@@ -2753,11 +2894,27 @@ function respawn() {
   else spawnEnemies();
   cam.px = p.x;
   cam.pz = p.z;
+  cam.py = cam.lv = p.y;
+  cam.tilt = 0;
   G.state = "play";
 }
 
 // ---- fx helpers ----
+// What is made at the player is made at the height of their feet (p.y, which a
+// co-op partner has not), and stays there.
+const feetY = (p) => p.y || 0;
+// The level of what the player lays on the ground at (x, z), seen from theirs
+const layY = (x, z) => supportAt(G.world, x, z, feetY(G.player)).y;
+// The same for something thrown at the lock: what is under (x, z) from the
+// lock's level, if that is over the player's feet, so a hole or a cave-in
+// thrown at one up on a block opens up there
+const aimLay = (x, z) => {
+  const p = G.player;
+  return supportAt(G.world, x, z, Math.max(feetY(p), p.lock ? p.lock.lv || 0 : -Infinity)).y;
+};
 function sparks(x, y, z, n, col, spd = 6, life = 0.4, size = 0.12) {
+  // they bounce off what is under them
+  const fl = supportAt(G.world, x, z, y).y + 0.05;
   for (let i = 0; i < n && G.parts.length < 700; i++) {
     const a = Math.random() * TAU,
       u = Math.random() * 2 - 1,
@@ -2775,6 +2932,7 @@ function sparks(x, y, z, n, col, spd = 6, life = 0.4, size = 0.12) {
       size,
       c: col,
       g: 9,
+      fl,
     });
   }
 }
@@ -2858,19 +3016,26 @@ function groveSoundsUpdate(dt) {
   if (Math.random() < r.puff * dt) SFX.puff();
 }
 function ghost(p) {
-  G.ghosts.push({ x: p.x, z: p.z, t: 0, c: p.cls.col });
+  G.ghosts.push({ x: p.x, y: feetY(p), z: p.z, t: 0, c: p.cls.col });
 }
-function explode(x, z, r, dmg, post, c) {
+// lv is the level it goes off on: where it is drawn, and from where it reaches
+// r up and down as it does sideways (burstReaches). A block between shields an
+// enemy from it, as a wall does (burstSees)
+function explode(x, z, r, dmg, post, c, lv = G.player.y) {
   post *= G.player.cls.blastPost || 1;
   // a co-op client shows its blast to the other player
   if (NET) NET.onBlast(x, z, r, c);
-  G.rings.push({ x, z, r, t: 0, dur: 0.4, kind: "shock", c });
-  sparks(x, 0.8, z, 30, c, 9, 0.6, 0.15);
+  G.rings.push({ x, y: lv, z, r, t: 0, dur: 0.4, kind: "shock", c });
+  sparks(x, lv + 0.8, z, 30, c, 9, 0.6, 0.15);
   G.shake = Math.max(G.shake, r > 4.5 ? 0.9 : 0.45);
   SFX.slam();
   for (const e of G.enemies) {
     if (e.dead || e.state === "fall" || e.hidden || e.aloft) continue;
-    if (Math.hypot(e.x - x, e.z - z) < r + e.r && G.world.los(x, z, e.x, e.z))
+    if (
+      Math.hypot(e.x - x, e.z - z) < r + e.r &&
+      burstReaches(e, lv, r) &&
+      burstSees(x, lv + 0.8, z, e)
+    )
       hitEnemy(e, dmg, post, { src: "aoe", heavy: true, fx: x, fz: z });
   }
 }
@@ -2938,15 +3103,16 @@ function takeToken(e) {
 }
 
 // True when e can see the player: alive, not hidden from it by the Healer's
-// Stillness (unseen), within hunting sight range and with a clear line.
-// Facing does not matter to an enemy that is already hunting.
+// Stillness (unseen), within hunting sight range and with a clear line, past
+// blocks too (eSees). Facing does not matter to an enemy that is already
+// hunting.
 function canSee(e) {
   const p = G.player;
   return (
     p.state !== "dead" &&
     !unseen(e) &&
     Math.hypot(p.x - e.x, p.z - e.z) <= e.def.sight * PURSUIT.seeMul &&
-    G.world.los(e.x, e.z, p.x, p.z)
+    eSees(e)
   );
 }
 // How far from its post a regular enemy will hunt.
@@ -3020,6 +3186,8 @@ function toSearch(e) {
 // The hunt is over: forget the player and walk back to the post.
 function giveUp(e) {
   e.aware = false;
+  // woken again, it hunts COVER.after before it may hide again
+  e.nrT = 0;
   e.state = "return";
   e.token = false;
   e.plan = null;
@@ -3183,7 +3351,7 @@ function noticeHit(e, post, o = {}) {
 // no focus. It still counts as an attack on the enemy.
 function blockHit(e, post, o) {
   noticeHit(e, post, o);
-  sparks(e.x, 1.0 * e.def.sc + 0.2, e.z, 7, WHITE, 5, 0.25);
+  sparks(e.x, (e.lv || 0) + 1.0 * e.def.sc + 0.2, e.z, 7, WHITE, 5, 0.25);
   SFX.block();
   if (e.state !== "stagger" && e.state !== "roar" && e.posture >= e.def.posture)
     stagger(e);
@@ -3216,7 +3384,7 @@ function hitEnemy(e, dmg, post, o = {}) {
   if (p.pdT > 0 && post > 0 && !o.ward && !o.foe && !o.dot && !o.pre) {
     post *= DODGE.counterMul;
     p.pdT = 0;
-    sparks(e.x, 1.2 * e.def.sc, e.z, 14, c.col, 6, 0.35);
+    sparks(e.x, (e.lv || 0) + 1.2 * e.def.sc, e.z, 14, c.col, 6, 0.35);
   }
   let mult = 1;
   const back = Math.abs(angDiff(e.yaw, Math.atan2(p.x - e.x, p.z - e.z))) > 2.1;
@@ -3347,7 +3515,7 @@ function hitShow(e, o, mult) {
   dz /= dl;
   sparks(
     e.x - dx * e.r * 0.6,
-    1.0 * e.def.sc + 0.2,
+    (e.lv || 0) + 1.0 * e.def.sc + 0.2,
     e.z - dz * e.r * 0.6,
     o.dot ? 3 : o.heavy ? 16 : 9,
     mult > 1 ? AMBER : o.ward ? wardPale(c.col) : close ? WHITE : c.col,
@@ -3407,6 +3575,8 @@ function hitReact(e, o) {
 function hurtPlayer(dmg, e, atk) {
   const p = G.player,
     c = p.cls;
+  // a hit that passes over or under the player is nothing, not a dodge
+  if (!atkReaches(e, atk)) return "none";
   // a co-op host never judges a hit on a player: their own machine does
   if (p.remote) return "remote";
   // in a co-op run the dungeon does not pause, so a paused player can be hit
@@ -3440,7 +3610,7 @@ function hurtPlayer(dmg, e, atk) {
   if (p.state === "guard" && facing && !atk.dot && (!atk.unb || fort)) {
     if (p.guardT <= p.parryWin || fort) {
       SFX.parry();
-      sparks(p.x + kdx * 0.7, 1.3, p.z + kdz * 0.7, 18, WHITE, 9, 0.35);
+      sparks(p.x + kdx * 0.7, feetY(p) + 1.3, p.z + kdz * 0.7, 18, WHITE, 9, 0.35);
       G.slowT = Math.max(G.slowT, 0.16);
       G.shake = Math.max(G.shake, 0.35);
       G.flashWhite = 0.5;
@@ -3481,7 +3651,7 @@ function hurtPlayer(dmg, e, atk) {
     p.kx = -kdx * 4;
     p.kz = -kdz * 4;
     SFX.block();
-    sparks(p.x + kdx * 0.6, 1.2, p.z + kdz * 0.6, 6, WHITE, 5, 0.25);
+    sparks(p.x + kdx * 0.6, feetY(p) + 1.2, p.z + kdz * 0.6, 6, WHITE, 5, 0.25);
     G.shake = Math.max(G.shake, 0.3);
     if (c.counter) p.shieldFx = Math.max(p.shieldFx, 0.6);
     if (p.posture >= p.maxPosture) {
@@ -3515,11 +3685,13 @@ function hurtPlayer(dmg, e, atk) {
   if (!atk.dot) G.hitstop = Math.max(G.hitstop, 0.06);
   SFX.hurt();
   if (!soft) {
+    // off a ledge held, armour or not
+    hangDrop(p);
     const kb = (atk.kb || (atk.unb ? 11 : 7)) * (armored ? 0.3 : 1);
     p.kx = -kdx * kb;
     p.kz = -kdz * kb;
   }
-  sparks(p.x, 1.2, p.z, atk.dot ? 5 : 10, RED, 5);
+  sparks(p.x, feetY(p) + 1.2, p.z, atk.dot ? 5 : 10, RED, 5);
   if (p.hp <= 0) {
     playerDie();
     return "hit";
@@ -3529,6 +3701,7 @@ function hurtPlayer(dmg, e, atk) {
     p.state = "hit";
     p.t = 0;
     p.buf = null;
+    p.jumpT = 0;
   }
   return "hit";
 }
@@ -3546,6 +3719,8 @@ const HOLD = { max: 2, mash: 0.35, safe: 0.4, grace: 1.5, tick: 0.5 };
 // HOLD.max). They are apart from max and mash, which keep their meaning.
 function grabPlayer(e, { dps, tx, tz, speed, max = HOLD.max, mash = true, press, limit }) {
   const p = G.player;
+  // the attack it comes with must reach the player's height
+  if (!atkReaches(e, e.atk || {})) return false;
   if (
     (DEV && DEV.god) ||
     G.state !== "play" ||
@@ -3554,10 +3729,12 @@ function grabPlayer(e, { dps, tx, tz, speed, max = HOLD.max, mash = true, press,
     ["dead", "execute", "blink", "inspect", "grapple", "held"].includes(p.state)
   )
     return false;
+  hangDrop(p);
   p.state = "held";
   unveil(p);
   p.hold = { by: e, t: 0, tick: 0, jolt: 0, dps, tx, tz, speed, max, mash, press, limit };
   p.buf = null;
+  p.jumpT = 0;
   p.lock = null;
   p.sprint = false;
   SFX.hurt();
@@ -3597,6 +3774,8 @@ function releaseHold() {
 // ends at 0, on releaseRoot(), or when the crawler (p.rootBy) dies.
 function rootPlayer(e, t) {
   const p = G.player;
+  // as a hold, only within the height its attack reaches
+  if (!atkReaches(e, e.atk || {})) return false;
   if (
     (DEV && DEV.god) ||
     G.state !== "play" ||
@@ -3604,6 +3783,7 @@ function rootPlayer(e, t) {
     ["dead", "execute", "blink", "inspect", "grapple", "held"].includes(p.state)
   )
     return false;
+  hangDrop(p);
   p.root = t;
   p.rootBy = e;
   p.sprint = false;
@@ -3642,8 +3822,7 @@ function heldUpdate(dt) {
     d = Math.hypot(dx, dz),
     s = Math.min(d, h.speed * dt);
   if (s > 0) {
-    p.x += (dx / d) * s;
-    p.z += (dz / d) * s;
+    blockWalk(G.world, p, (dx / d) * s, (dz / d) * s, p.r, p.y, JUMP.body, JUMP.step);
     G.world.resolve(p, p.r);
   }
   const by = h.by;
@@ -3666,6 +3845,7 @@ function heldUpdate(dt) {
 function playerDie() {
   const p = G.player;
   p.hp = 0;
+  hangDrop(p);
   p.state = "dead";
   G.insp = null;
   endHold();
@@ -3702,6 +3882,8 @@ function nearestStaggered() {
       !e.hidden &&
       !e.aloft &&
       e.state === "stagger" &&
+      // one the blow could not land on is no execution
+      blowReaches(e) &&
       // in co-op, one the other player has begun to execute is theirs
       !(NET && NET.taken(e))
     ) {
@@ -3724,7 +3906,8 @@ function pickLock(exclude) {
     if (d > far) continue;
     const a = Math.abs(angDiff(cam.yaw, Math.atan2(e.x - p.x, e.z - p.z)));
     if (a > 1.25 && d > 5) continue;
-    if (!G.world.los(p.x, p.z, e.x, e.z)) continue;
+    // at any height, if it is in view
+    if (!inSight(e)) continue;
     const s = a * 8 + d * 0.5;
     if (s < bs) {
       bs = s;
@@ -3741,7 +3924,8 @@ function aimYaw(base, range = 4.8, cone = 1.1) {
   for (const e of G.enemies) {
     // a safe enemy cannot be hurt, so the assist passes it over; one aloft is
     // out of reach of everything but shots
-    if (e.dead || e.state === "fall" || e.hidden || e.aloft || e.safe) continue;
+    // nor one the blow could not land on, up or down from the player
+    if (e.dead || e.state === "fall" || e.hidden || e.aloft || e.safe || !blowReaches(e)) continue;
     const d = Math.hypot(e.x - p.x, e.z - p.z);
     if (d > range + e.r) continue;
     const a = Math.abs(angDiff(base, Math.atan2(e.x - p.x, e.z - p.z)));
@@ -3766,24 +3950,30 @@ function aimRanged() {
     if (d > 36) continue;
     const ey = Math.atan2(e.x - p.x, e.z - p.z),
       s = Math.abs(angDiff(cam.yaw, ey)) / (d < 6 ? 0.9 : 0.3);
-    if (s < bs && G.world.los(p.x, p.z, e.x, e.z)) {
+    if (s < bs && inSight(e)) {
       bs = s;
       best = ey;
     }
   }
   return best === null ? cam.yaw : best;
 }
+// A shot of the player's along a, as spec and extra say. It climbs (sl, metres
+// a second) to the height of its target's middle (aimSlope), or flies level.
 function fire(spec, a, extra) {
   const p = G.player,
-    s = Object.assign({}, spec, extra);
+    s = Object.assign({}, spec, extra),
+    from = { x: p.x + Math.sin(a) * 0.7, y: feetY(p) + (s.y || 1.25), z: p.z + Math.cos(a) * 0.7 };
   G.projs.push({
-    x: p.x + Math.sin(a) * 0.7,
-    y: s.y || 1.25,
-    z: p.z + Math.cos(a) * 0.7,
+    x: from.x,
+    y: from.y,
+    z: from.z,
     vx: Math.sin(a) * s.speed,
     vz: Math.cos(a) * s.speed,
+    sl: aimSlope(a, s.speed, from),
     life: s.life || 1.2,
     own: "p",
+    // the level it was fired on
+    lv: feetY(p),
     dmg: s.dmg,
     post: s.post,
     kind: s.kind,
@@ -3820,6 +4010,10 @@ function startMove(id, base) {
   if (m.ifr) p.iframe = Math.max(p.iframe, m.ifr);
   return true;
 }
+// How long the speed Leap Shot's spring back leaves (damped at 14 a second)
+// still stops at an edge after it, unless the player steers: by then under
+// 1 cm is left of it
+const LEAP_EDGE_T = 0.3;
 function startDodge(ix, iz, il, free) {
   const p = G.player,
     d = p.cls.dodge;
@@ -3830,6 +4024,8 @@ function startDodge(ix, iz, il, free) {
   // a dodge the player did not press (a gate's answer, Leap Shot) keeps its
   // own invulnerability, ends without a tail and is never a perfect dodge
   p.dFree = !!free;
+  // Leap Shot's spring back stops at an edge (useTool); no other dodge does
+  p.dEdge = 0;
   p.t = 0;
   p.pdUsed = false;
   p.buf = null;
@@ -3848,7 +4044,7 @@ function startDodge(ix, iz, il, free) {
   ghost(p);
   if (d.warp) {
     SFX.blink();
-    sparks(p.x, 1.1, p.z, 12, p.cls.col, 4, 0.4);
+    sparks(p.x, feetY(p) + 1.1, p.z, 12, p.cls.col, 4, 0.4);
   } else SFX.dodge();
   if (G.world.waterAt(p.x, p.z) > 0.5) {
     splash(p.x, p.z);
@@ -3866,32 +4062,47 @@ function startExecute(e) {
   p.exT = e;
   p.exDone = false;
   // the Enforcer steps back and finishes with a sniper shot. Rooted feet stay
-  // where they are (nearestStaggered keeps the target within reach)
-  const back = e.r + (p.clsId === "enforcer" ? 4.5 : 1.0);
-  p.exX = p.root > 0 ? p.x : e.x + Math.sin(a) * back;
-  p.exZ = p.root > 0 ? p.z : e.z + Math.cos(a) * back;
+  // where they are (nearestStaggered keeps the target within reach). Among
+  // blocks the step ends where the ground at the player's level does, or at a
+  // block (groundReach)
+  const back = e.r + (p.clsId === "enforcer" ? 4.5 : 1.0),
+    to = groundReach(p, e.x + Math.sin(a) * back, e.z + Math.cos(a) * back);
+  p.exX = p.root > 0 ? p.x : to.x;
+  p.exZ = p.root > 0 ? p.z : to.z;
   p.iframe = 0.9;
   p.buf = null;
   e.dur = Math.max(e.dur, e.t + 1.0);
   ghost(p);
 }
+// Among blocks Blink ends on ground with room to stand: behind its target on
+// that one's level, or along the stick on the player's own, crossing a gap if
+// there is ground beyond it, short of any wall or block (height.md, "Classes'
+// moves"). p.by is the height it ends at.
 function startBlink(ix, iz, il) {
   const p = G.player,
-    w = G.world;
+    w = G.world,
+    blk = w.blocks.length > 0;
   if (p.root > 0) return false;
   let e = p.lock;
   if (!e) {
     e = pickLock();
     if (e && Math.hypot(e.x - p.x, e.z - p.z) > 16) e = null;
   }
+  // among blocks it goes only to a target in view, never through a block: a
+  // lock out of view refuses (one picked is always in view)
+  if (e && blk && !inSight(e)) {
+    say("Not in sight", "bad", 0.8);
+    return false;
+  }
   let spot = null;
   if (e) {
+    const lv = e.lv || 0;
     for (const off of [PI, PI - 0.9, PI + 0.9, PI - 1.6, PI + 1.6]) {
       const a = e.yaw + off,
         tx = e.x + Math.sin(a) * (e.r + 1.15),
         tz = e.z + Math.cos(a) * (e.r + 1.15);
-      if (w.fieldAt(tx, tz) > 0.55) {
-        spot = [tx, tz];
+      if (w.fieldAt(tx, tz) > 0.55 && (!blk || besideClear(e, tx, tz, lv))) {
+        spot = [tx, tz, lv];
         break;
       }
     }
@@ -3903,6 +4114,11 @@ function startBlink(ix, iz, il) {
     }
     p.focus -= 40;
     p.bT = e;
+  } else if (e && blk && e === p.lock) {
+    // a locked target with no room to stand by it: nothing, rather than a
+    // blink elsewhere. One only picked for being in front is passed over
+    say("No room there", "bad", 0.8);
+    return false;
   } else {
     if (p.focus < 25) {
       say("Not enough focus", "bad", 0.8);
@@ -3910,14 +4126,19 @@ function startBlink(ix, iz, il) {
     }
     const dx = il > 0 ? ix : Math.sin(p.yaw),
       dz = il > 0 ? iz : Math.cos(p.yaw);
+    // the last spot to stand on; a gap is passed over, a wall or a block ends it
     let ok = 0;
     for (let d = 0.5; d <= 7.5; d += 0.5) {
-      if (w.fieldAt(p.x + dx * d, p.z + dz * d) > 0.6) ok = d;
-      else break;
+      const x = p.x + dx * d,
+        z = p.z + dz * d;
+      if (w.fieldAt(x, z) <= 0.6) break;
+      if (!blk) ok = d;
+      else if (!bodyPasses(w, p.x, p.z, x, z, p.y)) break;
+      else if (standAt(w, x, z, p.y, p.r)) ok = d;
     }
     if (ok < 2) return false;
     p.focus -= 25;
-    spot = [p.x + dx * ok, p.z + dz * ok];
+    spot = [p.x + dx * ok, p.z + dz * ok, p.y];
     p.bT = null;
     if (!p.lock) p.yaw = Math.atan2(dx, dz);
   }
@@ -3925,13 +4146,14 @@ function startBlink(ix, iz, il) {
   p.t = 0;
   p.bx = spot[0];
   p.bz = spot[1];
+  p.by = spot[2];
   p.bDone = false;
   p.bHit = false;
   p.iframe = 0.5;
   p.buf = null;
   SFX.blink();
   ghost(p);
-  sparks(p.x, 1.1, p.z, 14, CYAN, 4, 0.5);
+  sparks(p.x, feetY(p) + 1.1, p.z, 14, CYAN, 4, 0.5);
   return true;
 }
 // The hall plaque the player is at: within 2.6 m of its face and roughly in
@@ -4059,6 +4281,7 @@ function openPlaque(q) {
   p.vx = p.vz = 0;
   p.sprint = false;
   p.buf = null;
+  p.jumpT = 0;
   p.lock = null;
   // a stick already pushed must come back to rest before it counts
   G.insp = { q, k: 0, dir: 1, syms: [], stick: PAD.move.mag >= 0.2 };
@@ -4121,7 +4344,7 @@ function grappleTarget() {
       !e.hidden &&
       !e.aloft &&
       Math.hypot(e.x - p.x, e.z - p.z) <= 14 &&
-      w.los(p.x, p.z, e.x, e.z);
+      inSight(e);
   if (p.lock) return ok(p.lock) ? p.lock : null;
   const a = aimRanged();
   let best = null,
@@ -4150,14 +4373,23 @@ function startGrapple() {
     return false;
   }
   const a = Math.atan2(e.x - p.x, e.z - p.z),
-    gap = e.r + 1.2;
+    gap = e.r + 1.2,
+    light = grappleLight(e),
+    // pulled to a heavy one: by it, on its level, where there is room (reelTo)
+    to = light ? null : reelTo(e, a, gap);
+  if (!light && !to) {
+    say("No room there", "bad", 0.8);
+    return false;
+  }
   p.yaw = a;
   p.gT = e;
   SFX.hook();
-  if (grappleLight(e)) {
+  if (light) {
+    // pulled toward the Enforcer, as far as its own level reaches that way
+    const to = levelReach(e, p.x + Math.sin(a) * gap, p.z + Math.cos(a) * gap);
     e.yank = {
-      tx: p.x + Math.sin(a) * gap,
-      tz: p.z + Math.cos(a) * gap,
+      tx: to.x,
+      tz: to.z,
       t: 0.25,
     };
     p.throwT = 0.3;
@@ -4165,8 +4397,10 @@ function startGrapple() {
   } else {
     p.state = "grapple";
     p.t = 0;
-    p.gx = e.x - Math.sin(a) * gap;
-    p.gz = e.z - Math.cos(a) * gap;
+    p.gx = to.x;
+    p.gz = to.z;
+    p.gy = to.y;
+    p.g0 = { x: p.x, y: p.y, z: p.z };
     p.buf = null;
     p.gLine = 0.35;
     if (!e.def.dummy && !e.def.boss && e.state !== "stagger") {
@@ -4196,7 +4430,7 @@ function useSpecial(ix, iz, il) {
     p.buff = "berserk";
     p.buffT = 8;
     SFX.roar();
-    sparks(p.x, 1.2, p.z, 30, ORANGE, 7, 0.6);
+    sparks(p.x, feetY(p) + 1.2, p.z, 30, ORANGE, 7, 0.6);
     G.shake = 0.6;
     say("BERSERK", "crit", 1);
   } else if (sp.id === "fortress") {
@@ -4204,13 +4438,15 @@ function useSpecial(ix, iz, il) {
     p.buffT = 6;
     SFX.shrine();
     SFX.parry();
-    sparks(p.x, 1.2, p.z, 30, GOLD, 6, 0.6);
+    sparks(p.x, feetY(p) + 1.2, p.z, 30, GOLD, 6, 0.6);
     say("FORTRESS", "good", 1);
   } else if (sp.id === "meteor") {
-    let tx, tz;
+    // tg, the enemy it falls on, if any: it goes off on that one's level
+    let tx, tz, tg = null;
     if (p.lock) {
       tx = p.lock.x;
       tz = p.lock.z;
+      tg = p.lock;
     } else {
       const a = aimRanged();
       let ok = 2;
@@ -4228,7 +4464,7 @@ function useSpecial(ix, iz, il) {
           d < 30 &&
           Math.abs(angDiff(a, Math.atan2(e.x - p.x, e.z - p.z))) < 0.2 &&
           d < bd &&
-          w.los(p.x, p.z, e.x, e.z)
+          inSight(e)
         ) {
           bd = d;
           best = e;
@@ -4237,14 +4473,17 @@ function useSpecial(ix, iz, il) {
       if (best) {
         tx = best.x;
         tz = best.z;
+        tg = best;
       } else {
         tx = p.x + Math.sin(a) * ok;
         tz = p.z + Math.cos(a) * ok;
       }
       p.yaw = a;
     }
+    const lv = tg ? tg.lv || 0 : layY(tx, tz);
     G.rings.push({
       x: tx,
+      y: lv,
       z: tz,
       r: 5.5,
       t: 0,
@@ -4260,6 +4499,7 @@ function useSpecial(ix, iz, il) {
       dmg: 75,
       post: 60,
       c: VIOLET,
+      lv,
       beam: true,
     });
     SFX.tele(true);
@@ -4276,10 +4516,12 @@ function useSpecial(ix, iz, il) {
       if (w.fieldAt(p.x + Math.sin(a) * d, p.z + Math.cos(a) * d) > 0.3) ok = d;
       else break;
     }
+    const x = p.x + Math.sin(a) * ok,
+      z = p.z + Math.cos(a) * ok;
     p.yaw = a;
     p.throwT = 0.4;
     SFX.whoosh(true);
-    startCaveIn(p.x + Math.sin(a) * ok, p.z + Math.cos(a) * ok);
+    startCaveIn(x, z, aimLay(x, z));
   } else if (sp.id === "drop") {
     // the floor opens at the lock target or along the camera, short of walls
     const a = p.lock ? Math.atan2(p.lock.x - p.x, p.lock.z - p.z) : cam.yaw,
@@ -4291,9 +4533,11 @@ function useSpecial(ix, iz, il) {
       if (w.fieldAt(p.x + Math.sin(a) * d, p.z + Math.cos(a) * d) > 0.3) ok = d;
       else break;
     }
+    const x = p.x + Math.sin(a) * ok,
+      z = p.z + Math.cos(a) * ok;
     p.yaw = a;
     p.throwT = 0.3;
-    startDrop(p.x + Math.sin(a) * ok, p.z + Math.cos(a) * ok);
+    startDrop(x, z, aimLay(x, z));
   } else if (sp.id === "grapple") {
     if (!startGrapple()) return false;
   } else if (sp.id === "ward") {
@@ -4301,7 +4545,7 @@ function useSpecial(ix, iz, il) {
     G.ward = { t: HEALER.wardT, cd: 0, first: 0, x: p.x, z: p.z, y: HEALER.wardY, aim: null, dash: 0 };
     wardPlace(G.ward, p);
     SFX.shrine();
-    sparks(G.ward.x, 1.4, G.ward.z, 24, wardPale(p.cls.col), 4, 0.7);
+    sparks(G.ward.x, feetY(p) + 1.4, G.ward.z, 24, wardPale(p.cls.col), 4, 0.7);
     say("GUARDIAN", "good", 1);
   } else if (sp.id === "volley") {
     const a = aimRanged();
@@ -4442,11 +4686,10 @@ function wardStrike(e, cancel) {
 function wardCan(e) {
   return !e.dead && e.state !== "fall" && !e.hidden && !e.aloft && !e.safe;
 }
-// and only what the healer has a clear line to: it never strikes, or wakes,
-// what is behind rock. Asked last, after the cheaper tests and the reach.
+// and only what the healer can see: it never strikes, or wakes, what is behind
+// rock or a block (inSight). Asked last, after the cheaper tests and the reach.
 function wardSees(e) {
-  const p = G.player;
-  return G.world.los(p.x, p.z, e.x, e.z);
+  return inSight(e);
 }
 // Its plain target: the lock within wardLock of the healer, else the enemy
 // the player last hit within wardLock, else the nearest hunter within
@@ -4534,7 +4777,7 @@ function useTool(ix, iz, il) {
   } else if (id === "nova") {
     p.throwT = 0.35;
     p.iframe = Math.max(p.iframe, 0.25);
-    explode(p.x, p.z, 5, 12, 32, VIOLET);
+    explode(p.x, p.z, 5, 12, 32, VIOLET, feetY(p));
   } else if (id === "sticky") {
     const a = p.lock ? Math.atan2(p.lock.x - p.x, p.lock.z - p.z) : aimRanged();
     p.yaw = a;
@@ -4542,17 +4785,23 @@ function useTool(ix, iz, il) {
     fire({ speed: 22, dmg: 0, post: 0, kind: "sticky", life: 0.9 }, a);
     SFX.knife();
   } else if (id === "rift") {
-    // along the camera, the furthest spot with room, from near to far
+    // along the camera, the furthest spot with room, from near to far. Among
+    // blocks, the furthest the player could stand on at their level, over a
+    // gap if there is ground beyond it, short of any block in the way
     const a = cam.yaw,
-      w = G.world;
+      w = G.world,
+      blk = w.blocks.length > 0;
     let ok = 0;
     for (let d = RIFT.near; d <= RIFT.far + 1e-6; d += 0.25) {
-      if (w.fieldAt(p.x + Math.sin(a) * d, p.z + Math.cos(a) * d) < RIFT.room)
-        break;
-      ok = d;
+      const x = p.x + Math.sin(a) * d,
+        z = p.z + Math.cos(a) * d;
+      if (w.fieldAt(x, z) < RIFT.room) break;
+      if (!blk) ok = d;
+      else if (!bodyPasses(w, p.x, p.z, x, z, p.y)) break;
+      else if (standAt(w, x, z, p.y, p.r)) ok = d;
     }
     const r = ok
-      ? openRift(p.x + Math.sin(a) * ok, p.z + Math.cos(a) * ok, a + PI)
+      ? openRift(p.x + Math.sin(a) * ok, p.z + Math.cos(a) * ok, a + PI, blk ? p.y : undefined)
       : "room";
     if (typeof r === "string") {
       say(
@@ -4565,7 +4814,7 @@ function useTool(ix, iz, il) {
     p.yaw = a;
     p.throwT = 0.25;
   } else if (id === "mine") {
-    plantMine(p.x, p.z);
+    plantMine(p.x, p.z, feetY(p));
     p.throwT = 0.3;
     SFX.mine();
   } else if (id === "leap") {
@@ -4574,6 +4823,7 @@ function useTool(ix, iz, il) {
     fire({ speed: 46, dmg: 18, post: 20, kind: "arrow", heavy: true }, a);
     SFX.knife();
     startDodge(-Math.sin(a), -Math.cos(a), 1, true);
+    p.dEdge = Infinity;
     p.iframe = 0.36;
   } else if (id === "mend") {
     // a read from the book, rooted; the charge goes when it lands (playerUpdate)
@@ -4596,7 +4846,7 @@ function swingArcs(p, m) {
     G.arcs.push({
       lance: true,
       x: p.x,
-      y: 1.2,
+      y: feetY(p) + 1.2,
       z: p.z,
       yaw: p.yaw,
       len: m.range + 0.3,
@@ -4613,6 +4863,7 @@ function swingArcs(p, m) {
           !e.dead &&
           !e.hidden &&
           !e.aloft &&
+          blowReaches(e) &&
           Math.hypot(e.x - p.x, e.z - p.z) < m.range + e.r &&
           Math.abs(angDiff(p.yaw, Math.atan2(e.x - p.x, e.z - p.z))) <
             m.arc / 2 + 0.2,
@@ -4622,7 +4873,7 @@ function swingArcs(p, m) {
       sz = Math.sin(p.yaw) * 0.5 * m.dir;
     G.arcs.push({
       x: p.x + Math.sin(p.yaw) * d + sx,
-      y: 1.2,
+      y: feetY(p) + 1.2,
       z: p.z + Math.cos(p.yaw) * d + sz,
       yaw: p.yaw,
       tilt: m.tilt,
@@ -4639,7 +4890,7 @@ function swingArcs(p, m) {
     const wd = m.wide || 1;
     G.arcs.push({
       x: p.x,
-      y: 1.2,
+      y: feetY(p) + 1.2,
       z: p.z,
       yaw: p.yaw,
       tilt: m.tilt,
@@ -4654,7 +4905,7 @@ function swingArcs(p, m) {
     if (m.dbl)
       G.arcs.push({
         x: p.x,
-        y: 1.2,
+        y: feetY(p) + 1.2,
         z: p.z,
         yaw: p.yaw,
         tilt: -m.tilt,
@@ -4672,7 +4923,12 @@ function playerUpdate(dt) {
   const p = G.player,
     w = G.world,
     c = p.cls;
+  rideStep(p);
+  lookStep(p, dt);
   p.flash = Math.max(0, p.flash - dt * 5);
+  if (p.noise > 0) p.noise -= dt;
+  if (p.runMem.t > 0) p.runMem.t -= dt;
+  if (p.ledgeCD > 0) p.ledgeCD -= dt;
   p.toolCD -= dt;
   p.parryCD -= dt;
   p.restCD -= dt;
@@ -4699,18 +4955,27 @@ function playerUpdate(dt) {
   rootStep(p, dt);
   if (p.state === "dead") {
     p.t += dt;
+    fallStep(p, dt);
     return;
   }
   // a landed Mend runs on whatever the player is doing, a hold or a close-up too
   mendStep(p, dt);
+  // a press of Jump is dropped in these, or it could jump as they end
+  if (p.state === "inspect" || p.state === "held") {
+    hit("jump");
+    p.jumpT = 0;
+  }
   if (p.state === "inspect") {
     inspectUpdate(dt);
+    fallStep(p, dt);
     return;
   }
   if (p.state === "held") {
     heldUpdate(dt);
+    fallStep(p, dt);
     return;
   }
+  toAir(p);
   // a close-up lasts only while the player is in it: whatever moved them out
   // (a hit, a bomb going off) puts the camera back at once
   if (G.insp) closePlaque(true);
@@ -4728,7 +4993,7 @@ function playerUpdate(dt) {
     else if (Math.random() < dt * 14)
       sparks(
         p.x,
-        0.4 + Math.random() * 1.2,
+        feetY(p) + 0.4 + Math.random() * 1.2,
         p.z,
         1,
         p.buff === "berserk" ? ORANGE : GOLD,
@@ -4777,6 +5042,9 @@ function playerUpdate(dt) {
       return;
     }
     if (!q && lecternAt() && hit("interact")) {
+      // a jump pressed with it does not start under the book, nor as it closes
+      hit("jump");
+      p.jumpT = 0;
       ledgerOpen();
       return;
     }
@@ -4807,10 +5075,13 @@ function playerUpdate(dt) {
     p.lock = null;
   const guardPress = hit("guard"),
     guardHeld = held("guard");
+  // of a jump and another press both waiting, the later one counts
   if (act) {
     p.buf = act;
     p.bufT = 0.3;
+    p.jumpT = 0;
   }
+  if (jumpOn() && hit("jump")) jumpPress(p);
   if (p.buf) {
     p.bufT -= dt;
     if (p.bufT <= 0) p.buf = null;
@@ -4821,6 +5092,8 @@ function playerUpdate(dt) {
   // running start is judged from the update before
   const wasSprint = p.sprint;
   const doAct = (a) => {
+    // in the air a press waits for the ground
+    if (p.air) return false;
     if (a === "light") {
       const e = nearestStaggered();
       if (e) {
@@ -4868,7 +5141,25 @@ function playerUpdate(dt) {
   let mvx = 0,
     mvz = 0;
   p.sprint = false;
+  if (p.jumpT > 0 && !(jumpOn() && tryJump(p, dt)) && !p.air) p.jumpT -= dt;
   switch (p.state) {
+    case "air": {
+      p.t += dt;
+      [mvx, mvz] = airSteer(p, ix, iz, il > 0 ? im : 0, dt);
+      if (p.lock && p.topV <= c.walk) p.yaw = dampAng(p.yaw, lockYaw, 16, dt);
+      else if (tl > 0) p.yaw = dampAng(p.yaw, Math.atan2(tx, tz), 14, dt);
+      break;
+    }
+    case "hang":
+    case "climb": {
+      hangUpdate(p, dt, ix, iz);
+      // let go: the fall begins in this step
+      if (p.air && !p.hang) {
+        mvx = p.vx;
+        mvz = p.vz;
+      }
+      break;
+    }
     case "free": {
       if (guardPress || guardHeld) {
         startGuard();
@@ -4940,7 +5231,7 @@ function playerUpdate(dt) {
           const hx = Math.sin(p.yaw),
             hz = Math.cos(p.yaw);
           for (const e of G.enemies) {
-            if (e.dead || e.state === "fall" || e.hidden || e.aloft) continue;
+            if (e.dead || e.state === "fall" || e.hidden || e.aloft || !bodiesMeet(e)) continue;
             const dx = e.x - p.x,
               dz = e.z - p.z,
               d = Math.hypot(dx, dz);
@@ -4970,6 +5261,7 @@ function playerUpdate(dt) {
             b.dmg,
             b.post,
             c.col,
+            feetY(p),
           );
           SFX.thud(true);
         } else if (m.proj) {
@@ -4990,7 +5282,7 @@ function playerUpdate(dt) {
         t < m.wind + m.act + 0.03
       ) {
         for (const e of G.enemies) {
-          if (e.dead || e.state === "fall" || e.hidden || e.aloft || p.hitSet.has(e))
+          if (e.dead || e.state === "fall" || e.hidden || e.aloft || p.hitSet.has(e) || !blowReaches(e))
             continue;
           const dx = e.x - p.x,
             dz = e.z - p.z,
@@ -5015,7 +5307,7 @@ function playerUpdate(dt) {
       const tr = t - m.wind - m.act;
       if (tr > 0) {
         if (p.buf === "dodge" && doAct("dodge")) break;
-        if (tr > m.rec * 0.3) {
+        if (tr > m.rec * 0.3 && !p.air) {
           if (p.buf === "light") {
             const e = nearestStaggered();
             if (e) {
@@ -5059,7 +5351,10 @@ function playerUpdate(dt) {
         // or one the player did not press, does not
         p.state = p.dFree || p.pdUsed ? "free" : "dtail";
         p.t = 0;
-        if (c.dodge.warp) sparks(p.x, 1.1, p.z, 10, c.col, 4, 0.4);
+        // Leap Shot's spring back: the speed it leaves stops at an edge too,
+        // until it has run out
+        if (p.dEdge) p.dEdge = LEAP_EDGE_T;
+        if (c.dodge.warp) sparks(p.x, feetY(p) + 1.1, p.z, 10, c.col, 4, 0.4);
       }
       break;
     }
@@ -5117,7 +5412,7 @@ function playerUpdate(dt) {
         p.flasks--;
         p.hp = Math.min(p.maxHp, p.hp + 45);
         SFX.heal();
-        sparks(p.x, 1.2, p.z, 14, [0.4, 1, 0.5], 3, 0.7);
+        sparks(p.x, feetY(p) + 1.2, p.z, 14, [0.4, 1, 0.5], 3, 0.7);
       }
       if (p.t > 0.9) p.state = "free";
       if (p.buf === "dodge" && p.t < 0.4) doAct("dodge");
@@ -5135,7 +5430,7 @@ function playerUpdate(dt) {
         // online, the host judges who else it reaches (never this player again)
         if (NET) NET.onMend();
         SFX.heal();
-        sparks(p.x, 1.2, p.z, 14, [0.4, 1, 0.5], 3, 0.7);
+        sparks(p.x, feetY(p) + 1.2, p.z, 14, [0.4, 1, 0.5], 3, 0.7);
       }
       break;
     }
@@ -5167,7 +5462,7 @@ function playerUpdate(dt) {
         G.arcs.push({
           lance: true,
           x: p.x,
-          y: sniper ? 1.45 : 1.2,
+          y: feetY(p) + (sniper ? 1.45 : 1.2),
           z: p.z,
           yaw: p.yaw,
           len: sniper ? Math.hypot(e.x - p.x, e.z - p.z) : 3.5,
@@ -5186,10 +5481,13 @@ function playerUpdate(dt) {
           const heavy = e.def.boss || e.def.dummy || bound(e),
             a = Math.atan2(e.x - p.x, e.z - p.z);
           if (!heavy) {
+            // as far as the ground of its level goes (eWorld): a kick never
+            // takes it off its block
+            const L = eWorld(e);
             let d = 0;
             while (
               d < 4 &&
-              G.world.fieldAt(
+              L.fieldAt(
                 e.x + Math.sin(a) * (d + 0.25),
                 e.z + Math.cos(a) * (d + 0.25),
               ) > 0.5
@@ -5198,6 +5496,7 @@ function playerUpdate(dt) {
             bx = e.x + Math.sin(a) * d;
             bz = e.z + Math.cos(a) * d;
           }
+          // it goes off where the body lands, on its level
           G.pending.push({
             t: 0.45,
             x: bx,
@@ -5206,6 +5505,7 @@ function playerUpdate(dt) {
             dmg: 50,
             post: 50,
             c: c.col,
+            lv: e.lv || 0,
           });
           SFX.thud(true);
           SFX.mine();
@@ -5238,8 +5538,8 @@ function playerUpdate(dt) {
           if (rift && !bound(e)) {
             // the floor opens under it: it falls out of the roof over the
             // other end of a pair, or back onto the spot, and lands hard
-            const [lx, lz] = dropSpot(e.x, e.z);
-            dropEnemy(e, lx, lz, 0, 1, true);
+            const [lx, lz, lv] = dropSpot(e.x, e.z, e.lv || 0);
+            dropEnemy(e, lx, lz, 0, 1, true, lv);
             SFX.hole();
           }
           if (sapper && !bound(e)) {
@@ -5258,9 +5558,14 @@ function playerUpdate(dt) {
       p.t += dt;
       p.vx = p.vz = 0;
       p.iframe = Math.max(p.iframe, 0.1);
-      const k = Math.min(1, dt / Math.max(dt, 0.3 - p.t + dt));
-      p.x += (p.gx - p.x) * k;
-      p.z += (p.gz - p.z) * k;
+      if (w.blocks.length) {
+        // up, across and down, to its level (reelStep)
+        reelStep(p, Math.min(1, p.t / 0.3));
+      } else {
+        const k = Math.min(1, dt / Math.max(dt, 0.3 - p.t + dt));
+        p.x += (p.gx - p.x) * k;
+        p.z += (p.gz - p.z) * k;
+      }
       w.resolve(p, p.r);
       if (p.gT && !p.gT.dead) p.yaw = Math.atan2(p.gT.x - p.x, p.gT.z - p.z);
       if (p.t >= 0.3) p.state = "free";
@@ -5273,8 +5578,9 @@ function playerUpdate(dt) {
         p.bDone = true;
         p.x = p.bx;
         p.z = p.bz;
+        if (w.blocks.length) standHere(p, p.by);
         if (p.bT) p.yaw = Math.atan2(p.bT.x - p.x, p.bT.z - p.z);
-        sparks(p.x, 1.1, p.z, 14, CYAN, 4, 0.5);
+        sparks(p.x, feetY(p) + 1.1, p.z, 14, CYAN, 4, 0.5);
         ghost(p);
       }
       if (p.bT && p.t >= 0.2 && !p.bHit) {
@@ -5283,7 +5589,7 @@ function playerUpdate(dt) {
         G.arcs.push({
           lance: true,
           x: p.x,
-          y: 1.2,
+          y: feetY(p) + 1.2,
           z: p.z,
           yaw: p.yaw,
           len: 3,
@@ -5291,7 +5597,7 @@ function playerUpdate(dt) {
           dur: 0.2,
           c: CYAN,
         });
-        if (!p.bT.dead && !p.bT.aloft)
+        if (!p.bT.dead && !p.bT.aloft && blowReaches(p.bT))
           hitEnemy(p.bT, 34, 30, { heavy: true, src: "blink" });
       }
       if (p.t > (p.bT ? 0.44 : 0.22)) {
@@ -5302,6 +5608,8 @@ function playerUpdate(dt) {
   }
   // the Healer's Stillness, once this step's move input and state are known
   if (c.still) stillUpdate(p, dt, il, wasMend || p.state === "mend");
+  // the ground went from under an attack: it runs on where the player falls
+  if (p.air && p.state === "attack") mvx = mvz = p.vx = p.vz = 0;
   // rooted: nothing moves the feet, a lunge or a knock included
   if (p.root > 0) {
     mvx = mvz = 0;
@@ -5310,15 +5618,30 @@ function playerUpdate(dt) {
   // knockback + integrate
   p.kx = damp(p.kx, 0, 9, dt);
   p.kz = damp(p.kz, 0, 9, dt);
+  if (p.air) knockHold(p, mvx, mvz);
   // dspeed is the speed before the wade, which the sprint attack reads
   p.dspeed = Math.hypot(mvx, mvz);
-  const wade = wadeMul(G.world.waterAt(p.x, p.z), WATER.slow);
+  // off the ground the player is not in the water
+  const wade = p.air ? 1 : wadeMul(G.world.waterAt(p.x, p.z), WATER.slow);
   mvx *= wade;
   mvz *= wade;
-  p.x += (mvx + p.kx) * dt;
-  p.z += (mvz + p.kz) * dt;
+  const x0 = p.x,
+    z0 = p.z,
+    // an attack's lunge, and Leap Shot's spring back to its last step, end
+    // where the ground does (bodyMove)
+    met = bodyMove(p, (mvx + p.kx) * dt, (mvz + p.kz) * dt, dt, p.state === "attack" || p.dEdge > 0, ix, iz);
+  // out of the dodge however it ended (its end, a light, a hit), the window is
+  // LEAP_EDGE_T at most, and over as soon as the player steers
+  if (p.state !== "dodge" && p.dEdge > 0) p.dEdge = il > 0 ? 0 : Math.max(0, Math.min(p.dEdge, LEAP_EDGE_T) - dt);
+  // flown into a block with no stick held, the flight keeps what speed the block
+  // left it, and gets none from a block that moved into it
+  if (met && p.state === "air" && !(il > 0)) {
+    p.vx = clamp((p.x - x0 + p.rode.x) / dt - p.kx, Math.min(p.vx, 0), Math.max(p.vx, 0));
+    p.vz = clamp((p.z - z0 + p.rode.z) / dt - p.kz, Math.min(p.vz, 0), Math.max(p.vz, 0));
+  }
+  if (TOUCH.on && jumpOn()) runKeep(p);
   p.speed = Math.hypot(mvx, mvz);
-  p.walk += p.speed * dt * 2.1;
+  if (!p.air) p.walk += p.speed * dt * 2.1;
   // each stride in water is a wade, not a step
   const stride = Math.floor(p.walk / PI);
   if (stride !== p.stride) {
@@ -5431,16 +5754,17 @@ function eStep(e, dx, dz, spd, dt) {
   e.speed = spd;
   e.walk += (spd * dt * 2.0) / e.def.sc;
 }
-// Gives e a route to (x, z). A point nothing can route to becomes a straight
-// walk, so an enemy never stands still for want of a route. At most two
-// routes are found per update; false means ask again next step.
+// Gives e a route to (x, z), on its level (eWorld). A point nothing can route
+// to becomes a straight walk, so an enemy never stands still for want of a
+// route. At most two routes are found per update; false means ask again next
+// step.
 function setRoute(e, x, z) {
   if (G.routeN >= 2) return false;
   G.routeN++;
   const fb = EBEH[e.type];
   // a body held to its footing walks straight, sliding on it (eStep)
   e.route =
-    fb && fb.foot ? [{ x, z }] : G.world.route(e.x, e.z, x, z, e.r) || [{ x, z }];
+    fb && fb.foot ? [{ x, z }] : eWorld(e).route(e.x, e.z, x, z, e.r) || [{ x, z }];
   e.rgx = x;
   e.rgz = z;
   e.ri = 0;
@@ -5483,13 +5807,22 @@ function walkRoute(e, spd, dt) {
   eStep(e, a.x, a.z, spd, dt);
   return false;
 }
+// An enemy's shot, from its mouth at angle a. It belongs to the level it is
+// fired on (lv) and climbs sl metres a second, to the player's middle unless
+// they stand on the ground at that level (shotClimb).
 function shoot(e, a, dmg, spd) {
+  const lv = e.lv || 0,
+    x = e.x + Math.sin(a) * (e.r + 0.3),
+    y = lv + 1.25 * e.def.sc,
+    z = e.z + Math.cos(a) * (e.r + 0.3);
   G.projs.push({
-    x: e.x + Math.sin(a) * (e.r + 0.3),
-    y: 1.25 * e.def.sc,
-    z: e.z + Math.cos(a) * (e.r + 0.3),
+    x,
+    y,
+    z,
     vx: Math.sin(a) * spd,
     vz: Math.cos(a) * spd,
+    lv,
+    sl: shotClimb(lv, x, y, z, spd),
     life: 2.6,
     own: "e",
     dmg,
@@ -5509,8 +5842,10 @@ function stageTempo(e) {
   return d.stageTm ? d.stageTm[e.phase - 1] : e.phase >= 2 ? 0.85 : 1;
 }
 function enemyUpdate(e, dt) {
+  // w is the ground of its level (eWorld): what it walks on, is pushed out of
+  // and asks a way across, its type's hooks too. What it sees is eSees
   const p = G.player,
-    w = G.world,
+    w = eWorld(e),
     d = e.def;
   e.flash = Math.max(0, e.flash - dt * 6);
   e.speed = 0;
@@ -5538,6 +5873,12 @@ function enemyUpdate(e, dt) {
       e.z += e.kick.vz * dt;
       e.kick.t -= dt;
       w.resolve(e, e.r);
+      // among blocks, out of them exactly and kept on its level, as separate
+      // keeps the living
+      if (w !== G.world) {
+        blockPush(G.world, e, e.r, e.lv || 0, JUMP.body, 0);
+        levelKeep(e, w);
+      }
     }
     // an execution's body falling out of the roof; it lands in a blast
     if (e.y > 0 && e.fallH > 0) {
@@ -5627,8 +5968,9 @@ function enemyUpdate(e, dt) {
     (d.boss || e.state !== "return" || inTerritory(e))
   ) {
     const front = Math.abs(angDiff(e.yaw, toP)) < 1.75,
-      rad = front ? d.sight : p.sprint ? 7.5 : p.state === "attack" ? 0 : 3.0;
-    if (dist < rad && w.los(e.x, e.z, p.x, p.z)) alertE(e);
+      // a sprint is heard, and so is a landing from a jump or far enough up
+      rad = front ? d.sight : p.sprint || p.noise > 0 ? 7.5 : p.state === "attack" ? 0 : 3.0;
+    if (dist < rad && eSees(e)) alertE(e);
   }
   // sight memory, in every state, for a regular enemy that is hunting. One
   // in the boss's fight knows where the player is in the boss chamber, as
@@ -5663,6 +6005,8 @@ function enemyUpdate(e, dt) {
   const b = EBEH[e.type],
     c = b ? { p, w, dx, dz, dist, toP, alive } : null;
   if (b && b.step && b.step(e, dt, c)) return;
+  // no sniping from a ledge: time out of reach, and to cover (06i_height.js)
+  if (coverable(e)) coverTick(e, dt);
   switch (e.state) {
     case "idle":
       // shoved off the post, for example by one walking past: go back
@@ -5743,9 +6087,10 @@ function enemyUpdate(e, dt) {
         ux = gd > 0.3 ? gx / gd : 0;
         uz = gd > 0.3 ? gz / gd : 0;
       }
-      if (d.boss) {
+      if (d.boss || (G.world.blocks.length && !goal)) {
         // the boss always knows where the player is; with rock in the way
-        // it walks round, planning again at most twice a second
+        // it walks round, planning again at most twice a second. So does
+        // any enemy in a world of blocks, round a block on its level
         if (w.los(e.x, e.z, p.x, p.z)) e.route = null;
         else {
           e.rt -= dt;
@@ -5774,7 +6119,7 @@ function enemyUpdate(e, dt) {
             d.speed * 0.8,
             dt,
           );
-        else if (dist > 14 || !w.los(e.x, e.z, p.x, p.z))
+        else if (dist > 14 || !eSees(e))
           eStep(e, ux, uz, d.speed, dt);
         else eStep(e, tx, tz, d.speed * 0.35, dt);
         if (
@@ -5782,7 +6127,7 @@ function enemyUpdate(e, dt) {
           dist < 17 &&
           dist > 3 &&
           Math.abs(angDiff(e.yaw, toP)) < 0.5 &&
-          w.los(e.x, e.z, p.x, p.z) &&
+          eSees(e) &&
           mayAtk
         ) {
           e.atk = d.atks.shot;
@@ -5966,7 +6311,7 @@ function enemyUpdate(e, dt) {
             c: RED,
           });
           sparks(e.x, 0.3, e.z, 40, [1, 0.5, 0.2], 9, 0.6, 0.16);
-          if (a.after && e.phase >= a.after.from) waveStart(e.x, e.z, a.after);
+          if (a.after && e.phase >= a.after.from) waveStart(e.x, e.z, a.after, e.lv);
           if (Math.hypot(p.x - e.x, p.z - e.z) < a.radius)
             hurtPlayer(a.dmg, e, a);
           e.state = "rec";
@@ -6052,6 +6397,9 @@ function enemyUpdate(e, dt) {
         e.cd = 0.4;
       }
       break;
+    case "cover":
+      coverUpdate(e, dt, spdMul);
+      break;
     case "roar":
       // def.roarT: the roar's length by the phase entered, else 1.2 s
       e.t += dt;
@@ -6066,10 +6414,11 @@ function enemyUpdate(e, dt) {
 // spot, it goes off after STICKY.t seconds and hurts the thrower too, at
 // STICKY.self of the damage, through hurtPlayer.
 const STICKY = { t: 3, r: 3.5, dmg: 45, post: 40, self: 0.5 };
-function plantBomb(x, z, e) {
+function plantBomb(x, z, e, lv = 0) {
   G.bombs.push({
     x,
-    y: e ? 1.1 : 0.4,
+    y: lv + (e ? 1.1 : 0.4),
+    lv,
     z,
     e,
     ox: e ? x - e.x : 0,
@@ -6086,7 +6435,7 @@ function bombsUpdate(dt) {
     // it drops where it is
     if (b.e && (b.e.dead || b.e.hidden || b.e.aloft)) {
       b.e = null;
-      b.y = 0.4;
+      b.y = b.lv + 0.4;
     }
     if (b.e) {
       b.x = b.e.x + b.ox;
@@ -6098,12 +6447,12 @@ function bombsUpdate(dt) {
     b.t -= dt;
     if (b.t > 0 && Math.floor(b.t / per) !== was) SFX.beep();
     if (b.t <= 0) {
-      explode(b.x, b.z, STICKY.r, STICKY.dmg, STICKY.post, CRIMSON);
+      explode(b.x, b.z, STICKY.r, STICKY.dmg, STICKY.post, CRIMSON, b.lv);
       if (
         Math.hypot(p.x - b.x, p.z - b.z) < STICKY.r + 0.5 &&
         w.los(b.x, b.z, p.x, p.z)
       )
-        hurtPlayer(STICKY.dmg * STICKY.self, null, { px: b.x, pz: b.z });
+        hurtPlayer(STICKY.dmg * STICKY.self, null, { px: b.x, pz: b.z, lv: b.lv, r: STICKY.r });
     }
   }
   G.bombs = G.bombs.filter((b) => b.t > 0);
@@ -6144,9 +6493,15 @@ function inRubble(x, z) {
     if (c.phase === "stand" && ridgeD(c, x, z) < CAVEIN.thick + 0.3) return true;
   return false;
 }
-function startCaveIn(tx, tz) {
+// lv is the level it comes down on, what is under (tx, tz) from the player's
+// feet if not given. Among blocks its ridge keeps to that level's ground
+// (levelOf), so its rock, which stands in the field at every height, lies on
+// nothing else: it stops where it would come within CAVEIN.thick of that
+// ground's edge or of a block on it
+function startCaveIn(tx, tz, lv = layY(tx, tz)) {
   const p = G.player,
     w = G.world,
+    L = levelOf(w, lv),
     yaw =
       Math.hypot(tx - p.x, tz - p.z) > 0.5
         ? Math.atan2(tx - p.x, tz - p.z)
@@ -6161,6 +6516,8 @@ function startCaveIn(tx, tz) {
       const x = tx + ux * s * (d + 0.25),
         z = tz + uz * s * (d + 0.25);
       if (w.fieldAt(x, z) < 0.3 && !inRubble(x, z)) break;
+      // the level's own edge, not the rock it shares with the world
+      if (L !== w && !inRubble(x, z) && L.fieldAt(x, z) < Math.min(CAVEIN.thick, w.fieldAt(x, z) - 0.01)) return d;
       d += 0.25;
     }
     return d + CAVEIN.into;
@@ -6173,6 +6530,7 @@ function startCaveIn(tx, tz) {
     yaw,
     t: CAVEIN.fuse,
     phase: "fuse",
+    lv,
     fx: p.x,
     fz: p.z,
     ax: tx - ux * ea,
@@ -6192,10 +6550,11 @@ function startCaveIn(tx, tz) {
 }
 function crumbleCave(c) {
   G.world.removeRock(c.id);
+  levelsStale(G.world);
   for (const e of G.enemies) e.route = null;
   SFX.crumble();
   for (let s = 0; s <= 1; s += 0.1)
-    sparks(lerp(c.ax, c.bx, s), 0.8, lerp(c.az, c.bz, s), 3, [0.55, 0.5, 0.45], 3, 0.8, 0.22);
+    sparks(lerp(c.ax, c.bx, s), c.lv + 0.8, lerp(c.az, c.bz, s), 3, [0.55, 0.5, 0.45], 3, 0.8, 0.22);
   c.gone = true;
 }
 function caveImpact(c) {
@@ -6207,8 +6566,12 @@ function caveImpact(c) {
     // which side of the ridge a point is on, along the throw
     off = (o) => (o.x - c.x) * nx + (o.z - c.z) * nz,
     thrown = Math.sign((c.fx - c.x) * nx + (c.fz - c.z) * nz) || -1;
+  // the rock comes down from the roof onto its level: what is under that
+  // level is not under it
+  const under = (e) => !bodyIn(e, c.lv, c.ceil),
+    pUnder = jumpOn() && !bandMeets(p.y, p.y + JUMP.body, c.lv, c.ceil);
   for (const e of G.enemies) {
-    if (e.dead || e.aloft || ridgeD(c, e.x, e.z) > th + e.r + 0.4) continue;
+    if (e.dead || e.aloft || ridgeD(c, e.x, e.z) > th + e.r + 0.4 || under(e)) continue;
     hitEnemy(e, CAVEIN.dmg, CAVEIN.post, {
       src: "aoe",
       heavy: true,
@@ -6221,29 +6584,41 @@ function caveImpact(c) {
   }
   // mines under the ridge go off now, before the rock would bury their blast
   for (const m of [...G.mines])
-    if (ridgeD(c, m.x, m.z) < th + 0.5) blowMine(m);
+    if (ridgeD(c, m.x, m.z) < th + 0.5 && (!jumpOn() || bandMeets(m.lv, m.lv, c.lv, c.ceil))) blowMine(m);
   c.id = w.addRock(c.ax, c.az, c.bx, c.bz, th);
+  levelsStale(w);
   // nobody is left inside: out along the throw to the side they are on; one
   // on the line goes to the player's side, and the player to where it threw
   // from. The dummy stays pinned.
   const po = off(p),
     pside = Math.abs(po) < 0.05 ? thrown : Math.sign(po);
-  const out = (o, r, side) => {
+  // Among blocks an enemy goes to the other side if its own has no ground of
+  // its level there, and the player is moved as a body is (blockWalk)
+  const out = (o, r, side, L) => {
     if (ridgeD(c, o.x, o.z) >= th + r) return;
-    const d = off(o),
-      s = Math.abs(d) < 0.05 ? side : Math.sign(d),
+    const d = off(o);
+    let s = Math.abs(d) < 0.05 ? side : Math.sign(d),
       to = s * (th + r + 0.15) - d;
-    o.x += nx * to;
-    o.z += nz * to;
+    if (L && L !== w && L.fieldAt(o.x + nx * to, o.z + nz * to) < r - 0.05) {
+      const t2 = -s * (th + r + 0.15) - d;
+      if (L.fieldAt(o.x + nx * t2, o.z + nz * t2) >= r - 0.05) to = t2;
+    }
+    if (o === p && w.blocks.length) {
+      const n = Math.ceil(Math.abs(to) / 0.2);
+      for (let i = 0; i < n; i++) blockWalk(w, p, (nx * to) / n, (nz * to) / n, p.r, p.y, JUMP.body, JUMP.step);
+    } else {
+      o.x += nx * to;
+      o.z += nz * to;
+    }
     w.resolve(o, r);
   };
-  out(p, 0.6, pside);
-  for (const e of G.enemies) if (!e.def.dummy && !e.aloft) out(e, e.r, pside);
+  if (!pUnder) out(p, 0.6, pside);
+  for (const e of G.enemies) if (!e.def.dummy && !e.aloft && !under(e)) out(e, e.r, pside, eWorld(e));
   for (const e of G.enemies) e.route = null;
   for (let s = 0; s <= 1; s += 0.1)
     sparks(
       lerp(c.ax, c.bx, s),
-      0.6,
+      c.lv + 0.6,
       lerp(c.az, c.bz, s),
       4,
       [0.55, 0.5, 0.45],
@@ -6266,7 +6641,7 @@ function caveUpdate(dt) {
     } else if (c.t <= 0) crumbleCave(c);
     else if (c.t < CAVEIN.crumble && Math.random() < dt * 12) {
       const s = Math.random();
-      sparks(lerp(c.ax, c.bx, s), 1.2, lerp(c.az, c.bz, s), 2, [0.55, 0.5, 0.45], 1.5, 0.6, 0.15);
+      sparks(lerp(c.ax, c.bx, s), c.lv + 1.2, lerp(c.az, c.bz, s), 2, [0.55, 0.5, 0.45], 1.5, 0.6, 0.15);
     }
   }
   G.caveins = G.caveins.filter((c) => !c.gone);
@@ -6287,9 +6662,10 @@ const MINE = {
   cap: 8,
   chain: 0.12,
 };
-function plantMine(x, z) {
+// lv is the level it lies on
+function plantMine(x, z, lv = 0) {
   const w = G.world,
-    m = { x, z, t: 0, links: [], fuse: null };
+    m = { x, z, lv, t: 0, links: [], fuse: null };
   let best = null,
     bd = MINE.link;
   for (const o of G.mines) {
@@ -6327,7 +6703,9 @@ function minesUpdate(dt) {
         !e.hidden &&
         !e.aloft &&
         !e.safe &&
-        Math.hypot(e.x - m.x, e.z - m.z) < MINE.trig + e.r
+        Math.hypot(e.x - m.x, e.z - m.z) < MINE.trig + e.r &&
+        // only a body on its level, MINE.trig up and down
+        burstReaches(e, m.lv, MINE.trig)
       ) {
         boomMine(m);
         break;
@@ -6341,7 +6719,9 @@ function minesUpdate(dt) {
           !e.hidden &&
           !e.aloft &&
           !e.safe &&
-          segDist(e.x, e.z, m.x, m.z, o.x, o.z) < e.r
+          segDist(e.x, e.z, m.x, m.z, o.x, o.z) < e.r &&
+          // the wire runs between the two mines' levels
+          bodyIn(e, Math.min(m.lv, o.lv), Math.max(m.lv, o.lv))
         ) {
           boomMine(m);
           boomMine(o);
@@ -6360,7 +6740,7 @@ function minesUpdate(dt) {
 function blowMine(m) {
   const w = G.world;
   dropMine(m);
-  explode(m.x, m.z, MINE.r, MINE.dmg, MINE.post, HAZARD);
+  explode(m.x, m.z, MINE.r, MINE.dmg, MINE.post, HAZARD, m.lv);
   for (const o of G.mines)
     if (
       o.fuse === null &&
@@ -6394,8 +6774,9 @@ const RIFT = {
   cd: 0.25,
 };
 let riftId = 0;
-// the end, or why not: "close" to the other end, or no "room"
-function openRift(x, z, yaw) {
+// the end, or why not: "close" to the other end, or no "room". y is the level
+// it stands on, what is under it from the player's feet if not given
+function openRift(x, z, yaw, y = layY(x, z)) {
   const w = G.world;
   // the oldest of a full pair is about to go, so only the newer one counts
   for (const o of G.rifts.length >= 2 ? G.rifts.slice(1) : G.rifts)
@@ -6405,7 +6786,7 @@ function openRift(x, z, yaw) {
     uz = -Math.sin(yaw);
   for (let d = -RIFT.half; d <= RIFT.half + 1e-6; d += RIFT.half / 3)
     if (w.fieldAt(x + ux * d, z + uz * d) < 0.3) return "room";
-  const e = { x, z, yaw, t: 0, life: RIFT.life, id: ++riftId };
+  const e = { x, y, z, yaw, t: 0, life: RIFT.life, id: ++riftId };
   // the oldest goes; a pair is never more than two
   while (G.rifts.length >= 2) G.rifts.shift();
   G.rifts.push(e);
@@ -6422,13 +6803,18 @@ function riftTurn(x, z, a) {
     s = Math.sin(a);
   return [x * c + z * s, -x * s + z * c];
 }
-// the angle the last crossing turned its mover by
-let riftA = 0;
+// the angle the last crossing turned its mover by, and how far it rose (the
+// far end's level less the near one's)
+let riftA = 0,
+  riftDy = 0;
 // Did o, moving from (ox, oz) to where it is now, cross an end of a pair? If
 // so it comes out of the other end, offset and heading turned by
 // yaw_B - yaw_A + PI, on the side that turn puts it, clear of the line by
 // its radius r, and put through resolve (r 0 for a shot: no resolve).
-function riftMove(o, ox, oz, r) {
+// may(A, B, x, z), if given, says whether o may go from A to come out at
+// (x, z) of B; if not, A is air to it. Moving o up or down by riftDy is the
+// caller's.
+function riftMove(o, ox, oz, r, may) {
   if (G.rifts.length < 2) return false;
   for (const A of G.rifts) {
     const B = riftPair(A),
@@ -6446,14 +6832,18 @@ function riftMove(o, ox, oz, r) {
       [dx, dz] = riftTurn(o.x - ox, o.z - oz, a),
       bx = Math.sin(B.yaw),
       bz = Math.cos(B.yaw),
-      sd = dx * bx + dz * bz >= 0 ? 1 : -1;
-    o.x = B.x + rx + bx * sd * (r + 0.15);
-    o.z = B.z + rz + bz * sd * (r + 0.15);
+      sd = dx * bx + dz * bz >= 0 ? 1 : -1,
+      tx = B.x + rx + bx * sd * (r + 0.15),
+      tz = B.z + rz + bz * sd * (r + 0.15);
+    if (may && !may(A, B, tx, tz)) continue;
+    o.x = tx;
+    o.z = tz;
     if ("vx" in o) [o.vx, o.vz] = riftTurn(o.vx, o.vz, a);
     if ("yaw" in o) o.yaw += a;
     if (r > 0) G.world.resolve(o, r);
     A.flash = B.flash = 1;
     riftA = a;
+    riftDy = B.y - A.y;
     return true;
   }
   return false;
@@ -6471,16 +6861,25 @@ function riftSnap() {
 // gets the trait. A regular enemy that comes out rests: ends are air to it
 // for RIFT.rest. The boss, the dummy, a falling or airborne enemy never cross.
 function riftBodies(prev) {
-  const p = G.player;
+  const p = G.player,
+    w = G.world;
   if (
     p.state !== "dead" &&
     p.state !== "execute" &&
     p.state !== "inspect" &&
     p.state !== "held" &&
+    !p.hang &&
     !(p.riftCD > 0) &&
-    riftMove(p, prev.p[0], prev.p[1], p.r)
+    riftMove(p, prev.p[0], prev.p[1], p.r, (A, B, x, z) => riftMeets(A, p.y, p.y + JUMP.body) && (!w.blocks.length || roomAt(w, x, z, p.y + B.y - A.y, p.r, JUMP.body)))
   ) {
     const a = riftA;
+    // out of the far end at its own height, standing or in flight as they went in
+    if (riftDy) {
+      p.y += riftDy;
+      p.topY += riftDy;
+      p.sepY += riftDy;
+      p.on = null;
+    }
     [p.ddx, p.ddz] = riftTurn(p.ddx || 0, p.ddz || 0, a);
     [p.kx, p.kz] = riftTurn(p.kx || 0, p.kz || 0, a);
     if (p.aim !== undefined) p.aim += a;
@@ -6504,8 +6903,12 @@ function riftBodies(prev) {
     )
       continue;
     if (e.rest > 0 || e.y > 0.3) continue;
-    const q = prev.e.get(e);
-    if (!q || !riftMove(e, q[0], q[1], e.r)) continue;
+    const q = prev.e.get(e),
+      lv = e.lv || 0,
+      // only between two ends on its own level, and onto its ground there
+      may = (A, B, x, z) =>
+        sameLevel(A.y, lv) && sameLevel(B.y, lv) && (!w.blocks.length || eWorld(e).fieldAt(x, z) >= 0);
+    if (!q || !riftMove(e, q[0], q[1], e.r, may)) continue;
     [e.kx, e.kz] = riftTurn(e.kx || 0, e.kz || 0, riftA);
     e.route = null;
     e.rest = RIFT.rest;
@@ -6516,13 +6919,21 @@ function riftBodies(prev) {
 // tear were air.
 function riftShot(pr, ox, oz) {
   if (pr.src && pr.src.def && pr.src.def.boss) return;
-  if (!riftMove(pr, ox, oz, 0)) return;
+  // at the height of the tear, and out of the other at the same height over it
+  if (!riftMove(pr, ox, oz, 0, (A) => riftMeets(A, pr.y, pr.y))) return;
+  pr.y += riftDy;
+  if (pr.lv !== undefined) pr.lv += riftDy;
   if (pr.own === "e") {
     pr.own = "p";
     pr.post = 20;
     pr.c = MAGENTA;
     pr.life = Math.max(pr.life, 1.2);
   }
+}
+// Whether the heights lo to hi meet the tear of the end A, RIFT.tall from its
+// level: always with the jump off
+function riftMeets(A, lo, hi) {
+  return !jumpOn() || bandMeets(lo, hi, A.y, A.y + RIFT.tall);
 }
 function riftsUpdate(dt) {
   const p = G.player;
@@ -6548,36 +6959,52 @@ const DROP = {
   impact: { r: 1.6, dmg: 14, post: 20 },
   // the blast an execution's body lands in
   exec: { r: 3.2, dmg: 45, post: 45 },
+  // the highest over its level a body falls from, a first guess: over every
+  // cave's ceiling (the sewer's top is 16 m), so only a world of blocks with a
+  // high one feels it
+  high: 18,
 };
-// where something dropped at (x, z) lands: under the end of an open pair
-// further from it, otherwise back on the spot
-function dropSpot(x, z) {
+// where something dropped at (x, z) on the level lv lands, as [x, z, level]:
+// under the end of an open pair further from it, on that end's level,
+// otherwise back on the spot
+function dropSpot(x, z, lv) {
   if (G.rifts.length === 2) {
-    const [a, b] = G.rifts;
-    return Math.hypot(a.x - x, a.z - z) > Math.hypot(b.x - x, b.z - z)
-      ? [a.x, a.z]
-      : [b.x, b.z];
+    const [a, b] = G.rifts,
+      e = Math.hypot(a.x - x, a.z - z) > Math.hypot(b.x - x, b.z - z) ? a : b;
+    return [e.x, e.z, e.y];
   }
-  return [x, z];
+  return [x, z, lv];
 }
-function startDrop(x, z) {
-  const [lx, lz] = dropSpot(x, z),
-    h = { x, z, t: 0, lx, lz };
+// A hole on the level lv, what is under (x, z) from the player's feet if not
+// given. It takes only the bodies on that level (holesUpdate)
+function startDrop(x, z, lv = layY(x, z)) {
+  const [lx, lz, llv] = dropSpot(x, z, lv),
+    h = { x, z, lv, t: 0, lx, lz, llv };
   G.holes.push(h);
   SFX.hole();
   return h;
 }
-// e drops out of the ceiling over the i-th of n spots round (lx, lz). It is
-// out of the fight (state "fall") until it lands. kill: an execution's body.
-function dropEnemy(e, lx, lz, i, n, kill) {
+// e drops out of the ceiling over the i-th of n spots round (lx, lz), onto the
+// level lv (its own if not given), which becomes its level: its spot is put on
+// that level's ground. It is out of the fight (state "fall") until it lands.
+// kill: an execution's body.
+function dropEnemy(e, lx, lz, i, n, kill, lv = e.lv || 0) {
   const w = G.world,
+    L = levelOf(w, lv),
     a = (i / Math.max(1, n)) * TAU,
     rr = n > 1 ? 0.9 + e.r : 0,
     o = { x: lx + Math.sin(a) * rr, z: lz + Math.cos(a) * rr };
-  for (let k = 0; k < 4; k++) w.resolve(o, e.r);
+  for (let k = 0; k < 4; k++) L.resolve(o, e.r);
+  if (L !== w) blockPush(w, o, e.r, lv, JUMP.body, 0);
   e.x = o.x;
   e.z = o.z;
-  e.y = w.ceilAt(o.x, o.z) - 0.6;
+  e.lv = lv;
+  e.onX = o.x;
+  e.onZ = o.z;
+  // e.y is its height over its level: out of the ceiling, or the underside of
+  // a block over the spot, no higher than DROP.high, and at least a little
+  const top = Math.min(w.ceilAt(o.x, o.z), lv + DROP.high, blockUnder(w, o.x, o.z, lv, e.r));
+  e.y = Math.max(0.5, top - 0.6 - lv);
   e.vy = 0;
   e.fallH = e.y;
   e.token = false;
@@ -6592,16 +7019,18 @@ function dropEnemy(e, lx, lz, i, n, kill) {
   sparks(o.x, e.y, o.z, 16, MAGENTA, 4, 0.5);
 }
 function landEnemy(e) {
+  const lv = e.lv || 0;
   e.y = 0;
   e.vy = 0;
   G.shake = Math.max(G.shake, 0.5);
   SFX.thud(true);
-  sparks(e.x, 0.2, e.z, 20, [0.6, 0.55, 0.5], 5, 0.5);
+  sparks(e.x, lv + 0.2, e.z, 20, [0.6, 0.55, 0.5], 5, 0.5);
   // an execution's body lands in one blast
   if (e.dead) {
-    explode(e.x, e.z, DROP.exec.r, DROP.exec.dmg, DROP.exec.post, MAGENTA);
+    explode(e.x, e.z, DROP.exec.r, DROP.exec.dmg, DROP.exec.post, MAGENTA, lv);
     return;
   }
+  // the impact reaches im.r up and down from its level, as a burst does
   const im = DROP.impact;
   for (const o of G.enemies)
     if (
@@ -6609,7 +7038,8 @@ function landEnemy(e) {
       !o.dead &&
       o.state !== "fall" &&
       !o.aloft &&
-      Math.hypot(o.x - e.x, o.z - e.z) < im.r + o.r
+      Math.hypot(o.x - e.x, o.z - e.z) < im.r + o.r &&
+      burstReaches(o, lv, im.r)
     )
       hitEnemy(o, im.dmg, im.post, { src: "aoe", heavy: true, fx: e.x, fz: e.z });
   e.state = "idle";
@@ -6641,18 +7071,25 @@ function cloudsUpdate(dt) {
     while (c.tick >= (spore ? SPORE.tick : CLOUD.tick) - 1e-9) {
       c.tick -= spore ? SPORE.tick : CLOUD.tick;
       if (spore) {
-        if (p.state !== "dead" && Math.hypot(p.x - c.x, p.z - c.z) < c.r) blotPlayer(1);
+        // it reaches its r up and down from its level, as the poison does
+        if (
+          p.state !== "dead" &&
+          Math.hypot(p.x - c.x, p.z - c.z) < c.r &&
+          atkReaches(null, { lv: c.lv, r: c.r })
+        )
+          blotPlayer(1);
         continue;
       }
       if (p.state !== "dead" && Math.hypot(p.x - c.x, p.z - c.z) < c.r)
-        hurtPlayer(CLOUD.dmg, null, { dmg: CLOUD.dmg, dot: true, px: c.x, pz: c.z });
+        hurtPlayer(CLOUD.dmg, null, { dmg: CLOUD.dmg, dot: true, px: c.x, pz: c.z, lv: c.lv, r: c.r });
       for (const o of G.enemies.slice())
         if (
           !o.dead &&
           o.state !== "fall" &&
           !o.hidden &&
           !o.aloft &&
-          Math.hypot(o.x - c.x, o.z - c.z) < c.r
+          Math.hypot(o.x - c.x, o.z - c.z) < c.r &&
+          burstReaches(o, c.lv || 0, c.r)
         )
           hitEnemy(o, CLOUD.dmg, 0, { src: "aoe", dot: true, fx: c.x, fz: c.z });
     }
@@ -6666,17 +7103,18 @@ function shocksUpdate(dt) {
   G.shocks = G.shocks.filter((s) => s.t < s.dur);
 }
 // An aftershock of a slam (an attack's after, WARDEN2.wave): a ring rolling
-// out from (x, z), o.wait seconds after the landing, at o.speed up to o.reach.
-// Each page judges it on its own player (wavesUpdate); the host's player is a
-// placeholder, so there it hurts nobody.
-function waveStart(x, z, o) {
-  G.waves.push({ x, z, t: 0, o, hit: false });
+// out from (x, z) on the level lv, o.wait seconds after the landing, at
+// o.speed up to o.reach. Each page judges it on its own player (wavesUpdate);
+// the host's player is a placeholder, so there it hurts nobody.
+function waveStart(x, z, o, lv = 0) {
+  G.waves.push({ x, z, lv, t: 0, o, hit: false });
 }
 // A wave's radius now: where it is judged and where it is drawn.
 const waveR = (w) => (w.t - w.o.wait) * w.o.speed;
 // A wave hurts this player once, on the step its front edge (half a band
 // ahead of the radius) reaches them; hurtPlayer judges it, so a dodge, a
-// parry or a guard facing its centre answers it as they answer a slam.
+// parry or a guard facing its centre answers it as they answer a slam, and it
+// runs along the floor (o.ground), so a jump clears it.
 function wavesUpdate(dt) {
   if (!G.waves.length) return;
   const p = G.player;
@@ -6685,7 +7123,7 @@ function wavesUpdate(dt) {
     const o = w.o;
     if (!w.hit && waveR(w) >= Math.hypot(p.x - w.x, p.z - w.z) - o.band / 2) {
       w.hit = true;
-      hurtPlayer(o.dmg, null, { dmg: o.dmg, px: w.x, pz: w.z });
+      hurtPlayer(o.dmg, null, { dmg: o.dmg, px: w.x, pz: w.z, lv: w.lv, ground: o.ground });
     }
   }
   G.waves = G.waves.filter((w) => waveR(w) <= w.o.reach);
@@ -6703,9 +7141,11 @@ function holesUpdate(dt) {
         !e.hidden &&
         !e.aloft &&
         e.state !== "fall" &&
-        Math.hypot(e.x - h.x, e.z - h.z) < DROP.r + e.r,
+        Math.hypot(e.x - h.x, e.z - h.z) < DROP.r + e.r &&
+        // a hole in the floor of its own level
+        sameLevel(e.lv || 0, h.lv),
     );
-    fall.forEach((e, i) => dropEnemy(e, h.lx, h.lz, i, fall.length));
+    fall.forEach((e, i) => dropEnemy(e, h.lx, h.lz, i, fall.length, false, h.llv));
     h.done = true;
   }
   G.holes = G.holes.filter((h) => !h.done);
@@ -6714,9 +7154,13 @@ function projUpdate(dt) {
   const p = G.player,
     w = G.world;
   for (const pr of G.projs) {
+    const ox = pr.x,
+      oy = pr.y,
+      oz = pr.z;
     pr.life -= dt;
     pr.x += pr.vx * dt;
     pr.z += pr.vz * dt;
+    if (pr.sl) pr.y += pr.sl * dt;
     // a shot thrown from high up (the crocodile's plates) falls to yTo, and
     // one parried back up climbs to it
     if (pr.vy)
@@ -6724,25 +7168,28 @@ function projUpdate(dt) {
         pr.vy < 0
           ? Math.max(pr.yTo, pr.y + pr.vy * dt)
           : Math.min(pr.yTo, pr.y + pr.vy * dt);
+    // a shot stops at a block in its way, and at the floor. One of the
+    // player's that bursts or sticks does so there, on the level under it
+    if (shotStops(w, pr, ox, oy, oz)) {
+      if (pr.own === "p" && pr.kind === "sticky") plantBomb(ox, oz, null, supportAt(w, ox, oz, oy).y);
+      else if (pr.own === "p" && pr.aoe) explode(ox, oz, pr.aoe, pr.dmg, pr.post, pr.c, supportAt(w, ox, oz, oy).y);
+      else sparks(ox, oy, oz, 6, pr.c, 4, 0.3);
+      pr.life = -1;
+      continue;
+    }
     if (G.rifts.length === 2)
       riftShot(pr, pr.x - pr.vx * dt, pr.z - pr.vz * dt);
-    const wall = w.fieldAt(pr.x, pr.z) < 0.12;
+    const wall = w.fieldAt(pr.x, pr.z) < 0.12,
+      // where it stops, a step back from a wall, and the level under it
+      bx = pr.x - pr.vx * dt,
+      bz = pr.z - pr.vz * dt;
     if (pr.kind === "sticky" && (wall || pr.life <= 0)) {
-      // it sticks where it stopped, a step back from a wall
-      plantBomb(pr.x - pr.vx * dt, pr.z - pr.vz * dt, null);
+      plantBomb(bx, bz, null, stopLv(w, bx, bz, pr));
       pr.life = -1;
       continue;
     }
     if (wall || pr.life <= 0) {
-      if (pr.aoe)
-        explode(
-          pr.x - pr.vx * dt,
-          pr.z - pr.vz * dt,
-          pr.aoe,
-          pr.dmg,
-          pr.post,
-          pr.c,
-        );
+      if (pr.aoe) explode(bx, bz, pr.aoe, pr.dmg, pr.post, pr.c, stopLv(w, bx, bz, pr));
       else if (wall) sparks(pr.x, pr.y, pr.z, 6, pr.c, 4, 0.3);
       pr.life = -1;
       continue;
@@ -6750,7 +7197,8 @@ function projUpdate(dt) {
     // the other player's shot in a co-op run is only drawn here
     if (pr.own === "m") continue;
     if (pr.own === "e") {
-      if (Math.hypot(pr.x - p.x, pr.z - p.z) < 0.8) {
+      // a shot hits the player only where it passes through them
+      if (Math.hypot(pr.x - p.x, pr.z - p.z) < 0.8 && shotMeets(pr, p.y, p.y + JUMP.body)) {
         const res = hurtPlayer(pr.dmg, null, {
           px: pr.x - pr.vx,
           pz: pr.z - pr.vz,
@@ -6775,6 +7223,13 @@ function projUpdate(dt) {
             pr.yTo = live ? s.y : pr.y;
             pr.vy = live ? ((s.y - pr.y) * 24) / Math.max(1, Math.hypot(s.x - pr.x, s.z - pr.z)) : 0;
           }
+          // one that climbed to the player goes back down to the mouth it came from
+          if (pr.sl) {
+            const live = s && !s.dead;
+            pr.sl = live
+              ? (((s.lv || 0) + 1.25 * s.def.sc - pr.y) * 24) / Math.max(1, Math.hypot(s.x - pr.x, s.z - pr.z))
+              : 0;
+          }
         } else if (res !== "none" || p.iframe <= 0) pr.life = -1;
       }
     } else {
@@ -6790,14 +7245,20 @@ function projUpdate(dt) {
           (pr.plate && e !== pr.src)
         )
           continue;
-        if (Math.hypot(pr.x - e.x, pr.z - e.z) < e.r + 0.45 + (pr.rad || 0)) {
+        const elv = e.lv || 0;
+        if (
+          Math.hypot(pr.x - e.x, pr.z - e.z) < e.r + 0.45 + (pr.rad || 0) &&
+          // on another level, only where it passes through the body
+          shotMeets(pr, elv, elv + (e.def.top ?? JUMP.body))
+        ) {
+          // what sticks or bursts on it does so on its level
           if (pr.kind === "sticky") {
-            plantBomb(pr.x, pr.z, e);
+            plantBomb(pr.x, pr.z, e, elv);
             pr.life = -1;
             break;
           }
           if (pr.aoe) {
-            explode(pr.x, pr.z, pr.aoe, pr.dmg, pr.post, pr.c);
+            explode(pr.x, pr.z, pr.aoe, pr.dmg, pr.post, pr.c, elv);
             // a burst passes over one up in the wall, so the shot that
             // struck it lands its damage on it itself
             if (e.aloft)
@@ -6831,13 +7292,17 @@ function projUpdate(dt) {
   }
   G.projs = G.projs.filter((q) => q.life > 0);
 }
-function separate() {
+// Bodies push each other apart where their heights meet (bodyIn): with the
+// jump off, or on one level, always. A player who came down on an enemy's head
+// slides off it (slidePush). dt is the step's length.
+function separate(dt = 1 / 60) {
   const p = G.player,
     w = G.world,
     es = G.enemies;
   for (let i = 0; i < es.length; i++) {
     const a = es[i];
     if (a.dead || a.state === "fall" || a.hidden || a.aloft) continue;
+    const alv = a.lv || 0;
     for (let j = i + 1; j < es.length; j++) {
       const b = es[j];
       if (b.dead || b.state === "fall" || b.hidden || b.aloft) continue;
@@ -6845,7 +7310,7 @@ function separate() {
         dz = b.z - a.z,
         d = Math.hypot(dx, dz),
         m = a.r + b.r + 0.15;
-      if (d < m && d > 1e-4) {
+      if (d < m && d > 1e-4 && bodyIn(b, alv, alv + (a.def.top ?? JUMP.body))) {
         const k = ((m - d) / d) * 0.5,
           wa = a.def.boss || bound(a) ? 0 : b.def.boss || bound(b) ? 1 : 0.5;
         a.x -= dx * k * wa * 2;
@@ -6856,31 +7321,56 @@ function separate() {
     }
     if (
       p.state !== "dead" &&
+      !p.hang &&
       p.state !== "dodge" &&
       p.state !== "blink" &&
       p.state !== "execute" &&
-      a.y < 0.5
+      a.y < 0.5 &&
+      bodiesMeet(a)
     ) {
       const dx = p.x - a.x,
         dz = p.z - a.z,
         d = Math.hypot(dx, dz),
-        m = a.r + p.r;
-      if (d < m && d > 1e-4) {
+        m = a.r + p.r,
+        // come down on its head: only the player moves, and a little a step
+        sl = d < m ? slidePush(p, a, dx, dz, d, m, dt) : null;
+      if (sl) {
+        const x0 = p.x,
+          z0 = p.z;
+        blockWalk(w, p, sl.x, sl.z, p.r, p.y, JUMP.body, JUMP.step);
+        w.resolve(p, p.r);
+        // no headway that way (a wall, a block): the next step tries another
+        if (Math.hypot(p.x - x0, p.z - z0) < 0.5 * Math.hypot(sl.x, sl.z))
+          p.slideStuck = Math.atan2(sl.x, sl.z);
+      } else if (d < m && d > 1e-4) {
         // a rooted player is not shoved: an ordinary enemy gives way. The
         // dummy, a boss and a bound body never yield, rooted or not
         const k = (m - d) / d,
           firm = a.def.dummy || a.def.boss || bound(a),
           wp = p.root > 0 && !firm ? 0 : a.def.poise || bound(a) ? 1 : 0.6;
-        p.x += dx * k * wp;
-        p.z += dz * k * wp;
+        blockWalk(w, p, dx * k * wp, dz * k * wp, p.r, p.y, JUMP.body, JUMP.step);
         a.x -= dx * k * (1 - wp);
         a.z -= dz * k * (1 - wp);
       }
     }
-    // the dummy stays on its spot, even inside a cave-in's rubble
-    if (a.y < 0.5 && !a.def.dummy) w.resolve(a, a.r);
+    // the dummy stays on its spot, even inside a cave-in's rubble. Any other
+    // is kept on the ground of its level, and out of its blocks exactly: the
+    // level's field, on a grid of 1 m, makes a block's outer corner up to
+    // 0.15 m too far
+    if (a.y < 0.5 && !a.def.dummy) {
+      const L = eWorld(a);
+      L.resolve(a, a.r);
+      if (L !== w) {
+        blockPush(w, a, a.r, a.lv || 0, JUMP.body, 0);
+        levelKeep(a, L);
+      }
+    }
   }
   w.resolve(p, p.r);
+  // a slide ends once the player is clear of that body
+  const s = p.slide;
+  if (s && (s.dead || s.hidden || Math.hypot(p.x - s.x, p.z - s.z) >= s.r + p.r - 1e-6 || !bodiesMeet(s))) p.slide = null;
+  p.sepY = p.y;
 }
 function update(dt) {
   G.t += dt;
@@ -6902,6 +7392,8 @@ function update(dt) {
   }
   if (G.grabGrace > 0) G.grabGrace = Math.max(0, G.grabGrace - dt);
   const prev = riftSnap();
+  blocksStep(G.world, dt);
+  courseUpdate(dt);
   // a co-op host has no player of its own, and steps its enemies itself
   if (!(NET && NET.host)) playerUpdate(dt);
   if (NET) NET.enemies(dt);
@@ -6927,12 +7419,12 @@ function update(dt) {
   for (const q of G.pending) {
     q.t -= dt;
     if (q.t <= 0) {
-      explode(q.x, q.z, q.r, q.dmg, q.post, q.c);
+      explode(q.x, q.z, q.r, q.dmg, q.post, q.c, q.lv);
       G.flashWhite = 0.4;
     }
   }
   G.pending = G.pending.filter((q) => q.t > 0);
-  separate();
+  separate(dt);
   for (const e of G.enemies)
     if (!e.dead && e.state !== "fall" && EBEH[e.type] && EBEH[e.type].foot)
       keepFooting(e);
@@ -7009,6 +7501,7 @@ function update(dt) {
     else if (NET && !NET.asks()) NET.onPortal(at.gate);
     // only on the play screen: in a co-op run update runs under a pause
     // or a menu too, and the question waits for play to come back
-    else if (!G.askOff && G.state === "play") gateAsk(at);
+    // nor in mid-jump, where "Stay out" could not throw them clear
+    else if (!G.askOff && !p.air && G.state === "play") gateAsk(at);
   }
 }

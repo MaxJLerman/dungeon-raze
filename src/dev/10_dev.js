@@ -39,11 +39,11 @@ function devBigCave(seed) {
   play();
 }
 // ---------- the frame test ----------
-// Times frames in three fixed scenes, to take a baseline on a phone. Its own
+// Times frames in four fixed scenes, to take a baseline on a phone. Its own
 // requestAnimationFrame chain and the timestamps it is given; the core frame
 // loop is not touched, and G.manual (which stops the simulation, not the
 // drawing) does not stop it.
-const DEV_FRAME_SCENES = ["hall", "cave", "big"];
+const DEV_FRAME_SCENES = ["hall", "cave", "big", "course"];
 // The shortest, median, 95th percentile and longest of a list of frame gaps
 // (ms), from a sorted copy, each to 0.1. An empty list reads null throughout.
 function frameStats(ms) {
@@ -55,12 +55,15 @@ function frameStats(ms) {
 }
 const devLiving = () => G.enemies.filter((e) => !e.dead && !e.gone);
 // Enters a scene of the frame test and plays: hall is the hall, cave is
-// cave seed 99, big the same seed as a co-op pair's 36-room cave. In a cave it
+// cave seed 99, big the same seed as a co-op pair's 36-room cave, course the
+// test world at the tower's pad, its foot, facing along its lane (the jump's, height.md;
+// no enemies, and nothing else is set). In a cave it
 // makes the dev run, turns god mode on and stands the player on the node of
 // the route with the most living enemies within 25 m (the first on a tie),
 // facing their mean position. Returns { scene, enemies, near }.
 function devFrameScene(name) {
   if (name === "hall") enterHub();
+  else if (name === "course") enterCourse("tower");
   else {
     enterCave("cave", 99, name === "big");
     DEV.run = G.world;
@@ -68,7 +71,7 @@ function devFrameScene(name) {
   }
   const live = devLiving();
   let near = 0;
-  if (name !== "hall") {
+  if (name !== "hall" && name !== "course") {
     const w = G.world,
       p = G.player;
     let best = null,
@@ -471,6 +474,8 @@ function devRender() {
   if (g) g.textContent = "God mode: " + (DEV.god ? "on" : "off");
   const cr = $("devCrowd");
   if (cr) cr.textContent = "Stand-in crowd: " + (DEV.crowd ? "on" : "off");
+  const j = $("devJump");
+  if (j) j.textContent = "Jump: " + (DEV.jump ? "on" : "off");
   const b = $("devBadge");
   if (b) b.hidden = !DEV.god;
 }
@@ -490,11 +495,11 @@ function devBuild() {
   scr.className = "scr wide";
   scr.innerHTML =
     '<h1 class="sm">Dev</h1>' +
-    '<p class="sub">Local builds only. Nothing here is saved.</p>' +
+    '<p class="sub">Local builds only. Nothing here is saved but the jump tuning.</p>' +
     '<div class="row"><button type="button" id="devUnlock"></button>' +
     '<button type="button" id="devGod"></button></div>' +
     '<div class="row">' +
-    '<button type="button" id="devFrame">Frame test (about 100 s)</button>' +
+    '<button type="button" id="devFrame">Frame test (about 130 s)</button>' +
     '<button type="button" id="devCrowd"></button></div>' +
     '<p class="sub" id="devFrameMsg" hidden></p>' +
     '<table id="devFrames" hidden style="border-collapse:collapse;font:16px/1.5 monospace;color:var(--bone)"></table>' +
@@ -588,6 +593,8 @@ if (devHost(location)) {
     god: false,
     // the stand-in crowd, read by render (devCrowd)
     crowd: false,
+    // the jump, read by jumpBuild (setJump, 30_jump.js)
+    jump: false,
     unlocked: new Set(),
     runW: null,
     runR: null,

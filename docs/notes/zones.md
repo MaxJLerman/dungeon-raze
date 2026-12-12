@@ -14,8 +14,17 @@
   the ranks and their colours (`GRADES[r].name`, "E-rank gate", is only
   the label of an arch with no gate, as a test's list of arches can have;
   an arch's label is its gate's `name`, **Labels**).
-- `G.zone` is `"hub"` for the hall or `"cave"`, and stays `"cave"` for every
-  gate's run, the sewer included. `G.gid` says which gate (an id of
+- `G.zone` is `"hub"` for the hall, `"cave"` for every gate's run, the sewer
+  included, or `"course"` for a world of blocks (`enterBlocks`, `height.md`).
+  **Ask for the zone you mean:** not the hall is no longer a dungeon. `"course"`
+  has no run and no run timer, records nothing and asks nothing on leaving, shows
+  no minimap and no score, and has none of the hall's prompts or refills. It
+  clears `G.gid` and `G.grade`, so Return to base there leads to the hall's own
+  start, and `respawn` starts the same world over (the test world: the course the
+  player was in, `courseReset`). `G.course` is the test world's own state
+  (`{ at, rise, trap }`), `null` in every other world and cleared in `resetRun`
+  (`height.md`). Its fight course makes its own enemies (`courseFoes`), with no
+  `slot`, so they score nothing. `G.gid` says which gate (an id of
   `GATES`) and `G.grade` its rank (`newRun` builds `G.edef` from it and
   `turnLimit` reads it: `enemies.md`, **Ranks**); both are the gate last entered, set by
   `newRun` and not cleared in the hall or by `resetRun` (`toBase` and the
@@ -51,8 +60,8 @@
   field has no meaning, plus `hub: true`, `portals` (the arches), `mouths`,
   `dummySpot`, and the
   library's `lectern`, `labels` and `losHigh` (below). Keep it
-  that way: code that reads `G.world` has no checks for the hall. No other
-  world has `labels`: readers use `G.world.labels || []`.
+  that way: code that reads `G.world` has no checks for the hall. Only a world
+  of blocks has `labels` too: readers use `G.world.labels || []`.
   `genHub(true)` is the co-op hall, built from `hubArches(true)` and
   `hubMouths(true)`; a test may pass a list of arches in place of the flag
   (the mouths are then the solo hall's).
@@ -136,8 +145,8 @@
 - `R.env` (ambient and fog) is set per zone from `ENV_HUB`, `ENV_CAVE` and, for
   the sewer, `ENV_SEWER` (damp green-dark, thicker fog), through `GATE_ENV`.
   `setEnv` copies the preset.
-- In the hall, focus and tool charges refill on their own, the minimap is
-  hidden and the run timer does not advance.
+- In the hall, focus and tool charges refill on their own, the minimap and the
+  score are hidden and the run timer does not advance.
 - Plaques. `hubPlaques()` lists `{ id, cls, x, z, yaw }` for the three plaques
   on the left wall (x = 14.85), and `genHub` returns them as `plaques` (the
   cave returns `[]`). `cls` is the class a plaque unlocks, `null` while sealed.
@@ -713,7 +722,8 @@
    air differs, an entry in `GATE_ENV`. A gate with neither gets the cave.
    The new generator must return the same shape as `genWorld` and
    `genHub`, including `waterAt`, `bodyAt`, `bodies`, `grates`,
-   `wallTunnels`, `shafts`, `pieces`, `heart`, `stalks` and `props`.
+   `wallTunnels`, `shafts`, `pieces`, `heart`, `stalks`, `props`,
+   `blocks` and `floorAt` (`height.md`).
    Set `big` only for a gate whose generator takes `big` as its second
    argument.
 3. Set `live` only when its enemies and boss are finished (the sewer went

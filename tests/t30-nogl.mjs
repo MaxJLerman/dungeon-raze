@@ -26,7 +26,8 @@ try {
       return kind === "webgl2" ? null : real.call(this, kind, ...a);
     };
   });
-  await p.goto("file://" + ROOT + "dist/index.html");
+  // without the jump, as test.mjs opens it, unless JUMP is set
+  await p.goto("file://" + ROOT + "dist/index.html" + (process.env.JUMP ? "" : "?jump=0"));
   await p.waitForTimeout(800);
   const r = await p.evaluate(() => {
     const id = (s) => document.getElementById(s);

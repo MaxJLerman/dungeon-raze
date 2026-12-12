@@ -33,6 +33,16 @@ function hexContains(b, x, y) {
   );
 }
 
+// The Jump bar (docs/notes/height.md) is a long flat hexagon in the box q: its
+// points sit BAR_PT of its height past the ends of its flat top and bottom.
+const BAR_H = 46,
+  BAR_PT = 0.29;
+function barContains(q, x, y) {
+  const dx = Math.abs(x - q.x - q.w / 2),
+    dy = Math.abs(y - q.y - q.h / 2);
+  return dy <= q.h / 2 && dx <= q.w / 2 - 2 * BAR_PT * dy;
+}
+
 // The gap between two buttons, negative when they overlap. Both are
 // flat-topped hexagons, so the shape b's centre must stay out of is a
 // flat-topped hexagon of width a.d + b.d round a's centre, and the gap is
@@ -109,18 +119,17 @@ function layoutProblems(L) {
   const bx0 = ins.l,
     bx1 = W - ins.r,
     by0 = ins.t,
-    by1 = H - ins.b;
+    by1 = H - ins.b,
+    // move is { x0, y0, x1, y1 }; the others are { x, y, w, h }
+    mb = { x: L.move.x0, y: L.move.y0, w: L.move.x1 - L.move.x0, h: L.move.y1 - L.move.y0 };
   for (const b of btns) {
     if (b.d * 0.866 < 46) out.push(b.act + " flat width " + (b.d * 0.866).toFixed(1));
     const q = box(b);
     if (q.x < bx0 - 0.01 || q.x + q.w > bx1 + 0.01 || q.y < by0 - 0.01 || q.y + q.h > by1 + 0.01)
       out.push(b.act + " out of bounds");
-    // move is { x0, y0, x1, y1 }; the others are { x, y, w, h }
-    const mv = L.move,
-      mr = { x: mv.x0, y: mv.y0, w: mv.x1 - mv.x0, h: mv.y1 - mv.y0 };
     for (const k of ["vitals", "map", "pause", "boss", "score"])
       if (hit(q, L[k])) out.push(b.act + " over " + k);
-    if (hit(q, mr)) out.push(b.act + " over move");
+    if (hit(q, mb)) out.push(b.act + " over move");
   }
   for (let i = 0; i < btns.length; i++)
     for (let j = i + 1; j < btns.length; j++) {
@@ -129,14 +138,27 @@ function layoutProblems(L) {
         gap = hexGap(a, b);
       if (gap < 5.5) out.push(a.act + " and " + b.act + " gap " + gap.toFixed(1));
     }
+  if (L.jump) {
+    const j = L.jump;
+    if (j.h < BAR_H) out.push("jump height " + j.h.toFixed(1));
+    if (j.w < 88) out.push("jump width " + j.w.toFixed(1));
+    if (j.x < bx0 - 0.01 || j.x + j.w > bx1 + 0.01 || j.y < by0 - 0.01 || j.y + j.h > by1 + 0.01)
+      out.push("jump out of bounds");
+    for (const k of ["vitals", "map", "pause", "boss", "score", "prompt"])
+      if (L[k] && hit(j, L[k])) out.push("jump over " + k);
+    if (hit(j, mb)) out.push("jump over move");
+    // the gap between the boxes, never more than the one between the shapes
+    for (const b of btns) {
+      const q = box(b),
+        gap = Math.max(q.x - j.x - j.w, j.x - q.x - q.w, q.y - j.y - j.h, j.y - q.y - q.h);
+      if (gap < 5.5) out.push("jump and " + b.act + " gap " + gap.toFixed(1));
+    }
+  }
   for (const k of ["pause", "boss", "score"])
     for (const o of ["vitals", "map"])
       if (hit(L[k], L[o])) out.push(k + " over " + o);
   for (const o of ["pause", "boss"]) if (hit(L.score, L[o])) out.push("score over " + o);
-  {
-    const mv = L.move;
-    if (hit(L.score, { x: mv.x0, y: mv.y0, w: mv.x1 - mv.x0, h: mv.y1 - mv.y0 })) out.push("score over move");
-  }
+  if (hit(L.score, mb)) out.push("score over move");
   if (L.map.w < 56) out.push("map " + L.map.w.toFixed(1));
   // The stick body, radius R, must sit inside the move area. The sprint ring
   // (1.45 R) is only a drag threshold and the finger is captured wherever it
@@ -166,7 +188,7 @@ function layoutProblems(L) {
   return out;
 }
 
-function layoutAt(W, H, ins, scale) {
+function layoutAt(W, H, ins, scale, jump) {
   const s = Math.min(W, H);
   // size scales the clamped value; its floor applies after
   const sz = (k, lo, hi, floor) => Math.max(floor, clamp(s * k, lo, hi) * scale);
@@ -204,7 +226,12 @@ function layoutAt(W, H, ins, scale) {
   const step = Math.PI / 360;
   at.tool = hexRoll(at.heavy, S, deg(83), step, g * 1.85, g, [at.heal, at.guard]);
   at.lock = hexRoll(at.special, k, deg(84), step, g * 2.3, g, [at.tool, at.heavy]);
-  const btns = TOUCH_BTNS.map(([act]) => ({ act, x: at[act].x, y: at[act].y, d: at[act].d }));
+  // The Jump bar goes one gap under ability. The whole cluster rises by lift
+  // to make room, so that the bar's bottom is as far from the screen's edge
+  // as dodge's is without it; where there is room already nothing moves.
+  const bottom = (b) => b.y + b.d * 0.433,
+    lift = jump ? Math.max(0, bottom(at.special) + g + BAR_H - bottom(at.dodge)) : 0;
+  const btns = TOUCH_BTNS.map(([act]) => ({ act, x: at[act].x, y: at[act].y - lift, d: at[act].d }));
   const clusterTop = Math.min(...btns.map((b) => b.y - b.d * 0.433));
   const vitals = { x: m + ins.l, y: top, w: clamp(W * 0.26, 150, 300), h: VITALS_H };
   const ms = Math.min(mapPref, clusterTop - top - g);
@@ -226,6 +253,12 @@ function layoutAt(W, H, ins, scale) {
     y0 = Math.max(vitals.y + vitals.h, boss.y + boss.h, score.y + score.h) + g;
   const move = { x0, y0, x1: W * 0.42, y1: H - ins.b };
   const rest = { x: x0 + ring + 4, y: move.y1 - m - ring };
+  // the bar, from the stick area's side to one gap left of dodge
+  let bar = null;
+  if (jump) {
+    const x = Math.max(move.x1 + g, W * 0.46);
+    bar = { x, y: bottom(at.special) - lift + g, w: at.dodge.x - at.dodge.d / 2 - g - x, h: BAR_H };
+  }
   // In the hall. The Inspect prompt, tapped to open a plaque: low in the
   // middle as on a desktop if that is clear of the buttons and the HUD, else
   // moved left of the buttons, else up under the HUD. It may cover the stick
@@ -234,7 +267,7 @@ function layoutAt(W, H, ins, scale) {
     ph = 48,
     over = (r, q) => r.x < q.x + q.w && q.x < r.x + r.w && r.y < q.y + q.h && q.y < r.y + r.h,
     hexBox = (b) => ({ x: b.x - b.d / 2, y: b.y - b.d * 0.433, w: b.d, h: b.d * 0.866 }),
-    clear = (r) => !btns.some((b) => over(r, hexBox(b))) && ![vitals, map, pause, boss, score].some((q) => over(r, q)),
+    clear = (r) => !btns.some((b) => over(r, hexBox(b))) && ![vitals, map, pause, boss, score, bar].some((q) => q && over(r, q)),
     leftOf = Math.max(x0, Math.min(W / 2 - pw / 2, Math.min(...btns.map((b) => b.x - b.d / 2)) - g - pw));
   const spots = [
     [W / 2 - pw / 2, H * 0.62 - ph / 2],
@@ -254,34 +287,33 @@ function layoutAt(W, H, ins, scale) {
     };
   // A tap on the card closes it, so it sits between the D-pad and the buttons
   // beside it: centred if it fits, else moved left of them. Where that leaves
-  // too little room it need only clear the buttons that enter a code, and
-  // takes the taps on the others it covers.
+  // too little room it gives up the Jump bar first, then all but the buttons
+  // that enter a code, and takes the taps on what it covers.
   const chh = Math.min(s * 0.8, 540),
     cy = H / 2 - chh / 2,
     lo = dpad.x + dd / 2 + g,
-    edge = (bs) =>
+    edge = (qs) =>
       Math.min(
         W - ins.r - m,
-        ...bs
-          .map(hexBox)
-          .filter((q) => q.y < cy + chh && cy < q.y + q.h)
-          .map((q) => q.x - g),
+        ...qs.filter((q) => q.y < cy + chh && cy < q.y + q.h).map((q) => q.x - g),
       ),
-    hiAll = edge(btns),
-    hi = hiAll - lo >= 150 ? hiAll : edge(btns.filter((b) => CODE_BTNS.includes(b.act))),
+    all = btns.map(hexBox),
+    fits = (bar ? [[...all, bar], all] : [all]).map(edge).find((x) => x - lo >= 150),
+    hi = fits === undefined ? edge(btns.filter((b) => CODE_BTNS.includes(b.act)).map(hexBox)) : fits,
     cw = Math.min(s * 0.62, 420, hi - lo),
     cx = clamp(W / 2, lo + cw / 2, hi - cw / 2),
     close = { x: cx - cw / 2, y: cy, w: cw, h: chh };
-  return { W, H, scale, ins, P, u, k, S, g, m, R, ring, btns, move, rest, vitals, map, pause, boss, score, prompt, dpad, close };
+  return { W, H, scale, ins, P, u, k, S, g, m, R, ring, btns, move, rest, vitals, map, pause, boss, score, prompt, dpad, close, jump: bar };
 }
 
-// the largest size at or below o.size, down to 0.8, that passes
+// The largest size at or below o.size, down to 0.8, that passes. With o.jump
+// the layout has the Jump bar, its box in L.jump, which is null without.
 function touchLayout(W, H, ins, o) {
   const e = o.notch ? ins : { l: 0, r: 0, t: 0, b: 0 };
   let L;
   for (let k = Math.round(o.size * 100); ; k -= 5) {
     const c = Math.max(80, k);
-    L = layoutAt(W, H, e, c / 100);
+    L = layoutAt(W, H, e, c / 100, !!o.jump);
     if (layoutProblems(L).length === 0 || c <= 80) return L;
   }
 }

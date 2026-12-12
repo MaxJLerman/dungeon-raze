@@ -15,10 +15,17 @@
 - **The shape a generator returns.** `genWorld`, `genHub`, `genSewer` and
   `genGrove` return the same fields, with empty arrays where one has no
   meaning, so that code reading `G.world` needs no zone check
-  (`zones.md`). The hall alone adds three: `labels`, `lectern` and
-  `losHigh`. Readers must guard them: `G.world.labels || []`,
+  (`zones.md`). The hall adds three: `labels` (a world of blocks has them
+  too), `lectern` and `losHigh`. Readers must guard them: `G.world.labels || []`,
   `G.world.lectern` checked before use (`lecternAt`), and
   `w.losHigh || w.los` (`labelSeen` in `08_hud.js`).
+- **Two fields for height** are on every world: `blocks`, its solid boxes (`[]`
+  but in a world of blocks), and `floorAt(x, z)`, the height of its floor (0 but
+  there). `blockWorld` (`03h_blocks.js`) makes a world of blocks, of the same
+  shape with `labels`, `spawnY` and `blockT` added. Read both only as
+  `height.md` says. `levelOf(w, lv)` makes the ground at one height a field of
+  its own, for an enemy on it, kept on `w` as `w.levels`; with no blocks it is
+  `w` (`height.md`, "Enemies on their level").
 - **Four fields the Grove brought** are on every world: `heart` (`null`
   but in the Grove, where it is the heart glade, `{ node, x, z, r }`),
   `stalks` (`[]` but in the Grove, its solid columns,
@@ -45,7 +52,7 @@
   take it at the point they ask about and assume nothing about its shape.
 - **The camera against the world** (`camUpdate`, `09_main.js`). It sits on
   a line back from a pivot at eye height, and `camReach(w, vx, vz, yaw,
-  pitch, D)` says how far: the furthest of 32 samples with room for the
+  pitch, D, py)` says how far: the furthest of 32 samples with room for the
   camera (`CAM_ROOM`, 0.4 m from rock, the vault and the floor) that the
   line reaches without passing through any of them (`CAM_SIGHT`, 0.05 m),
   never under `CAM_MIN` (0.6 m). Only the camera's own spot needs the
@@ -69,6 +76,47 @@
   299 to 222 (sewers); what is left is a wall really behind or between
   them. `tests/t22.mjs` places its culling views with `camShoulder` and
   `camReach`, so the two cannot drift apart.
+- **The camera at a height** (the jump, `height.md`). `camReach` and
+  `camShoulder` take `py`, the height the pivot's 1.62 m is over, and `camUpdate`
+  gives them `cam.py`. `camFollow` moves that: to the feet's height on the
+  ground, and in the air to the level they left until they are `CAM_UP` (1.5 m)
+  over it or `CAM_DOWN` (0.3 m) under it, at rate 12 and never further behind than
+  `CAM_LAG` (0.07) of the camera's distance, or a long fall takes the player off
+  the screen. Nobody in the air: it is 0 and the camera is where it always was.
+- **The camera among blocks.** With `G.world.blocks` empty none of this runs, and
+  the camera is the same to the last bit. Three rules:
+  - **It has a place to rest, worked out from where the pivot is now**
+    (`camRest`). Blocks are walls there: it is `CAM_ROOM` (0.4 m)
+    from every one, with a clear line to the eye (`camReach`, to the centimetre
+    among blocks), but for the least distance below.
+  - **It goes there at a capped speed** (`camEase`): the distance by `CAM_PULL`
+    (25 m/s), the view's raise or lowering `cam.tilt` by `CAM_TURN` (2.5 rad/s, since the block is thinned out on the way; at 5.4 it swung further),
+    the pivot's height by `CAM_RISE` (8 m/s) beyond the player's own
+    (`camFollow`). So nothing can make it jump, and **nothing is foretold. Do not
+    add a look ahead:** two rounds of one brought a new fault with each cure.
+    Anything new that moves the camera here must be capped too.
+  - **On its way it may pass behind or through a block, and that block is thinned
+    out** (`rendering.md`, "Blocks"). `cam.thin` is how far, 0 to 1.
+  - **No block brings it nearer to the player than `CAM_LEAST` (2.2 m).** The design's
+    "may never dive at the player's back" comes before "blocks are walls". With one
+    too tall to look over close behind, it rests in that block, or past a thin one,
+    which is thinned out. So the 0.4 m and the clear line hold only where blocks leave
+    it 2.2 m. Rock, the vault, the floor and the edge of the world still bring it in.
+  - The pitch at rest is the player's own where no block cuts the distance, else the
+    one, of that and every 0.05 rad from -0.3 to 1.3, with the most distance (2.2 m
+    at least) less `CAM_OVER` (5.6 m) for a radian up or `CAM_UNDER` (2.4 m) for one
+    down. So the view goes up over a low block behind, by about 0.6 rad at most, and down
+    under a slab, and stays as it is before a tall wall. Scored without the least
+    distance it flew up to look over a 6 m wall in a turn, and back down.
+  - The pitch it rested at the frame before (`cam.aim`) counts for `CAM_STICK` (1.5 m)
+    more. At 0.5 the view swung up and down beside a wall 2.2 to 3.5 m high as the
+    player went to and fro, a swing every 4 s in random worlds. At 2 it stayed up in
+    a slab over a player who looked down. Some swing is left (`height.md`).
+  - The player's own look up or down is followed at once as far as the place allows
+    (`cam.seen`), or a look down under a slab takes the camera up into it first.
+  - The floor and rock still stop the camera at once, as they are not thinned out.
+  - `cam.pitch` stays the player's own and `cam.tilt` is added. Every number is a
+    first guess. What it costs and what it cannot do are in `height.md`.
 - **Rock.** `world.addRock(ax, az, bx, bz, r)` writes a capsule of rock into
   the field and returns an id; `removeRock(id)` and `clearRocks()` take it
   out again. `fieldFns` keeps a copy of the base field on the first rock, and
@@ -219,6 +267,9 @@ Unlike the small cave it is drawn in pieces (below).
 - Run `tests/t20.mjs` after any change to `fieldFns` rock or the Sapper's
   cave-in: `SCRIPT=$PWD/tests/t20.mjs node test.mjs smoke`. It checks rock
   on a hand-built corridor, then cave-ins in a tunnel of cave 99.
+- Blocks, `floorAt` and the camera among blocks are held by the jump's scripts,
+  run with `JUMP=1` (`height.md`, "Tests"): `t56` the blocks' functions and
+  fields, `t59` the camera, `t60` the test world, `t64` a level's field.
 - Run `tests/t5.mjs` after any change to cave generation and `tests/t6.mjs`
   after any change to classes or combat rules.
 - Run `tests/t31.mjs` and `tests/t22.mjs` after any change to the big cave:

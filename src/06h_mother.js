@@ -98,7 +98,7 @@ EDEF.mother = {
     // lands as the act ends, within r of it
     burst: { kind: "burst", wind: 1.0, act: 0.3, rec: 0.9, dmg: 8, r: 2.2, reach: 16, trig: 16 },
     // roots lash in a ring round her, out to reach
-    sweep: { kind: "sweep", wind: 0.8, act: 0.25, rec: 0.8, dmg: 9, reach: 4.5, trig: 5 },
+    sweep: { kind: "sweep", wind: 0.8, act: 0.25, rec: 0.8, dmg: 9, reach: 4.5, trig: 5, ground: 0.8 },
     // from stage 2: she shudders and raises growths up to the stage's cap
     // (motherGrow); her act hook ends the act at once
     grow: { kind: "grow", from: 2, wind: 1.2, rec: 1.0, trig: 40 },
@@ -107,11 +107,11 @@ EDEF.mother = {
     // and dragged into her; her act hook ends the act at once. Its wind-up
     // is long (about 1.5 s in stage 3 in D, after the rank's and the
     // stage's timing), so the root is plainly seen coming
-    swallow: { kind: "swallow", from: 3, wind: 2.3, rec: 1.2, reach: 12, trig: 12 },
+    swallow: { kind: "swallow", from: 3, wind: 2.3, rec: 1.2, reach: 12, trig: 12, ground: 0.4 },
     // from stage 4: four roots race in over the floor toward where the player
     // stood as the wind-up began (e.ln), from ahead, behind and each side as
     // the camera saw them then (laneWave); her act hook ends the act at once
-    lanes: { kind: "lanes", from: 4, wind: 1.0, rec: 1.0, trig: 40, dmg: 10 },
+    lanes: { kind: "lanes", from: 4, wind: 1.0, rec: 1.0, trig: 40, dmg: 10, ground: 0.4 },
   },
 };
 // The living Pale Mother, or null.
@@ -145,7 +145,7 @@ function motherGrow(e, c) {
       type = t;
       break;
     }
-    const g = makeEnemy({ type, x, z, yaw: Math.atan2(c.p.x - x, c.p.z - z), node: e.node });
+    const g = makeEnemy({ type, x, z, yaw: Math.atan2(c.p.x - x, c.p.z - z), node: e.node, lv: e.lv });
     Object.assign(g, { grown: true, mom: e, inArena: true, safe: true, rise: MOTHER.rise, y: -g.def.top });
     G.enemies.push(g);
     n++;
@@ -227,8 +227,8 @@ function lanesUpdate(dt) {
       hz = l.z0 + l.dz * d;
     if (!l.hit && Math.hypot(p.x - hx, p.z - hz) <= l.w / 2 + MOTHER.lanePad) {
       l.hit = true;
-      const dmg = l.by.def.atks.lanes.dmg;
-      hurtPlayer(dmg, null, { dmg, px: hx, pz: hz });
+      const a = l.by.def.atks.lanes;
+      hurtPlayer(a.dmg, null, { dmg: a.dmg, px: hx, pz: hz, lv: l.by.lv, ground: a.ground });
     }
   }
   G.lanes = G.lanes.filter((l) => !l.by.dead && l.s * l.t <= l.len);

@@ -38,11 +38,17 @@
   `G.bombs`; it rides its enemy, falls to the floor where it is if the
   enemy dies or turns hidden (the crocodile going under) and
   blows after `STICKY.t`, hurting the player for `STICKY.self` of its damage
-  in range and in sight. The grapple (ability) yanks a light enemy (poise 0,
+  in range and in sight. It keeps the level it was stuck on (`lv`: its
+  enemy's, or the one under where it stopped), and with the jump on its blast
+  reaches `STICKY.r` up and down from there (`height.md`, "Fights"). The grapple (ability) yanks a light enemy (poise 0,
   not boss or dummy) with `e.yank`, or pulls the player to a heavier one in
   the `grapple` state. With no target it costs nothing. Either way the enemy
   reels in `hit` for `e.hitT` seconds (a flinch is 0.32), and a staggered
-  enemy stays staggered.
+  enemy stays staggered. Its target must be in view (`inSight`). Among
+  blocks a light one's yank stops at the edge of its level (`levelReach`),
+  and the pull to a heavy one ends by it on its level, where there is room,
+  by a way with no block in it (`reelTo`); with none it refuses and costs
+  nothing (`height.md`, "Classes' moves").
 - The Sapper. A melee class: sledgehammer chain (`s1` to `s3`), a slam
   (`sslam`) whose damage comes only through a `blast` in front, and a dash
   (`sdrop`). `blastPost` on its class multiplies the posture damage of every
@@ -53,12 +59,19 @@
     `MINE.arm`, goes off when an enemy body is within `MINE.trig`, and a wire
     between two armed mines sets both off when an enemy crosses it. `boomMine`
     sets one off and `blowMine` blows it at once; a blast sets off the mines
-    inside it after `MINE.chain`.
+    inside it after `MINE.chain`. A mine keeps the level it was laid on
+    (`lv`): with the jump on, only a body within `MINE.trig` up and down of it
+    sets it off, a wire only one between its two mines' levels, and its blast
+    reaches `MINE.r` up and down (`height.md`, "Fights").
     Past `MINE.cap` the oldest goes quiet. The player never sets one off.
-  - **Cave-in** (ability) is an entry in `G.caveins`. `startCaveIn(x, z)`
-    lands a charge and finds the ridge: a capsule `CAVEIN.thick` in radius
-    across the throw, running out to the walls (past standing rubble) and
-    `CAVEIN.into` into them. After `CAVEIN.fuse` (`caveImpact`) it hits every
+  - **Cave-in** (ability) is an entry in `G.caveins`. `startCaveIn(x, z, lv)`
+    lands a charge on the level `lv` and finds the ridge: a capsule
+    `CAVEIN.thick` in radius across the throw, running out to the walls (past
+    standing rubble) and `CAVEIN.into` into them. Among blocks it also stops
+    `CAVEIN.thick` short of its level's edge or a block on it, and hits and
+    pushes only bodies that reach up to its level; the pushed go to the other
+    side if theirs has no ground of their level (`height.md`, "Classes'
+    moves"). After `CAVEIN.fuse` (`caveImpact`) it hits every
     enemy under it, forces a stagger on all but the boss
     (`stagger(e, k)`, with `k` from `CAVEIN.stag`: a brute's lasts 75%),
     blows the mines under it (before the rock, so their blasts reach out),
@@ -72,23 +85,27 @@
     `CAVEIN.cap` stand at once; a new one brings the oldest down early.
   - **Execution.** The charge is jammed in and the body kicked (`e.kick`,
     moved by the `dead` case of `enemyUpdate`); a `G.pending` blast goes off
-    where it lands. The boss and the dummy are not kicked; the blast goes off
-    on them.
+    where it lands, on the body's level. The kick goes no further than the
+    ground of that level (`eWorld`). The boss and the dummy are not kicked;
+    the blast goes off on them.
   - `resetRun` and `respawn` clear the rock, `G.caveins` and `G.mines`.
 - The Riftwalker. A melee class with `reach` cuts (`v1`, `v2`) that land from
   about 5 m, a thrown shard (`v3`, a real shot), a tear that snaps shut
   (`vsnap`) and a step through a short rift (`vstep`, a lunge with no real rift, so it never triggers the trait).
   - **Rift ends** (tool) are entries in `G.rifts`, at most two, oldest
-    first: `{ x, z, yaw, t, life, id }`, `yaw` facing the player when it
-    opened. `openRift(x, z, yaw)` returns the end, or `"close"` or `"room"`
+    first: `{ x, y, z, yaw, t, life, id }`, `yaw` facing the player when it
+    opened and `y` the level it stands on. `openRift(x, z, yaw, y)` returns the end, or `"close"` or `"room"`
     when refused (a refused tool press spends nothing). A third end shifts
     out the oldest, so only the newer end counts for `"close"`;
     `riftsUpdate` closes ends after `RIFT.life`.
-  - **Crossing.** `riftMove(o, ox, oz, r)` is the one transform: a mover
+  - **Crossing.** `riftMove(o, ox, oz, r, may)` is the one transform: a mover
     whose path in the step crosses an end's line (within `RIFT.half` of its
     centre, from either face) comes out of the other end, offset, direction
     and `yaw` turned by `yaw_B - yaw_A + PI`, `r + 0.15` clear of the line,
-    then through `resolve` (shots pass `r` 0 and skip it). `update` takes a
+    then through `resolve` (shots pass `r` 0 and skip it). `may`, if given,
+    can make the end air to the mover; the rise from one end's level to the
+    other's is left in `riftDy` for the caller (heights: `height.md`,
+    "Classes' moves"). `update` takes a
     snapshot (`riftSnap`) before anything moves and calls `riftBodies` after
     the enemies have moved; `projUpdate` calls `riftShot` right after a shot
     moves, before its wall and hit checks.
@@ -104,11 +121,13 @@
   - A regular enemy's shot that comes out of a rift becomes the player's, as
     a parried one does. The boss's shots go through as if the tear were air.
   - Rifts never change the walkable field, sight or routes.
-  - **Drop** (ability). `startDrop(x, z)` adds a hole to `G.holes` with its
-    landing spot fixed then (`dropSpot`: under the end of an open pair
-    further from it, or the spot itself). After `DROP.fuse`, `holesUpdate`
-    sends every regular enemy over it to `dropEnemy`: it appears under the
-    ceiling (`ceilAt`) over its spot in state `fall`, out of the fight until
+  - **Drop** (ability). `startDrop(x, z, lv)` adds a hole on the level `lv`
+    to `G.holes` with its landing spot and level fixed then (`dropSpot`: under
+    the end of an open pair further from it, on that end's level, or the spot
+    itself). After `DROP.fuse`, `holesUpdate` sends every regular enemy over it
+    on its level to `dropEnemy`, which makes the landing's level its own: it appears under the
+    ceiling (`ceilAt`) over its spot, or under a block over it, at most
+    `DROP.high` over its level, in state `fall`, out of the fight until
     `landEnemy`, which hurts it by the height fallen (an `aoe` hit, so no
     ambush bonus), forces a stagger by the Sapper's rule, sets `e.rest` to
     the stagger plus `RIFT.rest` so it does not walk straight back through

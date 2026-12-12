@@ -95,7 +95,8 @@ figure is drawn as. Its three values are `null` (not chosen), `"rigged"` and
 ## How tests open the page
 
 `test.mjs` serves `dist/` with `node:http` on a free port of `127.0.0.1` (port 0,
-so it never meets another server) and opens `/index.html?figs=<FIGS>`, because a
+so it never meets another server) and opens `/index.html?figs=<FIGS>&jump=0`
+(`jump=0` goes when `JUMP` is set, `height.md`), because a
 page on `file:` cannot fetch the model files of `assets/`. `build.mjs` copies
 `assets/` to `dist/assets/` when the folder exists, so `npm run dev` and Pages
 serve it too. **It never removes a folder.** Before copying it removes only
@@ -113,7 +114,7 @@ Dotfiles are never copied. `tests/t26-build.mjs`
 holds all of this in temporary folders: never try it on the repository.
 
 - `FIGS` is `blocks` unless set: `FIGS=rigged` asks for rigged figures and
-  `FIGS=default` adds no parameter, so `figsOn` follows `figsDefault`. Every
+  `FIGS=default` adds no `figs`, so `figsOn` follows `figsDefault`. Every
   existing script runs under `blocks` and is not edited. Since every page a
   script opens carries `?figs=blocks` (or `rigged`), `figsFromUrl` saves a
   settings record at boot in every run: the first-run path, where nothing is
@@ -132,10 +133,11 @@ holds all of this in temporary folders: never try it on the repository.
 ## The phone baseline
 
 Stage 1 changes what a figure costs to draw, so the phone's frame times are taken
-before it. The dev menu's frame test (`dev-menu.md`) does it: three scenes of
-30 s each after 3 s to settle (the hall, the small cave and the big cave, each
-cave from seed 99 with the player on the route node with the most enemies near
-it), about 100 s in all.
+before it. The dev menu's frame test (`dev-menu.md`) does it: four scenes of
+30 s each after 3 s to settle (the hall, the small cave, the big cave, each cave
+from seed 99 with the player on the route node with the most enemies near it, and
+the test world at the tower's pad, `course`), about 130 s in all. The baseline of
+2026-12-02 was taken before the `course` scene was added, on the first three.
 
 To run it:
 
@@ -148,7 +150,7 @@ To run it:
 
 Conditions that change the numbers, so set them the same each time:
 
-- The phone's auto-lock set to Never for the run. The test takes about 100 s
+- The phone's auto-lock set to Never for the run. The test takes about 130 s
   and touching the screen to keep it awake steers the camera.
 - Low power mode or battery saver off.
 - Landscape, with hands off the screen.
@@ -236,7 +238,7 @@ The steps stay as the way to run it again.
    tells the two apart: `crowd off` with no note means the switch was off; `crowd off`
    with a note in brackets means it was on and no stand-in was drawn.
 4. Plug the phone in, set auto-lock to Never and battery saver off, and take your hands off the
-   screen for about 100 s (30 s a scene, 3 s to settle, and the scene's files first). The
+   screen for about 130 s (30 s a scene, 3 s to settle, and the scene's files first). The
    table appears on the dev screen. Copy it, with the line under it, or take a screenshot.
 5. Check the build on the last line against the stamp `node build.mjs` printed in step 1
    (`co-op build` and 8 hex characters). The phone may show an older page it kept from
@@ -249,7 +251,9 @@ The steps stay as the way to run it again.
 
 **The pass mark** (from the baseline of 2026-12-02, whose three scenes all read 16.6 and
 16.7): in each of the three scenes a **median of at most 19.1 ms** (16.6 times 1.15) and a
-**95th percentile under 33 ms**. Both are guesses and the owner may change them.
+**95th percentile under 33 ms**. Both are guesses and the owner may change them. The
+fourth scene, `course` (added with the jump, `height.md`), is outside this mark: its row is
+read on its own.
 
 **First, the refresh rate.** The baseline's phone capped every frame at one 60 Hz refresh,
 16.6 ms, and its Shortest ms read 16.4. Confirm Shortest ms reads about 16.4 again. If it
@@ -507,7 +511,7 @@ the program and the joint texture are in `rendering.md`, "The skinned program".
   throws out of a frame: a throw inside empties the queue, puts the program
   and the trip back and kills the skinned draw, with one warning.
 
-`tests/t50.mjs` (run with `FIGS=rigged` in `hub` mode) holds `ASSETS` and
+`tests/t50.mjs` (run with `FIGS=rigged JUMP=1` in `hub` mode) holds `ASSETS` and
 `SKIN`: nothing asked of `assets/` before a body is wanted; the Tanker
 `"ready"` with 53 joints and its five meshes; the rest pose (its own helper:
 each joint's rest world from the `rest` locals down the `parent` chain, times
@@ -679,7 +683,7 @@ every frame, its pose drives the rig, and it is what is drawn whenever the rig c
   close-up (`shots/rig-tanker-face.png`, helm and shield hidden) the eyes read as eyes
   and the brows as pale grey brows, with no rectangle round either, so no alpha test was
   added. The helm covers the face in play.
-- **Tests.** `tests/t50.mjs` (`FIGS=rigged`, `hub`) after the skinned steps: the player
+- **Tests.** `tests/t50.mjs` (`FIGS=rigged JUMP=1`, `hub`) after the skinned steps: the player
   made a Tanker; drawn rigged (five skinned draws, 15,999 figure triangles, the block
   root never drawn, the frame's triangles the body's more than under `blocks` and its
   draws the blocks' less the block figure's parts, plus the gear's parts and the body's
@@ -688,7 +692,7 @@ every frame, its pose drives the rig, and it is what is drawn whenever the rig c
   -1 puts `foot_l` 0.67 m ahead of `thigh_l`, the rest pose `stand` but for the bends,
   each exactly `RIG_BEND` and each the right way (at rest `hand_r` 0.074 m ahead of
   `lowerarm_r`, `foot_l` 0.119 m behind `calf_l`), and the block hips lowered 0.2 m
-  lowering the pelvis by 0.2 x 0.9491 / 0.92); every joint matrix finite in 29 states
+  lowering the pelvis by 0.2 x 0.9491 / 0.92); every joint matrix finite in 32 states
   and moves; the clips' steps ("Clips and moves"); the read-backs
   (`handR` and `handL` within 0.095 m of their joints, the mace's tip 0.72 m out, the
   mace on the figure's right, the shield's arm and the head exactly their joints); a
@@ -994,6 +998,9 @@ joint and clip); Pages serves it compressed.
 | `core` | `knock` | UAL2 `Hit_Knockback` | 26 | 0.8333 | |
 | `core` | `death` | UAL1 `Death01` | 73 | 2.4 | |
 | `core` | `consume` | UAL2 `Consume` | 41 | 1.3333 | |
+| `core` | `jump_start` | UAL1 `Jump_Start` (added 2026-12-11, the jump) | 41 | 1.3333 | |
+| `core` | `jump_loop` | UAL1 `Jump_Loop` | 76 | 2.5 | yes |
+| `core` | `jump_land` | UAL1 `Jump_Land` | 39 | 1.2667 | |
 | `tankerclips` | `sword_a` | UAL2 `Sword_Regular_A` (14 frames) then `_Rec` (30), on a shared frame | 43 | 1.4 | |
 | `tankerclips` | `sword_b` | UAL2 `Sword_Regular_B` (17) then `_Rec` (32), on a shared frame | 48 | 1.5667 | |
 | `tankerclips` | `sword_c` | UAL2 `Sword_Regular_C` | 61 | 2.0 | |
@@ -1018,6 +1025,26 @@ degrees.
 The Tanker's first download is its three files, `tanker`, `core` and `tankerclips`,
 1,129,728 bytes, and the manifest's 4,066 bytes before them: 1,133,794 bytes in all
 (the figure "Budgets, measured" gives), 1.08 MB of its 3 MB; all of `assets/` is 1.32 MB.
+
+**The jump's three clips (2026-12-11)** made `core` 435,984 bytes (16 clips, 19.9 s;
++96,960, 95,513 gzipped against 71,118) and the manifest 4,384 (+318): the Tanker's first
+download is 1,231,072 bytes (1.17 MB of 3 MB) and all of `assets/` 1,486,638 (1.42 MB,
++97,278). Measured on the Tanker's body: `jump_start` opens in a take-off crouch (the
+pelvis at 0.54 m), is off the ground by frame 2 and tucked by frame 8 (0.27 s), the arms
+up, and settles slowly into `jump_loop`'s first frame, which its last frame is (0 apart);
+`jump_loop` is a held tuck (the hands 1.31 to 1.37 m, the lower ball -0.08 m), closed;
+`jump_land` touches down with the legs straight (the pelvis 0.96 m), is deepest at frame
+6 (0.45 m), back up at frame 24 (0.91 m) and settles the arms by its end, the balls 0.01
+to 0.06 m up throughout.
+
+**`ClimbUp_1m` is not used (a ruling, 2026-12-11).** The design named UAL2's
+`ClimbUp_1m` for the hang and the climb. It is a running hop up a 1 m step, made to
+repeat: its last frame is its first, the `_RM` file's root goes 1 m up and 1.676 m on in a
+straight line, and frame 0 is mid-stride, the left foot planted ahead, the right leg 0.87 m
+behind, the hands at 1.10 and 1.13 m (a settled hang needs them 1.6 m over the feet). No
+frame has both hands up. No pack in `vendor/packs` has a hang or a mantle (UAL1 and 2,
+Mesh2Motion's 31, KayKit's), so the hang and the climb stay on the fallback ("Clips and
+moves") and a clip for them waits for the character pipeline's Stage 2.
 
 **The loops, sorted** (the wrap gap in the source's keys, against the steps
 before and after it):
@@ -1119,6 +1146,8 @@ the move, the wind-up's (`hit - start` over `wind`) and then the act's and recov
 | `gbreak` | `shield_break` | whole body | 1.0 s |
 | `heal` | `consume` | upper | 0.9 s |
 | `dead` | `death` | whole body | none: its own 2.4 s, then its last frame |
+| `air` | `jump_start`, then `jump_loop` | whole body | none: the start from the take-off, then the loop (below) |
+| a landing, in `free` and `guard` | `jump_land`, its first 0.8 s (frames 0 to 24) | whole body, the guard's clip over its arms | 0.2 s (`RIG_CLIPS.tanker.land`) |
 
 The lengths of `hit`, `gbreak` and `heal` are literals in `playerUpdate`, so the table
 copies them with a comment. The dodge's is the entity's own `ddur` when it is a
@@ -1128,7 +1157,9 @@ class and the entity.
 
 **The fallback list** (`RIG_FALLBACK.tanker`): `held` (no free clip: being seized, the
 arms thrown up against the grip, and the Warden's seize lifts the block root to its
-chest) and `execute` (no free clip: the finishing blow's lunge and strike). A state or
+chest), `execute` (no free clip: the finishing blow's lunge and strike), and `hang` and
+`climb` (no hang or mantle clip in the packs: "Clips", the ruling on `ClimbUp_1m`; the
+block's `ledgePose` puts the hands at the edge, within 0.15 m of its top on the rig). A state or
 move of a class that is in neither table (a plaque's `inspect`, another class's
 `blink`) is on the fallback too, and so is every state of a class with no table. **A key
 of `RIG_FALLBACK` is a state's name, or `attack:<id>` for a move** (`attack:execute`
@@ -1165,7 +1196,7 @@ step holds every move and state to be on a clip or on it, never both.
 **What `rigPose` does**, in order:
 
 - **Its key.** `state`, then for `attack` the move (an entry only if `MOVES` has it and
-  the table does), for `guard` the parry window. The key changes, or the time in the
+  the table does), for `guard` the parry window, and whether a landing plays. The key changes, or the time in the
   state goes back (a state begun again: a second hit, the guard pressed again), and a
   blend starts (below).
 - **A move**: its clip at `clipTime(marks, wind, act, rec, t)`, so the clip's hit frame
@@ -1187,11 +1218,31 @@ step holds every move and state to be on a clip or on it, never both.
   to the right is half forward and half `strafe_r`. The three forward clips start on
   the same step (the left foot ahead at phase 0), so they blend cleanly. Wading needs
   no layer: `walk` already follows the slowed speed.
+- **The air** (`states.air` has a `start`): a flight a jump began (`ent.leapt`) plays
+  `jump_start` from the take-off, then `jump_loop` from the start's end, the seam exact.
+  The take-off is told by the speed left, `(leapV() - vy) / gravity()`, as `airPose` tells
+  it, since a hit in mid-jump begins `"air"` again; a block's rise in the take-off reads as
+  0. A flight no jump began (a walk off an edge, a ledge let go of) plays the loop alone, at
+  the state's time, as the block figure has no crouch for it either.
+- **A landing** is seen when `landT` rises since the last draw (a landing sets it to
+  `LAND.t`, 0.12 s, too short for the clip; a step down off a lip sets nothing). For
+  `land.len` (0.2 s) of `G.t` after, in `free` or `guard` and on the ground, the landing's
+  first `land.to` seconds (0.8 s: the crouch and the rise back up) are stretched onto it,
+  4 times their speed, so it ends standing rather than at the crouch's bottom. It takes
+  the whole body in place of locomotion; the guard's clip still goes over its arms. It is
+  part of the blend's key (`rig.kLand`), so it fades in and out over `RIG_FADE`: the feet,
+  tucked 0.14 m up at a jump's end, come down over that fade. `rig.landS` is the seconds
+  into it, -1 with none; `rig.onClip` says whether the last pose was a clip's.
 - **No entry**: `rigFallback`.
 - **The root (Review Focus 5).** On a clip the rig's root is `M4.trs` of the block
   root's place and yaw (`f.root.r[1]`), its scale times the look's `sc`, and the water's
   sink (`sinkInWater` run on a scratch node at the root's place, so the rule is the
-  block's own), with no tilt and no lift. `posePlayer` tilts the block root -pi/2 and
+  block's own), with no tilt and no lift. Its height is `bodyY` (the feet, with a step's
+  smoothing) plus, while the block figure eases off a ledge, `f.ledge.dy`, how far
+  `ledgeEase` drew it off that (a let-go falls from where the hang was drawn, the climb's
+  end eases in, and the rig never rises off the block figure). So in the air and landing
+  the root is at `p.y`; on a ledge the rig is on the fallback, whose root is the block
+  root whole, let down to the arms' length. `posePlayer` tilts the block root -pi/2 and
   lifts it 0.16 m for a death; the death clip lies the body down itself, so taking the
   block root whole would lay it down twice. On the fallback the block root is used
   whole. The block nodes that are not sockets keep the tilted block matrices.
@@ -1251,8 +1302,16 @@ Fighter's move (the fallback), `dodge`, `hit`, `dead` and `held`.
 - The jacket's gold is mostly hidden at the game's distance: the helm, the block-sized
   shield and the cape cover it, so whether the Tanker "reads as gold" is the owner's
   call. The cape shows as a dark rectangle. The eyebrows are untinted grey.
+- The jump's clips are made for empty hands: in the air the tower shield on the forearm
+  flies out flat with the arm, and in the landing's crouch the mace head and the shield's
+  foot come near the floor. A jump's flight is 0.7 s, so only about the first half of
+  `jump_start` (1.33 s) is seen in a hop; the loop shows in longer falls.
+- Hanging and climbing are the block figure's poses on the rigged body (`ledgePose` through
+  the fallback): the arms straight, no grip of the fingers, and the climb is the block's
+  lean and raised knee, not a mantle. They wait for a clip (Stage 2).
 
-**Tests.** `tests/t50.mjs` (`FIGS=rigged`, `hub`), after the finite-matrices step:
+**Tests.** `tests/t50.mjs` (`FIGS=rigged JUMP=1`, `hub`; without `JUMP=1` the jump's steps
+pass as skipped), after the finite-matrices step:
 the table (every move the Tanker can start, its chain from `cls.chain` along `next`,
 `cls.heavy`, `cls.dash` and `trush`, as `attack:<id>`, and the states `free`, `dodge`,
 `guard`, `parry`, `hit`, `held`, `gbreak`, `heal`, `execute`, `dead`, each on a clip or
@@ -1269,9 +1328,23 @@ and `x + 2 pi` agree within 1e-4, and half a cycle on differs); the layers (guar
 the move: the legs and the pelvis's travel exactly locomotion's, the upper joints
 exactly `shield_idle` at `guardT`); and the blend (a change a frame after the last draw
 is between the two poses, `RIG_FADE` later it is the new pose, and a change after a
-second unseen, or with the clock standing still, is the new pose at once).
+second unseen, or with the clock standing still, is the new pose at once). The table
+and the finite-matrices step take in `air`, `hang` and `climb` (32 states and moves).
+After the hall's shots, the jump's steps (they need `JUMP=1`, pass as skipped without
+it, and enter worlds of blocks): the clips (`air` is `jump_start` then `jump_loop`, the seam 0 up
+to sign; the landing `jump_land` for 0.2 s; `hang` and `climb` on `RIG_FALLBACK` with a
+reason naming `ClimbUp_1m`, on no clip, and no `climb_up` in the sets); the air set by
+hand (a jump 0.03, 0.25, 1.0 and 1.6 s after its take-off is the start's or the loop's
+pose within 1e-4, a walk-off fall the loop's at the state's time, the root at `p.y`
+within 0.01); a real jump (41 steps in the air and 12 landing, every one on a clip, the
+root at `p.y` within 0.01, the lower ball within 0.06 m of the floor once the landing's
+fade is done and between -0.02 and 0.15 m before it, the pelvis down to 0.48 m, then
+`free` on locomotion); and a ledge of 2.8 m (hanging and climbing on the fallback, the
+rig's root the block root's, let down 0.52 m under `p.y`, both hands 0.14 m under the top
+and 0.21 m off the face; the climb's end and a let-go on clips, the rig's root within
+1e-4 of the block root's every step).
 
-`tests/t50-sheet.mjs` (`FIGS=rigged`, `smoke`) is the contact sheet: the Tanker alone
+`tests/t50-sheet.mjs` (`FIGS=rigged JUMP=1`, `smoke`) is the contact sheet: the Tanker alone
 in cave 99 (its enemies taken away) at the game's camera distance, `sheet-tanker-<pose>`
 three quarters from the mace side for `idle`, `run`, each move's `-wind` (0.6 of the
 wind-up), `-hit` (at `wind`) and `-rec` (half the recovery), `guard`, `dodge`, `hit`,
@@ -1288,6 +1361,18 @@ shield across the chest, its face and boss forward; the dodge upside down mid-ro
 hit the head thrown back; the guard break the shield flung out to the left; the flask
 the shield arm raised to the mouth; the death lying on its back on the floor, neither
 sunk nor floating. Nothing clips through the shield arm.
+
+Run with `JUMP=1` the sheet also takes the jump (2026-12-11): `jump-<tau>` 1 m up, 0.03,
+0.15, 0.35 and 0.6 s after a take-off, `fall` (a walk-off's loop), `land-<s>` 0.02, 0.06,
+0.12 and 0.18 s into a landing, and in a world of one 2.8 m wall a real catch:
+`hang`, `climb` (0.22 s in) and each `-cam` from behind. What they showed: the take-off
+upright with the knees still bent, then the legs tucked and the arms flung up and out
+with the mace and shield, the same tuck in the fall; the landing with both feet on the
+floor, a deep crouch at 0.06 s with the mace head and the shield's foot near the floor,
+rising by 0.12 s and nearly standing, head bowed, at 0.18 s; hanging (the fallback) with
+both arms straight up to the edge, the hands at the rim, the body flat to the wall and
+the legs hanging; climbing bent over the edge with a knee brought up. Nothing pops
+between the states: the air's start blends from the stand, the landing from the tuck.
 
 **Recipe: add a clip for a move** (Stage 2 follows this for each class):
 
@@ -1306,7 +1391,8 @@ sunk nor floating. Nothing clips through the shield arm.
    it read, put the move on `RIG_FALLBACK` with the reason.
 6. A state is the same with `states[<state>] = { clip, upper, len }`: `upper` for a
    state the legs keep walking through, `len` when the state has a fixed length in
-   the simulation (read it from the class where the code keeps it there).
+   the simulation (read it from the class where the code keeps it there). A `start`
+   clip plays first, timed by the state's own clock (as `air`'s take-off is).
 
 ## The stand-in crowd
 
@@ -1449,6 +1535,14 @@ WebP images.
 | Near enemies drawn at once | 12 | `RIG_NEAR` is 12; `t52` reads at most 12 in both caves | inside. Off-screen upright enemies may take near slots, so a measurement is slightly pessimistic |
 | The Tanker's first download | 3 MB | manifest 4,066 + `tanker` 542,956 + `core` 339,024 + `tankerclips` 247,748 = 1,133,794 bytes, 1.08 MB. A local run (`dist/` over http, the harness's server, which does not compress) transferred 1,134,994 bytes for the same four files, 300 bytes each more for headers | inside, at about a third of the budget |
 | Everything in `assets/` | 12 MB | 1,389,360 bytes, 1.32 MB (the two bodies 728,844, the three clip sets 655,796, the manifest and credits 4,720) | inside, at about a ninth |
+
+Both byte rows are as of 2026-12-02; since the jump's clips (2026-12-11) they are
+1,231,072 and 1,486,638 bytes (the next paragraph, and "Clips").
+
+Since the jump's clips (2026-12-11): `core` 435,984 and the manifest 4,384, so the
+Tanker's first download is 1,231,072 bytes (1.17 MB, about two fifths of its budget) and
+all of `assets/` 1,486,638 (1.42 MB); "Clips" has the measure. The rest below is as it
+was measured on 2026-12-02.
 
 The bytes of each file: `tanker` 542,956, `standin` 185,888, `core` 339,024, `tankerclips`
 247,748, `zombie` 69,024, `manifest.json` 4,066, `CREDITS.md` 654. Gzip at its default level

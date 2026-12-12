@@ -4,13 +4,16 @@
 // the player's Tanker drawn rigged (07k_rig.js): posed from the block figure, its gear on sockets,
 // its clips (RIG_CLIPS: the table, the marks, the tip at the hit, the death, the step, the layers
 // and the blend), the read-backs following it, a class change, and screenshots.
-// Run with: node build.mjs && FIGS=rigged SCRIPT=$PWD/tests/t50.mjs node test.mjs hub
-// and again in a fresh page with the Tanker's file missing (Review Focus 1):
+// Run with: node build.mjs && FIGS=rigged JUMP=1 SCRIPT=$PWD/tests/t50.mjs node test.mjs hub
+// (without JUMP=1 the jump's steps pass as skipped; JUMP=1 is the full run)
+// and again in a fresh page with the Tanker's file missing (Review Focus 1), the jump off or on:
 //   MISSING=1 FIGS=rigged SCRIPT=$PWD/tests/t50.mjs node test.mjs hub
-// and in a fresh page whose skinned program will not build (blocks, one warning, no error):
+// and in a fresh page whose skinned program will not build (blocks, one warning, no error), the
+// jump off or on:
 //   BADSHADER=1 FIGS=rigged SCRIPT=$PWD/tests/t50.mjs node test.mjs hub
 // Every step returns an object with a boolean `pass`.
 import fs from "node:fs";
+import { jstep } from "./lib/jump.mjs";
 
 // How many meshes the Tanker's file holds for `main`, counted from the committed file: one per
 // primitive of each mesh whose name starts "main" (gltfParse gives one entry per primitive).
@@ -115,7 +118,7 @@ const SKINNED = [
         h1 === 4 && h2 === 4 && ASSETS.clips("nosuchset") === null, a, b, c, d, e, g, h1, h2 };`),
   step("a clip set arrives with each clip's loop and the set's hip under ASSETS.HIP", `
     const s = await settle("clips", "core"), c = ASSETS.clips("core"), names = Object.keys(c);
-    return { pass: s === "ready" && names.length === 13 && c.idle.loop === true && c.roll.loop === false &&
+    return { pass: s === "ready" && names.length === 16 && c.idle.loop === true && c.roll.loop === false &&
         c.idle.frames === 76 && c.idle.rot.length === 76 * 53 * 4 && c[ASSETS.HIP] === 0.9491 && !names.includes("hip"),
       s, names: names.length, hip: c[ASSETS.HIP] };`),
   step("each item is drawn under the trip it was queued under, and the frame's trip is put back", `
@@ -240,6 +243,98 @@ const pose = (state, t, move) => `const p = G.player;
     p.speed = 0; p.flash = 0; p.guardT = 1; p.yaw = DF.cam.yaw + Math.PI * 0.8; DF.render();
     return { pass: !!p.fig.rig && R.stats.skinDraws === ASSETS.body("tanker").lods.main.length, state: p.state };`;
 
+// The jump's steps (run with JUMP=1; with the jump off, as the harness opens the page without it,
+// they pass as skipped, so the old run is as it was): jstep's set-up (world, at, tap, down, up, run) with the rig's
+// helpers. The rig's root is rootM's translation; rig.onClip says whether the last pose was a clip's
+// (false: rigFallback), rig.landS the seconds into the landing clip (-1: none).
+const JPRE = `const { R, ASSETS } = DF; if (!DF.jumpOn()) return { pass: true, skipped: "jump off: run with JUMP=1" }; ${RIG} ${CLIPS}
+  const g = (8 * DF.JUMP.h) / DF.JUMP.air ** 2, v = (4 * DF.JUMP.h) / DF.JUMP.air;
+  const sample = (c, t) => DF.clipSample(c, t, c.loop, new Float32Array(c.rot.length / c.frames), [0, 0, 0]);
+  // the most any joint's quaternion differs, up to its sign (q and -q are the same turn)
+  const off = (a, b) => { let w = 0; for (let j = 0; j < a.length; j += 4) { let d = 0, e = 0;
+    for (let k = 0; k < 4; k++) { d = Math.max(d, Math.abs(a[j + k] - b[j + k])); e = Math.max(e, Math.abs(a[j + k] + b[j + k])); }
+    w = Math.max(w, Math.min(d, e)); } return w; };`;
+const JUMPED = [
+  jstep("the jump's clips: air is jump_start then jump_loop, the landing jump_land; hang and climb are on the fallback on purpose", `${JPRE}
+    const a = T.states.air, L = T.land, st = clip("jump_start"), lp = clip("jump_loop"), ld = clip("jump_land");
+    // the start ends where the loop begins, so the change from one to the other is no change
+    const seam = st && lp ? off(sample(st, st.dur), sample(lp, 0)) : 1;
+    return all({ air: !!a && a.clip === "jump_loop" && a.start === "jump_start" && !a.upper,
+      land: !!L && L.clip === "jump_land" && L.len === 0.2 && !!ld && L.to > 0 && L.to <= ld.dur,
+      loops: !!lp && lp.loop === true && !!st && !st.loop, seam: seam <= 1e-3,
+      // on the fallback by name, with the reason, and on no clip
+      hang: typeof F.hang === "string" && /ClimbUp_1m/.test(F.hang) && !T.states.hang,
+      climb: typeof F.climb === "string" && /ClimbUp_1m/.test(F.climb) && !T.states.climb,
+      noClimbClip: !clip("climb_up") }, { seam, hang: F.hang, climb: F.climb });`),
+  jstep("in the air: the start from the take-off, told by the speed, then the loop; a fall the loop alone; the root at p.y", `${JPRE}
+    p = G.player; const f = p.fig, out = {}, c = {}, st = clip("jump_start"), lp = clip("jump_loop");
+    const fly = (leapt, tau, t) => { Object.assign(p, { state: "air", air: true, leapt, t, vy: v - g * tau, y: 3, stepY: 0, speed: 0, vx: 0, vz: 0 });
+      G.t += 1; DF.render(); const rig = f.rig; return { rig, root: Math.abs(rig.rootM[13] - p.y) }; };
+    for (const tau of [0.03, 0.25, 1.0, 1.6]) {
+      const { rig, root } = fly(true, tau, 0.1), want = tau < st.dur ? sample(st, tau) : sample(lp, tau - st.dur), d = off(rig.rot, want);
+      out[tau] = { onClip: rig.onClip, d: +d.toFixed(6), root };
+      c["leap " + tau] = rig.onClip === true && d <= 1e-4 && root <= 0.01;
+    }
+    // walked off an edge: no take-off, the loop at the state's time
+    const { rig, root } = fly(false, 0, 0.7), d = off(rig.rot, sample(lp, 0.7));
+    out.fall = { onClip: rig.onClip, d, root };
+    c.fall = rig.onClip === true && d <= 1e-4 && root <= 0.01;
+    Object.assign(p, { state: "free", air: false, leapt: false, vy: 0, y: 0, t: 0 }); G.t += 1; DF.render();
+    return all(c, out);`),
+  jstep("a real jump: on its clips all the way, the root at p.y; the landing plays jump_land for 0.2 s, the feet on the ground", `${JPRE}
+    world([]); DF.setClass("tanker"); p = G.player; at(0, 0, 0);
+    run(0.3, () => { DF.render(); });
+    tap("jump");
+    const n = { air: 0, airFb: 0, land: 0, landFb: 0 }; let airOff = 0, landOff = 0, feet = 0, deepest = 9, last = null; const lows = [];
+    run(1.3, () => { DF.render(); const rig = p.fig.rig;
+      if (p.state === "air") { n.air++; if (!rig.onClip) n.airFb++; airOff = Math.max(airOff, Math.abs(rig.rootM[13] - p.y)); }
+      else if (rig.landS >= 0) { n.land++; if (!rig.onClip) n.landFb++; landOff = Math.max(landOff, Math.abs(rig.rootM[13] - p.y));
+        const lo = Math.min(jw(rig, "ball_l")[1], jw(rig, "ball_r")[1]) - p.y;
+        lows.push(+lo.toFixed(3)); if (rig.landS >= DF.RIG_FADE) feet = Math.max(feet, Math.abs(lo)); deepest = Math.min(deepest, jw(rig, "pelvis")[1] - p.y); }
+      last = { state: p.state, landS: rig.landS, onClip: rig.onClip }; });
+    return all({ flew: n.air >= 36 && n.airFb === 0 && airOff <= 0.01,
+      landed: n.land >= 11 && n.land <= 13 && n.landFb === 0 && landOff <= 0.01,
+      // a regression guard on the measured values (0.053 m settled, 0.125 m at the touch-down,
+      // 2026-12-11), not a margin of its own: the feet come down over RIG_FADE from the flight's tucked legs (0.14 m up at the landing) and
+      // then stay down (the clip's own balls are 0.01 to 0.06 m up), never under the floor; the knees bend
+      feet: feet <= 0.06 && lows.every((y) => y >= -0.02 && y <= 0.15), bends: deepest < 0.75,
+      after: last.state === "free" && last.landS === -1 && last.onClip === true },
+      { n, airOff, landOff, feet: +feet.toFixed(3), lows, deepest: +deepest.toFixed(3), last });`),
+  jstep("on a ledge: hanging and climbing on the fallback, the root where the block figure is drawn, the hands at the edge; the climb's end and a let-go on clips at the block's height", `${JPRE}
+    const c = {}, out = {};
+    const hangOn = () => { world([[0, 2.8, 11, 8, 2.8, 20]]); DF.setClass("tanker"); p = G.player; at(0, 0, 0.4);
+      run(0.3, () => { DF.render(); }); down("fwd"); run(1 / 60); tap("jump");
+      run(1, () => { DF.render(); return p.state !== "hang"; }); up("fwd"); run(0.5, () => { DF.render(); }); DF.render(); };
+    // the rig's root against the block root's matrix, which holds ledgeEase's let-down
+    const vsBlock = () => Math.abs(p.fig.rig.rootM[13] - p.fig.root.m[13]);
+    hangOn();
+    const f = p.fig, rig = f.rig, hands = [f.handR, f.handL].map((q) => R.nodePos(q, 0, 0, 0));
+    out.hang = { state: p.state, onClip: rig.onClip, vsBlock: vsBlock(), letDown: +(p.y - rig.rootM[13]).toFixed(3),
+      hands: hands.map((q) => [+(q[1] - 2.8).toFixed(3), +(q[2] - 1).toFixed(3)]) };
+    c.hang = p.state === "hang" && rig.onClip === false && vsBlock() <= 1e-5 && p.y - rig.rootM[13] > 0.2;
+    c.hands = hands.every((q) => Math.abs(q[1] - 2.8) <= 0.15 && Math.abs(q[2] - 1) <= 0.25);
+    // the climb, then free on the top while the block figure eases back to its place
+    const cl = { climb: 0, climbOnClip: 0, after: 0, afterFb: 0 }; let worst = 0;
+    down("fwd");
+    run(DF.JUMP.climb + 0.4, () => { DF.render(); const r = p.fig.rig;
+      if (p.state === "climb") { cl.climb++; if (r.onClip !== false) cl.climbOnClip++; }
+      else if (p.state === "free") { cl.after++; if (!r.onClip) cl.afterFb++; }
+      worst = Math.max(worst, vsBlock()); });
+    up("fwd");
+    out.climb = { ...cl, worst, y: p.y };
+    c.climb = cl.climb >= 20 && cl.climbOnClip === 0 && cl.after > 0 && cl.afterFb === 0 && worst <= 1e-4 && Math.abs(p.y - 2.8) < 0.01;
+    // let go: in the air on the clips, drawn as low as the block figure until the feet are down
+    hangOn();
+    const lg = { air: 0, airFb: 0 }; let lw = 0;
+    down("back");
+    run(1.2, () => { DF.render(); const r = p.fig.rig;
+      if (p.state === "air") { lg.air++; if (!r.onClip) lg.airFb++; lw = Math.max(lw, vsBlock()); } });
+    up("back");
+    out.letGo = { ...lg, worst: lw, state: p.state };
+    c.letGo = lg.air > 5 && lg.airFb === 0 && lw <= 1e-4 && p.state === "free";
+    return all(c, out);`),
+];
+
 const RIGGED = [
   step("the player is made a Tanker and its body and clip sets arrive", `
     DF.setClass("tanker");
@@ -304,7 +399,7 @@ const RIGGED = [
     return { pass: Math.abs(y0 - y1 - want) < 1e-4, drop: y0 - y1, want };`),
   step("every joint matrix is finite in every state and move of the Tanker", `${RIG}
     const p = G.player, f = p.fig, n = ASSETS.body("tanker").lods.main.length, bad = [], list = [];
-    for (const s of ["free", "dodge", "guard", "hit", "held", "gbreak", "heal", "execute", "dead"]) list.push([s, null, 0.2]);
+    for (const s of ["free", "dodge", "guard", "hit", "held", "gbreak", "heal", "execute", "dead", "air", "hang", "climb"]) list.push([s, null, 0.2]);
     for (const mv of ["t1", "t2", "t3", "tbash", "trush"]) {
       const m = DF.MOVES[mv];
       for (const t of [0, m.wind, m.wind + m.act, m.wind + m.act + m.rec]) list.push(["attack", mv, t]);
@@ -316,17 +411,19 @@ const RIGGED = [
     }
     p.state = "free"; p.t = 0;
     DF.render();
-    return { pass: bad.length === 0 && list.length === 29, states: list.length, bad };`),
+    return { pass: bad.length === 0 && list.length === 32, states: list.length, bad };`),
   // Task 8, the clips: the table, the marks, the tip at the hit, the death, the step, the layers
   step("the table: every move and state of the Tanker is on a clip or on the fallback, never both", `${CLIPS}
     if (!T || !F) return { pass: false, why: "no RIG_CLIPS.tanker or RIG_FALLBACK.tanker" };
     const list = tankerMoves().map((m) => "attack:" + m)
-      .concat(["free", "dodge", "guard", "parry", "hit", "held", "gbreak", "heal", "execute", "dead"]);
+      .concat(["free", "dodge", "guard", "parry", "hit", "held", "gbreak", "heal", "execute", "dead", "air", "hang", "climb"]);
     const onClip = (k) => k.startsWith("attack:") ? !!T.moves[k.slice(7)] : k === "free" ? !!T.loco : !!T.states[k];
     const onFb = (k) => Object.prototype.hasOwnProperty.call(F, k);
     const bad = list.filter((k) => onClip(k) === onFb(k));
-    // every clip the table names is in one of the look's sets
-    const missing = [...Object.values(T.loco), ...Object.values(T.states).map((e) => e.clip), ...Object.values(T.moves).map((e) => e.clip)]
+    // every clip the table names is in one of the look's sets: the states' (and the air's start), the
+    // moves' and the landing's
+    const missing = [...Object.values(T.loco), ...Object.values(T.states).flatMap((e) => (e.start ? [e.clip, e.start] : [e.clip])),
+      ...Object.values(T.moves).map((e) => e.clip), ...(T.land ? [T.land.clip] : [])]
       .filter((n) => !clip(n));
     return { pass: bad.length === 0 && missing.length === 0 && Object.keys(F).every((k) => typeof F[k] === "string" && F[k].length > 0),
       list, bad, missing, fallback: F };`),
@@ -496,6 +593,10 @@ const RIGGED = [
   step("put back", `const p = G.player, g = p.fig.rig.gear;
     DF.cam.dist = 5.6; DF.cam.pitch = 0.3; g.headN.vis = g.armL.vis = true; p.state = "free";
     return { pass: true };`, { wait: 300 }),
+  // The jump (docs/notes/height.md, characters.md "Clips and moves"): the air and the landing on
+  // clips, the hang and the climb on the fallback on purpose. Needs JUMP=1; they enter worlds of
+  // blocks, so they come after the hall's shots.
+  ...JUMPED,
   // B1, last: it ends the skinned draw for this page. A draw that throws inside the flush never
   // throws out of the frame: the queue is emptied, the program and the trip put back, one warning,
   // and every later frame draws the Tanker as blocks

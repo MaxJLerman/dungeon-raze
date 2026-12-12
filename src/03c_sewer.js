@@ -1591,5 +1591,7 @@ function genSewer(seed) {
     stalks: [],
     props: [],
     sounds: null,
+    blocks: [],
+    floorAt: () => 0,
   };
 }
