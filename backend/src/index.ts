@@ -1,7 +1,7 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
 import { notFoundHandler } from "./middleware/notFound";
 
-const app = new OpenAPIHono();
+const app = new OpenAPIHono<{ Bindings: Env }>();
 
 app.get("/", (c) => {
   return c.text("Hello Hono!");
