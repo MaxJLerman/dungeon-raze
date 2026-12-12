@@ -3,6 +3,9 @@ import { defineConfig } from "vite";
 
 export default defineConfig({
   plugins: [cloudflare()],
+  resolve: {
+    tsconfigPaths: true,
+  },
   build: {
     minify: true,
   },

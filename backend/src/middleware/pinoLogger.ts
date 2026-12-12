@@ -1,13 +1,14 @@
+/// <reference types="vite/client" />
 import { pinoLogger as logger } from "hono-pino";
 import pino from "pino";
-import pretty from "pino-pretty";
 
-const prodLogger = pino();
-const devLogger = pino(pretty());
+const rootLogger = import.meta.env.DEV
+  ? pino((await import("pino-pretty")).default())
+  : pino();
 
 export const pinoLogger = () => {
   return logger({
-    pino: (c) => (c.env.MODE === "production" ? prodLogger : devLogger),
+    pino: rootLogger,
     http: {
       reqId: () => crypto.randomUUID(),
     },

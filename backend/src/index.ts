@@ -1,7 +1,7 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
-import { notFoundHandler } from "./middleware/notFound";
-import { onErrorHandler } from "./middleware/onError";
-import { pinoLogger } from "./middleware/pinoLogger";
+import { notFoundHandler } from "./middleware/notFound.js";
+import { onErrorHandler } from "./middleware/onError.js";
+import { pinoLogger } from "./middleware/pinoLogger.js";
 
 const app = new OpenAPIHono<{ Bindings: Env }>();
 

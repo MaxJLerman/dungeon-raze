@@ -1,6 +1,6 @@
 import type { ErrorHandler } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
-import { INTERNAL_SERVER_ERROR, OK } from "@/lib/httpStatusCodes";
+import { INTERNAL_SERVER_ERROR, OK } from "@/lib/httpStatusCodes.js";
 
 export const onErrorHandler: ErrorHandler<{ Bindings: Env }> = (err, c) => {
   const currentStatus =
