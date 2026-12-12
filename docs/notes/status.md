@@ -959,8 +959,17 @@
   - The minors the reviews left are in `height.md`'s "Known problems" (the Jump
     bar's length in `touch.md`'s).
   - Next: the owner's verdict above, then project 2 (co-op with height, the bosses
-    retuned for a jump, the test world as a training room, the jump published),
-    which gets its own design.
+    retuned for a jump, the test world as a training room), which gets its own
+    design.
+- Branch `feat/jump-live` (2026-12-12, off `main` at `16ee1f6`) puts the jump on
+  the published page, which the owner asked for to test it on a phone away from
+  home; nobody else plays the page yet. The switch moved from the dev file to
+  core (`jumpSwitch`, `setJump`): every build opens with the jump on unless the
+  address says `jump=0`. The class screen that Play solo opens has a Test world
+  button beside Enter the hall. The dev menu keeps the Jump button, the course
+  buttons and the steppers, so the published page plays the first guesses.
+  `t26-build` checks the release page with the jump on and with `jump=0`; t54
+  has a step for the button.
 
 ## Backlog, roughly in the order discussed
 
@@ -982,14 +991,14 @@
    world generation, loot and progression, rendering and effects, HUD, touch
    layout, touch input, tests.
    Agree shared data shapes (`CLASSES`, `MOVES`, `EDEF`) before fanning out.
-7. The jump. Project 1 is built (`feat/jump`, recorded above), in plain builds
-   only: Space (Dodge on C), Cross or A, and a Jump bar on a phone. Next is the
+7. The jump. Project 1 is built (`feat/jump`, recorded above), and on the
+   published page since `feat/jump-live`: Space (Dodge on C), Cross or A, a Jump
+   bar on a phone, and the test world from the class screen. Next is the
    owner's verdict on its feel, from the courses of the test world, with the
    tuning line sent back. Then project 2, with a design of its own: co-op with
    height (on the wire, judged by the host), the bosses a jump makes easier
-   retuned (the Warden first), the test world as a training room off the hall
-   for every player (looks, signs, a timer and best times), and the jump
-   switched on in the published game. Left for later by the design: a crouch,
+   retuned (the Warden first), and the test world as a training room off the
+   hall for every player (looks, signs, a timer and best times). Left for later by the design: a crouch,
    air attacks and plunges, enemies that jump or climb, a sprint slide, wall
    jump or bounce pad, fall damage, slopes and hills (`floorAt` is where they
    go), a chase course, and blocks in the cave, the sewer, the Grove or the

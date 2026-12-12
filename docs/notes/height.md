@@ -12,10 +12,12 @@ a level of their own among blocks and take cover from a player out of their
 reach ("Enemies on their level"); and the classes' own moves among blocks and
 over gaps ("Classes' moves").
 
-It is in the owner's own builds only, and nothing of it goes live before the
-owner has played the courses and passed the feel. Project 2 (co-op with
-height, bosses retuned for a jump, the test world as a training room for every
-player, the jump in the published game) gets a design of its own. **Every
+It is in every build, the published page too, since `feat/jump-live`
+(2026-12-12): the owner asked for it there to test it on a phone away from
+home, as nobody else plays the page yet. The feel is still to be passed.
+Project 2 (co-op with height, bosses retuned for a jump, the test world as a
+training room for every player, with looks, signs and times) gets a design of
+its own. **Every
 number here is a first guess** until the owner's tuning line comes back.
 
 - **Height is asked only through the functions of `03h_blocks.js` and
@@ -36,16 +38,25 @@ number here is a first guess** until the owner's tuning line comes back.
 
 ## The switch
 
-- The jump is in the owner's own builds only. Core never turns it on: it reads
-  `DEV.jump`, which `setJump(on)` in `src/dev/30_jump.js` sets, so a release
-  build, where `DEV` is `null`, cannot have it.
-- `jumpBuild()` is `!!(DEV && DEV.jump)`. It decides what the player is shown:
-  the binds, the Controls screen and the touch layout. `jumpOn()` is
-  `jumpBuild() && !NET`. It decides what the game does: the jump itself and every
-  height check. Ask one of the two, never `DEV.jump`.
-- A plain build opens with the jump on. `?jump=0` in the address opens it off,
-  and the dev menu's Jump button (`#devJump`) turns it off and on. The setting
-  is never saved.
+- The switch is core: `jumpSwitch` (`06i_height.js`), false until `boot()`
+  (`09_main.js`) sets it, so the co-op host copy, which never boots, has it off.
+  Only `setJump(on)` (`09_main.js`, on `DF`) changes it after that, and it
+  calls `jumpBinds`, `loadOpt`, `renderControls`, `classRender` and
+  `TOUCH.relayout`.
+- `jumpBuild()` is `jumpSwitch`. It decides what the player is shown:
+  the binds, the Controls screen, the class screen's Test world button and the
+  touch layout. `jumpOn()` is `jumpBuild() && !NET`. It decides what the game
+  does: the jump itself and every height check. Ask one of the two, never
+  `jumpSwitch`.
+- Every build opens with the jump on, release included. `?jump=0` in the
+  address opens it off, and in a plain build the dev menu's Jump button
+  (`#devJump`) turns it off and on. The setting is never saved.
+- A player reaches the test world from the class screen that Play solo opens:
+  `#btnCourse` ("Test world", beside Enter the hall, shown only with the jump)
+  runs `courseGo()`, which is `enterCourse()` at the middle and `play()`.
+  Return to base leaves it for the hall (`zones.md`). The dev menu's course
+  buttons and steppers stay in plain builds only, so the published page plays
+  the first guesses.
 - **The tests play today's game.** `test.mjs`, `tests/t30-nogl.mjs`,
   `tests/coop-e2e.mjs` and `spike/page-join.mjs` open the page with `jump=0`
   unless `JUMP` is set in the environment. A new script that opens a plain build
@@ -526,7 +537,8 @@ number here is a first guess** until the owner's tuning line comes back.
   the owner to send back (`dev-menu.md`, "Tuning"). The others (`step`, `fall`, `foot`, ...)
   are not offered: the courses' sizes were drawn against them.
 - Only the dev file lays the values over `JUMP`; core code reads `JUMP` and nothing else.
-  A release build has no trace, and in a co-op run the jump is off.
+  A release build has no tuning and plays the first guesses, and in a co-op run the jump
+  is off.
 - **Changing a number can break a course.** The courses are sized for the slowest class
   with the first guesses (`h` 1.3, `air` 0.7, `reach` 1.6). t60's and t61's drivers run
   with whatever `JUMP` holds, so run them with the numbers reset (a fresh browser has).
@@ -943,7 +955,11 @@ number here is a first guess** until the owner's tuning line comes back.
   body has `world(list, opts)`, `at`, `tap`, `down`, `up`, `run`, `near`, `all` and `onScreen`.
   `tests/lib/course.mjs` adds the test world's helpers and the driver, for t60 and t61.
 - `node tests/t26-build.mjs` opens the release page with a save a jump build
-  wrote and checks that no jump shows and that Dodge is on Space.
+  wrote: as it is, with the jump on and that save's keys; with `jump=0`, with no
+  jump showing and Dodge on Space. It also checks that only the plain build has
+  the jump's menu and tuning.
+- t55's step "no bar in co-op" needs a plain build, as it fakes the co-op run
+  with the dev file's `coopSolo`. Its other steps pass on a release build.
 
 ## Known problems
 

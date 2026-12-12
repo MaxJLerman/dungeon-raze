@@ -475,7 +475,7 @@ function devRender() {
   const cr = $("devCrowd");
   if (cr) cr.textContent = "Stand-in crowd: " + (DEV.crowd ? "on" : "off");
   const j = $("devJump");
-  if (j) j.textContent = "Jump: " + (DEV.jump ? "on" : "off");
+  if (j) j.textContent = "Jump: " + (jumpBuild() ? "on" : "off");
   const b = $("devBadge");
   if (b) b.hidden = !DEV.god;
 }
@@ -582,6 +582,12 @@ function devBuild() {
     if (Object.values(BIND).includes("Backquote")) return;
     devToggle();
   });
+  // the labels are drawn again each time the menu shows, as the jump's switch
+  // (setJump, 09_main.js) can change while it is closed
+  new MutationObserver(() => scr.classList.contains("show") && devRender()).observe(scr, {
+    attributes: true,
+    attributeFilter: ["class"],
+  });
   devRender();
 }
 if (devHost(location)) {
@@ -593,8 +599,6 @@ if (devHost(location)) {
     god: false,
     // the stand-in crowd, read by render (devCrowd)
     crowd: false,
-    // the jump, read by jumpBuild (setJump, 30_jump.js)
-    jump: false,
     unlocked: new Set(),
     runW: null,
     runR: null,

@@ -662,7 +662,9 @@
   button `#btnPlay` shows ("Enter the hall", with `data-padfirst`) and the
   mid-run line `#classSub` is hidden; from pause it is the other way
   round. `classGo()` is the button's click: `play()`, after clearing a
-  co-op line left on the main menu. Back from the class screen goes to
+  co-op line left on the main menu. Beside it, with the jump on, `#btnCourse`
+  ("Test world") opens the test world the same way (`courseGo()`,
+  `height.md`). Back from the class screen goes to
   where it was opened from: the main menu when Play solo opened it, the
   pause screen otherwise. With nothing focused, Enter or Space on the main
   menu does what Play solo does, and on the class screen Play solo opened

@@ -90,14 +90,15 @@ notes file and a row above.
   a stand-in crowd. The `figures` setting picks rigged or block figures: a plain
   build (which carries the dev menu) draws rigged and the published page still
   draws blocks.
-- The jump is built (`feat/jump`), in plain builds only: a jump and a ledge
-  grab, solid blocks a world can hold, height that counts in a fight both ways,
-  enemies that keep to their own level and take cover, the classes' moves among
-  blocks, and a test world of eight courses with steppers for the numbers, all
-  from the dev menu. A release build has none of it, and a co-op run has the
-  jump off. Every number is a first guess. Nothing of it goes live (project 2 of
-  `docs/superpowers/specs/2026-12-10-jump-and-height-design.md`) before the
-  owner has played it on keyboard, controller and phone and passed the feel.
+- The jump is built (`feat/jump`) and on the published page (`feat/jump-live`,
+  which the owner asked for to test it on a phone away from home): a jump and a
+  ledge grab, solid blocks a world can hold, height that counts in a fight both
+  ways, enemies that keep to their own level and take cover, the classes' moves
+  among blocks, and a test world of eight courses, opened from the class
+  screen. The steppers for the numbers are in the dev menu only, and a co-op run
+  has the jump off. Every number is a first guess until the owner has played it
+  on keyboard, controller and phone and passed the feel; project 2 of
+  `docs/superpowers/specs/2026-12-10-jump-and-height-design.md` comes after.
 - Next: Stage 2 of the character pipeline (the other eight classes). Stage 1's
   phone measurement passed on 2026-12-02 with the Tanker rigged and the crowd
   on (`characters.md`, "The phone measurement"), and the owner's verdict on the
@@ -223,8 +224,8 @@ being `smoke` (enters a cave), `hub` (the hall) or `title` (the main menu).
 The harness serves `dist/` over http, since a page on `file:` cannot fetch
 `assets/`. `FIGS=rigged` draws rigged figures (blocks if not given) and
 `FILE=1` opens the page from `file:` as it once always was; `t29`, `t30` and
-`t51` run with `FILE=1`. A plain build has the jump on, but the harness opens
-it with `jump=0` (today's game) unless `JUMP=1` is given, which `t54`
+`t51` run with `FILE=1`. Every build has the jump on, but the harness opens
+it with `jump=0` (the game without it) unless `JUMP=1` is given, which `t54`
 to `t65` need, and `t50` and `t50-sheet` for their jump steps, which pass as
 skipped without it (`height.md`).
 

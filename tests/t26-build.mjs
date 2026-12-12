@@ -1,5 +1,6 @@
-// The dev menu and the jump are in the local build and nowhere in the release
-// build (the two pages are opened for the jump); the co-op build stamp; and the host copy names nothing of the client's or the
+// The dev menu is in the local build and nowhere in the release build; the jump
+// is in both, with its menu and tuning in the local build only (the two pages
+// are opened for the jump); the co-op build stamp; and the host copy names nothing of the client's or the
 // screen's files but what is on a short list.
 // Run with: node tests/t26-build.mjs
 import fs from "node:fs";
@@ -128,8 +129,8 @@ try {
   check("the release build has no frame test", !rel.includes("devFrameTest"));
   check("the dev build has the Warden for two row", dev.includes("devWardenTwo") && dev.includes("data-dev-w2"));
   check("the release build has no Warden for two row", !rel.includes("devWarden") && !rel.includes("data-dev-w2"));
-  check("the dev build has the jump's switch", dev.includes("setJump"));
-  check("the release build has no switch for the jump", !rel.includes("setJump") && !rel.includes("devJump"));
+  check("both builds have the jump's switch", dev.includes("function setJump") && rel.includes("function setJump"));
+  check("only the dev build has the jump's menu", dev.includes("devJump") && !rel.includes("devJump") && !rel.includes("devCourse"));
   check("the dev build has the jump's tuning", dev.includes("devTune") && dev.includes("dungeon-raze.jumptune"));
   check("the release build has no trace of the jump's tuning", !rel.includes("devTune") && !rel.includes("jumptune") && !rel.includes("JUMP_TUNE") && !rel.includes("JUMP_BASE"));
   check("the release build keeps the inert seam", rel.includes("let DEV = null"));
@@ -182,8 +183,8 @@ try {
       room.G.enemies.every((e) => e.fig === null && e.def.sc > 0) &&
       [...room.S.px.values()].every((p) => p.fig === null),
   );
-  // the release page, opened with a save a jump build wrote: today's keys, and
-  // no jump anywhere a player can reach
+  // the release page, opened with a save a jump build wrote: the jump with its
+  // keys, and with jump=0 today's keys and no jump anywhere a player can reach
   const browser = await chromium.launch({
     args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--enable-webgl"],
   });
@@ -224,14 +225,21 @@ try {
         text: /jump/i.test(binds),
         dodge,
         layout: DF.padLayout(),
+        jumpKey: DF.BIND.jump,
+        padJump: DF.PAD_BIND.jump,
         saved: Object.keys(JSON.parse(localStorage.getItem(k))).join(),
       };
     };
     const asToday = (r) =>
       r.build === false && r.on === false && r.key === "Space" && !r.inBinds && !r.listed && !r.text && r.dodge === "Space" && r.layout === "shoulder";
-    const got = await (await open(relOut, save, "?jump=1")).evaluate(look, KEY);
-    check("the release page reads that save as today's keys, with no jump: " + JSON.stringify(got), asToday(got));
-    const plain = await (await open(relOut, null)).evaluate(look, KEY);
+    const live = await (await open(relOut, save)).evaluate(look, KEY);
+    check(
+      "the release page opens with the jump on and reads that save's keys: " + JSON.stringify(live),
+      live.build === true && live.on === true && live.key === "KeyC" && live.jumpKey === "KeyX" && live.padJump === "P:12" && live.listed && live.text,
+    );
+    const got = await (await open(relOut, save, "?jump=0")).evaluate(look, KEY);
+    check("with jump=0 the release page reads that save as today's keys, with no jump: " + JSON.stringify(got), asToday(got));
+    const plain = await (await open(relOut, null, "?jump=0")).evaluate(look, KEY);
     check("a release page's own save holds nothing new: " + plain.saved, asToday(plain) && plain.saved === "b,p,pc,pv,o,u,c");
   } finally {
     await browser.close();
