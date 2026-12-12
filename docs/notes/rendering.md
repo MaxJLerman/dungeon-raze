@@ -57,7 +57,7 @@
   round), five latitude `R.ring`s, seven drifting sprites on the skin and
   one faint sprite across it. Additive only, no new blend path, alphas low
   so the figure reads through it. Brightness is `p.shieldFx` or, while
-  guarding, 0.45 faded in over 0.12 s, whichever is more. Looks: `shots/t36-guard.png`,
+  guarding, 0.45 faded in over 0.12 s, whichever is more. Looks: `frontend/shots/t36-guard.png`,
   `t36-block.png`, `t36-parry.png`, `t36-hall-field.png`.
 - **The Healer's Mend** (`drawMendFx` in `07_render.js`, called from
   `render()` for the player unless dead; `posePlayer`'s `mend` case). While
@@ -66,7 +66,7 @@
   feet closing in as the read goes on. While `p.mend` runs: a green ring and
   a soft sprite pool at the feet, pulsing, and seven motes rising round the
   body, all fading over the Mend's last 0.5 s. Additive sprites and rings
-  only. Looks: `shots/t36-mend-read.png`, `t36-mend-heal.png`.
+  only. Looks: `frontend/shots/t36-mend-read.png`, `t36-mend-heal.png`.
 - **The Healer's guardian** (`drawWard` in `07_render.js`, called from
   `render()` after `drawMendFx`). While `G.ward` is out: a tall featureless
   figure of pale light (`wardPale(c.col)`, the class colour washed toward
@@ -80,7 +80,7 @@
   leans toward the target and a streak runs from its chest to the target's
   middle over the first 55% of the dash. It fades in over `HEALER.fadeT`
   after the call and out over the last `fadeT` of its time. Additive only,
-  no mesh, so it never reads as a body. Looks: `shots/t36-ward.png` (at the
+  no mesh, so it never reads as a body. Looks: `frontend/shots/t36-ward.png` (at the
   shoulder), `t36-ward-strike.png`, `t36-ward-first.png` (a husk's swing
   stopped).
 - **The Healer's Stillness** (`drawVeil` in `07_render.js`, called from
@@ -95,7 +95,7 @@
   sides and hem) in the class colour, twinkling, and one faint sprite over
   the body; the weapon tips' glow is not drawn while hidden, and the blob
   shadow falls to 30%. The fade takes `HEALER.fadeT` each way. Additive
-  only. Looks: `shots/t36-fading.png` (veilK 0.33: solid, the HUD mark up),
+  only. Looks: `frontend/shots/t36-fading.png` (veilK 0.33: solid, the HUD mark up),
   `t36-hidden.png`, `t36-hidden-sewer.png` and their `iphone-se-` copies.
 - **The partner as a Healer** (co-op, `coopMate` in `07c_coopclient.js`,
   the mates' loop in `render()`). A mate whose class is the Healer is drawn
@@ -113,11 +113,11 @@
   fade from `W.t`); the page's own look is unchanged. The mate's blob shadow
   falls with `veilK` as the player's does. `coopMate` moves `veilK`,
   `wardK` and the Mend count-down every frame whether or not a snapshot has
-  come (`coop.md`). `tests/t36.mjs` ("partner: ...") wraps `R.sprite`,
+  come (`coop.md`). `frontend/tests/t36.mjs` ("partner: ...") wraps `R.sprite`,
   `R.ring`, `R.drawNode` and `R.placeNode` to log what the real frames draw,
   sets the scripted mate's state through `r.mate.p` (the bot's own player:
   `state`, `guardT`, `veil`, `wardOut`) so the host's proxy and the
-  snapshot carry it, and takes `shots/healer-mate-field.png` (the sphere
+  snapshot carry it, and takes `frontend/shots/healer-mate-field.png` (the sphere
   round the mate, the Fighter beside it), `healer-mate-veil.png` (motes
   along an outline and the marker, no body), `healer-mate-ward.png` (a pale
   figure at the mate's right) and `healer-mate-mend.png` (the green pool
@@ -128,7 +128,7 @@
   `RED`, where `rr` is `waveR(w)` (`06_game.js`, `(t - o.wait) *
   o.speed`), the radius `wavesUpdate` judges, so what is drawn is where it
   hurts. Nothing is
-  drawn before `o.wait`. `tests/t32.mjs` takes `shots/t32-wave.png`.
+  drawn before `o.wait`. `frontend/tests/t32.mjs` takes `frontend/shots/t32-wave.png`.
 - **The Warden for two's seize** (`coop.md`). `atkPose` style `"seize"`:
   the wind-up throws both arms wide (Z out to 1.35 rad, a little forward),
   the act sweeps them in together. `poseEnemy`'s `"hold"` case, only for a
@@ -139,8 +139,8 @@
   to just in front of the holder's chest (half its depth plus the player's
   depth and 0.15 m) and raised so the two chests meet, facing it; the
   player's own position, its blob shadow and its camera stay on the floor
-  in front. `tests/t32.mjs` takes `shots/t32-seize-wind.png` and
-  `shots/t32-held.png`.
+  in front. `frontend/tests/t32.mjs` takes `frontend/shots/t32-seize-wind.png` and
+  `frontend/shots/t32-held.png`.
 - **The seal's heaps** (`coop.md`) are `G.chunks` entries that carry their
   own `ends`: `drawChunks` heaps them from one end to the other (3.27 m)
   in place of 0.95 m either side of the centre, so the 24 meet end to end
@@ -150,8 +150,8 @@
   capsule carries `WARDEN2.seal`'s `warn` and `rock`, and a ring 0.2 m
   outside the rock (`sealChunk`), so tuning the seal moves its warning and
   tuning the crocodile does not (today both come to 1.4 s, 1.4 m and 1.6 m,
-  so the look is unchanged). `tests/t32.mjs` takes
-  `shots/t32-warn.png` and `shots/t32-ring.png`.
+  so the look is unchanged). `frontend/tests/t32.mjs` takes
+  `frontend/shots/t32-warn.png` and `frontend/shots/t32-ring.png`.
 - **The dark of the Warden for two's last phase** (`coop.md`).
   `darkK(f)` (`06b`) is `1 + (f - 1) * G.dark.v`, which is 1 whenever
   `G.dark.v` is 0, so the hall, the sewer and a solo cave draw as they
@@ -188,12 +188,12 @@
   reads mostly by its rim and the lamp, so do not go much lower on `lamp`.
   The test moves with these numbers: `lamp` 0.3 with `amb` 0.2 measured
   62.5% of the frame before the seal and fails t32's 60% check.
-  `tests/t32.mjs` reads the
+  `frontend/tests/t32.mjs` reads the
   canvas in the same task as the draw (it wraps `R.end` and copies the
   canvas to a 2D one; the drawing buffer is not kept), checks the sealed
   frame is under 60% of the frame before the seal and the Warden's
-  wind-up frame's brightest tenth at least 70%, and takes `shots/t32-dark`
-  and `shots/t32-lit`.
+  wind-up frame's brightest tenth at least 70%, and takes `frontend/shots/t32-dark`
+  and `frontend/shots/t32-lit`.
 - **The roar pose** (`poseEnemy`'s `"roar"`) fills the roar's own length,
   `def.roarT[phase]` (the Warden for two's phase 4 roar is 2.2 s), and 1.2 s
   for a definition without it.
@@ -242,9 +242,9 @@
   without `SEE` ("The skinned program"). The uniforms are the same in both;
   the frame's uniforms upload the segment only when the program has `uSeeR`. `R.seeing` says which is in use,
   for tests. The Grove's own draws still pay the cost; nothing measured it
-  on a phone yet. `tests/t38.mjs` checks the pick ("only a world with props
+  on a phone yet. `frontend/tests/t38.mjs` checks the pick ("only a world with props
   draws with the see-through program").
-  `tests/t38.mjs` ("a curtain between the camera and the player lets the
+  `frontend/tests/t38.mjs` ("a curtain between the camera and the player lets the
   player show", "the camera inside a prop is still see-through") pins the
   camera (by wrapping `R.setCam`), the lights (`R.setLights`) and the
   segment (`R.setSee`) to those of the frame drawn with the player, reads
@@ -254,7 +254,7 @@
   (from inside a tall cap's head), with it off 0 and 0.007. About 0.43 is
   the most it could be, the share of that box the figure covers, so the
   rule shows about three quarters of the figure. Look at
-  `shots/grove_curtain.png` and `shots/grove_inside.png` (with the camera
+  `frontend/shots/grove_curtain.png` and `frontend/shots/grove_inside.png` (with the camera
   inside a prop, all of it near the eye is in the tube, so the whole view
   wears a fine haze of the prop's colour; the scene and the player read
   through it).
@@ -285,7 +285,7 @@
   - Nothing at or under the feet is thinned (or under the camera, if that is lower),
     nor anything further off on the flat than the player. So the ground they stand
     on stays whole.
-  - `tests/t59.mjs` ("the player shows through a block") wants a quarter of the
+  - `frontend/tests/t59.mjs` ("the player shows through a block") wants a quarter of the
     player's own pixels in every frame; about half is the least measured.
 - **The bad trip** (the Pale Mother's, `grove.md`; `07f_trip.js`). One amount
   `k` (0 to 1, `tripAmount()`, `G.trip.k` from `tripUpdate` in
@@ -346,7 +346,7 @@
   drawn from one cached `makeEnemyFig` of its type (a puffer, crawler,
   wailcap or overgrown husk, brute or spitter; not the lurkcap), with no rim,
   shrinking out over its last 0.4 s. They are never in `G.enemies`, so no
-  lock, hit, minimap or sound ever finds them. Looks: `shots/t42-stage1`
+  lock, hit, minimap or sound ever finds them. Looks: `frontend/shots/t42-stage1`
   to `t42-stage4`, `t42-spike`, `t42-rm` and `iphone-se-t42-phone`.
 - `R.setWorld(pos, col, mat, pieces)` uploads the world and frees the one it
   replaces. A cave or the sewer uploads `G.world`'s own arrays (`newRun`).
@@ -480,8 +480,8 @@ the same task as the draw) were the same before and after the seam, under
 used, and a draw per mesh per figure: five for the Tanker (its five materials),
 one for a stand-in.
 
-`tests/t50.mjs` (`FIGS=rigged JUMP=1`, `hub`) queues the Tanker in its rest pose
-beside the player and takes `shots/rig-rest.png`: the Ranger outfit, mustard-gold
+`frontend/tests/t50.mjs` (`FIGS=rigged JUMP=1`, `hub`) queues the Tanker in its rest pose
+beside the player and takes `frontend/shots/rig-rest.png`: the Ranger outfit, mustard-gold
 jacket and hood, dark olive-brown trousers and sleeves, brown boots and belt, a textured face and
 hands with fingers, in a T pose, lit and fogged like the hall, no holes or
 stretched triangles.

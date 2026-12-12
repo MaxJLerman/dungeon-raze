@@ -125,7 +125,7 @@ path.
   reuses its id. `travel` and `gate` from such a player are ignored too,
   so a Return to base that crosses the friend's step into the gate does
   not swap the world twice. A joiner answers `at` as well, hosts started
-  with `host.start()` included, so the fake clients in `tests/lib/coop.mjs`
+  with `host.start()` included, so the fake clients in `frontend/tests/lib/coop.mjs`
   and the lag dial's scripted player must send it.
 - When an `at` arrives and the enemies have changed since that client's
   `world` was sent (a wipe, the boss's death), the host sends it the list
@@ -236,7 +236,7 @@ path.
 ## Rules that still hold
 
 - The host copy loads in Node and in a Worker; nothing from `07` on may
-  run there (`tests/t26-build.mjs`).
+  run there (`frontend/tests/t26-build.mjs`).
 - Core reads `NET` only in the places `coop.md` lists. Any new place is
   added to that list in the same commit.
 - New per-run state is cleared in `resetRun()`.
@@ -245,24 +245,24 @@ path.
 
 ## Tests
 
-- `tests/coop-host.mjs`: a room that starts in the hall; `travel` from
+- `frontend/tests/coop-host.mjs`: a room that starts in the hall; `travel` from
   pid 1 and its refusal from pid 2; the epoch and `at` (states and hits
   ignored until it arrives, no snapshots before it); the gate and Return
   to base leading back to the hall; a second trip giving a fresh cave;
   the dummy surviving an execution; the count of players fixing the
   tuning; each of the five changes, and none of them in a dungeon built
   for one.
-- `tests/coop-wire.mjs`: the new events.
-- `tests/coop-caves.mjs`: the co-op hall's checksum the same in every
+- `frontend/tests/coop-wire.mjs`: the new events.
+- `frontend/tests/coop-caves.mjs`: the co-op hall's checksum the same in every
   browser.
-- `tests/t27.mjs` and `tests/t28.mjs`: a client taken from hall to cave
+- `frontend/tests/t27.mjs` and `frontend/tests/t28.mjs`: a client taken from hall to cave
   and back over the fake link, a dead and a paused player taken along,
   scaled puppets, the friend's missing Return to base, the line at the
   gate, and a plaque that opens and shows its card in a co-op hall but
   takes no code.
-- `tests/t29.mjs`: the room screen's new wording and a Worker host that
+- `frontend/tests/t29.mjs`: the room screen's new wording and a Worker host that
   starts in the hall.
-- `tests/coop-e2e.mjs`: two pages meet in the hall and see each other,
+- `frontend/tests/coop-e2e.mjs`: two pages meet in the hall and see each other,
   the host walks through the gate and both are in the same cave, the gate
   brings both back and the room is still open, a second trip.
 - Every solo test listed in `CLAUDE.md` for `06_game.js` and the hall

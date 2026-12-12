@@ -5,7 +5,7 @@
 Before this branch the co-op host copy built a drawn figure for every enemy (`makeEnemyFig`)
 and the simulation read two values off it: its scale and its eye colour. Stage 0
 of the character pipeline took the figure off the host. These are what the room
-weighed before anything changed (`node --expose-gc tools/host-bench.mjs`), main at 43a1e24:
+weighed before anything changed (`node --expose-gc frontend/tools/host-bench.mjs`), main at 43a1e24:
 
 ```
 solo, small cave, at start       | enemies 47 | build 77 ms | step ms mean 0.028 p50 0.024 p99 0.101 max 1.836 | to each: 1045 B/s
@@ -13,7 +13,7 @@ two, big cave, start + 5 rooms   | enemies 188 | build 122 ms | step ms mean 0.3
 10 more big-cave rooms: heapUsed +446.2 MB (44.6 a room), arrayBuffers +131.1 MB (13.1 a room), rss +604 MB
 ```
 
-After the host copy leaves the figure files out (`^0[1-46]`, `build.mjs`) and `fig`
+After the host copy leaves the figure files out (`^0[1-46]`, `frontend/build.mjs`) and `fig`
 is `null` there, the same bench on the same machine (feat/figures-off-host, three
 runs):
 
@@ -36,7 +36,7 @@ The other two runs gave solo p50 0.024 and 0.024 ms, two p50 0.334 and 0.346 ms,
 - Each `EDEF` entry has `sc` (the figure's scale) and `eye` (`[r, g, b]`, the
   colour of the spark a hit or a death throws). The simulation reads `e.def.sc`
   and `e.def.eye`, never `e.fig`. The figure builders keep their own values and
-  `tests/t45.mjs` holds the two together, in `EDEF`, `rankDefs("D")` and
+  `frontend/tests/t45.mjs` holds the two together, in `EDEF`, `rankDefs("D")` and
   `coopTwoDefs()`.
 - The derived tables are `Object.create` on the entry and `overgrow` spreads it,
   so they inherit both fields. Do not set them there.
@@ -57,8 +57,8 @@ makePlayerFig, enemy: makeEnemyFig }`, and `05_figures.js` sets it as its last
   a key to `FIGS`, not by naming a builder in the simulation.
 - The simulation never reads `fig` (it reads `e.def.sc` and `e.def.eye`, above).
   Only the drawing code does, and that runs only on a page.
-- `tests/t45.mjs` checks that an enemy is made with its figure and built once
-  and that the property is plain data, and a class change. `tests/t26-build.mjs`
+- `frontend/tests/t45.mjs` checks that an enemy is made with its figure and built once
+  and that the property is plain data, and a class change. `frontend/tests/t26-build.mjs`
   checks the null `FIGS` (a room's enemies and players have no figure).
 
 ## Why `fig` is not an accessor
@@ -89,28 +89,28 @@ figure is drawn as. Its three values are `null` (not chosen), `"rigged"` and
   leaves `OPT.figs` as it was), so a choice made by an address is remembered by
   the page. Boot loads the saved options first and then the address, so the
   address wins over the saved value.
-- With `blocks` the page requests nothing from `assets/`; `t46` holds that with
+- With `blocks` the page requests nothing from `frontend/assets/`; `t46` holds that with
   `window.__assetHits()`.
 
 ## How tests open the page
 
-`test.mjs` serves `dist/` with `node:http` on a free port of `127.0.0.1` (port 0,
+`frontend/test.mjs` serves `frontend/dist/` with `node:http` on a free port of `127.0.0.1` (port 0,
 so it never meets another server) and opens `/index.html?figs=<FIGS>&jump=0`
 (`jump=0` goes when `JUMP` is set, `height.md`), because a
-page on `file:` cannot fetch the model files of `assets/`. `build.mjs` copies
-`assets/` to `dist/assets/` when the folder exists, so `npm run dev` and Pages
+page on `file:` cannot fetch the model files of `frontend/assets/`. `frontend/build.mjs` copies
+`frontend/assets/` to `frontend/dist/assets/` when the folder exists, so `npm run dev` and Pages
 serve it too. **It never removes a folder.** Before copying it removes only
 what a previous copy put in the target's `assets/`: the files that copy's
 `manifest.json` names, the manifest and `CREDITS.md`, and of those only a
 regular file directly inside the folder (a name with a slash, a backslash or a
 `%`, or `.` or `..`, is skipped, and so is a folder or a link). So stale hashed
-files go and anything else there stays, and a build with no `assets/` leaves no
+files go and anything else there stays, and a build with no `frontend/assets/` leaves no
 manifest to serve. When the target's `assets/` is the source itself (`--out
 index.html` at the repository's root, however it is spelt: another case or a
 firmlink on macOS) it removes and copies nothing; the two folders are compared
 by device and inode, since a real path keeps the case it was given. A target
 `assets` that is not a folder stops the build before anything is written.
-Dotfiles are never copied. `tests/t26-build.mjs`
+Dotfiles are never copied. `frontend/tests/t26-build.mjs`
 holds all of this in temporary folders: never try it on the repository.
 
 - `FIGS` is `blocks` unless set: `FIGS=rigged` asks for rigged figures and
@@ -127,8 +127,8 @@ holds all of this in temporary folders: never try it on the repository.
   `await` it. It counts the requests the server saw for a path under `/assets/`
   (a 404 too), which is how a script shows that nothing was asked for.
 - The page now has an `http:` origin, so `devHost` and the co-op room screen see
-  `127.0.0.1` and not a file. `tests/t26-build.mjs` checks that
-  `dist/assets/manifest.json` is there exactly when `assets/manifest.json` is.
+  `127.0.0.1` and not a file. `frontend/tests/t26-build.mjs` checks that
+  `frontend/dist/assets/manifest.json` is there exactly when `frontend/assets/manifest.json` is.
 
 ## The phone baseline
 
@@ -141,7 +141,7 @@ the test world at the tower's pad, `course`), about 130 s in all. The baseline o
 
 To run it:
 
-1. `node build.mjs && npm run dev`, on a machine on the same network as the phone.
+1. `node frontend/build.mjs && npm run dev`, on a machine on the same network as the phone.
 2. Open `http://<this machine's address>:8000` on the phone (a private address,
    which `devHost` accepts), in landscape.
 3. Dev menu, Frame test. Keep the screen on and the tab in front for the whole
@@ -225,9 +225,9 @@ The steps stay as the way to run it again.
 
 **To run it** (the OnePlus 13 in Brave, as the baseline):
 
-1. On this machine: `node build.mjs && npm run dev`. A plain build is needed: a
+1. On this machine: `node frontend/build.mjs && npm run dev`. A plain build is needed: a
    `--release` build has no dev menu and draws blocks. The server is Python's, on port 8000,
-   serving `dist/`, so `assets/` comes with it.
+   serving `frontend/dist/`, so `frontend/assets/` comes with it.
 2. On the phone, on the same network and in landscape, open
    `http://<this machine's address>:8000/?figs=rigged`. A plain build draws rigged figures
    without the `?figs=rigged`, unless an earlier run of the page saved `blocks`; the address
@@ -240,7 +240,7 @@ The steps stay as the way to run it again.
 4. Plug the phone in, set auto-lock to Never and battery saver off, and take your hands off the
    screen for about 130 s (30 s a scene, 3 s to settle, and the scene's files first). The
    table appears on the dev screen. Copy it, with the line under it, or take a screenshot.
-5. Check the build on the last line against the stamp `node build.mjs` printed in step 1
+5. Check the build on the last line against the stamp `node frontend/build.mjs` printed in step 1
    (`co-op build` and 8 hex characters). The phone may show an older page it kept from
    the same address. If they differ, close the tab and open the address again with a new
    value on the end, `?figs=rigged&v=2` (any value not used before), or clear the site's
@@ -299,7 +299,7 @@ the script, is the limit. Triangles and Draws are the last frame's and move with
   triangles): that is the cost being measured.
 
 **The result, 2026-12-02: passed.** The owner's OnePlus 13 in Brave, build `0aea91a5` (the
-stamp `node build.mjs` printed), two runs without a reload. Script ms is `median / 95th`. The
+stamp `node frontend/build.mjs` printed), two runs without a reload. Script ms is `median / 95th`. The
 Near column was off the right edge of both screenshots and is left blank.
 
 | Scene | Median ms | 95th ms | Shortest ms | Frames | Script ms | Triangles | Figure tris | Stand-ins | Draws | Enemies | Near |
@@ -381,9 +381,9 @@ The eyebrows are untinted grey (Stage 2's carry); the helm hides them in play.
 
 ## The model reader
 
-`gltfParse(buf)` (`src/07i_gltf.js`, page code only, not in the host copy) reads a glTF
+`gltfParse(buf)` (`frontend/src/07i_gltf.js`, page code only, not in the host copy) reads a glTF
 binary (`.glb`) from an `ArrayBuffer`. It uses no DOM and no WebGL, so a Node test evaluates
-it with `src/01_math.js` before it, as `tests/t48-gltf.mjs` does. It returns:
+it with `frontend/src/01_math.js` before it, as `frontend/tests/t48-gltf.mjs` does. It returns:
 
 ```js
 { joints: [{ name, parent /* index or -1 */, t, r, s }],   // the skin's joints, in the skin's order
@@ -429,12 +429,12 @@ it with `src/01_math.js` before it, as `tests/t48-gltf.mjs` does. It returns:
 
 ## The asset library (`ASSETS`)
 
-`ASSETS` (`src/07i_gltf.js`, below `gltfParse`, page code only) fetches the
-files of `assets/` and holds them for the page's life.
+`ASSETS` (`frontend/src/07i_gltf.js`, below `gltfParse`, page code only) fetches the
+files of `frontend/assets/` and holds them for the page's life.
 
 - `ASSETS.want(kind, name)`, `kind` `"body"` or `"clips"`, returns
   `"loading"`, `"ready"` or `"failed"`. The first call for anything fetches
-  `assets/manifest.json` (with `cache: "no-cache"`, once); each name's file is
+  `frontend/assets/manifest.json` (with `cache: "no-cache"`, once); each name's file is
   fetched the first time it is wanted once the manifest is in (names wanted
   while it comes are fetched when it arrives). The files are named by their
   hash, so they are fetched with the browser's default caching.
@@ -482,7 +482,7 @@ files of `assets/` and holds them for the page's life.
 
 ## The skinned draw (`SKIN`)
 
-`SKIN` (`src/07j_skin.js`, page code only) uploads and draws skinned meshes;
+`SKIN` (`frontend/src/07j_skin.js`, page code only) uploads and draws skinned meshes;
 the program and the joint texture are in `rendering.md`, "The skinned program".
 
 - `SKIN.mesh(parsedMesh, tex)` uploads one mesh of `gltfParse`'s and returns
@@ -511,8 +511,8 @@ the program and the joint texture are in `rendering.md`, "The skinned program".
   throws out of a frame: a throw inside empties the queue, puts the program
   and the trip back and kills the skinned draw, with one warning.
 
-`tests/t50.mjs` (run with `FIGS=rigged JUMP=1` in `hub` mode) holds `ASSETS` and
-`SKIN`: nothing asked of `assets/` before a body is wanted; the Tanker
+`frontend/tests/t50.mjs` (run with `FIGS=rigged JUMP=1` in `hub` mode) holds `ASSETS` and
+`SKIN`: nothing asked of `frontend/assets/` before a body is wanted; the Tanker
 `"ready"` with 53 joints and its five meshes; the rest pose (its own helper:
 each joint's rest world from the `rest` locals down the `parent` chain, times
 its inverse bind, premultiplied by a place beside the player) drawn with one
@@ -531,26 +531,26 @@ no logged error or unhandled rejection, `pending()` back to 0, and every
 texture, vertex array and buffer made deleted (none made for `badimg`; 5, 2
 and 10 made and deleted for `meshfail`). The count of `main` meshes is read
 from the committed file by the test. Look at
-`shots/rig-rest.png`. Run it again with `BADSHADER=1` (a fresh page whose
+`frontend/shots/rig-rest.png`. Run it again with `BADSHADER=1` (a fresh page whose
 `R.litProg` throws for the skinned program only): the Tanker's body
 `"failed"`, its clip sets `"ready"`, `SKIN.dead()`, the Tanker drawn as blocks
 in ten frames each with draws, exactly one warning and no logged error
-(`shots/rig-tanker-badshader.png`).
+(`frontend/shots/rig-tanker-badshader.png`).
 
 ## The clip player
 
-`src/07h_clip.js` (page code only, not in the host copy; no clock, DOM or GL, so
-`tests/t49-clip.mjs` evaluates it in Node after `src/01_math.js`) turns a clip and a
+`frontend/src/07h_clip.js` (page code only, not in the host copy; no clock, DOM or GL, so
+`frontend/tests/t49-clip.mjs` evaluates it in Node after `frontend/src/01_math.js`) turns a clip and a
 time into joint rotations, blends and masks poses, and turns a pose into the matrices
 `SKIN.queue` wants. A pose is a flat array of joints x 4 (x, y, z, w). Every function
 writes into `o` and returns it. `clipSample`, `poseBlend`, `poseMask` and `poseMats`
 allocate nothing per call (they run for every figure every frame).
 
 - `Quat` (not `Q`: `Q` is a local in `03d_sewerdress.js` and `06c_coopwire.js`, and a
-  name is declared once across `src/`): `mul(o, a, b)`, `inv(o, a)`, `nlerp(o, a, b, k)`,
+  name is declared once across `frontend/src/`): `mul(o, a, b)`, `inv(o, a)`, `nlerp(o, a, b, k)`,
   `fromEuler(o, rx, ry, rz)` and `toMat(o, q, t, s)`. Quaternions are `[x, y, z, w]`.
   **`mul` is the Hamilton product with `b` applied first**, the same as `qmul` in
-  `tools/assets/lib/mat.mjs`. **`fromEuler` is `M4.trs`'s rotation**: Y, then X, then Z,
+  `frontend/tools/assets/lib/mat.mjs`. **`fromEuler` is `M4.trs`'s rotation**: Y, then X, then Z,
   as `Ry * Rx * Rz` (a test compares them). `toMat` is `M4.trs`'s layout, column-major,
   translate, then rotate, then scale (`t` and `s` optional). `nlerp` goes the shorter way
   round (a negated `b` gives the same result) and normalises. `o` may be an input of
@@ -592,11 +592,11 @@ allocate nothing per call (they run for every figure every frame).
   body joint the list lacks, or a manifest with no `joints` list, makes the body fail to load. `poseMats` reads joint `j`'s
   rotation at `rot[map[j] * 4]`, straight through when `map` is absent. `body.hipJ` is
   the body's index of `pelvis`, or -1 (the clip's `hip` belongs to the joint named
-  `pelvis`; the parsed clip does not name it). Both are held by `tests/t50.mjs`.
+  `pelvis`; the parsed clip does not name it). Both are held by `frontend/tests/t50.mjs`.
 
 ## A rigged figure
 
-`src/07k_rig.js` (page code only) draws a player's figure, and a co-op mate's, as a
+`frontend/src/07k_rig.js` (page code only) draws a player's figure, and a co-op mate's, as a
 rigged body. The block figure stays: `makePlayerFig` builds it, `posePlayer` poses it
 every frame, its pose drives the rig, and it is what is drawn whenever the rig cannot be.
 
@@ -680,10 +680,10 @@ every frame, its pose drives the rig, and it is what is drawn whenever the rig c
   of the back on `chest`, whose pivot copies `f.cape.r` each frame.
 - **The face.** The textured shader reads only the image's RGB, and the asset step drops
   alpha anyway (`decode`). The brows and eyes are shaped geometry, not cards: in a
-  close-up (`shots/rig-tanker-face.png`, helm and shield hidden) the eyes read as eyes
+  close-up (`frontend/shots/rig-tanker-face.png`, helm and shield hidden) the eyes read as eyes
   and the brows as pale grey brows, with no rectangle round either, so no alpha test was
   added. The helm covers the face in play.
-- **Tests.** `tests/t50.mjs` (`FIGS=rigged JUMP=1`, `hub`) after the skinned steps: the player
+- **Tests.** `frontend/tests/t50.mjs` (`FIGS=rigged JUMP=1`, `hub`) after the skinned steps: the player
   made a Tanker; drawn rigged (five skinned draws, 15,999 figure triangles, the block
   root never drawn, the frame's triangles the body's more than under `blocks` and its
   draws the blocks' less the block figure's parts, plus the gear's parts and the body's
@@ -704,32 +704,32 @@ every frame, its pose drives the rig, and it is what is drawn whenever the rig c
   error, and the real look rigged again at once; and, last, since it ends the
   skinned draw for the page, a `drawElements` that throws inside the flush: no
   throw out of `render`, one warning, the trip put back, and ten frames of the
-  Tanker as blocks (`shots/rig-tanker-flushfail.png`). Run it again with
+  Tanker as blocks (`frontend/shots/rig-tanker-flushfail.png`). Run it again with
   `MISSING=1` for Review Focus 1 in a fresh page: the
   manifest's Tanker file pointed at one that is not there, the Tanker drawn as blocks,
-  one warning, no error, the file asked for once (`shots/rig-tanker-missing.png`).
-  `tests/t51.mjs` (`FILE=1`, `hub`): on `file:` with `figs` rigged the Tanker is drawn
-  as blocks with no rig, nothing queued and no error (`shots/rig-file-blocks.png`).
-  `tests/t53.mjs` (`FIGS=rigged`, `smoke`): the rigged Tanker in Glowcap Grove, whose
+  one warning, no error, the file asked for once (`frontend/shots/rig-tanker-missing.png`).
+  `frontend/tests/t51.mjs` (`FILE=1`, `hub`): on `file:` with `figs` rigged the Tanker is drawn
+  as blocks with no rig, nothing queued and no error (`frontend/shots/rig-file-blocks.png`).
+  `frontend/tests/t53.mjs` (`FIGS=rigged`, `smoke`): the rigged Tanker in Glowcap Grove, whose
   world draws with the see-through program, and under the bad trip, where the player
   is drawn true; what the shots showed is in `grove.md`, "Tests".
 
 ## The asset step
 
-`tools/assets/build.mjs` (run by hand, never by `build.mjs`) makes the model files
-the page fetches. It reads raw downloaded packs from `vendor/packs/` (git-ignored)
-and writes `assets/`, which is committed because CI cannot download the packs.
-`tools/assets/README.md` has its files and every choice with its reason.
+`frontend/tools/assets/build.mjs` (run by hand, never by `frontend/build.mjs`) makes the model files
+the page fetches. It reads raw downloaded packs from `frontend/vendor/packs/` (git-ignored)
+and writes `frontend/assets/`, which is committed because CI cannot download the packs.
+`frontend/tools/assets/README.md` has its files and every choice with its reason.
 
 ```bash
-npm run assets               # writes assets/, deletes any file the manifest no longer names
+npm run assets               # writes frontend/assets/, deletes any file the manifest no longer names
 npm run assets -- --check    # builds in memory; exits 1 naming each committed file that would change
 ```
 
 Both print the numbers below every run. The output is deterministic: a second
 `--check` after a write exits 0, and twice in a row exits 0 both times.
 
-**What it reads.** Only the files listed in `tools/assets/sources.json` (each with
+**What it reads.** Only the files listed in `frontend/tools/assets/sources.json` (each with
 its pack, its licence, `CC0-1.0`, and where it came from); it stops on any other.
 Today: `Male_Ranger.gltf` (the outfit and the house skeleton) and
 `Superhero_Male_FullBody.gltf` (the head), their `.bin`, and five base-colour
@@ -740,9 +740,9 @@ libraries, the files without root motion), Mesh2Motion's `strafe-left.glb`,
 name without the extension, `.gltf` or `.glb`. The packs are data: the step
 parses their JSON and copies numbers and pixels out, and runs nothing in them.
 
-**What it writes.** `assets/manifest.json`, `assets/CREDITS.md` (from
+**What it writes.** `frontend/assets/manifest.json`, `frontend/assets/CREDITS.md` (from
 `sources.json`), one glTF binary per body of `BODIES` and one per clip set of
-`CLIPS` (`tools/assets/recipes.mjs`), each named `<name>.<first 8 hex of the
+`CLIPS` (`frontend/tools/assets/recipes.mjs`), each named `<name>.<first 8 hex of the
 sha256 of its bytes>.glb`:
 
 ```js
@@ -854,21 +854,21 @@ on the far stand-in.
 | `tanker.<hash>.glb` | 542,956 | 53 | five: cloth 1024 x 1024, arm skin 411 x 699, brows 285 x 1024, eyes 288 x 199, head 1024 x 748 |
 | `standin.<hash>.glb` | 185,888 | 23 | one atlas, 1755 x 512 |
 
-The two bodies together are 0.69 MB (all of `assets/` is 1.32 MB with the clips, "Clips"). The Tanker stands as the game expects: Y up, feet
+The two bodies together are 0.69 MB (all of `frontend/assets/` is 1.32 MB with the clips, "Clips"). The Tanker stands as the game expects: Y up, feet
 at Y 0 (its lowest point, the boot soles, at -0.004 m), facing +Z, right arm at
 negative X, in metres, with nothing above the root joint. It is 1.865 m tall
 to the top of the hood, and its box is X -0.899 to 0.899 (the arms out),
 Y -0.004 to 1.865, Z -0.206 to 0.167. `hip` (the pelvis's rest height) is
 0.9491 m on both bodies.
 
-**Looks** (`shots/rig-rest.png` and the `rig-tanker-*` shots from `t50` show
+**Looks** (`frontend/shots/rig-rest.png` and the `rig-tanker-*` shots from `t50` show
 these colours in the hall's light). The cloth's peak hue is 95 degrees (the
 jacket and hood); the trousers and sleeves are a second, much darker green at
 120 to 145 degrees (lightness about 0.1). The recipe's `hue` is `{ to: 42,
 reach: 55, keep: 0.25, sat: 1.5, light: 1.25 }`: every saturated pixel within
 55 degrees of the peak goes to 42 degrees plus a quarter of its distance from
 the peak, its saturation times 1.5 and lightness times 1.25 (`recolour`,
-`tools/assets/lib/texture.mjs`), which takes 47.4% of the cloth image's
+`frontend/tools/assets/lib/texture.mjs`), which takes 47.4% of the cloth image's
 pixels. The jacket and hood read mustard gold and the trousers and sleeves a
 dark olive brown. **Before** (the gallery's rule, 40 degrees and a plain hue
 move to 45, 36.5% of the pixels) the jacket read olive-gold and khaki and the
@@ -878,27 +878,27 @@ Task 7 of the plan. The skin, leather (inside the warm band 8 to 50 degrees)
 and metal do not change. The eyebrows come out pale grey: the pack's hair image is
 grey, made to be tinted by its own shader, and the step does not tint it.
 
-**On a fresh machine**, `vendor/packs` is the folder holding
+**On a fresh machine**, `frontend/vendor/packs` is the folder holding
 `quaternius-inbox/<pack folder>/...` and `mesh2motion/...` as the paths in
 `sources.json` name them. Download the four Quaternius packs (free, Standard,
 from quaternius.com: the outfits, the base characters and Universal Animation
 Library 1 and 2) and unzip them there, and put the three Mesh2Motion clips from
 its public GitHub repository (github.com/Mesh2Motion/mesh2motion-app, CC0) under
 `mesh2motion/human/animations/`, or on the owner's machine link the gallery's copy:
-`mkdir -p vendor && ln -s ../.superpowers/model-gallery/assets vendor/packs`.
+`mkdir -p vendor && ln -s ../.superpowers/model-gallery/assets frontend/vendor/packs`.
 Then `npm run assets -- --check` exits 0. `npm run assets -- --raw <dir>`
 reads them from anywhere else.
 
-`tests/t47-assets.mjs` checks the committed output and needs no packs:
-`node tests/t47-assets.mjs`.
+`frontend/tests/t47-assets.mjs` checks the committed output and needs no packs:
+`node frontend/tests/t47-assets.mjs`.
 
 ## Clips
 
-`CLIPS` (`tools/assets/recipes.mjs`) names each output clip, its set (the file
+`CLIPS` (`frontend/tools/assets/recipes.mjs`) names each output clip, its set (the file
 it goes in) and its source: `parts` played one after another (`file` is the
 source's file name without the extension, `clip` the animation in it, `from`
 and `to` cut it in seconds), `mirror` to swap left and right, `loop` for a
-cycle. The code is `tools/assets/lib/clips.mjs`.
+cycle. The code is `frontend/tools/assets/lib/clips.mjs`.
 
 **The carry** (`carry(source, clip, house)`). A source's bind pose comes from
 its skin's inverse bind matrices, never its nodes. For each frame and each house
@@ -1024,11 +1024,11 @@ degrees.
 
 The Tanker's first download is its three files, `tanker`, `core` and `tankerclips`,
 1,129,728 bytes, and the manifest's 4,066 bytes before them: 1,133,794 bytes in all
-(the figure "Budgets, measured" gives), 1.08 MB of its 3 MB; all of `assets/` is 1.32 MB.
+(the figure "Budgets, measured" gives), 1.08 MB of its 3 MB; all of `frontend/assets/` is 1.32 MB.
 
 **The jump's three clips (2026-12-11)** made `core` 435,984 bytes (16 clips, 19.9 s;
 +96,960, 95,513 gzipped against 71,118) and the manifest 4,384 (+318): the Tanker's first
-download is 1,231,072 bytes (1.17 MB of 3 MB) and all of `assets/` 1,486,638 (1.42 MB,
+download is 1,231,072 bytes (1.17 MB of 3 MB) and all of `frontend/assets/` 1,486,638 (1.42 MB,
 +97,278). Measured on the Tanker's body: `jump_start` opens in a take-off crouch (the
 pelvis at 0.54 m), is off the ground by frame 2 and tucked by frame 8 (0.27 s), the arms
 up, and settles slowly into `jump_loop`'s first frame, which its last frame is (0 apart);
@@ -1042,7 +1042,7 @@ to 0.06 m up throughout.
 repeat: its last frame is its first, the `_RM` file's root goes 1 m up and 1.676 m on in a
 straight line, and frame 0 is mid-stride, the left foot planted ahead, the right leg 0.87 m
 behind, the hands at 1.10 and 1.13 m (a settled hang needs them 1.6 m over the feet). No
-frame has both hands up. No pack in `vendor/packs` has a hang or a mantle (UAL1 and 2,
+frame has both hands up. No pack in `frontend/vendor/packs` has a hang or a mantle (UAL1 and 2,
 Mesh2Motion's 31, KayKit's), so the hang and the climb stay on the fallback ("Clips and
 moves") and a clip for them waits for the character pipeline's Stage 2.
 
@@ -1108,20 +1108,20 @@ from the front, the side and above:
   `sword_c` 0.006, and in `knock` the left hand's fingers go 0.10 m down (the
   source's 0.10).
 
-**Hit marks.** `node tools/assets/marks.mjs <set> <clip>` prints each frame's
+**Hit marks.** `node frontend/tools/assets/marks.mjs <set> <clip>` prints each frame's
 speed of `hand_r` and `hand_l` in m/s on the Tanker's body, from committed
 files only.
 
 ## Clips and moves
 
-`src/07k_rig.js` holds, by class id, what a rigged figure plays: `RIG_CLIPS` (the
+`frontend/src/07k_rig.js` holds, by class id, what a rigged figure plays: `RIG_CLIPS` (the
 clips), `RIG_FALLBACK` (what stays on the fallback pose, each with its reason) and
 `RIG_FADE`, all three on `DF`. `rigPose(f, ent, rig)` reads them every frame. The
 simulation is not touched: every timing, reach and damage is as it was, and the
 picture follows them.
 
 **The Tanker's table, as built (2026-12-02).** Marks are `[start, hit, end]` in the
-clip's seconds, set from `node tools/assets/marks.mjs tankerclips <clip>` (it prints
+clip's seconds, set from `node frontend/tools/assets/marks.mjs tankerclips <clip>` (it prints
 each frame's speed of `hand_r` and `hand_l` on the Tanker's body): `hit` is the frame
 the hand that hits is fastest, `hand_r` for the mace moves and the shield hand
 `hand_l` for the two shield moves. The speed-ups are clip seconds played per second of
@@ -1173,7 +1173,7 @@ step holds every move and state to be on a clip or on it, never both.
   `Sword_Block`: a sword parry that draws the shield arm back (the shield's middle
   goes to 0.24 m behind the body) and returns to rest by 1.0 s, so it neither puts the
   shield forward nor holds. `shield_idle` holds the shield across the chest, its face
-  forward (`shots/sheet-tanker-guard.png`). It loops, on `guardT`.
+  forward (`frontend/shots/sheet-tanker-guard.png`). It loops, on `guardT`.
 - **So idle is `idle`, not `shield_idle`.** With the guard on `shield_idle`, an idle
   on it too would make the guard invisible. `idle` carries the shield at the side and
   the guard raises it.
@@ -1310,7 +1310,7 @@ Fighter's move (the fallback), `dodge`, `hit`, `dead` and `held`.
   the fallback): the arms straight, no grip of the fingers, and the climb is the block's
   lean and raised knee, not a mantle. They wait for a clip (Stage 2).
 
-**Tests.** `tests/t50.mjs` (`FIGS=rigged JUMP=1`, `hub`; without `JUMP=1` the jump's steps
+**Tests.** `frontend/tests/t50.mjs` (`FIGS=rigged JUMP=1`, `hub`; without `JUMP=1` the jump's steps
 pass as skipped), after the finite-matrices step:
 the table (every move the Tanker can start, its chain from `cls.chain` along `next`,
 `cls.heavy`, `cls.dash` and `trush`, as `attack:<id>`, and the states `free`, `dodge`,
@@ -1344,7 +1344,7 @@ rig's root the block root's, let down 0.52 m under `p.y`, both hands 0.14 m unde
 and 0.21 m off the face; the climb's end and a let-go on clips, the rig's root within
 1e-4 of the block root's every step).
 
-`tests/t50-sheet.mjs` (`FIGS=rigged JUMP=1`, `smoke`) is the contact sheet: the Tanker alone
+`frontend/tests/t50-sheet.mjs` (`FIGS=rigged JUMP=1`, `smoke`) is the contact sheet: the Tanker alone
 in cave 99 (its enemies taken away) at the game's camera distance, `sheet-tanker-<pose>`
 three quarters from the mace side for `idle`, `run`, each move's `-wind` (0.6 of the
 wind-up), `-hit` (at `wind`) and `-rec` (half the recovery), `guard`, `dodge`, `hit`,
@@ -1377,8 +1377,8 @@ between the states: the air's start blends from the stand, the landing from the 
 **Recipe: add a clip for a move** (Stage 2 follows this for each class):
 
 1. Find the clip in a set the look loads (`RIG_LOOKS[cls][0].clips`), or add it to
-   `CLIPS` in `tools/assets/recipes.mjs` and run `npm run assets` ("Clips").
-2. `node tools/assets/marks.mjs <set> <clip>`. `hit` is the frame the hand that hits is
+   `CLIPS` in `frontend/tools/assets/recipes.mjs` and run `npm run assets` ("Clips").
+2. `node frontend/tools/assets/marks.mjs <set> <clip>`. `hit` is the frame the hand that hits is
    fastest (the weapon hand; the shield hand for a shield move). `start` is where the
    wind-up begins (0 unless the clip opens with something else) and `end` where it is
    back at rest, or where the next move of the chain's clip begins if the move chains.
@@ -1401,7 +1401,7 @@ it hold its frame time with the rigged Tanker and a crowd of rigged enemies on
 screen? Real rigged enemies are Stage 3's, so a dev switch draws a stand-in crowd:
 the dev menu's Stand-in crowd (`devCrowd`, `DEV.crowd`, `dev-menu.md`). It is a
 measuring instrument, so what it counts is what was drawn. The code is the end of
-`src/07k_rig.js`; the switch and its button are dev.
+`frontend/src/07k_rig.js`; the switch and its button are dev.
 
 - **Which enemies.** `RIG_UPRIGHT` (on `DF`): `husk`, `brute`, `spit`, `drowned`,
   `ohusk`, `obrute`, `ospit` and `warden`, the types that stand on two legs. In
@@ -1480,7 +1480,7 @@ for the big cave is the end of a timed frame-test row, not this first frame:
 | cave | 11 | 0 | 11 + 11 | 46,535 | 25 / 113 | 16 / 5 |
 | big | 12 | 3 | 14 + 13 | 51,711 | 42 / 159 | 20 / 5 |
 
-**Seen** (`shots/crowd-cave.png`, `shots/crowd-big.png`, and a probe lining a husk, a
+**Seen** (`frontend/shots/crowd-cave.png`, `frontend/shots/crowd-big.png`, and a probe lining a husk, a
 brute, a spitter and the Warden up side by side, and one in the sewer): every upright
 enemy is a stand-in walking hunched with its arms forward, none in its rest pose, at
 its own scale (the brute larger than the husk, the spitter a little smaller, the
@@ -1490,7 +1490,7 @@ are sprites at the block head (`f.headN`), which stands upright where the zombie
 hunches its head forward, so the eyes float a little above and behind the stand-in's
 head. A measuring rig only; Stage 3's enemies bring their own heads.
 
-**Tests.** `tests/t52.mjs` (`FIGS=rigged`, `smoke`): cave 99 as the Tanker with the
+**Tests.** `frontend/tests/t52.mjs` (`FIGS=rigged`, `smoke`): cave 99 as the Tanker with the
 crowd on, standing where `devFrameScene("cave")` stands, once the files are in: near
 at most 12; near and far the upright enemies with `e.vis`; two renders posing
 `2 near + far` within 1; figure triangles within `16000 + 12 x 3000 + far x 800`;
@@ -1533,15 +1533,15 @@ WebP images.
 | The stand-in's joints | 23 | 23 | inside |
 | The stand-in's texture | one 512 px image | one image, an atlas of the cut images, 1755 x 512 (48,244 bytes as WebP), shared by both levels | the count inside; **the width over** (1755 against 512, 3.4 times the pixels of 512 x 512). Accepted for a measuring rig; Stage 3 makes the real enemy bodies |
 | Near enemies drawn at once | 12 | `RIG_NEAR` is 12; `t52` reads at most 12 in both caves | inside. Off-screen upright enemies may take near slots, so a measurement is slightly pessimistic |
-| The Tanker's first download | 3 MB | manifest 4,066 + `tanker` 542,956 + `core` 339,024 + `tankerclips` 247,748 = 1,133,794 bytes, 1.08 MB. A local run (`dist/` over http, the harness's server, which does not compress) transferred 1,134,994 bytes for the same four files, 300 bytes each more for headers | inside, at about a third of the budget |
-| Everything in `assets/` | 12 MB | 1,389,360 bytes, 1.32 MB (the two bodies 728,844, the three clip sets 655,796, the manifest and credits 4,720) | inside, at about a ninth |
+| The Tanker's first download | 3 MB | manifest 4,066 + `tanker` 542,956 + `core` 339,024 + `tankerclips` 247,748 = 1,133,794 bytes, 1.08 MB. A local run (`frontend/dist/` over http, the harness's server, which does not compress) transferred 1,134,994 bytes for the same four files, 300 bytes each more for headers | inside, at about a third of the budget |
+| Everything in `frontend/assets/` | 12 MB | 1,389,360 bytes, 1.32 MB (the two bodies 728,844, the three clip sets 655,796, the manifest and credits 4,720) | inside, at about a ninth |
 
 Both byte rows are as of 2026-12-02; since the jump's clips (2026-12-11) they are
 1,231,072 and 1,486,638 bytes (the next paragraph, and "Clips").
 
 Since the jump's clips (2026-12-11): `core` 435,984 and the manifest 4,384, so the
 Tanker's first download is 1,231,072 bytes (1.17 MB, about two fifths of its budget) and
-all of `assets/` 1,486,638 (1.42 MB); "Clips" has the measure. The rest below is as it
+all of `frontend/assets/` 1,486,638 (1.42 MB); "Clips" has the measure. The rest below is as it
 was measured on 2026-12-02.
 
 The bytes of each file: `tanker` 542,956, `standin` 185,888, `core` 339,024, `tankerclips`
@@ -1550,7 +1550,7 @@ The bytes of each file: `tanker` 542,956, `standin` 185,888, `core` 339,024, `ta
 `core` to 71,118, `tankerclips` to 60,809 and the manifest to 775, so a compressed
 first download would be about 437,000 bytes; the budget is met on file size alone. The
 crowd's two extra files (`standin` and `zombie`) were transferred only when the crowd was on:
-the whole of `assets/` as a page fetched it with the crowd on was 1,390,506 bytes.
+the whole of `frontend/assets/` as a page fetched it with the crowd on was 1,390,506 bytes.
 
 The numbers that decide Stage 1 (frame times on a phone) are not here: see "The phone
 measurement".
@@ -1561,10 +1561,10 @@ Found by the reviews of Stage 1 and left for later, each with the file and what 
 of them is known to break anything today. Fixed in the final pass and so not here: the
 page build deleting a folder it did not make, a skinned program that will not build, the
 frame test's reasons, the manifest and the look checked, one stand-in test, dotfiles in
-`assets/`, `--raw` with no folder, `test.mjs`'s undecodable path, `t26` assuming a look,
+`frontend/assets/`, `--raw` with no folder, `frontend/test.mjs`'s undecodable path, `t26` assuming a look,
 and the notes on `lit.u`, `attack:<id>` and `t1`'s end mark.
 
-**The reader** (`src/07i_gltf.js`, `tests/t48-gltf.mjs`):
+**The reader** (`frontend/src/07i_gltf.js`, `frontend/tests/t48-gltf.mjs`):
 
 - `gltfParse`'s bounds checks trust the file's numbers: a negative `byteOffset`, a missing
   `byteLength` (it reads `NaN`) and a `count` that is not a whole number pass. Check each is a
@@ -1580,14 +1580,14 @@ and the notes on `lit.u`, `attack:<id>` and `t1`'s end mark.
 - `t48` matches error messages with loose regular expressions, and does not test the clamp of
   a normalised `SHORT` at -32768 or an animation input that does not start at 0.
 
-**The asset step** (`tools/assets/`, `tests/t47-assets.mjs`):
+**The asset step** (`frontend/tools/assets/`, `frontend/tests/t47-assets.mjs`):
 
 - `t47` cannot detect wrong `JOINTS_0` indices (the rest pose hides them). Add a check that
   each vertex's heaviest joint is near it.
 - The atlas has no gutter between tiles and the sampler repeats, so the far stand-in shows
   seams. Add a gutter in `pack` (`lib/texture.mjs`) or clamp.
 - Images are resized in gamma space (`lib/texture.mjs`). Resize in linear light.
-- The quantisation guard in `build.mjs` (the read-back's limit) is twice the real bound. Set
+- The quantisation guard in `frontend/build.mjs` (the read-back's limit) is twice the real bound. Set
   it to one step.
 - `hip` is the pelvis's height above Y 0 while the soles sit at -0.004 m. Ground the body or
   say which height `hip` means wherever it is used.
@@ -1610,7 +1610,7 @@ and the notes on `lit.u`, `attack:<id>` and `t1`'s end mark.
 - The clips `shield_block`, `knock` and `z_idle` are shipped and never played. Drop them or
   give them a use.
 
-**The run-time** (`src/07i_gltf.js` to `src/07k_rig.js`):
+**The run-time** (`frontend/src/07i_gltf.js` to `frontend/src/07k_rig.js`):
 
 - A body wanted before `R.init` fails for the page's life (no context: `SKIN.ready` throws
   and the body is `"failed"`). Nothing wants one that early today; guard `want` or retry.
@@ -1625,7 +1625,7 @@ and the notes on `lit.u`, `attack:<id>` and `t1`'s end mark.
 - There is no WebGL context-loss handling (there was none before): the bodies, their
   textures and the skinned program are not made again when a lost context comes back.
 - A fetch that fails once leaves block figures until the page is reloaded. By design.
-- `uTex` in `FS_LIT`'s `TEX` branch (`src/02_gl.js`) has a fragment shader's default sampler
+- `uTex` in `FS_LIT`'s `TEX` branch (`frontend/src/02_gl.js`) has a fragment shader's default sampler
   precision, `lowp`, so a phone that honours it may band the body's dark colours. Declare it
   `highp sampler2D`: the line is inside `#ifdef TEX`, so a frame with no skinned draw stays
   byte for byte. (A Task 5 review item that the final review did not carry.)
@@ -1648,9 +1648,9 @@ and the notes on `lit.u`, `attack:<id>` and `t1`'s end mark.
 - The frame test's Stand-ins cell shows the last frame's split when the count held and the
   split varied.
 
-**The harness** (`test.mjs`, `tests/t46.mjs`):
+**The harness** (`frontend/test.mjs`, `frontend/tests/t46.mjs`):
 
 - `t46`'s `__assetHits() === 0` has no positive control. Fetch `/assets/__probe` once and
   expect 1.
-- `test.mjs`'s MIME table lacks `.webp`, `.svg`, `.css` and `.wasm`.
+- `frontend/test.mjs`'s MIME table lacks `.webp`, `.svg`, `.css` and `.wasm`.
 - `t46.mjs` line 59 is indented wrongly.

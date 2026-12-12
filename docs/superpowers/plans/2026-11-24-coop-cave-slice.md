@@ -6,17 +6,17 @@
 
 **Architecture:** Every player's page is a client that owns its own character and draws enemies as puppets 100 ms in the past. The host's browser also runs a headless copy of the simulation (files `01` to `06d`) in a Web Worker; it owns the enemies and has no local player. Pages talk to it through one link interface: Worker messages for the host's own page, a WebSocket through a Cloudflare relay for the friend, and a fake link with delay for tests.
 
-**Tech Stack:** The existing dependency-free JavaScript and `build.mjs`; `DataView` for the wire; Web Worker from a Blob URL; one Cloudflare Worker with a Durable Object per room (`wrangler`, a dev dependency only); Node 22 and Playwright for tests.
+**Tech Stack:** The existing dependency-free JavaScript and `frontend/build.mjs`; `DataView` for the wire; Web Worker from a Blob URL; one Cloudflare Worker with a Durable Object per room (`wrangler`, a dev dependency only); Node 22 and Playwright for tests.
 
 **Spec:** `docs/superpowers/specs/2026-11-24-coop-cave-slice-design.md`. Read it before any task. Background: `reports/Multiplayer and engine options.md`, section "Gate 1 result".
 
-**Worked example:** the throwaway rig, commit `7a654e0` on branch `spike/lag-rig`. `git show 7a654e0:src/dev/20_net.js` is a working host and client in one file, and `git show 7a654e0 -- src/06_game.js src/07_render.js src/09_main.js build.mjs` shows every core seam in place. Read it; copy ideas, not the file. It differs from this plan in three ways: its host had a local player (a bot), it ran only in dev builds, and it had no real transport.
+**Worked example:** the throwaway rig, commit `7a654e0` on branch `spike/lag-rig`. `git show 7a654e0:frontend/src/dev/20_net.js` is a working host and client in one file, and `git show 7a654e0 -- frontend/src/06_game.js frontend/src/07_render.js frontend/src/09_main.js frontend/build.mjs` shows every core seam in place. Read it; copy ideas, not the file. It differs from this plan in three ways: its host had a local player (a bot), it ran only in dev builds, and it had no real transport.
 
 ## Global Constraints
 
-- Read `CLAUDE.md` first. `node build.mjs` after every source change; the page is `dist/index.html`.
-- All `src/*.js` share one function scope: declare a name once across `src/`. No imports, no exports, no run-time dependencies.
-- Co-op code is core, not dev: nothing of it in `src/dev/` except the lag dial (Task 9). Core must name nothing declared in `src/dev/`.
+- Read `CLAUDE.md` first. `node frontend/build.mjs` after every source change; the page is `frontend/dist/index.html`.
+- All `frontend/src/*.js` share one function scope: declare a name once across `frontend/src/`. No imports, no exports, no run-time dependencies.
+- Co-op code is core, not dev: nothing of it in `frontend/src/dev/` except the lag dial (Task 9). Core must name nothing declared in `frontend/src/dev/`.
 - The host copy is built from files matching `^0[1-6]`, so anything the host needs is in `06c_coopwire.js` or `06d_coophost.js`. Those files must load in Node and in a Worker: no DOM, no `window`, nothing at top level that touches the screen.
 - Core calls the `NET` hooks without checking that each exists, so the host's `NET` and the client's `NET` both define every hook this plan names (`enemies`, `frame`, `onHit`, `onShoot`, `onKill`, `onRespawn`, `onGate`, `onPShot`, `onBlast`, `taken`), as a no-op or `false` where that side has nothing to do.
 - With `NET === null` the game behaves exactly as before. Every existing test (`t1` to `t26`, including the cave hashes in `t22`) passes unchanged after every task.
@@ -26,7 +26,7 @@
 - Co-op offers the five base classes. A hidden class falls back to the first base class for the run and the save is not touched.
 - The **Play with a friend** button shows only when the address has `?coop=1`.
 - New per-run state is cleared in `resetRun()`.
-- Never commit a plain plaque code; never read or print `tests/codes.local.*`.
+- Never commit a plain plaque code; never read or print `frontend/tests/codes.local.*`.
 - Commits: conventional prefixes (`feat:`, `fix:`, `test:`, `docs:`, `chore:`). **No `Co-Authored-By` or `Claude-Session` trailers.** Do not push and do not open a PR.
 
 ## Review Focus
@@ -43,25 +43,25 @@ Inputs the spec implies and no happy-path test exercises, most likely first. Eac
 
 | File | Responsibility |
 |---|---|
-| `build.mjs` (modify) | Also embeds the host source as `COOP_HOST_SRC` in every build |
-| `src/06_game.js` (modify) | `let NET = null` and the seams listed in Tasks 4, 5, 7, 8 |
-| `src/06c_coopwire.js` (create) | Constants, cave checksum, snapshot, state and event codecs, the fake link. In both copies |
-| `src/06d_coophost.js` (create) | The host role: proxies, targeting, snapshots, applying events, the Worker driver. Active only in the host copy |
-| `src/07c_coopclient.js` (create) | The client role: clock, puppets, local hit test, prediction, the other player, links to a Worker and a socket |
-| `src/07_render.js`, `src/09_main.js` (modify) | Draw other players; frame seam; `SCREENS` and `MENUS` entries; `DF` additions |
-| `src/08e_coopui.js` (create) | The room screen, error messages, the other player's health bar, the waiting overlay |
-| `index.tpl.html` (modify) | Markup and styles for the room screen and the two HUD elements |
-| `src/dev/20_lagdial.js` (create) | Dev only: `DF.coopSolo`, the ping, jitter and loss sliders, a scripted second player |
+| `frontend/build.mjs` (modify) | Also embeds the host source as `COOP_HOST_SRC` in every build |
+| `frontend/src/06_game.js` (modify) | `let NET = null` and the seams listed in Tasks 4, 5, 7, 8 |
+| `frontend/src/06c_coopwire.js` (create) | Constants, cave checksum, snapshot, state and event codecs, the fake link. In both copies |
+| `frontend/src/06d_coophost.js` (create) | The host role: proxies, targeting, snapshots, applying events, the Worker driver. Active only in the host copy |
+| `frontend/src/07c_coopclient.js` (create) | The client role: clock, puppets, local hit test, prediction, the other player, links to a Worker and a socket |
+| `frontend/src/07_render.js`, `frontend/src/09_main.js` (modify) | Draw other players; frame seam; `SCREENS` and `MENUS` entries; `DF` additions |
+| `frontend/src/08e_coopui.js` (create) | The room screen, error messages, the other player's health bar, the waiting overlay |
+| `frontend/index.tpl.html` (modify) | Markup and styles for the room screen and the two HUD elements |
+| `frontend/src/dev/20_lagdial.js` (create) | Dev only: `DF.coopSolo`, the ping, jitter and loss sliders, a scripted second player |
 | `relay/worker.js`, `relay/wrangler.toml`, `relay/README.md` (create) | The relay |
-| `tests/lib/coop.mjs` (create) | Loads the host source in Node; fake clients; a tiny `check` runner |
-| `tests/coop-wire.mjs`, `tests/coop-host.mjs`, `tests/coop-caves.mjs`, `tests/coop-relay.mjs`, `tests/coop-e2e.mjs` (create) | Node-run tests |
-| `tests/t27.mjs`, `tests/t28.mjs` (create) | Page tests, run with `test.mjs smoke` |
+| `frontend/tests/lib/coop.mjs` (create) | Loads the host source in Node; fake clients; a tiny `check` runner |
+| `frontend/tests/coop-wire.mjs`, `frontend/tests/coop-host.mjs`, `frontend/tests/coop-caves.mjs`, `frontend/tests/coop-relay.mjs`, `frontend/tests/coop-e2e.mjs` (create) | Node-run tests |
+| `frontend/tests/t27.mjs`, `frontend/tests/t28.mjs` (create) | Page tests, run with `frontend/test.mjs smoke` |
 
 Run commands used throughout:
 
-- Node tests: `node build.mjs && node tests/coop-host.mjs` (each prints `ok` or `FAIL` lines and ends `all passed` or exits 1).
-- Page tests: `node build.mjs && SCRIPT=$PWD/tests/t27.mjs node test.mjs smoke`.
-- Regression set, run at the end of every task: `node tests/t26-build.mjs`, then `t5`, `t6`, `t12`, `t22` with `smoke` and `t8`, `t26` with `hub`.
+- Node tests: `node frontend/build.mjs && node frontend/tests/coop-host.mjs` (each prints `ok` or `FAIL` lines and ends `all passed` or exits 1).
+- Page tests: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t27.mjs node frontend/test.mjs smoke`.
+- Regression set, run at the end of every task: `node frontend/tests/t26-build.mjs`, then `t5`, `t6`, `t12`, `t22` with `smoke` and `t8`, `t26` with `hub`.
 
 ---
 
@@ -70,16 +70,16 @@ Run commands used throughout:
 ### Task 1: The host copy builds and loads
 
 **Files:**
-- Modify: `build.mjs`, `tests/t26-build.mjs`
-- Create: `src/06c_coopwire.js`, `src/06d_coophost.js`, `tests/lib/coop.mjs`, `tests/coop-host.mjs`
+- Modify: `frontend/build.mjs`, `frontend/tests/t26-build.mjs`
+- Create: `frontend/src/06c_coopwire.js`, `frontend/src/06d_coophost.js`, `frontend/tests/lib/coop.mjs`, `frontend/tests/coop-host.mjs`
 
 **Interfaces:**
 - Produces: `COOP_HOST_SRC` (a string constant at the top of the page bundle, in release builds too). Evaluating `new Function("localStorage", "document", "window", "navigator", COOP_HOST_SRC)()` returns the host object `COOP_HOST`.
 - Produces in `06c`: `const COOP_V = 1`; `const COOP = { SNAP: 1, STATE: 2, EVENT: 3, STEP: 1 / 60, SNAP_EVERY: 3, STATE_HZ: 30, DELAY: 0.1, RANGE: 45, AWAY: 2, CLOCK_WIN: 0.6, WAIT: 1, GONE: 10, STICK: 3, MAX_DMG: 500 }`; `const COOP_HEADLESS_HERE = typeof COOP_HEADLESS !== "undefined"`.
 - Produces in `06d`: `const COOP_HOST = COOP_HEADLESS_HERE ? { start, join, leave, recv, tick, send: null, G, S, worker } : null`. In this task only `start({ seed, grade })` and `G` do anything: `start` calls `newRun(seed, grade)`.
-- Produces in `tests/lib/coop.mjs`: `loadHost() -> host object` (reads `dist/index.html`, extracts `COOP_HOST_SRC`, evaluates it as above); `check(name, fn)`; `done()`.
+- Produces in `frontend/tests/lib/coop.mjs`: `loadHost() -> host object` (reads `frontend/dist/index.html`, extracts `COOP_HOST_SRC`, evaluates it as above); `check(name, fn)`; `done()`.
 
-- [ ] **Step 1: Write the failing test** in `tests/coop-host.mjs`:
+- [ ] **Step 1: Write the failing test** in `frontend/tests/coop-host.mjs`:
 
 ```js
 check("the host copy loads in Node and builds cave 99", () => {
@@ -95,33 +95,33 @@ check("two host copies do not share state", () => {
 });
 ```
 
-- [ ] **Step 2:** Run `node build.mjs && node tests/coop-host.mjs`. Expected: FAIL, `COOP_HOST_SRC` not found.
-- [ ] **Step 3: Build the host source in `build.mjs`.** As the rig's `build.mjs` does, but in every build and with these names: the stub block declares `const COOP_HEADLESS = true;` plus the five stand-ins (`PAD`, `TOUCH`, `RM`, `padName`, `R.setWorld`), and the source ends `return COOP_HOST;`. Escape `<` in the embedded string.
+- [ ] **Step 2:** Run `node frontend/build.mjs && node frontend/tests/coop-host.mjs`. Expected: FAIL, `COOP_HOST_SRC` not found.
+- [ ] **Step 3: Build the host source in `frontend/build.mjs`.** As the rig's `frontend/build.mjs` does, but in every build and with these names: the stub block declares `const COOP_HEADLESS = true;` plus the five stand-ins (`PAD`, `TOUCH`, `RM`, `padName`, `R.setWorld`), and the source ends `return COOP_HOST;`. Escape `<` in the embedded string.
 - [ ] **Step 4:** Create the two source files with the interfaces above.
-- [ ] **Step 5:** Add to `tests/t26-build.mjs`: the release build contains `COOP_HOST_SRC` and still contains no `devHost`.
+- [ ] **Step 5:** Add to `frontend/tests/t26-build.mjs`: the release build contains `COOP_HOST_SRC` and still contains no `devHost`.
 - [ ] **Step 6:** Run the Node test (PASS) and the regression set (all pass).
 - [ ] **Step 7: Commit** `feat: build a headless host copy of the simulation`.
 
 ### Task 2: The same cave in every browser engine
 
 **Files:**
-- Modify: `src/06c_coopwire.js`
-- Create: `tests/coop-caves.mjs`
+- Modify: `frontend/src/06c_coopwire.js`
+- Create: `frontend/tests/coop-caves.mjs`
 
 **Interfaces:**
 - Produces: `coopWorldSum(world) -> string`: FNV-1a, 32 bits, hex, over the bytes of `world.pos` (a `Float32Array`).
 
-- [ ] **Step 1: Write the test.** `tests/coop-caves.mjs` computes `coopWorldSum` for seeds 1 to 40 of grade E in Node, then in each of Playwright's `chromium`, `firefox` and `webkit` on `about:blank` by evaluating the host source there. It prints one line per engine (`firefox 40/40 match`) and lists any seed that differs. It fails only if Chromium differs from Node; a difference in Firefox or WebKit is printed as a finding.
+- [ ] **Step 1: Write the test.** `frontend/tests/coop-caves.mjs` computes `coopWorldSum` for seeds 1 to 40 of grade E in Node, then in each of Playwright's `chromium`, `firefox` and `webkit` on `about:blank` by evaluating the host source there. It prints one line per engine (`firefox 40/40 match`) and lists any seed that differs. It fails only if Chromium differs from Node; a difference in Firefox or WebKit is printed as a finding.
 - [ ] **Step 2:** If Firefox or WebKit is not installed for Playwright, run `npx playwright install firefox webkit` (a download of a few hundred MB).
 - [ ] **Step 3:** Implement `coopWorldSum`; run the test.
-- [ ] **Step 4:** Add to `tests/coop-host.mjs`: `coopWorldSum` of cave 99 is the same string on two fresh host copies.
+- [ ] **Step 4:** Add to `frontend/tests/coop-host.mjs`: `coopWorldSum` of cave 99 is the same string on two fresh host copies.
 - [ ] **Step 5: Commit** `test: compare caves across browser engines`. Put the per-engine result in the commit body. If any engine differs on any seed, stop and report it before Task 3: the spec refuses such a browser, and the owner should know which.
 
 ### Task 3: The wire
 
 **Files:**
-- Modify: `src/06c_coopwire.js`
-- Create: `tests/coop-wire.mjs`
+- Modify: `frontend/src/06c_coopwire.js`
+- Create: `frontend/tests/coop-wire.mjs`
 
 **Interfaces (all in the host copy and the page):**
 - Every message is an `ArrayBuffer` whose first byte is `COOP.SNAP`, `COOP.STATE` or `COOP.EVENT`. `coopType(buf) -> number`.
@@ -133,7 +133,7 @@ check("two host copies do not share state", () => {
 - `coopEventEncode(arr) -> ArrayBuffer` (UTF-8 JSON after the type byte); `coopEventDecode(buf) -> array`. `arr[0]` is the event's name.
 - A **link** is `{ send(buf), onmessage, onclose, close() }`. `coopFakePair(cfg) -> { client, host, step(now) }`: two joined links; `cfg` is a live `{ ping, jit, loss, hold }` (ms, ms, percent, boolean). Frames are delivered in order after `ping / 2 ± jit`; a frame "lost" (probability `loss`) arrives `ping + 60` ms later instead, as a retransmit would; while `hold` is true nothing is delivered and everything queued arrives on the first `step` after it clears.
 
-- [ ] **Step 1: Write the failing tests** in `tests/coop-wire.mjs`:
+- [ ] **Step 1: Write the failing tests** in `frontend/tests/coop-wire.mjs`:
 
 ```js
 check("a snapshot survives the round trip", () => {
@@ -159,7 +159,7 @@ check("a held link delivers the backlog in order when released", () => {});
 ### Task 4: A host with no local player
 
 **Files:**
-- Modify: `src/06_game.js`, `src/06d_coophost.js`, `tests/lib/coop.mjs`, `tests/coop-host.mjs`
+- Modify: `frontend/src/06_game.js`, `frontend/src/06d_coophost.js`, `frontend/tests/lib/coop.mjs`, `frontend/tests/coop-host.mjs`
 
 **Interfaces:**
 - Consumes: Task 3's codecs.
@@ -182,9 +182,9 @@ check("a held link delivers the backlog in order when released", () => {});
   - `px.inBoss` follows the same in and out rule `update` uses for `G.inBoss` (inside `bc.r`, out past `bc.r + PURSUIT.bossPad`).
   - An enemy entering `wind` gets `an = (an + 1) & 255`.
   - A client's snapshot holds every other proxy, and each enemy that is aware, not idle, dying, or within `COOP.RANGE` of that client, plus one second of grace after it stops qualifying.
-- Produces in `tests/lib/coop.mjs`: `fakeClient(host, pid, cls) -> { join, snap, events, at(x, z, extra), ev(name, ...args) -> seq }` (`at` sends a `STATE` frame, `ev` sends a numbered event `[name, seq, ...args]`; `snap` is the latest decoded snapshot, `events` every decoded host event, `join` the join payload) and `run(host, sec, each)` which ticks at 1/60.
+- Produces in `frontend/tests/lib/coop.mjs`: `fakeClient(host, pid, cls) -> { join, snap, events, at(x, z, extra), ev(name, ...args) -> seq }` (`at` sends a `STATE` frame, `ev` sends a numbered event `[name, seq, ...args]`; `snap` is the latest decoded snapshot, `events` every decoded host event, `join` the join payload) and `run(host, sec, each)` which ticks at 1/60.
 
-- [ ] **Step 1: Write the failing tests** in `tests/coop-host.mjs` (each starts cave 99 and moves one chosen `husk` and the proxies by hand):
+- [ ] **Step 1: Write the failing tests** in `frontend/tests/coop-host.mjs` (each starts cave 99 and moves one chosen `husk` and the proxies by hand):
 
 ```js
 check("joining sends the cave and every enemy", () => {
@@ -219,13 +219,13 @@ check("a malformed frame is ignored", () => {
 
 - [ ] **Step 2:** Run; expected FAIL.
 - [ ] **Step 3:** Add the four seams to `06_game.js`. Run the regression set now: it must pass before any host code exists.
-- [ ] **Step 4:** Implement the host functions above in `06d_coophost.js` and the helpers in `tests/lib/coop.mjs`.
+- [ ] **Step 4:** Implement the host functions above in `06d_coophost.js` and the helpers in `frontend/tests/lib/coop.mjs`.
 - [ ] **Step 5:** Run (PASS), regression set, **commit** `feat: co-op host with proxies and per-enemy targets`.
 
 ### Task 5: What clients can ask of the host
 
 **Files:**
-- Modify: `src/06_game.js`, `src/06d_coophost.js`, `tests/coop-host.mjs`
+- Modify: `frontend/src/06_game.js`, `frontend/src/06d_coophost.js`, `frontend/tests/coop-host.mjs`
 
 **Interfaces:**
 - Seams added to `06_game.js`:
@@ -249,7 +249,7 @@ check("a malformed frame is ignored", () => {
 - The name `"spawn"` is reserved for a later event announcing an enemy made after the start (grade E has none). Both sides ignore an event whose name they do not know, without throwing.
 - **Wipe:** when at least one proxy is present (joined and not away) and every present proxy is dead, the host calls `spawnEnemies()`, gives the new enemies their ids again (the index of each one's spawn, a dead boss's spawn skipped) and sends `reset`.
 
-- [ ] **Step 1: Write the failing tests** in `tests/coop-host.mjs`:
+- [ ] **Step 1: Write the failing tests** in `frontend/tests/coop-host.mjs`:
 
 ```js
 check("a proposed hit takes exactly the damage sent", () => {
@@ -292,8 +292,8 @@ check("the gate ends the run only once the boss is dead", () => {});
 ### Task 6: Enemies as puppets
 
 **Files:**
-- Create: `src/07c_coopclient.js`, `src/dev/20_lagdial.js` (only `DF.coopSolo` in this task), `tests/t27.mjs`
-- Modify: `src/06_game.js`, `src/09_main.js`
+- Create: `frontend/src/07c_coopclient.js`, `frontend/src/dev/20_lagdial.js` (only `DF.coopSolo` in this task), `frontend/tests/t27.mjs`
+- Modify: `frontend/src/06_game.js`, `frontend/src/09_main.js`
 
 **Interfaces:**
 - Seam added to `09_main.js` `frame`: `if (NET && !G.manual) NET.frame(dt);` with the real, unscaled `dt`, before the simulation step.
@@ -309,9 +309,9 @@ check("the gate ends the run only once the boss is dead", () => {});
   - `SFX.tele`, `SFX.whoosh(true)`, `SFX.stagger` and `SFX.alert` play once per transition, within 30 m.
   - Dead puppets go through `enemyUpdate` for their death animation and are removed when `gone`.
 - Clock rules: `CC.est = localNow + max(snapshot.t - arrivalLocalNow)` over the snapshots of the last `COOP.CLOCK_WIN` seconds. `CC.rt` advances by simulation `dt` times `clamp(1 + (target - rt - dt) * 4, 0.5, 2)` where `target = est - COOP.DELAY`, and jumps to `target` when more than 0.6 s off.
-- Produces in `src/dev/20_lagdial.js`: `DF.coopSolo({ seed = 99, ping = 0, jit = 0, loss = 0, mate = null, before = null, tamper = null }) -> { host, cfg, step(sec, each), mate, refused }`. It makes a host with `coopMakeHost()`, calls `before(host)` if given (a test's chance to change the host's world before anyone joins), joins this page as pid 1 over `coopFakePair(cfg)`, sets `DEV.run` so nothing is saved, and returns once the join has been applied or refused (pump the link until then). `tamper(eventArray) -> eventArray`, if given, is applied to every event the host sends. `refused` is `null` or the reason given to `onRefuse`. `step(sec, each)` is `DF.sim` with `NET.frame(1/60)` before each step. `mate` is used from Task 8.
+- Produces in `frontend/src/dev/20_lagdial.js`: `DF.coopSolo({ seed = 99, ping = 0, jit = 0, loss = 0, mate = null, before = null, tamper = null }) -> { host, cfg, step(sec, each), mate, refused }`. It makes a host with `coopMakeHost()`, calls `before(host)` if given (a test's chance to change the host's world before anyone joins), joins this page as pid 1 over `coopFakePair(cfg)`, sets `DEV.run` so nothing is saved, and returns once the join has been applied or refused (pump the link until then). `tamper(eventArray) -> eventArray`, if given, is applied to every event the host sends. `refused` is `null` or the reason given to `onRefuse`. `step(sec, each)` is `DF.sim` with `NET.frame(1/60)` before each step. `mate` is used from Task 8.
 
-- [ ] **Step 1: Write the failing tests** in `tests/t27.mjs` (each `eval` sets `DF.G.manual = true`):
+- [ ] **Step 1: Write the failing tests** in `frontend/tests/t27.mjs` (each `eval` sets `DF.G.manual = true`):
 
 ```js
 // "puppets follow the host": coopSolo({ ping: 0 }), step 3 s:
@@ -339,7 +339,7 @@ check("the gate ends the run only once the boss is dead", () => {});
 ### Task 7: Fighting as a client
 
 **Files:**
-- Modify: `src/06_game.js`, `src/07c_coopclient.js`, `tests/t27.mjs`
+- Modify: `frontend/src/06_game.js`, `frontend/src/07c_coopclient.js`, `frontend/tests/t27.mjs`
 
 **Interfaces:**
 - Seams added to `06_game.js`:
@@ -356,7 +356,7 @@ check("the gate ends the run only once the boss is dead", () => {});
   - **Kills:** a `kill` event for an enemy this client has not already killed plays the death without rewards unless `pid === CC.pid`, in which case it gives the rewards `kill` gives (kill count, 6 focus, a 0.4 chance of a tool charge). A boss's kill event calls `bossFell(e)` on every client.
   - Slow motion and hit-stop are untouched: they already stop or slow `CC.rt` because it advances on simulation time.
 
-- [ ] **Step 1: Write the failing tests** in `tests/t27.mjs`, all at `ping: 200, jit: 10, loss: 2` unless stated (the rig's `tests/t27.mjs` at `7a654e0` has working versions of the first five to adapt):
+- [ ] **Step 1: Write the failing tests** in `frontend/tests/t27.mjs`, all at `ping: 200, jit: 10, loss: 2` unless stated (the rig's `frontend/tests/t27.mjs` at `7a654e0` has working versions of the first five to adapt):
 
 ```js
 // "an enemy's swing is judged here and hurts": stand 2.5 m in front of the
@@ -386,8 +386,8 @@ check("the gate ends the run only once the boss is dead", () => {});
 ### Task 8: The other player, and the party's rules
 
 **Files:**
-- Modify: `src/06_game.js`, `src/07_render.js`, `src/09_main.js`, `src/07c_coopclient.js`, `src/08e_coopui.js` (create), `index.tpl.html`, `src/dev/20_lagdial.js`
-- Create: `tests/t28.mjs`
+- Modify: `frontend/src/06_game.js`, `frontend/src/07_render.js`, `frontend/src/09_main.js`, `frontend/src/07c_coopclient.js`, `frontend/src/08e_coopui.js` (create), `frontend/index.tpl.html`, `frontend/src/dev/20_lagdial.js`
+- Create: `frontend/tests/t28.mjs`
 
 **Interfaces:**
 - Seams:
@@ -407,7 +407,7 @@ check("the gate ends the run only once the boss is dead", () => {});
   - The pause screen shows the line "The dungeon does not pause in co-op." during a run.
 - `DF.coopSolo`'s `mate` option: `"idle"`, `"follow"` or `"fight"` adds a scripted pid 2 (a fake client on the host end, no screen): idle stands at the start; follow keeps within 3.5 m of player 1 using `world.route` when out of sight; fight also walks to the nearest aware enemy within 10 m and proposes a 14-damage light melee hit every 0.5 to 0.9 s. The returned `mate` has `kill()` (reports itself dead), `revive()`, `away(on)` and `leave()`.
 
-- [ ] **Step 1: Write the failing tests** in `tests/t28.mjs`:
+- [ ] **Step 1: Write the failing tests** in `frontend/tests/t28.mjs`:
 
 ```js
 // "the other player is drawn where the host has it": mate "follow", ping 100:
@@ -438,19 +438,19 @@ check("the gate ends the run only once the boss is dead", () => {});
 
 - [ ] **Step 2:** Run; expected FAIL.
 - [ ] **Step 3:** Add the seams (regression set must pass), then implement. Add `DF.net = () => NET`.
-- [ ] **Step 4:** Run (PASS). Open `shots/t28-mate.png` and `shots/t28-wait.png` and check them by eye: the other player is visible, marked and lit like the player; the overlay reads clearly.
+- [ ] **Step 4:** Run (PASS). Open `frontend/shots/t28-mate.png` and `frontend/shots/t28-wait.png` and check them by eye: the other player is visible, marked and lit like the player; the overlay reads clearly.
 - [ ] **Step 5:** Regression set, **commit** `feat: the other player on screen and the co-op party rules`.
 
 ### Task 9: The lag dial in the dev menu
 
 **Files:**
-- Modify: `src/dev/20_lagdial.js`, `tests/t26.mjs`
+- Modify: `frontend/src/dev/20_lagdial.js`, `frontend/tests/t26.mjs`
 
 **Interfaces:**
 - Consumes: `DF.coopSolo`.
 - Produces: a dev-menu button `#devCoop` ("Co-op alone, with lag") that calls `DF.coopSolo({ ping: 100, jit: 8, loss: 2, mate: "fight" })` and `play()`; a panel `#lagDial` shown during such a run with sliders for ping (0 to 400 ms), jitter (0 to 60), loss (0 to 15%) and a select for the second player (none, idle, follow, fight), and a readout of kB/s down and up and enemies per snapshot. `[` and `]` change ping by 25 ms in play unless bound to an action.
 
-- [ ] **Step 1:** Add to `tests/t26.mjs`: clicking `#devCoop` starts a run with `DF.net() !== null` and `#lagDial` visible; setting the ping slider to 300 changes the solo link's `cfg.ping`; leaving for the hall hides the panel. Add to `tests/t26-build.mjs`: the release build has no `lagDial`.
+- [ ] **Step 1:** Add to `frontend/tests/t26.mjs`: clicking `#devCoop` starts a run with `DF.net() !== null` and `#lagDial` visible; setting the ping slider to 300 changes the solo link's `cfg.ping`; leaving for the hall hides the panel. Add to `frontend/tests/t26-build.mjs`: the release build has no `lagDial`.
 - [ ] **Step 2:** Run (FAIL), implement, run (PASS), regression set.
 - [ ] **Step 3: Commit** `feat: dev menu starts a co-op run alone with a lag dial`.
 
@@ -461,7 +461,7 @@ check("the gate ends the run only once the boss is dead", () => {});
 ### Task 10: The relay
 
 **Files:**
-- Create: `relay/worker.js`, `relay/wrangler.toml`, `relay/README.md`, `tests/coop-relay.mjs`
+- Create: `relay/worker.js`, `relay/wrangler.toml`, `relay/README.md`, `frontend/tests/coop-relay.mjs`
 - Modify: `package.json` (add `wrangler` to `devDependencies`), `.gitignore` (`relay/.wrangler/`)
 
 **Interfaces:**
@@ -474,7 +474,7 @@ check("the gate ends the run only once the boss is dead", () => {});
 - Limits: a frame over 16,384 bytes closes the sender with `4009`; more than 120 frames in a second closes it with `4008`; a room with no sockets for 10 minutes is forgotten. Allowed origins are the comma-separated `ALLOWED_ORIGINS` variable plus any `http://localhost:*` and `http://127.0.0.1:*`; a request with no `Origin` header is allowed. A refused origin gets HTTP 403 in place of the upgrade (so there is no `4003` close after all: a browser sees only a failed socket).
 - Nothing is stored beyond the room's existence and nothing about a player is logged.
 
-- [ ] **Step 1: Write the failing test** `tests/coop-relay.mjs`: it starts `npx wrangler dev --port 8787` in `relay/`, waits for it, and with Node's built-in `WebSocket` checks: a new code matches `/^[A-HJKMNP-Z2-9]{6}$/`; host and friend forward to each other with the pid byte added and stripped as above; the host hears `[0, 1, 2]` when the friend joins and `[0, 2, 2]` when it leaves; the friend hears `[0, 2]` when the host leaves; a third socket closes `4001`; `/room/ZZZZZZ` closes `4004`; an upgrade with `Origin: https://example.com` gets 403 (make that one request with `node:http` and `Upgrade` headers if this Node's `WebSocket` cannot set a header); a 20,000-byte frame closes `4009`. It stops `wrangler` at the end.
+- [ ] **Step 1: Write the failing test** `frontend/tests/coop-relay.mjs`: it starts `npx wrangler dev --port 8787` in `relay/`, waits for it, and with Node's built-in `WebSocket` checks: a new code matches `/^[A-HJKMNP-Z2-9]{6}$/`; host and friend forward to each other with the pid byte added and stripped as above; the host hears `[0, 1, 2]` when the friend joins and `[0, 2, 2]` when it leaves; the friend hears `[0, 2]` when the host leaves; a third socket closes `4001`; `/room/ZZZZZZ` closes `4004`; an upgrade with `Origin: https://example.com` gets 403 (make that one request with `node:http` and `Upgrade` headers if this Node's `WebSocket` cannot set a header); a 20,000-byte frame closes `4009`. It stops `wrangler` at the end.
 - [ ] **Step 2:** `npm install --save-dev wrangler`; run the test; expected FAIL.
 - [ ] **Step 3:** Implement the Worker and its Durable Object.
 - [ ] **Step 4: Check the cost.** Read Cloudflare's current pricing pages for Workers and Durable Objects. In `relay/README.md` write the free plan's limits beside this game's rates (one room: 20 frames a second from the host, 30 from each client) and how many hours of two-player play a day that allows. If it is under three hours, stop and report before Task 11.
@@ -484,8 +484,8 @@ check("the gate ends the run only once the boss is dead", () => {});
 ### Task 11: The room screen and real links
 
 **Files:**
-- Modify: `src/06d_coophost.js`, `src/07c_coopclient.js`, `src/08e_coopui.js`, `src/09_main.js`, `index.tpl.html`, `CLAUDE.md`, `README.md`
-- Create: `tests/coop-e2e.mjs`, `tests/t29.mjs`
+- Modify: `frontend/src/06d_coophost.js`, `frontend/src/07c_coopclient.js`, `frontend/src/08e_coopui.js`, `frontend/src/09_main.js`, `frontend/index.tpl.html`, `CLAUDE.md`, `README.md`
+- Create: `frontend/tests/coop-e2e.mjs`, `frontend/tests/t29.mjs`
 
 **Interfaces:**
 - `let COOP_RELAY = ""` (the deployed relay's `wss://` address; empty until the owner deploys) and `const COOP_PAGES = "https://maxjlerman.github.io/dungeon-raze/"` in `08e`. `DF.coopRelay(url)` sets it for tests.
@@ -508,7 +508,7 @@ check("the gate ends the run only once the boss is dead", () => {});
   - "The host has left."
 - The class used is `OPT.cls` when it is not `hidden`, else the first non-hidden entry of `CLASS_IDS`; `OPT.cls` is not changed.
 
-- [ ] **Step 1: Write the failing page tests** `tests/t29.mjs` (run with `title`; the page is `file:`, so no relay is reachable):
+- [ ] **Step 1: Write the failing page tests** `frontend/tests/t29.mjs` (run with `title`; the page is `file:`, so no relay is reachable):
 
 ```js
 // "#btnCoop is hidden without ?coop=1"
@@ -524,7 +524,7 @@ check("the gate ends the run only once the boss is dead", () => {});
 // { shot: "t29-room" }
 ```
 
-- [ ] **Step 2: Write the failing end-to-end test** `tests/coop-e2e.mjs`. It serves `dist/` from a Node `http` server on port 8123, starts the relay as Task 10's test does, opens two Chromium pages at `http://localhost:8123/?coop=1`, calls `DF.coopRelay("ws://localhost:8787")` in each, and checks:
+- [ ] **Step 2: Write the failing end-to-end test** `frontend/tests/coop-e2e.mjs`. It serves `frontend/dist/` from a Node `http` server on port 8123, starts the relay as Task 10's test does, opens two Chromium pages at `http://localhost:8123/?coop=1`, calls `DF.coopRelay("ws://localhost:8787")` in each, and checks:
   - Host clicks `#btnCoop`, `#coopHost`: `#coopShow` holds a six-character code. A second click on `#coopHost` makes no second Worker (count `Worker` constructions with an init script). (Review Focus 5)
   - Friend types the code and clicks `#coopJoin`: both pages' `#coopSlots` show two classes.
   - Host clicks `#coopEnter`, then the friend: both are in play with `DF.net() !== null`, 47 enemies each, and the same `coopWorldSum`.
@@ -536,7 +536,7 @@ check("the gate ends the run only once the boss is dead", () => {});
   - The host page closes: within 12 s the friend is on the title screen with "The host has left."
 - [ ] **Step 3:** Run both; expected FAIL.
 - [ ] **Step 4:** Implement the Worker driver, the two links, the screen and its styles (follow the existing `.scr` screens; the code display is large and selectable).
-- [ ] **Step 5:** Run both (PASS). Open `shots/t29-room.png` and check it by eye. Also run `DEVICE=oneplus-13 SCRIPT=$PWD/tests/t29.mjs node test.mjs title` and check `shots/oneplus-13-t29-room.png`: nothing overflows and the buttons are finger-sized. Further phone polish waits for the first session.
+- [ ] **Step 5:** Run both (PASS). Open `frontend/shots/t29-room.png` and check it by eye. Also run `DEVICE=oneplus-13 SCRIPT=$PWD/frontend/tests/t29.mjs node frontend/test.mjs title` and check `frontend/shots/oneplus-13-t29-room.png`: nothing overflows and the buttons are finger-sized. Further phone polish waits for the first session.
 - [ ] **Step 5b:** When the run ends (`end` sent) or the host's page asks to stop, the Worker closes its socket and is terminated; add that to the end-to-end test (after the host takes the gate, the friend sees the win screen and both have `DF.net() === null`).
 - [ ] **Step 6: Document.** In `CLAUDE.md`: a "Co-op" section under "How the systems fit together" (the pieces, the `NET` seam and every place core reads it, the host's placeholder player and target swap, the wire, the clock rule and why it must fall back, the party rules, the relay framing, how to run each co-op test), the changed build rule (the host copy; "no network requests" now excepts the relay), an entry in "Where the project stands", and the slice's limits in "Known problems". In `README.md`: how to host and join, and that it needs `?coop=1` for now.
 - [ ] **Step 7:** Regression set, **commit** `feat: co-op rooms, a Worker host and the relay link`.
@@ -546,8 +546,8 @@ check("the gate ends the run only once the boss is dead", () => {});
 **Files:**
 - Create: `docs/coop-first-session.md`
 
-- [ ] **Step 1:** Run every test: `node tests/t26-build.mjs`; `t1` to `t7`, `t10` to `t12`, `t20` to `t25`, `t27`, `t28` with `smoke`; `t8`, `t9`, `t18`, `t26` with `hub`; `t13`, `t29` with `title`; `t16`; `node tests/touch-all.mjs tests/t14.mjs`; `node tests/coop-wire.mjs`, `coop-host.mjs`, `coop-caves.mjs`, `coop-relay.mjs`, `coop-e2e.mjs`. Paste the last line of each into the commit body. Any failure is fixed in the task that owns the code, not here.
-- [ ] **Step 2:** Measure and record the release page's size before and after this branch (`node build.mjs --release`, bytes of `dist/index.html`, raw and gzipped).
+- [ ] **Step 1:** Run every test: `node frontend/tests/t26-build.mjs`; `t1` to `t7`, `t10` to `t12`, `t20` to `t25`, `t27`, `t28` with `smoke`; `t8`, `t9`, `t18`, `t26` with `hub`; `t13`, `t29` with `title`; `t16`; `node frontend/tests/touch-all.mjs frontend/tests/t14.mjs`; `node frontend/tests/coop-wire.mjs`, `coop-host.mjs`, `coop-caves.mjs`, `coop-relay.mjs`, `coop-e2e.mjs`. Paste the last line of each into the commit body. Any failure is fixed in the task that owns the code, not here.
+- [ ] **Step 2:** Measure and record the release page's size before and after this branch (`node frontend/build.mjs --release`, bytes of `frontend/dist/index.html`, raw and gzipped).
 - [ ] **Step 3:** Write `docs/coop-first-session.md`: what the owner does to deploy the relay (from `relay/README.md`) and set `COOP_RELAY`; the link to send a friend; and the five questions from the spec's "What the first sessions must tell us", each with what to do and what to note, including the real hidden-tab check in Chrome, Safari and Firefox.
 - [ ] **Step 4: Commit** `docs: co-op first session checklist`.
 - [ ] **Step 5:** Report to the owner: what is built, the test results, the page size change, the cross-engine result from Task 2, the relay cost finding from Task 10, and that the next step is theirs (deploy the relay).

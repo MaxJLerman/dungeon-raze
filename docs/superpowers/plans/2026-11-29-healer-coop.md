@@ -16,9 +16,9 @@ the guardian's flags in `ASK.hit`, judges a Mend's range and relays it, and
 marks a guardian kill in its `kill` event.
 
 **Tech Stack:** Plain JavaScript concatenated into one scope by
-`node build.mjs`. Host tests in Node (`tests/lib/coop.mjs`), page tests in
-headless Chromium through `test.mjs` with `DF.coopSolo` (the dev build's fake
-link, `src/dev/20_lagdial.js`).
+`node frontend/build.mjs`. Host tests in Node (`frontend/tests/lib/coop.mjs`), page tests in
+headless Chromium through `frontend/test.mjs` with `DF.coopSolo` (the dev build's fake
+link, `frontend/src/dev/20_lagdial.js`).
 
 **Spec:** `docs/superpowers/specs/2026-11-29-healer-coop-design.md`. Read it
 first, and the stage 1 spec it builds on
@@ -32,13 +32,13 @@ repeat their reasons.
 - Read the notes of every system before touching it (`CLAUDE.md`'s table).
   `docs/notes/coop.md` for every task. Update the notes in the same commit
   as the code.
-- `node build.mjs` after every source change. Declare each name once across
-  `src/`. No imports, dependencies or assets.
+- `node frontend/build.mjs` after every source change. Declare each name once across
+  `frontend/src/`. No imports, dependencies or assets.
 - Files `^0[1-6]` are the host copy: no DOM, no `window`.
-  `node tests/t26-build.mjs` passes after every task.
+  `node frontend/tests/t26-build.mjs` passes after every task.
 - `COOP_V` is 6. Each place core newly reads `NET` is added to `coop.md`'s
   list of them in the same commit.
-- With `NET` null nothing changes: `SCRIPT=$PWD/tests/t36.mjs node test.mjs
+- With `NET` null nothing changes: `SCRIPT=$PWD/frontend/tests/t36.mjs node frontend/test.mjs
   smoke` passes after every task, with only the online steps of Task 1
   turned round.
 - Each page owns its own player. The host never sets a player's health,
@@ -77,13 +77,13 @@ repeat their reasons.
 **Notes:** `coop.md`, `player.md`, `zones.md` (the room screen's class line).
 
 **Files:**
-- Modify: `src/06c_coopwire.js` (`COOP_V`, `COOP_PS`, `coopStateEncode`,
+- Modify: `frontend/src/06c_coopwire.js` (`COOP_V`, `COOP_PS`, `coopStateEncode`,
   `coopStateDecode`, `coopSnapEncode`, `coopSnapDecode`)
-- Modify: `src/06_game.js` (`CLASSES.healer`, `classOnline`)
-- Modify: `src/06d_coophost.js` (the state branch of `recv`)
-- Modify: `src/07c_coopclient.js` (`coopFrame` before it sends the state,
+- Modify: `frontend/src/06_game.js` (`CLASSES.healer`, `classOnline`)
+- Modify: `frontend/src/06d_coophost.js` (the state branch of `recv`)
+- Modify: `frontend/src/07c_coopclient.js` (`coopFrame` before it sends the state,
   `coopMate`)
-- Test: `tests/coop-wire.mjs`, `tests/t36.mjs`
+- Test: `frontend/tests/coop-wire.mjs`, `frontend/tests/t36.mjs`
 
 **Interfaces:**
 - Produces: `p.wardOut` (boolean, the page sets `G.player.wardOut = !!G.ward`
@@ -92,7 +92,7 @@ repeat their reasons.
   `px.veil` and `px.wardOut`; mates carry `m.veil` and `m.wardOut`.
   `COOP_PS` ends in `"mend"`.
 
-- [ ] **Step 1: Write the failing wire tests** in `tests/coop-wire.mjs`
+- [ ] **Step 1: Write the failing wire tests** in `frontend/tests/coop-wire.mjs`
 
 ```js
 check("COOP_PS ends in mend, every earlier index unchanged", () => {
@@ -124,7 +124,7 @@ list otherwise; read it first.)
 
 - [ ] **Step 2: Run, expect FAIL**
 
-Run: `node build.mjs && node tests/coop-wire.mjs`
+Run: `node frontend/build.mjs && node frontend/tests/coop-wire.mjs`
 Expected: the four new checks FAIL, the rest ok.
 
 - [ ] **Step 3: Implement the wire.** `COOP_V = 6` (and its history line in
@@ -134,15 +134,15 @@ Expected: the four new checks FAIL, the rest ok.
   `coopMate` copies `A.veil` and `A.ward` to `m.veil` and `m.wardOut`; the
   page sets `G.player.wardOut` before it encodes its state.
 
-- [ ] **Step 4: Run, expect PASS.** `node tests/coop-wire.mjs`: all passed.
+- [ ] **Step 4: Run, expect PASS.** `node frontend/tests/coop-wire.mjs`: all passed.
 
 - [ ] **Step 5: Turn t36's online steps round.** The step "healer cannot
   play online yet" becomes "healer plays online", passing when
   `DF.coopBaseCls("healer") === "healer" && DF.classOnline("healer") &&
   DF.classOnline("tanker") && !DF.classOnline("sapper")` and the class list
   and pickable checks it already holds. The chain step's `c.offline ===
-  true` becomes `c.offline === undefined`. Run: `node build.mjs &&
-  SCRIPT=$PWD/tests/t36.mjs node test.mjs smoke`, expect those two FAIL.
+  true` becomes `c.offline === undefined`. Run: `node frontend/build.mjs &&
+  SCRIPT=$PWD/frontend/tests/t36.mjs node frontend/test.mjs smoke`, expect those two FAIL.
 
 - [ ] **Step 6: Put the Healer online.** Remove `offline: true` from
   `CLASSES.healer` and its comment; `classOnline(id)` becomes "exists and is
@@ -152,9 +152,9 @@ Expected: the four new checks FAIL, the rest ok.
 - [ ] **Step 7: Run every check of this task**
 
 ```bash
-node build.mjs && node tests/coop-wire.mjs && node tests/coop-host.mjs && node tests/t26-build.mjs
-SCRIPT=$PWD/tests/t36.mjs node test.mjs smoke
-SCRIPT=$PWD/tests/t29.mjs node test.mjs title
+node frontend/build.mjs && node frontend/tests/coop-wire.mjs && node frontend/tests/coop-host.mjs && node frontend/tests/t26-build.mjs
+SCRIPT=$PWD/frontend/tests/t36.mjs node frontend/test.mjs smoke
+SCRIPT=$PWD/frontend/tests/t29.mjs node frontend/test.mjs title
 ```
 
 Expected: all pass (t29 still checks the shared line with the Enforcer).
@@ -170,13 +170,13 @@ Expected: all pass (t29 still checks the shared line with the Enforcer).
 **Notes:** `coop.md`, `player.md`, `score.md`, `enemies.md`.
 
 **Files:**
-- Modify: `src/07c_coopclient.js` (`coopHit`, `coopApply`'s kill branch)
-- Modify: `src/06d_coophost.js` (`ASK.hit`, `onKill`)
-- Modify: `src/06_game.js` (`hitEnemy`'s guardian steal)
-- Modify: `src/06a_score.js` (`scoreKill`)
-- Create: `tests/coop-healer.mjs` (Node, host side; the README test table
+- Modify: `frontend/src/07c_coopclient.js` (`coopHit`, `coopApply`'s kill branch)
+- Modify: `frontend/src/06d_coophost.js` (`ASK.hit`, `onKill`)
+- Modify: `frontend/src/06_game.js` (`hitEnemy`'s guardian steal)
+- Modify: `frontend/src/06a_score.js` (`scoreKill`)
+- Create: `frontend/tests/coop-healer.mjs` (Node, host side; the README test table
   gets its row)
-- Test: `tests/t36.mjs` (page side)
+- Test: `frontend/tests/t36.mjs` (page side)
 
 **Interfaces:**
 - Consumes: Task 1's online Healer.
@@ -184,7 +184,7 @@ Expected: all pass (t29 still checks the shared line with the Enforcer).
   fz, seenState, seenAn, knock]`; `["kill", eid, pid, t, ward]`; `e.wardKill`
   set on a page's puppet before its rewards.
 
-- [ ] **Step 1: Write the failing host tests** in `tests/coop-healer.mjs`,
+- [ ] **Step 1: Write the failing host tests** in `frontend/tests/coop-healer.mjs`,
   with `loadHost`, `fakeClient`, `run`, `check`, `done` and a husk of cave
   99 put in its wind-up by hand (`e.state = "wind"; e.atk = <a melee atk of
   its def>; e.t = 0; e.an = 7; e.aware = true`), the healer's proxy 1.5 m
@@ -210,8 +210,8 @@ check("a guardian's killing hit sends the kill with ward 1, a player's with 0", 
   // another husk at 5, a melee hit of 8 (flags 0) -> ev[4] === 0
 ```
 
-- [ ] **Step 2: Run, expect FAIL.** `node build.mjs && node
-  tests/coop-healer.mjs`
+- [ ] **Step 2: Run, expect FAIL.** `node frontend/build.mjs && node
+  frontend/tests/coop-healer.mjs`
 
 - [ ] **Step 3: Implement the host side.**
   - `ASK.hit` takes a twelfth argument `knock` and reads flags 4 and 8 as
@@ -225,10 +225,10 @@ check("a guardian's killing hit sends the kill with ward 1, a player's with 0", 
     `if (o.ward && !o.pre)`, as the mace's already is.
   - `onKill` sends `e.wardKill ? 1 : 0` as the kill's fifth field.
 
-- [ ] **Step 4: Run, expect PASS.** `node tests/coop-healer.mjs`, then
-  `node tests/coop-host.mjs && node tests/coop-warden.mjs` still pass.
+- [ ] **Step 4: Run, expect PASS.** `node frontend/tests/coop-healer.mjs`, then
+  `node frontend/tests/coop-host.mjs && node frontend/tests/coop-warden.mjs` still pass.
 
-- [ ] **Step 5: Write the failing page tests** in `tests/t36.mjs`, each a
+- [ ] **Step 5: Write the failing page tests** in `frontend/tests/t36.mjs`, each a
   co-op run alone with `DF.coopSolo()` and the page's player a Healer (set
   its class as t28 and t36 already do; read them):
   - "online, a guardian's first strike proposes ward and cancel": a puppet
@@ -243,8 +243,8 @@ check("a guardian's killing hit sends the kill with ward 1, a player's with 0", 
   - "online, the book slam shoves": a poise-0 puppet hit by `hslam` moves
     at least 1 m more on the host than one hit by `h1`.
 
-- [ ] **Step 6: Run, expect FAIL.** `node build.mjs &&
-  SCRIPT=$PWD/tests/t36.mjs node test.mjs smoke`
+- [ ] **Step 6: Run, expect FAIL.** `node frontend/build.mjs &&
+  SCRIPT=$PWD/frontend/tests/t36.mjs node frontend/test.mjs smoke`
 
 - [ ] **Step 7: Implement the page side.**
   - `coopHit` adds `(o.ward ? 4 : 0) | (o.cancel ? 8 : 0)` to the flags and
@@ -261,10 +261,10 @@ check("a guardian's killing hit sends the kill with ward 1, a player's with 0", 
 - [ ] **Step 8: Run every check of this task**
 
 ```bash
-node build.mjs && node tests/coop-healer.mjs && node tests/coop-host.mjs && node tests/coop-warden.mjs && node tests/coop-wire.mjs && node tests/t26-build.mjs
-SCRIPT=$PWD/tests/t36.mjs node test.mjs smoke
-SCRIPT=$PWD/tests/t33.mjs node test.mjs smoke
-SCRIPT=$PWD/tests/t28.mjs node test.mjs smoke
+node frontend/build.mjs && node frontend/tests/coop-healer.mjs && node frontend/tests/coop-host.mjs && node frontend/tests/coop-warden.mjs && node frontend/tests/coop-wire.mjs && node frontend/tests/t26-build.mjs
+SCRIPT=$PWD/frontend/tests/t36.mjs node frontend/test.mjs smoke
+SCRIPT=$PWD/frontend/tests/t33.mjs node frontend/test.mjs smoke
+SCRIPT=$PWD/frontend/tests/t28.mjs node frontend/test.mjs smoke
 ```
 
 - [ ] **Step 9: Commit** with the notes (`coop.md`: the hit's flags and
@@ -279,13 +279,13 @@ SCRIPT=$PWD/tests/t28.mjs node test.mjs smoke
 **Notes:** `coop.md`, `player.md`.
 
 **Files:**
-- Modify: `src/06_game.js` (`HEALER.mendLow`, the `"mend"` case of
+- Modify: `frontend/src/06_game.js` (`HEALER.mendLow`, the `"mend"` case of
   `playerUpdate`, `mendStep`, `NET`'s hook list comment)
-- Modify: `src/06d_coophost.js` (`ASK.mend`, the host's `onMend` no-op,
+- Modify: `frontend/src/06d_coophost.js` (`ASK.mend`, the host's `onMend` no-op,
   `BOUND` gains `"mended"`)
-- Modify: `src/07c_coopclient.js` (`NET.onMend`, `COOP_EV_T.mended`,
+- Modify: `frontend/src/07c_coopclient.js` (`NET.onMend`, `COOP_EV_T.mended`,
   `coopApply`'s `mended` branch)
-- Test: `tests/coop-healer.mjs`, `tests/t36.mjs`
+- Test: `frontend/tests/coop-healer.mjs`, `frontend/tests/t36.mjs`
 
 **Interfaces:**
 - Consumes: Task 1.
@@ -294,7 +294,7 @@ SCRIPT=$PWD/tests/t28.mjs node test.mjs smoke
   `["mended", t, from, pids]`; a mate's `m.mend` set to `{ left:
   HEALER.mendT, rate: 0 }` by `mended` (drawn only, Task 5).
 
-- [ ] **Step 1: Write the failing host tests** in `tests/coop-healer.mjs`:
+- [ ] **Step 1: Write the failing host tests** in `frontend/tests/coop-healer.mjs`:
 
 ```js
 check("a Mend reaches a partner within mendR and names both", ...);
@@ -318,7 +318,7 @@ check("two healers mend each other", ...);
 
 - [ ] **Step 4: Run, expect PASS.**
 
-- [ ] **Step 5: Write the failing page tests** in `tests/t36.mjs`, with
+- [ ] **Step 5: Write the failing page tests** in `frontend/tests/t36.mjs`, with
   `DF.coopSolo({ mate: "idle" })`, the page a Fighter and the scripted mate
   a Healer whose Mend the test sends with `run.mateAsk("mend")` (put the
   mate within 6 m first; make the mate a Healer with its `cls` request):
@@ -363,12 +363,12 @@ check("two healers mend each other", ...);
 `unseen`), `player.md`.
 
 **Files:**
-- Modify: `src/06_game.js` (`unseen`)
-- Modify: `src/06d_coophost.js` (`nearest`, `ASK.hit`'s turn, the state
+- Modify: `frontend/src/06_game.js` (`unseen`)
+- Modify: `frontend/src/06d_coophost.js` (`nearest`, `ASK.hit`'s turn, the state
   branch of `recv`, `touchFind` in the host's `enemies` hook)
-- Modify: `src/07c_coopclient.js` (`found`, the page's own touch test in
+- Modify: `frontend/src/07c_coopclient.js` (`found`, the page's own touch test in
   `coopEnemies`)
-- Test: `tests/coop-healer.mjs`, `tests/t36.mjs`
+- Test: `frontend/tests/coop-healer.mjs`, `frontend/tests/t36.mjs`
 
 **Interfaces:**
 - Consumes: Task 1's `px.veil`.
@@ -378,7 +378,7 @@ check("two healers mend each other", ...);
   `enemyUpdate`'s own touch rule only ever sees the enemy's target, and a
   hidden healer is rarely that once `nearest` passes over it.
 
-- [ ] **Step 1: Write the failing host tests** in `tests/coop-healer.mjs`:
+- [ ] **Step 1: Write the failing host tests** in `frontend/tests/coop-healer.mjs`:
 
 ```js
 check("an enemy passes over a hidden healer for the other player", ...);
@@ -419,7 +419,7 @@ check("a touch finds the healer, tells it once and holds until the veil is off",
 
 - [ ] **Step 4: Run, expect PASS.**
 
-- [ ] **Step 5: Write the failing page tests** in `tests/t36.mjs`, the page
+- [ ] **Step 5: Write the failing page tests** in `frontend/tests/t36.mjs`, the page
   a Healer in `DF.coopSolo()`:
   - "online, a still healer is hidden from the host": after 1.6 s still,
     the host's proxy of pid 1 has `veil` true and a husk 8 m off in sight
@@ -438,7 +438,7 @@ check("a touch finds the healer, tells it once and holds until the veil is off",
   within `e.r + p.r + HEALER.touch` calls `unveil(p)`.
 
 - [ ] **Step 8: Run every check of this task** (Task 2's list, plus
-  `SCRIPT=$PWD/tests/t24.mjs node test.mjs smoke` for the sewer's `unseen`
+  `SCRIPT=$PWD/frontend/tests/t24.mjs node frontend/test.mjs smoke` for the sewer's `unseen`
   callers).
 
 - [ ] **Step 9: Commit** with the notes (`coop.md`: `touchFind`, `found`, the latch, `pick` and the turn; `enemies.md`: `unseen`
@@ -451,18 +451,18 @@ check("a touch finds the healer, tells it once and holds until the veil is off",
 **Notes:** `rendering.md`, `coop.md`.
 
 **Files:**
-- Modify: `src/07_render.js` (the mates' loop, `drawMendFx`, `drawVeil`,
+- Modify: `frontend/src/07_render.js` (the mates' loop, `drawMendFx`, `drawVeil`,
   `drawWard`, the force field's drawing)
-- Modify: `src/07c_coopclient.js` (`coopMate`: `veilK` and the mate's Mend
+- Modify: `frontend/src/07c_coopclient.js` (`coopMate`: `veilK` and the mate's Mend
   count-down)
-- Test: `tests/t36.mjs` (screenshots)
+- Test: `frontend/tests/t36.mjs` (screenshots)
 
 **Interfaces:**
 - Consumes: `m.veil`, `m.wardOut` (Task 1), `m.mend` (Task 3).
 - Produces: `drawWard(p, W)` and the force field's drawing taking the
   player they draw; the mates' loop calls each for a mate.
 
-- [ ] **Step 1: Write the failing test** in `tests/t36.mjs`: "online, the
+- [ ] **Step 1: Write the failing test** in `frontend/tests/t36.mjs`: "online, the
   partner sees the Healer": the page a Fighter with a Healer mate beside
   it; the mate's record set by the scripted mate's state to `"guard"`, then
   veil on, then guardian out, then a `mended` naming it. Each pose passes
@@ -488,10 +488,10 @@ check("a touch finds the healer, tells it once and holds until the veil is off",
   the mate's right. Then the stage 1 screenshots of t36 still match their
   descriptions in `rendering.md`.
 
-- [ ] **Step 5: Run** `SCRIPT=$PWD/tests/t28.mjs node test.mjs smoke`,
-  `SCRIPT=$PWD/tests/t9.mjs node test.mjs hub`,
-  `SCRIPT=$PWD/tests/t11.mjs node test.mjs smoke` and `node
-  tests/t26-build.mjs`.
+- [ ] **Step 5: Run** `SCRIPT=$PWD/frontend/tests/t28.mjs node frontend/test.mjs smoke`,
+  `SCRIPT=$PWD/frontend/tests/t9.mjs node frontend/test.mjs hub`,
+  `SCRIPT=$PWD/frontend/tests/t11.mjs node frontend/test.mjs smoke` and `node
+  frontend/tests/t26-build.mjs`.
 
 - [ ] **Step 6: Commit** with the notes (`rendering.md`: the mate as a
   Healer): `feat: the co-op partner sees the healer's field, veil, guardian and Mend`
@@ -515,10 +515,10 @@ check("a touch finds the healer, tells it once and holds until the veil is off",
 - [ ] **Step 2: Run everything co-op and everything Healer**
 
 ```bash
-node build.mjs && node tests/t26-build.mjs && node tests/coop-wire.mjs && node tests/coop-host.mjs && node tests/coop-healer.mjs && node tests/coop-warden.mjs && node tests/coop-caves.mjs
-for t in t36 t6 t24 t27 t28 t33; do SCRIPT=$PWD/tests/$t.mjs node test.mjs smoke || echo "FAIL $t"; done
-SCRIPT=$PWD/tests/t35.mjs node test.mjs hub
-SCRIPT=$PWD/tests/t29.mjs node test.mjs title
+node frontend/build.mjs && node frontend/tests/t26-build.mjs && node frontend/tests/coop-wire.mjs && node frontend/tests/coop-host.mjs && node frontend/tests/coop-healer.mjs && node frontend/tests/coop-warden.mjs && node frontend/tests/coop-caves.mjs
+for t in t36 t6 t24 t27 t28 t33; do SCRIPT=$PWD/frontend/tests/$t.mjs node frontend/test.mjs smoke || echo "FAIL $t"; done
+SCRIPT=$PWD/frontend/tests/t35.mjs node frontend/test.mjs hub
+SCRIPT=$PWD/frontend/tests/t29.mjs node frontend/test.mjs title
 ```
 
 Expected: all pass. `coop-relay` and `coop-e2e` need local servers; run

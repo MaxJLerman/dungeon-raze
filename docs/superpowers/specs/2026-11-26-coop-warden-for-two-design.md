@@ -278,7 +278,7 @@ players are at their rest points as today.
 The dev menu gains "Warden for two": it starts a run for two alone over
 the fake link (`coopSolo` with `two`), stands the player at the chamber's
 door and offers buttons that put the Warden at each phase. `coopSolo`'s
-scripted mate lets the grab be seen alone. Dev only, under `src/dev/`.
+scripted mate lets the grab be seen alone. Dev only, under `frontend/src/dev/`.
 *My call.*
 
 ## Constraints that bind every part

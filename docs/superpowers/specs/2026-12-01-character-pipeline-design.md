@@ -63,7 +63,7 @@ players do not fight block enemies.
 
 ## Constraints
 
-- The published page is built by `build.mjs` from `src/*.js`, concatenated
+- The published page is built by `frontend/build.mjs` from `frontend/src/*.js`, concatenated
   into one scope with no imports. That stays.
 - Files `^0[1-6]` are also the co-op host copy and must load in Node and in a
   Worker (`CLAUDE.md`, "Rules of the build"). Online play is moving that copy
@@ -73,10 +73,10 @@ players do not fight block enemies.
   full build on 2026-12-01. This project is the first to use that: models are
   separate files, and the build step may use npm packages. The game's run-time
   code stays free of dependencies.
-- Tests load `dist/index.html` from `file://` today (`test.mjs:78`), where a
+- Tests load `frontend/dist/index.html` from `file://` today (`frontend/test.mjs:78`), where a
   page cannot fetch a file.
 - A big cave for two holds up to 188 enemies (measured by
-  `tools/host-bench.mjs`).
+  `frontend/tools/host-bench.mjs`).
 - No frame rate has ever been measured on a real phone (`rendering.md`,
   `sewer.md`).
 - Blender is not installed and must not be needed.
@@ -86,17 +86,17 @@ players do not fight block enemies.
 The detail is in `docs/notes/rendering.md`, `player.md` and `enemies.md`. The
 facts this design leans on:
 
-- **Timing is data.** `MOVES` (`src/06_game.js`, 43 player moves) holds each
+- **Timing is data.** `MOVES` (`frontend/src/06_game.js`, 43 player moves) holds each
   move's `wind`, `act` and `rec`, and the hit test is a cone from the player's
   position and yaw. Nothing in the simulation reads a pose. A few timings live
   in code (execute lands at 0.26 s, blink at 0.12 and 0.2 s, a hit lasts
   0.34 s) and the pose code repeats them.
-- **Poses are code.** `posePlayer` (`src/07_render.js`) writes angles from the
+- **Poses are code.** `posePlayer` (`frontend/src/07_render.js`) writes angles from the
   player's state, timers and class; the `anim` field of a move picks one of 20
   attack styles. Enemies use `poseEnemy` with six attack styles, and the D
   gate's types replace or extend it through `EPOSE`.
 - **A block figure has no elbows or knees.** `makeFigure`
-  (`src/05_figures.js`) builds root, hips, chest, head, two arms each ending
+  (`frontend/src/05_figures.js`) builds root, hips, chest, head, two arms each ending
   in a hand node, and two legs.
 - **Drawing reads figure nodes back** for effects: weapon tips, the hand for
   the grapple line, the Healer's book, eyes, wind-up glows, a boss's core
@@ -104,7 +104,7 @@ facts this design leans on:
 - **The host copy builds figures and never draws them.** `makePlayer`,
   `setClass` and `makeEnemy` call the figure builders, and all of `05*` is in
   the host copy.
-- **One lit program draws everything** (`FS_LIT` in `src/02_gl.js`): flat
+- **One lit program draws everything** (`FS_LIT` in `frontend/src/02_gl.js`): flat
   normals from screen derivatives, up to eight point lights, three-step toon
   for figures, a rim colour, an emissive colour, fog. A figure costs one draw
   call per box or sphere, 13 to 22 for a player.
@@ -202,12 +202,12 @@ roughness maps the game does not need.
 
 ### 2. The asset step
 
-A Node script (`tools/assets/`, run by hand, not by `build.mjs`) reads the
-raw packs from a git-ignored folder and writes game-ready files to `assets/`,
+A Node script (`frontend/tools/assets/`, run by hand, not by `frontend/build.mjs`) reads the
+raw packs from a git-ignored folder and writes game-ready files to `frontend/assets/`,
 which is committed. CI cannot download the packs, so the committed output is
 what Pages publishes. A `sources.json` beside the script names every source
 file, its pack, its licence and where it came from, and the script fails on a
-file not in it. `assets/CREDITS.md` is written from the same list. No credit
+file not in it. `frontend/assets/CREDITS.md` is written from the same list. No credit
 is required by any source; the authors ask for one and get it.
 
 It may use npm packages as dev dependencies (glTF-Transform and meshoptimizer
@@ -249,7 +249,7 @@ are the expected ones; the builder chooses). It does these things:
    all 30 finger joints, not one per weapon grip (a grip's pose is for the stage that needs
    it). The files still carry a rotation channel for each finger joint, since the reader
    wants every channel of a clip on one input.
-- **A manifest** (`assets/manifest.json`) listing every body, clip set and
+- **A manifest** (`frontend/assets/manifest.json`) listing every body, clip set and
   prop with its file name, size and joint list. File names carry a content
   hash so a changed file is never served stale.
 
@@ -395,8 +395,8 @@ the host, whose copy leaves the `05*` files out; a figure is built when its
 entity is made, as before. (A lazy accessor, a figure built on its first read,
 was tried and made the host's step about three times slower:
 `docs/notes/characters.md`.) After this no figure builder or pose function runs in the host
-copy, `tests/t26-build.mjs` checks that, and its `HOST_MAY_NAME` list
-shrinks. `tools/host-bench.mjs` records a room's memory before and after
+copy, `frontend/tests/t26-build.mjs` checks that, and its `HOST_MAY_NAME` list
+shrinks. `frontend/tools/host-bench.mjs` records a room's memory before and after
 (about 45 MB before, measured).
 
 ### 6. Looks
@@ -471,7 +471,7 @@ and the Pale Mother are creatures.
 | An upright enemy, far | 800 triangles |
 | Near enemies drawn at once | 12 |
 | First download for one class entering the cave | 3 MB |
-| Everything in `assets/` | 12 MB |
+| Everything in `frontend/assets/` | 12 MB |
 
 **Corrected 2026-12-02**: the Tanker's textures are five images, none past 1024 px on a side,
 not two or three. The stand-in's is one image, but an atlas 1755 px wide by 512 high, not 512
@@ -536,7 +536,7 @@ islands, so its texture smears. All else measured is inside the budget: `charact
 - **By eye**: a contact sheet per class and per upright enemy (idle, run,
   each attack at wind-up, hit and recovery, guard, dodge, hit, death), at game
   distance in the cave's light.
-- **The harness** serves `dist/` and `assets/` over http from `test.mjs` on a
+- **The harness** serves `frontend/dist/` and `frontend/assets/` over http from `frontend/test.mjs` on a
   free port in place of `file://`. One test keeps opening the page from
   `file://` to hold the block-figure fallback.
 
@@ -599,7 +599,7 @@ scripts run with `rigged`.
 **The asset folder's weight in git.** Every real change to an output file
 adds its bytes to history for good. With about 12 MB of output and a handful
 of revisions that is some tens of MB over the project. If the history of
-`assets/` passes 100 MB, the files move to object storage on the Cloudflare
+`frontend/assets/` passes 100 MB, the files move to object storage on the Cloudflare
 account online play uses (to be costed then), which changes only the base
 address the loader reads from the manifest.
 
@@ -610,7 +610,7 @@ address the loader reads from the manifest.
   replaced by this decision; "Own renderer, not Three.js" stays, with its
   reason updated (the renderer was kept because the world and its tests are
   built on it).
-- `CLAUDE.md`, "Rules of the build": the asset folder, that `assets/` is
+- `CLAUDE.md`, "Rules of the build": the asset folder, that `frontend/assets/` is
   published beside the page, and that the raw packs never enter the repo.
 - `rendering.md`, `player.md`, `enemies.md`, `d-enemies.md`, `coop.md`.
 
@@ -618,7 +618,7 @@ address the loader reads from the manifest.
 
 1. A figure with no files is drawn as today's block figure, so block figures
    stay in the code for good.
-2. `assets/` is committed: about 12 MB of binary files in a repository that
+2. `frontend/assets/` is committed: about 12 MB of binary files in a repository that
    has had none.
 3. The old single hosted page, already retired, will show block figures only.
 4. Tests move from `file://` to a local http server.
@@ -635,7 +635,7 @@ address the loader reads from the manifest.
 
 ## Left to the builder
 
-- The glTF subset, the file layout under `assets/`, and how clip sets are
+- The glTF subset, the file layout under `frontend/assets/`, and how clip sets are
   split into files.
 - Which npm packages the asset step uses.
 - How the block figure's pose is turned into joint rotations in the fallback.

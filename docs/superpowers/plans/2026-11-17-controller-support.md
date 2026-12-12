@@ -12,9 +12,9 @@
 
 ## Global Constraints
 
-- All `src/*.js` files share one function scope. No imports or exports. Declare each name once across `src/`.
-- No dependencies, nothing loaded at run time except Google Fonts. Run `node build.mjs` after every source change. `dist/` is not committed.
-- Keyboard, mouse and touch play are unchanged. `tests/t2.mjs` to `tests/t15.mjs` are not edited and must still pass.
+- All `frontend/src/*.js` files share one function scope. No imports or exports. Declare each name once across `frontend/src/`.
+- No dependencies, nothing loaded at run time except Google Fonts. Run `node frontend/build.mjs` after every source change. `frontend/dist/` is not committed.
+- Keyboard, mouse and touch play are unchanged. `frontend/tests/t2.mjs` to `frontend/tests/t15.mjs` are not edited and must still pass.
 - Every call to fullscreen, pointer lock, audio or vibration made from a pad press is tried and its refusal caught. A `getGamepads` that is missing or throws switches pad support off with no error.
 - Work on branch `feat/controller-support`. Commits carry no `Co-Authored-By` or session trailers.
 - Screenshots are looked at, not assumed.
@@ -51,19 +51,19 @@
 
 | File | Change | Responsibility |
 | --- | --- | --- |
-| `src/08d_pad.js` | Create | `PAD` controller: reading pads, codes, sticks, camera, latch, flick, mode, menu focus, pad rebinding, pause rules, rumble, `padName` |
-| `src/06_game.js` | Modify | `DEFAULT_PAD`, `PAD_BIND`, `setPadBind`, `PAD_CODES`; `held`/`hit` read pad codes; `keyName` names `P:` codes; `OPT` fields, save and load; pad movement and sprint in `playerUpdate`; rumble hooks |
-| `src/08_hud.js` | Modify | Hint line and Execute prompt with pad names |
-| `src/08c_touch.js` | Modify | Hide buttons and stick under `padHideTouch`, skip them in `classify` |
-| `src/09_main.js` | Modify | `frame` calls `PAD.poll`; `play()` pad branch; Esc/P pause without lock; fullscreen-exit pause on desktop; three-way `both`; Controller column and settings; `DF` exports |
-| `index.tpl.html` | Modify | Controller settings markup, `.padonly`, `.lk-pad`, `.padfocus`, `body.pad`, `body.padc`, `body.padhide` CSS, How to play pause name |
-| `tests/t16.mjs` | Create | Pad behaviour on the desktop page (`smoke`) |
-| `tests/t17.mjs` | Create | Pad with touch on a phone (`DEVICE=oneplus-13 ... smoke`) and screenshots |
+| `frontend/src/08d_pad.js` | Create | `PAD` controller: reading pads, codes, sticks, camera, latch, flick, mode, menu focus, pad rebinding, pause rules, rumble, `padName` |
+| `frontend/src/06_game.js` | Modify | `DEFAULT_PAD`, `PAD_BIND`, `setPadBind`, `PAD_CODES`; `held`/`hit` read pad codes; `keyName` names `P:` codes; `OPT` fields, save and load; pad movement and sprint in `playerUpdate`; rumble hooks |
+| `frontend/src/08_hud.js` | Modify | Hint line and Execute prompt with pad names |
+| `frontend/src/08c_touch.js` | Modify | Hide buttons and stick under `padHideTouch`, skip them in `classify` |
+| `frontend/src/09_main.js` | Modify | `frame` calls `PAD.poll`; `play()` pad branch; Esc/P pause without lock; fullscreen-exit pause on desktop; three-way `both`; Controller column and settings; `DF` exports |
+| `frontend/index.tpl.html` | Modify | Controller settings markup, `.padonly`, `.lk-pad`, `.padfocus`, `body.pad`, `body.padc`, `body.padhide` CSS, How to play pause name |
+| `frontend/tests/t16.mjs` | Create | Pad behaviour on the desktop page (`smoke`) |
+| `frontend/tests/t17.mjs` | Create | Pad with touch on a phone (`DEVICE=oneplus-13 ... smoke`) and screenshots |
 | `CLAUDE.md`, `README.md` | Modify | Pad input section, tests, known problems |
 
 ## Test conventions
 
-- `t16` and `t17` use the `step(name, body)` helper pattern of `tests/t10.mjs`: each step is an async `eval` that sets `G.manual = true` and returns `{ pass, ... }`.
+- `t16` and `t17` use the `step(name, body)` helper pattern of `frontend/tests/t10.mjs`: each step is an async `eval` that sets `G.manual = true` and returns `{ pass, ... }`.
 - The prelude of every step defines:
   - `mk(o)` builds a fake pad: `{ id: o.id || "Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)", index: o.index || 0, connected: true, mapping: o.mapping ?? "standard", timestamp: performance.now(), buttons: 18 × { pressed: v > 0.1, value: v } from `o.b` (map of index to value), axes: o.axes || [0, 0, 0, 0], vibrationActuator: { playEffect(t, e) { window.__rumble.push([t, e]); return Promise.resolve("complete"); } } }`.
   - `pads(...list)` sets `window.__pads = list` and defines `navigator.getGamepads` once with `Object.defineProperty(navigator, "getGamepads", { configurable: true, value: () => window.__pads })`.
@@ -71,15 +71,15 @@
   - `draw()` waits two animation frames, as in `t10`.
   - `reset()` restores `DF.PAD_BIND` to defaults, sets `OPT` pad fields to defaults, `window.__rumble = []`, `pads()`, `tick()`, `DF.PAD.setActive(false)`.
 - While `G.manual` is set, `frame` does not call `PAD.poll`. Tests call it themselves, so results don't depend on real frame timing.
-- Run: `node build.mjs && SCRIPT=$PWD/tests/t16.mjs node test.mjs smoke`. Expected last line: `all passed`.
+- Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t16.mjs node frontend/test.mjs smoke`. Expected last line: `all passed`.
 
 ---
 
 ### Task 1: Pad buttons reach actions
 
 **Files:**
-- Create: `src/08d_pad.js`, `tests/t16.mjs`
-- Modify: `src/06_game.js` (bindings block, lines 71–123), `src/09_main.js` (`frame`, `DF`)
+- Create: `frontend/src/08d_pad.js`, `frontend/tests/t16.mjs`
+- Modify: `frontend/src/06_game.js` (bindings block, lines 71–123), `frontend/src/09_main.js` (`frame`, `DF`)
 
 **Interfaces:**
 - Produces:
@@ -95,7 +95,7 @@
   - `held(a)` and `hit(a)` also read `PAD_BIND[a]`.
   - `DF.PAD`, `DF.PAD_BIND`, `DF.DEFAULT_PAD`.
 
-- [ ] **Step 1: Write the failing tests in `tests/t16.mjs`**
+- [ ] **Step 1: Write the failing tests in `frontend/tests/t16.mjs`**
   - `default bindings`: for each action in `DEFAULT_PAD`, press its button for one tick and check `hit(action)` fires through the game. Observe it through `DF.keys[code] === true` and `DF.taps` being set before the sim's clear. Also check `JSON.stringify(DF.PAD_BIND) === JSON.stringify(expected)` with the Global Constraints table.
   - `triggers need half travel`: button 7 at value 0.4 with `pressed: true` gives `keys["P:7"]` false. At 0.6 it gives true.
   - `a pad press makes the pad active`: after a press, `PAD.active === true` and `document.body.classList.contains("pad")`. A keydown `KeyW` dispatched on `window` makes it false. So does a `mousemove` with `movementX: 5`, and a `pointerdown` with `pointerType: "touch"`.
@@ -107,33 +107,33 @@
 
 - [ ] **Step 2: Run and see the steps fail**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t16.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t16.mjs node frontend/test.mjs smoke`
 Expected: `FAIL` lines, `threw` showing `DF.PAD` undefined.
 
-- [ ] **Step 3: Add `DEFAULT_PAD`, `PAD_BIND` and `PAD_CODES` beside `BIND` in `src/06_game.js`, and extend `held` and `hit`**
+- [ ] **Step 3: Add `DEFAULT_PAD`, `PAD_BIND` and `PAD_CODES` beside `BIND` in `frontend/src/06_game.js`, and extend `held` and `hit`**
 
 `hit` reads all three taps so all are consumed, the way it reads both now. A `null` binding is skipped.
 
-- [ ] **Step 4: Create `src/08d_pad.js` with `PAD` and `PAD.poll(dt)`**
+- [ ] **Step 4: Create `frontend/src/08d_pad.js` with `PAD` and `PAD.poll(dt)`**
 
 `poll` merges buttons from all listed pads. A button pressed on any pad counts. The press edge is per code, against last poll's merged state. Any press edge, or any stick past 0.5 after the dead zone, calls `setActive(true)` and records `fam` from that pad. `init()` registers the `keydown`, `mousemove` and touch `pointerdown` listeners that call `setActive(false)`. The keydown listener uses the same exclusions as `08c_touch.js` lines 413–420. The `mousemove` listener ignores events with zero movement. Call `PAD.init()` from `boot()` after `TOUCH.init()`. `frame` calls `PAD.poll(dt)` first, unless `G.manual`.
 
 - [ ] **Step 5: Run and see them pass**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t16.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t16.mjs node frontend/test.mjs smoke`
 Expected: `all passed`.
 
 - [ ] **Step 6: Commit**
 
 ```bash
-git add src/06_game.js src/08d_pad.js src/09_main.js tests/t16.mjs
+git add frontend/src/06_game.js frontend/src/08d_pad.js frontend/src/09_main.js frontend/tests/t16.mjs
 git commit -m "feat: read controller buttons as bound actions"
 ```
 
 ### Task 2: Sticks, camera, sprint latch and lock flick
 
 **Files:**
-- Modify: `src/08d_pad.js`, `src/06_game.js` (`playerUpdate` input block around 2081–2113, `free` case around 2182), `src/09_main.js` (sensitivity UI comes in Task 5), `tests/t16.mjs`
+- Modify: `frontend/src/08d_pad.js`, `frontend/src/06_game.js` (`playerUpdate` input block around 2081–2113, `free` case around 2182), `frontend/src/09_main.js` (sensitivity UI comes in Task 5), `frontend/tests/t16.mjs`
 
 **Interfaces:**
 - Consumes: `PAD.poll` from Task 1.
@@ -155,7 +155,7 @@ git commit -m "feat: read controller buttons as bound actions"
 
 - [ ] **Step 2: Run and see them fail**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t16.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t16.mjs node frontend/test.mjs smoke`
 Expected: `FAIL` on the new steps.
 
 - [ ] **Step 3: Implement the sticks in `PAD.poll`**
@@ -172,22 +172,22 @@ const padMove = TOUCH.move.mag === 0 && PAD.move.mag > 0,
 p.sprint = run && il > 0 && p.stam > 0;
 ```
 
-- [ ] **Step 5: Run and see them pass, then run `tests/t6.mjs` to confirm combat is unchanged**
+- [ ] **Step 5: Run and see them pass, then run `frontend/tests/t6.mjs` to confirm combat is unchanged**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t16.mjs node test.mjs smoke && SCRIPT=$PWD/tests/t6.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t16.mjs node frontend/test.mjs smoke && SCRIPT=$PWD/frontend/tests/t6.mjs node frontend/test.mjs smoke`
 Expected: `all passed` twice.
 
 - [ ] **Step 6: Commit**
 
 ```bash
-git add src/06_game.js src/08d_pad.js tests/t16.mjs
+git add frontend/src/06_game.js frontend/src/08d_pad.js frontend/tests/t16.mjs
 git commit -m "feat: move, look, sprint and switch targets with the sticks"
 ```
 
 ### Task 3: Pausing, starting play and held buttons
 
 **Files:**
-- Modify: `src/08d_pad.js`, `src/09_main.js` (`play`, play keydown handler around line 330, add a desktop `fullscreenchange` rule), `tests/t16.mjs`
+- Modify: `frontend/src/08d_pad.js`, `frontend/src/09_main.js` (`play`, play keydown handler around line 330, add a desktop `fullscreenchange` rule), `frontend/tests/t16.mjs`
 
 **Interfaces:**
 - Consumes: `PAD.active`, `PAD.connected`.
@@ -207,7 +207,7 @@ git commit -m "feat: move, look, sprint and switch targets with the sticks"
 
 - [ ] **Step 2: Run and see them fail**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t16.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t16.mjs node frontend/test.mjs smoke`
 Expected: `FAIL` on the new steps.
 
 - [ ] **Step 3: Implement**
@@ -221,20 +221,20 @@ Expected: `FAIL` on the new steps.
 
 - [ ] **Step 4: Run t16, and t14 on one device to check touch pausing**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t16.mjs node test.mjs smoke && DEVICE=oneplus-13 SCRIPT=$PWD/tests/t14.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t16.mjs node frontend/test.mjs smoke && DEVICE=oneplus-13 SCRIPT=$PWD/frontend/tests/t14.mjs node frontend/test.mjs smoke`
 Expected: `all passed` twice.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/08d_pad.js src/09_main.js tests/t16.mjs
+git add frontend/src/08d_pad.js frontend/src/09_main.js frontend/tests/t16.mjs
 git commit -m "feat: pause, resume and start play from a controller"
 ```
 
 ### Task 4: Menus by pad
 
 **Files:**
-- Modify: `src/08d_pad.js`, `index.tpl.html` (`.padfocus` style), `tests/t16.mjs`
+- Modify: `frontend/src/08d_pad.js`, `frontend/index.tpl.html` (`.padfocus` style), `frontend/tests/t16.mjs`
 
 **Interfaces:**
 - Consumes: `PAD.mute` and the state tracking from Task 3.
@@ -254,7 +254,7 @@ git commit -m "feat: pause, resume and start play from a controller"
 
 - [ ] **Step 2: Run and see them fail**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t16.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t16.mjs node frontend/test.mjs smoke`
 Expected: `FAIL` on the new steps.
 
 - [ ] **Step 3: Implement menu focus in `PAD.poll` outside play**
@@ -263,20 +263,20 @@ Direction comes from `P:12`–`P:15` or the left stick past 0.5. To choose the n
 
 - [ ] **Step 4: Run and see them pass**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t16.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t16.mjs node frontend/test.mjs smoke`
 Expected: `all passed`.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/08d_pad.js index.tpl.html tests/t16.mjs
+git add frontend/src/08d_pad.js frontend/index.tpl.html frontend/tests/t16.mjs
 git commit -m "feat: move through every menu with a controller"
 ```
 
 ### Task 5: Controller column, rebinding and settings
 
 **Files:**
-- Modify: `src/06_game.js` (`setPadBind`, `saveOpt`, `loadOpt`, `OPT`), `src/09_main.js` (`renderControls`, settings listeners, Defaults, `DF`), `src/08d_pad.js` (pad rebind wait), `index.tpl.html` (Controller settings markup, `#binds` row layout, CSS for `body.touch.padc #binds`), `tests/t16.mjs`
+- Modify: `frontend/src/06_game.js` (`setPadBind`, `saveOpt`, `loadOpt`, `OPT`), `frontend/src/09_main.js` (`renderControls`, settings listeners, Defaults, `DF`), `frontend/src/08d_pad.js` (pad rebind wait), `frontend/index.tpl.html` (Controller settings markup, `#binds` row layout, CSS for `body.touch.padc #binds`), `frontend/tests/t16.mjs`
 
 **Interfaces:**
 - Consumes: `PAD.focusables`, `PAD.focus` from Task 4.
@@ -300,7 +300,7 @@ git commit -m "feat: move through every menu with a controller"
 
 - [ ] **Step 2: Run and see them fail**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t16.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t16.mjs node frontend/test.mjs smoke`
 Expected: `FAIL` on the new steps.
 
 - [ ] **Step 3: Implement**
@@ -313,20 +313,20 @@ Expected: `FAIL` on the new steps.
 
 - [ ] **Step 4: Run t16, and t10 to check the menus**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t16.mjs node test.mjs smoke && SCRIPT=$PWD/tests/t10.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t16.mjs node frontend/test.mjs smoke && SCRIPT=$PWD/frontend/tests/t10.mjs node frontend/test.mjs smoke`
 Expected: `all passed` twice.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/06_game.js src/08d_pad.js src/09_main.js index.tpl.html tests/t16.mjs
+git add frontend/src/06_game.js frontend/src/08d_pad.js frontend/src/09_main.js frontend/index.tpl.html frontend/tests/t16.mjs
 git commit -m "feat: rebind controller buttons and set stick speed in Controls"
 ```
 
 ### Task 6: Pad names in prompts
 
 **Files:**
-- Modify: `src/06_game.js` (`keyName`), `src/08d_pad.js` (`padName`), `src/08_hud.js` (`hint`, Execute prompt line 174), `src/09_main.js` (`both`, `renderPicker`), `index.tpl.html` (`.lk-pad` CSS, How to play pause line 1136), `tests/t16.mjs`
+- Modify: `frontend/src/06_game.js` (`keyName`), `frontend/src/08d_pad.js` (`padName`), `frontend/src/08_hud.js` (`hint`, Execute prompt line 174), `frontend/src/09_main.js` (`both`, `renderPicker`), `frontend/index.tpl.html` (`.lk-pad` CSS, How to play pause line 1136), `frontend/tests/t16.mjs`
 
 **Interfaces:**
 - Consumes: `PAD.fam`, `PAD.active`, `PAD_BIND`.
@@ -345,7 +345,7 @@ git commit -m "feat: rebind controller buttons and set stick speed in Controls"
 
 - [ ] **Step 2: Run and see them fail**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t16.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t16.mjs node frontend/test.mjs smoke`
 Expected: `FAIL` on the new steps.
 
 - [ ] **Step 3: Implement**
@@ -354,21 +354,21 @@ Expected: `FAIL` on the new steps.
 
 - [ ] **Step 4: Run t16 and t10**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t16.mjs node test.mjs smoke && SCRIPT=$PWD/tests/t10.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t16.mjs node frontend/test.mjs smoke && SCRIPT=$PWD/frontend/tests/t10.mjs node frontend/test.mjs smoke`
 Expected: `all passed` twice.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/06_game.js src/08d_pad.js src/08_hud.js src/09_main.js index.tpl.html tests/t16.mjs
+git add frontend/src/06_game.js frontend/src/08d_pad.js frontend/src/08_hud.js frontend/src/09_main.js frontend/index.tpl.html frontend/tests/t16.mjs
 git commit -m "feat: show controller button names in prompts"
 ```
 
 ### Task 7: Hide touch buttons and rumble
 
 **Files:**
-- Create: `tests/t17.mjs`
-- Modify: `src/08c_touch.js` (`classify`, `TOUCH.update`), `index.tpl.html` (`body.touch.padhide` rules), `src/08d_pad.js` (`PAD.rumble`), `src/06_game.js` (rumble calls), `tests/t16.mjs`
+- Create: `frontend/tests/t17.mjs`
+- Modify: `frontend/src/08c_touch.js` (`classify`, `TOUCH.update`), `frontend/index.tpl.html` (`body.touch.padhide` rules), `frontend/src/08d_pad.js` (`PAD.rumble`), `frontend/src/06_game.js` (rumble calls), `frontend/tests/t16.mjs`
 
 **Interfaces:**
 - Consumes: `PAD.connected`, `OPT.padHideTouch`, `OPT.rumble`.
@@ -389,7 +389,7 @@ git commit -m "feat: show controller button names in prompts"
 
 - [ ] **Step 2: Run and see them fail**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t16.mjs node test.mjs smoke; DEVICE=oneplus-13 SCRIPT=$PWD/tests/t17.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t16.mjs node frontend/test.mjs smoke; DEVICE=oneplus-13 SCRIPT=$PWD/frontend/tests/t17.mjs node frontend/test.mjs smoke`
 Expected: `FAIL` on the new steps.
 
 - [ ] **Step 3: Implement**
@@ -402,12 +402,12 @@ Expected: `FAIL` on the new steps.
 
 - [ ] **Step 4: Run both, and t14 on every device**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t16.mjs node test.mjs smoke && DEVICE=oneplus-13 SCRIPT=$PWD/tests/t17.mjs node test.mjs smoke && node tests/touch-all.mjs tests/t14.mjs`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t16.mjs node frontend/test.mjs smoke && DEVICE=oneplus-13 SCRIPT=$PWD/frontend/tests/t17.mjs node frontend/test.mjs smoke && node frontend/tests/touch-all.mjs frontend/tests/t14.mjs`
 Expected: `all passed`, `all passed`, and every device line passing.
 
 - [ ] **Step 5: Look at the four screenshots**
 
-Open `shots/pad-fight.png`, `shots/pad-controls.png`, `shots/oneplus-13-pad-touch-fight.png` and `shots/oneplus-13-pad-controls.png`. Check that:
+Open `frontend/shots/pad-fight.png`, `frontend/shots/pad-controls.png`, `frontend/shots/oneplus-13-pad-touch-fight.png` and `frontend/shots/oneplus-13-pad-controls.png`. Check that:
 - the names read right and the focus outline is visible
 - nothing overlaps
 - no touch buttons are drawn on the phone fight shot.
@@ -415,7 +415,7 @@ Open `shots/pad-fight.png`, `shots/pad-controls.png`, `shots/oneplus-13-pad-touc
 - [ ] **Step 6: Commit**
 
 ```bash
-git add src/08c_touch.js src/08d_pad.js src/06_game.js index.tpl.html tests/t16.mjs tests/t17.mjs
+git add frontend/src/08c_touch.js frontend/src/08d_pad.js frontend/src/06_game.js frontend/index.tpl.html frontend/tests/t16.mjs frontend/tests/t17.mjs
 git commit -m "feat: hide touch buttons with a controller, rumble on combat beats"
 ```
 
@@ -438,7 +438,7 @@ git commit -m "feat: hide touch buttons with a controller, rumble on combat beat
 
 - [ ] **Step 3: Run every test**
 
-Run: `node build.mjs && for t in 2 3 4 5 6 7 10 11 12 16; do SCRIPT=$PWD/tests/t$t.mjs node test.mjs smoke || echo "FAILED t$t"; done; for t in 8 9; do SCRIPT=$PWD/tests/t$t.mjs node test.mjs hub || echo "FAILED t$t"; done; SCRIPT=$PWD/tests/t13.mjs node test.mjs title; node tests/touch-all.mjs tests/t14.mjs; node tests/touch-all.mjs tests/t15.mjs; DEVICE=oneplus-13 SCRIPT=$PWD/tests/t17.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && for t in 2 3 4 5 6 7 10 11 12 16; do SCRIPT=$PWD/frontend/tests/t$t.mjs node frontend/test.mjs smoke || echo "FAILED t$t"; done; for t in 8 9; do SCRIPT=$PWD/frontend/tests/t$t.mjs node frontend/test.mjs hub || echo "FAILED t$t"; done; SCRIPT=$PWD/frontend/tests/t13.mjs node frontend/test.mjs title; node frontend/tests/touch-all.mjs frontend/tests/t14.mjs; node frontend/tests/touch-all.mjs frontend/tests/t15.mjs; DEVICE=oneplus-13 SCRIPT=$PWD/frontend/tests/t17.mjs node frontend/test.mjs smoke`
 
 Expected: no `FAILED` line, and every run ends `all passed`. `t1` is an early real-time script kept for reference (README) and is not run.
 

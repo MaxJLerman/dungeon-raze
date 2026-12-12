@@ -350,4 +350,4 @@ and the heart glade the hardest pack.
   file, as the sewer's are.
 - How the snare fits the player states, within `player.md`'s rules.
 - Pack composition per glade, within the rules above.
-- Names in code (type ids, files), declared once across `src/`.
+- Names in code (type ids, files), declared once across `frontend/src/`.

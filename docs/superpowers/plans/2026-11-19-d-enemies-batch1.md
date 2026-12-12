@@ -6,20 +6,20 @@
 
 **Architecture:** A table of per-type behaviour hooks (`EBEH`) in a new file, called from fixed points in `enemyUpdate`, `hitEnemy`, `kill`, `eStep` and `update`; a type with no entry runs exactly as now. The new bodies and their poses live in their own file (`EFIG`, `EPOSE`), dispatched from `makeEnemyFig` and `poseEnemy`. `genSewer`'s spawn step places the new types by room kind, with all its draws still last.
 
-**Tech Stack:** Plain JavaScript concatenated into one scope by `build.mjs`, the game's own WebGL renderer, headless Chromium tests through `test.mjs`.
+**Tech Stack:** Plain JavaScript concatenated into one scope by `frontend/build.mjs`, the game's own WebGL renderer, headless Chromium tests through `frontend/test.mjs`.
 
 **Spec:** `docs/superpowers/specs/2026-11-19-d-enemies-design.md` (batch 1 only; read `CLAUDE.md` first).
 
 ## Global Constraints
 
-- All `src/*.js` files are concatenated in sorted filename order into one function scope: declare each name once across `src/`, no imports, no dependencies, nothing loaded from other sites.
-- `node build.mjs` after every source change; the page that runs is `dist/index.html` (not committed).
+- All `frontend/src/*.js` files are concatenated in sorted filename order into one function scope: declare each name once across `frontend/src/`, no imports, no dependencies, nothing loaded from other sites.
+- `node frontend/build.mjs` after every source change; the page that runs is `frontend/dist/index.html` (not committed).
 - Water is read only through `world.waterAt` and `world.bodyAt`; never test whether the world is the sewer.
 - Every new way of moving an enemy goes through `eStep`. All damage to enemies goes through `hitEnemy`, all damage to the player through `hurtPlayer`.
 - E plays exactly as before: no change to how a husk, brute, spitter, Warden or the dummy moves, hits or decides; `t22`'s `genWorld` hashes do not move; `t5`, `t6`, `t12`, `t20`, `t21` pass unchanged.
 - `genSewer`'s mesh, materials, water, pieces and dressing hashes in `t22` do not move. Only its spawns hash changes, on purpose, and the commit says so.
 - D stays out of `LIVE_GRADES`. Tests make D live with `DF.LIVE_GRADES.add("D")`.
-- Commit messages: no `Co-Authored-By` or `Claude-Session` trailers. Never commit `new-names.txt` or `tests/codes.local.*`.
+- Commit messages: no `Co-Authored-By` or `Claude-Session` trailers. Never commit `new-names.txt` or `frontend/tests/codes.local.*`.
 - Numbers below are starting values from the spec, to be tuned later; use them as given.
 
 ## Review Focus
@@ -35,11 +35,11 @@
 ### Task 1: Behaviour hooks and footing
 
 **Files:**
-- Create: `src/06b_ebeh.js` (the `EBEH` table, `footOk`, `keepFooting`)
-- Create: `src/05b_dbodies.js` (empty `EFIG` and `EPOSE` tables for now)
-- Modify: `src/06_game.js` (`makeEnemy`, `eStep`, `enemyUpdate`, `hitEnemy`, `kill`, `hurtPlayer`, `projUpdate`, `update`)
-- Modify: `src/05_figures.js` (`makeEnemyFig`), `src/07_render.js` (`poseEnemy`), `src/09_main.js` (`window.DF`)
-- Test: `tests/t23.mjs` (new)
+- Create: `frontend/src/06b_ebeh.js` (the `EBEH` table, `footOk`, `keepFooting`)
+- Create: `frontend/src/05b_dbodies.js` (empty `EFIG` and `EPOSE` tables for now)
+- Modify: `frontend/src/06_game.js` (`makeEnemy`, `eStep`, `enemyUpdate`, `hitEnemy`, `kill`, `hurtPlayer`, `projUpdate`, `update`)
+- Modify: `frontend/src/05_figures.js` (`makeEnemyFig`), `frontend/src/07_render.js` (`poseEnemy`), `frontend/src/09_main.js` (`window.DF`)
+- Test: `frontend/tests/t23.mjs` (new)
 
 **Interfaces:**
 - Produces, in `06b_ebeh.js`: `const EBEH = {}` keyed by enemy type (`e.type`). Every hook is optional:
@@ -58,12 +58,12 @@
 - Produces: `projUpdate` passes `sx: pr.x - pr.vx * 0.05, sz: pr.z - pr.vz * 0.05` in the options of its `hitEnemy` call; only hit hooks read them.
 - Produces on `window.DF`: `EBEH`, `EFIG`, `EPOSE`, `makeEnemy`, `separate`, `spawnEnemies`, `footOk`.
 
-- [ ] **Step 1: Write the failing tests** in `tests/t23.mjs`
+- [ ] **Step 1: Write the failing tests** in `frontend/tests/t23.mjs`
 
 Use t22's `step` helper and add an arena on cave 99:
 
 ```js
-// D enemies. Run with: SCRIPT=$PWD/tests/t23.mjs node test.mjs smoke
+// D enemies. Run with: SCRIPT=$PWD/frontend/tests/t23.mjs node frontend/test.mjs smoke
 const step = (name, body) => ({ name, eval: `(() => { const { G, cam } = DF; G.manual = true; ${body} })()` });
 // cave 99, every enemy gone, one of the type 4 m in front of the player and facing them
 const arena = (name, type, body) => step(name, `DF.newRun(99); DF.show("play"); G.state = "play"; const p = G.player, w = G.world;
@@ -86,7 +86,7 @@ Steps, using the husk as the body under test (`e.type` is set to a test key afte
 
 - [ ] **Step 2: Run them to see them fail**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t23.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t23.mjs node frontend/test.mjs smoke`
 Expected: FAIL, with `DF.EBEH` and `DF.makeEnemy` undefined.
 
 - [ ] **Step 3: Implement the hooks**
@@ -102,13 +102,13 @@ Expected: FAIL, with `DF.EBEH` and `DF.makeEnemy` undefined.
 
 - [ ] **Step 4: Run t23 and the E suites**
 
-Run: `node build.mjs && for t in t23 t5 t6 t12 t20 t21 t22; do SCRIPT=$PWD/tests/$t.mjs node test.mjs smoke || echo FAIL $t; done`
+Run: `node frontend/build.mjs && for t in t23 t5 t6 t12 t20 t21 t22; do SCRIPT=$PWD/frontend/tests/$t.mjs node frontend/test.mjs smoke || echo FAIL $t; done`
 Expected: no `FAIL` lines. `t22` is unchanged, since no spawns change yet.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/06b_ebeh.js src/05b_dbodies.js src/06_game.js src/05_figures.js src/07_render.js src/09_main.js tests/t23.mjs
+git add frontend/src/06b_ebeh.js frontend/src/05b_dbodies.js frontend/src/06_game.js frontend/src/05_figures.js frontend/src/07_render.js frontend/src/09_main.js frontend/tests/t23.mjs
 git commit -m "feat: per-type behaviour hooks for enemies"
 ```
 
@@ -117,8 +117,8 @@ git commit -m "feat: per-type behaviour hooks for enemies"
 ### Task 2: The rat
 
 **Files:**
-- Modify: `src/06_game.js` (`EDEF.rat`), `src/06b_ebeh.js` (`EBEH.rat`), `src/05b_dbodies.js` (`EFIG.rat`, `EPOSE.rat`)
-- Test: `tests/t23.mjs`
+- Modify: `frontend/src/06_game.js` (`EDEF.rat`), `frontend/src/06b_ebeh.js` (`EBEH.rat`), `frontend/src/05b_dbodies.js` (`EFIG.rat`, `EPOSE.rat`)
+- Test: `frontend/tests/t23.mjs`
 
 **Interfaces:**
 - Consumes: `EBEH.canAttack`, `EFIG`, `EPOSE.pose` (Task 1).
@@ -146,20 +146,20 @@ git commit -m "feat: per-type behaviour hooks for enemies"
 
 - [ ] **Step 2: Run to see them fail**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t23.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t23.mjs node frontend/test.mjs smoke`
 Expected: FAIL, `EDEF.rat` undefined.
 
 - [ ] **Step 3: Implement `EDEF.rat`, `EBEH.rat`, `EFIG.rat` and `EPOSE.rat`** with the values above.
 
 - [ ] **Step 4: Run t23 and look at the three shots**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t23.mjs node test.mjs smoke`
-Expected: PASS. In `shots/t23-rat*.png`, a rat on all fours, rearing up, and flat in the water. Fix the body until it reads that way.
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t23.mjs node frontend/test.mjs smoke`
+Expected: PASS. In `frontend/shots/t23-rat*.png`, a rat on all fours, rearing up, and flat in the water. Fix the body until it reads that way.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/06_game.js src/06b_ebeh.js src/05b_dbodies.js tests/t23.mjs
+git add frontend/src/06_game.js frontend/src/06b_ebeh.js frontend/src/05b_dbodies.js frontend/tests/t23.mjs
 git commit -m "feat: the rat, which cannot attack while swimming"
 ```
 
@@ -168,8 +168,8 @@ git commit -m "feat: the rat, which cannot attack while swimming"
 ### Task 3: The drowned
 
 **Files:**
-- Modify: `src/06_game.js` (`EDEF.drowned`), `src/06b_ebeh.js` (`EBEH.drowned`), `src/05b_dbodies.js` (`EFIG.drowned`, `EPOSE.drowned`)
-- Test: `tests/t23.mjs`
+- Modify: `frontend/src/06_game.js` (`EDEF.drowned`), `frontend/src/06b_ebeh.js` (`EBEH.drowned`), `frontend/src/05b_dbodies.js` (`EFIG.drowned`, `EPOSE.drowned`)
+- Test: `frontend/tests/t23.mjs`
 
 **Interfaces:**
 - Consumes: `EBEH.hit`, the `sx, sz` shot origin, `atk.kb`, `EPOSE.after` (Task 1).
@@ -203,13 +203,13 @@ git commit -m "feat: the rat, which cannot attack while swimming"
   - "the drowned's body" pose check, as for the rat.
   - Shot `t23-drowned`, front three-quarter view, at `wait: 400`.
 
-- [ ] **Step 2: Run to see them fail**: `node build.mjs && SCRIPT=$PWD/tests/t23.mjs node test.mjs smoke` gives FAIL, `EDEF.drowned` undefined.
+- [ ] **Step 2: Run to see them fail**: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t23.mjs node frontend/test.mjs smoke` gives FAIL, `EDEF.drowned` undefined.
 - [ ] **Step 3: Implement `EDEF.drowned`, `EBEH.drowned`, `EFIG.drowned`, `EPOSE.drowned`.**
-- [ ] **Step 4: Run t23 and t6, and look at the shot.** Run `node build.mjs && for t in t23 t6; do SCRIPT=$PWD/tests/$t.mjs node test.mjs smoke || echo FAIL $t; done`, expecting no `FAIL`. The shot shows the cover held forward and plainly round.
+- [ ] **Step 4: Run t23 and t6, and look at the shot.** Run `node frontend/build.mjs && for t in t23 t6; do SCRIPT=$PWD/frontend/tests/$t.mjs node frontend/test.mjs smoke || echo FAIL $t; done`, expecting no `FAIL`. The shot shows the cover held forward and plainly round.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/06_game.js src/06b_ebeh.js src/05b_dbodies.js tests/t23.mjs
+git add frontend/src/06_game.js frontend/src/06b_ebeh.js frontend/src/05b_dbodies.js frontend/tests/t23.mjs
 git commit -m "feat: the drowned, whose manhole cover stops hits from the front"
 ```
 
@@ -218,8 +218,8 @@ git commit -m "feat: the drowned, whose manhole cover stops hits from the front"
 ### Task 4: The brood mother
 
 **Files:**
-- Modify: `src/06_game.js` (`EDEF.brood`, `kill`, `BROOD`), `src/06b_ebeh.js` (`EBEH.brood`), `src/05b_dbodies.js` (`EFIG.brood`, `EPOSE.brood`), `src/09_main.js` (`DF.BROOD`)
-- Test: `tests/t23.mjs`
+- Modify: `frontend/src/06_game.js` (`EDEF.brood`, `kill`, `BROOD`), `frontend/src/06b_ebeh.js` (`EBEH.brood`), `frontend/src/05b_dbodies.js` (`EFIG.brood`, `EPOSE.brood`), `frontend/src/09_main.js` (`DF.BROOD`)
+- Test: `frontend/tests/t23.mjs`
 
 **Interfaces:**
 - Consumes: `EBEH.step`, `EBEH.chase` (Task 1); type `"rat"` (Task 2).
@@ -260,13 +260,13 @@ git commit -m "feat: the drowned, whose manhole cover stops hits from the front"
   - "her rats share her post": a sent-out rat's `hx, hz` equal hers, and after `DF.G.player` moves 80 m away and `DF.sim(20)`, the rat is within 3 m of her post.
   - "the brood mother's body" pose check, and shot `t23-brood` of her with two rats beside her.
 
-- [ ] **Step 2: Run to see them fail**: `node build.mjs && SCRIPT=$PWD/tests/t23.mjs node test.mjs smoke` gives FAIL, `EDEF.brood` undefined.
+- [ ] **Step 2: Run to see them fail**: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t23.mjs node frontend/test.mjs smoke` gives FAIL, `EDEF.brood` undefined.
 - [ ] **Step 3: Implement `BROOD`, `EDEF.brood`, `EBEH.brood`, the `kill` change, `EFIG.brood` and `EPOSE.brood`.**
-- [ ] **Step 4: Run t23, t6 and t12, and look at the shot.** Run `node build.mjs && for t in t23 t6 t12; do SCRIPT=$PWD/tests/$t.mjs node test.mjs smoke || echo FAIL $t; done`, expecting no `FAIL`.
+- [ ] **Step 4: Run t23, t6 and t12, and look at the shot.** Run `node frontend/build.mjs && for t in t23 t6 t12; do SCRIPT=$PWD/frontend/tests/$t.mjs node frontend/test.mjs smoke || echo FAIL $t; done`, expecting no `FAIL`.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/06_game.js src/06b_ebeh.js src/05b_dbodies.js src/09_main.js tests/t23.mjs
+git add frontend/src/06_game.js frontend/src/06b_ebeh.js frontend/src/05b_dbodies.js frontend/src/09_main.js frontend/tests/t23.mjs
 git commit -m "feat: the brood mother, which sends out rats until killed"
 ```
 
@@ -275,8 +275,8 @@ git commit -m "feat: the brood mother, which sends out rats until killed"
 ### Task 5: Placement in the sewer, and the docs
 
 **Files:**
-- Modify: `src/03c_sewer.js` (the `---- spawns ----` block of `genSewer`)
-- Modify: `tests/t22.mjs` (the spawns entry of the `genSewer` hashes only), `tests/t23.mjs`
+- Modify: `frontend/src/03c_sewer.js` (the `---- spawns ----` block of `genSewer`)
+- Modify: `frontend/tests/t22.mjs` (the spawns entry of the `genSewer` hashes only), `frontend/tests/t23.mjs`
 - Modify: `CLAUDE.md`, `README.md`
 
 **Interfaces:**
@@ -301,13 +301,13 @@ git commit -m "feat: the brood mother, which sends out rats until killed"
   - "pool rooms are unchanged": the pool-room spawns equal what `main` produced for those seeds. Record `JSON.stringify` of the pool-kind spawns for seeds 1, 5 and 9 from the current build before changing `genSewer`, and paste them into the test as the expected value.
   - Shots: `t23-fight-brood` (a brood room from its entry with the enemies awake and the player 8 m in) and `t23-fight-tunnel` (a drowned in a tunnel, player 5 m off), at `wait: 500`.
 
-- [ ] **Step 2: Run to see them fail**: `node build.mjs && SCRIPT=$PWD/tests/t23.mjs node test.mjs smoke` gives FAIL on the brood-room step.
+- [ ] **Step 2: Run to see them fail**: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t23.mjs node frontend/test.mjs smoke` gives FAIL on the brood-room step.
 - [ ] **Step 3: Implement the placement in `genSewer`.**
 - [ ] **Step 4: Update t22's spawns hash.**
   - Run t22. Only the fifth value (spawns) of each seed in "genSewer is unchanged by moving code" should differ. Copy the new values in.
   - Update the comment above it to say it was last set when brood rooms and tunnels got their D enemies.
   - If any other value moved, the placement drew from `Rn` before something else did: fix that, not the hash.
-- [ ] **Step 5: Run every suite.** Run `node build.mjs && for t in t23 t22 t5 t6 t8 t12 t20 t21; do SCRIPT=$PWD/tests/$t.mjs node test.mjs smoke || echo FAIL $t; done` (t8 uses `hub`: run it as `SCRIPT=$PWD/tests/t8.mjs node test.mjs hub`), expecting no `FAIL`. Look at both fight shots and the earlier t23 shots.
+- [ ] **Step 5: Run every suite.** Run `node frontend/build.mjs && for t in t23 t22 t5 t6 t8 t12 t20 t21; do SCRIPT=$PWD/frontend/tests/$t.mjs node frontend/test.mjs smoke || echo FAIL $t; done` (t8 uses `hub`: run it as `SCRIPT=$PWD/frontend/tests/t8.mjs node frontend/test.mjs hub`), expecting no `FAIL`. Look at both fight shots and the earlier t23 shots.
 - [ ] **Step 6: Update the docs.**
   - **`CLAUDE.md`:**
     - A new "Enemy behaviours" part under Enemies: `EBEH` and its hooks, `footOk` and `keepFooting`, `EFIG` and `EPOSE`, `atk.kb`, and the `sx, sz` shot origin that only hit hooks read.
@@ -320,7 +320,7 @@ git commit -m "feat: the brood mother, which sends out rats until killed"
 - [ ] **Step 7: Commit**
 
 ```bash
-git add src/03c_sewer.js tests/t22.mjs tests/t23.mjs CLAUDE.md README.md
+git add frontend/src/03c_sewer.js frontend/tests/t22.mjs frontend/tests/t23.mjs CLAUDE.md README.md
 git commit -m "feat: brood rooms and sewer tunnels get their D enemies
 
 genSewer's spawns hash in t22 changes on purpose: brood rooms and tunnel

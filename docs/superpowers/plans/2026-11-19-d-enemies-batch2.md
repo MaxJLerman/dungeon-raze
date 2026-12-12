@@ -6,14 +6,14 @@
 
 **Architecture:** Batch 1's hooks (`EBEH` in `06b_ebeh.js`) carry each type's behaviour. One flag on `EDEF`, `bound`, marks types that may not leave their footing, and one predicate, `bound(e)`, replaces hand-written boss and dummy checks in the class tools. Being grabbed is one player state with one entry point (`grabPlayer`), and the new effects (poison clouds, a shocked pool) get their own update and drawing.
 
-**Tech Stack:** Plain JavaScript concatenated into one scope by `build.mjs`, the game's own WebGL renderer, headless Chromium tests through `test.mjs`.
+**Tech Stack:** Plain JavaScript concatenated into one scope by `frontend/build.mjs`, the game's own WebGL renderer, headless Chromium tests through `frontend/test.mjs`.
 
 **Spec:** `docs/superpowers/specs/2026-11-19-d-enemies-design.md` (batch 2, including its "Notes for batch 2 from batch 1's review"; read `CLAUDE.md` first, especially "Enemy behaviours").
 
 ## Global Constraints
 
-- All `src/*.js` files are concatenated in sorted filename order into one function scope: declare each name once across `src/`, no imports, no dependencies, nothing loaded from other sites.
-- `node build.mjs` after every source change; the page that runs is `dist/index.html` (not committed).
+- All `frontend/src/*.js` files are concatenated in sorted filename order into one function scope: declare each name once across `frontend/src/`, no imports, no dependencies, nothing loaded from other sites.
+- `node frontend/build.mjs` after every source change; the page that runs is `frontend/dist/index.html` (not committed).
 - Water is read only through `world.waterAt` and `world.bodyAt`; never test whether the world is the sewer.
 - Every new way of moving an enemy goes through `eStep`. All damage to enemies goes through `hitEnemy`, all damage to the player through `hurtPlayer`.
 - Every new way of hitting or targeting an enemy skips a falling enemy and respects the dummy, as `CLAUDE.md` lists; from Task 1 on it also skips an enemy with `e.hidden` set.
@@ -21,7 +21,7 @@
 - `genSewer`'s mesh, materials, water, pieces and dressing hashes in `t22` do not move. Only its spawns hash changes, in Task 7, on purpose, and the commit says so.
 - D stays out of `LIVE_GRADES` (it opens when the crocodile lands, project 3). Tests make D live with `DF.LIVE_GRADES.add("D")`.
 - No change to the classes, controls or touch layout. Being grabbed uses the dodge input every device already has (`hit("dodge")`, which reads keys, `T:dodge` and the pad).
-- Commit messages: no `Co-Authored-By` or `Claude-Session` trailers. Never commit `new-names.txt`, `tests/codes.local.*` or `shots/`.
+- Commit messages: no `Co-Authored-By` or `Claude-Session` trailers. Never commit `new-names.txt`, `frontend/tests/codes.local.*` or `frontend/shots/`.
 - Numbers below are starting values from the spec, to be tuned later; use them as given.
 
 ## Review Focus
@@ -37,14 +37,14 @@
 ### Task 1: Shared support for bound types
 
 **Files:**
-- Modify: `src/06b_ebeh.js` (`bound`, `waterFoot`, `keepFooting`)
-- Modify: `src/06_game.js`:
+- Modify: `frontend/src/06b_ebeh.js` (`bound`, `waterFoot`, `keepFooting`)
+- Modify: `frontend/src/06_game.js`:
   - the class tools: `grappleLight`, the `execute` case's Sapper and Riftwalker branches, `riftBodies`, `holesUpdate`;
   - the targeting and hit code: `separate`, `setRoute`, `hitEnemy`, `pickLock`, `aimYaw`, `aimRanged`, `kill`'s relock;
   - the `chase` case of `enemyUpdate` (the `goal` hook);
   - the pack code: `seeingMate`, `callPack`.
-- Modify: `src/07_render.js` (where `e.vis` is set), `src/09_main.js` (`DF.bound`, `DF.waterFoot`, `DF.keepFooting`)
-- Test: `tests/t24.mjs` (new; copy `t23`'s `step` and `arena` helpers)
+- Modify: `frontend/src/07_render.js` (where `e.vis` is set), `frontend/src/09_main.js` (`DF.bound`, `DF.waterFoot`, `DF.keepFooting`)
+- Test: `frontend/tests/t24.mjs` (new; copy `t23`'s `step` and `arena` helpers)
 
 **Interfaces:**
 - Produces, in `06b_ebeh.js`:
@@ -72,7 +72,7 @@
   - The Riftwalker's execution does not drop it (sparks in place, as for the boss).
   - `riftBodies` and `holesUpdate` skip it.
 
-- [ ] **Step 1: Write the failing tests** in `tests/t24.mjs`. Use a test type registered in the test: `DF.EDEF.__w = { ...DF.EDEF.rat, bound: "water" }` and `DF.EBEH.__w = { foot: DF.waterFoot }`. Run them in a real sewer pool: `DF.LIVE_GRADES.add("D"); DF.newRun(5, "D")`, take a pool room's largest body, and place the enemy on one of its points with `waterAt === 1`.
+- [ ] **Step 1: Write the failing tests** in `frontend/tests/t24.mjs`. Use a test type registered in the test: `DF.EDEF.__w = { ...DF.EDEF.rat, bound: "water" }` and `DF.EBEH.__w = { foot: DF.waterFoot }`. Run them in a real sewer pool: `DF.LIVE_GRADES.add("D"); DF.newRun(5, "D")`, take a pool room's largest body, and place the enemy on one of its points with `waterAt === 1`.
   - "a water-bound body stays in its own pool":
     - `DF.eStep` 10 m toward the nearest dry floor leaves `waterFoot` true.
     - So does `e.kx = 40` followed by `DF.sim(0.3)`.
@@ -94,20 +94,20 @@
 
 - [ ] **Step 2: Run them to see them fail**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t24.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t24.mjs node frontend/test.mjs smoke`
 Expected: FAIL, with `DF.waterFoot` undefined.
 
 - [ ] **Step 3: Implement** the interfaces above. Keep E's arithmetic exactly: in `separate`, the weight stays `a.def.boss ? 0 : b.def.boss ? 1 : 0.5` for unbound pairs. Build each new condition so that it reduces to the old one when `bound`, `hidden`, `safe` and `ambush` are all unset.
 
 - [ ] **Step 4: Run t24, t23 and the E suites**
 
-Run: `node build.mjs && for t in t24 t23 t5 t6 t12 t20 t21 t22; do SCRIPT=$PWD/tests/$t.mjs node test.mjs smoke || echo FAIL $t; done`
+Run: `node frontend/build.mjs && for t in t24 t23 t5 t6 t12 t20 t21 t22; do SCRIPT=$PWD/frontend/tests/$t.mjs node frontend/test.mjs smoke || echo FAIL $t; done`
 Expected: no `FAIL` lines.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/06b_ebeh.js src/06_game.js src/07_render.js src/09_main.js tests/t24.mjs
+git add frontend/src/06b_ebeh.js frontend/src/06_game.js frontend/src/07_render.js frontend/src/09_main.js frontend/tests/t24.mjs
 git commit -m "feat: shared rules for enemies bound to water or walls"
 ```
 
@@ -116,9 +116,9 @@ git commit -m "feat: shared rules for enemies bound to water or walls"
 ### Task 2: Being held
 
 **Files:**
-- Modify: `src/06_game.js` (`HOLD`, `grabPlayer`, `heldUpdate`, `releaseHold`, `playerUpdate`, `hurtPlayer`, `playerDie`, `resetRun`, `respawn`)
-- Modify: `src/07_render.js` (`posePlayer`: a `held` pose), `src/08_hud.js` (the prompt), `src/09_main.js` (DF names)
-- Test: `tests/t24.mjs`
+- Modify: `frontend/src/06_game.js` (`HOLD`, `grabPlayer`, `heldUpdate`, `releaseHold`, `playerUpdate`, `hurtPlayer`, `playerDie`, `resetRun`, `respawn`)
+- Modify: `frontend/src/07_render.js` (`posePlayer`: a `held` pose), `frontend/src/08_hud.js` (the prompt), `frontend/src/09_main.js` (DF names)
+- Test: `frontend/tests/t24.mjs`
 
 **Interfaces:**
 - Produces:
@@ -167,13 +167,13 @@ git commit -m "feat: shared rules for enemies bound to water or walls"
   - "dying while held ends the hold": with hp at 3 and `dps: 10`, the player dies. `p.hold` is null and the holder is in `rec`. After `DF.respawn()` the player is `free`.
   - "the prompt names the dodge input": while held, the HUD prompt element (the one the Execute prompt uses) contains `Break free`. Wait two animation frames, as t10 does.
 
-- [ ] **Step 2: Run to see them fail**: `node build.mjs && SCRIPT=$PWD/tests/t24.mjs node test.mjs smoke` gives FAIL, with `DF.grabPlayer` undefined.
+- [ ] **Step 2: Run to see them fail**: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t24.mjs node frontend/test.mjs smoke` gives FAIL, with `DF.grabPlayer` undefined.
 - [ ] **Step 3: Implement** the interfaces above, and a `held` pose in `posePlayer`: arms up and struggling, body twisting, with a jolt on each mash.
-- [ ] **Step 4: Run t24, t6, t16 (pad, `smoke`) and t18 (`hub`)**: `node build.mjs && for t in t24 t6 t16; do SCRIPT=$PWD/tests/$t.mjs node test.mjs smoke || echo FAIL $t; done; SCRIPT=$PWD/tests/t18.mjs node test.mjs hub || echo FAIL t18`, expecting no `FAIL`. Then run `node tests/touch-all.mjs tests/t14.mjs`, expecting every device to pass.
+- [ ] **Step 4: Run t24, t6, t16 (pad, `smoke`) and t18 (`hub`)**: `node frontend/build.mjs && for t in t24 t6 t16; do SCRIPT=$PWD/frontend/tests/$t.mjs node frontend/test.mjs smoke || echo FAIL $t; done; SCRIPT=$PWD/frontend/tests/t18.mjs node frontend/test.mjs hub || echo FAIL t18`, expecting no `FAIL`. Then run `node frontend/tests/touch-all.mjs frontend/tests/t14.mjs`, expecting every device to pass.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/06_game.js src/07_render.js src/08_hud.js src/09_main.js tests/t24.mjs
+git add frontend/src/06_game.js frontend/src/07_render.js frontend/src/08_hud.js frontend/src/09_main.js frontend/tests/t24.mjs
 git commit -m "feat: a held player state, broken by mashing dodge"
 ```
 
@@ -182,9 +182,9 @@ git commit -m "feat: a held player state, broken by mashing dodge"
 ### Task 3: The bloater and its poison cloud
 
 **Files:**
-- Modify: `src/06_game.js` (`EDEF.bloater`, `CLOUD`, `G.clouds`, `cloudsUpdate`, `resetRun`, `respawn`, `update`), `src/06b_ebeh.js` (`EBEH.bloater`), `src/05b_dbodies.js` (`EFIG.bloater`, `EPOSE.bloater`)
-- Create: `src/07b_dfx.js` (`drawClouds()`, called where `07_render.js` draws other effects)
-- Test: `tests/t24.mjs`
+- Modify: `frontend/src/06_game.js` (`EDEF.bloater`, `CLOUD`, `G.clouds`, `cloudsUpdate`, `resetRun`, `respawn`, `update`), `frontend/src/06b_ebeh.js` (`EBEH.bloater`), `frontend/src/05b_dbodies.js` (`EFIG.bloater`, `EPOSE.bloater`)
+- Create: `frontend/src/07b_dfx.js` (`drawClouds()`, called where `07_render.js` draws other effects)
+- Test: `frontend/tests/t24.mjs`
 
 **Interfaces:**
 - Consumes: `bound`, `waterFoot` (Task 1); `hurtPlayer` with `atk.dot` (Task 2).
@@ -208,13 +208,13 @@ git commit -m "feat: a held player state, broken by mashing dodge"
   - "a cloud can burst another bloater": a second bloater 1 m from the first dies within 3 s, and a second cloud appears.
   - Shot `t24-bloater`: one on sewer pool water, 3 m from the camera, at `wait: 400`. Shot `t24-cloud`: the cloud a moment after a burst.
 
-- [ ] **Step 2: Run to see them fail**: `node build.mjs && SCRIPT=$PWD/tests/t24.mjs node test.mjs smoke` gives FAIL, with `EDEF.bloater` undefined.
+- [ ] **Step 2: Run to see them fail**: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t24.mjs node frontend/test.mjs smoke` gives FAIL, with `EDEF.bloater` undefined.
 - [ ] **Step 3: Implement** the bloater, the clouds and their drawing.
-- [ ] **Step 4: Run t24 and t23, and look at both shots**: `node build.mjs && for t in t24 t23; do SCRIPT=$PWD/tests/$t.mjs node test.mjs smoke || echo FAIL $t; done`, expecting no `FAIL`. The bloater reads as a swollen sac floating on the water, and the cloud as green gas.
+- [ ] **Step 4: Run t24 and t23, and look at both shots**: `node frontend/build.mjs && for t in t24 t23; do SCRIPT=$PWD/frontend/tests/$t.mjs node frontend/test.mjs smoke || echo FAIL $t; done`, expecting no `FAIL`. The bloater reads as a swollen sac floating on the water, and the cloud as green gas.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/06_game.js src/06b_ebeh.js src/05b_dbodies.js src/07b_dfx.js src/07_render.js tests/t24.mjs
+git add frontend/src/06_game.js frontend/src/06b_ebeh.js frontend/src/05b_dbodies.js frontend/src/07b_dfx.js frontend/src/07_render.js frontend/tests/t24.mjs
 git commit -m "feat: the bloater, which bursts into a poison cloud"
 ```
 
@@ -223,8 +223,8 @@ git commit -m "feat: the bloater, which bursts into a poison cloud"
 ### Task 4: The eel
 
 **Files:**
-- Modify: `src/06_game.js` (`EDEF.eel`, `EEL`, `G.shocks`, `resetRun`, `respawn`), `src/06b_ebeh.js` (`EBEH.eel`), `src/05b_dbodies.js` (`EFIG.eel`, `EPOSE.eel`), `src/07b_dfx.js` (`drawShocks()`)
-- Test: `tests/t24.mjs`
+- Modify: `frontend/src/06_game.js` (`EDEF.eel`, `EEL`, `G.shocks`, `resetRun`, `respawn`), `frontend/src/06b_ebeh.js` (`EBEH.eel`), `frontend/src/05b_dbodies.js` (`EFIG.eel`, `EPOSE.eel`), `frontend/src/07b_dfx.js` (`drawShocks()`)
+- Test: `frontend/tests/t24.mjs`
 
 **Interfaces:**
 - Consumes: `bound`, `waterFoot`, `e.safe` (Task 1); the bloater (Task 3), for the chain test.
@@ -259,13 +259,13 @@ git commit -m "feat: the bloater, which bursts into a poison cloud"
   - "it stays in its pool", as in Task 1.
   - Shots: `t24-eel` (surfaced, biting at a shore) and `t24-eel-shock` (the shocked pool lit while another is dark), at `wait: 400`.
 
-- [ ] **Step 2: Run to see them fail**: `node build.mjs && SCRIPT=$PWD/tests/t24.mjs node test.mjs smoke` gives FAIL, with `EDEF.eel` undefined.
+- [ ] **Step 2: Run to see them fail**: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t24.mjs node frontend/test.mjs smoke` gives FAIL, with `EDEF.eel` undefined.
 - [ ] **Step 3: Implement** the eel, the shock and its drawing.
-- [ ] **Step 4: Run t24 and t23, and look at both shots**: `node build.mjs && for t in t24 t23; do SCRIPT=$PWD/tests/$t.mjs node test.mjs smoke || echo FAIL $t; done`, expecting no `FAIL`. The lit pool must be plainly that one pool.
+- [ ] **Step 4: Run t24 and t23, and look at both shots**: `node frontend/build.mjs && for t in t24 t23; do SCRIPT=$PWD/frontend/tests/$t.mjs node frontend/test.mjs smoke || echo FAIL $t; done`, expecting no `FAIL`. The lit pool must be plainly that one pool.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/06_game.js src/06b_ebeh.js src/05b_dbodies.js src/07b_dfx.js tests/t24.mjs
+git add frontend/src/06_game.js frontend/src/06b_ebeh.js frontend/src/05b_dbodies.js frontend/src/07b_dfx.js frontend/tests/t24.mjs
 git commit -m "feat: the eel, which shocks the whole pool it is in"
 ```
 
@@ -274,8 +274,8 @@ git commit -m "feat: the eel, which shocks the whole pool it is in"
 ### Task 5: The siren
 
 **Files:**
-- Modify: `src/06_game.js` (`EDEF.siren`, `SIREN`), `src/06b_ebeh.js` (`EBEH.siren`), `src/05b_dbodies.js` (`EFIG.siren`, `EPOSE.siren`), `src/07b_dfx.js` (the song's drawing)
-- Test: `tests/t24.mjs`
+- Modify: `frontend/src/06_game.js` (`EDEF.siren`, `SIREN`), `frontend/src/06b_ebeh.js` (`EBEH.siren`), `frontend/src/05b_dbodies.js` (`EFIG.siren`, `EPOSE.siren`), `frontend/src/07b_dfx.js` (the song's drawing)
+- Test: `frontend/tests/t24.mjs`
 
 **Interfaces:**
 - Consumes: `bound`, `waterFoot` (Task 1); `grabPlayer`, `HOLD`, `p.hold` and the holder's `hold` state (Task 2).
@@ -309,13 +309,13 @@ git commit -m "feat: the eel, which shocks the whole pool it is in"
   - "she can be hit from dry floor when she comes to the edge": with her alerted and the player on the bank, within 10 s she comes within the Fighter's light-attack range of the player, and a `hitEnemy` call then lowers her hp.
   - Shots: `t24-siren` (idle, low in the water, 4 m from the camera), `t24-siren-lunge` (half way through the lunge's wind) and `t24-siren-hold` (the player held in her pool), at `wait: 400`.
 
-- [ ] **Step 2: Run to see them fail**: `node build.mjs && SCRIPT=$PWD/tests/t24.mjs node test.mjs smoke` gives FAIL, with `EDEF.siren` undefined.
+- [ ] **Step 2: Run to see them fail**: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t24.mjs node frontend/test.mjs smoke` gives FAIL, with `EDEF.siren` undefined.
 - [ ] **Step 3: Implement** the siren, her song and her drawing.
-- [ ] **Step 4: Run t24, t23 and t6, and look at the three shots**: `node build.mjs && for t in t24 t23 t6; do SCRIPT=$PWD/tests/$t.mjs node test.mjs smoke || echo FAIL $t; done`, expecting no `FAIL`. She reads as a figure in the water with a tail, plainly not a husk.
+- [ ] **Step 4: Run t24, t23 and t6, and look at the three shots**: `node frontend/build.mjs && for t in t24 t23 t6; do SCRIPT=$PWD/frontend/tests/$t.mjs node frontend/test.mjs smoke || echo FAIL $t; done`, expecting no `FAIL`. She reads as a figure in the water with a tail, plainly not a husk.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/06_game.js src/06b_ebeh.js src/05b_dbodies.js src/07b_dfx.js tests/t24.mjs
+git add frontend/src/06_game.js frontend/src/06b_ebeh.js frontend/src/05b_dbodies.js frontend/src/07b_dfx.js frontend/tests/t24.mjs
 git commit -m "feat: the siren, who drags the player into her pool"
 ```
 
@@ -324,8 +324,8 @@ git commit -m "feat: the siren, who drags the player into her pool"
 ### Task 6: The drain grabber
 
 **Files:**
-- Modify: `src/06_game.js` (`EDEF.grabber`, `GRAB`), `src/06b_ebeh.js` (`EBEH.grabber`), `src/05b_dbodies.js` (`EFIG.grabber`, `EPOSE.grabber`)
-- Test: `tests/t24.mjs`
+- Modify: `frontend/src/06_game.js` (`EDEF.grabber`, `GRAB`), `frontend/src/06b_ebeh.js` (`EBEH.grabber`), `frontend/src/05b_dbodies.js` (`EFIG.grabber`, `EPOSE.grabber`)
+- Test: `frontend/tests/t24.mjs`
 
 **Interfaces:**
 - Consumes: `bound`, `wallFoot`, `e.hidden`, `ambush` (Task 1); `grabPlayer` and the holder's `hold` state (Task 2).
@@ -354,13 +354,13 @@ git commit -m "feat: the siren, who drags the player into her pool"
   - "it never moves and never joins a pack": its position is unchanged after a fight's worth of `DF.sim(10)` with knockback forced. A rat that sees the player does not wake it.
   - Shots: `t24-grabber` (reaching out of a grate at the player, during act) and `t24-grabber-hold`, at `wait: 400`.
 
-- [ ] **Step 2: Run to see them fail**: `node build.mjs && SCRIPT=$PWD/tests/t24.mjs node test.mjs smoke` gives FAIL, with `EDEF.grabber` undefined.
+- [ ] **Step 2: Run to see them fail**: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t24.mjs node frontend/test.mjs smoke` gives FAIL, with `EDEF.grabber` undefined.
 - [ ] **Step 3: Implement** the grabber and its arm.
-- [ ] **Step 4: Run t24, t23 and t10 (HUD), and look at both shots**: `node build.mjs && for t in t24 t23 t10; do SCRIPT=$PWD/tests/$t.mjs node test.mjs smoke || echo FAIL $t; done`, expecting no `FAIL`. The arm plainly comes out of the grate.
+- [ ] **Step 4: Run t24, t23 and t10 (HUD), and look at both shots**: `node frontend/build.mjs && for t in t24 t23 t10; do SCRIPT=$PWD/frontend/tests/$t.mjs node frontend/test.mjs smoke || echo FAIL $t; done`, expecting no `FAIL`. The arm plainly comes out of the grate.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/06_game.js src/06b_ebeh.js src/05b_dbodies.js tests/t24.mjs
+git add frontend/src/06_game.js frontend/src/06b_ebeh.js frontend/src/05b_dbodies.js frontend/tests/t24.mjs
 git commit -m "feat: the drain grabber, an arm in a tunnel grate"
 ```
 
@@ -369,8 +369,8 @@ git commit -m "feat: the drain grabber, an arm in a tunnel grate"
 ### Task 7: Placement, and the docs
 
 **Files:**
-- Modify: `src/03c_sewer.js` (the spawn block of `genSewer`, plus a draw-free `crossingOf(n)` beside it)
-- Modify: `tests/t22.mjs` (the spawns value of the `genSewer` hashes only), `tests/t23.mjs` (its pool-room stand-in step now expects D types), `tests/t24.mjs`
+- Modify: `frontend/src/03c_sewer.js` (the spawn block of `genSewer`, plus a draw-free `crossingOf(n)` beside it)
+- Modify: `frontend/tests/t22.mjs` (the spawns value of the `genSewer` hashes only), `frontend/tests/t23.mjs` (its pool-room stand-in step now expects D types), `frontend/tests/t24.mjs`
 - Modify: `CLAUDE.md`, `README.md`
 
 **Interfaces:**
@@ -401,10 +401,10 @@ git commit -m "feat: the drain grabber, an arm in a tunnel grate"
   - Update `t23`'s pool-room step, which expects `PACK.pool`'s E types, to expect the new mix, or delete it in favour of the t24 step. Say which in the commit.
   - Shots: `t24-fight-pool-siren` (a siren room from its entry, enemies awake) and `t24-fight-pool-eel` (an eel room), at `wait: 500`.
 
-- [ ] **Step 2: Run to see them fail**: `node build.mjs && SCRIPT=$PWD/tests/t24.mjs node test.mjs smoke` gives FAIL on "no E types in D".
+- [ ] **Step 2: Run to see them fail**: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t24.mjs node frontend/test.mjs smoke` gives FAIL on "no E types in D".
 - [ ] **Step 3: Implement `crossingOf` and the placement.**
 - [ ] **Step 4: Update t22's spawns hash.** Only the fifth value of each seed may differ. If any other value moves, a draw moved: fix the code, not the hash. Update the comment above it.
-- [ ] **Step 5: Run every suite.** Run `node build.mjs && for t in t24 t23 t22 t5 t6 t10 t12 t16 t20 t21; do SCRIPT=$PWD/tests/$t.mjs node test.mjs smoke || echo FAIL $t; done; for t in t8 t18; do SCRIPT=$PWD/tests/$t.mjs node test.mjs hub || echo FAIL $t; done`, expecting no `FAIL`. Look at both fight shots and every earlier t24 shot.
+- [ ] **Step 5: Run every suite.** Run `node frontend/build.mjs && for t in t24 t23 t22 t5 t6 t10 t12 t16 t20 t21; do SCRIPT=$PWD/frontend/tests/$t.mjs node frontend/test.mjs smoke || echo FAIL $t; done; for t in t8 t18; do SCRIPT=$PWD/frontend/tests/$t.mjs node frontend/test.mjs hub || echo FAIL $t; done`, expecting no `FAIL`. Look at both fight shots and every earlier t24 shot.
 - [ ] **Step 6: Update the docs.**
   - **`CLAUDE.md`:**
     - `bound`, `waterFoot`, `wallFoot` and the class-tool rule.
@@ -417,7 +417,7 @@ git commit -m "feat: the drain grabber, an arm in a tunnel grate"
 - [ ] **Step 7: Commit**
 
 ```bash
-git add src/03c_sewer.js tests/t22.mjs tests/t23.mjs tests/t24.mjs CLAUDE.md README.md
+git add frontend/src/03c_sewer.js frontend/tests/t22.mjs frontend/tests/t23.mjs frontend/tests/t24.mjs CLAUDE.md README.md
 git commit -m "feat: pool rooms, gutters and grates get their D enemies
 
 genSewer's spawns hash in t22 changes on purpose: pool rooms now place

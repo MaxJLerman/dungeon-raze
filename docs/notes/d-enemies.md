@@ -587,7 +587,7 @@ the exit, her growths, the swallow, the root lanes and the bad trip
   running out over the floor to its reach (dark blobs with her glow in a
   thin ribbon along each) and a ring at the reach; in the act a ring of
   roots breaking up and a pale wave running out to it; a fading ring after.
-- **Her shots** (`tests/t41.mjs`): `t41-lanes-tell` (from above and
+- **Her shots** (`frontend/tests/t41.mjs`): `t41-lanes-tell` (from above and
   behind the player: the four teal lines crossing at them) and
   `t41-lanes-run` (the heads two thirds of the way in, the torn trails behind and the
   lines ahead); and `t41-mother` (her awake in the heart, the
@@ -690,7 +690,7 @@ clear line from the healer (`wardSees`). Each D type, checked one by one
   wind-up), the plates of its tunnel phase (aloft, thrown from its own
   `step`'s `throwWind`, and shots besides), the falling ceiling (no enemy)
   and anything while it is under (hidden). Its fall bloaters are bloaters.
-  Its own case is in `tests/t25.mjs` ("the healer's guardian strikes its
+  Its own case is in `frontend/tests/t25.mjs` ("the healer's guardian strikes its
   wind-up on land and does not cancel it": b1 wound up, struck for damage,
   still in `wind`), as it needs its cavern; the boss rule is also the
   Warden's step in t36.
@@ -758,19 +758,19 @@ D type plays online yet (D is sealed in co-op).
 
 ## Tests
 
-- Run `tests/t23.mjs` after any change to `06b_ebeh.js`, the D enemies, their
+- Run `frontend/tests/t23.mjs` after any change to `06b_ebeh.js`, the D enemies, their
   bodies or where the sewer places them:
-  `SCRIPT=$PWD/tests/t23.mjs node test.mjs smoke`. It checks each hook, the rat,
+  `SCRIPT=$PWD/frontend/tests/t23.mjs node frontend/test.mjs smoke`. It checks each hook, the rat,
   drowned and brood mother (the cover over every kind of hit, her timer and
   cap, her rats' rewards and post), their bodies in every state, and the
   placement over seeds 1 to 12 (brood rooms and tunnels; pool rooms are t24's).
-  Shots go to `shots/` (`t23-rat*`, `t23-drowned`,
+  Shots go to `frontend/shots/` (`t23-rat*`, `t23-drowned`,
   `t23-brood`, and `t23-fight-brood` and `t23-fight-tunnel`, which are the
   enemies awake in a real sewer): look at them.
-- Run `tests/t40.mjs` after any change to the Grove's enemies (the spore
+- Run `frontend/tests/t40.mjs` after any change to the Grove's enemies (the spore
   puffer, the root crawler, the spore cloud, the root, the wailcap, the
   lurkcap, the overgrown types or `clingFloor`):
-  `SCRIPT=$PWD/tests/t40.mjs node test.mjs smoke`. It checks their tables, the
+  `SCRIPT=$PWD/frontend/tests/t40.mjs node frontend/test.mjs smoke`. It checks their tables, the
   swell and a spray that blots (not through a guard, a dodge or a stalk), the spore
   cloud (blots, hurts nobody) beside the bloater's (unchanged), the crawler
   hidden while it comes, its tell before the snare, the root (`player.md`);
@@ -785,8 +785,8 @@ D type plays online yet (D is sealed in co-op).
   heart and her chamber away (`w.heart = null`, `w.boss = null`), so
   `G.inBoss` stays false in it, and its later shots move the player and
   the enemies into a glade with nothing tall in the camera's way.
-- Run `tests/t41.mjs` after any change to the Pale Mother or the shared
-  boss marks: `SCRIPT=$PWD/tests/t41.mjs node test.mjs smoke`. Beside the
+- Run `frontend/tests/t41.mjs` after any change to the Pale Mother or the shared
+  boss marks: `SCRIPT=$PWD/frontend/tests/t41.mjs node frontend/test.mjs smoke`. Beside the
   shared pieces (a boss's own line, stage timing, a hold's press and limit)
   it checks her place in Groves 1, 7 and 99 (one spawn at `w.boss`, pushed
   last), that 10 s awake with the player circling at 8 m never moves her
@@ -837,10 +837,10 @@ D type plays online yet (D is sealed in co-op).
   camera and meet at the player. Eight shots (above, and `t41-growths`,
   `t41-swallow-tell` and `t41-swallow-inside`, the last also with
   `DEVICE=iphone-se`): look at them.
-- Run `tests/t24.mjs` after any change to the shared rules for bound types,
+- Run `frontend/tests/t24.mjs` after any change to the shared rules for bound types,
   hidden or safe enemies, the held state, or the bloater, eel, siren and
   drain grabber, and after any change to where they are placed:
-  `SCRIPT=$PWD/tests/t24.mjs node test.mjs smoke`. It builds test types
+  `SCRIPT=$PWD/frontend/tests/t24.mjs node frontend/test.mjs smoke`. It builds test types
   (`__w`, `__b`, `__a`) inside each step and deletes them after, checks the
   hooks on a real pool of D (seed 5), the hold, the cloud, the shock, the
   song and drag, the grate, and over seeds 1 to 12 the placement (no E type
@@ -851,7 +851,7 @@ D type plays online yet (D is sealed in co-op).
   she stays put; `HOPSET` takes the first pool room of seed 5 with a body
   further than a leap from another (room 2: A 1, B 2, F 3) for her moves
   between pools. Shots
-  go to `shots/t24-*`: look at them, above all `t24-fight-pool-siren` and
+  go to `frontend/shots/t24-*`: look at them, above all `t24-fight-pool-siren` and
   `t24-fight-pool-eel`, which are real pool rooms with everything awake.
 
 ## Known problems

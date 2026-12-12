@@ -4,20 +4,20 @@
 
 **Goal:** Three inspectable plaques in the hall, a code that unlocks a hidden class, and that class, the Enforcer, fully playable.
 
-**Architecture:** Everything is plain code in the concatenated `src/*.js` scope. The Enforcer is a new `CLASSES` entry with new `MOVES`, a `useTool` branch (sticky bomb, tracked in `G.bombs`) and a `useSpecial` branch (grapple, player state `grapple`). Plaques are a list in `03b_hub.js` that `genHub` builds meshes from. Inspecting is a player state, `inspect`, that holds `G.insp`, steers the camera in `camUpdate` and drives an HTML card from the HUD. Codes are hashed and matched against a rolling buffer of symbols.
+**Architecture:** Everything is plain code in the concatenated `frontend/src/*.js` scope. The Enforcer is a new `CLASSES` entry with new `MOVES`, a `useTool` branch (sticky bomb, tracked in `G.bombs`) and a `useSpecial` branch (grapple, player state `grapple`). Plaques are a list in `03b_hub.js` that `genHub` builds meshes from. Inspecting is a player state, `inspect`, that holds `G.insp`, steers the camera in `camUpdate` and drives an HTML card from the HUD. Codes are hashed and matched against a rolling buffer of symbols.
 
-**Tech Stack:** Vanilla JS, own WebGL renderer, headless Chromium tests through `test.mjs`.
+**Tech Stack:** Vanilla JS, own WebGL renderer, headless Chromium tests through `frontend/test.mjs`.
 
 **Spec:** `docs/superpowers/specs/2026-11-17-plaques-and-enforcer-design.md`. Read it and `CLAUDE.md` before starting any task.
 
 ## Global Constraints
 
-- Declare every name once across all of `src/`. Check with `grep -n "name" src/*.js` before adding one.
-- `node build.mjs` after every source change. Tests run against `dist/index.html`.
+- Declare every name once across all of `frontend/src/`. Check with `grep -n "name" frontend/src/*.js` before adding one.
+- `node frontend/build.mjs` after every source change. Tests run against `frontend/dist/index.html`.
 - No dependencies, no network requests, no textures. Text in the world is HTML placed with `R.toScreen`.
-- A plain code never appears in a committed file, commit message, test or comment. Only its hash is committed. The plain code lives in `tests/codes.local.json`, which is gitignored.
+- A plain code never appears in a committed file, commit message, test or comment. Only its hash is committed. The plain code lives in `frontend/tests/codes.local.json`, which is gitignored.
 - No skull emblem or anything else recognisable from an existing vigilante character on the Enforcer.
-- Every touch control position comes from `touchLayout`; `layoutProblems` must pass on every device in `tests/devices.mjs`.
+- Every touch control position comes from `touchLayout`; `layoutProblems` must pass on every device in `frontend/tests/devices.mjs`.
 - Storage that is missing or throws changes nothing (wrap in `try`).
 - `G.world` from `genWorld` and from `genHub` have the same fields: a new hall field gets an empty value in the cave.
 - Commit messages carry no `Co-Authored-By` or `Claude-Session` trailers.
@@ -37,25 +37,25 @@
 
 | File | Change |
 | --- | --- |
-| `src/06_game.js` | Bindings, `CLASSES.enforcer`, Enforcer `MOVES`, sticky bomb and grapple, `UNLOCKED`, code hashing and matching, `inspect` state, `PLAQUE_CODES` |
-| `src/03b_hub.js` | `hubPlaques()`, `plaqueFront()`, plaque meshes, glow, `plaques` field |
-| `src/03_world.js` | `plaques: []` in the cave world |
-| `src/05_figures.js` | Enforcer branch of `makePlayerFig` |
-| `src/07_render.js` | Enforcer poses, `bullet` and `sticky` projectiles, bombs, grapple line |
-| `src/04_audio.js` | `SFX.gun`, `SFX.shotgun`, `SFX.beep`, `SFX.hook`, `SFX.unlock` |
-| `src/08_hud.js` | Inspect prompt, plaque card |
-| `src/08b_touchlayout.js` | `prompt`, `close` and `dpad` entries |
-| `src/08c_touch.js` | Fingers on prompt, close and D-pad |
-| `src/08d_pad.js` | No camera turn while inspecting |
-| `src/09_main.js` | Camera in `inspect`, picker filter, `DF` exports, close on leaving play |
-| `index.tpl.html` | `#plaque` card markup and styles |
-| `tests/t18.mjs` | New: bindings, unlocks, plaques, inspect, codes (desktop, `hub` mode) |
-| `tests/t19.mjs` | New: plaques by touch (device runs, `hub` mode) |
-| `tests/t6.mjs`, `tests/t16.mjs` | Enforcer cases; new defaults |
-| `.gitignore` | `tests/codes.local.json` |
+| `frontend/src/06_game.js` | Bindings, `CLASSES.enforcer`, Enforcer `MOVES`, sticky bomb and grapple, `UNLOCKED`, code hashing and matching, `inspect` state, `PLAQUE_CODES` |
+| `frontend/src/03b_hub.js` | `hubPlaques()`, `plaqueFront()`, plaque meshes, glow, `plaques` field |
+| `frontend/src/03_world.js` | `plaques: []` in the cave world |
+| `frontend/src/05_figures.js` | Enforcer branch of `makePlayerFig` |
+| `frontend/src/07_render.js` | Enforcer poses, `bullet` and `sticky` projectiles, bombs, grapple line |
+| `frontend/src/04_audio.js` | `SFX.gun`, `SFX.shotgun`, `SFX.beep`, `SFX.hook`, `SFX.unlock` |
+| `frontend/src/08_hud.js` | Inspect prompt, plaque card |
+| `frontend/src/08b_touchlayout.js` | `prompt`, `close` and `dpad` entries |
+| `frontend/src/08c_touch.js` | Fingers on prompt, close and D-pad |
+| `frontend/src/08d_pad.js` | No camera turn while inspecting |
+| `frontend/src/09_main.js` | Camera in `inspect`, picker filter, `DF` exports, close on leaving play |
+| `frontend/index.tpl.html` | `#plaque` card markup and styles |
+| `frontend/tests/t18.mjs` | New: bindings, unlocks, plaques, inspect, codes (desktop, `hub` mode) |
+| `frontend/tests/t19.mjs` | New: plaques by touch (device runs, `hub` mode) |
+| `frontend/tests/t6.mjs`, `frontend/tests/t16.mjs` | Enforcer cases; new defaults |
+| `.gitignore` | `frontend/tests/codes.local.json` |
 | `README.md`, `CLAUDE.md` | Controls and notes |
 
-All new test steps use the helper from `tests/t8.mjs`:
+All new test steps use the helper from `frontend/tests/t8.mjs`:
 
 ```js
 const step = (name, body) => ({
@@ -69,15 +69,15 @@ const step = (name, body) => ({
 ### Task 1: Interact action and dodge on B
 
 **Files:**
-- Modify: `src/06_game.js` (`DEFAULT_BINDS` line 72, `ACTIONS` line 88, `DEFAULT_PAD` line 107, `loadOpt` line 205)
-- Modify: `tests/t6.mjs` ("rebind" step restores to `'KeyB'`), `tests/t16.mjs` (expected default pad JSON at line 43 gains `interact: "P:0"`)
-- Create: `tests/t18.mjs`
-- Modify: `src/09_main.js` (export `DEFAULT_BINDS` is already there; add nothing)
+- Modify: `frontend/src/06_game.js` (`DEFAULT_BINDS` line 72, `ACTIONS` line 88, `DEFAULT_PAD` line 107, `loadOpt` line 205)
+- Modify: `frontend/tests/t6.mjs` ("rebind" step restores to `'KeyB'`), `frontend/tests/t16.mjs` (expected default pad JSON at line 43 gains `interact: "P:0"`)
+- Create: `frontend/tests/t18.mjs`
+- Modify: `frontend/src/09_main.js` (export `DEFAULT_BINDS` is already there; add nothing)
 
 **Interfaces:**
 - Produces: action `"interact"`, readable with `hit("interact")` and `held("interact")`. `DEFAULT_BINDS.interact === "Space"`, `DEFAULT_BINDS.dodge === "KeyB"`, `DEFAULT_PAD.interact === "P:0"`. `ACTIONS` entry `["interact", "Interact"]`.
 
-- [ ] **Step 1: Write the failing tests** in a new `tests/t18.mjs` (header comment: `// Plaques, unlock codes and binds. Run with: SCRIPT=$PWD/tests/t18.mjs node test.mjs hub`)
+- [ ] **Step 1: Write the failing tests** in a new `frontend/tests/t18.mjs` (header comment: `// Plaques, unlock codes and binds. Run with: SCRIPT=$PWD/frontend/tests/t18.mjs node frontend/test.mjs hub`)
 
 ```js
 step("default binds", `
@@ -98,7 +98,7 @@ step("old save moves dodge off Space", `
 
 - [ ] **Step 2: Run to verify they fail**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t18.mjs node test.mjs hub`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t18.mjs node frontend/test.mjs hub`
 Expected: both steps FAIL, exit code 1.
 
 - [ ] **Step 3: Implement.** Add the three defaults and the `ACTIONS` entry (after `dodge`). In `loadOpt`, after copying `d.b`: if the saved `d.b.dodge === "Space"` and no saved action's value is `"KeyB"`, set `BIND.dodge = "KeyB"`. Interact keeps its default when the save has none, even if it then shares Space with dodge (the spec's priority rule handles that).
@@ -107,13 +107,13 @@ Expected: both steps FAIL, exit code 1.
 
 - [ ] **Step 5: Run to verify they pass**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t18.mjs node test.mjs hub && SCRIPT=$PWD/tests/t16.mjs node test.mjs smoke && SCRIPT=$PWD/tests/t6.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t18.mjs node frontend/test.mjs hub && SCRIPT=$PWD/frontend/tests/t16.mjs node frontend/test.mjs smoke && SCRIPT=$PWD/frontend/tests/t6.mjs node frontend/test.mjs smoke`
 Expected: every step passes, exit code 0. If a `t16` step that rebinds `P:0` now swaps with `interact`, update its expectation to match the swap rule, not the code.
 
 - [ ] **Step 6: Commit**
 
 ```bash
-git add src/06_game.js tests/t18.mjs tests/t6.mjs tests/t16.mjs
+git add frontend/src/06_game.js frontend/tests/t18.mjs frontend/tests/t6.mjs frontend/tests/t16.mjs
 git commit -m "feat: interact action on Space and A, dodge moves to B"
 ```
 
@@ -122,9 +122,9 @@ git commit -m "feat: interact action on Space and A, dodge moves to B"
 ### Task 2: The Enforcer's guns, execution and figure
 
 **Files:**
-- Modify: `src/06_game.js` (`CLASSES`, `MOVES`, where a move's `proj` is fired near line 2330, `execute` case near line 2479)
-- Modify: `src/05_figures.js` (`makePlayerFig`), `src/07_render.js` (`posePlayer`, projectile drawing near line 692), `src/04_audio.js`
-- Test: `tests/t6.mjs`
+- Modify: `frontend/src/06_game.js` (`CLASSES`, `MOVES`, where a move's `proj` is fired near line 2330, `execute` case near line 2479)
+- Modify: `frontend/src/05_figures.js` (`makePlayerFig`), `frontend/src/07_render.js` (`posePlayer`, projectile drawing near line 692), `frontend/src/04_audio.js`
+- Test: `frontend/tests/t6.mjs`
 
 **Interfaces:**
 - Produces: `CLASSES.enforcer` with `hidden: true`, `ranged: true`, `chain: "e1"`, `heavy: "eshot"`, `dash: "eslide"`, `tool: { id: "sticky", name: "Sticky bomb", max: 3, ch: "◆" }`, `special: { id: "grapple", name: "Grapple", cost: 35 }`, `col: CRIMSON` (new const `[1, 0.28, 0.32]`). Projectile kinds `"bullet"` and `"pellet"`. `proj.pellets` (count) and `proj.spread` (radians between pellets) on a move.
@@ -145,7 +145,7 @@ Starting numbers (the spec leaves them to the builder; aim between Ranger and Fi
 
 Kit lines for the picker: Attack "Pistol shots, fired where the camera points"; Heavy "Shotgun: devastating up close, useless at range"; Tool "Sticky bomb: sticks to what it hits and blows after 3 seconds. Mind the blast"; Ability "Grapple: yank light enemies to you, or pull yourself to heavy ones"; Trait "Executions are a sniper shot from range and give back a sticky bomb".
 
-- [ ] **Step 1: Write the failing tests** in `tests/t6.mjs`: add `{ name: "enforcer", eval: fight("enforcer", 8) }` to the list after ranger, and:
+- [ ] **Step 1: Write the failing tests** in `frontend/tests/t6.mjs`: add `{ name: "enforcer", eval: fight("enforcer", 8) }` to the list after ranger, and:
 
 ```js
 { name: "enforcer shotgun and execution", eval: cls("enforcer", `
@@ -158,7 +158,7 @@ Kit lines for the picker: Attack "Pistol shots, fired where the camera points"; 
 
 - [ ] **Step 2: Run to verify they fail**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t6.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t6.mjs node frontend/test.mjs smoke`
 Expected: the two new steps FAIL (`setClass` ignores the unknown id).
 
 - [ ] **Step 3: Implement the class entry, moves and pellets.** Where a move's `proj` is fired, a `proj.pellets` of n fires n copies at angles `p.aim + (i - (n - 1) / 2) * spread`.
@@ -169,13 +169,13 @@ Expected: the two new steps FAIL (`setClass` ignores the unknown id).
 
 - [ ] **Step 6: Run to verify they pass, and look at it**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t6.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t6.mjs node frontend/test.mjs smoke`
 Expected: every step passes, including "bot soak all classes" (which now includes the Enforcer). Then take a screenshot of the Enforcer at the dummy in the hall (`DF.setClass("enforcer")`, `DF.enterHub()`) and check it by eye: coat, two pistols, no emblem.
 
 - [ ] **Step 7: Commit**
 
 ```bash
-git add src tests/t6.mjs
+git add src frontend/tests/t6.mjs
 git commit -m "feat: the Enforcer, pistols, shotgun and sniper execution"
 ```
 
@@ -184,14 +184,14 @@ git commit -m "feat: the Enforcer, pistols, shotgun and sniper execution"
 ### Task 3: Sticky bomb
 
 **Files:**
-- Modify: `src/06_game.js` (`useTool`, `projUpdate`, `resetRun` line 1166, `update`), `src/07_render.js`, `src/04_audio.js`
-- Test: `tests/t6.mjs`
+- Modify: `frontend/src/06_game.js` (`useTool`, `projUpdate`, `resetRun` line 1166, `update`), `frontend/src/07_render.js`, `frontend/src/04_audio.js`
+- Test: `frontend/tests/t6.mjs`
 
 **Interfaces:**
 - Consumes: `CLASSES.enforcer.tool.id === "sticky"` (Task 2).
 - Produces: `G.bombs`, an array of `{ x, y, z, e, ox, oz, t }` (`e` the enemy it sticks to or `null`; `ox`, `oz` its offset from that enemy; `t` seconds left). `bombsUpdate(dt)` called from `update` right after `projUpdate`. Constants `STICKY = { t: 3, r: 3.5, dmg: 45, post: 40, self: 0.5 }`.
 
-- [ ] **Step 1: Write the failing tests** in `tests/t6.mjs`:
+- [ ] **Step 1: Write the failing tests** in `frontend/tests/t6.mjs`:
 
 ```js
 { name: "sticky bomb", eval: cls("enforcer", `
@@ -220,20 +220,20 @@ git commit -m "feat: the Enforcer, pistols, shotgun and sniper execution"
 
 - [ ] **Step 2: Run to verify they fail**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t6.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t6.mjs node frontend/test.mjs smoke`
 Expected: the four new steps FAIL (`G.bombs` undefined).
 
 - [ ] **Step 3: Implement.** `useTool` branch `"sticky"`: `fire({ speed: 22, dmg: 0, post: 0, kind: "sticky", life: 0.9 }, aimRanged-or-lock)`. In `projUpdate`, a `sticky` projectile that reaches an enemy, a wall or the end of its life becomes a bomb instead of dealing damage: stuck to the enemy with its offset, or left where it stopped. `bombsUpdate`: a bomb on a live enemy follows it; on a dead one, `e` becomes `null` and it stays put; at `t <= 0` it calls `explode(x, z, STICKY.r, STICKY.dmg, STICKY.post, CRIMSON)` and, if the player is within `STICKY.r + 0.5` with line of sight, `hurtPlayer(STICKY.dmg * STICKY.self, null, { px: x, pz: z })`. `resetRun` sets `G.bombs = []`. Draw a bomb as a small sprite blinking faster as `t` runs out; `SFX.beep()` on each blink.
 
 - [ ] **Step 4: Run to verify they pass**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t6.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t6.mjs node frontend/test.mjs smoke`
 Expected: every step passes.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src tests/t6.mjs
+git add src frontend/tests/t6.mjs
 git commit -m "feat: the Enforcer's sticky bomb"
 ```
 
@@ -242,14 +242,14 @@ git commit -m "feat: the Enforcer's sticky bomb"
 ### Task 4: Grappling hook
 
 **Files:**
-- Modify: `src/06_game.js` (`useSpecial`, `playerUpdate` states, `enemyUpdate`), `src/07_render.js`, `src/04_audio.js`
-- Test: `tests/t6.mjs`
+- Modify: `frontend/src/06_game.js` (`useSpecial`, `playerUpdate` states, `enemyUpdate`), `frontend/src/07_render.js`, `frontend/src/04_audio.js`
+- Test: `frontend/tests/t6.mjs`
 
 **Interfaces:**
 - Consumes: `CLASSES.enforcer.special.id === "grapple"` (Task 2).
 - Produces: `grappleTarget()` returns the locked enemy, or else the live enemy within 14 m in line of sight nearest the `aimRanged()` direction within 0.3 rad, or `null`. `grappleLight(e)` is `!e.def.boss && !e.def.dummy && e.def.poise === 0`. Player state `"grapple"` with `p.gT` (target) moving the player. Enemy field `e.yank = { tx, tz, t }` moving the enemy. Both end with the two `e.r + 1.2` apart, and the enemy in `hit` for 0.5 s.
 
-- [ ] **Step 1: Write the failing tests** in `tests/t6.mjs`:
+- [ ] **Step 1: Write the failing tests** in `frontend/tests/t6.mjs`:
 
 ```js
 { name: "grapple pulls light enemies, pulls you to heavy ones", eval: cls("enforcer", `
@@ -270,20 +270,20 @@ git commit -m "feat: the Enforcer's sticky bomb"
 
 - [ ] **Step 2: Run to verify they fail**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t6.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t6.mjs node frontend/test.mjs smoke`
 Expected: the two new steps FAIL.
 
 - [ ] **Step 3: Implement** `grappleTarget`, `grappleLight`, the `grapple` branch in `useSpecial` (no target: `say("No target", "bad", 0.8)`, return `false` before spending focus), the `grapple` player state (moves to the target over about 0.3 s with `iframe` held, then `free`), and `e.yank` handled at the top of `enemyUpdate` for about 0.25 s with `world.resolve`. The dummy stays pinned, so the player is pulled to it. Draw the line with `R.ribbon` from the player's hand (`R.nodePos`) to the target while either is moving. `SFX.hook()`.
 
 - [ ] **Step 4: Run to verify they pass**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t6.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t6.mjs node frontend/test.mjs smoke`
 Expected: every step passes.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src tests/t6.mjs
+git add src frontend/tests/t6.mjs
 git commit -m "feat: the Enforcer's grappling hook"
 ```
 
@@ -292,13 +292,13 @@ git commit -m "feat: the Enforcer's grappling hook"
 ### Task 5: Saved unlocks and the hidden class in the picker
 
 **Files:**
-- Modify: `src/06_game.js` (`saveOpt`, `loadOpt`), `src/09_main.js` (`renderPicker` line 117, `DF`)
-- Test: `tests/t18.mjs`
+- Modify: `frontend/src/06_game.js` (`saveOpt`, `loadOpt`), `frontend/src/09_main.js` (`renderPicker` line 117, `DF`)
+- Test: `frontend/tests/t18.mjs`
 
 **Interfaces:**
 - Produces: `UNLOCKED` (a `Set` of class ids). `unlockClass(id) -> boolean` (true when newly unlocked; saves). `classOpen(id) -> boolean` (`!CLASSES[id].hidden || UNLOCKED.has(id)`). `pickable() -> string[]` (`CLASS_IDS.filter(classOpen)`). Save field `u: [...UNLOCKED]`. All four exported on `DF`.
 
-- [ ] **Step 1: Write the failing tests** in `tests/t18.mjs`:
+- [ ] **Step 1: Write the failing tests** in `frontend/tests/t18.mjs`:
 
 ```js
 step("hidden until unlocked", `
@@ -322,20 +322,20 @@ Export `renderPicker` on `DF` for this.
 
 - [ ] **Step 2: Run to verify they fail**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t18.mjs node test.mjs hub`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t18.mjs node frontend/test.mjs hub`
 Expected: the two new steps FAIL.
 
 - [ ] **Step 3: Implement.** `loadOpt` reads `d.u` (array; ids not in `CLASSES` ignored) before it checks `d.o.cls`, and accepts `d.o.cls` only when `classOpen`; otherwise `OPT.cls = pickable()[0]`. `renderPicker` maps `pickable()` instead of `CLASS_IDS`. `setClass` is unchanged (tests set hidden classes directly).
 
 - [ ] **Step 4: Run to verify they pass**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t18.mjs node test.mjs hub && SCRIPT=$PWD/tests/t10.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t18.mjs node frontend/test.mjs hub && SCRIPT=$PWD/frontend/tests/t10.mjs node frontend/test.mjs smoke`
 Expected: every step passes.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src tests/t18.mjs
+git add src frontend/tests/t18.mjs
 git commit -m "feat: hidden classes and saved unlocks"
 ```
 
@@ -344,13 +344,13 @@ git commit -m "feat: hidden classes and saved unlocks"
 ### Task 6: Plaques in the hall and the Inspect prompt
 
 **Files:**
-- Modify: `src/03b_hub.js` (new `hubPlaques`, `plaqueFront`, meshes in `genHub`, return `plaques`), `src/03_world.js` (`plaques: []`), `src/06_game.js` (`PLAQUE_CODES`, `plaqueAt`), `src/08_hud.js` (prompt near line 174), `src/09_main.js` (`DF`)
-- Test: `tests/t18.mjs`, `tests/t8.mjs`
+- Modify: `frontend/src/03b_hub.js` (new `hubPlaques`, `plaqueFront`, meshes in `genHub`, return `plaques`), `frontend/src/03_world.js` (`plaques: []`), `frontend/src/06_game.js` (`PLAQUE_CODES`, `plaqueAt`), `frontend/src/08_hud.js` (prompt near line 174), `frontend/src/09_main.js` (`DF`)
+- Test: `frontend/tests/t18.mjs`, `frontend/tests/t8.mjs`
 
 **Interfaces:**
 - Produces: `hubPlaques()` returns, in order, `{ id: "enforcer", cls: "enforcer", x: 14.85, z: -13, yaw: -PI / 2 }`, `{ id: "sapper", cls: null, x: 14.85, z: -5, yaw: -PI / 2 }`, `{ id: "riftwalker", cls: null, x: 14.85, z: 3, yaw: -PI / 2 }`. `cls: null` means sealed. These sit between the pillars at `z = -9, -1, 7`; adjust `z` only if a reach check fails. `plaqueFront(q, d)` is `portalFront` for a plaque. `G.world.plaques` is that list in the hall and `[]` in a cave. `PLAQUE_CODES = { enforcer: { hash, len } }`, filled in Task 8 (until then `{}`). `plaqueAt() -> plaque | null`: the hall plaque whose centre is within 2.6 m of the player and within 1.2 rad of `cam.yaw`. Plaque centre height `PLAQUE_Y = 1.7`. Exported on `DF`: `hubPlaques`, `plaqueFront`, `plaqueAt`.
 
-- [ ] **Step 1: Write the failing tests** in `tests/t18.mjs`:
+- [ ] **Step 1: Write the failing tests** in `frontend/tests/t18.mjs`:
 
 ```js
 step("plaques on the left wall", `
@@ -376,20 +376,20 @@ If the runner does not await a returned promise, wait two frames the way `t10` d
 
 - [ ] **Step 2: Run to verify they fail**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t18.mjs node test.mjs hub`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t18.mjs node frontend/test.mjs hub`
 Expected: the two new steps FAIL.
 
 - [ ] **Step 3: Implement.** Meshes in `genHub` with `frameOf`, `box` and the glow alpha: a slab 1.1 wide, 1.4 tall, 0.12 deep, centred at `PLAQUE_Y`, with a trim. A live plaque (`cls` set) glows in its class colour once unlocked and faintly before; a sealed one is dark. A plaque gets a point light only if `buildLights()` still has room; do not displace portal lights. The HUD prompt shows `<kbd>actKey("interact")</kbd> Inspect` (touch: `INSPECT`) whenever `plaqueAt()` is not null and the player is `free`, after the Execute prompt (Execute wins).
 
 - [ ] **Step 4: Run to verify they pass, and look**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t18.mjs node test.mjs hub && SCRIPT=$PWD/tests/t8.mjs node test.mjs hub && SCRIPT=$PWD/tests/t9.mjs node test.mjs hub`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t18.mjs node frontend/test.mjs hub && SCRIPT=$PWD/frontend/tests/t8.mjs node frontend/test.mjs hub && SCRIPT=$PWD/frontend/tests/t9.mjs node frontend/test.mjs hub`
 Expected: every step passes. Open the hall shots from `t9` and one of the plaque wall, and check the plaques by eye.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src tests/t18.mjs tests/t8.mjs
+git add src frontend/tests/t18.mjs frontend/tests/t8.mjs
 git commit -m "feat: three plaques on the hall's left wall"
 ```
 
@@ -398,14 +398,14 @@ git commit -m "feat: three plaques on the hall's left wall"
 ### Task 7: The close-up
 
 **Files:**
-- Modify: `src/06_game.js` (`playerUpdate`, `resetRun`, new `openPlaque`, `closePlaque`, `inspectUpdate`), `src/09_main.js` (`camUpdate` line 237, `show`), `src/08d_pad.js` (`poll`), `src/08_hud.js`, `index.tpl.html`
-- Test: `tests/t18.mjs`
+- Modify: `frontend/src/06_game.js` (`playerUpdate`, `resetRun`, new `openPlaque`, `closePlaque`, `inspectUpdate`), `frontend/src/09_main.js` (`camUpdate` line 237, `show`), `frontend/src/08d_pad.js` (`poll`), `frontend/src/08_hud.js`, `frontend/index.tpl.html`
+- Test: `frontend/tests/t18.mjs`
 
 **Interfaces:**
 - Consumes: `plaqueAt()`, `plaqueFront()`, `PLAQUE_Y` (Task 6); `classOpen()` (Task 5).
 - Produces: `G.insp = { q, k, dir, syms, stick } | null`. `k` runs 0 to 1 over 0.5 s while `dir` is 1 and back while `dir` is -1; at 0 with `dir` -1, `G.insp` is `null` and the player is `free`. `openPlaque(q)`, `closePlaque(now: boolean)` (`now` skips the ease). `inspectUpdate(dt)`. Player state `"inspect"`. `#plaque` card with `.locked`, `.open` or `.sealed`, children `#plaqueTitle`, `#plaqueBody`, `#plaqueMarks`, `#plaqueClose`.
 
-- [ ] **Step 1: Write the failing tests** in `tests/t18.mjs`. Put a shared helper at the top of the file:
+- [ ] **Step 1: Write the failing tests** in `frontend/tests/t18.mjs`. Put a shared helper at the top of the file:
 
 ```js
 const stand = `const p = G.player, q = G.world.plaques[0], f = DF.plaqueFront(q, 1.6);
@@ -450,22 +450,22 @@ Export `closePlaque`, `openPlaque` on `DF`.
 
 - [ ] **Step 2: Run to verify they fail**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t18.mjs node test.mjs hub`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t18.mjs node frontend/test.mjs hub`
 Expected: the four new steps FAIL.
 
 - [ ] **Step 3: Implement opening and closing.** In `playerUpdate`, after the `dead` check and before input is read: if `p.state === "inspect"`, call `inspectUpdate(dt)` and return. Before the `act` reads: if `p.state === "free"` and `plaqueAt()` is not null and `hit("interact")`, call `openPlaque` and return (this consumes Space even when dodge shares it). `inspectUpdate` advances `k`, holds the player still, and on `hit("interact")` sets `dir = -1` (Task 8 reads symbols first). `show(state)` calls `closePlaque(true)` when leaving `play`; `resetRun` sets `G.insp = null`; death closes it.
 
-- [ ] **Step 4: Implement the view.** In `camUpdate`, skip `mouse.dx`/`dy` while `G.insp`, and after the normal eye and target are computed, blend both toward the eye `plaqueFront(q, 1.6)` at height `PLAQUE_Y` and the target `(q.x, PLAQUE_Y, q.z)` by `smoothstep(k)`. `PAD.poll` does not turn the camera while `G.insp`. The HUD places `#plaque` from `R.toScreen(q.x, PLAQUE_Y, q.z)` at `k = 0` to the screen centre at `k = 1`, scaling from 0.1 to fill about 80% of the short side, opacity following `k`. Card content per the spec's three cases; the title of a locked live plaque is its epithet (the Enforcer's: "The one who settles accounts"); `#plaqueMarks` has `len` empty marks; `#plaqueClose` reads `<kbd>actKey("interact")</kbd> Close`. Styles in `index.tpl.html`, stone-coloured, matching the menu fonts.
+- [ ] **Step 4: Implement the view.** In `camUpdate`, skip `mouse.dx`/`dy` while `G.insp`, and after the normal eye and target are computed, blend both toward the eye `plaqueFront(q, 1.6)` at height `PLAQUE_Y` and the target `(q.x, PLAQUE_Y, q.z)` by `smoothstep(k)`. `PAD.poll` does not turn the camera while `G.insp`. The HUD places `#plaque` from `R.toScreen(q.x, PLAQUE_Y, q.z)` at `k = 0` to the screen centre at `k = 1`, scaling from 0.1 to fill about 80% of the short side, opacity following `k`. Card content per the spec's three cases; the title of a locked live plaque is its epithet (the Enforcer's: "The one who settles accounts"); `#plaqueMarks` has `len` empty marks; `#plaqueClose` reads `<kbd>actKey("interact")</kbd> Close`. Styles in `frontend/index.tpl.html`, stone-coloured, matching the menu fonts.
 
 - [ ] **Step 5: Run to verify they pass, and look**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t18.mjs node test.mjs hub && SCRIPT=$PWD/tests/t16.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t18.mjs node frontend/test.mjs hub && SCRIPT=$PWD/frontend/tests/t16.mjs node frontend/test.mjs smoke`
 Expected: every step passes. Take screenshots at `k` of 0.5 and 1 and check by eye that the card grows out of the plaque.
 
 - [ ] **Step 6: Commit**
 
 ```bash
-git add src index.tpl.html tests/t18.mjs
+git add src frontend/index.tpl.html frontend/tests/t18.mjs
 git commit -m "feat: inspect a plaque in close-up"
 ```
 
@@ -474,15 +474,15 @@ git commit -m "feat: inspect a plaque in close-up"
 ### Task 8: Codes
 
 **Files:**
-- Modify: `src/06_game.js` (`codeHash`, `CODE_SYMS`, `readSyms`, symbol handling in `inspectUpdate`, `PLAQUE_CODES`), `src/08_hud.js` (marks, unlock flare), `src/04_audio.js` (`SFX.unlock`), `src/09_main.js` (`DF`), `.gitignore`
-- Create: `tests/codes.local.json` (gitignored, not committed)
-- Test: `tests/t18.mjs`
+- Modify: `frontend/src/06_game.js` (`codeHash`, `CODE_SYMS`, `readSyms`, symbol handling in `inspectUpdate`, `PLAQUE_CODES`), `frontend/src/08_hud.js` (marks, unlock flare), `frontend/src/04_audio.js` (`SFX.unlock`), `frontend/src/09_main.js` (`DF`), `.gitignore`
+- Create: `frontend/tests/codes.local.json` (gitignored, not committed)
+- Test: `frontend/tests/t18.mjs`
 
 **Interfaces:**
 - Consumes: `G.insp` (Task 7), `unlockClass`, `classOpen` (Task 5).
 - Produces: symbols are single letters: `U D L R` and `B` (dodge), `X` (heal), `Y` (tool). `codeHash(str) -> string`: a 53-bit string hash (cyrb53) as hex. `readSyms() -> string[]`: this update's new symbols, in order. `DF.setPlaqueCode(id, syms)` replaces `PLAQUE_CODES[id]` with `{ hash: codeHash(syms), len: syms.length }`; `DF.resetPlaqueCodes()` restores the shipped ones.
 
-- [ ] **Step 1: Write the failing tests** in `tests/t18.mjs`. At the top of the file, read the local codes in Node:
+- [ ] **Step 1: Write the failing tests** in `frontend/tests/t18.mjs`. At the top of the file, read the local codes in Node:
 
 ```js
 import fs from "node:fs";
@@ -529,34 +529,34 @@ step("the real code", local && local.enforcer ? `
   const B = DF.BIND, key = { U: B.fwd, D: B.back, L: B.left, R: B.right, B: B.dodge, X: B.heal, Y: B.tool };
   K("interact"); DF.sim(0.6); for (const ch of ${JSON.stringify(local.enforcer)}) { DF.taps[key[ch]] = true; DF.sim(0.05); }
   const ok = DF.UNLOCKED.has("enforcer"); DF.closePlaque(true); DF.UNLOCKED.clear(); DF.saveOpt(); return { pass: ok };`
-  : `return { pass: true, skipped: "no tests/codes.local.json" };`),
+  : `return { pass: true, skipped: "no frontend/tests/codes.local.json" };`),
 ```
 
 - [ ] **Step 2: Run to verify they fail**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t18.mjs node test.mjs hub`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t18.mjs node frontend/test.mjs hub`
 Expected: the first four new steps FAIL; "the real code" passes as skipped.
 
 - [ ] **Step 3: Implement `codeHash` and `readSyms`.** `readSyms` reads, in this order: `hit("dodge")`, `hit("heal")`, `hit("tool")`, then `hit("fwd")`, `hit("back")`, `hit("left")`, `hit("right")`, then raw taps `P:12` to `P:15`, then the left stick (`PAD.move` past 0.5, quantised to the nearer axis, counted once until `mag` falls below 0.2, tracked in `G.insp.stick`). Reading the action symbols first is what makes a key shared with Interact count as the symbol. Because only taps count, a key held when the plaque opened adds nothing.
 
 - [ ] **Step 4: Implement matching in `inspectUpdate`.** Only for a plaque with `cls` set, `classOpen(cls)` false and an entry in `PLAQUE_CODES`: push each symbol to `G.insp.syms` (keep the last 10), fill `#plaqueMarks` with the last `len`, and when `codeHash(last len joined) === hash` call `unlockClass`, `SFX.unlock()`, `say(NAME + " UNLOCKED", "crit", 2.5)` and `say("Choose it from the class picker", "good", 2.5)`, flare the card in the class colour and switch it to `.open`. Then read `hit("interact")` to close. The close line names the pause key when Interact's key is also a symbol key.
 
-- [ ] **Step 5: Choose the real code.** Pick a 10-symbol Enforcer code. Write `{ "enforcer": "<code>" }` to `tests/codes.local.json`, add `tests/codes.local.json` to `.gitignore`, and set `PLAQUE_CODES.enforcer` to `{ hash: codeHash("<code>"), len: 10 }` with the hash written as a literal (compute it once in Node). Report the plain code back in your task summary so it can be passed to the owner. Never write it anywhere else.
+- [ ] **Step 5: Choose the real code.** Pick a 10-symbol Enforcer code. Write `{ "enforcer": "<code>" }` to `frontend/tests/codes.local.json`, add `frontend/tests/codes.local.json` to `.gitignore`, and set `PLAQUE_CODES.enforcer` to `{ hash: codeHash("<code>"), len: 10 }` with the hash written as a literal (compute it once in Node). Report the plain code back in your task summary so it can be passed to the owner. Never write it anywhere else.
 
 - [ ] **Step 6: Run to verify they pass**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t18.mjs node test.mjs hub`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t18.mjs node frontend/test.mjs hub`
 Expected: every step passes, and "the real code" runs rather than skips.
 
 - [ ] **Step 7: Check the code is not committed**
 
 Run: `git status --short && git grep -n "$(node -e 'console.log(require("./tests/codes.local.json").enforcer)')" || echo clean`
-Expected: `tests/codes.local.json` is not listed, and the grep prints `clean`.
+Expected: `frontend/tests/codes.local.json` is not listed, and the grep prints `clean`.
 
 - [ ] **Step 8: Commit**
 
 ```bash
-git add src .gitignore tests/t18.mjs
+git add src .gitignore frontend/tests/t18.mjs
 git commit -m "feat: plaque codes unlock hidden classes"
 ```
 
@@ -565,16 +565,16 @@ git commit -m "feat: plaque codes unlock hidden classes"
 ### Task 9: Plaques by touch
 
 **Files:**
-- Modify: `src/08b_touchlayout.js` (`layoutAt`, `layoutProblems`), `src/08c_touch.js` (classify), `src/08_hud.js` (`place`)
-- Create: `tests/t19.mjs`
-- Test: `tests/t13.mjs`, `tests/t14.mjs`
+- Modify: `frontend/src/08b_touchlayout.js` (`layoutAt`, `layoutProblems`), `frontend/src/08c_touch.js` (classify), `frontend/src/08_hud.js` (`place`)
+- Create: `frontend/tests/t19.mjs`
+- Test: `frontend/tests/t13.mjs`, `frontend/tests/t14.mjs`
 
 **Interfaces:**
 - Consumes: `plaqueAt()` (Task 6), `G.insp` (Task 7), `readSyms` reading `T:` taps (Task 8).
 - Produces: layout entries `prompt` `{ x, y, w, h }` (the Inspect prompt box, centred horizontally above the cluster top), `close` `{ x, y, w, h }` (the card's close control, top centre under the pause square's row) and `dpad` `{ x, y, d }` (centre and full width, centred on `rest`, `d = 2.4 * R` capped so it stays inside `move`). `layoutProblems` adds: `prompt` and `close` overlap no button, `vitals`, `map`, `pause` or `boss`; `dpad` sits inside `move`.
 - A finger on `prompt` while the prompt shows sets `keys`/`taps["T:interact"]`; on `close` while inspecting, the same; on a `dpad` arm while inspecting, `taps["T:fwd" | "T:back" | "T:left" | "T:right"]`. The Dodge, Flask and Tool buttons work as before, so they give `B`, `X` and `Y`. While inspecting, the stick and camera areas take no finger.
 
-- [ ] **Step 1: Write the failing tests.** In `t13`, add a step that every device in `tests/devices.mjs` gets a layout with `prompt`, `close` and `dpad` and that `layoutProblems` is empty. Create `tests/t19.mjs` (run with `DEVICE=<id> SCRIPT=$PWD/tests/t19.mjs node test.mjs hub`), using `__touch` as `t14` does and waiting two frames before reading:
+- [ ] **Step 1: Write the failing tests.** In `t13`, add a step that every device in `frontend/tests/devices.mjs` gets a layout with `prompt`, `close` and `dpad` and that `layoutProblems` is empty. Create `frontend/tests/t19.mjs` (run with `DEVICE=<id> SCRIPT=$PWD/frontend/tests/t19.mjs node frontend/test.mjs hub`), using `__touch` as `t14` does and waiting two frames before reading:
 
 ```js
 step("touch: prompt opens, D-pad and buttons enter, close closes", `
@@ -594,20 +594,20 @@ Copy the `step` and `stand` helpers from `t18`, and the `frames` helper and the 
 
 - [ ] **Step 2: Run to verify they fail**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t13.mjs node test.mjs title && DEVICE=oneplus-13 SCRIPT=$PWD/tests/t19.mjs node test.mjs hub`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t13.mjs node frontend/test.mjs title && DEVICE=oneplus-13 SCRIPT=$PWD/frontend/tests/t19.mjs node frontend/test.mjs hub`
 Expected: the new steps FAIL.
 
 - [ ] **Step 3: Implement** the three layout entries and their checks, the classify rules in `08c_touch.js`, the D-pad and close control drawn in the SVG overlay only while inspecting, and `place()` writing the prompt box under touch.
 
 - [ ] **Step 4: Run to verify they pass on every device**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t13.mjs node test.mjs title && node tests/touch-all.mjs tests/t19.mjs hub && node tests/touch-all.mjs tests/t14.mjs && node tests/touch-all.mjs tests/t15.mjs`
-Expected: every device passes. Open `shots/<device>-touch-hall.png` for two devices and check by eye.
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t13.mjs node frontend/test.mjs title && node frontend/tests/touch-all.mjs frontend/tests/t19.mjs hub && node frontend/tests/touch-all.mjs frontend/tests/t14.mjs && node frontend/tests/touch-all.mjs frontend/tests/t15.mjs`
+Expected: every device passes. Open `frontend/shots/<device>-touch-hall.png` for two devices and check by eye.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src tests/t13.mjs tests/t19.mjs
+git add src frontend/tests/t13.mjs frontend/tests/t19.mjs
 git commit -m "feat: inspect plaques and enter codes by touch"
 ```
 
@@ -620,12 +620,12 @@ git commit -m "feat: inspect plaques and enter codes by touch"
 
 - [ ] **Step 1: README.** Keyboard: dodge on B, Interact on Space. Controller table: A / Cross is Interact. Touch table: the Inspect prompt is tapped. One line: the hall has plaques you can inspect. Nothing about codes or hidden classes.
 
-- [ ] **Step 2: CLAUDE.md.** Add: the `interact` action and its priority at a plaque; `hubPlaques()`, `plaqueFront`, `plaqueAt`, `PLAQUE_Y`, `G.world.plaques`; the `inspect` and `grapple` player states and `G.insp`; `hidden` on a class, `UNLOCKED`, `classOpen`, `pickable`, `u` in the save; `codeHash`, `PLAQUE_CODES`, symbols, `DF.setPlaqueCode`, `tests/codes.local.json`; `G.bombs` and `STICKY`; the touch `prompt`, `close` and `dpad` layout entries; `t18` and `t19` under Testing; the Enforcer in Known problems as untested by hand. Update the Player state list.
+- [ ] **Step 2: CLAUDE.md.** Add: the `interact` action and its priority at a plaque; `hubPlaques()`, `plaqueFront`, `plaqueAt`, `PLAQUE_Y`, `G.world.plaques`; the `inspect` and `grapple` player states and `G.insp`; `hidden` on a class, `UNLOCKED`, `classOpen`, `pickable`, `u` in the save; `codeHash`, `PLAQUE_CODES`, symbols, `DF.setPlaqueCode`, `frontend/tests/codes.local.json`; `G.bombs` and `STICKY`; the touch `prompt`, `close` and `dpad` layout entries; `t18` and `t19` under Testing; the Enforcer in Known problems as untested by hand. Update the Player state list.
 
 - [ ] **Step 3: Full sweep**
 
-Run each, from the repo root, after `node build.mjs`:
-`SCRIPT=$PWD/tests/t18.mjs node test.mjs hub`, `SCRIPT=$PWD/tests/t8.mjs node test.mjs hub`, `SCRIPT=$PWD/tests/t9.mjs node test.mjs hub`, `SCRIPT=$PWD/tests/t6.mjs node test.mjs smoke`, `SCRIPT=$PWD/tests/t5.mjs node test.mjs smoke`, `SCRIPT=$PWD/tests/t10.mjs node test.mjs smoke`, `SCRIPT=$PWD/tests/t12.mjs node test.mjs smoke`, `SCRIPT=$PWD/tests/t16.mjs node test.mjs smoke`, `DEVICE=oneplus-13 SCRIPT=$PWD/tests/t17.mjs node test.mjs smoke`, `SCRIPT=$PWD/tests/t13.mjs node test.mjs title`, `node tests/touch-all.mjs tests/t14.mjs`, `node tests/touch-all.mjs tests/t19.mjs hub`.
+Run each, from the repo root, after `node frontend/build.mjs`:
+`SCRIPT=$PWD/frontend/tests/t18.mjs node frontend/test.mjs hub`, `SCRIPT=$PWD/frontend/tests/t8.mjs node frontend/test.mjs hub`, `SCRIPT=$PWD/frontend/tests/t9.mjs node frontend/test.mjs hub`, `SCRIPT=$PWD/frontend/tests/t6.mjs node frontend/test.mjs smoke`, `SCRIPT=$PWD/frontend/tests/t5.mjs node frontend/test.mjs smoke`, `SCRIPT=$PWD/frontend/tests/t10.mjs node frontend/test.mjs smoke`, `SCRIPT=$PWD/frontend/tests/t12.mjs node frontend/test.mjs smoke`, `SCRIPT=$PWD/frontend/tests/t16.mjs node frontend/test.mjs smoke`, `DEVICE=oneplus-13 SCRIPT=$PWD/frontend/tests/t17.mjs node frontend/test.mjs smoke`, `SCRIPT=$PWD/frontend/tests/t13.mjs node frontend/test.mjs title`, `node frontend/tests/touch-all.mjs frontend/tests/t14.mjs`, `node frontend/tests/touch-all.mjs frontend/tests/t19.mjs hub`.
 Expected: all exit 0.
 
 - [ ] **Step 4: Commit**

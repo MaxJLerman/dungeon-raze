@@ -33,7 +33,7 @@
   to the hold's clock while struggling works, default `HOLD.mash`) and
   `limit` (when the hold ends while it works, default `HOLD.max`), are
   apart from `mash` and `max` so the Warden's seize above keeps its meaning
-  (`tests/t41.mjs`). The Pale Mother's swallow is the first hold to pass
+  (`frontend/tests/t41.mjs`). The Pale Mother's swallow is the first hold to pass
   them: `press` 0.175 and `limit` 5, so struggling works at half speed and
   she lets go at 5 s unpressed, about 3 s with a press every 0.25 s
   (`d-enemies.md`). While it lasts `#swallow` (`08h_swallow.js`) closes the
@@ -192,7 +192,7 @@ hold and not a state: the player keeps fighting.
   A death leaves it to count out or to `respawn`. God mode refuses a root.
 - **The HUD.** The buff line (`08_hud.js`) shows `ROOTED` first while
   `p.root > 0`, before any buff, Mend or guardian, in place of READY.
-- Tests: `tests/t40.mjs` (the rooted steps; Review Focus 2: a death, a
+- Tests: `frontend/tests/t40.mjs` (the rooted steps; Review Focus 2: a death, a
   class change, a new run, invulnerability and god mode; and Ruling R6: a
   rooted execution 1.2 m off leaves `x` and `z` unchanged, one past the
   swing's reach is a light attack, and an unrooted one still goes to the
@@ -340,9 +340,9 @@ tool `mend` and the ability `ward` (named "Guardian"). Both are built (below).
     buff line) shows `GUARDIAN 12s` (its time left, after any buff and
     Mend) in place of `GUARDIAN READY`, the focus bar does not glow ready,
     and the touch ABILITY button is drawn empty (`touch.md`). Look:
-    `shots/t36-ward.png`.
+    `frontend/shots/t36-ward.png`.
   - `G.ward = null` in `setClass`, `resetRun` (and so `newRun` and
-    `enterHub`), `respawn` and `playerDie`. Tests: `tests/t36.mjs`, the
+    `enterHub`), `respawn` and `playerDie`. Tests: `frontend/tests/t36.mjs`, the
     task 4 steps and the three `t36-ward*` screenshots.
 - **Stillness** (`stillUpdate`, `unveil`, `unseen` after `mendStep`; the
   class's `still: true`). `p.veil` is true while hidden, `p.stillT` the
@@ -386,7 +386,7 @@ tool `mend` and the ability `ward` (named "Guardian"). Both are built (below).
     `p.veil`) at the right of the focus bar's row inside the vitals box, on
     desktop and touch. It is not shown while `G.inBoss` (the boss is never
     fooled, so the mark would lie); `p.veil` itself is unchanged. The look is in `rendering.md`. Looks:
-    `shots/t36-fading.png`, `t36-hidden.png`, `t36-hidden-sewer.png` (and
+    `frontend/shots/t36-fading.png`, `t36-hidden.png`, `t36-hidden-sewer.png` (and
     the `iphone-se-` copies).
 - **Figure** (`makePlayerFig("healer")`): a plague doctor (the owner,
   2026-12-07). A long dark coat to the ankles with a shoulder mantle, brass
@@ -409,13 +409,13 @@ tool `mend` and the ability `ward` (named "Guardian"). Both are built (below).
   PI / 2 in the guard, and 1.9 to -0.1 in the slam, which lays it cover down
   on the floor. At rest `armL`'s `r[2]` is -0.5, so the hand is in the
   middle of the chest. Looks:
-  `shots/t36-idle.png` and the other `t36-` looks. `posePlayer` holds the book up at the chest, closes it for the
+  `frontend/shots/t36-idle.png` and the other `t36-` looks. `posePlayer` holds the book up at the chest, closes it for the
   guard and raises it for the slam; `poseBase` does not reset `f.book.r`,
   so each pose sets it.
 - The class colour is `AZURE` (0.45, 0.65, 1), told from `CYAN` and
   `VIOLET` by the class card and by the library's books
-  (`shots/t36-card.png`, `shots/t35-books-classes.png`).
-- Tests: `tests/t36.mjs` (Mend: the heal, the root, the cut, the chip, a
+  (`frontend/shots/t36-card.png`, `frontend/shots/t35-books-classes.png`).
+- Tests: `frontend/tests/t36.mjs` (Mend: the heal, the root, the cut, the chip, a
   hit in the read, two Mends, `full`, a hold and death, the clears, the hall's
   dummy, the HUD line, two screenshots; the mace's steal, the class's table, co-op
   refusing it, the block from behind, the parry heal, the counter's
@@ -430,10 +430,10 @@ tool `mend` and the ability `ward` (named "Guardian"). Both are built (below).
   spot alone; a bot fight of the first pack of cave 99, a smoke check;
   online over the fake link, a guardian's first strike cancelling on the
   host, a guardian kill paying no bonus, focus or tool, and the slam's
-  shove on the host), `tests/coop-healer.mjs` (the host's side of those),
-  `tests/t25.mjs` (the guardian striking
-  the crocodile's wind-up on land without cancelling it), `tests/t24.mjs` (a still healer in a pool room, and in an eel's
-  water) and the `healer` case of `tests/t6.mjs`.
+  shove on the host), `frontend/tests/coop-healer.mjs` (the host's side of those),
+  `frontend/tests/t25.mjs` (the guardian striking
+  the crocodile's wind-up on land without cancelling it), `frontend/tests/t24.mjs` (a still healer in a pool room, and in an eel's
+  water) and the `healer` case of `frontend/tests/t6.mjs`.
 
 ## The drawn figure
 
@@ -496,7 +496,7 @@ and goes through no block (`bodyPasses`), and a hit asks `blowReaches`,
 4. Add a branch to `makePlayerFig` in `05_figures.js` and set `f.rim` and
    `f.tips`.
 5. Add an idle arm pose and guard pose for it in `posePlayer`.
-6. Add a case for it to `tests/t6.mjs` and run that script.
+6. Add a case for it to `frontend/tests/t6.mjs` and run that script.
 
 The class picker and HUD read `CLASSES` and need no changes.
 

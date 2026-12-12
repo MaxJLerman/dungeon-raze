@@ -12,9 +12,9 @@
 
 ## Global Constraints
 
-- All `src/*.js` files share one function scope. No imports or exports. Declare each name once across `src/`.
-- No dependencies, nothing loaded at run time except Google Fonts. Run `node build.mjs` after every source change. `dist/` is not committed.
-- Keyboard and mouse play is unchanged. Existing scripts `tests/t1.mjs` to `tests/t12.mjs` are not edited and must still pass.
+- All `frontend/src/*.js` files share one function scope. No imports or exports. Declare each name once across `frontend/src/`.
+- No dependencies, nothing loaded at run time except Google Fonts. Run `node frontend/build.mjs` after every source change. `frontend/dist/` is not committed.
+- Keyboard and mouse play is unchanged. Existing scripts `frontend/tests/t1.mjs` to `frontend/tests/t12.mjs` are not edited and must still pass.
 - Sizes from the short side `s` of the visible area: Attack `clamp(s*0.200, 66, 104)`, mid `clamp(s*0.135, 56, 74)`, small `clamp(s*0.100, 54, 56)`, gap `clamp(s*0.022, 6, 14)`, edge margin `clamp(s*0.040, 12, 32)` plus inset, stick radius `clamp(s*0.150, 52, 92)`, sprint ring `1.45 ×` stick radius, map `clamp(mid*1.5, 70, 130)` shrinking to fit, floor 56.
 - Widths are corner to corner. Every button is at least 46 CSS px across its flat sides (`0.866 ×` width).
 - The size slider multiplies Attack, mid, small and stick sizes. Floors apply after scaling. If a scale does not fit, use the largest that does.
@@ -43,25 +43,25 @@ Conditions the spec implies but does not test, most likely to bite a player. Eac
 
 | File | Change | Responsibility |
 | --- | --- | --- |
-| `src/08b_touchlayout.js` | Create | Pure geometry: `touchLayout`, `layoutProblems`, `hexContains`, `TOUCH_BTNS` |
-| `src/08c_touch.js` | Create | `TOUCH` controller: mode, overlay drawing, pointer routing, stick, look, flick, HUD placement, readout |
-| `src/06_game.js` | Modify | `held`/`hit` read `T:` keys; `OPT` touch fields, load and save; analog stick speed in `playerUpdate` |
-| `src/09_main.js` | Modify | Boot and frame hooks, `play()` lock and fullscreen, portrait, Back trap, touch settings UI, `DF` exports |
-| `index.tpl.html` | Modify | Viewport meta, overlay, rotate and readout markup, touch settings markup, touch-mode and menu CSS, title line |
-| `test.mjs` | Modify | `DEVICE` emulation, `__touch` and `__viewport` hooks |
-| `tests/devices.mjs` | Create | Device list for rendered runs |
-| `tests/touch-all.mjs` | Create | Runs one script on every device and summarises |
-| `tests/t13.mjs` | Create | Layout sweep, no rendering |
-| `tests/t14.mjs` | Create | Touch behaviour on a device |
-| `tests/t15.mjs` | Create | Screenshots on a device |
+| `frontend/src/08b_touchlayout.js` | Create | Pure geometry: `touchLayout`, `layoutProblems`, `hexContains`, `TOUCH_BTNS` |
+| `frontend/src/08c_touch.js` | Create | `TOUCH` controller: mode, overlay drawing, pointer routing, stick, look, flick, HUD placement, readout |
+| `frontend/src/06_game.js` | Modify | `held`/`hit` read `T:` keys; `OPT` touch fields, load and save; analog stick speed in `playerUpdate` |
+| `frontend/src/09_main.js` | Modify | Boot and frame hooks, `play()` lock and fullscreen, portrait, Back trap, touch settings UI, `DF` exports |
+| `frontend/index.tpl.html` | Modify | Viewport meta, overlay, rotate and readout markup, touch settings markup, touch-mode and menu CSS, title line |
+| `frontend/test.mjs` | Modify | `DEVICE` emulation, `__touch` and `__viewport` hooks |
+| `frontend/tests/devices.mjs` | Create | Device list for rendered runs |
+| `frontend/tests/touch-all.mjs` | Create | Runs one script on every device and summarises |
+| `frontend/tests/t13.mjs` | Create | Layout sweep, no rendering |
+| `frontend/tests/t14.mjs` | Create | Touch behaviour on a device |
+| `frontend/tests/t15.mjs` | Create | Screenshots on a device |
 | `package.json` | Modify | `test:touch` script |
 | `README.md`, `CLAUDE.md` | Modify | Touch play, conventions, tests |
 
 ## Test conventions
 
-`tests/t13.mjs` runs on the default desktop page: `SCRIPT=$PWD/tests/t13.mjs node test.mjs title`.
+`frontend/tests/t13.mjs` runs on the default desktop page: `SCRIPT=$PWD/frontend/tests/t13.mjs node frontend/test.mjs title`.
 
-`tests/t14.mjs` and `tests/t15.mjs` run under device emulation in `smoke` mode, one device at a time: `DEVICE=pixel-9 SCRIPT=$PWD/tests/t14.mjs node test.mjs smoke`, or on every device with `node tests/touch-all.mjs tests/t14.mjs`. Touches are real: the runner exposes `__touch(type, points)`, which forwards to CDP `Input.dispatchTouchEvent`. Every t14 step is built with this helper. It keeps the set of active points, because CDP wants all of them on every move.
+`frontend/tests/t14.mjs` and `frontend/tests/t15.mjs` run under device emulation in `smoke` mode, one device at a time: `DEVICE=pixel-9 SCRIPT=$PWD/frontend/tests/t14.mjs node frontend/test.mjs smoke`, or on every device with `node frontend/tests/touch-all.mjs frontend/tests/t14.mjs`. Touches are real: the runner exposes `__touch(type, points)`, which forwards to CDP `Input.dispatchTouchEvent`. Every t14 step is built with this helper. It keeps the set of active points, because CDP wants all of them on every move.
 
 ```js
 const step = (name, body) => ({
@@ -88,9 +88,9 @@ const step = (name, body) => ({
 ### Task 1: The layout function and the sweep
 
 **Files:**
-- Create: `src/08b_touchlayout.js`
-- Modify: `src/09_main.js` (the `window.DF` object)
-- Test: `tests/t13.mjs`
+- Create: `frontend/src/08b_touchlayout.js`
+- Modify: `frontend/src/09_main.js` (the `window.DF` object)
+- Test: `frontend/tests/t13.mjs`
 
 **Interfaces:**
 - Produces:
@@ -113,7 +113,7 @@ git add .gitignore docs/superpowers/specs/2026-11-16-touch-controls-design.md do
 git commit -m "docs: touch controls design and plan"
 ```
 
-- [ ] **Step 2: Write `tests/t13.mjs`**
+- [ ] **Step 2: Write `frontend/tests/t13.mjs`**
 
 Steps, each returning `{ pass, ... }`:
 
@@ -138,10 +138,10 @@ Steps, each returning `{ pass, ... }`:
 
 - [ ] **Step 3: Run it and see it fail**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t13.mjs node test.mjs title`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t13.mjs node frontend/test.mjs title`
 Expected: FAIL, `DF.touchLayout is not a function`.
 
-- [ ] **Step 4: Implement `src/08b_touchlayout.js`**
+- [ ] **Step 4: Implement `frontend/src/08b_touchlayout.js`**
 
 `touchLayout`:
 - Compute sizes at scale `o.size`. If `layoutProblems` is non-empty, retry at `o.size - 0.05` and so on down to 0.8. Return the first layout that passes, or the 0.8 one.
@@ -161,17 +161,17 @@ Expected: FAIL, `DF.touchLayout is not a function`.
 - a map under 56;
 - the stick circle (centre `rest`, radius `ring`) not inside `move`.
 
-Add the three functions to `window.DF` in `src/09_main.js`.
+Add the three functions to `window.DF` in `frontend/src/09_main.js`.
 
 - [ ] **Step 5: Run it and see it pass**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t13.mjs node test.mjs title`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t13.mjs node frontend/test.mjs title`
 Expected: every step passes, `all passed`. The sweep reports a smallest flat width of at least 46.
 
 - [ ] **Step 6: Commit**
 
 ```bash
-git add src/08b_touchlayout.js src/09_main.js tests/t13.mjs
+git add frontend/src/08b_touchlayout.js frontend/src/09_main.js frontend/tests/t13.mjs
 git commit -m "feat: touch layout function and size sweep"
 ```
 
@@ -180,8 +180,8 @@ git commit -m "feat: touch layout function and size sweep"
 ### Task 2: Device emulation, overlay and HUD placement
 
 **Files:**
-- Create: `src/08c_touch.js`, `tests/devices.mjs`, `tests/touch-all.mjs`, `tests/t14.mjs`
-- Modify: `test.mjs`, `index.tpl.html`, `src/09_main.js`, `package.json`
+- Create: `frontend/src/08c_touch.js`, `frontend/tests/devices.mjs`, `frontend/tests/touch-all.mjs`, `frontend/tests/t14.mjs`
+- Modify: `frontend/test.mjs`, `frontend/index.tpl.html`, `frontend/src/09_main.js`, `package.json`
 
 **Interfaces:**
 - Consumes: `touchLayout`, `layoutProblems`, `TOUCH_BTNS` from Task 1.
@@ -197,7 +197,7 @@ git commit -m "feat: touch layout function and size sweep"
   - `TOUCH.release()`: lifts every finger and clears all `T:` keys. It's added in Task 3 but declared here.
   - `TOUCH.move`: `{ x: 0, y: 0, mag: 0 }`. Declared here, filled in Task 4.
   - `DF.TOUCH`.
-- `tests/devices.mjs` default-exports `[{ id, name, w, h, dpr, ins }]`. `ins` holds the insets the test should fake.
+- `frontend/tests/devices.mjs` default-exports `[{ id, name, w, h, dpr, ins }]`. `ins` holds the insets the test should fake.
   - Playwright landscape descriptors:
     - `iphone-se`: "iPhone SE (3rd gen)", 667×375.
     - `iphone-16`: "iPhone 16", 734×343, ins `{l:47,r:47,t:0,b:21}`.
@@ -216,17 +216,17 @@ git commit -m "feat: touch layout function and size sweep"
 
 - [ ] **Step 1: Give the runner devices**
 
-In `test.mjs`, when `process.env.DEVICE` is set:
-- find the entry in `tests/devices.mjs`;
+In `frontend/test.mjs`, when `process.env.DEVICE` is set:
+- find the entry in `frontend/tests/devices.mjs`;
 - create the page from a context with that viewport, `deviceScaleFactor`, `isMobile: true` and `hasTouch: true`;
 - open a CDP session and `exposeFunction("__touch", (type, touchPoints) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints }))`;
 - `exposeFunction("__viewport", (w, h) => p.setViewportSize({ width: w, height: h }))`;
 - before the page script runs, `addInitScript` setting `window.__fakeInsets` to the entry's `ins`;
 - prefix screenshot names with the device id.
 
-Without `DEVICE`, nothing changes. `tests/touch-all.mjs <script> [mode]` runs `test.mjs` once per device, mode `smoke` by default. It prints one line per device and exits 1 if any device failed. Add `"test:touch": "node tests/touch-all.mjs tests/t14.mjs"` to `package.json`.
+Without `DEVICE`, nothing changes. `frontend/tests/touch-all.mjs <script> [mode]` runs `frontend/test.mjs` once per device, mode `smoke` by default. It prints one line per device and exits 1 if any device failed. Add `"test:touch": "node frontend/tests/touch-all.mjs frontend/tests/t14.mjs"` to `package.json`.
 
-- [ ] **Step 2: Write the first `tests/t14.mjs` steps**
+- [ ] **Step 2: Write the first `frontend/tests/t14.mjs` steps**
 
 - `"touch mode on a phone"`: after `play()` and `await draw()`:
   - `TOUCH.on` is true;
@@ -240,17 +240,17 @@ Without `DEVICE`, nothing changes. `tests/touch-all.mjs <script> [mode]` runs `t
 
 - [ ] **Step 3: Run it and see it fail**
 
-Run: `node build.mjs && DEVICE=pixel-9 SCRIPT=$PWD/tests/t14.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && DEVICE=pixel-9 SCRIPT=$PWD/frontend/tests/t14.mjs node frontend/test.mjs smoke`
 Expected: FAIL, `DF.TOUCH` undefined.
 
 - [ ] **Step 4: Implement the overlay and placement**
 
-`index.tpl.html`:
+`frontend/index.tpl.html`:
 - Add `<div id="touch"><svg></svg></div>` after `#hud`, and `<div id="treadout"></div>`.
 - `#touch` is fixed, `inset:0`, shown only under `body.touch` while the HUD shows the play state.
 - `body.touch #hint { display: none }`.
 
-`src/08c_touch.js`:
+`frontend/src/08c_touch.js`:
 - `TOUCH.on` starts true when any of these hold:
   - `matchMedia("(pointer: coarse)")` matches;
   - `matchMedia("(hover: none)")` matches and `navigator.maxTouchPoints > 0`;
@@ -265,13 +265,13 @@ Labels and colours follow the mockup and the game's palette.
 
 - [ ] **Step 5: Run it on every device**
 
-Run: `node build.mjs && node tests/touch-all.mjs tests/t14.mjs`
+Run: `node frontend/build.mjs && node frontend/tests/touch-all.mjs frontend/tests/t14.mjs`
 Expected: every device passes.
 
 - [ ] **Step 6: Commit**
 
 ```bash
-git add src/08c_touch.js src/09_main.js index.tpl.html test.mjs package.json tests/devices.mjs tests/touch-all.mjs tests/t14.mjs
+git add frontend/src/08c_touch.js frontend/src/09_main.js frontend/index.tpl.html frontend/test.mjs package.json frontend/tests/devices.mjs frontend/tests/touch-all.mjs frontend/tests/t14.mjs
 git commit -m "feat: touch overlay drawn from the layout, device test runner"
 ```
 
@@ -280,8 +280,8 @@ git commit -m "feat: touch overlay drawn from the layout, device test runner"
 ### Task 3: Buttons and pause
 
 **Files:**
-- Modify: `src/08c_touch.js`, `src/06_game.js:106-107` (`held`, `hit`), `src/09_main.js` (`play`, `show`)
-- Test: `tests/t14.mjs`
+- Modify: `frontend/src/08c_touch.js`, `frontend/src/06_game.js:106-107` (`held`, `hit`), `frontend/src/09_main.js` (`play`, `show`)
+- Test: `frontend/tests/t14.mjs`
 
 **Interfaces:**
 - Consumes: `hexContains`, `TOUCH.layout` from Tasks 1 and 2.
@@ -292,7 +292,7 @@ git commit -m "feat: touch overlay drawn from the layout, device test runner"
   - `TOUCH.release()`.
   - `TOUCH.owners`: a `Map` from pointerId to `{ kind: "btn"|"pause"|"move"|"look", act?, x0, y0, t0, x, y }`.
 
-- [ ] **Step 1: Write the failing steps in `tests/t14.mjs`**
+- [ ] **Step 1: Write the failing steps in `frontend/tests/t14.mjs`**
 
 - `"every button presses its action"`: for each `b` of `L().btns`:
   - `await T.down(1, b.x, b.y)`;
@@ -322,7 +322,7 @@ git commit -m "feat: touch overlay drawn from the layout, device test runner"
 
 - [ ] **Step 2: Run them and see them fail**
 
-Run: `node build.mjs && DEVICE=iphone-se SCRIPT=$PWD/tests/t14.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && DEVICE=iphone-se SCRIPT=$PWD/frontend/tests/t14.mjs node frontend/test.mjs smoke`
 Expected: the new steps fail.
 
 - [ ] **Step 3: Implement routing**
@@ -343,13 +343,13 @@ On `#touch`:
 
 - [ ] **Step 4: Run them and see them pass, on every device**
 
-Run: `node build.mjs && node tests/touch-all.mjs tests/t14.mjs`
+Run: `node frontend/build.mjs && node frontend/tests/touch-all.mjs frontend/tests/t14.mjs`
 Expected: every device passes.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/06_game.js src/08c_touch.js src/09_main.js tests/t14.mjs
+git add frontend/src/06_game.js frontend/src/08c_touch.js frontend/src/09_main.js frontend/tests/t14.mjs
 git commit -m "feat: touch buttons press actions, pause button"
 ```
 
@@ -358,8 +358,8 @@ git commit -m "feat: touch buttons press actions, pause button"
 ### Task 4: Stick, camera, flick and aim
 
 **Files:**
-- Modify: `src/08c_touch.js`, `src/06_game.js:2062-2072` and the `free` case near `:2157` (`playerUpdate`)
-- Test: `tests/t14.mjs`
+- Modify: `frontend/src/08c_touch.js`, `frontend/src/06_game.js:2062-2072` and the `free` case near `:2157` (`playerUpdate`)
+- Test: `frontend/tests/t14.mjs`
 
 **Interfaces:**
 - Consumes: `TOUCH.owners`, `TOUCH.layout`.
@@ -382,7 +382,7 @@ Every step starts with `play()` and the player standing in the first room. The p
 - `"three fingers at once"`: stick pushed up full, a look finger dragging and Attack held. All three register: `TOUCH.move.mag > 0.9`, the yaw changes and `keys["T:light"]`. Lifting the look finger leaves the other two held.
 - `"aim while attacking"`: down on Attack, move 0.2·W right in steps. The yaw changed and `keys["T:light"]` is still true. After lifting, it is false.
 - `"flick switches lock"`:
-  - place two husks 4 m in front of the player, 3 m apart sideways, with every other enemy parked 1000 m away as in `tests/t10.mjs`;
+  - place two husks 4 m in front of the player, 3 m apart sideways, with every other enemy parked 1000 m away as in `frontend/tests/t10.mjs`;
   - lock on with the Lock button and save `G.player.lock`;
   - flick right 0.1·W in 3 moves within 100 ms, then `DF.sim(1/60)`;
   - the lock is the other husk.
@@ -390,10 +390,10 @@ Every step starts with `play()` and the player standing in the first room. The p
 
 - [ ] **Step 2: Run them and see them fail**
 
-Run: `node build.mjs && DEVICE=galaxy-s24 SCRIPT=$PWD/tests/t14.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && DEVICE=galaxy-s24 SCRIPT=$PWD/frontend/tests/t14.mjs node frontend/test.mjs smoke`
 Expected: the new steps fail.
 
-- [ ] **Step 3: Implement the stick and look in `src/08c_touch.js`**
+- [ ] **Step 3: Implement the stick and look in `frontend/src/08c_touch.js`**
 
 The stick's origin is where the finger landed. Draw the base at the origin, the knob clamped to `R` and the dashed ring at `ring`. Return to the faint `rest` drawing when the finger lifts.
 
@@ -405,13 +405,13 @@ The stick's origin is where the finger landed. Draw the base at the origin, the 
 
 - [ ] **Step 5: Run them and see them pass, on every device, then run the combat tests**
 
-Run: `node build.mjs && node tests/touch-all.mjs tests/t14.mjs && node test.mjs smoke && SCRIPT=$PWD/tests/t6.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && node frontend/tests/touch-all.mjs frontend/tests/t14.mjs && node frontend/test.mjs smoke && SCRIPT=$PWD/frontend/tests/t6.mjs node frontend/test.mjs smoke`
 Expected: every device passes. `t6` reports all passed.
 
 - [ ] **Step 6: Commit**
 
 ```bash
-git add src/06_game.js src/08c_touch.js tests/t14.mjs
+git add frontend/src/06_game.js frontend/src/08c_touch.js frontend/tests/t14.mjs
 git commit -m "feat: floating stick with analog speed and sprint ring, touch look, flick to switch lock"
 ```
 
@@ -420,8 +420,8 @@ git commit -m "feat: floating stick with analog speed and sprint ring, touch loo
 ### Task 5: Settings
 
 **Files:**
-- Modify: `src/06_game.js:105` (`OPT`), `:145-169` (`saveOpt`, `loadOpt`); `src/09_main.js` (`renderControls`, the settings listeners, `btnDefaults`, `DF`); `index.tpl.html` (`#scr-controls`)
-- Test: `tests/t14.mjs`
+- Modify: `frontend/src/06_game.js:105` (`OPT`), `:145-169` (`saveOpt`, `loadOpt`); `frontend/src/09_main.js` (`renderControls`, the settings listeners, `btnDefaults`, `DF`); `frontend/index.tpl.html` (`#scr-controls`)
+- Test: `frontend/tests/t14.mjs`
 
 **Interfaces:**
 - Consumes: `TOUCH.relayout()`.
@@ -453,7 +453,7 @@ git commit -m "feat: floating stick with analog speed and sprint ring, touch loo
 
 - [ ] **Step 2: Run them and see them fail**
 
-Run: `node build.mjs && DEVICE=iphone-16 SCRIPT=$PWD/tests/t14.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && DEVICE=iphone-16 SCRIPT=$PWD/frontend/tests/t14.mjs node frontend/test.mjs smoke`
 Expected: the new steps fail.
 
 - [ ] **Step 3: Implement**
@@ -462,13 +462,13 @@ Add the `OPT` fields, loading, saving and the markup. Each input saves and calls
 
 - [ ] **Step 4: Run them and see them pass, on every device**
 
-Run: `node build.mjs && node tests/touch-all.mjs tests/t14.mjs`
+Run: `node frontend/build.mjs && node frontend/tests/touch-all.mjs frontend/tests/t14.mjs`
 Expected: every device passes.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/06_game.js src/09_main.js index.tpl.html tests/t14.mjs
+git add frontend/src/06_game.js frontend/src/09_main.js frontend/index.tpl.html frontend/tests/t14.mjs
 git commit -m "feat: touch settings for button size, opacity and notch clearance"
 ```
 
@@ -477,8 +477,8 @@ git commit -m "feat: touch settings for button size, opacity and notch clearance
 ### Task 6: Platform: mode switching, portrait, Back, fullscreen, gestures, menus
 
 **Files:**
-- Modify: `src/08c_touch.js`, `src/09_main.js` (`play`, the `keydown` listener, `boot`), `index.tpl.html` (viewport meta, `#rotate`, CSS, the title `.touch` line)
-- Test: `tests/t14.mjs`
+- Modify: `frontend/src/08c_touch.js`, `frontend/src/09_main.js` (`play`, the `keydown` listener, `boot`), `frontend/index.tpl.html` (viewport meta, `#rotate`, CSS, the title `.touch` line)
+- Test: `frontend/tests/t14.mjs`
 
 **Interfaces:**
 - Consumes: `TOUCH.setOn`, `TOUCH.release`, `show`, `play`.
@@ -517,7 +517,7 @@ git commit -m "feat: touch settings for button size, opacity and notch clearance
 
 - [ ] **Step 2: Run them and see them fail**
 
-Run: `node build.mjs && DEVICE=moto-g4 SCRIPT=$PWD/tests/t14.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && DEVICE=moto-g4 SCRIPT=$PWD/frontend/tests/t14.mjs node frontend/test.mjs smoke`
 Expected: the new steps fail.
 
 - [ ] **Step 3: Implement**
@@ -536,13 +536,13 @@ Expected: the new steps fail.
 
 - [ ] **Step 4: Run them and see them pass, on every device**
 
-Run: `node build.mjs && node tests/touch-all.mjs tests/t14.mjs`
+Run: `node frontend/build.mjs && node frontend/tests/touch-all.mjs frontend/tests/t14.mjs`
 Expected: every device passes.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/08c_touch.js src/09_main.js index.tpl.html tests/t14.mjs
+git add frontend/src/08c_touch.js frontend/src/09_main.js frontend/index.tpl.html frontend/tests/t14.mjs
 git commit -m "feat: touch mode switching, portrait screen, Back to pause, fullscreen, menus for small screens"
 ```
 
@@ -551,10 +551,10 @@ git commit -m "feat: touch mode switching, portrait screen, Back to pause, fulls
 ### Task 7: Screenshots, a real-browser pass, docs and the full suite
 
 **Files:**
-- Create: `tests/t15.mjs`
+- Create: `frontend/tests/t15.mjs`
 - Modify: `README.md`, `CLAUDE.md`
 
-- [ ] **Step 1: Write `tests/t15.mjs`**
+- [ ] **Step 1: Write `frontend/tests/t15.mjs`**
 
 Take two screenshots on each device:
 - `touch-hall`: in the hall, with a finger holding the stick pushed up.
@@ -564,10 +564,10 @@ Each step also returns `{ pass: DF.layoutProblems(DF.TOUCH.layout).length === 0 
 
 - [ ] **Step 2: Run it on every device and look at every screenshot**
 
-Run: `node build.mjs && node tests/touch-all.mjs tests/t15.mjs`
+Run: `node frontend/build.mjs && node frontend/tests/touch-all.mjs frontend/tests/t15.mjs`
 Expected: every device passes.
 
-Open every `shots/<device>-touch-*.png` and check:
+Open every `frontend/shots/<device>-touch-*.png` and check:
 - the hexagons sit in the corner with even gaps;
 - nothing covers the health bars, map, pause or boss bar;
 - nothing is clipped;
@@ -608,13 +608,13 @@ Also:
 Run:
 
 ```bash
-node build.mjs
-for t in t1 t2 t3 t4 t5 t6 t7 t10 t12; do SCRIPT=$PWD/tests/$t.mjs node test.mjs smoke || echo "FAIL $t"; done
-for t in t8 t9; do SCRIPT=$PWD/tests/$t.mjs node test.mjs hub || echo "FAIL $t"; done
-SCRIPT=$PWD/tests/t11.mjs node test.mjs smoke
-SCRIPT=$PWD/tests/t13.mjs node test.mjs title
-node tests/touch-all.mjs tests/t14.mjs
-node tests/touch-all.mjs tests/t15.mjs
+node frontend/build.mjs
+for t in t1 t2 t3 t4 t5 t6 t7 t10 t12; do SCRIPT=$PWD/frontend/tests/$t.mjs node frontend/test.mjs smoke || echo "FAIL $t"; done
+for t in t8 t9; do SCRIPT=$PWD/frontend/tests/$t.mjs node frontend/test.mjs hub || echo "FAIL $t"; done
+SCRIPT=$PWD/frontend/tests/t11.mjs node frontend/test.mjs smoke
+SCRIPT=$PWD/frontend/tests/t13.mjs node frontend/test.mjs title
+node frontend/tests/touch-all.mjs frontend/tests/t14.mjs
+node frontend/tests/touch-all.mjs frontend/tests/t15.mjs
 ```
 
 Expected: no `FAIL` lines, every run ends `all passed`. If one of t1 to t4 or t7 already failed on `main` before this branch, show that with a run on `main` and say so rather than editing it.
@@ -622,6 +622,6 @@ Expected: no `FAIL` lines, every run ends `all passed`. If one of t1 to t4 or t7
 - [ ] **Step 6: Commit**
 
 ```bash
-git add tests/t15.mjs README.md CLAUDE.md
+git add frontend/tests/t15.mjs README.md CLAUDE.md
 git commit -m "test: touch screenshots on every device; docs for touch play"
 ```

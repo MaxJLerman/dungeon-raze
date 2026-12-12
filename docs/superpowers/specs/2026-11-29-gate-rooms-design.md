@@ -71,7 +71,7 @@ Warden kill opens nothing until project 2 lands; the owner accepted that.
 
 ## Constraints (from CLAUDE.md and the notes)
 
-- All `src/*.js` share one scope; declare a name once. `node build.mjs`
+- All `frontend/src/*.js` share one scope; declare a name once. `node frontend/build.mjs`
   after every change. The files `^0[1-6]` are also the co-op host copy: no
   DOM there.
 - Every world generator returns the same shape (`world.md`). The hall
@@ -205,7 +205,7 @@ big cave uses the gate.
 
 ### Dev menu
 
-- The dev menu's gate and boss jumps list gates, by rank. Only `src/dev/`
+- The dev menu's gate and boss jumps list gates, by rank. Only `frontend/src/dev/`
   changes for this.
 
 ### Tests
@@ -233,7 +233,7 @@ A twist is a rule laid over one run of a gate. Most runs have none.
   light goes back), and turning one on mid-run starts it from where the
   run is. The menu lists the twists that have this; the rule of one twist
   per run binds the roll, not the dev menu. As for the rest of the dev
-  menu, the list and its switches live in `src/dev/` only, and core
+  menu, the list and its switches live in `frontend/src/dev/` only, and core
   offers the on and off calls they use.
 - **Seen or not.** A few twists show on the arch before entry (in the
   lore a red gate is red from outside): the arch's glow changes while

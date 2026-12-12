@@ -33,7 +33,7 @@ second of the three hidden classes; the Riftwalker comes after.
 ## Anti-goals
 
 - **A plain code in the repo**, as for the Enforcer: only the hash is
-  committed; the plain code lives in the ignored `tests/codes.local.json`.
+  committed; the plain code lives in the ignored `frontend/tests/codes.local.json`.
 - **Anything owned.** The owner called it "Demolition Man", which is a film
   title. In the game it is the Sapper. Its look and moves are original.
 - **Rubble as a special case.** Nothing that reads the walkable grid should
@@ -43,8 +43,8 @@ second of the three hidden classes; the Riftwalker comes after.
 
 ## Constraints
 
-- Single function scope across `src/`; declare each name once.
-  `node build.mjs` after every change.
+- Single function scope across `frontend/src/`; declare each name once.
+  `node frontend/build.mjs` after every change.
 - No assets. Rocks and rubble are built from the renderer's primitives.
 - No new touch or pad buttons. The kit uses the existing Attack, Heavy, Tool
   and Ability slots, so touch and pad work with no layout change.
@@ -158,8 +158,8 @@ The class is melee (`ranged` unset), so attacks aim with `aimYaw`.
 - `hubPlaques()` gives the Sapper plaque `cls: "sapper"`. `PLAQUE_TEXT.sapper`
   becomes an epithet the builder writes, in the style of the Enforcer's.
 - The builder chooses the Sapper's code: 8 to 10 symbols from the same seven.
-  It goes to the owner in conversation and into `tests/codes.local.json`; only
-  its hash and length go into `SHIPPED_CODES`. `tests/codes-print.mjs` then
+  It goes to the owner in conversation and into `frontend/tests/codes.local.json`; only
+  its hash and length go into `SHIPPED_CODES`. `frontend/tests/codes-print.mjs` then
   prints it in every notation.
 
 ## Figure, poses and sound
@@ -187,12 +187,12 @@ tuned in playtest.
   overlapping cave-ins: when the first crumbles the second still blocks. A
   body inside the rubble ends outside it, and the dummy stays put. A shot stops at rubble. The same
   checks pass in the hall.
-- **Kit (`tests/t6.mjs`):** the Sapper's chain, heavy and dash land; a mine
+- **Kit (`frontend/tests/t6.mjs`):** the Sapper's chain, heavy and dash land; a mine
   arms and blows on an enemy; two mines link and a wire crossing sets both
   off; a mine sets off a neighbour; the Sapper's own blasts do not hurt it;
   the execution kills and its blast hurts a neighbour; the dummy stands back
   up.
-- **Plaque (`tests/t18.mjs`):** the Sapper plaque is live and takes a test
+- **Plaque (`frontend/tests/t18.mjs`):** the Sapper plaque is live and takes a test
   code through `DF.setPlaqueCode`; the real-code step enters every code in
   the local file.
 - Run `t5`, `t8`, `t12` (routes and sight), `t10`, `t16`, `t19` on every

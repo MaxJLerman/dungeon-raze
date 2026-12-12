@@ -1,4 +1,4 @@
-# The jump and height (`src/06i_height.js`)
+# The jump and height (`frontend/src/06i_height.js`)
 
 The design is `docs/superpowers/specs/2026-12-10-jump-and-height-design.md`,
 project 1 of two (branch `feat/jump`). It is built: the switch, the keys, the
@@ -57,8 +57,8 @@ number here is a first guess** until the owner's tuning line comes back.
   Return to base leaves it for the hall (`zones.md`). The dev menu's course
   buttons and steppers stay in plain builds only, so the published page plays
   the first guesses.
-- **The tests play today's game.** `test.mjs`, `tests/t30-nogl.mjs`,
-  `tests/coop-e2e.mjs` and `spike/page-join.mjs` open the page with `jump=0`
+- **The tests play today's game.** `frontend/test.mjs`, `frontend/tests/t30-nogl.mjs`,
+  `frontend/tests/coop-e2e.mjs` and `spike/page-join.mjs` open the page with `jump=0`
   unless `JUMP` is set in the environment. A new script that opens a plain build
   itself must do the same. `JUMP=1` is for the jump's own scripts.
 - `JUMP` holds every number, each a first guess. Gravity is `8h/air²` and the
@@ -115,7 +115,7 @@ number here is a first guess** until the owner's tuning line comes back.
 - A finger on it sets `keys["T:jump"]` and `taps["T:jump"]`, as any button's
   does, so game code reads it with `held("jump")` and `hit("jump")`.
 
-## Blocks (`src/03h_blocks.js`)
+## Blocks (`frontend/src/03h_blocks.js`)
 
 - **Ask, never read the list yourself.** Support, room, a clear line and the rest
   are one function each, for the player, the camera, shots and enemies alike.
@@ -180,7 +180,7 @@ number here is a first guess** until the owner's tuning line comes back.
   (`07l_blocks.js`) draws each from a mesh of its own, made as the still ones are
   (`blockFaces`) and moved to where its clock puts it (`rendering.md`).
 
-## The player's height (`src/06i_height.js`)
+## The player's height (`frontend/src/06i_height.js`)
 
 | On the player | Holds |
 | --- | --- |
@@ -275,7 +275,7 @@ number here is a first guess** until the owner's tuning line comes back.
   state, so a plaque or a hold outlasts it.
 - The hall's gates do not ask their question of a player in the air.
 
-## The ledge grab (`src/06i_height.js`)
+## The ledge grab (`frontend/src/06i_height.js`)
 
 - **The catch** is asked in each part of a flight (`bodyMove`, `ledgeCatch`), in
   the state `"air"` alone. `ledgeAt(p, ix, iz)` wants: a face of a block touched
@@ -394,14 +394,14 @@ number here is a first guess** until the owner's tuning line comes back.
   and the same down the side, as a ledge over the player's head shows no top. Two
   level blocks side by side show a rim between them. Two tops must not share a
   place, nor a top lie level with the floor, or they flicker.
-- `enterBlocks(w)` (`src/06j_course.js`) goes there: it ends a co-op run as
+- `enterBlocks(w)` (`frontend/src/06j_course.js`) goes there: it ends a co-op run as
   `enterHub` does, starts the blocks' clock, and sets `G.zone` to `"course"`, the
   air (`ENV_COURSE`) and a fresh `resetRun`. What `"course"` means is in
   `zones.md`. The player starts at the height `spawnY`.
 - **No boss may be put there:** `bossFell` needs a gate and a chamber. An enemy
   that should not score must have no `slot` (`scorePays`).
 
-## The test world (`src/03i_course.js`, `src/06j_course.js`)
+## The test world (`frontend/src/03i_course.js`, `frontend/src/06j_course.js`)
 
 - `genCourse()` makes it, a `blockWorld` with its floor at -12 and `courses`, in the
   core sources and the co-op host copy. It draws nothing at random, so it is not in
@@ -528,7 +528,7 @@ number here is a first guess** until the owner's tuning line comes back.
   1.97 s for the ranger. With 2 m steps the ranger ran past them and died on the
   last climb.
 
-## Tuning (`src/dev/30_jump.js`)
+## Tuning (`frontend/src/dev/30_jump.js`)
 
 - Seven numbers of `JUMP` have steppers on the dev screen, under the test world's row:
   `h`, `air`, `steer`, `late`, `early`, `reach` and `climb`. They act at once (`gravity()`
@@ -542,7 +542,7 @@ number here is a first guess** until the owner's tuning line comes back.
 - **Changing a number can break a course.** The courses are sized for the slowest class
   with the first guesses (`h` 1.3, `air` 0.7, `reach` 1.6). t60's and t61's drivers run
   with whatever `JUMP` holds, so run them with the numbers reset (a fresh browser has).
-- **`tests/lib/course.mjs`** holds what t60 and t61 share on top of `jstep`: the page
+- **`frontend/tests/lib/course.mjs`** holds what t60 and t61 share on top of `jstep`: the page
   helpers (`course(id)`, `atPad`, `snap`, `until`, ...) and `drive(cls, id, each)`, the
   driver that plays a class through a course on keys alone (the camera turned to the next
   point, the stick, sprint, a jump at an edge or before a higher block, `wait` points) and
@@ -553,7 +553,7 @@ number here is a first guess** until the owner's tuning line comes back.
   within 1.5 m of the player (`cam.cd`: 5.6 m on the flat, 2.2 m, `CAM_LEAST`, at the tower)
   and the player in view in every step.
 
-## Fights (`src/06i_height.js`)
+## Fights (`frontend/src/06i_height.js`)
 
 - **On one level, nothing changes.** With the jump off, or the player on the ground
   at the attacker's level (`atLevel`), every hit is judged on the flat as ever. Only
@@ -640,7 +640,7 @@ number here is a first guess** until the owner's tuning line comes back.
   flat and does not use the squeeze rule or `blockPush`: it moves the player with
   `blockWalk`, as the push of the flat does.
 
-## Enemies on their level (`src/03h_blocks.js`, `src/06i_height.js`)
+## Enemies on their level (`frontend/src/03h_blocks.js`, `frontend/src/06i_height.js`)
 
 - **`e.lv`** is set by `makeEnemy`: the spawn's `lv`, else the highest top under its
   spot (`supportAt` from `Infinity`), and 0 in a world with no blocks. Readers still
@@ -726,7 +726,7 @@ number here is a first guess** until the owner's tuning line comes back.
   first, four such foes search in four different steps. The search itself is left uncapped. Not measured
   on a phone.
 
-## Classes' moves (`src/06i_height.js`, `src/06_game.js`)
+## Classes' moves (`frontend/src/06i_height.js`, `frontend/src/06_game.js`)
 
 - **In a world without blocks every move is as it was**, with the jump on or off:
   each rule below asks `w.blocks.length` first (t65, "on the flat").
@@ -811,27 +811,27 @@ number here is a first guess** until the owner's tuning line comes back.
 
 ## Tests
 
-- `JUMP=1 SCRIPT=$PWD/tests/t54.mjs node test.mjs title`: the tables on and off,
+- `JUMP=1 SCRIPT=$PWD/frontend/tests/t54.mjs node frontend/test.mjs title`: the tables on and off,
   old saves, there and back, a save that reads right without the jump, old pad
   sets, the Controls screen, How to play's Jump line and the hint line (on, off,
   rebound and in co-op) and the dev button. Look at
-  `shots/jump-controls-pad.png` and `shots/jump-howto.png`.
-- `JUMP=1 node tests/touch-all.mjs tests/t55.mjs`: the Jump bar with real
+  `frontend/shots/jump-controls-pad.png` and `frontend/shots/jump-howto.png`.
+- `JUMP=1 node frontend/tests/touch-all.mjs frontend/tests/t55.mjs`: the Jump bar with real
   touches on every device (`touch.md`).
-- `JUMP=1 SCRIPT=$PWD/tests/t56.mjs node test.mjs smoke`: every function of the
+- `JUMP=1 SCRIPT=$PWD/frontend/tests/t56.mjs node frontend/test.mjs smoke`: every function of the
   blocks, moving blocks, the fields of every world, the mesh, and the `"course"`
-  zone in and out. Look at `shots/blocks.png` and `shots/blocks-up.png`: tops
+  zone in and out. Look at `frontend/shots/blocks.png` and `frontend/shots/blocks-up.png`: tops
   must stand out from sides and from the floor beyond them.
-- `JUMP=1 SCRIPT=$PWD/tests/t57.mjs node test.mjs smoke`: the jump. Its last step
+- `JUMP=1 SCRIPT=$PWD/frontend/tests/t57.mjs node frontend/test.mjs smoke`: the jump. Its last step
   plays seeded fights with the jump off and on and asks for the same numbers in
   every step: **a fight without a jump must not change by it.** It also holds one
   fight's hash, `GOLD`, worked out on cf8bfa7, the build before the jump. Only a
   change that means to change fights (an enemy's numbers, a new draw from
   `Math.random`) may replace it, and says so in its commit.
-- `JUMP=1 SCRIPT=$PWD/tests/t58.mjs node test.mjs smoke`: the ledge grab. Its
+- `JUMP=1 SCRIPT=$PWD/frontend/tests/t58.mjs node frontend/test.mjs smoke`: the ledge grab. Its
   invariant: a hanging or climbing player always has room where they are, but for
   a lip beside them going in (`clear`), also in random play among moving blocks.
-- `JUMP=1 SCRIPT=$PWD/tests/t59.mjs node test.mjs smoke`: what is seen and heard.
+- `JUMP=1 SCRIPT=$PWD/frontend/tests/t59.mjs node frontend/test.mjs smoke`: what is seen and heard.
   "drawn at height" plays every class's moves at 0 and on a block 5 m up, logs
   every call of the renderer and wants each 5 m higher: **a new effect drawn at a
   fixed height fails it.** The camera's steps share `watch` and `smooth`: no frame
@@ -843,10 +843,10 @@ number here is a first guess** until the owner's tuning line comes back.
   by, backing up to a low block, catching a ledge with a platform behind, under a
   slab that moves, turning, and in tidy random worlds. **No step holds an allowance:
   do not write one in.** The player is on the screen in every frame of them all.
-  Look at `shots/t59-<class>.png` (each pose from behind
+  Look at `frontend/shots/t59-<class>.png` (each pose from behind
   in the game's view, and under it from the side), `t59-camera.png` (the shadow and
   the camera) and `t59-cave.png`. Run it with `FIGS=rigged` too.
-- `JUMP=1 SCRIPT=$PWD/tests/t60.mjs node test.mjs smoke`: the test world. The
+- `JUMP=1 SCRIPT=$PWD/frontend/tests/t60.mjs node frontend/test.mjs smoke`: the test world. The
   sizes measured on the blocks against `COURSE_SIZES` and signed within 2 m, the
   ways on their blocks, the boxes apart, the tower's climb and crossings, a fall
   off each course (and the middle) back at its pad within 0.1 s, a death, a reset
@@ -858,18 +858,18 @@ number here is a first guess** until the owner's tuning line comes back.
   the movers' and the tower's sizes and speeds on their signs, the fight's blocks of
   1.3 and 2.5 m, every class through every course with `rise`'s margins (the fight's
   foes and trap taken away), and the frame cost.
-  Look at `shots/t60-<course>.png`, `t60-movers-moving.png` and
+  Look at `frontend/shots/t60-<course>.png`, `t60-movers-moving.png` and
   `t60-rise-floor.png`: every top edge must stand out from its side and from the
   floor beyond it.
-- `JUMP=1 SCRIPT=$PWD/tests/t61.mjs node test.mjs smoke`: the tuning and the run through
+- `JUMP=1 SCRIPT=$PWD/frontend/tests/t61.mjs node frontend/test.mjs smoke`: the tuning and the run through
   the courses. "The slowest class gets round" and "and the others" are the driver of
   `lib/course.mjs` with the camera watched (Tuning, above). "Tuning": `h` up one step
   raises the next jump's top by 0.05 within 0.02, each of the seven moves by its step both
   ways, a kept tuning is read again by `devTuneLoad`, bad kept data is ignored, the
-  reset brings back 1.3 and keeps nothing, the buttons work. Look at `shots/t61-tune.png`.
+  reset brings back 1.3 and keeps nothing, the buttons work. Look at `frontend/shots/t61-tune.png`.
   `t26` has a step for the frame test's `course` scene, and `t26-build` that a release
   build has no trace of the tuning.
-- `JUMP=1 SCRIPT=$PWD/tests/t62.mjs node test.mjs smoke`: enemies' attacks and
+- `JUMP=1 SCRIPT=$PWD/frontend/tests/t62.mjs node frontend/test.mjs smoke`: enemies' attacks and
   height. In cave 99, the real Warden's slam hurts a player standing and passes under
   one who jumps at its landing, and so does the brute's crush; the aftershock, the
   crocodile's tail (0.9 m clear, 0.5 m hit), its rear and its falling ceiling, and the
@@ -882,9 +882,9 @@ number here is a first guess** until the owner's tuning line comes back.
   and a bloater's poison the same, and a type with no `top` reaches as a standing
   body; a hold takes a jumping player, who falls and lands once let go, and a ground
   hold passes under; with the switch off a player held 1.3 m up is hurt; and every
-  `ground` is kept by a rank. Look at `shots/t62-swing.png` (a husk's swing at a player
+  `ground` is kept by a rank. Look at `frontend/shots/t62-swing.png` (a husk's swing at a player
   in the air) and `t62-bolt.png` (a spit climbing to a player on a block).
-- `JUMP=1 SCRIPT=$PWD/tests/t63.mjs node test.mjs smoke`: the player's attacks and
+- `JUMP=1 SCRIPT=$PWD/frontend/tests/t63.mjs node frontend/test.mjs smoke`: the player's attacks and
   height, enemies placed on blocks with `e.lv` set by hand and held still. The
   fighter's chain hits a husk on its block and one on a 1.3 m block from the floor,
   not one on a 2.5 m block, and `blowReaches`' band to the centimetre; the ranger's
@@ -902,11 +902,11 @@ number here is a first guess** until the owner's tuning line comes back.
   world's edge) is clear within 0.5 s, no step over 0.15 m, never up or back, the
   body not moved, and bodies 2.5 m apart do not push. With no blocks, a shot fired
   down from the air stops at the floor, and an orb that runs out in the air bursts
-  on the floor under it. Look at `shots/t63-shot.png` (an arrow on its way to a
+  on the floor under it. Look at `frontend/shots/t63-shot.png` (an arrow on its way to a
   husk on a 2.5 m block; the husk is drawn on the floor, inside the block, until
   enemies have levels) and `t63-lock.png` (the player on the wall they climbed,
   still locked).
-- `JUMP=1 SCRIPT=$PWD/tests/t64.mjs node test.mjs smoke`: enemies on their level and
+- `JUMP=1 SCRIPT=$PWD/frontend/tests/t64.mjs node frontend/test.mjs smoke`: enemies on their level and
   the fight. A level's field (inside 2, a block on it -1, 4 m and 40 m out -4 and -6,
   kept on the world, the world itself with no blocks); `makeEnemy`'s `lv`; a husk
   reaches a player behind a 4 m block 2.5 and 1.3 m high and its body is never in it;
@@ -922,9 +922,9 @@ number here is a first guess** until the owner's tuning line comes back.
   a jump; the fight's four foes at their posts at full health on entering, after a
   fall and on walking in, and none on the tower; a husk on a 5 m block drawn there;
   the cost (reported, with one search where there is nowhere to hide). Look at
-  `shots/t64-fight.png`: from the 2.5 m block, the husk beside the player, and the
+  `frontend/shots/t64-fight.png`: from the 2.5 m block, the husk beside the player, and the
   brute, a husk and the spitter on the floor beyond, the last two tagged.
-- `JUMP=1 SCRIPT=$PWD/tests/t65.mjs node test.mjs smoke`: the classes' moves among
+- `JUMP=1 SCRIPT=$PWD/frontend/tests/t65.mjs node frontend/test.mjs smoke`: the classes' moves among
   blocks. Rush, Leap Shot and the Enforcer's execution step aimed over an edge 2 m off
   end on the block, charge or hit spent; Blink, Rush, Leap Shot, Grapple (behind a
   3 m wall, and behind a 1 m one it is seen over) and a rift's far end stop short of a
@@ -946,15 +946,15 @@ number here is a first guess** until the owner's tuning line comes back.
   class, an execution by each, a Blink, the rifts with a crossing and a Drop, a
   cave-in and a kick, the guardian, a grapple and Starfall are the same with the jump
   off and on.
-- `FIGS=rigged JUMP=1 SCRIPT=$PWD/tests/t50.mjs node test.mjs hub`: the rigged Tanker's
+- `FIGS=rigged JUMP=1 SCRIPT=$PWD/frontend/tests/t50.mjs node frontend/test.mjs hub`: the rigged Tanker's
   jump among its other steps (`characters.md`, "Clips and moves"): the air and the landing
   on clips with the root at `p.y`, hanging and climbing on the fallback with the hands at
   the edge and the root where the block figure is drawn. `t50-sheet` with `JUMP=1` takes
   their shots.
-- `tests/lib/jump.mjs` is the set-up the jump's scripts share: `jstep`, whose
+- `frontend/tests/lib/jump.mjs` is the set-up the jump's scripts share: `jstep`, whose
   body has `world(list, opts)`, `at`, `tap`, `down`, `up`, `run`, `near`, `all` and `onScreen`.
-  `tests/lib/course.mjs` adds the test world's helpers and the driver, for t60 and t61.
-- `node tests/t26-build.mjs` opens the release page with a save a jump build
+  `frontend/tests/lib/course.mjs` adds the test world's helpers and the driver, for t60 and t61.
+- `node frontend/tests/t26-build.mjs` opens the release page with a save a jump build
   wrote: as it is, with the jump on and that save's keys; with `jump=0`, with no
   jump showing and Dodge on Space. It also checks that only the plain build has
   the jump's menu and tuning.

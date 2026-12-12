@@ -122,7 +122,7 @@ drop the reload line, and if it fails they keep it.
 
 ## Tests
 
-- `test.mjs`: the `smoke` and `hub` modes press Play solo, then Enter the
+- `frontend/test.mjs`: the `smoke` and `hub` modes press Play solo, then Enter the
   hall. Every test script goes through this.
 - Updated: `t8`, `t10`, `t16`, `t18`, `t26`, `t29`, `coop-e2e`, which name
   the title's picker, `#btnPlay` on the title, `#btnCoop` or `?coop=1`.
@@ -136,7 +136,7 @@ drop the reload line, and if it fails they keep it.
   screens; the touch Back gesture from the class and room screens; Enter
   on the main menu.
 - Screenshots to look at: the main menu and the class screen on the
-  desktop page and on the smallest phone in `tests/devices.mjs`.
+  desktop page and on the smallest phone in `frontend/tests/devices.mjs`.
 
 ## Docs
 

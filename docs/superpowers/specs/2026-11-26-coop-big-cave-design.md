@@ -48,7 +48,7 @@ builds in about 280 ms in Node, and its busiest sampled frame draws about
 
 - A cave built for two players is the big cave: 36 rooms on a 6 by 6 grid,
   with the look of today's cave.
-- The cave one player gets is unchanged for every seed. `tests/t22.mjs`
+- The cave one player gets is unchanged for every seed. `frontend/tests/t22.mjs`
   holds hashes of caves 1, 7 and 99 and they do not move.
 - The big cave is drawn in pieces, and no frame of it draws more world
   triangles than the whole of cave 99 (81,835), the limit the sewer has.
@@ -256,12 +256,12 @@ The owner left both choices to me (*my call* on each).
   gives the big cave.
 - The dev menu gets one entry beside its gate jumps that enters the big
   cave alone (*my call*: the owner has no other way to walk it without a
-  second player). It lives in `src/dev/` and core does not know of it.
+  second player). It lives in `frontend/src/dev/` and core does not know of it.
 
 ## Constraints that bind every part
 
-- `node build.mjs` after every source change. All `src/*.js` share one
-  scope: a name is declared once. Nothing outside `src/dev/` names
+- `node frontend/build.mjs` after every source change. All `frontend/src/*.js` share one
+  scope: a name is declared once. Nothing outside `frontend/src/dev/` names
   anything declared there.
 - The host copy is the files matching `^0[1-6]`: it loads in Node and in
   a Worker and names nothing from `07` on. The cutter stays in `03e` and

@@ -74,7 +74,7 @@
   (it reached 0.6 m before). Turning a full circle on the spot every 4 m of the
   route, moves of over 1 m in a frame fell from 272 to 208 (caves) and
   299 to 222 (sewers); what is left is a wall really behind or between
-  them. `tests/t22.mjs` places its culling views with `camShoulder` and
+  them. `frontend/tests/t22.mjs` places its culling views with `camShoulder` and
   `camReach`, so the two cannot drift apart.
 - **The camera at a height** (the jump, `height.md`). `camReach` and
   `camShoulder` take `py`, the height the pivot's 1.62 m is over, and `camUpdate`
@@ -139,7 +139,7 @@
   sets adjacency and depth and returns the path; `marchWalls(F, minX, minZ, W,
 H, seg)` runs marching squares and calls `seg` for each wall segment. `genWorld`
   and `genSewer` both call them. They consume `Rn` in a fixed order, so a seed
-  gives the same cave as before the sewer. `tests/t22.mjs` holds hashes of
+  gives the same cave as before the sewer. `frontend/tests/t22.mjs` holds hashes of
   caves 1, 7 and 99 and fails if `genWorld` changes.
 - **Water.** A second layer on the field's grid, `Wt`, 0 dry to 1 water.
   `world.waterAt(x, z)` reads it bilinearly like `fieldAt`, and is 0 off the
@@ -264,16 +264,16 @@ Unlike the small cave it is drawn in pieces (below).
 
 ## Tests
 
-- Run `tests/t20.mjs` after any change to `fieldFns` rock or the Sapper's
-  cave-in: `SCRIPT=$PWD/tests/t20.mjs node test.mjs smoke`. It checks rock
+- Run `frontend/tests/t20.mjs` after any change to `fieldFns` rock or the Sapper's
+  cave-in: `SCRIPT=$PWD/frontend/tests/t20.mjs node frontend/test.mjs smoke`. It checks rock
   on a hand-built corridor, then cave-ins in a tunnel of cave 99.
 - Blocks, `floorAt` and the camera among blocks are held by the jump's scripts,
   run with `JUMP=1` (`height.md`, "Tests"): `t56` the blocks' functions and
   fields, `t59` the camera, `t60` the test world, `t64` a level's field.
-- Run `tests/t5.mjs` after any change to cave generation and `tests/t6.mjs`
+- Run `frontend/tests/t5.mjs` after any change to cave generation and `frontend/tests/t6.mjs`
   after any change to classes or combat rules.
-- Run `tests/t31.mjs` and `tests/t22.mjs` after any change to the big cave:
-  `SCRIPT=$PWD/tests/t31.mjs node test.mjs smoke`. t31 checks 36 rooms all
+- Run `frontend/tests/t31.mjs` and `frontend/tests/t22.mjs` after any change to the big cave:
+  `SCRIPT=$PWD/frontend/tests/t31.mjs node frontend/test.mjs smoke`. t31 checks 36 rooms all
   reachable, the route over 200 seeds, the rest rule, the packs, the tunnel
   guards, the crystals and that `big` is for a gate with `big` only (the sewer ignores it); then the pieces:
   every triangle in one piece, every walkable point in sight of a camera
@@ -282,8 +282,8 @@ Unlike the small cave it is drawn in pieces (below).
   moved across the cave drawn where they stand, the camera outside every
   piece, the build time (under 2 s, aim 800 ms) and a `GOLD` of the mesh,
   route, spawns and pieces of seeds 1, 7 and 99. t22's first step proves
-  the small cave did not move. Look at `shots/t31-start.png`, `t31-room`,
-  `t31-tunnel` and `t31-boss` beside `shots/t22-cave99.png`; `t31-map` and
+  the small cave did not move. Look at `frontend/shots/t31-start.png`, `t31-room`,
+  `t31-tunnel` and `t31-boss` beside `frontend/shots/t22-cave99.png`; `t31-map` and
   `t31-map-big` (the whole map seen; also as `iphone-se-t31-map` with
   `DEVICE=iphone-se`); `t31-far` (the longest clear view across a room into
   a tunnel: nothing may appear at the cut); and `t31-bend-1` to `-3` (round

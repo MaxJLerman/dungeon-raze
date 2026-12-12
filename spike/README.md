@@ -6,12 +6,12 @@ through the relay. Phase 0 of the online-play design
 (`docs/superpowers/specs/2026-12-01-online-play-design.md`) asks whether that
 simulation can run on a server instead, and sets a **hosting gate** for it.
 This folder holds a minimal room server in Node around the host module
-(`dist/host.mjs`), scripted players to load it, and a script that prints the
+(`frontend/dist/host.mjs`), scripted players to load it, and a script that prints the
 gate's marks, and `do/` wraps the same room driver (`room.mjs`) in a
 Cloudflare Durable Object. The owner's runs of both against real networks
 are in `docs/notes/online-play.md`.
 
-Nothing here ships to players or is tested: nothing in `src/`, `tests/` or
+Nothing here ships to players or is tested: nothing in `frontend/src/`, `frontend/tests/` or
 `relay/` imports from it, and it can be deleted once Phase 0 is decided.
 
 ## The files
@@ -53,12 +53,12 @@ Nothing here ships to players or is tested: nothing in `src/`, `tests/` or
 - `load.mjs`: the load and the gate's marks (below). Where `/stats` answers
   404 it asks `/stats/CODE` for each room it made, and where the server
   reports no memory it says so once. Every request gives up after 5 s.
-- `page-join.mjs`: a real page (headless Chromium, `dist/` served on
+- `page-join.mjs`: a real page (headless Chromium, `frontend/dist/` served on
   localhost:8791) joins a waiting room by its code as a player would.
 
 ## Running it
 
-Build first (`dist/` is not committed): `npm install && node build.mjs`.
+Build first (`frontend/dist/` is not committed): `npm install && node frontend/build.mjs`.
 
 The gate's run, two rooms for 30 minutes (two terminals):
 
@@ -83,7 +83,7 @@ A real page as the friend:
 has joined it, then travels, and in the cave it stands in the fifth room so
 that the fight it draws reaches the page at the start (a snapshot carries
 every enemy that is awake, wherever it is). By hand instead of
-`page-join.mjs`: serve `dist/` on localhost, open it, run
+`page-join.mjs`: serve `frontend/dist/` on localhost, open it, run
 `DF.coopRelay("ws://127.0.0.1:8790")` in the console, then Play online, the
 code, Join and Start.
 
@@ -91,11 +91,11 @@ The Durable Object, locally (no Cloudflare account; this only proves that
 the code loads and runs in workerd, as its clock runs freely and nothing is
 limited):
 
-    node build.mjs
+    node frontend/build.mjs
     cd spike/do && WRANGLER_SEND_METRICS=false npx wrangler dev --port 8791 --ip 127.0.0.1
     node spike/load.mjs --url http://127.0.0.1:8791 --rooms 2 --minutes 2     # in a second terminal, at the root
 
-A real page against it: `page-join.mjs` serves `dist/` on 8791 by default,
+A real page against it: `page-join.mjs` serves `frontend/dist/` on 8791 by default,
 so give it another port, `--relay ws://127.0.0.1:8791 --port 8792`.
 Deploying it is the owner's step, in `docs/notes/online-play.md`.
 
@@ -237,7 +237,7 @@ within range and it was idle. Hence the leader stands in the fifth room in
 
 Apple M4 Pro, 14 cores, 24 GB, macOS 26.5.1, Node 22.13.1, build `d78cbdb8`.
 
-    npm install && node build.mjs && (node spike/node-server.mjs & echo $! > SCRATCH/dr-spike.pid) && sleep 1 && \
+    npm install && node frontend/build.mjs && (node spike/node-server.mjs & echo $! > SCRATCH/dr-spike.pid) && sleep 1 && \
       node spike/load.mjs --url http://127.0.0.1:8790 --rooms 2 --minutes 2; kill $(cat SCRATCH/dr-spike.pid)
 
 ```
@@ -301,7 +301,7 @@ Reading it:
   build also holds every other room's tick; the two rooms here were built
   one after the other. After that the longest interval is under 20 ms.
 - `sent` is about 12 kB a second a room for two players, so about 6 kB a
-  second each, as `tools/host-bench.mjs` measured. A snapshot carries only
+  second each, as `frontend/tools/host-bench.mjs` measured. A snapshot carries only
   the enemies within 45 m or awake: 14 or 15 of the 188 here, not all.
 - A tick's CPU (`step`) is about 0.5 ms at p50 and 1 ms at p99 once the
   fight has settled; the 7 to 8 ms max is the first ticks after the build.
@@ -316,7 +316,7 @@ limits, so `zero`, the CPU limit and memory are not tested here. The gate's
 run is on Cloudflare (`docs/notes/online-play.md`).
 
 Wrangler 4.168.0, the same machine and build (`d78cbdb8`) as above.
-`wrangler dev` was started as `tests/lib/relay.mjs` starts the relay (its own
+`wrangler dev` was started as `frontend/tests/lib/relay.mjs` starts the relay (its own
 process group, a clean `--persist-to` directory, metrics off) and stopped
 with its group after.
 

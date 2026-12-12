@@ -6,25 +6,25 @@
 
 **Architecture:** `coopTwoDefs()` already gives a world for two its own enemy definitions. The Warden's entry there becomes a richer one built from a single table, `WARDEN2`: phase marks, an `after` on its slam, a `seize` attack and the flag `duo`. `EDEF.warden` is never edited. Core gains small data-driven generalisations whose defaults are today's behaviour (phase marks, an attack's first phase, a hold's length). What only this fight does lives in `EBEH.warden` hooks and in the host (`06d`), which knows the two players. Each page judges the aftershock and the seize on its own player; the host decides the hold's end and when the seal falls. The seal is rock in the field laid by one function from `world.boss`, so the host and both pages cannot differ.
 
-**Tech Stack:** Plain JavaScript in `src/` (one shared function scope), `node build.mjs`, Node tests (`tests/coop-*.mjs`), Playwright page tests through `test.mjs`.
+**Tech Stack:** Plain JavaScript in `frontend/src/` (one shared function scope), `node frontend/build.mjs`, Node tests (`frontend/tests/coop-*.mjs`), Playwright page tests through `frontend/test.mjs`.
 
 **Spec:** `docs/superpowers/specs/2026-11-26-coop-warden-for-two-design.md`. Read it first. Then `docs/notes/coop.md`, `docs/notes/enemies.md`, `docs/notes/d-enemies.md` (the hooks), `docs/notes/player.md` (holds), and for Tasks 5 and 6 `docs/notes/world.md` (rock), `docs/notes/crocodile.md` (the falling ceiling) and `docs/notes/rendering.md`.
 
 ## Global Constraints
 
-- `node build.mjs` after every source change; tests run against `dist/index.html`.
-- All `src/*.js` share one scope: declare a name once across `src/`. Nothing outside `src/dev/` names anything declared there.
-- The host copy is the files matching `^0[1-6]`. It loads in Node and in a Worker and names nothing from `07` on that could run there. `node tests/t26-build.mjs` passes after every task; a new name it reports goes on `HOST_MAY_NAME` only with the reason it cannot run on the host.
-- `EDEF.warden` is not edited. A Warden whose definition has no `duo` runs today's code path: with `NET` `null` nothing new runs, and the solo Warden's tests (`tests/t10.mjs`, `t11`, `t12`) pass unedited.
-- Shared code changes only by data with defaults that are today's values: `def.marks` (default `[0.5]`), an attack's `from` (default 1; `p2: true` still means 2), a roar's length (default 1.2 s), `grabPlayer`'s `max` (default `HOLD.max`) and `mash` (default `true`). `tests/t23.mjs`, `t24` and `t25` (D's holds and the crocodile) pass unedited.
+- `node frontend/build.mjs` after every source change; tests run against `frontend/dist/index.html`.
+- All `frontend/src/*.js` share one scope: declare a name once across `frontend/src/`. Nothing outside `frontend/src/dev/` names anything declared there.
+- The host copy is the files matching `^0[1-6]`. It loads in Node and in a Worker and names nothing from `07` on that could run there. `node frontend/tests/t26-build.mjs` passes after every task; a new name it reports goes on `HOST_MAY_NAME` only with the reason it cannot run on the host.
+- `EDEF.warden` is not edited. A Warden whose definition has no `duo` runs today's code path: with `NET` `null` nothing new runs, and the solo Warden's tests (`frontend/tests/t10.mjs`, `t11`, `t12`) pass unedited.
+- Shared code changes only by data with defaults that are today's values: `def.marks` (default `[0.5]`), an attack's `from` (default 1; `p2: true` still means 2), a roar's length (default 1.2 s), `grabPlayer`'s `max` (default `HOLD.max`) and `mash` (default `true`). `frontend/tests/t23.mjs`, `t24` and `t25` (D's holds and the crocodile) pass unedited.
 - Behaviour only this fight has is a hook in `EBEH.warden` that returns at once unless `e.def.duo`, or host code in `06d`. No branch on a type in `enemyUpdate`. Core reads `NET` only in places `coop.md` lists; a new place is added to that list in the same commit.
 - Damage to a player goes through `hurtPlayer`, a hold through `grabPlayer`, every move of an enemy through `eStep` (a body pushed out of fresh rock uses `world.resolve`, as the cave-in does).
 - Rubble is only ever a change to the field: `world.addRock` and `removeRock`. No reader gets a seal check.
 - Every number of the fight is in `WARDEN2` (`06b`). `COOP_TWO.bossHp` becomes 2.5; nothing else in `COOP_TWO` changes. `COOP_V` goes from 3 to 4.
 - New per-run state (`G.waves`, `G.seal`, `G.dark`) is cleared in `resetRun()`. `respawn` clears `G.waves`; it keeps `G.seal` and lays its rock again (below).
-- `tests/t22.mjs` and `tests/t31.mjs` hashes are not edited: no generator changes.
+- `frontend/tests/t22.mjs` and `frontend/tests/t31.mjs` hashes are not edited: no generator changes.
 - Notes go in the same commit as the code they describe.
-- Never read, print or copy any `tests/codes.local.*` file. Never write a plain plaque code anywhere. No names or moves from the series the owner named as inspirations.
+- Never read, print or copy any `frontend/tests/codes.local.*` file. Never write a plain plaque code anywhere. No names or moves from the series the owner named as inspirations.
 - Commits: `feat:` / `test:` / `docs:` / `refactor:` prefixes, no `Co-Authored-By` or `Claude-Session` trailers, no em dashes and no ", and" in messages.
 - A page test step fails the run when it returns an object whose `pass` is not `true`. Node tests print `ok` or `FAIL` lines and end `all passed`.
 - Failures older than this work, not this plan's to fix (`docs/notes/status.md`, backlog 11 and 12): `touch-all t14`, `touch-all t29 title` on four short phones, the flaky `coop-host` check "nothing on the host hurts or moves a proxy" and the flaky `t25` check "rubble never traps it".
@@ -65,9 +65,9 @@ git commit -m "docs: plan for the Warden for two"
 Nothing new attacks yet. After this task the Warden for two has 1,550 health, roars at three marks and is in phase 4 below a quarter; phases 3 and 4 add nothing until later tasks.
 
 **Files:**
-- Modify: `src/06b_ebeh.js` (`WARDEN2`), `src/06c_coopwire.js` (`COOP_TWO.bossHp`, `coopTwoDefs`, the snapshot's flags, `COOP_V`), `src/06_game.js` (`hitEnemy`'s phase change, `chooseAtk`, the roar case, readers of `e.phase === 2`), `src/06d_coophost.js` (the `roar` event, `host.phase`), `src/07c_coopclient.js` (`roar`, the tempo), `src/07_render.js` (readers of `e.phase === 2`), `src/08_hud.js` and the page's markup and CSS for the boss bar's notches
-- Create: `tests/coop-warden.mjs`, `tests/t32.mjs`
-- Modify: `tests/coop-wire.mjs`, `tests/t29.mjs` (the version), any test that pins 1,116 health, `README.md` (test table), `CLAUDE.md` (table row for the Warden for two: `coop.md`, `enemies.md`; run `coop-warden`, t32)
+- Modify: `frontend/src/06b_ebeh.js` (`WARDEN2`), `frontend/src/06c_coopwire.js` (`COOP_TWO.bossHp`, `coopTwoDefs`, the snapshot's flags, `COOP_V`), `frontend/src/06_game.js` (`hitEnemy`'s phase change, `chooseAtk`, the roar case, readers of `e.phase === 2`), `frontend/src/06d_coophost.js` (the `roar` event, `host.phase`), `frontend/src/07c_coopclient.js` (`roar`, the tempo), `frontend/src/07_render.js` (readers of `e.phase === 2`), `frontend/src/08_hud.js` and the page's markup and CSS for the boss bar's notches
+- Create: `frontend/tests/coop-warden.mjs`, `frontend/tests/t32.mjs`
+- Modify: `frontend/tests/coop-wire.mjs`, `frontend/tests/t29.mjs` (the version), any test that pins 1,116 health, `README.md` (test table), `CLAUDE.md` (table row for the Warden for two: `coop.md`, `enemies.md`; run `coop-warden`, t32)
 - Modify: `docs/notes/coop.md`, `docs/notes/enemies.md`
 
 **Interfaces:**
@@ -81,7 +81,7 @@ Nothing new attacks yet. After this task the Warden for two has 1,550 health, ro
 - Produces: `host.phase(n)`, for tests and the dev menu: puts the living Warden for two at the start of phase `n` (2 to 4) exactly as a hit crossing that mark would, events included; returns the enemy or `null`.
 - Produces: three notches on the boss bar at a definition's `marks`, none without them.
 
-- [ ] **Step 1: Write `tests/coop-warden.mjs`** (run with `node build.mjs && node tests/coop-warden.mjs`), with helpers `duo()` (a host from `loadHost()` started with `{ seed: 99, grade: "E", two: true }`, two `fakeClient`s, returns `{ h, a, b, boss }`), `inChamber(h, d, ang)` (a walkable point `d` metres from the chamber's centre) and `strike(c, boss, dmg)` (the `hit` event). Checks:
+- [ ] **Step 1: Write `frontend/tests/coop-warden.mjs`** (run with `node frontend/build.mjs && node frontend/tests/coop-warden.mjs`), with helpers `duo()` (a host from `loadHost()` started with `{ seed: 99, grade: "E", two: true }`, two `fakeClient`s, returns `{ h, a, b, boss }`), `inChamber(h, d, ang)` (a walkable point `d` metres from the chamber's centre) and `strike(c, boss, dmg)` (the `hit` event). Checks:
   - "the Warden for two has 1,550 health, 210 posture and three marks": `boss.def.hp === 1550`, `boss.def.posture === 210`, `boss.def.duo === true`, `deepEqual(boss.def.marks, [0.75, 0.5, 0.25])`.
   - "the solo definition is untouched": `h.EDEF.warden.hp === 620`, and none of `duo`, `marks`, `roarT` is an own or inherited key of `h.EDEF.warden`; `Object.keys(boss.def.atks)` starts with `Object.keys(h.EDEF.warden.atks)` in order.
   - "a cave for one has today's Warden": a host started without `two`, one client: the Warden's `def === h.EDEF.warden`; one hit taking it below half sends one `roar` with phase 2; no hit takes it to phase 3.
@@ -90,12 +90,12 @@ Nothing new attacks yet. After this task the Warden for two has 1,550 health, ro
   - "a phase does not go back": at phase 3 set `boss.hp = boss.def.hp`; the next small hit leaves phase 3.
   - "the phase 4 roar lasts 2.2 s": after entering phase 4 the state is `"roar"` at 2.1 s of ticks and not at 2.3 s; a phase 2 roar is over by 1.3 s.
   - "host.phase(n) is a hit across the mark": on a fresh host `h.phase(3)` leaves phase 3, health just under 775 and one roar event.
-- [ ] **Step 2: Extend `tests/coop-wire.mjs`:** phases 1 to 4 survive `snapEncode` then `snapDecode` with `aware`, `dead` and `pin` unchanged beside them; `h.v === 4`.
+- [ ] **Step 2: Extend `frontend/tests/coop-wire.mjs`:** phases 1 to 4 survive `snapEncode` then `snapDecode` with `aware`, `dead` and `pin` unchanged beside them; `h.v === 4`.
 - [ ] **Step 3: Run both; expect the new checks to FAIL** (`hp` 1116, no `marks`, phase decodes as 1 or 2).
-- [ ] **Step 4: Implement** the table, the definition, the marks, `from`, the roar length, the `>= 2` readers, the wire and `host.phase`. Change `COOP_V` to 4 and the literals in `tests/t29.mjs`.
-- [ ] **Step 5: Run** `node tests/coop-warden.mjs`, `node tests/coop-wire.mjs`, `node tests/coop-host.mjs`, `node tests/coop-e2e.mjs`, `node tests/t26-build.mjs`. Expected: `all passed`. Fix any co-op test that pinned 1,116 to read `boss.def.hp`.
-- [ ] **Step 6: The notches.** Write `tests/t32.mjs` (run with `SCRIPT=$PWD/tests/t32.mjs node test.mjs smoke`) with a helper that starts `DF.coopSolo({ two: true, seed: 99, mate: "idle" })`, stands this player in the chamber and wakes the Warden. First step, "the boss bar shows three notches for two and none alone": three notch elements at 75%, 50% and 25% of the bar's width in the run for two; after `DF.coopSolo({ seed: 99 })` none. Screenshot `t32-bar`. Implement in `08_hud.js`.
-- [ ] **Step 7: Run** `t32`, then `SCRIPT=$PWD/tests/t10.mjs node test.mjs smoke`, `t11`, `t12`, `t27`, `t28`. Expected: all pass, none of the older scripts edited except for the version.
+- [ ] **Step 4: Implement** the table, the definition, the marks, `from`, the roar length, the `>= 2` readers, the wire and `host.phase`. Change `COOP_V` to 4 and the literals in `frontend/tests/t29.mjs`.
+- [ ] **Step 5: Run** `node frontend/tests/coop-warden.mjs`, `node frontend/tests/coop-wire.mjs`, `node frontend/tests/coop-host.mjs`, `node frontend/tests/coop-e2e.mjs`, `node frontend/tests/t26-build.mjs`. Expected: `all passed`. Fix any co-op test that pinned 1,116 to read `boss.def.hp`.
+- [ ] **Step 6: The notches.** Write `frontend/tests/t32.mjs` (run with `SCRIPT=$PWD/frontend/tests/t32.mjs node frontend/test.mjs smoke`) with a helper that starts `DF.coopSolo({ two: true, seed: 99, mate: "idle" })`, stands this player in the chamber and wakes the Warden. First step, "the boss bar shows three notches for two and none alone": three notch elements at 75%, 50% and 25% of the bar's width in the run for two; after `DF.coopSolo({ seed: 99 })` none. Screenshot `t32-bar`. Implement in `08_hud.js`.
+- [ ] **Step 7: Run** `t32`, then `SCRIPT=$PWD/frontend/tests/t10.mjs node frontend/test.mjs smoke`, `t11`, `t12`, `t27`, `t28`. Expected: all pass, none of the older scripts edited except for the version.
 - [ ] **Step 8: Notes and commit.** `coop.md`: the table's new value, the definition, the phase bits, `COOP_V` 4, the `roar` event, `host.phase`. `enemies.md`: `marks`, `from`, `roarT` under the boss flags.
 
 ```bash
@@ -109,8 +109,8 @@ git commit -m "feat: four phases and 1,550 health for the Warden for two"
 Host only. The Warden for two hunts whoever has hurt it most lately.
 
 **Files:**
-- Modify: `src/06b_ebeh.js` (`WARDEN2.heed`), `src/06d_coophost.js` (`pick`, `ASK.hit`, `enemies`)
-- Modify: `tests/coop-warden.mjs`, `docs/notes/coop.md`
+- Modify: `frontend/src/06b_ebeh.js` (`WARDEN2.heed`), `frontend/src/06d_coophost.js` (`pick`, `ASK.hit`, `enemies`)
+- Modify: `frontend/tests/coop-warden.mjs`, `docs/notes/coop.md`
 
 **Interfaces:**
 - Consumes: `e.def.duo`, `px.inBoss`, `live(px)`.
@@ -138,8 +138,8 @@ git commit -m "feat: the Warden for two hunts whoever hurt it most"
 ### Task 3: The aftershock
 
 **Files:**
-- Modify: `src/06b_ebeh.js` (`WARDEN2.wave`), `src/06c_coopwire.js` (the definition's `slam`), `src/06_game.js` (`G.waves`, `waveStart`, `wavesUpdate`, the slam's landing, `resetRun`, `respawn`), `src/07c_coopclient.js` (the puppet's slam landing), `src/07_render.js` or `src/07b_dfx.js` (drawing)
-- Modify: `tests/coop-warden.mjs`, `tests/t32.mjs`, `docs/notes/coop.md`, `docs/notes/enemies.md`, `docs/notes/rendering.md`
+- Modify: `frontend/src/06b_ebeh.js` (`WARDEN2.wave`), `frontend/src/06c_coopwire.js` (the definition's `slam`), `frontend/src/06_game.js` (`G.waves`, `waveStart`, `wavesUpdate`, the slam's landing, `resetRun`, `respawn`), `frontend/src/07c_coopclient.js` (the puppet's slam landing), `frontend/src/07_render.js` or `frontend/src/07b_dfx.js` (drawing)
+- Modify: `frontend/tests/coop-warden.mjs`, `frontend/tests/t32.mjs`, `docs/notes/coop.md`, `docs/notes/enemies.md`, `docs/notes/rendering.md`
 
 **Interfaces:**
 - Produces: `WARDEN2.wave = { from: 2, wait: 0.35, speed: 11, reach: 24, band: 1.2, dmg: 14 }`.
@@ -170,8 +170,8 @@ git commit -m "feat: every slam of the Warden for two sends an aftershock"
 ### Task 4: The grab
 
 **Files:**
-- Modify: `src/06_game.js` (`grabPlayer`, `heldUpdate`), `src/06b_ebeh.js` (`WARDEN2.seize`, `EBEH.warden`), `src/06c_coopwire.js` (the definition's `seize`), `src/06d_coophost.js` (`ASK.seized`, the hold's step, `ASK.hit`), `src/07c_coopclient.js` (judging the seize, `held`, `freed`, `crush`), `src/05_figures.js` or `src/07_render.js` (the wind-up's pose, the holding pose, the held player drawn at its chest)
-- Modify: `tests/coop-warden.mjs`, `tests/t32.mjs`, `docs/notes/coop.md`, `docs/notes/player.md`, `docs/notes/enemies.md`
+- Modify: `frontend/src/06_game.js` (`grabPlayer`, `heldUpdate`), `frontend/src/06b_ebeh.js` (`WARDEN2.seize`, `EBEH.warden`), `frontend/src/06c_coopwire.js` (the definition's `seize`), `frontend/src/06d_coophost.js` (`ASK.seized`, the hold's step, `ASK.hit`), `frontend/src/07c_coopclient.js` (judging the seize, `held`, `freed`, `crush`), `frontend/src/05_figures.js` or `frontend/src/07_render.js` (the wind-up's pose, the holding pose, the held player drawn at its chest)
+- Modify: `frontend/tests/coop-warden.mjs`, `frontend/tests/t32.mjs`, `docs/notes/coop.md`, `docs/notes/player.md`, `docs/notes/enemies.md`
 
 **Interfaces:**
 - Produces: `WARDEN2.seize = { from: 3, trig: 5, wind: 0.9, act: 0.25, rec: 0.9, reach: 4.6, arc: 1.2, again: 14, hold: 4, dps: 6, breakAt: 80, stag: 2, crush: 40, toss: 6, slack: 2, late: 0.6, say: "Break its grip!" }`.
@@ -222,8 +222,8 @@ git commit -m "feat: the Warden for two seizes a player for the other to free"
 The rules of the seal. The dark is Task 6.
 
 **Files:**
-- Modify: `src/06b_ebeh.js` (`WARDEN2.seal`, the seal's functions, `EBEH.warden.hpFloor` and `step`), `src/06_game.js` (`G.seal`, `update`, `resetRun`, `respawn`), `src/06d_coophost.js` (phase 4, `roster`, `wipe`, `onKill`), `src/07c_coopclient.js` (`seal`, `kill`, `reset`, `coopBuild`), `src/07_render.js` (`drawChunks` for a chunk with its own ends)
-- Modify: `tests/coop-warden.mjs`, `tests/t32.mjs`, `docs/notes/coop.md`, `docs/notes/world.md`, `docs/notes/zones.md` (`respawn`, `resetRun`), `docs/notes/enemies.md`
+- Modify: `frontend/src/06b_ebeh.js` (`WARDEN2.seal`, the seal's functions, `EBEH.warden.hpFloor` and `step`), `frontend/src/06_game.js` (`G.seal`, `update`, `resetRun`, `respawn`), `frontend/src/06d_coophost.js` (phase 4, `roster`, `wipe`, `onKill`), `frontend/src/07c_coopclient.js` (`seal`, `kill`, `reset`, `coopBuild`), `frontend/src/07_render.js` (`drawChunks` for a chunk with its own ends)
+- Modify: `frontend/tests/coop-warden.mjs`, `frontend/tests/t32.mjs`, `docs/notes/coop.md`, `docs/notes/world.md`, `docs/notes/zones.md` (`respawn`, `resetRun`), `docs/notes/enemies.md`
 
 **Interfaces:**
 - Produces: `WARDEN2.seal = { n: 24, ring: 12.5, rock: 1.4, warn: 1.4, sweep: 0.6, door: 2, fade: 0.4 }`.
@@ -275,8 +275,8 @@ git commit -m "feat: the last phase seals the Warden's chamber"
 ### Task 6: The lights go out
 
 **Files:**
-- Modify: `src/06_game.js` (`G.dark`, `update`, `resetRun`), `src/06b_ebeh.js` (`WARDEN2.dark`; `sealBegin`, `sealNow` and `sealEnd` set the target), `src/07_render.js` and `src/02_gl.js` (the lights and the crystals' glow)
-- Modify: `tests/t32.mjs`, `docs/notes/rendering.md`, `docs/notes/coop.md`
+- Modify: `frontend/src/06_game.js` (`G.dark`, `update`, `resetRun`), `frontend/src/06b_ebeh.js` (`WARDEN2.dark`; `sealBegin`, `sealNow` and `sealEnd` set the target), `frontend/src/07_render.js` and `frontend/src/02_gl.js` (the lights and the crystals' glow)
+- Modify: `frontend/tests/t32.mjs`, `docs/notes/rendering.md`, `docs/notes/coop.md`
 
 **Interfaces:**
 - Produces: `WARDEN2.dark = { floor: 0.12, over: 2 }`.
@@ -302,8 +302,8 @@ git commit -m "feat: the crystals go dark while the chamber is sealed"
 ### Task 7: The fight alone in the dev build
 
 **Files:**
-- Modify: `src/dev/10_dev.js`, `src/dev/20_lagdial.js` if the run needs it, the dev screen's markup
-- Modify: `tests/t26.mjs`, `tests/t26-build.mjs` if it lists dev names, `docs/notes/dev-menu.md`
+- Modify: `frontend/src/dev/10_dev.js`, `frontend/src/dev/20_lagdial.js` if the run needs it, the dev screen's markup
+- Modify: `frontend/tests/t26.mjs`, `frontend/tests/t26-build.mjs` if it lists dev names, `docs/notes/dev-menu.md`
 
 **Interfaces:**
 - Consumes: `coopSolo`, `host.phase(n)`, `sealDoor`.
@@ -312,7 +312,7 @@ git commit -m "feat: the crystals go dark while the chamber is sealed"
 - Produces: on the dev screen a row "Warden for two" with the buttons "Fight" (`data-dev-w2`) and "Phase 2", "Phase 3", "Phase 4" (`data-dev-w2p="2"` and so on). Both functions on `DF`.
 
 - [ ] **Step 1: Failing steps in `t26`:** the buttons exist in the dev build; "Fight" starts a live run whose Warden has `def.duo` and whose world is the big cave, with this player within 25 m of the chamber's centre; "Phase 4" leaves the puppet at phase 4 and `G.seal` standing within 3 s; nothing is saved (`DEV.noSave()`); a release build has none of it (`t26-build`).
-- [ ] **Step 2: Run; expect FAIL.** **Step 3: Implement.** **Step 4: Run** `t26` in `hub` mode and `node tests/t26-build.mjs`.
+- [ ] **Step 2: Run; expect FAIL.** **Step 3: Implement.** **Step 4: Run** `t26` in `hub` mode and `node frontend/tests/t26-build.mjs`.
 - [ ] **Step 5: Notes and commit.**
 
 ```bash

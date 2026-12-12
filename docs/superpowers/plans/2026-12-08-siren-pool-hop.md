@@ -4,9 +4,9 @@
 
 **Goal:** a sewer siren leaps to a close pool of her room and swims under to a far one to reach a player out of her reach, and while idle patrols the pools of her room by swimming.
 
-**Architecture:** everything lives in her hook, `EBEH.siren` (`src/06b_ebeh.js`): a move routine kept on `e.hop` and run from her `step` hook in a state of her own, `"hop"`, which the shared switch has no case for. Her own foot hook relaxes the water rule only while a move or a stranding lasts, so every motion still goes through `eStep`. Poses go in `poseSiren` (`src/05b_dbodies.js`) and the surfacing bubbles in `src/07b_dfx.js`.
+**Architecture:** everything lives in her hook, `EBEH.siren` (`frontend/src/06b_ebeh.js`): a move routine kept on `e.hop` and run from her `step` hook in a state of her own, `"hop"`, which the shared switch has no case for. Her own foot hook relaxes the water rule only while a move or a stranding lasts, so every motion still goes through `eStep`. Poses go in `poseSiren` (`frontend/src/05b_dbodies.js`) and the surfacing bubbles in `frontend/src/07b_dfx.js`.
 
-**Tech Stack:** the game's own concatenated JS (`src/*.js`, one scope, no imports); tests are page scripts run by `test.mjs` in headless Chromium.
+**Tech Stack:** the game's own concatenated JS (`frontend/src/*.js`, one scope, no imports); tests are page scripts run by `frontend/test.mjs` in headless Chromium.
 
 **Spec:** `docs/superpowers/specs/2026-12-08-siren-pool-hop-design.md`
 
@@ -15,13 +15,13 @@
 - Read before editing: `docs/notes/d-enemies.md`, `docs/notes/enemies.md`, `docs/notes/sewer.md`, `docs/notes/world.md` (water), and `docs/notes/rendering.md` for Task 4.
 - Every move of an enemy goes through `eStep`; water is read only through `waterAt` and `bodyAt`.
 - Behaviour only the siren has is a hook in `EBEH.siren`, not a branch in `enemyUpdate`.
-- `src/06b_ebeh.js` is in the co-op host copy: nothing in it may name anything from `05` or `07` files. `node tests/t26-build.mjs` checks it.
-- Declare each name once across `src/`. New names the tests need go on `DF` in `src/09_main.js` (beside `waterFoot`).
+- `frontend/src/06b_ebeh.js` is in the co-op host copy: nothing in it may name anything from `05` or `07` files. `node frontend/tests/t26-build.mjs` checks it.
+- Declare each name once across `frontend/src/`. New names the tests need go on `DF` in `frontend/src/09_main.js` (beside `waterFoot`).
 - Spawns and the sewer generator do not change (t22's hashes must hold).
 - Enemy behaviour randomness uses `Math.random`, as the rest of `06b` does.
-- `node build.mjs` after every source change; tests run on `dist/`.
+- `node frontend/build.mjs` after every source change; tests run on `frontend/dist/`.
 - Commits: on branch `feat/siren-pool-hop`, no `Co-Authored-By` or `Claude-Session` trailers. Notes changes go in the same commit as the code they describe.
-- All numbers go in `SIREN` (`src/06_game.js:1548`), with the existing ones kept:
+- All numbers go in `SIREN` (`frontend/src/06_game.js:1548`), with the existing ones kept:
   `hopCD: 4, hopGain: 2, leapGap: 3.2, crouch: 0.4, air: 0.7, leapH: 1.2, sink: 0.6, swim: 4, tell: 1, rise: 0.5, calm: 1, strand: 2.5, crawl: 1, patrol: [10, 20], look: 0.5`.
 
 ## Review Focus
@@ -37,10 +37,10 @@
 ### Task 1: The hunt moves (leap and swim) and their rules
 
 **Files:**
-- Modify: `src/06_game.js:1548` (`SIREN`)
-- Modify: `src/06b_ebeh.js:294-398` (`EBEH.siren` and new helpers after `sirenDrag`)
-- Modify: `src/09_main.js` (DF exports)
-- Test: `tests/t24.mjs` (siren section, after "the player can walk against the song")
+- Modify: `frontend/src/06_game.js:1548` (`SIREN`)
+- Modify: `frontend/src/06b_ebeh.js:294-398` (`EBEH.siren` and new helpers after `sirenDrag`)
+- Modify: `frontend/src/09_main.js` (DF exports)
+- Test: `frontend/tests/t24.mjs` (siren section, after "the player can walk against the song")
 - Notes: `docs/notes/d-enemies.md` (the siren paragraph)
 
 **Interfaces:**
@@ -88,7 +88,7 @@ In `SIRENSET`'s `setUp`, add `e.hopCD = 99; e.patrolT = 99;` after `e.grabCD = 0
 
 - [ ] **Step 2: Run them to see them fail**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t24.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t24.mjs node frontend/test.mjs smoke`
 Expected: the six new steps FAIL (`DF.sirenTell` / `DF.sirenPick` undefined, or no hop seen); every old step passes.
 
 - [ ] **Step 3: Implement**
@@ -113,7 +113,7 @@ The move, in `step` before the grab code. While `e.hop` is set and `e.state === 
 
 - [ ] **Step 4: Run the tests to see them pass**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t24.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t24.mjs node frontend/test.mjs smoke`
 Expected: every step passes, the old siren steps included.
 
 - [ ] **Step 5: Update the notes and commit**
@@ -121,15 +121,15 @@ Expected: every step passes, the old siren steps included.
 Add to the siren paragraph of `d-enemies.md`: the trigger, leap or swim, `sirenClear`, the `"hop"` state, `sirenFoot`, the post moving on arrival, and `HOPSET`. Do the same in its t24 test list.
 
 ```bash
-git add src/06_game.js src/06b_ebeh.js src/09_main.js tests/t24.mjs docs/notes/d-enemies.md
+git add frontend/src/06_game.js frontend/src/06b_ebeh.js frontend/src/09_main.js frontend/tests/t24.mjs docs/notes/d-enemies.md
 git commit -m "feat: the siren leaps or swims to a pool nearer the player"
 ```
 
 ### Task 2: Stranded by a hit in the air, and death in the air
 
 **Files:**
-- Modify: `src/06b_ebeh.js` (`EBEH.siren.step`, new `EBEH.siren.death`)
-- Test: `tests/t24.mjs`
+- Modify: `frontend/src/06b_ebeh.js` (`EBEH.siren.step`, new `EBEH.siren.death`)
+- Test: `frontend/tests/t24.mjs`
 - Notes: `docs/notes/d-enemies.md`
 
 **Interfaces:**
@@ -152,7 +152,7 @@ pool("killed in the air she falls to the floor", HOPSET + `...`)
 
 - [ ] **Step 2: Run them to see them fail**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t24.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t24.mjs node frontend/test.mjs smoke`
 Expected: the three new steps FAIL.
 
 - [ ] **Step 3: Implement**
@@ -161,21 +161,21 @@ In `step`, if `e.hop` is set, its phase is `air`, and `e.state` is `"hit"` or `"
 
 - [ ] **Step 4: Run the tests to see them pass**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t24.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t24.mjs node frontend/test.mjs smoke`
 Expected: every step passes.
 
 - [ ] **Step 5: Update the notes and commit**
 
 ```bash
-git add src/06b_ebeh.js tests/t24.mjs docs/notes/d-enemies.md
+git add frontend/src/06b_ebeh.js frontend/tests/t24.mjs docs/notes/d-enemies.md
 git commit -m "feat: a siren knocked out of her leap is stranded and crawls back"
 ```
 
 ### Task 3: The patrol
 
 **Files:**
-- Modify: `src/06b_ebeh.js` (`EBEH.siren.step`, new `sirenPatrol(e, c)`)
-- Test: `tests/t24.mjs`
+- Modify: `frontend/src/06b_ebeh.js` (`EBEH.siren.step`, new `sirenPatrol(e, c)`)
+- Test: `frontend/tests/t24.mjs`
 - Notes: `docs/notes/d-enemies.md`
 
 **Interfaces:**
@@ -202,7 +202,7 @@ pool("one pool alone: no patrol", HOPSET + `...`)
 
 - [ ] **Step 2: Run them to see them fail**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t24.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t24.mjs node frontend/test.mjs smoke`
 Expected: the five new steps FAIL.
 
 - [ ] **Step 3: Implement**
@@ -211,23 +211,23 @@ In `step`, when `e.state === "idle"` and there is no `e.hop`: if `e.patrolT === 
 
 - [ ] **Step 4: Run the tests to see them pass**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t24.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t24.mjs node frontend/test.mjs smoke`
 Expected: every step passes.
 
 - [ ] **Step 5: Update the notes and commit**
 
 ```bash
-git add src/06b_ebeh.js src/09_main.js tests/t24.mjs docs/notes/d-enemies.md
+git add frontend/src/06b_ebeh.js frontend/src/09_main.js frontend/tests/t24.mjs docs/notes/d-enemies.md
 git commit -m "feat: an idle siren patrols the pools of her room"
 ```
 
 ### Task 4: How it looks: poses and the surfacing bubbles
 
 **Files:**
-- Modify: `src/05b_dbodies.js` (`poseSiren`, cases for `"hop"` by `e.hop.ph`, and the stranded stagger)
-- Modify: `src/07b_dfx.js` (new `drawSirenTell()` after `drawSongs`)
-- Modify: `src/07_render.js:1345` (call it after `drawSongs()`)
-- Test: `tests/t24.mjs` (three screenshot steps)
+- Modify: `frontend/src/05b_dbodies.js` (`poseSiren`, cases for `"hop"` by `e.hop.ph`, and the stranded stagger)
+- Modify: `frontend/src/07b_dfx.js` (new `drawSirenTell()` after `drawSongs`)
+- Modify: `frontend/src/07_render.js:1345` (call it after `drawSongs()`)
+- Test: `frontend/tests/t24.mjs` (three screenshot steps)
 - Notes: `docs/notes/d-enemies.md`, `docs/notes/rendering.md` if it lists the effects
 
 **Interfaces:**
@@ -256,8 +256,8 @@ Each asserts only that its phase was reached.
 
 - [ ] **Step 3: Look at the screenshots**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t24.mjs node test.mjs smoke`
-Expected: every step passes. Open `shots/t24-siren-leap.png`, `shots/t24-siren-strand.png` and `shots/t24-siren-surface.png`:
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t24.mjs node frontend/test.mjs smoke`
+Expected: every step passes. Open `frontend/shots/t24-siren-leap.png`, `frontend/shots/t24-siren-strand.png` and `frontend/shots/t24-siren-surface.png`:
 - The leap shows her clear above the dry floor.
 - The stranded siren lies on the floor, not sunk into it.
 - The bubbles sit on the water where she will rise.
@@ -266,7 +266,7 @@ Fix and repeat until all three look right.
 - [ ] **Step 4: Commit**
 
 ```bash
-git add src/05b_dbodies.js src/07b_dfx.js src/07_render.js tests/t24.mjs docs/notes/d-enemies.md docs/notes/rendering.md
+git add frontend/src/05b_dbodies.js frontend/src/07b_dfx.js frontend/src/07_render.js frontend/tests/t24.mjs docs/notes/d-enemies.md docs/notes/rendering.md
 git commit -m "feat: the siren's leap, strand and surfacing are drawn"
 ```
 
@@ -278,12 +278,12 @@ git commit -m "feat: the siren's leap, strand and surfacing are drawn"
 
 - [ ] **Step 1: Run every test the notes name for these systems**
 
-Run each, after `node build.mjs`:
-- `SCRIPT=$PWD/tests/t22.mjs node test.mjs smoke`
-- `SCRIPT=$PWD/tests/t23.mjs node test.mjs smoke`
-- `SCRIPT=$PWD/tests/t24.mjs node test.mjs smoke`
-- `SCRIPT=$PWD/tests/t36.mjs node test.mjs smoke`
-- `node tests/t26-build.mjs`
+Run each, after `node frontend/build.mjs`:
+- `SCRIPT=$PWD/frontend/tests/t22.mjs node frontend/test.mjs smoke`
+- `SCRIPT=$PWD/frontend/tests/t23.mjs node frontend/test.mjs smoke`
+- `SCRIPT=$PWD/frontend/tests/t24.mjs node frontend/test.mjs smoke`
+- `SCRIPT=$PWD/frontend/tests/t36.mjs node frontend/test.mjs smoke`
+- `node frontend/tests/t26-build.mjs`
 
 Expected: all pass. t22's hashes are unchanged, and t26-build finds no page name in the host copy.
 

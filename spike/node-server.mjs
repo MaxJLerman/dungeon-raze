@@ -1,5 +1,5 @@
 // A room server in Node around the host module. Throwaway (spike/README.md).
-// Run with: node build.mjs && node spike/node-server.mjs [--port 8790] [--host 127.0.0.1]
+// Run with: node frontend/build.mjs && node spike/node-server.mjs [--port 8790] [--host 127.0.0.1]
 //
 // It listens on 127.0.0.1 (this machine only) unless --host says otherwise:
 // a tunnel on the same machine needs nothing more, and --host 0.0.0.0 would
@@ -22,7 +22,7 @@ import http from "node:http";
 import { WebSocketServer } from "ws";
 import { makeRoom } from "./room.mjs";
 
-const { makeHost, build } = await import(new URL("../dist/host.mjs", import.meta.url).href);
+const { makeHost, build } = await import(new URL("../frontend/dist/host.mjs", import.meta.url).href);
 
 const opt = (name, dflt) => {
   const i = process.argv.indexOf("--" + name);

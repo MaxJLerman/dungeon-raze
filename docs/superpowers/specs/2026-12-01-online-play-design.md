@@ -160,7 +160,7 @@ anything but a WebSocket. The results of both gates are written into
 
 ### Phase 1: the room module and the Node shell
 
-- `build.mjs` also writes the host copy as an ES module (`dist/host.mjs`)
+- `frontend/build.mjs` also writes the host copy as an ES module (`frontend/dist/host.mjs`)
   that exports the host factory.
 - **A second stamp, `COOP_HOST_BUILD`,** hashes only the files of the host
   copy (`01` to `06`). A room refuses a page whose host stamp differs, in
@@ -169,7 +169,7 @@ anything but a WebSocket. The results of both gates are written into
 - **One deploy script** publishes the Worker and tells the home box to fetch
   the new module and restart when its rooms are empty. Without it the three
   places drift apart. The Node
-  tests in `tests/lib/coop.mjs` load that module in place of pulling
+  tests in `frontend/tests/lib/coop.mjs` load that module in place of pulling
   `COOP_HOST_SRC` out of the page.
 - **A room module** (`rooms/room.js`, no platform calls) wraps one host:
   seats, the tick loop, sending, limits. Its shell gives it `now()`, a timer
@@ -292,7 +292,7 @@ room tickets, which replace bare room codes as the way into a room.
 ## Testing
 
 - The existing Node co-op tests (`coop-wire`, `coop-host`, `coop-warden`,
-  `coop-caves`, `coop-healer`) run against `dist/host.mjs`.
+  `coop-caves`, `coop-healer`) run against `frontend/dist/host.mjs`.
 - New Node tests on the room module with a fake clock: a seat resumed by
   token within the hold, a seat lost after it, the timer stopped when empty
   and started on a join, the Warden's seal with a held seat, the 3 hour

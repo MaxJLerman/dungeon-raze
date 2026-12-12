@@ -22,16 +22,16 @@
   and the bound face buttons on a pad. The card's marks show each symbol
   entered that way, so they follow rebinding and change with the input.
 - **Never commit a plain code.** Not in source, tests, comments, commits or
-  docs. The codes live only in `tests/codes.local.json` (action names, space
+  docs. The codes live only in `frontend/tests/codes.local.json` (action names, space
   separated), which is ignored by git with everything else matching
-  `tests/codes.local.*`; the test that enters the real code skips without
+  `frontend/tests/codes.local.*`; the test that enters the real code skips without
   it. Tests set their own code with `DF.setPlaqueCode(id, syms)` (an array or
   a space-separated string) and undo it with `DF.resetPlaqueCodes()`. To
   change a code, put the new hash and length in `SHIPPED_CODES` and the plain
-  one in the local file. `SCRIPT=$PWD/tests/codes-print.mjs node test.mjs title`
+  one in the local file. `SCRIPT=$PWD/frontend/tests/codes-print.mjs node frontend/test.mjs title`
   writes every local code in all four notations, with the default binds, to
-  `tests/codes.local.md`. A test step may have an `after(result)` function,
-  which `test.mjs` calls in node in place of printing the result.
+  `frontend/tests/codes.local.md`. A test step may have an `after(result)` function,
+  which `frontend/test.mjs` calls in node in place of printing the result.
 - The Enforcer. Pistol chain (`e1` to `e3`), shotgun heavy (`eshot`, pellets),
   a slide dash, a sniper execution from `e.r + 4.5` that gives back a tool
   charge. The sticky bomb (tool) is a projectile that becomes an entry in
@@ -151,17 +151,17 @@
 
 ## Tests
 
-- Run `tests/t18.mjs` after any change to plaques, Inspect, codes, unlocks or
-  the interact and dodge bindings: `SCRIPT=$PWD/tests/t18.mjs node test.mjs hub`.
-  Its last step enters every real code in `tests/codes.local.json` at its
+- Run `frontend/tests/t18.mjs` after any change to plaques, Inspect, codes, unlocks or
+  the interact and dodge bindings: `SCRIPT=$PWD/frontend/tests/t18.mjs node frontend/test.mjs hub`.
+  Its last step enters every real code in `frontend/tests/codes.local.json` at its
   plaque and skips when that file is missing.
-- Run `tests/t19.mjs` on every device after any change to plaques by touch:
-  `node tests/touch-all.mjs tests/t19.mjs hub`.
+- Run `frontend/tests/t19.mjs` on every device after any change to plaques by touch:
+  `node frontend/tests/touch-all.mjs frontend/tests/t19.mjs hub`.
 - The Enforcer's steps (bombs, grapple, shotgun, sniper execution), the
   Sapper's (slam, mines, wires, execution) and the Riftwalker's (reach,
-  shard, execution) are in `tests/t6.mjs`.
-- Run `tests/t21.mjs` after any change to rifts, Drop or the `fall` state:
-  `SCRIPT=$PWD/tests/t21.mjs node test.mjs smoke`. It works in a tunnel of
+  shard, execution) are in `frontend/tests/t6.mjs`.
+- Run `frontend/tests/t21.mjs` after any change to rifts, Drop or the `fall` state:
+  `SCRIPT=$PWD/frontend/tests/t21.mjs node frontend/test.mjs smoke`. It works in a tunnel of
   cave 99; `along(t, d)` centres a point across the tunnel, because route
   points hug a wall.
 

@@ -1,6 +1,6 @@
 // The room spike in a Cloudflare Durable Object: the same room driver
 // (../room.mjs) as the Node shell, around the same host module. Throwaway
-// (spike/README.md). Run `node build.mjs` first: dist/ is not committed.
+// (spike/README.md). Run `node frontend/build.mjs` first: frontend/dist/ is not committed.
 //
 //   POST /new         -> { "code": "XXXXXX" }, a new room (the relay's alphabet)
 //   GET  /room/CODE   -> WebSocket. The first socket in is seat 1, the next
@@ -25,7 +25,7 @@
 // accept(), not the hibernation API, since a room that ticks never
 // hibernates.
 import { makeRoom } from "../room.mjs";
-import { makeHost, build } from "../../dist/host.mjs";
+import { makeHost, build } from "../../frontend/dist/host.mjs";
 
 const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // 31 characters
 const CODE_RE = /^[A-HJKMNP-Z2-9]{6}$/;

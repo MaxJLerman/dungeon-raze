@@ -54,7 +54,7 @@ No Cloudflare account is needed. From the repository root:
 Then `curl -X POST http://127.0.0.1:8787/new`. The test starts and stops its
 own copy, with a clean state directory:
 
-    node tests/coop-relay.mjs
+    node frontend/tests/coop-relay.mjs
 
 ## Deploy (the owner does this, once)
 
@@ -67,7 +67,7 @@ own copy, with a clean state directory:
    Variables, in the Cloudflare dashboard.
 5. Wrangler prints the Worker's address, like
    `https://dungeon-raze-relay.<your-subdomain>.workers.dev`. Put it in the
-   `COOP_RELAY` constant near the top of `src/08e_coopui.js`, with `wss://` in
+   `COOP_RELAY` constant near the top of `frontend/src/08e_coopui.js`, with `wss://` in
    place of `https://`. That one address is all the game needs: it opens
    sockets at it and sends `POST /new` to the same address over `https://`.
 

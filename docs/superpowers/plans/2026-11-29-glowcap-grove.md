@@ -23,7 +23,7 @@ only), and a per-rank difficulty table. The Grove has:
 
 **Tech Stack:** Plain JS concatenated into one scope (no modules, no
 dependencies), own WebGL2 renderer, Playwright/Chromium tests through
-`test.mjs`.
+`frontend/test.mjs`.
 
 **Spec:** `docs/superpowers/specs/2026-11-29-glowcap-grove-design.md`. Its
 parent is `docs/superpowers/specs/2026-11-29-gate-rooms-design.md`. A code
@@ -34,12 +34,12 @@ It is a guide; trust the code where they differ.
 ## Global Constraints
 
 **The project's rules (CLAUDE.md):**
-- **Build and notes.** Run `node build.mjs` after every source change. Notes
+- **Build and notes.** Run `node frontend/build.mjs` after every source change. Notes
   go in the same commit as the code they describe. Read the notes file for
   every system you touch before editing it (the CLAUDE.md table).
 - **Commits.** No `Co-Authored-By` or `Claude-Session` trailers.
-- **One scope.** All `src/*.js` files share one scope, with no imports or
-  exports. Declare each name once across `src/`.
+- **One scope.** All `frontend/src/*.js` files share one scope, with no imports or
+  exports. Declare each name once across `frontend/src/`.
 - **The host copy.** Files matching `^0[1-6]` are also the co-op host copy:
   no DOM, no `window`, nothing at top level that touches the screen. The
   Grove's DOM drawing goes in `07`+ or `08`+ files.
@@ -128,14 +128,14 @@ owns it.
 
 **Files:**
 - Modify:
-  - `src/06_game.js`: next to `G.edef`'s use in `newRun` (~2449), `takeToken`
+  - `frontend/src/06_game.js`: next to `G.edef`'s use in `newRun` (~2449), `takeToken`
     (~2782), and `G.grade`'s comment (~43);
-  - `src/06c_coopwire.js` (`coopTwoDefs`, ~50);
-  - `src/06d_coophost.js` (~404) and `src/07c_coopclient.js` (~523), the
+  - `frontend/src/06c_coopwire.js` (`coopTwoDefs`, ~50);
+  - `frontend/src/06d_coophost.js` (~404) and `frontend/src/07c_coopclient.js` (~523), the
     callers;
-  - `src/09_main.js` (the `DF` literal, ~940);
+  - `frontend/src/09_main.js` (the `DF` literal, ~940);
   - `docs/notes/enemies.md` (a section "Ranks").
-- Test: create `tests/t37.mjs` (smoke mode).
+- Test: create `frontend/tests/t37.mjs` (smoke mode).
 
 **Interfaces:**
 - Produces:
@@ -157,7 +157,7 @@ owns it.
     `G.edef = rankDefs(G.grade)`. `enterHub` leaves `G.edef` null.
   - DF exports: `RANK_SCALE, rankScale, rankDefs, coopTwoDefs, turnLimit, takeToken`.
 
-- [ ] **Step 1: Write the failing test `tests/t37.mjs`.** Use the usual
+- [ ] **Step 1: Write the failing test `frontend/tests/t37.mjs`.** Use the usual
   `step(name, body)` wrapper (`G.manual = true`), with these steps:
 
 ```js
@@ -192,13 +192,13 @@ return { pass: two.husk.hp === DF.coopTwoDefs(DF.EDEF).husk.hp && twoD.husk.hp >
 ```
 
 - [ ] **Step 2: Run it and check it fails.**
-  `node build.mjs && SCRIPT=$PWD/tests/t37.mjs node test.mjs smoke`
+  `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t37.mjs node frontend/test.mjs smoke`
   Expected: FAIL, because `rankDefs` is not defined.
 - [ ] **Step 3: Implement the interfaces above.** `G.grade`'s comment now
   says it is the run's rank and that `turnLimit` reads it.
 - [ ] **Step 4: Run t37, then the co-op and enemy tests.** Run t37, t10,
-  t24 (smoke), `node tests/coop-host.mjs`, `node tests/coop-warden.mjs`,
-  `node tests/coop-caves.mjs` and t27 (smoke). Expected: all pass.
+  t24 (smoke), `node frontend/tests/coop-host.mjs`, `node frontend/tests/coop-warden.mjs`,
+  `node frontend/tests/coop-caves.mjs` and t27 (smoke). Expected: all pass.
 - [ ] **Step 5: Write the notes.** In `enemies.md`, the "Ranks" section
   covers:
   - the table, its numbers as guesses;
@@ -215,19 +215,19 @@ return { pass: two.husk.hp === DF.coopTwoDefs(DF.EDEF).husk.hp && twoD.husk.hp >
 
 **Files:**
 - Create:
-  - `src/03f_grove.js`: `GROVE` and `genGrove`, the layout, field, stalks,
+  - `frontend/src/03f_grove.js`: `GROVE` and `genGrove`, the layout, field, stalks,
     shrines, placeholder spawns, a plain mesh and pieces;
   - `docs/notes/grove.md`.
 - Modify:
-  - `src/06_game.js`: `GATE_GEN.grove = genGrove`; `openGate`
+  - `frontend/src/06_game.js`: `GATE_GEN.grove = genGrove`; `openGate`
     generalised; `heartUpdate`;
-  - `src/09_main.js`: DF exports;
-  - `src/03_world.js`, `src/03b_hub.js` and `src/03c_sewer.js`: the new
+  - `frontend/src/09_main.js`: DF exports;
+  - `frontend/src/03_world.js`, `frontend/src/03b_hub.js` and `frontend/src/03c_sewer.js`: the new
     shared fields;
-  - `tests/t22.mjs`;
+  - `frontend/tests/t22.mjs`;
   - `CLAUDE.md`: a table row;
   - `README.md`: test table rows.
-- Test: create `tests/t38.mjs` (smoke mode).
+- Test: create `frontend/tests/t38.mjs` (smoke mode).
 
 **Interfaces:**
 - Consumes: `rankScale(gateDef("grove").rank)` from Task 1, read inside
@@ -277,7 +277,7 @@ return { pass: two.husk.hp === DF.coopTwoDefs(DF.EDEF).husk.hp && twoD.husk.hp >
   - **The draw streams.** Layout and spawns draw from `Rn = rng(seed)`.
     Anything Task 3 adds draws from a separate stream, as `03c`'s `Rd` does.
 
-- [ ] **Step 1: Write the failing test `tests/t38.mjs`.** A
+- [ ] **Step 1: Write the failing test `frontend/tests/t38.mjs`.** A
   `grove(name, body, seed = 5)` wrapper runs `DF.newRun(seed, "grove")`
   first. Steps:
 
@@ -322,21 +322,21 @@ return { pass: n.length === 25 && reach && w.heart.node === h && n[h].kind === "
 // DF.archOpen(DF.gateDef("grove"), false) === false after the win above.
 ```
 
-- [ ] **Step 2: Add the Grove's hashes to `tests/t22.mjs`.** Add a step
+- [ ] **Step 2: Add the Grove's hashes to `frontend/tests/t22.mjs`.** Add a step
   "Grove layouts keep their hashes" in the form of the sewer's step. It runs
   `DF.genGrove(s)` for 1, 7 and 99 and records
   `[h(pos), h(col), h(mat), hs(JSON.stringify(spawns)), hs(JSON.stringify(pieces)) ^ h(pieceGrid), hs(JSON.stringify([lights, halos]))]`.
   Print `got` on the first run and paste it as `GOLD`, with a comment
   naming this task. The cave's and the sewer's `GOLD` must not change.
 - [ ] **Step 3: Run t38 and check it fails.**
-  `node build.mjs && SCRIPT=$PWD/tests/t38.mjs node test.mjs smoke`
+  `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t38.mjs node frontend/test.mjs smoke`
   Expected: FAIL, because `genGrove` is not defined.
 - [ ] **Step 4: Implement `genGrove`, the new shared fields, `openGate(at)`,
   `heartUpdate`, `GATE_GEN.grove` and the DF exports.** Follow
   `genSewer`'s outline (code map 1.2). Rooms and tunnels are stamped into
   `F` with `max`, and stalks with `min`.
 - [ ] **Step 5: Run the tests.** Run t38, t22, t31 (smoke), t8, t26 (hub)
-  and `node tests/t26-build.mjs`. Expected: all pass. The cave's, the
+  and `node frontend/tests/t26-build.mjs`. Expected: all pass. The cave's, the
   sewer's and the big cave's hashes are unchanged.
 - [ ] **Step 6: Take screenshots and look at them.** Add steps to t38 for
   `grove_top` (from above), `grove_glade` and `grove_tunnel`. Look at each.
@@ -356,20 +356,20 @@ return { pass: n.length === 25 && reach && w.heart.node === h && n[h].kind === "
 ### Task 3: The Grove's look, the see-through props and its sound
 
 **Files:**
-- Create: `src/03g_grovedress.js` (`dressGrove`: glowing caps, tall caps,
+- Create: `frontend/src/03g_grovedress.js` (`dressGrove`: glowing caps, tall caps,
   root curtains, hanging fungus, a few lights).
 - Modify:
-  - `src/03_world.js` (`MAT.PROP = 3`);
-  - `src/02_gl.js`: the water test becomes `vMat > 1.5 && vMat < 2.5`;
+  - `frontend/src/03_world.js` (`MAT.PROP = 3`);
+  - `frontend/src/02_gl.js`: the water test becomes `vMat > 1.5 && vMat < 2.5`;
     uniforms `uSeeA` and `uSeeB`; a dither discard for `vMat > 2.5`;
     `R.setSee(a, b)`; the `R.seeOff` test switch;
-  - `src/07_render.js`: set the see-through segment each frame;
-  - `src/06_game.js`: `ENV_GROVE`, `GATE_ENV.grove`, `groveSoundsUpdate`;
-  - `src/04_audio.js`: `SFX.creak()`, `SFX.puff()`;
+  - `frontend/src/07_render.js`: set the see-through segment each frame;
+  - `frontend/src/06_game.js`: `ENV_GROVE`, `GATE_ENV.grove`, `groveSoundsUpdate`;
+  - `frontend/src/04_audio.js`: `SFX.creak()`, `SFX.puff()`;
   - every generator (`sounds` field);
-  - `tests/t22.mjs` (the Grove's `GOLD` only);
+  - `frontend/tests/t22.mjs` (the Grove's `GOLD` only);
   - `docs/notes/rendering.md` and `docs/notes/grove.md`.
-- Test: `tests/t38.mjs` (extend).
+- Test: `frontend/tests/t38.mjs` (extend).
 
 **Interfaces:**
 - Consumes: Task 2's `genGrove` world, its separate dressing stream, and
@@ -428,7 +428,7 @@ return { pass: n.length === 25 && reach && w.heart.node === h && n[h].kind === "
 - [ ] **Step 3: Implement the interfaces above.** Then update only the
   Grove's `GOLD` in t22, with a comment naming this task.
 - [ ] **Step 4: Run the tests.** Run t38, t22, t9, t11 and t35 (their own
-  modes, as `rendering.md` says) and `node tests/t26-build.mjs`. Expected:
+  modes, as `rendering.md` says) and `node frontend/tests/t26-build.mjs`. Expected:
   all pass. Look at t9's and t11's shots of the cave, the sewer and the
   hall: the shader change must not alter them.
 - [ ] **Step 5: Take screenshots and look at them.** Take `grove_glade`,
@@ -449,20 +449,20 @@ return { pass: n.length === 25 && reach && w.heart.node === h && n[h].kind === "
 
 **Files:**
 - Create:
-  - `src/06f_blots.js`: the state and rules, host safe;
-  - `src/08g_blots.js`: the drawing, onto a DOM canvas.
+  - `frontend/src/06f_blots.js`: the state and rules, host safe;
+  - `frontend/src/08g_blots.js`: the drawing, onto a DOM canvas.
 - Modify:
-  - `index.tpl.html`: `<canvas id="blots" class="vig">` after `#vigW` and
+  - `frontend/index.tpl.html`: `<canvas id="blots" class="vig">` after `#vigW` and
     before `#hud`;
-  - `src/06_game.js`: `blotsUpdate` in the play step, clears in
+  - `frontend/src/06_game.js`: `blotsUpdate` in the play step, clears in
     `resetRun` and `respawn`;
-  - `src/08_hud.js` or `09_main.js`: call `drawBlots()` each frame and
+  - `frontend/src/08_hud.js` or `09_main.js`: call `drawBlots()` each frame and
     resize with the window;
-  - `src/09_main.js`: DF exports;
+  - `frontend/src/09_main.js`: DF exports;
   - `docs/notes/grove.md` (a section "Blots"), `docs/notes/touch.md` (a
     line on the layer);
   - `README.md`.
-- Test: create `tests/t39.mjs` (smoke mode; also run with `DEVICE`).
+- Test: create `frontend/tests/t39.mjs` (smoke mode; also run with `DEVICE`).
 
 **Interfaces:**
 - Produces:
@@ -498,7 +498,7 @@ return { pass: n.length === 25 && reach && w.heart.node === h && n[h].kind === "
     death, a new run and the hall all clear them.
   - DF exports: `BLOT, blotPlayer, blotCover, blotsUpdate`.
 
-- [ ] **Step 1: Write the failing test `tests/t39.mjs`.**
+- [ ] **Step 1: Write the failing test `frontend/tests/t39.mjs`.**
 
 ```js
 // "the cap holds and the oldest is refreshed": DF.newRun(5, "grove"); DF.show("play");
@@ -536,15 +536,15 @@ return { pass: n.length === 25 && reach && w.heart.node === h && n[h].kind === "
 ```
 
 - [ ] **Step 2: Run t39 and check it fails.**
-  `node build.mjs && SCRIPT=$PWD/tests/t39.mjs node test.mjs smoke`
+  `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t39.mjs node frontend/test.mjs smoke`
   Expected: FAIL, because `blotPlayer` is not defined.
 - [ ] **Step 3: Implement the interfaces above.**
 - [ ] **Step 4: Run the tests.**
   - t39 on desktop, then
-    `DEVICE=iphone-se SCRIPT=$PWD/tests/t39.mjs node test.mjs smoke` and
+    `DEVICE=iphone-se SCRIPT=$PWD/frontend/tests/t39.mjs node frontend/test.mjs smoke` and
     `DEVICE=iphone-16-pro-max …`.
   - Then t13 and t19 with `DEVICE=iphone-se`, t30, t33 (smoke) and
-    `node tests/t26-build.mjs`.
+    `node frontend/tests/t26-build.mjs`.
 
   Expected: all pass. Look at the three `t39-blots` shots: the HUD, the
   stick, the buttons and the pause button sit on top of any blot.
@@ -558,25 +558,25 @@ return { pass: n.length === 25 && reach && w.heart.node === h && n[h].kind === "
 
 **Files:**
 - Create:
-  - `src/05c_grovebodies.js`: `EFIG` and `EPOSE` for `puffer` and `crawler`;
-  - `src/06g_grovebeh.js`: the `EDEF` entries added as `EDEF.puffer = …`,
+  - `frontend/src/05c_grovebodies.js`: `EFIG` and `EPOSE` for `puffer` and `crawler`;
+  - `frontend/src/06g_grovebeh.js`: the `EDEF` entries added as `EDEF.puffer = …`,
     `EBEH` hooks, `SPORE`, `ROOT`;
-  - `src/07d_grovefx.js`: the spray puffs and the crawler's ripple, called
+  - `frontend/src/07d_grovefx.js`: the spray puffs and the crawler's ripple, called
     beside `drawWakes()`.
 - Modify:
-  - `src/06_game.js`:
+  - `frontend/src/06_game.js`:
     - `rootPlayer`/`releaseRoot`, beside `grabPlayer`;
     - the root's effect on input, `startDodge`, movement and knockback
       (code map 5.2);
     - clears in `respawn`, `makePlayer`, `setClass` and `resetRun`;
     - `cloudsUpdate`: a cloud `kind`;
-  - `src/07b_dfx.js`: `drawClouds` draws the `"spore"` kind;
-  - `src/08_hud.js`: "ROOTED" in the buff line;
-  - `src/09_main.js`: DF exports;
-  - `src/dev/10_dev.js`: nothing; check `devGate("grove")` still works;
+  - `frontend/src/07b_dfx.js`: `drawClouds` draws the `"spore"` kind;
+  - `frontend/src/08_hud.js`: "ROOTED" in the buff line;
+  - `frontend/src/09_main.js`: DF exports;
+  - `frontend/src/dev/10_dev.js`: nothing; check `devGate("grove")` still works;
   - `docs/notes/d-enemies.md`, `docs/notes/player.md` (a section "Roots"),
     `CLAUDE.md` (a rule line), `docs/notes/grove.md`.
-- Test: create `tests/t40.mjs` (smoke mode).
+- Test: create `frontend/tests/t40.mjs` (smoke mode).
 
 **Interfaces:**
 - Consumes: `blotPlayer(n)` (Task 4); `G.edef` (Task 1).
@@ -624,7 +624,7 @@ return { pass: n.length === 25 && reach && w.heart.node === h && n[h].kind === "
   - `crawlerTell(e) -> bool`.
   - DF exports: `SPORE, ROOT, rootPlayer, releaseRoot, crawlerTell, cloudsUpdate`.
 
-- [ ] **Step 1: Write the failing test `tests/t40.mjs`.** Use t23's
+- [ ] **Step 1: Write the failing test `frontend/tests/t40.mjs`.** Use t23's
   `arenaOf(type, dist, name, body)` pattern on `DF.newRun(5, "grove")`,
   with `keep()` holding health and stamina. Steps:
 
@@ -659,7 +659,7 @@ return { pass: n.length === 25 && reach && w.heart.node === h && n[h].kind === "
 - [ ] **Step 3: Implement the interfaces above.**
 - [ ] **Step 4: Run the tests.** Run t40, t6, t36 (smoke), t23 and t24
   (smoke; the bloater's cloud is unchanged), t33 (smoke) and
-  `node tests/t26-build.mjs`. Expected: all pass. Look at the four shots.
+  `node frontend/tests/t26-build.mjs`. Expected: all pass. Look at the four shots.
 - [ ] **Step 5: Write the notes.**
   - `d-enemies.md`: both types and the spore cloud.
   - `player.md` "Roots": the rule, what it blocks and the clears.
@@ -674,19 +674,19 @@ return { pass: n.length === 25 && reach && w.heart.node === h && n[h].kind === "
 
 **Files:**
 - Modify:
-  - `src/05c_grovebodies.js`: bodies for `wailcap`, `lurkcap`, `ohusk`,
+  - `frontend/src/05c_grovebodies.js`: bodies for `wailcap`, `lurkcap`, `ohusk`,
     `obrute` and `ospit`;
-  - `src/06g_grovebeh.js`: entries and hooks, `clingFloor`;
-  - `src/07_render.js`: a hidden enemy with `def.disguise` is still drawn,
+  - `frontend/src/06g_grovebeh.js`: entries and hooks, `clingFloor`;
+  - `frontend/src/07_render.js`: a hidden enemy with `def.disguise` is still drawn,
     with no eyes, wind glow, shadow or tag;
-  - `src/07d_grovefx.js`: the wailcap's scream rings;
-  - `src/03f_grove.js`: real packs;
-  - `src/04_audio.js`: `SFX.wail()`;
-  - `tests/t22.mjs` (the Grove's `GOLD`);
+  - `frontend/src/07d_grovefx.js`: the wailcap's scream rings;
+  - `frontend/src/03f_grove.js`: real packs;
+  - `frontend/src/04_audio.js`: `SFX.wail()`;
+  - `frontend/tests/t22.mjs` (the Grove's `GOLD`);
   - `docs/notes/d-enemies.md`, `docs/notes/grove.md`,
     `docs/notes/status.md`, `CLAUDE.md` ("Where the project stands"),
     `README.md`.
-- Test: `tests/t40.mjs` (extend), `tests/t38.mjs` (packs).
+- Test: `frontend/tests/t40.mjs` (extend), `frontend/tests/t38.mjs` (packs).
 
 **Interfaces:**
 - Consumes: `GROVE_GLOW` (Task 3), `world.props` (Task 3), `alertE`,
@@ -764,7 +764,7 @@ return { pass: n.length === 25 && reach && w.heart.node === h && n[h].kind === "
 - [ ] **Step 3: Implement the interfaces above.** Then update only the
   Grove's `GOLD` in t22.
 - [ ] **Step 4: Run the tests.** Run t40, t38, t22, t37 (smoke), t10, t11,
-  t12 and t24 (their modes), and `node tests/t26-build.mjs`. Expected: all
+  t12 and t24 (their modes), and `node frontend/tests/t26-build.mjs`. Expected: all
   pass.
 - [ ] **Step 5: Take screenshots and look at them.** Take
   `t40-wailcap-scream`, `t40-lurkcap-hidden` (a lurkcap among real caps:

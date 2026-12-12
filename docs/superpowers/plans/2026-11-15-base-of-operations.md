@@ -12,14 +12,14 @@
 
 ## Global Constraints
 
-- All `src/*.js` files share one function scope. No imports or exports. Declare each name once across `src/`.
+- All `frontend/src/*.js` files share one function scope. No imports or exports. Declare each name once across `frontend/src/`.
 - No dependencies and nothing loaded at run time. All geometry is generated in code.
 - Pointer lock and audio start only from a click or key handler.
-- Run `node build.mjs` after every source change. `dist/` is not committed.
+- Run `node frontend/build.mjs` after every source change. `frontend/dist/` is not committed.
 - Axes: ground is XZ, Y is up. Yaw `a` means forward is `(sin a, 0, cos a)`. Facing +Z, the player's left is +X.
 - World vertex colours are square-root encoded bytes; the alpha byte is glow.
-- Existing scripts `tests/t1.mjs` to `tests/t7.mjs` are not edited.
-- The cave must play as it does today. `tests/t5.mjs` output must be identical before and after.
+- Existing scripts `frontend/tests/t1.mjs` to `frontend/tests/t7.mjs` are not edited.
+- The cave must play as it does today. `frontend/tests/t5.mjs` output must be identical before and after.
 - Commits follow `CLAUDE.md`: authored as the repo's configured user, with no `Co-Authored-By` or session trailers.
 - Screenshots are looked at, not assumed.
 
@@ -37,25 +37,25 @@ Conditions the spec implies that are most likely to bite a player. Each is pinne
 
 | File | Change | Responsibility |
 | --- | --- | --- |
-| `test.mjs` | Modify | Add `hub` mode, pass or fail exit code |
-| `tests/t8.mjs` | Create | Logic tests for the hall, portals, dummy, screens |
-| `tests/t9.mjs` | Create | Screenshots of the hall |
-| `src/03_world.js` | Modify | Extract the field and mesh helpers so the hall can share them |
-| `src/03b_hub.js` | Create | `GRADES`, `portalFront`, `genHub` |
-| `src/02_gl.js` | Modify | `setWorld` frees the previous world |
-| `src/05_figures.js` | Modify | Dummy figure |
-| `src/06_game.js` | Modify | Zones, transition, portal trigger, dummy rules, hall refills |
-| `src/07_render.js` | Modify | Dummy pose, portal glow, brazier flames |
-| `src/08_hud.js` | Modify | Minimap hidden in hall, portal labels, fade overlay |
-| `src/09_main.js` | Modify | Boot into hall, buttons, title camera, `DF` exports |
-| `index.tpl.html` | Modify | Copy, buttons, `#fade`, `#plabels`, CSS |
+| `frontend/test.mjs` | Modify | Add `hub` mode, pass or fail exit code |
+| `frontend/tests/t8.mjs` | Create | Logic tests for the hall, portals, dummy, screens |
+| `frontend/tests/t9.mjs` | Create | Screenshots of the hall |
+| `frontend/src/03_world.js` | Modify | Extract the field and mesh helpers so the hall can share them |
+| `frontend/src/03b_hub.js` | Create | `GRADES`, `portalFront`, `genHub` |
+| `frontend/src/02_gl.js` | Modify | `setWorld` frees the previous world |
+| `frontend/src/05_figures.js` | Modify | Dummy figure |
+| `frontend/src/06_game.js` | Modify | Zones, transition, portal trigger, dummy rules, hall refills |
+| `frontend/src/07_render.js` | Modify | Dummy pose, portal glow, brazier flames |
+| `frontend/src/08_hud.js` | Modify | Minimap hidden in hall, portal labels, fade overlay |
+| `frontend/src/09_main.js` | Modify | Boot into hall, buttons, title camera, `DF` exports |
+| `frontend/index.tpl.html` | Modify | Copy, buttons, `#fade`, `#plabels`, CSS |
 | `README.md`, `CLAUDE.md` | Modify | Document zones, hall, grades, dummy, tests |
 
 `03b_hub.js` sorts after `03_world.js` because `_` sorts before `b`.
 
 ## Test conventions
 
-Every step in `tests/t8.mjs` is built with this helper and returns an object with a boolean `pass`:
+Every step in `frontend/tests/t8.mjs` is built with this helper and returns an object with a boolean `pass`:
 
 ```js
 const step = (name, body) => ({
@@ -67,7 +67,7 @@ const step = (name, body) => ({
 Run command, used throughout:
 
 ```bash
-node build.mjs && SCRIPT=$PWD/tests/t8.mjs node test.mjs hub
+node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t8.mjs node frontend/test.mjs hub
 ```
 
 ---
@@ -75,11 +75,11 @@ node build.mjs && SCRIPT=$PWD/tests/t8.mjs node test.mjs hub
 ### Task 1: Test runner with a hall mode and a real exit code
 
 **Files:**
-- Modify: `test.mjs`
-- Create: `tests/t8.mjs`
+- Modify: `frontend/test.mjs`
+- Create: `frontend/tests/t8.mjs`
 
 **Interfaces:**
-- Produces: `node test.mjs hub` clicks play and stays where the game puts the player. `node test.mjs smoke` clicks play and then, if `DF.enterCave` exists, calls `DF.enterCave("E")`. The process exits 1 if any step returns `pass === false` or any page error was logged.
+- Produces: `node frontend/test.mjs hub` clicks play and stays where the game puts the player. `node frontend/test.mjs smoke` clicks play and then, if `DF.enterCave` exists, calls `DF.enterCave("E")`. The process exits 1 if any step returns `pass === false` or any page error was logged.
 
 - [ ] **Step 1: Branch and commit the documents**
 
@@ -95,16 +95,16 @@ Leave the owner's uncommitted edit to `CLAUDE.md` alone until Task 7.
 
 ```bash
 npm install --no-save playwright && npx playwright install chromium
-mkdir -p shots && node build.mjs
-t5line() { SCRIPT=$PWD/tests/t5.mjs node test.mjs smoke | grep "seed sweep" | sed 's/"genMs":[0-9]*,//'; }
-t5line | tee shots/baseline-t5.txt
+mkdir -p shots && node frontend/build.mjs
+t5line() { SCRIPT=$PWD/frontend/tests/t5.mjs node frontend/test.mjs smoke | grep "seed sweep" | sed 's/"genMs":[0-9]*,//'; }
+t5line | tee frontend/shots/baseline-t5.txt
 ```
 
-Expected: one `seed sweep` line with `"nbad":0`. `shots/` is ignored by git. `t5line` is reused in later tasks; redefine it in each new shell.
+Expected: one `seed sweep` line with `"nbad":0`. `frontend/shots/` is ignored by git. `t5line` is reused in later tasks; redefine it in each new shell.
 
 - [ ] **Step 3: Write the failing test**
 
-Create `tests/t8.mjs` with the `step` helper above and one step:
+Create `frontend/tests/t8.mjs` with the `step` helper above and one step:
 
 ```js
 export default [
@@ -114,10 +114,10 @@ export default [
 
 - [ ] **Step 4: Run it and see the runner ignore the failure**
 
-Run: `SCRIPT=$PWD/tests/t8.mjs node test.mjs hub; echo exit=$?`
+Run: `SCRIPT=$PWD/frontend/tests/t8.mjs node frontend/test.mjs hub; echo exit=$?`
 Expected: prints `hub world {"pass":false}` and `exit=0`. The exit code is the bug.
 
-- [ ] **Step 5: Change `test.mjs`**
+- [ ] **Step 5: Change `frontend/test.mjs`**
 
 - `mkdir` the `shots` directory at start.
 - Mode `hub`: click `#btnPlay`, wait, do not enter a cave.
@@ -127,15 +127,15 @@ Expected: prints `hub world {"pass":false}` and `exit=0`. The exit code is the b
 
 - [ ] **Step 6: Verify**
 
-Run: `SCRIPT=$PWD/tests/t8.mjs node test.mjs hub; echo exit=$?`
+Run: `SCRIPT=$PWD/frontend/tests/t8.mjs node frontend/test.mjs hub; echo exit=$?`
 Expected: `FAIL hub world`, `1 failed`, `exit=1`.
-Run: `SCRIPT=$PWD/tests/t5.mjs node test.mjs smoke; echo exit=$?`
+Run: `SCRIPT=$PWD/frontend/tests/t5.mjs node frontend/test.mjs smoke; echo exit=$?`
 Expected: `all passed`, `exit=0`.
 
 - [ ] **Step 7: Commit**
 
 ```bash
-git add test.mjs tests/t8.mjs
+git add frontend/test.mjs frontend/tests/t8.mjs
 git commit -m "test: hall mode and failing exit code in the runner"
 ```
 
@@ -144,10 +144,10 @@ git commit -m "test: hall mode and failing exit code in the runner"
 ### Task 2: The hall world
 
 **Files:**
-- Modify: `src/03_world.js` (the `fieldAt`, `resolve`, `los` closures and the `tri` packer inside `genWorld`)
-- Create: `src/03b_hub.js`
-- Modify: `src/09_main.js` (the `window.DF` object)
-- Test: `tests/t8.mjs`
+- Modify: `frontend/src/03_world.js` (the `fieldAt`, `resolve`, `los` closures and the `tri` packer inside `genWorld`)
+- Create: `frontend/src/03b_hub.js`
+- Modify: `frontend/src/09_main.js` (the `window.DF` object)
+- Test: `frontend/tests/t8.mjs`
 
 **Interfaces:**
 - Produces, in `03_world.js`:
@@ -181,7 +181,7 @@ The start is 7 m in from the south wall so the camera, which sits 5.6 m behind t
 
 - [ ] **Step 1: Write the failing test**
 
-Replace the step in `tests/t8.mjs` with:
+Replace the step in `frontend/tests/t8.mjs` with:
 
 ```js
 step("hub world", `
@@ -215,16 +215,16 @@ step("hub world", `
 
 Expected: `FAIL hub world` with a page error that `DF.genHub` is not a function.
 
-- [ ] **Step 3: Extract `fieldFns` and `meshSink` in `src/03_world.js`**
+- [ ] **Step 3: Extract `fieldFns` and `meshSink` in `frontend/src/03_world.js`**
 
 Move the bodies out unchanged and have `genWorld` call them. `ceilRaw`, `ceilAt`, `rock`, `wv` and the rest stay inside `genWorld`.
 
 - [ ] **Step 4: Prove the cave is unchanged**
 
-Run: `node build.mjs && t5line | diff - shots/baseline-t5.txt`
+Run: `node frontend/build.mjs && t5line | diff - frontend/shots/baseline-t5.txt`
 Expected: no output.
 
-- [ ] **Step 5: Write `GRADE_IDS`, `GRADES`, `portalFront(portal, d)` and `genHub()` in `src/03b_hub.js`**
+- [ ] **Step 5: Write `GRADE_IDS`, `GRADES`, `portalFront(portal, d)` and `genHub()` in `frontend/src/03b_hub.js`**
 
 Build the mesh with `meshSink().tri`. Emit, in cooler and cleaner stone than `ROCK_A`:
 
@@ -244,7 +244,7 @@ Expected: `hub world {"pass":true,...}`, `all passed`.
 - [ ] **Step 7: Commit**
 
 ```bash
-git add src/03_world.js src/03b_hub.js src/09_main.js tests/t8.mjs
+git add frontend/src/03_world.js frontend/src/03b_hub.js frontend/src/09_main.js frontend/tests/t8.mjs
 git commit -m "feat: hall world with six graded portal frames"
 ```
 
@@ -253,11 +253,11 @@ git commit -m "feat: hall world with six graded portal frames"
 ### Task 3: Zones, the portal trigger and the transition
 
 **Files:**
-- Modify: `src/02_gl.js` (`mesh`, `setWorld`)
-- Modify: `src/06_game.js` (`G`, `newRun`, `update`, `hurtPlayer`)
-- Modify: `src/09_main.js` (`boot`, `window.DF`)
-- Modify: `src/08_hud.js`, `index.tpl.html` (fade overlay)
-- Test: `tests/t8.mjs`
+- Modify: `frontend/src/02_gl.js` (`mesh`, `setWorld`)
+- Modify: `frontend/src/06_game.js` (`G`, `newRun`, `update`, `hurtPlayer`)
+- Modify: `frontend/src/09_main.js` (`boot`, `window.DF`)
+- Modify: `frontend/src/08_hud.js`, `frontend/index.tpl.html` (fade overlay)
+- Test: `frontend/tests/t8.mjs`
 
 **Interfaces:**
 - Consumes: `genHub()`, `portalFront(portal, d)`, `GRADES` from Task 2.
@@ -282,7 +282,7 @@ git commit -m "feat: hall world with six graded portal frames"
 
 - [ ] **Step 1: Write the failing tests**
 
-Append to `tests/t8.mjs`:
+Append to `frontend/tests/t8.mjs`:
 
 ```js
 step("boots into the hall", `return { pass: G.zone === "hub" && G.world.hub === true && G.state === "play", zone: G.zone };`),
@@ -341,9 +341,9 @@ Expected: `all passed`, `exit=0`.
 - [ ] **Step 5: Check the cave tests still run clean**
 
 ```bash
-t5line | diff - shots/baseline-t5.txt
-SCRIPT=$PWD/tests/t2.mjs node test.mjs smoke | tail -1
-SCRIPT=$PWD/tests/t6.mjs node test.mjs smoke | tail -1
+t5line | diff - frontend/shots/baseline-t5.txt
+SCRIPT=$PWD/frontend/tests/t2.mjs node frontend/test.mjs smoke | tail -1
+SCRIPT=$PWD/frontend/tests/t6.mjs node frontend/test.mjs smoke | tail -1
 ```
 
 Expected: no output from the diff, then `all passed` twice.
@@ -351,7 +351,7 @@ Expected: no output from the diff, then `all passed` twice.
 - [ ] **Step 6: Commit**
 
 ```bash
-git add src tests/t8.mjs index.tpl.html
+git add src frontend/tests/t8.mjs frontend/index.tpl.html
 git commit -m "feat: boot into the hall and travel through the E portal"
 ```
 
@@ -360,12 +360,12 @@ git commit -m "feat: boot into the hall and travel through the E portal"
 ### Task 4: Training dummy and hall refills
 
 **Files:**
-- Modify: `src/06_game.js` (`EDEF`, `makeEnemy`, `enemyUpdate`, `hitEnemy`, `kill`, the `execute` case of `playerUpdate`, `playerUpdate`)
-- Modify: `src/05_figures.js` (`makeEnemyFig`)
-- Modify: `src/07_render.js` (`poseEnemy`, the eye sprites in `render`)
-- Modify: `src/03b_hub.js` (`spawns`)
-- Modify: `src/09_main.js` (`window.DF`)
-- Test: `tests/t8.mjs`
+- Modify: `frontend/src/06_game.js` (`EDEF`, `makeEnemy`, `enemyUpdate`, `hitEnemy`, `kill`, the `execute` case of `playerUpdate`, `playerUpdate`)
+- Modify: `frontend/src/05_figures.js` (`makeEnemyFig`)
+- Modify: `frontend/src/07_render.js` (`poseEnemy`, the eye sprites in `render`)
+- Modify: `frontend/src/03b_hub.js` (`spawns`)
+- Modify: `frontend/src/09_main.js` (`window.DF`)
+- Test: `frontend/tests/t8.mjs`
 
 **Interfaces:**
 - Consumes: `enterHub`, `enterCave`, `G.zone` from Task 3; `dummySpot` from Task 2.
@@ -388,7 +388,7 @@ git commit -m "feat: boot into the hall and travel through the E portal"
 
 - [ ] **Step 1: Write the failing tests**
 
-Append to `tests/t8.mjs`. `place` and `near` are string helpers defined at the top of the file. `near` declares `d` and `p` and may be used once per step; `place` only moves the player:
+Append to `frontend/tests/t8.mjs`. `place` and `near` are string helpers defined at the top of the file. `near` declares `d` and `p` and may be used once per step; `place` only moves the player:
 
 ```js
 const place = (dist) => `p.x = d.x; p.z = d.z - ${dist}; p.yaw = 0; cam.yaw = 0; cam.px = p.x; cam.pz = p.z;`;
@@ -449,8 +449,8 @@ Expected: `all passed`.
 - [ ] **Step 5: Check combat is unchanged**
 
 ```bash
-SCRIPT=$PWD/tests/t2.mjs node test.mjs smoke | tail -1
-SCRIPT=$PWD/tests/t6.mjs node test.mjs smoke | tail -1
+SCRIPT=$PWD/frontend/tests/t2.mjs node frontend/test.mjs smoke | tail -1
+SCRIPT=$PWD/frontend/tests/t6.mjs node frontend/test.mjs smoke | tail -1
 ```
 
 Expected: `all passed` twice.
@@ -458,7 +458,7 @@ Expected: `all passed` twice.
 - [ ] **Step 6: Commit**
 
 ```bash
-git add src tests/t8.mjs
+git add src frontend/tests/t8.mjs
 git commit -m "feat: training dummy and hall refills"
 ```
 
@@ -467,10 +467,10 @@ git commit -m "feat: training dummy and hall refills"
 ### Task 5: Screens and HUD
 
 **Files:**
-- Modify: `index.tpl.html` (title, pause, death and win screens; `#plabels`; CSS)
-- Modify: `src/09_main.js` (`show`, `boot`, `camUpdate`)
-- Modify: `src/08_hud.js` (`init`, `update`, `drawMap`)
-- Test: `tests/t8.mjs`
+- Modify: `frontend/index.tpl.html` (title, pause, death and win screens; `#plabels`; CSS)
+- Modify: `frontend/src/09_main.js` (`show`, `boot`, `camUpdate`)
+- Modify: `frontend/src/08_hud.js` (`init`, `update`, `drawMap`)
+- Test: `frontend/tests/t8.mjs`
 
 **Interfaces:**
 - Consumes: `enterHub(fromGrade)`, `G.zone`, `G.grade`, `GRADES`, `world.portals`.
@@ -496,7 +496,7 @@ git commit -m "feat: training dummy and hall refills"
 
 - [ ] **Step 1: Write the failing tests**
 
-Append to `tests/t8.mjs`. These are plain steps, because a rendered frame must pass between setup and reading the DOM:
+Append to `frontend/tests/t8.mjs`. These are plain steps, because a rendered frame must pass between setup and reading the DOM:
 
 ```js
 const shown = `const shown = (id) => { const e = document.getElementById(id); return !!e && getComputedStyle(e).display !== "none"; };`;
@@ -540,13 +540,13 @@ Expected: `all passed`.
 
 - [ ] **Step 5: Check the menu screenshots still run**
 
-Run: `SCRIPT=$PWD/tests/t7.mjs node test.mjs smoke | tail -1`
+Run: `SCRIPT=$PWD/frontend/tests/t7.mjs node frontend/test.mjs smoke | tail -1`
 Expected: `all passed`.
 
 - [ ] **Step 6: Commit**
 
 ```bash
-git add src index.tpl.html tests/t8.mjs
+git add src frontend/index.tpl.html frontend/tests/t8.mjs
 git commit -m "feat: return to base, hall HUD and portal labels"
 ```
 
@@ -555,9 +555,9 @@ git commit -m "feat: return to base, hall HUD and portal labels"
 ### Task 6: How the hall looks
 
 **Files:**
-- Modify: `src/07_render.js` (`render`)
-- Modify: `src/03b_hub.js`, `src/05_figures.js`, `index.tpl.html` as tuning requires
-- Create: `tests/t9.mjs`
+- Modify: `frontend/src/07_render.js` (`render`)
+- Modify: `frontend/src/03b_hub.js`, `frontend/src/05_figures.js`, `frontend/index.tpl.html` as tuning requires
+- Create: `frontend/tests/t9.mjs`
 
 **Interfaces:**
 - Consumes: `world.portals`, `world.halos`, `GRADES[id].col`, `G.zone`.
@@ -570,7 +570,7 @@ git commit -m "feat: return to base, hall HUD and portal labels"
 
 - [ ] **Step 1: Write the screenshot script**
 
-Create `tests/t9.mjs`. Each entry sets up a view with `DF.enterHub()` or `DF.enterCave`, places the player and camera, sets `G.manual = true`, then uses `wait: 700` and `shot`:
+Create `frontend/tests/t9.mjs`. Each entry sets up a view with `DF.enterHub()` or `DF.enterCave`, places the player and camera, sets `G.manual = true`, then uses `wait: 700` and `shot`:
 
 | Shot name | View |
 | --- | --- |
@@ -578,7 +578,7 @@ Create `tests/t9.mjs`. Each entry sets up a view with `DF.enterHub()` or `DF.ent
 | `hub_portal` | 6 m in front of the E portal, facing it, label visible |
 | `hub_sealed` | 6 m in front of the C frame, facing it |
 | `hub_side` | From x = 0, z = 5 with `cam.yaw = PI / 2`, showing pillars and braziers |
-| `hub_dummy` | Fighter 2.4 m from the dummy, mid light attack, as in `tests/t7.mjs` |
+| `hub_dummy` | Fighter 2.4 m from the dummy, mid light attack, as in `frontend/tests/t7.mjs` |
 | `hub_stagger` | Dummy in `stagger` with the execute prompt showing |
 | `hub_fade` | `G.trans` forced to the midpoint, to confirm the overlay covers the screen |
 | `cave_arrival` | The first frame after `DF.startTrans("E", true)` |
@@ -588,10 +588,10 @@ Create `tests/t9.mjs`. Each entry sets up a view with `DF.enterHub()` or `DF.ent
 - [ ] **Step 3: Take the shots**
 
 ```bash
-node build.mjs && node test.mjs title && SCRIPT=$PWD/tests/t9.mjs node test.mjs hub
+node frontend/build.mjs && node frontend/test.mjs title && SCRIPT=$PWD/frontend/tests/t9.mjs node frontend/test.mjs hub
 ```
 
-Expected: `all passed`, and files in `shots/`, including `title.png`.
+Expected: `all passed`, and files in `frontend/shots/`, including `title.png`.
 
 - [ ] **Step 4: Look at every screenshot and fix what is wrong**
 
@@ -610,13 +610,13 @@ Open each PNG. Each of these must be true; tune and re-shoot until they are:
 
 - [ ] **Step 5: Re-run the logic tests**
 
-Run: `SCRIPT=$PWD/tests/t8.mjs node test.mjs hub | tail -1`
+Run: `SCRIPT=$PWD/frontend/tests/t8.mjs node frontend/test.mjs hub | tail -1`
 Expected: `all passed`.
 
 - [ ] **Step 6: Commit**
 
 ```bash
-git add src index.tpl.html tests/t9.mjs
+git add src frontend/index.tpl.html frontend/tests/t9.mjs
 git commit -m "feat: portal glow, brazier flames and hall tuning"
 ```
 
@@ -630,8 +630,8 @@ git commit -m "feat: portal glow, brazier flames and hall tuning"
 - [ ] **Step 1: Update `README.md`**
 
 - Opening paragraph and "What is in the game": the hall, the six gates with only E open, the training dummy.
-- Source layout table: add `src/03b_hub.js`.
-- Tests: the `hub` mode, and rows for `tests/t8.mjs` and `tests/t9.mjs`.
+- Source layout table: add `frontend/src/03b_hub.js`.
+- Tests: the `hub` mode, and rows for `frontend/tests/t8.mjs` and `frontend/tests/t9.mjs`.
 
 - [ ] **Step 2: Update `CLAUDE.md`**
 
@@ -641,17 +641,17 @@ Keep the owner's existing uncommitted edit. Add:
 - "How the systems fit together": a "Zones" section covering `G.zone`, `enterHub`, `enterCave`, `newRun`, the transition living in `update`, and the rule that the hall world has every field the cave world has.
 - "Enemies": the `dummy` flag and the five places it is honoured.
 - "Recipes": "Open another portal", which is setting `open` on its `portals` entry and giving `enterCave` something to do with the grade.
-- "Testing": `tests/t8.mjs` after any change to zones, portals or the dummy.
+- "Testing": `frontend/tests/t8.mjs` after any change to zones, portals or the dummy.
 - "Backlog": grade difficulty and rewards as the next step for the base.
 
 - [ ] **Step 3: Run everything**
 
 ```bash
-node build.mjs
-for t in t2 t5 t6 t7; do SCRIPT=$PWD/tests/$t.mjs node test.mjs smoke | tail -1; done
-SCRIPT=$PWD/tests/t8.mjs node test.mjs hub | tail -1
-SCRIPT=$PWD/tests/t9.mjs node test.mjs hub | tail -1
-t5line | diff - shots/baseline-t5.txt
+node frontend/build.mjs
+for t in t2 t5 t6 t7; do SCRIPT=$PWD/frontend/tests/$t.mjs node frontend/test.mjs smoke | tail -1; done
+SCRIPT=$PWD/frontend/tests/t8.mjs node frontend/test.mjs hub | tail -1
+SCRIPT=$PWD/frontend/tests/t9.mjs node frontend/test.mjs hub | tail -1
+t5line | diff - frontend/shots/baseline-t5.txt
 ```
 
 Expected: `all passed` six times, and no output from the diff.

@@ -25,7 +25,7 @@ never be reachable on the published GitHub Pages page.
 ## Approaches
 
 1. **Left out of the release build, plus a hostname gate (picked).** Dev code
-   lives in `src/dev/`; `node build.mjs` includes it, `node build.mjs
+   lives in `frontend/src/dev/`; `node frontend/build.mjs` includes it, `node frontend/build.mjs
    --release` leaves it out, and the Pages workflow uses `--release`. At run
    time the menu also turns on only for `localhost`, `127.0.0.1` and
    `file:`.
@@ -36,9 +36,9 @@ The owner picked 1.
 
 ## Design
 
-- **Build.** `build.mjs` concatenates `src/*.js` as now, then `src/dev/*.js`
+- **Build.** `frontend/build.mjs` concatenates `frontend/src/*.js` as now, then `frontend/src/dev/*.js`
   after them unless `--release` is passed. `.github/workflows/pages.yml` runs
-  `node build.mjs --release`.
+  `node frontend/build.mjs --release`.
 - **Seam.** Core code declares `let DEV = null` once and reads it in a few
   named places (god mode in `hurtPlayer` and `grabPlayer`, the refill in
   `update`, the save filter in `saveOpt`, the class check in `classOpen`).
@@ -71,5 +71,5 @@ The owner picked 1.
 
 ## Tests
 
-`tests/t26.mjs`: each action, the hostname gate, and a check that a
+`frontend/tests/t26.mjs`: each action, the hostname gate, and a check that a
 `--release` build contains no dev code. Docs in `CLAUDE.md` and `README.md`.

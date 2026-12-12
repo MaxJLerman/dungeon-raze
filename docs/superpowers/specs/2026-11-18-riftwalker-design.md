@@ -38,7 +38,7 @@ instead. It is the third and last of the plaque classes.
   Valve's. The Riftwalker has no gun called a portal gun, and its ends are
   jagged tears in the air, never blue and orange ovals set into walls.
 - **A plain code in the repo**, as for the other two: only the hash is
-  committed; the plain code lives in the ignored `tests/codes.local.json`.
+  committed; the plain code lives in the ignored `frontend/tests/codes.local.json`.
 - **Anyone stuck.** Nothing ever comes out of a rift inside rock or inside
   another rift's line, and no enemy is carried round a pair for good.
 - **Rifts as a special case for readers of the field.** Rifts do not change
@@ -46,8 +46,8 @@ instead. It is the third and last of the plaque classes.
 
 ## Constraints
 
-- Single function scope across `src/`; declare each name once.
-  `node build.mjs` after every change.
+- Single function scope across `frontend/src/`; declare each name once.
+  `node frontend/build.mjs` after every change.
 - No assets. Tears and effects come from the renderer's primitives
   (`R.ribbon`, `R.sprite`, `R.ring`, `R.blob`) and small meshes.
 - No new touch or pad buttons. The kit uses the Attack, Heavy, Tool and
@@ -229,9 +229,9 @@ Rules the owner agreed with the table:
 - The builder chooses the code: 8 to 10 symbols from the seven, at least 5
   different, no symbol three times running, sharing no four-symbol opening or
   ending with either existing code. It goes to the owner in conversation and
-  into `tests/codes.local.json`; only its hash and length go into
+  into `frontend/tests/codes.local.json`; only its hash and length go into
   `SHIPPED_CODES`.
-- No plaque is sealed afterwards, so `tests/t18.mjs`'s step that checks a
+- No plaque is sealed afterwards, so `frontend/tests/t18.mjs`'s step that checks a
   sealed plaque takes nothing must make its own sealed plaque (for example
   by setting one plaque's `cls` to `null` for the step and restoring it).
 
@@ -266,11 +266,11 @@ across the game and the class will be tuned in playtest.
     at 75%), falling enemies cannot be hit, landings never hurt the player;
     Drop with no pair lands them on the spot; the boss and the dummy stay;
   - `resetRun` and `respawn` clear ends, holes and falls.
-- **Kit (`tests/t6.mjs`):** the chain, heavy and dash land; the light chain's
+- **Kit (`frontend/tests/t6.mjs`):** the chain, heavy and dash land; the light chain's
   reach hits at about 5 m; the execution kills by dropping and its landing
   hurts a neighbour; the boss takes the execution in place; the dummy stands
   back up; the trait's invulnerability and bonus.
-- **Plaque (`tests/t18.mjs`):** the Riftwalker plaque is live and takes a
+- **Plaque (`frontend/tests/t18.mjs`):** the Riftwalker plaque is live and takes a
   test code; the sealed-plaque step makes its own sealed plaque; the
   real-code step enters every local code.
 - Run `t5`, `t8`, `t10`, `t12`, `t16`, `t20`, `t19` on every device, and take

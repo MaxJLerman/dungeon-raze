@@ -55,9 +55,9 @@ when to strike, what to kill first.
 
 ## Constraints
 
-- Everything in `CLAUDE.md`'s rules of the build: concatenated `src/*.js` in
+- Everything in `CLAUDE.md`'s rules of the build: concatenated `frontend/src/*.js` in
   one scope (declare each name once), no dependencies, nothing loaded from
-  other sites, `node build.mjs` after every change.
+  other sites, `node frontend/build.mjs` after every change.
 - Water is read only through `world.waterAt` and `world.bodyAt`. No reader
   tests whether the world is the sewer.
 - Every new way of moving an enemy goes through `eStep`, so `wade` applies.

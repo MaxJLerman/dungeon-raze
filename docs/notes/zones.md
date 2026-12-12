@@ -743,7 +743,7 @@
    point its spawn packs at them. Until then a live gate runs on the cave's
    types (the sewer has its own types throughout, the crocodile in the
    cavern).
-5. Extend `tests/t8.mjs` and `tests/t22.mjs`: t8's "D opens with E cleared"
+5. Extend `frontend/tests/t8.mjs` and `frontend/tests/t22.mjs`: t8's "D opens with E cleared"
    step expects which mouths and arches are open with E cleared,
    "sealed arches and mouths are solid" walks into the sealed ones only,
    and t35's "a room's own lights are picked in it" checks that each of
@@ -754,9 +754,9 @@
 
 ## Tests
 
-- Run `tests/t8.mjs` after any change to zones, portals, the hall or the
-  dummy, and `tests/t9.mjs` to look at the hall. Both use the `hub` mode:
-  `SCRIPT=$PWD/tests/t8.mjs node test.mjs hub`. t8 holds the gate's
+- Run `frontend/tests/t8.mjs` after any change to zones, portals, the hall or the
+  dummy, and `frontend/tests/t9.mjs` to look at the hall. Both use the `hub` mode:
+  `SCRIPT=$PWD/frontend/tests/t8.mjs node frontend/test.mjs hub`. t8 holds the gate's
   question: that a gate asks once, Enter, the throw for every class and
   for a player who walked in sideways, no second question until the player
   has left, a world swap under it, and the screen itself (its text, the
@@ -765,7 +765,7 @@
   the buttons clear of where the mouse is freed, no question under
   another screen); run it as the smallest phone too for the Back
   gesture (`DEVICE=iphone-se`, where its "hall HUD" step fails on `main`
-  as well). Look at `shots/t8-enter.png` and `shots/iphone-se-t8-enter.png`.
+  as well). Look at `frontend/shots/t8-enter.png` and `frontend/shots/iphone-se-t8-enter.png`.
   Every walk into a gate starts in front of its arch and faces into it
   (`stand(q, d)`, `toGate`). t8 also holds the arches (24, in `GATES`'
   order) and the mouths (six, 5 m apart, E at +X), which are open (E's
@@ -789,8 +789,8 @@
   which enters a cave after playing solo. Both modes press Play solo on the
   main menu and then Enter the hall on the class screen; `title` stays on
   the main menu.
-- Run `tests/t35.mjs` after any change to the hall's shape or the library,
-  in `hub` mode: `node build.mjs && SCRIPT=$PWD/tests/t35.mjs node test.mjs
+- Run `frontend/tests/t35.mjs` after any change to the hall's shape or the library,
+  in `hub` mode: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t35.mjs node frontend/test.mjs
   hub`. It checks the grid, `LIB`, the field (open in the corridor and the
   room, solid in the walls, the shelves, the lectern and the table),
   `ceilAt`, the 45 lights (each with its `area`) and 35 halos, `lectern`, the thirteen
@@ -874,13 +874,13 @@
   gate over the dead Warden (`DF.coopSolo`, skipped in a release build),
   read from the last `R.setWorld`. Every step that touches records drops
   them first, and the last leaves the store empty. Look at
-  `shots/t35-books.png` (the cave with 23 records, the sewer with 6, from (0, -31)
-  facing the left wall), `shots/t35-books-s.png` (the spire with a dozen, from
-  (2, -30.5) facing it over the table), `shots/t35-books-classes.png`
+  `frontend/shots/t35-books.png` (the cave with 23 records, the sewer with 6, from (0, -31)
+  facing the left wall), `frontend/shots/t35-books-s.png` (the spire with a dozen, from
+  (2, -30.5) facing it over the table), `frontend/shots/t35-books-classes.png`
   (two books of each of the nine classes in `CLASSES`' order, 18 books, on
   the cave's board, which holds 17 of them, from (-4, -30.5)
   over the player's head) and
-  `shots/t35-books-none.png` (the first view with no records: bare
+  `frontend/shots/t35-books-none.png` (the first view with no records: bare
   shelves).
   Then the lectern: the prompt with the key's name at (0, -31) facing
   south and at the edge of its reach, none 3 m away, facing north, turned
@@ -901,13 +901,13 @@
   the ledger opened in the co-op hall with the other player there, the
   world running on under it in real frames, and the party's trip through
   the gate closing it at the swap, before any frame, the page in play in
-  the cave; and three records three rows. Look at `shots/t35-lectern.png`
-  and `shots/iphone-se-t35-lectern.png` (the prompt, from (0, -30.9)
+  the cave; and three records three rows. Look at `frontend/shots/t35-lectern.png`
+  and `frontend/shots/iphone-se-t35-lectern.png` (the prompt, from (0, -30.9)
   turned 0.4 rad off the lectern so the player's body does not hide it:
   the lectern and its pages right of the player, the prompt over the
   player's waist). Run it on the desktop page, as `DEVICE=iphone-se`, and
-  `node tests/touch-all.mjs tests/t35.mjs hub`.
-  Run `tests/t9.mjs` on the desktop page and
+  `node frontend/tests/touch-all.mjs frontend/tests/t35.mjs hub`.
+  Run `frontend/tests/t9.mjs` on the desktop page and
   as `DEVICE=iphone-se` and look at `hub_library_door`, `hub_corridor`,
   `hub_library` and `hub_lectern`, and at `hub_start` beside a copy from
   before a change to the hall's lights. For the rank rooms look at
@@ -923,11 +923,11 @@
   just inside its door turned to see all four arches' names, with
   `HUB_OPT.sealedNames` true and false: they differ only in the two sealed
   labels), `hub_return_E` and `hub_return_S`.
-- Run `tests/t30.mjs` after any change to the main menu, the class screen's
+- Run `frontend/tests/t30.mjs` after any change to the main menu, the class screen's
   forward button or cards, or Exit to main menu, on the desktop page and on the
   smallest phone:
-  `FILE=1 SCRIPT=$PWD/tests/t30.mjs node test.mjs title` and
-  `FILE=1 DEVICE=iphone-se SCRIPT=$PWD/tests/t30.mjs node test.mjs title`
+  `FILE=1 SCRIPT=$PWD/frontend/tests/t30.mjs node frontend/test.mjs title` and
+  `FILE=1 DEVICE=iphone-se SCRIPT=$PWD/frontend/tests/t30.mjs node frontend/test.mjs title`
   (`FILE=1` opens the page from `file:`, which the test asserts; the harness
   serves over http by default). It
   checks the four buttons, their grid and the centring, the missing
@@ -947,13 +947,13 @@
   card stays in sight (the grid, with nothing cut off, on a taller
   screen). Its exits from a cave and from death, and the exit before a
   class is picked, answer the leaving question with Abandon after the
-  guard. `FILE=1 node tests/touch-all.mjs tests/t30.mjs title` runs it on
+  guard. `FILE=1 node frontend/tests/touch-all.mjs frontend/tests/t30.mjs title` runs it on
   every device.
-  Look at `shots/t30-menu.png`, `shots/t30-class.png`,
-  `shots/t30-class-all.png` (every class), `shots/t30-pause.png` (the
+  Look at `frontend/shots/t30-menu.png`, `frontend/shots/t30-class.png`,
+  `frontend/shots/t30-class-all.png` (every class), `frontend/shots/t30-pause.png` (the
   pause screen's sound button, off) and the four
-  `shots/iphone-se-t30-*.png`.
-  `node tests/t30-nogl.mjs` opens the page in a browser with no WebGL 2 and
+  `frontend/shots/iphone-se-t30-*.png`.
+  `node frontend/tests/t30-nogl.mjs` opens the page in a browser with no WebGL 2 and
   checks the message, that both Play buttons are disabled and that the
   sound button is not shown. **Known problem, older than the sound
   button:** in that browser the page is blank. `boot()` sets the message
@@ -962,13 +962,13 @@
   from the DOM and puts the menu up itself to check the sound button.
   Showing the menu there also needs How to play and Controls dealt with:
   their click handlers are wired after the return.
-- `tests/t34.mjs` holds the leaving question (`score.md` says how to run
+- `frontend/tests/t34.mjs` holds the leaving question (`score.md` says how to run
   it): asked by each of the four buttons in cave E 99 with the cave left as
   it was, Abandon and Keep fighting for each, nothing asked in the hall,
   over a dead boss or under god mode, the guard and its restart, Space,
   Enter, Esc, a controller's A and B, the touch Back gesture, the answers
   clear of the buttons that asked, and a world swap under it. Look at
-  `shots/t34-abandon.png` and `shots/iphone-se-t34-abandon.png`.
+  `frontend/shots/t34-abandon.png` and `frontend/shots/iphone-se-t34-abandon.png`.
 
 ## Known problems
 
@@ -982,7 +982,7 @@
 - A phone turned upright under the gate's question can be put into play
   under the rotate screen (Back, or a pad's B): `enterAnswer` does not
   refuse where `play()` would. Harmless in the hall.
-- `tests/t8.mjs` as a phone fails "hall HUD" (`fadeOnTop`), on `main` too.
+- `frontend/tests/t8.mjs` as a phone fails "hall HUD" (`fadeOnTop`), on `main` too.
   The cause is not investigated; t8 was a desktop script until the gate's
   question.
 - The leaving question's Space rule is tied to the key, as the gate's is.

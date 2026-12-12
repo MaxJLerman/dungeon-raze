@@ -18,9 +18,9 @@ subagent, name the notes files it must read.
 | The big cave (`genWorld` with `big`) | `world.md` | t31, t22 |
 | The sewer: layout, water, pillars, pieces, dressing, spawns (`03c` to `03e`) | `sewer.md`, `world.md` | t22, t23, t24 |
 | Hall, its corridors and rank rooms, gates, run and reset, game state, main menu, screens, the leaving question (`03b`, `06`, `09`); **recipe: add a gate** | `zones.md` | t8, t9, t22, t30, t34, t35, t43 |
-| Dev menu, god mode (`src/dev/10_dev.js`) | `dev-menu.md` | t26, t26-build |
+| Dev menu, god mode (`frontend/src/dev/10_dev.js`) | `dev-menu.md` | t26, t26-build |
 | Actions, bindings | `input.md` | t16, t18 |
-| The jump and height: the switch, its keys and their save, `JUMP`, the player's jump, fall and ledge grab, and their camera, shadow, poses and sounds (`06i_height.js`, `07_render.js`, `09_main.js`, `src/dev/30_jump.js`); blocks and a world made of them (`03h_blocks.js`, `06j_course.js`); the test world and its courses (`03i_course.js`, `06j_course.js`, `07l_blocks.js`); how high enemies' attacks and the player's reach, and bodies solid in height; enemies on their own level among blocks, and cover; the classes' moves among blocks and over gaps | `height.md`, `world.md`, `zones.md`, `input.md`, `controller.md`, `dev-menu.md`, `touch.md`, `rendering.md`, `player.md` for the jump and fall, `enemies.md` for attacks and levels, `d-enemies.md` for hooks, and `hidden-classes.md` for mines, bombs, Blink, Grapple, rifts, Drop and the cave-in | t54, t55, t56, t57, t58, t59, t60, t61, t62, t63, t64, t65, t50, t50-sheet, t10, t12, t24, t6, t20, t21, t33, t36, t9, t11, t35, t13, t16, t17, t18, t22, t26-build |
+| The jump and height: the switch, its keys and their save, `JUMP`, the player's jump, fall and ledge grab, and their camera, shadow, poses and sounds (`06i_height.js`, `07_render.js`, `09_main.js`, `frontend/src/dev/30_jump.js`); blocks and a world made of them (`03h_blocks.js`, `06j_course.js`); the test world and its courses (`03i_course.js`, `06j_course.js`, `07l_blocks.js`); how high enemies' attacks and the player's reach, and bodies solid in height; enemies on their own level among blocks, and cover; the classes' moves among blocks and over gaps | `height.md`, `world.md`, `zones.md`, `input.md`, `controller.md`, `dev-menu.md`, `touch.md`, `rendering.md`, `player.md` for the jump and fall, `enemies.md` for attacks and levels, `d-enemies.md` for hooks, and `hidden-classes.md` for mines, bombs, Blink, Grapple, rifts, Drop and the cave-in | t54, t55, t56, t57, t58, t59, t60, t61, t62, t63, t64, t65, t50, t50-sheet, t10, t12, t24, t6, t20, t21, t33, t36, t9, t11, t35, t13, t16, t17, t18, t22, t26-build |
 | Touch layout and controls (`08b`, `08c`) | `touch.md` | t13, t14, t15, t19, t55 |
 | Controller (`08d`) | `controller.md` | t16, t17 |
 | Player states, damage, holds, wading; **recipes: add or tune a move, add a class**; the Healer (Mend, guardian, Stillness) | `player.md` | t6, t36 |
@@ -34,7 +34,7 @@ subagent, name the notes files it must read.
 | The Warden for two (`WARDEN2`, its phases, attention, aftershock, grab, seal) | `coop.md`, `enemies.md` | coop-warden, t32 |
 | Online play: the link log, the host module, the room spike, Phase 0 sessions (`07g`, `tools/`, `spike/`) | `online-play.md`, `coop.md` | coop-\*, t26-build, t27, t28, t29, t44 |
 | Figures as the simulation sees them, the `FIGS` seam, the frame test | `characters.md` | t45, t26, t26-build |
-| The `figures` setting, the model files and the asset step (`tools/assets/`, `assets/`), the reader, the skinned draw, clips, the rigged Tanker and the stand-in crowd (`07h_clip.js` to `07k_rig.js`); **recipe: add a clip for a move** | `characters.md`, `rendering.md`, `dev-menu.md`, `tools/assets/README.md`, and `coop.md` for the host copy | t46, t47-assets, t48-gltf, t49-clip, t50, t50-sheet, t51, t52, t53, t26-build |
+| The `figures` setting, the model files and the asset step (`frontend/tools/assets/`, `frontend/assets/`), the reader, the skinned draw, clips, the rigged Tanker and the stand-in crowd (`07h_clip.js` to `07k_rig.js`); **recipe: add a clip for a move** | `characters.md`, `rendering.md`, `dev-menu.md`, `frontend/tools/assets/README.md`, and `coop.md` for the host copy | t46, t47-assets, t48-gltf, t49-clip, t50, t50-sheet, t51, t52, t53, t26-build |
 | The backend (not built yet): Neon, Hyperdrive, the API Worker, deploys and backups; **runbook: set it up** | `backend.md` | |
 | Planning: project history, per-branch record, backlog | `status.md` | |
 
@@ -110,47 +110,53 @@ notes file and a row above.
 
 ## Rules of the build
 
-- `node build.mjs` after every source change. The page that runs is
-  `dist/index.html`, and it is not committed. A push to `main` builds it
+- The page project lives in `frontend/`: the sources, the template,
+  `assets/`, `build.mjs`, `test.mjs`, `tests/` and `tools/`. The backend gets
+  `backend/` beside it. `relay/`, `spike/`, `backend-prototype/`, `docs/` and
+  `reports/` stay at the root, and so does `package.json`. Every path written
+  in a doc or a comment is from the repository's root (`frontend/src/06_game.js`),
+  and every command is given as it runs from there.
+- `node frontend/build.mjs` after every source change. The page that runs is
+  `frontend/dist/index.html`, and it is not committed. A push to `main` builds it
   with `--release` and publishes it to GitHub Pages
   (`.github/workflows/pages.yml`).
-- `src/dev/*.js` (the dev menu) is appended after `src/*.js`, and only when
+- `frontend/src/dev/*.js` (the dev menu) is appended after `frontend/src/*.js`, and only when
   `--release` is not passed. **Every published copy of the page, on GitHub
   Pages or the hosted single page, is built with `--release`;** a plain
   build is for this machine, and for the owner's
-  own phone on the home network (the dev menu's frame test). Nothing outside `src/dev/` may name anything
+  own phone on the home network (the dev menu's frame test). Nothing outside `frontend/src/dev/` may name anything
   declared there; core code reads `DEV` alone, which stays `null` in a
-  release build. `node tests/t26-build.mjs` checks both builds.
+  release build. `node frontend/tests/t26-build.mjs` checks both builds.
 - Every build, release included, also embeds the co-op host copy, the files
   matching `^0[1-46]` (`01` to `04` and `06`, not `05`, the figures) as the
   string `COOP_HOST_SRC` (see `docs/notes/coop.md`),
-  and writes it as the ES module `dist/host.mjs`. Those files
+  and writes it as the ES module `frontend/dist/host.mjs`. Those files
   must load in Node and in a Worker: no DOM, no `window`, nothing at top
   level that touches the screen. Co-op is core, not dev: only the lag dial
-  is in `src/dev/`. A name from a file of `05` or of `07` on that the host
-  copy holds must never run there; `tests/t26-build.mjs` fails on any such name not on
+  is in `frontend/src/dev/`. A name from a file of `05` or of `07` on that the host
+  copy holds must never run there; `frontend/tests/t26-build.mjs` fails on any such name not on
   its `HOST_MAY_NAME` list, which says why each one cannot run. The reader, the
   skinned draw, the clip player and the rig (`07h` to `07k`) are page code and
   never run there.
-- `assets/` (the model files) is committed. It is written only by `npm run
-  assets` (`tools/assets/`), from raw packs that never enter the repo
-  (`vendor/packs/`, git-ignored), and every raw file it reads is CC0 and listed
-  in `tools/assets/sources.json`. Never edit a file in it by hand:
+- `frontend/assets/` (the model files) is committed. It is written only by `npm run
+  assets` (`frontend/tools/assets/`), from raw packs that never enter the repo
+  (`frontend/vendor/packs/`, git-ignored), and every raw file it reads is CC0 and listed
+  in `frontend/tools/assets/sources.json`. Never edit a file in it by hand:
   `npm run assets -- --check` exits 0 when it is as the step makes it. Every
-  build, release included, copies it to `dist/assets/` beside the page, and the
+  build, release included, copies it to `frontend/dist/assets/` beside the page, and the
   page fetches it only when figures are rigged (`characters.md`). The game's
-  run-time code still has no dependency. Only `tools/assets/` may import npm
+  run-time code still has no dependency. Only `frontend/tools/assets/` may import npm
   packages, each pinned to an exact version.
 - Every build also stamps `COOP_BUILD`, 8 hex characters of a hash of the
-  core sources (`src/*.js` in order, not `src/dev/`), declared before the
+  core sources (`frontend/src/*.js` in order, not `frontend/src/dev/`), declared before the
   sources in the page and in the host copy. A dev and a release build of the
   same sources carry the same stamp, and any change to a core source changes
   it, so nobody has to remember to bump anything: a co-op host refuses a
   page of another build. `COOP_V` is only the wire's own version.
-- All `src/*.js` files are concatenated into one function scope. There are no
-  imports or exports. Declare a name once across the whole of `src/`.
+- All `frontend/src/*.js` files are concatenated into one function scope. There are no
+  imports or exports. Declare a name once across the whole of `frontend/src/`.
 - No dependencies, no network requests at run time except Google Fonts, the
-  model files of `assets/` from the page's own site (only when figures are
+  model files of `frontend/assets/` from the page's own site (only when figures are
   rigged) and the co-op relay, which is opened only when a player hosts or joins. The
   game is also published as a single hosted HTML page whose content policy
   blocks loading models, images or data from other sites, so keep everything
@@ -219,10 +225,10 @@ Each is explained in the notes file named.
 Run the scripts in the table above for what you changed; how to run each one,
 what it checks and which screenshots to look at are in the notes file. The
 README's test table says in a line what each script checks. The usual form is
-`node build.mjs && SCRIPT=$PWD/tests/t6.mjs node test.mjs <mode>`, the mode
+`node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t6.mjs node frontend/test.mjs <mode>`, the mode
 being `smoke` (enters a cave), `hub` (the hall) or `title` (the main menu).
-The harness serves `dist/` over http, since a page on `file:` cannot fetch
-`assets/`. `FIGS=rigged` draws rigged figures (blocks if not given) and
+The harness serves `frontend/dist/` over http, since a page on `file:` cannot fetch
+`frontend/assets/`. `FIGS=rigged` draws rigged figures (blocks if not given) and
 `FILE=1` opens the page from `file:` as it once always was; `t29`, `t30` and
 `t51` run with `FILE=1`. Every build has the jump on, but the harness opens
 it with `jump=0` (the game without it) unless `JUMP=1` is given, which `t54`
@@ -235,11 +241,11 @@ skipped without it (`height.md`).
   Returning `false` from `eachStep` stops early.
 - Simulate input by setting `DF.keys[DF.BIND.fwd] = true` or
   `DF.taps[DF.BIND.light] = true`.
-- `DEVICE=<id> node test.mjs smoke` runs the page as a phone or tablet from
-  `tests/devices.mjs`: its viewport and pixel ratio, touch on, fake insets, and
+- `DEVICE=<id> node frontend/test.mjs smoke` runs the page as a phone or tablet from
+  `frontend/tests/devices.mjs`: its viewport and pixel ratio, touch on, fake insets, and
   play started by a tap. It exposes `__touch(type, points)`, which sends real
   touches through the Chrome DevTools protocol, and `__viewport(w, h)`.
-  `node tests/touch-all.mjs <script>` runs a script on every device in turn and
+  `node frontend/tests/touch-all.mjs <script>` runs a script on every device in turn and
   prints one line each.
 - Headless Chromium needs these flags for WebGL:
   `--use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist`.
@@ -258,7 +264,7 @@ skipped without it (`height.md`).
   hosted anywhere.
 - **Primitive-built characters.** The hosting page cannot load outside models,
   and this kept the repo free of binary assets. Since Stage 1 of the character
-  pipeline the only binaries are the generated files of `assets/` (Rules of
+  pipeline the only binaries are the generated files of `frontend/assets/` (Rules of
   the build), and block figures remain the published default.
 - **Healer class.** It was left out at first, as it had no role in a solo
   game. The owner asked for it on 2026-11-29 and it was added with a mace,

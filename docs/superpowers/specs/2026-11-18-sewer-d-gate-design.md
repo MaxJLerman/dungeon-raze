@@ -68,7 +68,7 @@ From `CLAUDE.md`, the ones this work touches most:
 
 - Everything is generated in code. No images, models or data loaded at run
   time. Brick is vertex colour and geometry.
-- All `src/*.js` share one scope; a name is declared once across `src/`.
+- All `frontend/src/*.js` share one scope; a name is declared once across `frontend/src/`.
 - Collision, sight, routes, the camera and the Sapper's rubble all read the
   one walkable field (`fieldFns`). The sewer must produce that field, so all
   of them work unchanged, including `addRock` for the crocodile fight's
@@ -77,7 +77,7 @@ From `CLAUDE.md`, the ones this work touches most:
   must return that shape too, and a new field on it (such as `waterAt`) must
   exist on all three, so no reader needs a zone check.
 - `resetRun()` holds per-run state.
-- `node build.mjs` after every change; tests drive the simulation with
+- `node frontend/build.mjs` after every change; tests drive the simulation with
   `DF.sim`.
 
 ## Approaches
@@ -296,7 +296,7 @@ The cave and the hall stay as one mesh drawn whole, as now.
 
 ## Tests
 
-A new script, `tests/t22.mjs`, using `smoke` with D made live and cleared
+A new script, `frontend/tests/t22.mjs`, using `smoke` with D made live and cleared
 through `DF`:
 
 - Over many seeds, the sewer is connected, every room kind appears, no room

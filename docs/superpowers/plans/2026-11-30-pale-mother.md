@@ -26,13 +26,13 @@
   - `rendering.md` (Task 5);
   - `zones.md` and `score.md` (Task 6);
   - `dev-menu.md` (Task 6).
-- **Build.** Run `node build.mjs` after every source change.
+- **Build.** Run `node frontend/build.mjs` after every source change.
 - **No trailers.** Commits carry no `Co-Authored-By` or `Claude-Session` trailers.
 - **Notes.** Put what you learn or change in the system's notes file, in the same commit as the code.
 
 **Code rules:**
-- **The host copy.** Files matching `^0[1-6]` are also the co-op host copy. They hold no DOM, no `window`, and no name from a file of `07` on. `node tests/t26-build.mjs` checks this.
-- **One scope.** Every `src/*.js` file is one scope. Declare each name once.
+- **The host copy.** Files matching `^0[1-6]` are also the co-op host copy. They hold no DOM, no `window`, and no name from a file of `07` on. `node frontend/tests/t26-build.mjs` checks this.
+- **One scope.** Every `frontend/src/*.js` file is one scope. Declare each name once.
 - **Damage and holds.**
   - Damage to her and her growths goes through `hitEnemy`, and to the player through `hurtPlayer`.
   - The swallow goes through `grabPlayer`.
@@ -41,7 +41,7 @@
 - **Targeting.** New targeting or killing skips falling, hidden or aloft enemies, and respects `safe` and the training dummy.
 - **Run state.** New per-run state is cleared in `resetRun()` and in `respawn`.
 - **Hashes.** The cave's and the sewer's t22 hashes must not change. Only the Grove's GOLD may move.
-- **The plain game.** With `DEV` and `NET` null this is the single-player game. A release build has no dev menu. Core never names `src/dev/`.
+- **The plain game.** With `DEV` and `NET` null this is the single-player game. A release build has no dev menu. Core never names `frontend/src/dev/`.
 - **Phones.** No new full-screen pass, and no new DOM layer shown while unused.
 
 **Rules for what she does (spec):**
@@ -50,8 +50,8 @@
 - **No copied names.** No names from the D&D fungus article or from the series named in CLAUDE.md.
 
 **Tests:**
-- **How to run.** `node build.mjs && SCRIPT=$PWD/tests/tNN.mjs node test.mjs smoke`. Check each run's output for an "all passed" line, not the exit code.
-- **Exports.** New functions a test calls must be added to `window.DF` (`src/09_main.js`, an explicit list).
+- **How to run.** `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/tNN.mjs node frontend/test.mjs smoke`. Check each run's output for an "all passed" line, not the exit code.
+- **Exports.** New functions a test calls must be added to `window.DF` (`frontend/src/09_main.js`, an explicit list).
 - **Dev runs save nothing.** A test of a recorded clear starts with `DF.newRun(seed, "grove")`, not the dev menu.
 
 ## Review Focus
@@ -76,21 +76,21 @@
 
 | File | Status | What it holds |
 | --- | --- | --- |
-| `src/05d_mother.js` | new | `makeMotherFig()`: her body; `EFIG.mother`; `EPOSE.mother` |
-| `src/06h_mother.js` | new | Constants and behaviour: `MOTHER` (every first-guess number), `EDEF.mother`, `EBEH.mother`, her growths, the swallow, root lanes (`G.lanes`, `lanesUpdate`), the trip state (`G.trip`, `tripUpdate`, `tripSpike`, `tripAmount`), `motherReset`, `motherStage` |
-| `src/06_game.js` | modify | Shared boss pieces (Task 1). Clears in `resetRun`/`respawn`. Calls `lanesUpdate`/`tripUpdate` in `update`. `heartUpdate` and its call removed (Task 2) |
-| `src/03f_grove.js` | modify | `boss: hn`; the heart's spawns become her alone, facing the way in |
-| `src/03b_hub.js` | modify | The Grove `live: true` (Task 6) |
-| `src/02_gl.js` | modify | `uTrip`, `uTripHue` and `uTripDark` in `FS_LIT`; `R.trip(k, hue, dark)` |
-| `src/07_render.js` | modify | Trip uniforms round each draw; enemies scaled on screen; her light; ghost draw call |
-| `src/07e_motherfx.js` | new | Her fx: burst tell and puff, sweep cracks, the swallow's root, lane furrows, growths' rising dirt |
-| `src/07f_trip.js` | new | Trip drawing helpers: `tripScale(e)`, `tripGhosts` (false shapes) |
-| `src/08h_swallow.js` + `index.tpl.html` | new/modify | `#swallow`, the dim veined ring shown while she holds the player |
-| `src/07c_coopclient.js` | modify | The roar line from the def (Task 1) |
-| `src/dev/10_dev.js` | modify | `DEV_BOSSES` gains the Grove; a stage control |
-| `tests/t41.mjs` | new | The shared pieces and her fight (Tasks 1–4) |
-| `tests/t42.mjs` | new | The trip (Task 5) |
-| `tests/t43.mjs` | new | D opens (Task 6) |
+| `frontend/src/05d_mother.js` | new | `makeMotherFig()`: her body; `EFIG.mother`; `EPOSE.mother` |
+| `frontend/src/06h_mother.js` | new | Constants and behaviour: `MOTHER` (every first-guess number), `EDEF.mother`, `EBEH.mother`, her growths, the swallow, root lanes (`G.lanes`, `lanesUpdate`), the trip state (`G.trip`, `tripUpdate`, `tripSpike`, `tripAmount`), `motherReset`, `motherStage` |
+| `frontend/src/06_game.js` | modify | Shared boss pieces (Task 1). Clears in `resetRun`/`respawn`. Calls `lanesUpdate`/`tripUpdate` in `update`. `heartUpdate` and its call removed (Task 2) |
+| `frontend/src/03f_grove.js` | modify | `boss: hn`; the heart's spawns become her alone, facing the way in |
+| `frontend/src/03b_hub.js` | modify | The Grove `live: true` (Task 6) |
+| `frontend/src/02_gl.js` | modify | `uTrip`, `uTripHue` and `uTripDark` in `FS_LIT`; `R.trip(k, hue, dark)` |
+| `frontend/src/07_render.js` | modify | Trip uniforms round each draw; enemies scaled on screen; her light; ghost draw call |
+| `frontend/src/07e_motherfx.js` | new | Her fx: burst tell and puff, sweep cracks, the swallow's root, lane furrows, growths' rising dirt |
+| `frontend/src/07f_trip.js` | new | Trip drawing helpers: `tripScale(e)`, `tripGhosts` (false shapes) |
+| `frontend/src/08h_swallow.js` + `frontend/index.tpl.html` | new/modify | `#swallow`, the dim veined ring shown while she holds the player |
+| `frontend/src/07c_coopclient.js` | modify | The roar line from the def (Task 1) |
+| `frontend/src/dev/10_dev.js` | modify | `DEV_BOSSES` gains the Grove; a stage control |
+| `frontend/tests/t41.mjs` | new | The shared pieces and her fight (Tasks 1–4) |
+| `frontend/tests/t42.mjs` | new | The trip (Task 5) |
+| `frontend/tests/t43.mjs` | new | D opens (Task 6) |
 | `docs/notes/*.md`, `README.md`, `CLAUDE.md` | modify | Per task as below |
 
 ---
@@ -99,10 +99,10 @@
 
 **Files:**
 - Modify:
-  - `src/06_game.js`: the phase block in `hitEnemy` (~3230-3261), `tm`/`spdMul` (~5488), `grabPlayer` (~3472) and `heldUpdate` (~3550-3591);
-  - `src/07c_coopclient.js:~1061`;
-  - `src/07_render.js:~643-653`.
-- Test: `tests/t41.mjs` (create).
+  - `frontend/src/06_game.js`: the phase block in `hitEnemy` (~3230-3261), `tm`/`spdMul` (~5488), `grabPlayer` (~3472) and `heldUpdate` (~3550-3591);
+  - `frontend/src/07c_coopclient.js:~1061`;
+  - `frontend/src/07_render.js:~643-653`.
+- Test: `frontend/tests/t41.mjs` (create).
 
 **Interfaces:**
 - Produces:
@@ -115,7 +115,7 @@
     - `limit` (number, s): when the hold ends while struggling works. Default `HOLD.max`.
     - `max` and `mash` keep their exact meanings, so the co-op Warden's seize is unchanged.
 
-- [ ] **Step 1: Write the failing tests** in `tests/t41.mjs`, in t40's step style. Each runs in the Grove or the cave via `DF.newRun`.
+- [ ] **Step 1: Write the failing tests** in `frontend/tests/t41.mjs`, in t40's step style. Each runs in the Grove or the cave via `DF.newRun`.
   - `step("a boss's own roar line")`:
     - Put a test boss def `Object.create(EDEF.warden)` with `lines: {2: "Test stirs"}` in `G.edef`.
     - Hit it past 50%.
@@ -129,11 +129,11 @@
     - With a press every 0.25 s it ends between 2.2 s and 3.2 s.
     - A hold with neither option ends at 2 s as before.
   - `step("the Warden's co-op seize keeps its meaning")`: `grabPlayer` with `max: 3, mash: () => false` ends at 3 s, and a press adds nothing.
-- [ ] **Step 2: Run it to see it fail.** Run `SCRIPT=$PWD/tests/t41.mjs node test.mjs smoke`. Expected: the four steps FAIL (an undefined line, a wrong wind, ends at 2 s).
+- [ ] **Step 2: Run it to see it fail.** Run `SCRIPT=$PWD/frontend/tests/t41.mjs node frontend/test.mjs smoke`. Expected: the four steps FAIL (an undefined line, a wrong wind, ends at 2 s).
 - [ ] **Step 3: Implement the four shared pieces** as in Interfaces.
   - In `heldUpdate`, the press adds `h.press ?? HOLD.mash`.
   - The end test is `h.t >= (can ? (h.limit ?? HOLD.max) : h.max)`.
-- [ ] **Step 4: Run t41, then the regressions.** Run t41, t24 (holds), t25 (Sluicejaw), t32 (the Warden for two), `node tests/coop-warden.mjs`, `node tests/t26-build.mjs`. Expected: all passed or exit 0.
+- [ ] **Step 4: Run t41, then the regressions.** Run t41, t24 (holds), t25 (Sluicejaw), t32 (the Warden for two), `node frontend/tests/coop-warden.mjs`, `node frontend/tests/t26-build.mjs`. Expected: all passed or exit 0.
 - [ ] **Step 5: Notes and commit.**
   - `enemies.md` ("The boss"): `lines`, `stageTm`, `light`.
   - `player.md` (holds): `press`, `limit`.
@@ -145,13 +145,13 @@
 ### Task 2: The Pale Mother in the heart: body, place, stages, burst and sweep, death and exit
 
 **Files:**
-- Create: `src/05d_mother.js`, `src/06h_mother.js`, `src/07e_motherfx.js`.
+- Create: `frontend/src/05d_mother.js`, `frontend/src/06h_mother.js`, `frontend/src/07e_motherfx.js`.
 - Modify:
-  - `src/03f_grove.js` (~397-399 the heart's pack, ~544 `boss`);
-  - `src/06_game.js` (remove `heartUpdate` ~3089-3098 and its call ~6812);
-  - `src/07_render.js` (her light from `def.light`; call `drawMotherFx()` beside `drawGroveFx()` ~1262);
-  - `tests/t38.mjs`, `tests/t40.mjs`, `tests/t22.mjs` (the Grove's GOLD).
-- Test: `tests/t41.mjs`.
+  - `frontend/src/03f_grove.js` (~397-399 the heart's pack, ~544 `boss`);
+  - `frontend/src/06_game.js` (remove `heartUpdate` ~3089-3098 and its call ~6812);
+  - `frontend/src/07_render.js` (her light from `def.light`; call `drawMotherFx()` beside `drawGroveFx()` ~1262);
+  - `frontend/tests/t38.mjs`, `frontend/tests/t40.mjs`, `frontend/tests/t22.mjs` (the Grove's GOLD).
+- Test: `frontend/tests/t41.mjs`.
 
 **Interfaces:**
 - Consumes: Task 1's `lines`, `stageTm` and `light`.
@@ -195,7 +195,7 @@
     - Replace "the exit opens when the heart's visible pack is dead" and "a Grove run is not a clear" with `step("her death opens the exit")` (Step 2 below holds the assertions).
     - The `grove_heart` shot moves her off as before.
   - **t40:** keep `w.heart = null` in `arenaOf`, and also set `G.world.boss = null` there so `G.inBoss` stays false in its arenas.
-- [ ] **Step 2: Write the failing tests** in `tests/t41.mjs`.
+- [ ] **Step 2: Write the failing tests** in `frontend/tests/t41.mjs`.
   - `step("she is in the heart and never moves")`:
     - The Grove (seeds 1, 7, 99) has one `mother` at `w.boss`.
     - After 10 s awake with the player circling at 8 m, her `x`/`z` are unchanged.
@@ -242,9 +242,9 @@
 ### Task 3: Her growths and the swallow
 
 **Files:**
-- Modify: `src/06h_mother.js`, `src/07e_motherfx.js`, `src/06a_score.js` (only if a growth needs a flag there), `index.tpl.html`.
-- Create: `src/08h_swallow.js`.
-- Test: `tests/t41.mjs`.
+- Modify: `frontend/src/06h_mother.js`, `frontend/src/07e_motherfx.js`, `frontend/src/06a_score.js` (only if a growth needs a flag there), `frontend/index.tpl.html`.
+- Create: `frontend/src/08h_swallow.js`.
+- Test: `frontend/tests/t41.mjs`.
 
 **Interfaces:**
 - Consumes:
@@ -269,7 +269,7 @@
     - `drawSwallow()` in `08h` sets `hidden` unless the player is held by a mother and within `MOTHER.r + 1` of her.
     - It is called where `drawBlots` is.
 
-- [ ] **Step 1: Write the failing tests** in `tests/t41.mjs`.
+- [ ] **Step 1: Write the failing tests** in `frontend/tests/t41.mjs`.
   - `step("growths come with stage 2 and keep the cap")`:
     - Phase 1: none in 20 s.
     - Phase 2 (via `motherStage(2)`): at most 2 alive at once over 30 s, then 3 in phase 3 and 4 in phase 4.
@@ -297,7 +297,7 @@
 - [ ] **Step 3: Implement as in Interfaces.**
   - Her fx: the swallow root (`R.ribbon` along the floor, thick and dark with pale tips), and the rising dirt round a growth.
   - DF gains `motherWither`.
-- [ ] **Step 4: Run t41, t24, t33 and t36 (the Healer's guardian with new enemies), and `node tests/t26-build.mjs`.** Expected: all passed.
+- [ ] **Step 4: Run t41, t24, t33 and t36 (the Healer's guardian with new enemies), and `node frontend/tests/t26-build.mjs`.** Expected: all passed.
   - Look at `t41-growths`, `t41-swallow-tell` and `t41-swallow-inside`. Also `t41-swallow-inside` with `DEVICE=iphone-se`: the player's figure, the HUD and the controls stay clear of the ring.
 - [ ] **Step 5: Notes and commit.**
   - `d-enemies.md`: growths, swallow, wither.
@@ -310,8 +310,8 @@
 ### Task 4: Root lanes
 
 **Files:**
-- Modify: `src/06h_mother.js`, `src/07e_motherfx.js`, `src/06_game.js` (`G.lanes` in `G`, `resetRun`, `respawn`; `lanesUpdate(dt)` called in `update` beside `cloudsUpdate`).
-- Test: `tests/t41.mjs`.
+- Modify: `frontend/src/06h_mother.js`, `frontend/src/07e_motherfx.js`, `frontend/src/06_game.js` (`G.lanes` in `G`, `resetRun`, `respawn`; `lanesUpdate(dt)` called in `update` beside `cloudsUpdate`).
+- Test: `frontend/tests/t41.mjs`.
 
 **Interfaces:**
 - Consumes: Task 2's mother.
@@ -332,7 +332,7 @@
     - **Her death.** All lanes are removed when `by` is dead or reset.
   - **Clears.** `G.lanes = []` in `resetRun` and `respawn`.
 
-- [ ] **Step 1: Write the failing tests** in `tests/t41.mjs`.
+- [ ] **Step 1: Write the failing tests** in `frontend/tests/t41.mjs`.
   - `step("lanes come with stage 4 only")`: none in phases 1 to 3 over 30 s each. They come in phase 4.
   - `step("four lanes from four sides")`:
     - Fire one wave with `cam.yaw = 0.7`.
@@ -355,7 +355,7 @@
 - [ ] **Step 3: Implement as in Interfaces.**
   - Fx: in the wind, four furrows bulge along the floor at the start points (an `R.ribbon` strip, raised ripple sprites). A moving lane is a ripple head with roots breaking the surface behind it, like the crawler's ripple scaled up.
   - DF gains `laneWave` and `lanesUpdate`.
-- [ ] **Step 4: Run t41, t40, t25 and `node tests/t26-build.mjs`.** Expected: all passed. Look at `t41-lanes-tell` and `t41-lanes-run`: the four lines read clearly toward the player.
+- [ ] **Step 4: Run t41, t40, t25 and `node frontend/tests/t26-build.mjs`.** Expected: all passed. Look at `t41-lanes-tell` and `t41-lanes-run`: the four lines read clearly toward the player.
 - [ ] **Step 5: Notes and commit.** `d-enemies.md`: lanes. Commit: `feat: the Pale Mother's root lanes`.
 
 ---
@@ -364,13 +364,13 @@
 
 **Files:**
 - Modify:
-  - `src/06h_mother.js` (trip state);
-  - `src/06_game.js` (`G.trip` in `G`, `resetRun`, `respawn`; `tripUpdate(dt)` called in `update`);
-  - `src/02_gl.js` (uniforms and `R.trip`);
-  - `src/07_render.js` (the draw order);
-  - `src/09_main.js` (DF).
-- Create: `src/07f_trip.js`.
-- Test: `tests/t42.mjs` (create).
+  - `frontend/src/06h_mother.js` (trip state);
+  - `frontend/src/06_game.js` (`G.trip` in `G`, `resetRun`, `respawn`; `tripUpdate(dt)` called in `update`);
+  - `frontend/src/02_gl.js` (uniforms and `R.trip`);
+  - `frontend/src/07_render.js` (the draw order);
+  - `frontend/src/09_main.js` (DF).
+- Create: `frontend/src/07f_trip.js`.
+- Test: `frontend/tests/t42.mjs` (create).
 
 **Interfaces:**
 - Consumes: Task 2's `motherOf()`, `G.trip` and `tripSpike()`.
@@ -403,7 +403,7 @@
     - Ghosts: drawn after the enemies.
     - Every other `drawNode`: `R.trip(k, hue, 0)`.
 
-- [ ] **Step 1: Write the failing tests** in `tests/t42.mjs`.
+- [ ] **Step 1: Write the failing tests** in `frontend/tests/t42.mjs`.
   - `step("the base steps with her stage")`: awake in her chamber, `G.trip.base` settles at 0.15, 0.35, 0.55 and 0.75 in phases 1 to 4.
   - `step("a burst spikes it and it fades")`:
     - A hit adds 0.4.
@@ -431,7 +431,7 @@
     - `t42-phone` (`DEVICE=iphone-se`, `k = 1`). The HUD, the controls and the player's figure must be true.
 - [ ] **Step 2: Run t42.** Expected: FAIL.
 - [ ] **Step 3: Implement as in Interfaces.** DF gains `tripUpdate`, `tripSpike`, `tripAmount` and `tripGhosts`.
-- [ ] **Step 4: Run t42 (plain and `DEVICE=iphone-se`), t41, t9, t38, t36 and `node tests/t26-build.mjs`.** Expected: all passed.
+- [ ] **Step 4: Run t42 (plain and `DEVICE=iphone-se`), t41, t9, t38, t36 and `node frontend/tests/t26-build.mjs`.** Expected: all passed.
   - Look at every `t42-*` shot. Colours warp more with each stage, enemies look larger and darker, and the player looks normal. The cave and the hall (t9's shots) look exactly as before.
 - [ ] **Step 5: Notes and commit.**
   - `rendering.md`: the trip uniforms and the draw order.
@@ -445,12 +445,12 @@
 
 **Files:**
 - Modify:
-  - `src/03b_hub.js:37` (`["D", "grove", "Glowcap Grove", true]`);
-  - `src/dev/10_dev.js` (`DEV_BOSSES`, a stage control);
-  - `src/09_main.js` (DF);
-  - `tests/t8.mjs`, `tests/t22.mjs`, `tests/t35.mjs`, `tests/t28.mjs`, `tests/coop-host.mjs`.
+  - `frontend/src/03b_hub.js:37` (`["D", "grove", "Glowcap Grove", true]`);
+  - `frontend/src/dev/10_dev.js` (`DEV_BOSSES`, a stage control);
+  - `frontend/src/09_main.js` (DF);
+  - `frontend/tests/t8.mjs`, `frontend/tests/t22.mjs`, `frontend/tests/t35.mjs`, `frontend/tests/t28.mjs`, `frontend/tests/coop-host.mjs`.
 - Docs: `CLAUDE.md` ("Where the project stands"), `docs/notes/status.md`, `zones.md`, `dev-menu.md`, `README.md`.
-- Test: `tests/t43.mjs` (create).
+- Test: `frontend/tests/t43.mjs` (create).
 
 **Interfaces:**
 - Consumes: Tasks 2 to 5, and Task 2's `motherStage(n)`.
@@ -466,7 +466,7 @@
     - "D stays sealed ... while D has no live gate": sealed with nothing cleared, open with E cleared.
     - "killing the cave's boss ... says a new gate has opened": it now says it with no toggling.
   - **Toggles in t35, t28 and coop-host:** where they set `grove.live` and put it back to `false`, put it back to its value before the step.
-- [ ] **Step 2: Write the failing tests** in `tests/t43.mjs`.
+- [ ] **Step 2: Write the failing tests** in `frontend/tests/t43.mjs`.
   - `step("the Grove is live")`: `gateDef("grove").live === true`.
   - `step("D opens once an E gate is cleared")`:
     - With `resetCleared()`: `rankOpen("D") === false`.
@@ -488,5 +488,5 @@
     - `zones.md`: D opens.
     - `dev-menu.md`: the stage buttons.
     - README rows for t43.
-- [ ] **Step 5: Run the full check.** t8, t9 (`hub`, and `DEVICE=iphone-se`), t22, t26 (`hub`), t28, t30 (`title`), t34, t35 (`hub`), t38, t40, t41, t42, t43, `node tests/t26-build.mjs`, `node tests/coop-host.mjs`. Expected: all passed or exit 0. Look at `t43-hall-d-open`.
+- [ ] **Step 5: Run the full check.** t8, t9 (`hub`, and `DEVICE=iphone-se`), t22, t26 (`hub`), t28, t30 (`title`), t34, t35 (`hub`), t38, t40, t41, t42, t43, `node frontend/tests/t26-build.mjs`, `node frontend/tests/coop-host.mjs`. Expected: all passed or exit 0. Look at `t43-hall-d-open`.
 - [ ] **Step 6: Commit.** `feat: D opens with the Grove live, and the Pale Mother in the dev menu`.

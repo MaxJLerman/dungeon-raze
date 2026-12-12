@@ -392,7 +392,7 @@ prototype was never meant to be reachable:
 Only after Part 4 passes and the stage 2 game changes are merged. Those
 changes include three edits that must ship in the same release, or co-op
 breaks for the new address (the report, "One Worker, one origin"):
-`coopCheck` and `COOP_PAGES` in `src/08e_coopui.js`, and the relay's
+`coopCheck` and `COOP_PAGES` in `frontend/src/08e_coopui.js`, and the relay's
 `ALLOWED_ORIGINS`.
 
 1. Snapshot `production` (Part 1, step 7).

@@ -96,7 +96,7 @@ Found while designing. The notes files named hold the detail.
   health bar already sits just under the player's bars. (`touch.md`)
 - The hall is one room, 30 m by 34 m, its field 36 by 40 from (-18, -20).
   The player arrives at (0, -10) facing +Z with the gates ahead on the north
-  wall, so the wall behind them is z = -17. `tests/t22.mjs` holds a hash of
+  wall, so the wall behind them is z = -17. `frontend/tests/t22.mjs` holds a hash of
   the hall. (`zones.md`, `world.md`)
 
 ## Approaches
@@ -372,7 +372,7 @@ arrive, at the end of a corridor about two seconds' walk long.
   is entered. In co-op each player sees their own books and reads their own
   ledger.
 - The hall's field grows south to hold it. `genHub` keeps returning every
-  field it returns today, and the hash in `tests/t22.mjs` changes once.
+  field it returns today, and the hash in `frontend/tests/t22.mjs` changes once.
 
 ## Numbers, all first guesses
 

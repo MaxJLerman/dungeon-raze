@@ -4,15 +4,15 @@
 
 **Goal:** Finish Old Sluicejaw: at each 25% mark it leaps into the wall tunnels and throws spiked plates that a parry sends back to knock it down; below half health the ceiling drops rubble; bloaters wash down the falls; its shadow shows under the light shafts; then D opens.
 
-**Architecture:** Everything stays in the crocodile's hooks in `src/06b_ebeh.js` and its effects in `src/07b_dfx.js`, with two small shared seams: an `e.aloft` flag (a body up in the wall that only shots can reach) honoured wherever `e.hidden` is, except the player's shot hit loop and `aimRanged`; and a `plate` option that `projUpdate` passes to `hitEnemy`. A new mode `tunnel` (with a `leap` into it and a `drop` out of it) replaces part one's dive at a mark.
+**Architecture:** Everything stays in the crocodile's hooks in `frontend/src/06b_ebeh.js` and its effects in `frontend/src/07b_dfx.js`, with two small shared seams: an `e.aloft` flag (a body up in the wall that only shots can reach) honoured wherever `e.hidden` is, except the player's shot hit loop and `aimRanged`; and a `plate` option that `projUpdate` passes to `hitEnemy`. A new mode `tunnel` (with a `leap` into it and a `drop` out of it) replaces part one's dive at a mark.
 
-**Tech Stack:** Plain JavaScript concatenated into one page (`node build.mjs`), own WebGL renderer, headless Chromium tests through `test.mjs`.
+**Tech Stack:** Plain JavaScript concatenated into one page (`node frontend/build.mjs`), own WebGL renderer, headless Chromium tests through `frontend/test.mjs`.
 
 **Spec:** `docs/superpowers/specs/2026-11-19-crocodile-boss-design.md`, the part two sections: "The tunnel phase", "The falling ceiling", "Bloaters down the falls", "The shadow", "Winning". `CLAUDE.md` describes part one's modes, `CROC`, the roll and the marks.
 
 ## Global Constraints
 
-- All `src/*.js` share one scope: declare each name once. `node build.mjs` after every source change.
+- All `frontend/src/*.js` share one scope: declare each name once. `node frontend/build.mjs` after every source change.
 - No dependencies, no network, everything generated in code.
 - E's cave, enemies and tests do not change; t22's hashes all hold (no generation changes in this plan).
 - Every shared change is a no-op for every type that never sets the new flag or option.
@@ -22,7 +22,7 @@
 - Plates per tunnel: 1 or 2 in the phase from the 75% mark, 1 to 4 from the 50% and 25% marks; tunnels visited 1 to 4 (at most the number of mouths), each count random.
 - The falling ceiling starts at the 50% mark, lands only on the dry ring, never in water or on the entrance crossing, hurts the player and never the crocodile, and at most `CROC.rockCap` heaps stand at once.
 - D joins `LIVE_GRADES` in Task 5 and not before.
-- Commits: plain messages, no `Co-Authored-By` or `Claude-Session` trailers. Never commit `shots/`, `new-names.txt` or `tests/codes.local.*`.
+- Commits: plain messages, no `Co-Authored-By` or `Claude-Session` trailers. Never commit `frontend/shots/`, `new-names.txt` or `frontend/tests/codes.local.*`.
 - Update `CLAUDE.md` in each task for what it adds.
 
 ## Review Focus
@@ -38,17 +38,17 @@
 ### Task 1: The tunnel phase: leap, mouths, plates, drop
 
 **Files:**
-- Modify: `src/06b_ebeh.js` (`CROC` additions, the mark branch, modes `leap`, `tunnel`, `drop`, `crocReset`)
-- Modify: `src/06_game.js` (the `aloft` skips; the lock drop)
-- Modify: `src/05b_dbodies.js` (the throw pose at a mouth), `src/07b_dfx.js` (`drawMouths`)
-- Modify: `src/09_main.js` (exports)
-- Test: `tests/t25.mjs`
+- Modify: `frontend/src/06b_ebeh.js` (`CROC` additions, the mark branch, modes `leap`, `tunnel`, `drop`, `crocReset`)
+- Modify: `frontend/src/06_game.js` (the `aloft` skips; the lock drop)
+- Modify: `frontend/src/05b_dbodies.js` (the throw pose at a mouth), `frontend/src/07b_dfx.js` (`drawMouths`)
+- Modify: `frontend/src/09_main.js` (exports)
+- Test: `frontend/tests/t25.mjs`
 
 **Interfaces:**
 - Consumes: `w.wallTunnels` (`{ x, y, z, yaw }`, 3 to 5, on the far wall, `y` 5, `yaw` facing the cavern's centre); `crocNextMark`, `crocFloor`, `crocUnder`, `releaseHold`, `G.projs` and `shoot` as the pattern for an enemy shot.
 - Produces:
   - `CROC.leapT: 0.8, mouthIn: 1, mouthWarn: 1, throwWind: 0.5, throwGap: 1.2, linger: 1, plateSpeed: 15, plateDmg: 14, tunCap: 100, dropT: 0.6`.
-  - `e.aloft`: true while it is in a tunnel mode. Shared rule: every place that skips `e.hidden` skips `e.aloft` too (grep `e.hidden` in `src/06_game.js` and `src/06b_ebeh.js`: lock, `aimYaw`, the melee loop, `explode`, Starfall, mines and wires, clouds, eel shocks, `separate`, rifts and Drop, the relock, `grappleTarget`, `nearestStaggered`, blink, the reach tear, the lock drop), except the player's shot hit loop in `projUpdate` and `aimRanged`.
+  - `e.aloft`: true while it is in a tunnel mode. Shared rule: every place that skips `e.hidden` skips `e.aloft` too (grep `e.hidden` in `frontend/src/06_game.js` and `frontend/src/06b_ebeh.js`: lock, `aimYaw`, the melee loop, `explode`, Starfall, mines and wires, clouds, eel shocks, `separate`, rifts and Drop, the relock, `grappleTarget`, `nearestStaggered`, blink, the reach tear, the lock drop), except the player's shot hit loop in `projUpdate` and `aimRanged`.
   - Modes: `leap` (it flies from where it stands to the first mouth over `CROC.leapT`, `safe`); `tunnel` with `e.tun = { list: [mouth indices], k, n, sub, t, plates, hp0, knocked }`, sub `warn` (hidden in the wall, the next mouth warns for `CROC.mouthWarn`), `show` (at the mouth, aloft, throwing), then the next mouth; `drop` (from the last mouth into the fall pool under it over `CROC.dropT`, then `crocUnder`).
   - At a mouth its position is the mouth pulled `CROC.mouthIn` toward the cavern's centre, `e.y = mouth.y`, facing the player.
   - `crocMouthPlan(e, w) -> { list, n }`: the mouths to visit in order (distinct, random, count 1 to 4, at most the number of mouths) and plates per mouth (`n[k]`: 1 or 2 when `e.marks === 1`, else 1 to 4).
@@ -57,7 +57,7 @@
   - `drawMouths`: during `warn`, a surge of foam pouring from the next mouth and two glowing eyes in it.
   - `crocReset` clears all of it (`aloft`, `y`, `e.tun`).
 
-- [ ] **Step 1: Write the failing tests in `tests/t25.mjs`**
+- [ ] **Step 1: Write the failing tests in `frontend/tests/t25.mjs`**
 
 On a D run, seed 5, the fight begun, the crocodile brought to land and then hit to 600.
 - `"a mark leaps into a tunnel"`: within `CROC.leapT` + 0.1 s it is in mode `tunnel`, at a mouth of `w.wallTunnels` (within `CROC.mouthIn` + 0.05 of the pulled-in point), `e.y` equal to the mouth's `y`, `e.aloft`.
@@ -71,35 +71,35 @@ On a D run, seed 5, the fight begun, the crocodile brought to land and then hit 
 
 - [ ] **Step 2: Run them and see them fail**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t25.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t25.mjs node frontend/test.mjs smoke`
 Expected: FAIL (a mark still dives).
 
 - [ ] **Step 3: Implement the `aloft` rule, `CROC` additions, `crocMouthPlan`, the modes, the plates, the throw pose and `drawMouths`.** Export `crocMouthPlan` and `CROC` on `DF`.
 
 - [ ] **Step 4: Run the suites**
 
-Run: `node build.mjs && for t in t25 t24 t22 t21 t20 t6 t12; do SCRIPT=$PWD/tests/$t.mjs node test.mjs smoke || break; done`
+Run: `node frontend/build.mjs && for t in t25 t24 t22 t21 t20 t6 t12; do SCRIPT=$PWD/frontend/tests/$t.mjs node frontend/test.mjs smoke || break; done`
 Expected: all PASS. Look at both shots.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/06b_ebeh.js src/06_game.js src/05b_dbodies.js src/07b_dfx.js src/09_main.js tests/t25.mjs CLAUDE.md
+git add frontend/src/06b_ebeh.js frontend/src/06_game.js frontend/src/05b_dbodies.js frontend/src/07b_dfx.js frontend/src/09_main.js frontend/tests/t25.mjs CLAUDE.md
 git commit -m "feat: at each mark Old Sluicejaw leaps into the wall tunnels and throws spiked plates"
 ```
 
 ### Task 2: Shots, the tunnel cap and the parry knock-down
 
 **Files:**
-- Modify: `src/06b_ebeh.js` (`crocFloor`, the `hit` hook, the knock-down)
-- Modify: `src/06_game.js` (`projUpdate` passes `plate: !!pr.plate` in the options of its `hitEnemy` call and keeps `pr.plate` through the reflect)
-- Test: `tests/t25.mjs`
+- Modify: `frontend/src/06b_ebeh.js` (`crocFloor`, the `hit` hook, the knock-down)
+- Modify: `frontend/src/06_game.js` (`projUpdate` passes `plate: !!pr.plate` in the options of its `hitEnemy` call and keeps `pr.plate` through the reflect)
+- Test: `frontend/tests/t25.mjs`
 
 **Interfaces:**
 - Consumes: Task 1's `tunnel` mode and `e.tun`; the existing reflect (a parried enemy shot becomes the player's and flies toward its `src` at 24 m/s).
 - Produces: `crocFloor(e)` in `tunnel`, `leap` and `drop`: `max(crocNextMark(e), e.tun.hp0 - CROC.tunCap)` where `hp0` is its health when the phase began. The `hit` hook: a hit with `o.plate` while it is at the mouth that plate was thrown from and the phase has not been knocked yet knocks it down: `e.tun.knocked = true`, it falls over `CROC.dropT` from the mouth to the nearest dry footing point of the ring below (`crocDry` from the foot of the mouth), lands staggered (`stagger(e)`), `aloft` false, `y` 0, mode `land` with `e.landT = CROC.land`. Each plate records the mouth it came from (`pr.mouth`).
 
-- [ ] **Step 1: Write the failing tests in `tests/t25.mjs`**
+- [ ] **Step 1: Write the failing tests in `frontend/tests/t25.mjs`**
 
 - `"shots hurt it at a mouth"`: a player shot (`G.projs` with `own "p"`) aimed at it at a mouth lowers its health; the same shot with it in `warn` (hidden) passes on.
 - `"a tunnel phase takes at most tunCap"` (Review Focus 3): berserk on, shots every step through a whole phase: total health lost in the phase is at most `CROC.tunCap` and never below the next mark; the next phase's total starts again from 0.
@@ -109,30 +109,30 @@ git commit -m "feat: at each mark Old Sluicejaw leaps into the wall tunnels and 
 
 - [ ] **Step 2: Run them and see them fail**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t25.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t25.mjs node frontend/test.mjs smoke`
 Expected: FAIL.
 
 - [ ] **Step 3: Implement the floor, the `plate` option, `pr.mouth` and the knock-down.**
 
 - [ ] **Step 4: Run the suites**
 
-Run: `node build.mjs && for t in t25 t24 t6 t22; do SCRIPT=$PWD/tests/$t.mjs node test.mjs smoke || break; done`
+Run: `node frontend/build.mjs && for t in t25 t24 t6 t22; do SCRIPT=$PWD/frontend/tests/$t.mjs node frontend/test.mjs smoke || break; done`
 Expected: all PASS.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/06b_ebeh.js src/06_game.js tests/t25.mjs CLAUDE.md
+git add frontend/src/06b_ebeh.js frontend/src/06_game.js frontend/tests/t25.mjs CLAUDE.md
 git commit -m "feat: a parried plate knocks Old Sluicejaw out of its tunnel, and shots there are capped"
 ```
 
 ### Task 3: The falling ceiling
 
 **Files:**
-- Modify: `src/06b_ebeh.js` (`CROC` additions, `G.chunks`, `crocChunkSpot`, the fall in `step`)
-- Modify: `src/06_game.js` (`resetRun` and `respawn` clear `G.chunks`)
-- Modify: `src/07b_dfx.js` (the dust warning), `src/07_render.js` (draw heaps as the cave-in rubble is drawn)
-- Test: `tests/t25.mjs`
+- Modify: `frontend/src/06b_ebeh.js` (`CROC` additions, `G.chunks`, `crocChunkSpot`, the fall in `step`)
+- Modify: `frontend/src/06_game.js` (`resetRun` and `respawn` clear `G.chunks`)
+- Modify: `frontend/src/07b_dfx.js` (the dust warning), `frontend/src/07_render.js` (draw heaps as the cave-in rubble is drawn)
+- Test: `frontend/tests/t25.mjs`
 
 **Interfaces:**
 - Consumes: `w.addRock(ax, az, bx, bz, r) -> id`, `w.removeRock(id)`; `e.marks`; `crocReset`.
@@ -140,7 +140,7 @@ git commit -m "feat: a parried plate knocks Old Sluicejaw out of its tunnel, and
 
 Rules: while the fight is on and `e.marks >= 2`, every random `CROC.fallEvery` it drops a chunk at `crocChunkSpot`. After `CROC.fallWarn` the rock lands (`addRock` as a short capsule of radius `CROC.rockR`); a player within `CROC.fallR` takes `CROC.fallDmg` through `hurtPlayer` (unblockable, a dodge's invulnerability avoids it) and `w.resolve` pushes them clear. It never hurts an enemy. A sixth heap removes the oldest. `crocReset` and the crocodile's death leave heaps that have landed for the death and remove them for a reset; `resetRun`/`respawn` clear the list.
 
-- [ ] **Step 1: Write the failing tests in `tests/t25.mjs`**
+- [ ] **Step 1: Write the failing tests in `frontend/tests/t25.mjs`**
 
 - `"no ceiling before half health"`: marks 0 and 1 for 30 s: `G.chunks` stays empty.
 - `"chunks fall on the dry ring with a warning"`: marks 2, 60 s: every chunk's spot is dry, not in water, not on the entrance crossing; each lands `CROC.fallWarn` after it appears; after landing `fieldAt` at its centre is below 0 (rock).
@@ -152,37 +152,37 @@ Rules: while the fight is on and `e.marks >= 2`, every random `CROC.fallEvery` i
 
 - [ ] **Step 2: Run them and see them fail**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t25.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t25.mjs node frontend/test.mjs smoke`
 Expected: FAIL.
 
 - [ ] **Step 3: Implement the chunks, the dust warning and the heaps.**
 
 - [ ] **Step 4: Run the suites**
 
-Run: `node build.mjs && for t in t25 t20 t22 t24; do SCRIPT=$PWD/tests/$t.mjs node test.mjs smoke || break; done`
+Run: `node frontend/build.mjs && for t in t25 t20 t22 t24; do SCRIPT=$PWD/frontend/tests/$t.mjs node frontend/test.mjs smoke || break; done`
 Expected: all PASS. Look at the shot.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/06b_ebeh.js src/06_game.js src/07b_dfx.js src/07_render.js tests/t25.mjs CLAUDE.md
+git add frontend/src/06b_ebeh.js frontend/src/06_game.js frontend/src/07b_dfx.js frontend/src/07_render.js frontend/tests/t25.mjs CLAUDE.md
 git commit -m "feat: below half health the cavern's ceiling falls in on the ring"
 ```
 
 ### Task 4: Bloaters down the falls, and the shadow
 
 **Files:**
-- Modify: `src/06b_ebeh.js` (`CROC` additions, the bloater drop in `step`, `crocReset`)
-- Modify: `src/06_game.js` (`e.arena` on an instance: `huntOver` and `alertE` let it hunt in the boss chamber)
-- Modify: `src/07b_dfx.js` (the shadow in `drawWakes`)
-- Test: `tests/t25.mjs`
+- Modify: `frontend/src/06b_ebeh.js` (`CROC` additions, the bloater drop in `step`, `crocReset`)
+- Modify: `frontend/src/06_game.js` (`e.arena` on an instance: `huntOver` and `alertE` let it hunt in the boss chamber)
+- Modify: `frontend/src/07b_dfx.js` (the shadow in `drawWakes`)
+- Test: `frontend/tests/t25.mjs`
 
 **Interfaces:**
 - Consumes: `EDEF.bloater`, `makeEnemy`, `waterFoot`, `w.wallTunnels`, `w.shafts` (`{ x, z, r, top }`).
 - Produces: `CROC.bloatEvery: 14, bloatCap: 2`. A fall bloater is a normal bloater made at a water point of the fall pool under a random mouth where `waterFoot` holds for it, with `e.arena = true` and `e.fromFall = true`, made aware at once. Instance flag `e.arena`: `huntOver` ignores `G.inBoss` for it and `alertE` does not refuse it in the boss chamber; no other type sets it. While the fight is on (any mode but `wait`), every `CROC.bloatEvery` one comes down if fewer than `CROC.bloatCap` fall bloaters live. `crocReset` removes every fall bloater from `G.enemies` (no cloud, no reward). Its cloud already hurts the crocodile through the `hit` hook and the floor.
 - The shadow: while `under`, when it is within a shaft's `r` of the shaft's centre, `drawWakes` draws a dark elongated blob (`R.blob`) along its heading at its position.
 
-- [ ] **Step 1: Write the failing tests in `tests/t25.mjs`**
+- [ ] **Step 1: Write the failing tests in `frontend/tests/t25.mjs`**
 
 - `"bloaters wash down the falls"`: fight on for 40 s: fall bloaters appear in fall pools (within 6 m of the far wall, in water), never more than `CROC.bloatCap` alive, each aware and hunting while the player is in the cavern.
 - `"a cloud beside it hurts it"`: a fall bloater killed beside the surfaced crocodile on land: the crocodile loses health over the cloud's ticks, never past its floor.
@@ -192,30 +192,30 @@ git commit -m "feat: below half health the cavern's ceiling falls in on the ring
 
 - [ ] **Step 2: Run them and see them fail**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t25.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t25.mjs node frontend/test.mjs smoke`
 Expected: FAIL.
 
 - [ ] **Step 3: Implement the drop, `e.arena` and the shadow.**
 
 - [ ] **Step 4: Run the suites**
 
-Run: `node build.mjs && for t in t25 t24 t23 t12 t22; do SCRIPT=$PWD/tests/$t.mjs node test.mjs smoke || break; done`
+Run: `node frontend/build.mjs && for t in t25 t24 t23 t12 t22; do SCRIPT=$PWD/frontend/tests/$t.mjs node frontend/test.mjs smoke || break; done`
 Expected: all PASS. Look at the shot.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/06b_ebeh.js src/06_game.js src/07b_dfx.js tests/t25.mjs CLAUDE.md
+git add frontend/src/06b_ebeh.js frontend/src/06_game.js frontend/src/07b_dfx.js frontend/tests/t25.mjs CLAUDE.md
 git commit -m "feat: bloaters wash down the falls, and Old Sluicejaw's shadow shows under the shafts"
 ```
 
 ### Task 5: D opens
 
 **Files:**
-- Modify: `src/03b_hub.js` (`LIVE_GRADES` gains `"D"`)
-- Modify: `tests/t8.mjs` (the sealed-frames step: E and, once E is cleared, D open; C, B, A, S sealed), `tests/t22.mjs` (its add and delete of D around runs stays harmless with D live)
+- Modify: `frontend/src/03b_hub.js` (`LIVE_GRADES` gains `"D"`)
+- Modify: `frontend/tests/t8.mjs` (the sealed-frames step: E and, once E is cleared, D open; C, B, A, S sealed), `frontend/tests/t22.mjs` (its add and delete of D around runs stays harmless with D live)
 - Modify: `CLAUDE.md`, `README.md`
-- Test: `tests/t8.mjs`, `tests/t22.mjs`, `tests/t25.mjs`
+- Test: `frontend/tests/t8.mjs`, `frontend/tests/t22.mjs`, `frontend/tests/t25.mjs`
 
 **Interfaces:**
 - Consumes: `portalOpen(grade)`, `clearGrade`, `CLEARED`.
@@ -228,7 +228,7 @@ git commit -m "feat: bloaters wash down the falls, and Old Sluicejaw's shadow sh
 
 - [ ] **Step 2: Run them and see them fail**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t8.mjs node test.mjs hub`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t8.mjs node frontend/test.mjs hub`
 Expected: FAIL (D sealed).
 
 - [ ] **Step 3: Add `"D"` to `LIVE_GRADES` and update t22's handling if needed.**
@@ -239,12 +239,12 @@ Expected: FAIL (D sealed).
 
 - [ ] **Step 5: Run every suite**
 
-Run: `node build.mjs && for t in t25 t24 t23 t22 t21 t20 t16 t12 t10 t6 t5; do SCRIPT=$PWD/tests/$t.mjs node test.mjs smoke || break; done; for t in t8 t18 t9; do SCRIPT=$PWD/tests/$t.mjs node test.mjs hub || break; done`
+Run: `node frontend/build.mjs && for t in t25 t24 t23 t22 t21 t20 t16 t12 t10 t6 t5; do SCRIPT=$PWD/frontend/tests/$t.mjs node frontend/test.mjs smoke || break; done; for t in t8 t18 t9; do SCRIPT=$PWD/frontend/tests/$t.mjs node frontend/test.mjs hub || break; done`
 Expected: all PASS.
 
 - [ ] **Step 6: Commit**
 
 ```bash
-git add src/03b_hub.js tests/t8.mjs tests/t22.mjs tests/t25.mjs CLAUDE.md README.md
+git add frontend/src/03b_hub.js frontend/tests/t8.mjs frontend/tests/t22.mjs frontend/tests/t25.mjs CLAUDE.md README.md
 git commit -m "feat: the D gate opens once E's boss is dead"
 ```

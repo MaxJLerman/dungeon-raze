@@ -12,15 +12,15 @@
 
 ## Global Constraints
 
-- All `src/*.js` files share one function scope. No imports or exports. Declare each name once across `src/`.
+- All `frontend/src/*.js` files share one function scope. No imports or exports. Declare each name once across `frontend/src/`.
 - No dependencies and nothing loaded at run time.
-- Run `node build.mjs` after every source change. `dist/` is not committed.
+- Run `node frontend/build.mjs` after every source change. `frontend/dist/` is not committed.
 - Tag text colours: white `#FFFFFF`, orange `#DB4D00`, red `#C40016`. Tag background `#000000`.
 - No existing colour variable changes. The posture bar keeps `--ember` (`#ffb347`).
 - Tier meanings, worded exactly: "weaker than you", "around your level or slightly above", "much stronger than you".
 - Looking at an enemy never changes its state. The HUD only reads enemies.
-- Enemy stats, AI and the ambush bonus do not change. `tests/t6.mjs` and `tests/t8.mjs` must still pass.
-- Existing scripts `tests/t1.mjs` to `tests/t9.mjs` are not edited.
+- Enemy stats, AI and the ambush bonus do not change. `frontend/tests/t6.mjs` and `frontend/tests/t8.mjs` must still pass.
+- Existing scripts `frontend/tests/t1.mjs` to `frontend/tests/t9.mjs` are not edited.
 - Names are written with `textContent`, never `innerHTML`.
 - Commits follow `CLAUDE.md`: no `Co-Authored-By` or session trailers.
 - Screenshots are looked at, not assumed.
@@ -39,19 +39,19 @@ Conditions the spec implies that are most likely to bite a player. Each is pinne
 
 | File | Change | Responsibility |
 | --- | --- | --- |
-| `src/06_game.js` | Modify | `threat` on every `EDEF` entry, `threatOf` |
-| `src/08_hud.js` | Modify | Name element per slot, tier class, boss slot, boss bar name, look zone |
-| `src/09_main.js` | Modify | `howto` screen state, `threatOf` on `DF` |
-| `index.tpl.html` | Modify | `.tag` CSS, boss bar markup, How to play screen, buttons, title tips removed |
-| `tests/t10.mjs` | Create | Logic tests for tags, colours, look zone, How to play |
-| `tests/t11.mjs` | Create | Screenshots of tags and the How to play screen |
+| `frontend/src/06_game.js` | Modify | `threat` on every `EDEF` entry, `threatOf` |
+| `frontend/src/08_hud.js` | Modify | Name element per slot, tier class, boss slot, boss bar name, look zone |
+| `frontend/src/09_main.js` | Modify | `howto` screen state, `threatOf` on `DF` |
+| `frontend/index.tpl.html` | Modify | `.tag` CSS, boss bar markup, How to play screen, buttons, title tips removed |
+| `frontend/tests/t10.mjs` | Create | Logic tests for tags, colours, look zone, How to play |
+| `frontend/tests/t11.mjs` | Create | Screenshots of tags and the How to play screen |
 | `README.md`, `CLAUDE.md` | Modify | Colour key, new screen, recipe step, test table |
 
 ## Test conventions
 
-`tests/t10.mjs` runs in `smoke` mode: `SCRIPT=$PWD/tests/t10.mjs node test.mjs smoke`.
+`frontend/tests/t10.mjs` runs in `smoke` mode: `SCRIPT=$PWD/frontend/tests/t10.mjs node frontend/test.mjs smoke`.
 
-The frame loop keeps drawing and calling `HUD.update` while `G.manual` is set, so a step changes state, waits two animation frames, then reads the DOM. `test.mjs` awaits a promise returned by a step. Every step is built with this helper:
+The frame loop keeps drawing and calling `HUD.update` while `G.manual` is set, so a step changes state, waits two animation frames, then reads the DOM. `frontend/test.mjs` awaits a promise returned by a step. Every step is built with this helper:
 
 ```js
 const step = (name, body) => ({
@@ -79,8 +79,8 @@ Colour strings as the browser reports them: white `rgb(255, 255, 255)`, orange `
 Tags appear under today's bar rule only. The look zone comes in Task 2.
 
 **Files:**
-- Create: `tests/t10.mjs`, `tests/t11.mjs`
-- Modify: `src/06_game.js` (`EDEF`), `src/08_hud.js` (`init`, boss bar and enemy bars blocks of `update`), `src/09_main.js` (`window.DF`), `index.tpl.html` (CSS near `#ebars`, `#boss` markup), `README.md`, `CLAUDE.md`
+- Create: `frontend/tests/t10.mjs`, `frontend/tests/t11.mjs`
+- Modify: `frontend/src/06_game.js` (`EDEF`), `frontend/src/08_hud.js` (`init`, boss bar and enemy bars blocks of `update`), `frontend/src/09_main.js` (`window.DF`), `frontend/index.tpl.html` (CSS near `#ebars`, `#boss` markup), `README.md`, `CLAUDE.md`
 
 **Interfaces:**
 - Produces: `threatOf(e)` returning `0 | 1 | 2`, where `e` is an enemy object with a `def`. Exposed as `DF.threatOf`.
@@ -95,7 +95,7 @@ git add docs/superpowers/specs/2026-11-16-enemy-names-design.md docs/superpowers
 git commit -m "docs: design and plan for enemy names"
 ```
 
-- [ ] **Step 2: Write the failing tests in `tests/t10.mjs`**
+- [ ] **Step 2: Write the failing tests in `frontend/tests/t10.mjs`**
 
 Use the helper above. Steps and their assertions:
 
@@ -111,16 +111,16 @@ Use the helper above. Steps and their assertions:
 | a dead enemy loses its tag | husk step's setup, `await draw()`, `DF.hitEnemy(e, 9999, 0, { src: "melee" })`, `await draw()` | `e.dead === true` and `slots().length === 0` |
 | the locked target keeps a slot | `stage("brute", 6, 0.5)`; take 12 non-boss, non-brute enemies, move each to `e.x + i * 0.05, e.z`, set them aware; `G.enemies = [...those12, e]`; `e.aware = true`; `G.player.lock = e` | `slots().length === 10` and one entry is named `Brute` |
 | the posture bar keeps its colour | husk step's setup | `getComputedStyle(document.documentElement).getPropertyValue("--ember").trim() === "#ffb347"` and the computed background of the slot's `<b>` is `rgb(255, 179, 71)` |
-| the dummy has a white tag | `DF.enterHub(); DF.show("play")`, stand 4 metres south of the dummy as `tests/t8.mjs` does, `cam.yaw = 0.5` | one entry: name `Training dummy`, tier 0 |
+| the dummy has a white tag | `DF.enterHub(); DF.show("play")`, stand 4 metres south of the dummy as `frontend/tests/t8.mjs` does, `cam.yaw = 0.5` | one entry: name `Training dummy`, tier 0 |
 
 In "the locked target keeps a slot" the lock pulls the camera toward the target each frame. That is fine: the step only checks which enemies hold slots.
 
 - [ ] **Step 3: Run the tests to see them fail**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t10.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t10.mjs node frontend/test.mjs smoke`
 Expected: the steps that expect a tag or a threat value print `FAIL`, and the last line is `N failed`. "an unnoticed enemy off to the side has no tag" passes already, and "the posture bar keeps its colour" fails only because `slots()` finds no `.tag` yet.
 
-- [ ] **Step 4: Add threat data in `src/06_game.js`**
+- [ ] **Step 4: Add threat data in `frontend/src/06_game.js`**
 
 Add `threat` to each `EDEF` entry with the values in the "threat tiers" test. Next to `EDEF`, add:
 
@@ -133,9 +133,9 @@ function threatOf(e) {
 }
 ```
 
-Nothing else reads `def.threat`. Add `threatOf` to `window.DF` in `src/09_main.js`.
+Nothing else reads `def.threat`. Add `threatOf` to `window.DF` in `frontend/src/09_main.js`.
 
-- [ ] **Step 5: Add the tag styles and boss bar markup in `index.tpl.html`**
+- [ ] **Step 5: Add the tag styles and boss bar markup in `frontend/index.tpl.html`**
 
 - `.tag`: inline block, background `#000`, padding `1px 6px 2px`, `var(--body)` at 13px, weight 600, letter spacing 0.1em, uppercase, no wrapping, line height 1.25.
 - `.tag.t0` colour `#fff`. `.tag.t1` colour `#db4d00`. `.tag.t2` colour `#c40016`, `var(--display)` at 16px.
@@ -143,7 +143,7 @@ Nothing else reads `def.threat`. Add `threatOf` to `window.DF` in `src/09_main.j
 - `#ebars .eb.nobar`: no background and no outline; its `<i>` and `<b>` are not displayed.
 - Replace the hard-coded boss name with `<div class="nm"><span class="tag t2" id="bossNm"></span></div>`. `#boss .nm .tag` is 20px with padding `2px 10px`. Remove the `text-shadow` from `#boss .nm`.
 
-- [ ] **Step 6: Draw the tags in `src/08_hud.js`**
+- [ ] **Step 6: Draw the tags in `frontend/src/08_hud.js`**
 
 - `init`: the pool is 10 slots. Each slot is `<span class="tag"></span><i></i><b></b>` and its record also holds the tag element, a cached name and a cached tier.
 - Boss bar block: when the shown boss changes, set `#bossNm` text from `boss.def.name` and its class to `tag t` + `threatOf(boss)`.
@@ -157,17 +157,17 @@ Nothing else reads `def.threat`. Add `threatOf` to `window.DF` in `src/09_main.j
 
 - [ ] **Step 7: Run the tests to see them pass**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t10.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t10.mjs node frontend/test.mjs smoke`
 Expected: last lines `no errors` and `all passed`.
 
 - [ ] **Step 8: Run the existing suites**
 
-Run: `SCRIPT=$PWD/tests/t6.mjs node test.mjs smoke` and `SCRIPT=$PWD/tests/t8.mjs node test.mjs hub`
+Run: `SCRIPT=$PWD/frontend/tests/t6.mjs node frontend/test.mjs smoke` and `SCRIPT=$PWD/frontend/tests/t8.mjs node frontend/test.mjs hub`
 Expected: both end `all passed`.
 
-- [ ] **Step 9: Write `tests/t11.mjs` and look at the screenshots**
+- [ ] **Step 9: Write `frontend/tests/t11.mjs` and look at the screenshots**
 
-Follow `tests/t9.mjs`: synchronous steps with `wait: 700` and a `shot`. Run in `smoke` mode. Shots:
+Follow `frontend/tests/t9.mjs`: synchronous steps with `wait: 700` and a `shot`. Run in `smoke` mode. Shots:
 
 | Shot | Scene |
 | --- | --- |
@@ -175,7 +175,7 @@ Follow `tests/t9.mjs`: synchronous steps with `wait: 700` and a `shot`. Run in `
 | `tags_boss` | The Warden and a Brute side by side, 9 metres ahead, both aware, camera pitch 0.2 |
 | `tags_dummy` | The hall, 4 metres from the dummy |
 
-Run: `SCRIPT=$PWD/tests/t11.mjs node test.mjs smoke`, then open the three files in `shots/`.
+Run: `SCRIPT=$PWD/frontend/tests/t11.mjs node frontend/test.mjs smoke`, then open the three files in `frontend/shots/`.
 Check: every tag is readable and centred over its enemy; orange and red are told apart at a glance in `tags_boss`; the red text is legible on black; the long boss name is not clipped; the tag does not overlap the bar. If red reads dim, raise the `.t2` size or weight and re-shoot. Do not change the hex values.
 
 - [ ] **Step 10: Update the documents**
@@ -191,17 +191,17 @@ Check: every tag is readable and centred over its enemy; orange and red are told
   colour is fixed per enemy type.
 ```
 
-Add `tests/t10.mjs` ("Enemy name tags, threat colours, look zone, How to play screen") and `tests/t11.mjs` ("Screenshots of the name tags and the How to play screen") to the tests table, and "name tags" to the `src/08_hud.js` row.
+Add `frontend/tests/t10.mjs` ("Enemy name tags, threat colours, look zone, How to play screen") and `frontend/tests/t11.mjs` ("Screenshots of the name tags and the How to play screen") to the tests table, and "name tags" to the `frontend/src/08_hud.js` row.
 
 `CLAUDE.md`:
-- Enemies section: `threat` on `EDEF` is 0, 1 or 2 and is read only through `threatOf(e)`, which is where levels will plug in. The tag colours are `.tag.t0`, `.t1`, `.t2` in `index.tpl.html`.
+- Enemies section: `threat` on `EDEF` is 0, 1 or 2 and is read only through `threatOf(e)`, which is where levels will plug in. The tag colours are `.tag.t0`, `.t1`, `.t2` in `frontend/index.tpl.html`.
 - "Add an enemy" recipe, step 1: set `threat`.
-- Testing section: run `tests/t10.mjs` after any change to the HUD, enemy tags or menus, and `tests/t11.mjs` to look at them.
+- Testing section: run `frontend/tests/t10.mjs` after any change to the HUD, enemy tags or menus, and `frontend/tests/t11.mjs` to look at them.
 
 - [ ] **Step 11: Commit**
 
 ```bash
-git add src index.tpl.html tests/t10.mjs tests/t11.mjs README.md CLAUDE.md
+git add src frontend/index.tpl.html frontend/tests/t10.mjs frontend/tests/t11.mjs README.md CLAUDE.md
 git commit -m "feat: enemy name tags coloured by threat"
 ```
 
@@ -210,13 +210,13 @@ git commit -m "feat: enemy name tags coloured by threat"
 ### Task 2: Looking at an enemy shows its tag
 
 **Files:**
-- Modify: `src/08_hud.js` (enemy bars block), `tests/t10.mjs`, `tests/t11.mjs`, `CLAUDE.md`
+- Modify: `frontend/src/08_hud.js` (enemy bars block), `frontend/tests/t10.mjs`, `frontend/tests/t11.mjs`, `CLAUDE.md`
 
 **Interfaces:**
 - Consumes: the slot loop and `.tag` elements from Task 1.
 - Produces: nothing other tasks use.
 
-- [ ] **Step 1: Add the failing tests to `tests/t10.mjs`**
+- [ ] **Step 1: Add the failing tests to `frontend/tests/t10.mjs`**
 
 | Step name | Setup | Passes when |
 | --- | --- | --- |
@@ -231,10 +231,10 @@ The step "an unnoticed enemy off to the side has no tag" from Task 1 stays and c
 
 - [ ] **Step 2: Run the tests to see them fail**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t10.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t10.mjs node frontend/test.mjs smoke`
 Expected: `FAIL` on the four steps that expect a tag; the two that expect none pass already.
 
-- [ ] **Step 3: Add the look zone in `src/08_hud.js`**
+- [ ] **Step 3: Add the look zone in `frontend/src/08_hud.js`**
 
 Add a function inside `HUD`, `looked(e, s)`, where `s` is the slot's screen point already computed at `e.def.top + 0.25`. It returns true when all hold:
 
@@ -247,18 +247,18 @@ Test the screen box before `los`, which is the costly part. The show rule become
 
 - [ ] **Step 4: Run the tests to see them pass**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t10.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t10.mjs node frontend/test.mjs smoke`
 Expected: `no errors`, `all passed`.
 
 - [ ] **Step 5: Run the existing suites**
 
-Run: `SCRIPT=$PWD/tests/t6.mjs node test.mjs smoke` and `SCRIPT=$PWD/tests/t8.mjs node test.mjs hub`
+Run: `SCRIPT=$PWD/frontend/tests/t6.mjs node frontend/test.mjs smoke` and `SCRIPT=$PWD/frontend/tests/t8.mjs node frontend/test.mjs hub`
 Expected: both end `all passed`.
 
 - [ ] **Step 6: Add a screenshot and look at it**
 
-Add to `tests/t11.mjs`: `tags_look`, an unaware Brute 10 metres ahead at camera pitch 0.3 with nothing else near.
-Run: `SCRIPT=$PWD/tests/t11.mjs node test.mjs smoke`
+Add to `frontend/tests/t11.mjs`: `tags_look`, an unaware Brute 10 metres ahead at camera pitch 0.3 with nothing else near.
+Run: `SCRIPT=$PWD/frontend/tests/t11.mjs node frontend/test.mjs smoke`
 Check: the Brute carries an orange tag and full bars while standing idle.
 
 - [ ] **Step 7: Document and commit**
@@ -266,7 +266,7 @@ Check: the Brute carries an orange tag and full bars while standing idle.
 `CLAUDE.md`, HUD or Enemies notes: a slot shows when the enemy is aware, hurt, or inside the look zone in `looked` in `08_hud.js`; the zone is a tall box because the resting camera looks down; the HUD never changes enemy state.
 
 ```bash
-git add src/08_hud.js tests/t10.mjs tests/t11.mjs CLAUDE.md
+git add frontend/src/08_hud.js frontend/tests/t10.mjs frontend/tests/t11.mjs CLAUDE.md
 git commit -m "feat: show an enemy's name when the player looks at it"
 ```
 
@@ -275,13 +275,13 @@ git commit -m "feat: show an enemy's name when the player looks at it"
 ### Task 3: How to play screen
 
 **Files:**
-- Modify: `index.tpl.html` (title and pause screens, new screen, CSS), `src/09_main.js` (`SCREENS`, `show`, `openMenu`, the Escape handler), `tests/t10.mjs`, `tests/t11.mjs`, `README.md`, `CLAUDE.md`
+- Modify: `frontend/index.tpl.html` (title and pause screens, new screen, CSS), `frontend/src/09_main.js` (`SCREENS`, `show`, `openMenu`, the Escape handler), `frontend/tests/t10.mjs`, `frontend/tests/t11.mjs`, `README.md`, `CLAUDE.md`
 
 **Interfaces:**
 - Consumes: `.tag`, `.t0`, `.t1`, `.t2` from Task 1.
 - Produces: state `"howto"` and screen `#scr-howto`, opened with `openMenu("howto")`.
 
-- [ ] **Step 1: Add the failing tests to `tests/t10.mjs`**
+- [ ] **Step 1: Add the failing tests to `frontend/tests/t10.mjs`**
 
 | Step name | Actions | Passes when |
 | --- | --- | --- |
@@ -292,10 +292,10 @@ git commit -m "feat: show an enemy's name when the player looks at it"
 
 - [ ] **Step 2: Run the tests to see them fail**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t10.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t10.mjs node frontend/test.mjs smoke`
 Expected: the four new steps print `FAIL`.
 
-- [ ] **Step 3: Add the screen to `index.tpl.html`**
+- [ ] **Step 3: Add the screen to `frontend/index.tpl.html`**
 
 - Add `<button type="button" data-open="howto">How to play</button>` before the Controls button on the title screen and on the pause screen.
 - Remove the `<ul class="tips">` from the title screen.
@@ -312,7 +312,7 @@ Expected: the four new steps print `FAIL`.
   - `<div class="row"><button type="button" data-back="1">Back</button></div>`
 - Add a style for the two section headings that fits the existing screens: `var(--display)`, smaller than `h1.sm`, colour `var(--bone)`.
 
-- [ ] **Step 4: Wire the state in `src/09_main.js`**
+- [ ] **Step 4: Wire the state in `frontend/src/09_main.js`**
 
 - Add `"howto"` to `SCREENS`.
 - `show`: the HUD stays visible for `howto` under the same condition as `class` and `controls`.
@@ -321,26 +321,26 @@ Expected: the four new steps print `FAIL`.
 
 - [ ] **Step 5: Run the tests to see them pass**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t10.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t10.mjs node frontend/test.mjs smoke`
 Expected: `no errors`, `all passed`.
 
 - [ ] **Step 6: Run the existing suites**
 
-Run: `SCRIPT=$PWD/tests/t6.mjs node test.mjs smoke` and `SCRIPT=$PWD/tests/t8.mjs node test.mjs hub`
+Run: `SCRIPT=$PWD/frontend/tests/t6.mjs node frontend/test.mjs smoke` and `SCRIPT=$PWD/frontend/tests/t8.mjs node frontend/test.mjs hub`
 Expected: both end `all passed`.
 
 - [ ] **Step 7: Add screenshots and look at them**
 
-Add to `tests/t11.mjs`: `m_howto` (opened from the title) and `m_howto_pause` (opened from pause in the cave).
-Run: `SCRIPT=$PWD/tests/t11.mjs node test.mjs smoke`
-Check `shots/m_howto.png`, `shots/m_howto_pause.png` and `shots/title.png`: the three example tags match the in-world tags; nothing overflows at 1280 by 720; the title screen looks balanced without its tips and its three buttons fit on one row.
+Add to `frontend/tests/t11.mjs`: `m_howto` (opened from the title) and `m_howto_pause` (opened from pause in the cave).
+Run: `SCRIPT=$PWD/frontend/tests/t11.mjs node frontend/test.mjs smoke`
+Check `frontend/shots/m_howto.png`, `frontend/shots/m_howto_pause.png` and `frontend/shots/title.png`: the three example tags match the in-world tags; nothing overflows at 1280 by 720; the title screen looks balanced without its tips and its three buttons fit on one row.
 
 - [ ] **Step 8: Document and commit**
 
-`README.md`: add "a How to play screen with the name colour key and combat tips" to the Menus entry, and `howto` to the `index.tpl.html` row's list of screens.
+`README.md`: add "a How to play screen with the name colour key and combat tips" to the Menus entry, and `howto` to the `frontend/index.tpl.html` row's list of screens.
 `CLAUDE.md`: add `howto` to the list of `G.state` values.
 
 ```bash
-git add src/09_main.js index.tpl.html tests/t10.mjs tests/t11.mjs README.md CLAUDE.md
+git add frontend/src/09_main.js frontend/index.tpl.html frontend/tests/t10.mjs frontend/tests/t11.mjs README.md CLAUDE.md
 git commit -m "feat: How to play screen with the name colour key"
 ```

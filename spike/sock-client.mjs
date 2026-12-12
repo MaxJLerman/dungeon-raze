@@ -1,4 +1,4 @@
-// A scripted player over a WebSocket: tests/lib/coop.mjs's fakeClient, but
+// A scripted player over a WebSocket: frontend/tests/lib/coop.mjs's fakeClient, but
 // joined to a room server the way a page joins, by its hello. Throwaway
 // (spike/README.md).
 //
@@ -19,7 +19,7 @@
 // …], or the socket closing first) rejects.
 import WebSocket from "ws";
 
-const { makeHost } = await import(new URL("../dist/host.mjs", import.meta.url).href);
+const { makeHost } = await import(new URL("../frontend/dist/host.mjs", import.meta.url).href);
 // the codecs, the wire version and the build stamp, from a host never started
 const ref = makeHost(),
   wire = ref.wire;

@@ -68,9 +68,9 @@ across many sizes and aspect ratios, not eyeballed on one.
 ## Constraints
 
 - Everything from `CLAUDE.md` applies: one concatenated scope with no imports,
-  no dependencies, no network at run time except Google Fonts, `node build.mjs`
+  no dependencies, no network at run time except Google Fonts, `node frontend/build.mjs`
   after every change.
-- **How players get the game.** The owner sends `dist/index.html` from a
+- **How players get the game.** The owner sends `frontend/dist/index.html` from a
   OnePlus 13 or a Mac. Friends play on Windows, Mac and iPhone. Android and
   desktop browsers run the file directly. iPhones cannot: the Files preview
   runs no JavaScript and Safari will not open local files. iPhone players will
@@ -284,7 +284,7 @@ turned on.
    is the old 1024×768 model, so those two and the OnePlus 13 are custom
    entries. For each: the
    layout checks again on the real page, and a screenshot of the hall and of
-   a cave fight to `shots/`.
+   a cave fight to `frontend/shots/`.
 3. **Every button works.** On each device, a touch at each button's centre
    fires its action once, a held touch on Guard holds guard, and a touch in
    each gap between buttons fires nothing and turns the camera instead.
@@ -310,7 +310,7 @@ with `?touch=1`, completes the check. Screenshots are the only check on looks.
 
 ## Left to the builder
 
-- How the layout function, overlay and handler are split across `src/` files,
+- How the layout function, overlay and handler are split across `frontend/src/` files,
   and their names.
 - How the hexagon hit test is written.
 - How `playerUpdate` takes the stick's direction and strength, as long as

@@ -266,7 +266,7 @@ with 1 each tick the player is inside (`d-enemies.md`).
   droplets, all inside `r`. The colour is `rgba(6, 12, 8, 0.92 * fade)`,
   dark green-black. Do not use `#fade` for anything like this: it sits
   above the HUD.
-- **Tests** (`tests/t39.mjs`, smoke; also `DEVICE=iphone-se` and
+- **Tests** (`frontend/tests/t39.mjs`, smoke; also `DEVICE=iphone-se` and
   `DEVICE=iphone-16-pro-max`): the cap holds and the oldest is refreshed
   in place; the middle is spared over 20 fresh fills, at the start, at
   `y1` and over the path between, and three fills run to the end of life;
@@ -279,7 +279,7 @@ with 1 each tick the player is inside (`d-enemies.md`).
   is 0 by 0 and hidden in the cave, the sewer, the hall, the title and the
   Grove; a phone turned and turned back keeps the
   canvas to the window and each blot's `x`, `y` and `r` (phones only). Look
-  at `shots/t39-blots.png` and the two `-t39-blots.png` phone copies: the
+  at `frontend/shots/t39-blots.png` and the two `-t39-blots.png` phone copies: the
   HUD, the stick, the buttons and the pause button sit on top of the blots.
 - **Known.** The blots' look and every number are guesses; none has been
   played. The rotate step also puts a phone through the portrait pause.
@@ -315,7 +315,7 @@ it. What can be hit and what hits stays true. The drawing is in
   true. A lurkcap still hidden among its caps is drawn as the caps are (its
   hue turned, never darker or larger), so the trip does not give it away. Under reduced motion the hue holds still, figures are larger without
   pulsing and there are no false shapes.
-- **Tests** (`tests/t42.mjs`, smoke and `DEVICE=iphone-se`): the base by
+- **Tests** (`frontend/tests/t42.mjs`, smoke and `DEVICE=iphone-se`): the base by
   stage (0 out of her chamber), a burst's spike of 0.4 gone after 4 s, two
   in stage 4 capped at `k` 1, god mode taking none; `k` at 0 within 2 s of
   leaving and of her death and at once on `respawn`; a puffer drawn at 1.28
@@ -330,7 +330,7 @@ it. What can be hit and what hits stays true. The drawing is in
   reduced motion (none, a still hue, no pulse); and, with `k` 1 and the
   player swallowed, the hall (`enterHub`) and the main menu (`toTitle`)
   drawing with `uTrip` 0 and `#swallow` hidden on the next frame. Look at
-  `shots/t42-stage1` to `t42-stage4` (the warp deepening, her larger and
+  `frontend/shots/t42-stage1` to `t42-stage4` (the warp deepening, her larger and
   darker, the player unchanged), `t42-spike`, `t42-rm` and
   `iphone-se-t42-phone` (`k` 1: the HUD, the controls and the player
   true).
@@ -344,16 +344,16 @@ the spore puffer and its spore cloud, which blot through `blotPlayer`, and
 the root crawler, whose snare roots the player (`player.md`, **Roots**),
 the wailcap, whose scream wakes its glade, the lurkcap, which hides among
 the caps, and the overgrown husk, brute and spitter, which cling on to 1
-health once. Tests: `tests/t40.mjs`. The packs are above (**Spawns**).
+health once. Tests: `frontend/tests/t40.mjs`. The packs are above (**Spawns**).
 
 Its boss, the Pale Mother, rooted in the heart glade, is in `d-enemies.md`
 ("The Pale Mother"; her design is
 `docs/superpowers/specs/2026-11-30-pale-mother-design.md`). Tests:
-`tests/t41.mjs`.
+`frontend/tests/t41.mjs`.
 
 ## Tests
 
-- `tests/t38.mjs` (smoke): `SCRIPT=$PWD/tests/t38.mjs node test.mjs smoke`.
+- `frontend/tests/t38.mjs` (smoke): `SCRIPT=$PWD/frontend/tests/t38.mjs node frontend/test.mjs smoke`.
   It checks 25 glades all reachable with the heart at the end of `path`
   and `boss` the heart's node; the three new fields on every world; tunnels that twist
   more than the cave's (mean length ratio over seeds 1, 7 and 99 more than
@@ -369,7 +369,7 @@ Its boss, the Pale Mother, rooted in the heart glade, is in `d-enemies.md`
   under 2 s; every point the camera can see in a drawn piece (seeds 2, 5 and
   9); no frame over cave 99's triangles; her death opening the exit where
   she stood, the win screen, `G.bossDead` and one record. Her fight is
-  `tests/t41.mjs` (`d-enemies.md`). The dressing's steps: props over seeds 1, 5, 7 and 99
+  `frontend/tests/t41.mjs` (`d-enemies.md`). The dressing's steps: props over seeds 1, 5, 7 and 99
   (every one on open floor, at least 3 tall caps and 2 curtains in every
   glade and the heart, curtains' bottoms 0.6 to 1 m, tall caps 2.5 to 4 m,
   `MAT.PROP` in the mesh); no wailcap inside a curtain (Groves 1 to 12);
@@ -378,30 +378,30 @@ Its boss, the Pale Mother, rooted in the heart glade, is in `d-enemies.md`
   from inside a tall cap's head, and only the Grove using the lit program
   with the see-through discard (`rendering.md`); `sounds` on every world;
   and, with `GROVE.sound` raised to 5 a second for 4 s, each sound played in
-  the Grove and none in the cave. Look at `shots/grove_top.png` (the field from above:
+  the Grove and none in the cave. Look at `frontend/shots/grove_top.png` (the field from above:
   floor green by depth, stalks white, alcove centres cyan, spawns red,
-  shrines amber, the heart blue; north is up), `shots/grove_glade.png` (the
-  glade with the most stalks), `shots/grove_tunnel.png` (along the
-  longest tunnel), `shots/grove_heart.png` (into the heart glade from its
+  shrines amber, the heart blue; north is up), `frontend/shots/grove_glade.png` (the
+  glade with the most stalks), `frontend/shots/grove_tunnel.png` (along the
+  longest tunnel), `frontend/shots/grove_heart.png` (into the heart glade from its
   south edge, empty: she is moved off with every other enemy),
-  `shots/grove_curtain.png` (a curtain between the camera
+  `frontend/shots/grove_curtain.png` (a curtain between the camera
   and the player, thinned out round the line between them) and
-  `shots/grove_inside.png` (the camera inside a tall cap's head: the head
+  `frontend/shots/grove_inside.png` (the camera inside a tall cap's head: the head
   round the eye is thinned out over the whole view, a fine haze of its
   colour over a scene that reads through it), and their `iphone-se-`
   copies (`DEVICE=iphone-se`, the whole of t38, which passes there too).
-- `tests/t53.mjs` (`FIGS=rigged`, smoke): the rigged Tanker (`characters.md`,
+- `frontend/tests/t53.mjs` (`FIGS=rigged`, smoke): the rigged Tanker (`characters.md`,
   "A rigged figure") in Grove 5, whose world draws with the see-through
   program, drawn rigged with every joint matrix finite and no error, and
   under a trip of 0.75 with the frame's trip put back round the skinned
   flush and the body itself drawn true, as the block player is. Seen on
-  2026-12-02 (`shots/rig-grove.png`, `rig-grove-trip.png`): the body is lit
+  2026-12-02 (`frontend/shots/rig-grove.png`, `rig-grove-trip.png`): the body is lit
   by the glade's lights as the floor round it is (its front in shade
   against the warm light behind it, its boots lit), not black and not full
   bright; under the trip the walls, floor and caps turn
   in hue and a false shape flickers at the side, while the Tanker, its helm,
   shield and mace keep their colours, as the player must.
-- `tests/t22.mjs` holds `GOLD` hashes of Groves 1, 7 and 99 (mesh, colours,
+- `frontend/tests/t22.mjs` holds `GOLD` hashes of Groves 1, 7 and 99 (mesh, colours,
   materials, spawns, pieces, lights and halos): "Grove layouts keep their
   hashes". Change them only for a change meant to alter the Grove, and say
   so in the commit.
