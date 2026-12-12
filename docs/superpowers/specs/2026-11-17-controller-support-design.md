@@ -56,7 +56,7 @@ Soulslike convention. Players can rebind them, as they can rebind keys.
 ## Constraints
 
 - The rules in `CLAUDE.md` apply: no dependencies, everything generated in
-  code, `node build.mjs` after every change, one shared scope across `src/`.
+  code, `node frontend/build.mjs` after every change, one shared scope across `frontend/src/`.
 - **The page can't see a pad until a button is pressed on it.** Browsers hide
   connected pads until then. Nothing can show "controller connected" before
   the first press.
@@ -150,8 +150,8 @@ on the pause screen B/Circle resumes too.
 
 ## Decisions made by me, open to the owner
 
-- **New file `src/08d_pad.js`** holding a `PAD` controller, beside `TOUCH`.
-  `frame()` calls `PAD.poll(dt)` first. Every name in it is new across `src/`.
+- **New file `frontend/src/08d_pad.js`** holding a `PAD` controller, beside `TOUCH`.
+  `frame()` calls `PAD.poll(dt)` first. Every name in it is new across `frontend/src/`.
 - **Input mode.** `PAD.active` is true when the pad was the last input. It
   adds `body.pad`. A pad press sets it. A key, a mouse move or a touch clears
   it. A pad press does not turn touch mode off, because `body.touch` also
@@ -251,7 +251,7 @@ on the pause screen B/Circle resumes too.
 
 ## Testing
 
-- New `tests/t16.mjs`, run with `smoke` (cave) and `hub`. It fakes pads by
+- New `frontend/tests/t16.mjs`, run with `smoke` (cave) and `hub`. It fakes pads by
   replacing `navigator.getGamepads` in the page with a function returning
   plain objects (`{ id, index, connected, mapping, buttons: [{ pressed, value }],
   axes, vibrationActuator }`), and moves them through `DF.sim` steps. It

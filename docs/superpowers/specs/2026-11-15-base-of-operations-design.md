@@ -49,11 +49,11 @@ without leaving.
 
 From `CLAUDE.md`, all still binding:
 
-- One function scope across `src/*.js`, no imports, each name declared once.
+- One function scope across `frontend/src/*.js`, no imports, each name declared once.
 - No dependencies and nothing loaded at run time. All geometry is generated in
   code.
 - Pointer lock and audio start only from a click or key handler.
-- `node build.mjs` after every source change.
+- `node frontend/build.mjs` after every source change.
 - Screenshots are the only check on looks.
 
 ## Approaches
@@ -288,9 +288,9 @@ their normal rules. None of this applies in the cave.
      and at its home position.
   5. The dummy can be staggered and executed and is alive afterwards.
   6. Focus and tool charges refill in the hall and do not in the cave.
-- Every existing script in `tests/` passes unchanged. `tests/t2.mjs` looks up
+- Every existing script in `frontend/tests/` passes unchanged. `frontend/tests/t2.mjs` looks up
   cave enemies without calling `newRun`, so it depends on the runner having
-  put the game in a cave. Builder's call, made here: `test.mjs` keeps its
+  put the game in a cave. Builder's call, made here: `frontend/test.mjs` keeps its
   `smoke` mode meaning "in a cave" by entering one after clicking play, and
   gains a separate mode that stays in the hall for the new script.
 - `playwright` does not resolve from the project, because there is no
@@ -308,7 +308,7 @@ builder, `GRADES`, the dummy flag and the new test script.
 
 ## Left to the builder
 
-- File layout, for example a new `src/03b_hub.js` for the hall builder.
+- File layout, for example a new `frontend/src/03b_hub.js` for the hall builder.
 - Exact dimensions, colours, light strengths and the look of the arch, bowls
   and dummy, tuned from screenshots.
 - How the portal surface is drawn with the existing effect calls.

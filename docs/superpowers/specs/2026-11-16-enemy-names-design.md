@@ -82,7 +82,7 @@ document was written.
 - Add `threatOf(e)`, which returns `e.def.threat`. Everything that needs a tier
   calls it; nothing else reads `def.threat`.
 
-### Tags (`08_hud.js`, `index.tpl.html`)
+### Tags (`08_hud.js`, `frontend/index.tpl.html`)
 
 - Each pooled bar element gains a name child. It sits centred above the bar,
   does not wrap, and may be wider than the 64 pixel bar.
@@ -126,7 +126,7 @@ An enemy shown only because it is looked at shows its tag and its full bars
 together. The pool stays capped; raising it from 8 to 10 to make room for the
 boss is the builder's call.
 
-### How to play screen (`index.tpl.html`, `09_main.js`)
+### How to play screen (`frontend/index.tpl.html`, `09_main.js`)
 
 - New screen `howto`, added to `SCREENS`, opened by a "How to play" button next
   to "Controls" on the title and pause screens, with a Back button. It follows
@@ -155,7 +155,7 @@ boss is the builder's call.
 
 ## Testing
 
-- New `tests/t10.mjs`, run in `smoke` mode, driving the simulation directly and
+- New `frontend/tests/t10.mjs`, run in `smoke` mode, driving the simulation directly and
   reading the DOM under `#ebars`:
   - an unaware, unhurt enemy placed in front of the camera shows a tag with its
     name and tier class;
@@ -171,7 +171,7 @@ boss is the builder's call.
 - Screenshots: a Husk, a Brute and the Warden tagged in one or more shots so
   white, orange and red can be compared, the dummy's tag in the hall, and the
   How to play screen. Re-take the title screenshot, which loses its tips.
-- Re-run `tests/t6.mjs` and `tests/t8.mjs`, which cover combat rules and the
+- Re-run `frontend/tests/t6.mjs` and `frontend/tests/t8.mjs`, which cover combat rules and the
   dummy.
 
 ## Left to the builder

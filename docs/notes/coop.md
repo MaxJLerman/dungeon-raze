@@ -17,7 +17,7 @@ lobby).
   health, guard posture, flasks, focus, tool charges, rest points, death); the
   host owns every enemy, enemy shots as they are fired, kills, the boss's
   death and resets. Player ids are 1 (the host's page) and 2 (the friend).
-- **The host copy.** `build.mjs` joins the files matching `^0[1-46]`
+- **The host copy.** `frontend/build.mjs` joins the files matching `^0[1-46]`
   (`01` to `04` and `06`, through `06d`; not `05`, the figures, which only the
   page draws: `characters.md`) with `const COOP_HEADLESS = true` in front, a few stubs
   (`PAD`, `TOUCH`, `RM`, `padName`, `R.setWorld`) behind, and `return
@@ -31,9 +31,9 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   `navigator` passed as nothing; `coopWorkerLink()` runs it in a Worker
   made from a Blob of `"(function(localStorage,document,window,navigator){"
   - COOP_HOST_SRC + "})().worker(self);"`, so there is still one HTML file.
-`tests/lib/coop.mjs` loads it in Node the same way.
+`frontend/tests/lib/coop.mjs` loads it in Node the same way.
   Every build also writes the same source as an ES module, `host.mjs`,
-  beside the page (`dist/host.mjs`, or beside `--out`'s file): `export const
+  beside the page (`frontend/dist/host.mjs`, or beside `--out`'s file): `export const
   build` (the stamp) and `export function makeHost(localStorage, document,
   window, navigator)`, whose body is the host source. Called with no
   arguments it returns what `coopMakeHost()` returns, with the same four
@@ -41,7 +41,7 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   can evaluate a string. The page still embeds `COOP_HOST_SRC`. A dev and a
   release build write the same module (`t26-build`). The source already
   starts with `'use strict'`, so the module changes no behaviour.
-  `node --expose-gc tools/host-bench.mjs [--steps 3600] [--rooms 10]` (after
+  `node --expose-gc frontend/tools/host-bench.mjs [--steps 3600] [--rooms 10]` (after
   a build) times a host step for a solo small cave and a big cave for two,
   prints the bytes a second each player is sent, and the memory of `--rooms`
   more big-cave rooms.
@@ -202,7 +202,7 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   dummy, `hidden` or `aloft` within `e.r + p.r + HEALER.touch` of a veiled
   player calls `unveil(p)`, so the healer is shown at once on its own
   screen; it wakes nothing (the host's touch does). Tests:
-  `tests/coop-healer.mjs` (the Stillness checks) and `tests/t36.mjs` (the
+  `frontend/tests/coop-healer.mjs` (the Stillness checks) and `frontend/tests/t36.mjs` (the
   three task 4 `online` steps).
 - **Worlds and travel** (the host, `06d`). A room's world is the hall
   (`S.kind` `"hub"`) or a gate's dungeon from a seed (`"cave"`, whatever the
@@ -407,7 +407,7 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   from phase 2 on every wind-up takes the phase's tempo of 0.85. `EBEH.warden` (each hook returns at once without
   `def.duo`) is registered by the host copy only (06d), since only the host
   steps a Warden for two: a page's `EBEH` has no warden entry, and
-  `tests/t23.mjs` checks that. `atkOk` leaves the seize out while
+  `frontend/tests/t23.mjs` checks that. `atkOk` leaves the seize out while
   `e.seizeT > 0`, `step` counts `e.seizeT` down, and `wind` sets it to
   `again` as the seize's wind-up ends and clears `e.seizedAn` (below). Its
   act has no hit on the host.
@@ -754,7 +754,7 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   one (`coopBaseCls`, and the host's `baseCls`, both asking `classOnline`
   in `06_game.js`: the class exists, is not `hidden`), on both
   sides, and the save is not changed. The Healer is online since stage 2
-  (it no longer carries `offline`; `tests/t36.mjs` checks that it plays
+  (it no longer carries `offline`; `frontend/tests/t36.mjs` checks that it plays
   online); the room screen's line for a class that does not play online
   still serves the hidden ones. `unseen(e, p)` takes the player since
   stage 2 (the Healer's Stillness on the host, above). Host proxies now also carry `p.lastHit` (`hitEnemy` writes it for a
@@ -1012,7 +1012,7 @@ relay: "open" | "error" | "closed" }`; a closed relay leaves the run going
   call `DF.coopInvite(search)` and `DF.coopInviteUrl(code)`.
 - **Privacy.** Only game frames cross the link. No name, no chat, no
   analytics, no logging. The relay stores only whether a room exists.
-- **The dev lag dial** (`src/dev/20_lagdial.js`, local builds only):
+- **The dev lag dial** (`frontend/src/dev/20_lagdial.js`, local builds only):
   `coopSolo` runs a co-op run alone over the fake link (`coopFakePair`)
   with a host stepped on the page, and the dev menu's "Co-op alone, with
   lag" button opens a panel with ping, jitter, loss and a scripted second
@@ -1039,7 +1039,7 @@ relay: "open" | "error" | "closed" }`; a closed relay leaves the run going
 
 ## The link log
 
-`src/07g_linklog.js` (core, after the host copy's files, so the host never
+`frontend/src/07g_linklog.js` (core, after the host copy's files, so the host never
 runs it) keeps what the connection did, so the owner can copy it out after a
 session. It is plain functions of wall-clock milliseconds the caller passes
 in; it reads no clock of its own but `Date.now()` at a reset, and nothing in
@@ -1172,7 +1172,7 @@ buttons copy it out (below).
 - Co-op has its own tests. Run the Node ones after any change to `06c`,
   `06d` or anything the host copy runs; each prints `ok` or `FAIL` lines and
   ends `all passed`:
-  - `node tests/coop-host.mjs`: the host copy in Node with scripted fake
+  - `node frontend/tests/coop-host.mjs`: the host copy in Node with scripted fake
     clients (the echo of a state's stamp and the held time in a snapshot,
     targets and the swap, proposals, parries, executions, kill
     credit, the boss chamber, wipes, joining mid-run; a room that starts in
@@ -1196,13 +1196,13 @@ buttons copy it out (below).
     global (the 0.25 s cap, the pid byte, relay notices, a closed relay,
     stop, and a gate that does not stop it; a start in the hall, as the page
     posts it, and one with a seed and a gate in a cave).
-    `fakeClient(host, pid, cls, { at = true })` in `tests/lib/coop.mjs`
+    `fakeClient(host, pid, cls, { at = true })` in `frontend/tests/lib/coop.mjs`
     answers every join and world with `at` at once, as a page does; with
     `at` false the test sends it with `c.arrive()`. Its event numbers start
     again after each world, and `c.world` is the latest description. A test
     that joins a player some other way (`host.join`, a hello) must send that
     player's `at` itself, or the host ignores it.
-  - `node tests/coop-healer.mjs`: the Healer on the host copy in Node: a
+  - `node frontend/tests/coop-healer.mjs`: the Healer on the host copy in Node: a
     guardian's cancel of a wind-up (state, plan, cooldown), of the act of
     the swing the page saw and not of another's, never of a boss; a ward
     hit leaving the proxy's health alone; the slam's knock (16, 1e9 as 20,
@@ -1216,7 +1216,7 @@ buttons copy it out (below).
     host's test exports `as` and `canSee`), a boss keeping a hidden one, a
     ward and a dot hit from a hidden healer not turning it and a mace hit
     turning it, and a touch sending one `found`, the latch and its end.
-  - `node tests/coop-warden.mjs`: the Warden for two on the host copy in
+  - `node frontend/tests/coop-warden.mjs`: the Warden for two on the host copy in
     Node with two scripted players: its health, posture and marks, the
     solo definition untouched and a cave for one's Warden as today, a roar
     at each mark with its phase to both players, one roar for a hit across
@@ -1251,7 +1251,7 @@ buttons copy it out (below).
     death lifting the seal (route out, gate), and a join, a rejoin and a
     page whose `at` came after the fall told it stands
     (`host.seal`, for tests: `{ table, ring, door, now }`).
-  - `node tests/coop-wire.mjs`: the wire formats and the fake link, the
+  - `node frontend/tests/coop-wire.mjs`: the wire formats and the fake link, the
     phases 1 to 4 beside the other flags and `COOP_V` 8, the stamp, the echo and the held time, the score and the
     tier in a state and in a snapshot's player (4,000,000,000 and 15 beside
     sprint and away, 0 and 0 for a literal without them or with `NaN`, a
@@ -1260,21 +1260,21 @@ buttons copy it out (below).
     `world` event's round trip and the size of the joins of big cave 99 and
     of the seed of 1 to 20 with the most enemies, built for two, against
     the relay's cap (the larger printed).
-  - `node tests/coop-caves.mjs`: caves built from seeds 1 to 40, big caves
+  - `node frontend/tests/coop-caves.mjs`: caves built from seeds 1 to 40, big caves
     for two from seeds 1 to 10 and the co-op hall in Node, Chromium,
     Firefox and WebKit compared by checksum (run it after any change to
     cave or hall generation).
-  - `node tests/coop-relay.mjs`: the relay under `wrangler dev` on port 8787
-    (started and always stopped by `tests/lib/relay.mjs`, metrics off, no
+  - `node frontend/tests/coop-relay.mjs`: the relay under `wrangler dev` on port 8787
+    (started and always stopped by `frontend/tests/lib/relay.mjs`, metrics off, no
     login, no deploy).
-  - Page tests: `tests/t27.mjs` (the client against a hand-stepped host over
+  - Page tests: `frontend/tests/t27.mjs` (the client against a hand-stepped host over
     the fake link: puppets, hits, parries, executions (a lost pin's points
     and the enemy's paid health taken back with the rest, and a later hit
     on it paying again), the checksum, a
     world that differs mid-run, a join's epoch, the other player after a
     swap, puppets and the boss bar scaled for two in the big cave with the
     host's sum and a plain solo run after it, a world for two that says
-    `n` 1 refused) and `tests/t28.mjs` (the other player and
+    `n` 1 refused) and `frontend/tests/t28.mjs` (the other player and
     the party rules: the gate back to the hall, a hall gate asking the
     page that leads (the hall running on under the question, Stay out
     asking the host nothing, a pause over it), from the hall to the cave
@@ -1301,9 +1301,9 @@ buttons copy it out (below).
     sat on the room screen while the Warden died recorded neither when it
     enters after nor when it never enters, but recorded when it entered
     before),
-    both with `smoke`; `tests/t32.mjs` (the Warden for two on the page,
+    both with `smoke`; `frontend/tests/t32.mjs` (the Warden for two on the page,
     `smoke`: the boss bar's three notches for two and none alone; look at
-    `shots/t32-bar.png`, three notches at a quarter, half and three
+    `frontend/shots/t32-bar.png`, three notches at a quarter, half and three
     quarters of the bar; its `window.__w2` helpers start a run for two,
     stand this player in the chamber and wake the Warden, and force a slam
     on the host's Warden at phase n with this player 12 m from where it
@@ -1311,7 +1311,7 @@ buttons copy it out (below).
     for 14 once between 1.2 and 1.7 s after the landing, a dodge through
     it takes nothing, a guard facing it blocks (posture gained, read at its peak, and chip), a
     phase 1 slam sends none, and a respawn and a new world clear it; look at
-    `shots/t32-wave.png`, a red ring half way out between the Warden and
+    `frontend/shots/t32-wave.png`, a red ring half way out between the Warden and
     this player, on the floor. The grab, with `seizeSetup` (the Warden at
     phase 3, still, 7 m from the centre facing it, this player 3.5 m in
     front, the mate beside) and `seize` (the host's Warden put in the
@@ -1327,8 +1327,8 @@ buttons copy it out (below).
     holding it and no crush, and the free player (as pid 2) is told "Break
     its grip!", the line coming down and the mate drawn free when the hold
     ends with no event; look at
-    `shots/t32-seize-wind.png` (both arms wide, lit red) and
-    `shots/t32-held.png` (this player up against the Warden's chest, its
+    `frontend/shots/t32-seize-wind.png` (both arms wide, lit red) and
+    `frontend/shots/t32-held.png` (this player up against the Warden's chest, its
     right arm raised). The seal (`sealSetup`, `untilDown`, `walkOut`): 24
     capsules in warning at 0.5 s and the ring down by 2.3 s with rock
     under every capsule (the host's is down at 1.975 s and the page draws
@@ -1341,10 +1341,10 @@ buttons copy it out (below).
     and sealed in at the door spot before any step; a wipe and the Warden's
     death opening it (no rock, no heaps, the gate open); every frame from
     the centre and the door within cave 99's 81,835 triangles. Look at
-    `shots/t32-warn.png` (dust and rings round the chamber) and
-    `shots/t32-ring.png` (the ring of heaps closing the chamber, no gap),
-    also as `shots/iphone-se-t32-ring.png` with `DEVICE=iphone-se`;
-    `tests/t29.mjs` (the room screen up to the network: the button,
+    `frontend/shots/t32-warn.png` (dust and rings round the chamber) and
+    `frontend/shots/t32-ring.png` (the ring of heaps closing the chamber, no gap),
+    also as `frontend/shots/iphone-se-t32-ring.png` with `DEVICE=iphone-se`;
+    `frontend/tests/t29.mjs` (the room screen up to the network: the button,
     the code's tidying and refusal, every message, the order of the checks,
     the class fallback, a Worker host on the page that starts in the hall,
     the friend's button naming the hall or the dungeon, a `world` refused
@@ -1357,13 +1357,13 @@ buttons copy it out (below).
     answers, a Start that `play()` refuses, a Worker that fails) with
     `title`, on
     the desktop page and on a phone:
-    `FILE=1 DEVICE=oneplus-13 SCRIPT=$PWD/tests/t29.mjs node test.mjs title`, or on
-    every phone with `FILE=1 node tests/touch-all.mjs tests/t29.mjs title` (the
+    `FILE=1 DEVICE=oneplus-13 SCRIPT=$PWD/frontend/tests/t29.mjs node frontend/test.mjs title`, or on
+    every phone with `FILE=1 node frontend/tests/touch-all.mjs frontend/tests/t29.mjs title` (the
     `title` is needed: the default mode is `smoke`; `FILE=1` opens the page from
     `file:`, which the test asserts, since the harness serves over http by default). Look
-    at `shots/t29-room.png`, `shots/t29-room-class.png` (the cards and
-    the copy buttons) and the two `shots/oneplus-13-t29-*.png`.
-  - `node tests/coop-e2e.mjs`: end to end. It serves `dist/` on port 8123,
+    at `frontend/shots/t29-room.png`, `frontend/shots/t29-room-class.png` (the cards and
+    the copy buttons) and the two `frontend/shots/oneplus-13-t29-*.png`.
+  - `node frontend/tests/coop-e2e.mjs`: end to end. It serves `frontend/dist/` on port 8123,
     starts the relay on 8787, and drives Chromium pages: host and join by
     code, each picks a class and the other page shows it, both enter the
     hall as what they picked, each with the other there, each changes class
@@ -1531,8 +1531,8 @@ buttons copy it out (below).
   there is no share sheet (`navigator.share`) on phones.
 - The dev lag dial's panel swallows a mouse release over it in the
   no-pointer-lock fallback.
-- `tests/t29.mjs` fails one step on the short phones pixel-9, pixel-5,
-  fold-7-cover and moto-g4 (`FILE=1 node tests/touch-all.mjs tests/t29.mjs title`,
+- `frontend/tests/t29.mjs` fails one step on the short phones pixel-9, pixel-5,
+  fold-7-cover and moto-g4 (`FILE=1 node frontend/tests/touch-all.mjs frontend/tests/t29.mjs title`,
   4 of 12; the other eight pass): "the host chooses a class in the room, and
   the code and the invite link are copied", key `startInView`. That key
   checks that the bottom of Start and Back (`#coopEnter`) is inside the
@@ -1548,7 +1548,7 @@ buttons copy it out (below).
   stalled through the fight) is told the boss is dead by the host's `reset`
   and gets the exit gate, but `bossFell` does not run on it, so that page's
   save does not record the clear of E.
-- The `tests/coop-host.mjs` check "nothing on the host hurts or moves a
+- The `frontend/tests/coop-host.mjs` check "nothing on the host hurts or moves a
   proxy" fails now and then on its last assertion, the swing-number
   count (for example `an 8 vs 0+7`: the husk's swing number is one more
   than the swings the check counted). It failed 2 of 400 runs on 81a32fe

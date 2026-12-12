@@ -52,7 +52,7 @@ the fight climbs into the walls and has to be knocked down with a parry.
 
 ## Constraints
 
-- The build rules in `CLAUDE.md`: one scope across `src/`, no dependencies,
+- The build rules in `CLAUDE.md`: one scope across `frontend/src/`, no dependencies,
   no network, everything generated in code.
 - The owner's earlier choice (D enemies spec, approach B): the crocodile
   reuses the per-type hooks (`EBEH`, `EFIG`, `EPOSE`) and the `held` state.
@@ -291,7 +291,7 @@ D open.
   crosses dry floor.
 - Its radius and how it fits the 4 m moat, as long as it never stands in a
   wall.
-- The tests: a new `tests/t25.mjs` for the crocodile, with screenshots of
+- The tests: a new `frontend/tests/t25.mjs` for the crocodile, with screenshots of
   it surfacing, on land, in the death roll and (part two) in a tunnel
   mouth. Replacing the Warden moves t22's spawns hash only; say so in the
   commit.

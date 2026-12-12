@@ -54,12 +54,12 @@ themselves".
 
 ## Constraints
 
-- The game is dependency-free JavaScript, every `src/*.js` file concatenated
-  into one function scope by `build.mjs` (see `CLAUDE.md`). That stays. The
+- The game is dependency-free JavaScript, every `frontend/src/*.js` file concatenated
+  into one function scope by `frontend/build.mjs` (see `CLAUDE.md`). That stays. The
   conversion to modules in the report's phase A1 is not part of this.
 - Co-op must work in the published copy, which is built with `--release`, so
-  none of it may live in `src/dev/`. `src/dev/` may read it; core may still
-  name nothing declared in `src/dev/`.
+  none of it may live in `frontend/src/dev/`. `frontend/src/dev/` may read it; core may still
+  name nothing declared in `frontend/src/dev/`.
 - `CLAUDE.md` says "no network requests at run time except Google Fonts".
   This design adds one exception: a WebSocket to the relay, opened only when
   a player chooses to host or join. Nothing is contacted otherwise.
@@ -134,7 +134,7 @@ How it is built was left to the assistant. Two shapes were considered:
 The host sim must also run without a Worker, stepped by hand on the main
 thread, as on the rig. Tests and the dev lag dial use it that way. The same
 host source is what the Worker loads (from a Blob URL built from the string
-`build.mjs` embeds; there is still one HTML file and no second download).
+`frontend/build.mjs` embeds; there is still one HTML file and no second download).
 
 If a Worker cannot be created, hosting is refused with a message. Joining
 does not need one.
@@ -235,7 +235,7 @@ enemies from the host:
 
 ### Client: enemies as puppets, hits judged locally
 
-As proven on the rig; `src/dev/20_net.js` on `spike/lag-rig` is the worked
+As proven on the rig; `frontend/src/dev/20_net.js` on `spike/lag-rig` is the worked
 example and may be read, but none of it is carried over as it stands.
 
 - **Drawing.** Each puppet is drawn 100 ms behind the client's estimate of
@@ -363,14 +363,14 @@ says co-op is ready. The owner sends a friend the link with it.
 
 ### Build
 
-- `build.mjs` embeds the host source as a string in every build, release
+- `frontend/build.mjs` embeds the host source as a string in every build, release
   included, as it does on the rig for local builds.
 - The co-op files that the host sim needs must sort into the range of files
   the host is built from; client-only co-op code (puppets, the room screen)
   sorts with the presentation files.
-- `tests/t26-build.mjs` keeps checking that a release build carries no dev
+- `frontend/tests/t26-build.mjs` keeps checking that a release build carries no dev
   code, and additionally that it carries co-op.
-- The dev build adds, in `src/dev/`, the lag dial the rig had: a way to
+- The dev build adds, in `frontend/src/dev/`, the lag dial the rig had: a way to
   start a co-op run alone over the fake link with sliders for ping, jitter
   and loss, and an optional scripted second player. It is the tool for
   checking feel on later work (grabs, the sewer).
@@ -384,7 +384,7 @@ says co-op is ready. The owner sends a friend the link with it.
   that favours the attacker, parry posture, the execution race, kill credit,
   the per-player boss-chamber rule, wipe and reset, joining mid-run, a
   client vanishing. Minutes of play run in milliseconds.
-- **Client tests in the page** (`test.mjs smoke`, stepped with `DF.sim`):
+- **Client tests in the page** (`frontend/test.mjs smoke`, stepped with `DF.sim`):
   the real client against a hand-stepped host over the fake link at 200 ms
   with jitter and loss. The rig's checks carry over as the starting set
   (a swing hurts, guard blocks, a late guard parries and the host's enemy is

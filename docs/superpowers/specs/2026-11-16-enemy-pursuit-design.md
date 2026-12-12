@@ -18,7 +18,7 @@ shake a pack and should be able to fight the boss alone.
 
 ## How it works today
 
-- `enemyUpdate` in `src/06_game.js`. An enemy becomes `aware` through `alertE`
+- `enemyUpdate` in `frontend/src/06_game.js`. An enemy becomes `aware` through `alertE`
   (sight cone `sight` in front, 3 m behind, 7.5 m if the player sprints, or
   any hit, or a neighbour within 12 m waking it through `alertIn`).
 - In `chase` it steers straight at the player's real position every step and
@@ -91,15 +91,15 @@ shake a pack and should be able to fight the boss alone.
 
 ## Constraints
 
-- All `src/*.js` share one scope. New names must be unique across `src/`.
+- All `frontend/src/*.js` share one scope. New names must be unique across `frontend/src/`.
 - `genHub()` must return every field `genWorld()` returns. `world.route` goes
-  in `fieldFns` in `src/03_world.js` so the hall gets it with no extra work.
+  in `fieldFns` in `frontend/src/03_world.js` so the hall gets it with no extra work.
 - The `dummy` flag must still be honoured. The dummy returns early from
   `enemyUpdate` today and must keep doing so.
 - `aware` is read by the HUD (bars, boss bar), the renderer (eye glow), lock
   targeting in `kill`, and the ambush bonus in `hitEnemy`. Its meaning stays
   "this enemy is hunting the player".
-- Timings in seconds, no dependencies, `node build.mjs` after each change.
+- Timings in seconds, no dependencies, `node frontend/build.mjs` after each change.
 
 ## Approaches
 
@@ -125,8 +125,8 @@ pace, which is how the cave followed the owner to the boss.
 ### `world.route(ax, az, bx, bz, rad)`
 
 - Named `route` because `world.path` is taken: it is the list of chamber ids
-  from the start to the boss, read by `tests/t2.mjs`, `tests/t6.mjs` and
-  `test.mjs`. That field stays as it is.
+  from the start to the boss, read by `frontend/tests/t2.mjs`, `frontend/tests/t6.mjs` and
+  `frontend/test.mjs`. That field stays as it is.
 - Lives in `fieldFns`, returned beside `fieldAt`, `resolve` and `los`, and
   added to the objects returned by `genWorld` and `genHub`.
 - Searches the grid points of `F`. A point is usable when its field value is
@@ -207,7 +207,7 @@ Then give up.
   tunnels, and on some seeds that is inside the boss chamber. A tunnel post
   that would fall within `boss.r + bossPad` of the boss is moved back along
   its tunnel until it is outside. This uses no random numbers, so the rest of
-  the cave is unchanged. Run `tests/t5.mjs`.
+  the cave is unchanged. Run `frontend/tests/t5.mjs`.
 - The existing 46 m rule for regular enemies is removed. These rules replace
   it.
 - The `dist > 75 && !e.aware` skip in `enemyUpdate` must not apply to an
@@ -215,7 +215,7 @@ Then give up.
 
 ### Starting numbers
 
-One table in `src/06_game.js`, for example `PURSUIT`, so tuning is one place.
+One table in `frontend/src/06_game.js`, for example `PURSUIT`, so tuning is one place.
 
 | Name      | Value        | Meaning                                         |
 | --------- | ------------ | ----------------------------------------------- |
@@ -235,7 +235,7 @@ chamber. An `EDEF` entry may carry its own `leash`.
 
 ### Tests
 
-New `tests/t12.mjs`, run with `smoke`, driving `DF.sim` like the others:
+New `frontend/tests/t12.mjs`, run with `smoke`, driving `DF.sim` like the others:
 
 1. `world.route` from the start to the boss chamber exists on several seeds,
    every leg keeps clearance for the radius asked, and a search stays within
@@ -257,7 +257,7 @@ New `tests/t12.mjs`, run with `smoke`, driving `DF.sim` like the others:
 8. Far return: with the player moved 100 m away, a returning enemy still
    reaches its post.
 
-`tests/t5.mjs`, `t6.mjs`, `t8.mjs` and `t10.mjs` must still pass.
+`frontend/tests/t5.mjs`, `t6.mjs`, `t8.mjs` and `t10.mjs` must still pass.
 
 ## Changes after the first playtest and the review
 

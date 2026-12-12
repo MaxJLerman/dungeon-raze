@@ -6,7 +6,7 @@ dist/
 .superpowers
 
 # plain plaque codes, and anything made from them, kept out of the repo
-tests/codes.local.*
+frontend/tests/codes.local.*
 
 TODO
 relay/.wrangler/

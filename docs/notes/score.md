@@ -203,7 +203,7 @@ ledger**); the phone layout of the HUD is in `touch.md`.
   No other caller passes `atk`: a blast, a mine, a cave-in or a Drop counts
   once per step.
 
-## The HUD (`08_hud.js`, `index.tpl.html`)
+## The HUD (`08_hud.js`, `frontend/index.tpl.html`)
 
 - **Where.** `#score` is a child of `#hud`, a sibling of `#vitals` and not
   inside it, at `left: 22px; top: 108px`: its left edge is the vitals', and
@@ -576,7 +576,7 @@ Interact at it calls `ledgerOpen()` (`zones.md`, **The lectern**).
 
 ## Tests
 
-- `node build.mjs && SCRIPT=$PWD/tests/t33.mjs node test.mjs smoke`, and t6
+- `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t33.mjs node frontend/test.mjs smoke`, and t6
   after any change here. t33 drives `DF.hitEnemy`, `DF.hurtPlayer` and
   `DF.sim` on cave 99: the chain lengths, the tiers for four and three, what
   a hit and a kill pay and at which tier, one attack through several
@@ -597,7 +597,7 @@ Interact at it calls `ledgerOpen()` (`zones.md`, **The lectern**).
   Each fails with any one of `startMove`'s number, `fire`'s stamp,
   `useSpecial`'s and `useTool`'s numbers, the melee and shot hits' `atk`
   or the execution's `scoreHit` taken out.
-- `node build.mjs && SCRIPT=$PWD/tests/t34.mjs node test.mjs smoke`: what a
+- `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t34.mjs node frontend/test.mjs smoke`: what a
   run counts. Attacks landed and damage dealt for two attacks through three
   husks and a kill, an attack on a paid-out enemy and on a born rat, A, B,
   A, a break emptying `landK`, `dot` and `foe` hits dealing nothing and a
@@ -653,7 +653,7 @@ Interact at it calls `ledgerOpen()` (`zones.md`, **The lectern**).
   presses under 350 ms apart past 350 ms from the opening still nothing,
   then the same click picking the row, and `DF.ledgerClose` guarded too;
   the desktop page has `__click` and `__key`, a real click and key press,
-  from `test.mjs`, and `__mouseDown` and `__mouseUp`, which t35 holds the
+  from `frontend/test.mjs`, and `__mouseDown` and `__mouseUp`, which t35 holds the
   left button with); the HUD
   hidden and the game standing still; a controller walking 60 rows; a world
   swap closing it, and `G.state = "ledger"` opening it. Before them, the sewer
@@ -679,8 +679,8 @@ Interact at it calls `ledgerOpen()` (`zones.md`, **The lectern**).
   gesture (with the entry it arms) answer; the answers lie clear of the
   four buttons with either line; a world swap under it closes it. Run it
   on the desktop page and as the smallest phone,
-  `DEVICE=iphone-se SCRIPT=$PWD/tests/t34.mjs node test.mjs smoke`.
-- Co-op's scores are checked by `tests/coop-wire.mjs`, `tests/coop-host.mjs`
+  `DEVICE=iphone-se SCRIPT=$PWD/frontend/tests/t34.mjs node frontend/test.mjs smoke`.
+- Co-op's scores are checked by `frontend/tests/coop-wire.mjs`, `frontend/tests/coop-host.mjs`
   (the host's own run untouched by a hit and a kill a page proposed, and
   each proxy's score only what its page sent), t27 (a lost pin's points,
   damage dealt and paid health taken back) and t28 (both scores on both
@@ -708,26 +708,26 @@ Interact at it calls `ledgerOpen()` (`zones.md`, **The lectern**).
   combo showing in the frames just after a break ends (that step draws real
   frames between the HUD's steps, so styles and the fade run as in play),
   and the win line.
-  Under touch (`node tests/touch-all.mjs tests/t33.mjs smoke`) the place,
+  Under touch (`node frontend/tests/touch-all.mjs frontend/tests/t33.mjs smoke`) the place,
   meter and fit steps check the layout's score box instead, and two more
   steps run: the ally in the row and the row beside the vitals (`touch.md`).
-- **Shots to look at:** `shots/t33-tierup.png` (0.1 s into a tier up to ×4:
+- **Shots to look at:** `frontend/shots/t33-tierup.png` (0.1 s into a tier up to ×4:
   the multiplier large and glowing, the streak across it),
-  `shots/t33-break.png` (0.25 s into a break: the block red and shaken),
-  `shots/t33-combo.png` (×8 at rest, orange, the meter at 60 %, `COMBO ×8`
+  `frontend/shots/t33-break.png` (0.25 s into a break: the block red and shaken),
+  `frontend/shots/t33-combo.png` (×8 at rest, orange, the meter at 60 %, `COMBO ×8`
   in the message area). A shot step pauses the block's animations at that
   time and holds `HUD.update` (`DF.HUD.held`) until the next step puts it
   back. The tests block Google Fonts, so the shots show the fallback fonts,
   not Marcellus SC and Barlow Condensed.
-- **The ledger's shots** (t34): `shots/t34-ledger.png` (ten runs, the
-  newest on show), `shots/t34-ledger-pinned.png` (the E Assassin best
+- **The ledger's shots** (t34): `frontend/shots/t34-ledger.png` (ten runs, the
+  newest on show), `frontend/shots/t34-ledger-pinned.png` (the E Assassin best
   pinned, a later E Assassin compared with it: every line but two red),
-  `shots/t34-ledger-empty.png` and `shots/iphone-se-t34-ledger-empty.png`
+  `frontend/shots/t34-ledger-empty.png` and `frontend/shots/iphone-se-t34-ledger-empty.png`
   (the line with Back beneath it, centred), and as the smallest
-  phone `shots/iphone-se-t34-ledger-list.png` (the list alone, Back under
-  it) and `shots/iphone-se-t34-ledger-run.png` (the run, `Runs` and Back).
-- **The leaving question's shots** (t34): `shots/t34-abandon.png` and
-  `shots/iphone-se-t34-abandon.png`, the question over the pause screen in
+  phone `frontend/shots/iphone-se-t34-ledger-list.png` (the list alone, Back under
+  it) and `frontend/shots/iphone-se-t34-ledger-run.png` (the run, `Runs` and Back).
+- **The leaving question's shots** (t34): `frontend/shots/t34-abandon.png` and
+  `frontend/shots/iphone-se-t34-abandon.png`, the question over the pause screen in
   cave E with the HUD under it: the heading, the line and the two answers
   in the upper half, centred.
 

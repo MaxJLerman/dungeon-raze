@@ -195,7 +195,7 @@ Each class's dodge becomes `{ dist, dur, ifr, tail }`. `cost` goes.
 
 ### Other places that read stamina
 
-- God mode (`src/dev/10_dev.js`) keeps posture at 0 instead of stamina full.
+- God mode (`frontend/src/dev/10_dev.js`) keeps posture at 0 instead of stamina full.
 - The host copy's `cls` event copies `maxPosture` and `posture`.
 - The D-enemy mash presses already cost no stamina; nothing changes there.
 
@@ -236,7 +236,7 @@ Each class's dodge becomes `{ dist, dur, ifr, tail }`. `cost` goes.
 
 ## Left to the builder
 
-- Field names, provided they are not declared twice across `src/`.
+- Field names, provided they are not declared twice across `frontend/src/`.
 - The exact bone or amber colour and the fade timing of the bar.
 - How the `dtail` state draws (it may reuse the end pose of the dodge).
 - The sparks of the counter hit.

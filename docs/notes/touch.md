@@ -6,17 +6,17 @@
   sprint `ring`, and the `vitals`, `map`, `boss` and `score` boxes for the HUD. It
   tries the requested size and steps down by 0.05, to 0.8 at the least, until
   `layoutProblems(L)` finds nothing. `L.scale` is the size it used.
-- **Every control comes from the layout.** Nothing else in `src/` holds a
+- **Every control comes from the layout.** Nothing else in `frontend/src/` holds a
   pixel position for a touch control. The overlay is an SVG drawn from
   `TOUCH.layout`, hit-testing is `hexContains` on the same entries, and
   `place()` writes the HUD boxes as inline styles. To add a button, add it to
   `TOUCH_BTNS` and `LOOK`, give it a spot in `layoutAt`, and make
-  `layoutProblems` pass on every device in `tests/devices.mjs`.
+  `layoutProblems` pass on every device in `frontend/tests/devices.mjs`.
 - The sizes, button positions and margins are in the comments and code of
   `layoutAt`. They derive from the short side of the screen. The button
   arrangement is one the owner drew on a OnePlus 13 (905 by 412): each
   button sits a set gap from the one it hangs off, in the direction that
-  layout had, and `tests/t13.mjs` holds it to within 3 px there.
+  layout had, and `frontend/tests/t13.mjs` holds it to within 3 px there.
 - **The Jump bar** is there only in a build with the jump (`height.md`): `jump`
   true gives `L.jump`, its box `{ x, y, w, h }`, and false or nothing gives
   `null` and every other number as it was before there was a jump. It is not in
@@ -91,7 +91,7 @@
   Back does not leave the page. `TOUCH.menuOpen`, which `openMenu` calls
   for a menu opened over the main menu, arms the entry too, so Back on the
   class screen, the room screen, How to play or Controls returns to the
-  main menu even before the first play (`tests/t30.mjs` checks it with a
+  main menu even before the first play (`frontend/tests/t30.mjs` checks it with a
   real `history.back()`, since a made-up `popstate` cannot tell). Back is
   not caught on the main menu itself; an entry left armed there (the
   menu's own Back button was used) takes one Back that does nothing. Each
@@ -159,7 +159,7 @@
   Tool buttons show them, and the boss name plate is held inside the boss box.
   The Healer's `HIDDEN` mark (`#veilM`, `player.md`) sits inside the vitals
   box at the right of the focus bar's row, so it needs no box of its own
-  (`shots/iphone-se-t36-hidden.png`).
+  (`frontend/shots/iphone-se-t36-hidden.png`).
 - **The score box** (`L.score`, `SCORE_H` = 22 px high) holds `#score`
   (`score.md`), placed by `place()` like the other HUD boxes. It has two
   places. Where the boss box sits beside the vitals it is a row under them,
@@ -215,16 +215,16 @@
 
 ## Tests
 
-- Run `tests/t13.mjs` after any change to `touchLayout`. It runs on the plain
-  desktop page: `SCRIPT=$PWD/tests/t13.mjs node test.mjs title`.
-- Run `tests/t55.mjs` on every device after any change to the Jump bar:
-  `JUMP=1 node tests/touch-all.mjs tests/t55.mjs`. Look at
-  `shots/oneplus-13-jump-bar.png` and `shots/pixel-5-jump-bar.png`. t13 holds
+- Run `frontend/tests/t13.mjs` after any change to `touchLayout`. It runs on the plain
+  desktop page: `SCRIPT=$PWD/frontend/tests/t13.mjs node frontend/test.mjs title`.
+- Run `frontend/tests/t55.mjs` on every device after any change to the Jump bar:
+  `JUMP=1 node frontend/tests/touch-all.mjs frontend/tests/t55.mjs`. Look at
+  `frontend/shots/oneplus-13-jump-bar.png` and `frontend/shots/pixel-5-jump-bar.png`. t13 holds
   the bar's place on every size of its sweep, with no `JUMP` needed. `t19` also
   passes with `JUMP=1`; `t14` counts eight hexagons and is for `jump=0`.
-- Run `tests/t14.mjs` on every device after any change to the touch controller,
+- Run `frontend/tests/t14.mjs` on every device after any change to the touch controller,
   the touch HUD or menus on small screens:
-  `node tests/touch-all.mjs tests/t14.mjs`. Touch steps send real touches, so
+  `node frontend/tests/touch-all.mjs frontend/tests/t14.mjs`. Touch steps send real touches, so
   they wait two animation frames before reading the result, compare positions
   with a tolerance, and read `TOUCH.owners` by iteration because the browser
   numbers pointers itself. Text from the template is compared with its
@@ -234,8 +234,8 @@
   time: on the iPads the change in sometimes came late, after the exit had
   begun, and the change out after the old 200 ms wait, so the step failed
   now and then.
-- Run `tests/t33.mjs` on every device after any change to the score box or
-  the touch row: `node tests/touch-all.mjs tests/t33.mjs smoke`. Under touch
+- Run `frontend/tests/t33.mjs` on every device after any change to the score box or
+  the touch row: `node frontend/tests/touch-all.mjs frontend/tests/t33.mjs smoke`. Under touch
   its HUD steps check the block against `L.score`: 12,345,678 at ×128 inside
   the box with only the hit count given way, the hit count shown at 12,345
   and ×8, the meter along the box's bottom, the ally in the row (sample text
@@ -244,9 +244,9 @@
   and, at 498 by 280 with 24 px insets, the row beside the vitals, solo and
   with the ally at the worst case. That step restores the size and insets
   in a `finally`. Another draws real frames through the end of a break and
-  checks that nothing of the combo shows just after it. Look at `shots/<device>-t33-combo.png`.
-- Run `tests/t35.mjs` on every device after any change to the prompt or
-  the lectern: `node tests/touch-all.mjs tests/t35.mjs hub`. Its "it works
+  checks that nothing of the combo shows just after it. Look at `frontend/shots/<device>-t33-combo.png`.
+- Run `frontend/tests/t35.mjs` on every device after any change to the prompt or
+  the lectern: `node frontend/tests/touch-all.mjs frontend/tests/t35.mjs hub`. Its "it works
   on a controller and a phone" step checks under touch that the lectern's
   prompt reads `TAP Read the ledger` in one line inside `L.prompt`, and
   that a real tap on it opens the ledger with nothing picked: quick, in
@@ -254,10 +254,10 @@
   records (the ledger stays open) and with 12 (nothing picked, pinned or
   filtered, no flip to the run), each of the slow ones followed by a
   separate tap on a row, which picks it, and one on Back, which closes
-  it; look at `shots/iphone-se-t35-lectern.png`.
-- Run `tests/t15.mjs` on every device to look at the controls over the hall
-  and over a fight. Open `shots/<device>-touch-hall.png` and
-  `shots/<device>-touch-fight.png` and check them by eye.
+  it; look at `frontend/shots/iphone-se-t35-lectern.png`.
+- Run `frontend/tests/t15.mjs` on every device to look at the controls over the hall
+  and over a fight. Open `frontend/shots/<device>-touch-hall.png` and
+  `frontend/shots/<device>-touch-fight.png` and check them by eye.
 
 ## Known problems
 

@@ -4,15 +4,15 @@
 
 **Goal:** Replace the Warden in the sewer's boss cavern with the crocodile, Old Sluicejaw: it hides under the water, surfaces with a warning, fights on land (rearing slam, bite chain, tail sweep, death roll), and dives at each 25% of health lost.
 
-**Architecture:** The crocodile is an `EDEF` boss with `EBEH.croc` hooks in `src/06b_ebeh.js`. A `step` hook owns its modes (`wait`, `under`, `rise`, `land`, `dive`) and lets the shared state machine run only in `land`, so its attacks, posture, stagger and execution are the shared boss path. Task 1 adds the few shared seams it needs (an attack filter hook, an arena boss, own phases, a kill message per boss), each a no-op for every existing type.
+**Architecture:** The crocodile is an `EDEF` boss with `EBEH.croc` hooks in `frontend/src/06b_ebeh.js`. A `step` hook owns its modes (`wait`, `under`, `rise`, `land`, `dive`) and lets the shared state machine run only in `land`, so its attacks, posture, stagger and execution are the shared boss path. Task 1 adds the few shared seams it needs (an attack filter hook, an arena boss, own phases, a kill message per boss), each a no-op for every existing type.
 
-**Tech Stack:** Plain JavaScript concatenated into one page (`node build.mjs`), own WebGL renderer, headless Chromium tests through `test.mjs`.
+**Tech Stack:** Plain JavaScript concatenated into one page (`node frontend/build.mjs`), own WebGL renderer, headless Chromium tests through `frontend/test.mjs`.
 
 **Spec:** `docs/superpowers/specs/2026-11-19-crocodile-boss-design.md` (part one only). `CLAUDE.md` holds the conventions.
 
 ## Global Constraints
 
-- All `src/*.js` share one scope: declare each name once. `node build.mjs` after every source change.
+- All `frontend/src/*.js` share one scope: declare each name once. `node frontend/build.mjs` after every source change.
 - No dependencies, no network, everything generated in code.
 - E's cave, enemies and tests do not change: t22's hashes of caves 1, 7 and 99 hold, t5, t6, t12 pass unchanged.
 - D stays out of `LIVE_GRADES`. Tests add it with `DF.LIVE_GRADES.add("D")` and remove it.
@@ -20,7 +20,7 @@
 - Every way of targeting an enemy skips `fall` and `hidden`; `safe` is not a target for damage.
 - No hit takes it past the next mark (75%, 50%, 25% of `def.hp`) until that mark is passed.
 - Name "Old Sluicejaw", threat 2, about 800 health. Every other number is a starting value for the playtest.
-- Commits: plain `feat:`/`fix:`/`test:`/`docs:` messages, no `Co-Authored-By` or `Claude-Session` trailers. Never commit `shots/`, `new-names.txt` or `tests/codes.local.*`.
+- Commits: plain `feat:`/`fix:`/`test:`/`docs:` messages, no `Co-Authored-By` or `Claude-Session` trailers. Never commit `frontend/shots/`, `new-names.txt` or `frontend/tests/codes.local.*`.
 - Update `CLAUDE.md` in each task for what it adds; `README.md` in Task 5.
 
 ## Review Focus
@@ -36,16 +36,16 @@
 ### Task 1: Shared seams for a boss with its own rules
 
 **Files:**
-- Modify: `src/06_game.js` (`chooseAtk` ~4040 and its call ~4417; the chase case's boss leash ~4336; the half-health phase block in `hitEnemy` ~2449; `kill`'s boss message ~2314; the spawn filter ~1848; the Warden's `EDEF` entry)
-- Modify: `src/06b_ebeh.js` (header comment: the new hook)
-- Create: `tests/t25.mjs`
+- Modify: `frontend/src/06_game.js` (`chooseAtk` ~4040 and its call ~4417; the chase case's boss leash ~4336; the half-health phase block in `hitEnemy` ~2449; `kill`'s boss message ~2314; the spawn filter ~1848; the Warden's `EDEF` entry)
+- Modify: `frontend/src/06b_ebeh.js` (header comment: the new hook)
+- Create: `frontend/tests/t25.mjs`
 
 **Interfaces:**
 - Produces: hook `atkOk(e, a, c) -> bool` in `EBEH`, read by `chooseAtk(e, dist, c)`: an attack the hook refuses is left out of the choice. `def.arena: true`: a boss whose chase gives up only when `!alive || !G.inBoss` (in place of the 38 m and 30 m limits). `def.ownPhases: true`: `hitEnemy`'s half-health phase change does not run. `def.fell`: the big message `kill` shows for a boss; the Warden gets `fell: "THE WARDEN FALLS"`. The spawn filter skips any `boss` type once `G.bossDead`, not only `"warden"`.
 
-- [ ] **Step 1: Write the failing tests in `tests/t25.mjs`**
+- [ ] **Step 1: Write the failing tests in `frontend/tests/t25.mjs`**
 
-Same step pattern as `tests/t24.mjs`: each step registers a test type `__k` (copy of `DF.EDEF.warden` with changes) inside a `try` and deletes it in `finally`. Header: `// Run with: SCRIPT=$PWD/tests/t25.mjs node test.mjs smoke`.
+Same step pattern as `frontend/tests/t24.mjs`: each step registers a test type `__k` (copy of `DF.EDEF.warden` with changes) inside a `try` and deletes it in `finally`. Header: `// Run with: SCRIPT=$PWD/frontend/tests/t25.mjs node frontend/test.mjs smoke`.
 
 - `"atkOk leaves refused attacks out"`: `__k` with `EBEH.__k = { atkOk: (e, a) => a !== e.def.atks.c1 }`; 200 calls of `DF.chooseAtk(e, 4, c)` at 4 m never return `atks.c1`; with no `atkOk` hook c1 comes up at least once.
 - `"an arena boss holds while the player is in the cavern"`: in a D run (seed 5) put `__k` (`arena: true`) at the cavern centre, aware, in `chase`, its post 35 m away; `G.inBoss = true`, player 40 m off: after `DF.sim(0.5)` it is still `chase`. Set the player outside the cavern so `G.inBoss` turns false: within 0.5 s its state is `return`. A plain boss copy without `arena` gives up at 40 m as today.
@@ -54,31 +54,31 @@ Same step pattern as `tests/t24.mjs`: each step registers a test type `__k` (cop
 
 - [ ] **Step 2: Run them and see them fail**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t25.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t25.mjs node frontend/test.mjs smoke`
 Expected: FAIL (`chooseAtk` ignores `atkOk`, the arena boss gives up, `__k` roars, the message is the Warden's).
 
-- [ ] **Step 3: Implement the four seams in `src/06_game.js`**, each reducing to today's code for a type without the flag or hook. Export `chooseAtk` on `DF` (`src/09_main.js`) if it is not already. Document `atkOk` in the `06b_ebeh.js` header.
+- [ ] **Step 3: Implement the four seams in `frontend/src/06_game.js`**, each reducing to today's code for a type without the flag or hook. Export `chooseAtk` on `DF` (`frontend/src/09_main.js`) if it is not already. Document `atkOk` in the `06b_ebeh.js` header.
 
 - [ ] **Step 4: Run t25, then the E suites**
 
-Run: `node build.mjs && for t in t25 t5 t6 t12 t22 t24; do SCRIPT=$PWD/tests/$t.mjs node test.mjs smoke || break; done`
+Run: `node frontend/build.mjs && for t in t25 t5 t6 t12 t22 t24; do SCRIPT=$PWD/frontend/tests/$t.mjs node frontend/test.mjs smoke || break; done`
 Expected: all PASS; t22 hashes unchanged.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/06_game.js src/06b_ebeh.js src/09_main.js tests/t25.mjs CLAUDE.md
+git add frontend/src/06_game.js frontend/src/06b_ebeh.js frontend/src/09_main.js frontend/tests/t25.mjs CLAUDE.md
 git commit -m "feat: an attack filter hook, arena bosses, own phases and a fall message per boss"
 ```
 
 ### Task 2: Old Sluicejaw's body, numbers and place in the cavern
 
 **Files:**
-- Modify: `src/06_game.js` (`EDEF.croc`)
-- Modify: `src/05b_dbodies.js` (`EFIG.croc`, `EPOSE.croc`)
-- Modify: `src/03c_sewer.js` (the boss spawn ~1535)
-- Modify: `tests/t22.mjs` (spawns hash; the dry-spawns check allows the crocodile in water), `tests/t23.mjs` and `tests/t24.mjs` (any "no E type but the Warden" check becomes "no E type")
-- Test: `tests/t25.mjs`
+- Modify: `frontend/src/06_game.js` (`EDEF.croc`)
+- Modify: `frontend/src/05b_dbodies.js` (`EFIG.croc`, `EPOSE.croc`)
+- Modify: `frontend/src/03c_sewer.js` (the boss spawn ~1535)
+- Modify: `frontend/tests/t22.mjs` (spawns hash; the dry-spawns check allows the crocodile in water), `frontend/tests/t23.mjs` and `frontend/tests/t24.mjs` (any "no E type but the Warden" check becomes "no E type")
+- Test: `frontend/tests/t25.mjs`
 
 **Interfaces:**
 - Consumes: Task 1's `arena`, `ownPhases`, `fell`.
@@ -102,38 +102,38 @@ croc: {
 
 `rear` has no `trig`: only the surfacing starts it (Task 3). `roll` is grabbed in Task 4; until then its act does nothing. The spawn becomes `{ type: "croc", x: boss.x, z: boss.z, yaw: ea, node: boss.id, kind: "boss" }` (the centre pool), and `S.wardenD` goes.
 
-- [ ] **Step 1: Write the failing tests in `tests/t25.mjs`**
+- [ ] **Step 1: Write the failing tests in `frontend/tests/t25.mjs`**
 
 - `"the cavern holds the crocodile, not the Warden"`: over D seeds 1 to 12, every sewer has exactly one `croc` spawn, of `kind: "boss"`, inside the cavern, and no `warden`; the cave (seed 99) still has its Warden.
-- `"the crocodile's body in every state"`: on a D run, stage the crocodile visible on the ring and draw it in `idle`, `chase`, `wind`/`act` of `rear`, `b1`, `tail` and `roll`, `stagger` and `dead`; `R.nodePos` of its head is above its body in `rear`'s act and every pose draws without error. Screenshots `shots/t25-croc-idle.png`, `t25-croc-rear.png`, `t25-croc-bite.png`, `t25-croc-tail.png`, `t25-croc-roll.png`.
+- `"the crocodile's body in every state"`: on a D run, stage the crocodile visible on the ring and draw it in `idle`, `chase`, `wind`/`act` of `rear`, `b1`, `tail` and `roll`, `stagger` and `dead`; `R.nodePos` of its head is above its body in `rear`'s act and every pose draws without error. Screenshots `frontend/shots/t25-croc-idle.png`, `t25-croc-rear.png`, `t25-croc-bite.png`, `t25-croc-tail.png`, `t25-croc-roll.png`.
 - `"a sewer frame stays in budget"`: with the crocodile drawn in the cavern, `R.stats.tris` stays under cave 99's whole draw (t22's number).
 
 - [ ] **Step 2: Run them and see them fail**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t25.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t25.mjs node frontend/test.mjs smoke`
 Expected: FAIL (no `croc` type).
 
 - [ ] **Step 3: Add `EDEF.croc`, `EFIG.croc` and `EPOSE.croc`, and the spawn.** The figure is primitive-built and original: long low body, heavy tail of tapering segments, four short legs, a long two-part jaw (`f.jaw` opens for bites), dark green-black with a pale belly, `f.rim` and `f.eye` set. Poses: walking low, rearing on the hind legs (`rear`), jaw snaps (`b1`..`b3`), the tail sweep (body turning with the tail), the roll (the body turning about its long axis), stagger, dead on its back.
 
 - [ ] **Step 4: Update t22, t23, t24 and run the suites**
 
-Run: `node build.mjs && for t in t25 t22 t23 t24 t10; do SCRIPT=$PWD/tests/$t.mjs node test.mjs smoke || break; done`
+Run: `node frontend/build.mjs && for t in t25 t22 t23 t24 t10; do SCRIPT=$PWD/frontend/tests/$t.mjs node frontend/test.mjs smoke || break; done`
 Expected: all PASS. Only t22's spawns hash moved (record the new values). Look at the `t25-croc-*` shots.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/06_game.js src/05b_dbodies.js src/03c_sewer.js tests/t22.mjs tests/t23.mjs tests/t24.mjs tests/t25.mjs CLAUDE.md
+git add frontend/src/06_game.js frontend/src/05b_dbodies.js frontend/src/03c_sewer.js frontend/tests/t22.mjs frontend/tests/t23.mjs frontend/tests/t24.mjs frontend/tests/t25.mjs CLAUDE.md
 git commit -m "feat: Old Sluicejaw's body takes the Warden's place in the sewer cavern (t22 spawns hash moves)"
 ```
 
 ### Task 3: Under, rising and on land
 
 **Files:**
-- Modify: `src/06b_ebeh.js` (`CROC`, `EBEH.croc`, the functions below)
-- Modify: `src/07b_dfx.js` (`drawWakes`), `src/07_render.js` (call it)
-- Modify: `src/09_main.js` (export `CROC`, `crocShores`, `crocFoot`, `crocPickSpot`)
-- Test: `tests/t25.mjs`
+- Modify: `frontend/src/06b_ebeh.js` (`CROC`, `EBEH.croc`, the functions below)
+- Modify: `frontend/src/07b_dfx.js` (`drawWakes`), `frontend/src/07_render.js` (call it)
+- Modify: `frontend/src/09_main.js` (export `CROC`, `crocShores`, `crocFoot`, `crocPickSpot`)
+- Test: `frontend/tests/t25.mjs`
 
 **Interfaces:**
 - Consumes: `EDEF.croc` (Task 2), `atkOk` (Task 1), `waterFoot`/`keepFooting`/`eStep` (existing).
@@ -156,7 +156,7 @@ Rules (the spec's "Starting", "Under the water", "Surfacing" and "On land"):
 - `state === "return"` (the shared give-up when `G.inBoss` turns false) and a respawn call `crocReset`.
 - `drawWakes` (`07b_dfx.js`, effects only): in `under`, a V of foam sprites behind its heading and a few bubbles over it; in `rise`, bubbles boiling up and a widening ring at `e.spot`.
 
-- [ ] **Step 1: Write the failing tests in `tests/t25.mjs`**
+- [ ] **Step 1: Write the failing tests in `frontend/tests/t25.mjs`**
 
 Each on a D run, seed 5, the player placed on the ring.
 - `"it waits under until the player enters the cavern"`: before entry `e.mode === "wait"`, `e.hidden`, the boss bar hidden; after the player steps inside, `e.aware`, the bar shows, `e.mode === "under"`.
@@ -171,29 +171,29 @@ Each on a D run, seed 5, the player placed on the ring.
 
 - [ ] **Step 2: Run and see them fail**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t25.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t25.mjs node frontend/test.mjs smoke`
 Expected: FAIL (no modes).
 
-- [ ] **Step 3: Implement `CROC`, `crocShores`, `crocPickSpot`, `crocFoot`, `crocReset` and `EBEH.croc` (`step`, `atkOk`, `wind`, `act`, `foot`) in `src/06b_ebeh.js`, and `drawWakes`.**
+- [ ] **Step 3: Implement `CROC`, `crocShores`, `crocPickSpot`, `crocFoot`, `crocReset` and `EBEH.croc` (`step`, `atkOk`, `wind`, `act`, `foot`) in `frontend/src/06b_ebeh.js`, and `drawWakes`.**
 
 - [ ] **Step 4: Run the suites**
 
-Run: `node build.mjs && for t in t25 t24 t23 t22 t6 t12 t21 t20; do SCRIPT=$PWD/tests/$t.mjs node test.mjs smoke || break; done`
+Run: `node frontend/build.mjs && for t in t25 t24 t23 t22 t6 t12 t21 t20; do SCRIPT=$PWD/frontend/tests/$t.mjs node frontend/test.mjs smoke || break; done`
 Expected: all PASS. Look at `t25-wake` and `t25-rise`.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/06b_ebeh.js src/07b_dfx.js src/07_render.js src/09_main.js tests/t25.mjs CLAUDE.md
+git add frontend/src/06b_ebeh.js frontend/src/07b_dfx.js frontend/src/07_render.js frontend/src/09_main.js frontend/tests/t25.mjs CLAUDE.md
 git commit -m "feat: Old Sluicejaw swims under, surfaces with a warning and fights on land"
 ```
 
 ### Task 4: The death roll
 
 **Files:**
-- Modify: `src/06b_ebeh.js` (`EBEH.croc.act` for kind `"roll"`, `crocRollSpot`, `CROC` additions)
-- Modify: `src/05b_dbodies.js` (the roll pose while holding)
-- Test: `tests/t25.mjs`
+- Modify: `frontend/src/06b_ebeh.js` (`EBEH.croc.act` for kind `"roll"`, `crocRollSpot`, `CROC` additions)
+- Modify: `frontend/src/05b_dbodies.js` (the roll pose while holding)
+- Test: `frontend/tests/t25.mjs`
 
 **Interfaces:**
 - Consumes: `grabPlayer(e, { dps, tx, tz, speed })`, `HOLD`, `releaseHold()` (existing); Task 3's modes and `crocFoot`.
@@ -201,7 +201,7 @@ git commit -m "feat: Old Sluicejaw swims under, surfaces with a warning and figh
 
 Rules: the act lunges as the siren's grab does and, in reach, in its arc and in sight, calls `hurtPlayer(a.dmg, e, a)` and then `grabPlayer` toward `crocRollSpot`; on success its state is `hold` and it moves beside the player to the spot through `eStep`, drawn rolling. When the hold ends, however it ended, `e.rollCD = CROC.rollCD`, and the step walks it to the nearest dry footing point before the shared states run again; then `e.wet = false`. The roll does not stop `e.landT`.
 
-- [ ] **Step 1: Write the failing tests in `tests/t25.mjs`**
+- [ ] **Step 1: Write the failing tests in `frontend/tests/t25.mjs`**
 
 - `"the death roll drags the player into the water"`: crocodile on land facing a player 3 m in front, `e.state = "wind"`, `e.atk = atks.roll`: within the wind and act the player is `held`, `p.hold.by === e`; after 1 s the player is in water (`waterAt >= 0.5`) and has lost about `CROC.rollDps` per second (± one tick).
 - `"mashing dodge breaks the roll"`: tap dodge every 0.1 s: the hold ends before `HOLD.max`; `e.rollCD` is about `CROC.rollCD`; `chooseAtk` never gives `roll` while it is above 0.
@@ -212,29 +212,29 @@ Rules: the act lunges as the siren's grab does and, in reach, in its arc and in 
 
 - [ ] **Step 2: Run and see them fail**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t25.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t25.mjs node frontend/test.mjs smoke`
 Expected: FAIL (the roll does nothing).
 
 - [ ] **Step 3: Implement the roll act, `crocRollSpot`, the climb-out and the hold pose.**
 
 - [ ] **Step 4: Run the suites**
 
-Run: `node build.mjs && for t in t25 t24 t6; do SCRIPT=$PWD/tests/$t.mjs node test.mjs smoke || break; done; SCRIPT=$PWD/tests/t18.mjs node test.mjs hub`
+Run: `node frontend/build.mjs && for t in t25 t24 t6; do SCRIPT=$PWD/frontend/tests/$t.mjs node frontend/test.mjs smoke || break; done; SCRIPT=$PWD/frontend/tests/t18.mjs node frontend/test.mjs hub`
 Expected: all PASS. Look at `t25-roll`.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/06b_ebeh.js src/05b_dbodies.js tests/t25.mjs CLAUDE.md
+git add frontend/src/06b_ebeh.js frontend/src/05b_dbodies.js frontend/tests/t25.mjs CLAUDE.md
 git commit -m "feat: Old Sluicejaw's death roll drags the player into the water"
 ```
 
 ### Task 5: The 25% marks
 
 **Files:**
-- Modify: `src/06b_ebeh.js` (`EBEH.croc.hit`, `crocNextMark`, the mark in `step`)
+- Modify: `frontend/src/06b_ebeh.js` (`EBEH.croc.hit`, `crocNextMark`, the mark in `step`)
 - Modify: `CLAUDE.md`, `README.md`
-- Test: `tests/t25.mjs`
+- Test: `frontend/tests/t25.mjs`
 
 **Interfaces:**
 - Consumes: the `hit` hook (`null | { dmg, post, blocked }`), Task 3's `dive` and `crocReset`, `releaseHold()`.
@@ -242,7 +242,7 @@ git commit -m "feat: Old Sluicejaw's death roll drags the player into the water"
 
 Rules: the hit hook caps `dmg` so `e.hp - dmg >= crocNextMark(e)` (posture unchanged), for every source including `dot` and executions. At the start of `step`, when `e.hp <= crocNextMark(e)` and the player is not executing it: `e.marks++`, a hold of its ends through `releaseHold()`, its attack is dropped, and it goes `dive` at once (part two will put the tunnel phase here). While the player is executing it, the mark waits for the execution to end.
 
-- [ ] **Step 1: Write the failing tests in `tests/t25.mjs`**
+- [ ] **Step 1: Write the failing tests in `frontend/tests/t25.mjs`**
 
 - `"no hit passes a mark"`: on land at full health, `DF.hitEnemy(e, 500, 0, { heavy: true })`: `e.hp === 600`; same for a `dot` hit and a blast (`DF.explode`) from 600 + 1: hp stops at 600.
 - `"a mark breaks off and dives"`: hit it to 600 mid-`wind` of `b1`: next step `e.marks === 1`, mode `dive` or `under`, no attack lands after.
@@ -252,7 +252,7 @@ Rules: the hit hook caps `dmg` so `e.hp - dmg >= crocNextMark(e)` (posture uncha
 
 - [ ] **Step 2: Run and see them fail**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t25.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t25.mjs node frontend/test.mjs smoke`
 Expected: FAIL (no cap).
 
 - [ ] **Step 3: Implement `crocNextMark`, the hit hook and the mark in `step`.**
@@ -263,12 +263,12 @@ Expected: FAIL (no cap).
 
 - [ ] **Step 5: Run every suite**
 
-Run: `node build.mjs && for t in t25 t24 t23 t22 t21 t20 t16 t12 t10 t6 t5; do SCRIPT=$PWD/tests/$t.mjs node test.mjs smoke || break; done; for t in t8 t18; do SCRIPT=$PWD/tests/$t.mjs node test.mjs hub || break; done`
+Run: `node frontend/build.mjs && for t in t25 t24 t23 t22 t21 t20 t16 t12 t10 t6 t5; do SCRIPT=$PWD/frontend/tests/$t.mjs node frontend/test.mjs smoke || break; done; for t in t8 t18; do SCRIPT=$PWD/frontend/tests/$t.mjs node frontend/test.mjs hub || break; done`
 Expected: all PASS.
 
 - [ ] **Step 6: Commit**
 
 ```bash
-git add src/06b_ebeh.js tests/t25.mjs CLAUDE.md README.md
+git add frontend/src/06b_ebeh.js frontend/tests/t25.mjs CLAUDE.md README.md
 git commit -m "feat: Old Sluicejaw dives at each quarter of its health, and no hit passes a mark"
 ```

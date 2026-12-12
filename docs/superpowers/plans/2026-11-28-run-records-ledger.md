@@ -4,9 +4,9 @@
 
 **Goal:** Every cleared run is saved with its breakdown, a ledger screen lists the runs and compares any two, and leaving a run whose boss is alive asks "are you sure?" first.
 
-**Architecture:** `G.run` (stage 1) gains the counters a record needs, filled at the same choke points. A new core file `src/06e_records.js` turns `G.run` into a record and keeps the store under its own `localStorage` key; `runEnd()` is called at the top of `resetRun` and at the solo exit gate, so every way out of a dungeon passes through it. The ledger is a screen of its own in `src/08f_ledger.js`, opened by core setting `G.state = "ledger"` as the gate's question is. The leaving question is a second small screen in `09_main.js`.
+**Architecture:** `G.run` (stage 1) gains the counters a record needs, filled at the same choke points. A new core file `frontend/src/06e_records.js` turns `G.run` into a record and keeps the store under its own `localStorage` key; `runEnd()` is called at the top of `resetRun` and at the solo exit gate, so every way out of a dungeon passes through it. The ledger is a screen of its own in `frontend/src/08f_ledger.js`, opened by core setting `G.state = "ledger"` as the gate's question is. The leaving question is a second small screen in `09_main.js`.
 
-**Tech Stack:** Plain JS concatenated by `build.mjs`, Playwright tests through `test.mjs`.
+**Tech Stack:** Plain JS concatenated by `frontend/build.mjs`, Playwright tests through `frontend/test.mjs`.
 
 **Spec:** `docs/superpowers/specs/2026-11-28-score-combo-library-design.md` (stage 2). Built on `2026-11-28-score-combo.md`; `2026-11-28-library.md` follows.
 
@@ -14,14 +14,14 @@
 
 ## Global Constraints
 
-- Read `docs/notes/score.md`, `zones.md`, `coop.md`, `controller.md`, `touch.md`, `input.md` and `dev-menu.md` before editing their systems. `node build.mjs` after every source change.
+- Read `docs/notes/score.md`, `zones.md`, `coop.md`, `controller.md`, `touch.md`, `input.md` and `dev-menu.md` before editing their systems. `node frontend/build.mjs` after every source change.
 - Files `01` to `06` are the co-op host copy: no DOM, no name from a file of `07` on. `06e_records.js` is in it; `localStorage` is `undefined` there, so every read and write is inside `try`. Nothing in it runs when `NET && NET.host`.
-- A name is declared once across `src/`. New names here: `RUNS_KEY`, `RUNS_KEEP`, `runsAll`, `runsKeep`, `runsAdd`, `runBestKey`, `runRecord`, `runEnd`, `runAtStake`, `LG`, `ledgerRender`, `ledgerPick`, `ledgerPin`, `ledgerFilter`, `ledgerClose`, `leaveAsk`, `abandonAnswer`, the states `"ledger"` and `"abandon"`.
+- A name is declared once across `frontend/src/`. New names here: `RUNS_KEY`, `RUNS_KEEP`, `runsAll`, `runsKeep`, `runsAdd`, `runBestKey`, `runRecord`, `runEnd`, `runAtStake`, `LG`, `ledgerRender`, `ledgerPick`, `ledgerPin`, `ledgerFilter`, `ledgerClose`, `leaveAsk`, `abandonAnswer`, the states `"ledger"` and `"abandon"`.
 - The store's key is exactly `dungeon-raze.runs.v1`. It never touches `dungeon-raze.v2`.
 - **Only a cleared run is recorded.** Kept: the newest `RUNS_KEEP = 50`, plus the highest-scoring run of each gate, class and mode (solo, co-op) for good.
 - Copy, exact. The leaving question: heading `Abandon the run?`, line `Its score will not be recorded.`, or for a co-op host's Return to base `Both of you go back and the score is not recorded.`, buttons `Abandon` and `Keep fighting`. The ledger: chips `ALL GATES` and `GATE E`; row tags `co-op`, `Best`, `Pinned`; section headings `Combo`, `Fighting`, `Kills by enemy`, `Boss · <name>`; buttons `COMPARE WITH THIS RUN`, `UNPIN`, `Back`; empty line `No runs recorded yet.` **The ledger has no title and no subheading.**
 - New per-run state is cleared in `resetRun()`. A world that goes under either new screen takes the screen with it.
-- The notes go in the same commit as the code. `tests/t34.mjs` gets a row in `README.md`. Never commit a plain plaque code. No Claude trailers in commits.
+- The notes go in the same commit as the code. `frontend/tests/t34.mjs` gets a row in `README.md`. Never commit a plain plaque code. No Claude trailers in commits.
 
 ## Review Focus
 
@@ -36,16 +36,16 @@
 ### Task 1: What a run counts
 
 **Files:**
-- Modify: `src/06a_score.js` (`runFresh`, `scoreHit`, `scoreKill`, `scoreHurt`, `scoreUpdate`), `src/06_game.js` (`newRun`, the `PARRY` and `PERFECT DODGE` lines of `hurtPlayer`, `playerDie`, `kill`), `src/07c_coopclient.js` (the kill branch of `coopApply`), `docs/notes/score.md`
-- Create: `tests/t34.mjs`
+- Modify: `frontend/src/06a_score.js` (`runFresh`, `scoreHit`, `scoreKill`, `scoreHurt`, `scoreUpdate`), `frontend/src/06_game.js` (`newRun`, the `PARRY` and `PERFECT DODGE` lines of `hurtPlayer`, `playerDie`, `kill`), `frontend/src/07c_coopclient.js` (the kill branch of `coopApply`), `docs/notes/score.md`
+- Create: `frontend/tests/t34.mjs`
 
 **Interfaces:**
 - Produces, on `G.run`: `gate` (the grade, set by `newRun` after `resetRun`; `null` in the hall), `coop` (`!!NET` at the same moment), `kills` (`{ type: n }`), `landed` (distinct attacks that hit anything but the dummy), `dealt` (health taken off enemies, unrounded), `taken` (health the player lost, chip included), `parry`, `dodge`, `deaths`, `boss` (`{ type, secs, taken, deaths, tier }` or `null` until the fight starts), `saved` (false).
 - The fight is on while `G.inBoss && !G.bossDead`. (The spec's intent was the moment the boss is first seen. `G.bossSeen` is set only in `alertE`, where the enemies think, which in co-op is the host; check before relying on it on a page. `G.inBoss` is worked out on every page from where the player stands, so the chamber is used.) `boss.type` is the type of the world's boss spawn; `secs` adds up in `scoreUpdate`; `taken` in `scoreHurt`; `deaths` in `playerDie`; `tier` is the highest tier held while it is on.
 - A kill is counted in `kills` for every enemy but the dummy, paying or not: solo in `kill`, on a page where the host's event names this player.
 
-- [ ] **Step 1: Failing tests in `tests/t34.mjs`** (`smoke` mode): "a run counts its fighting" (two attacks through three husks and one kill give `landed === 2`, `dealt` the health removed, `kills.husk === 1`; a hit on the dummy changes nothing); "it counts what the player suffers" (a blocked hit adds its chip to `taken` and an open hit its damage; a parry and a perfect dodge add to `parry` and `dodge`; a death to `deaths`); "the boss fight is timed while the player is in the chamber" (put in the chamber with the Warden alive, `DF.sim(3)` gives `boss.secs` within 0.1 of 3 and `boss.type === "warden"`; outside it stops; a hit taken inside adds to `boss.taken`, a death to `boss.deaths`); "the run knows its gate" (`gate === "E"` in a cave, `null` in the hall, `coop === false`).
-- [ ] **Step 2: Run** `node build.mjs && SCRIPT=$PWD/tests/t34.mjs node test.mjs smoke`. Expected: FAIL.
+- [ ] **Step 1: Failing tests in `frontend/tests/t34.mjs`** (`smoke` mode): "a run counts its fighting" (two attacks through three husks and one kill give `landed === 2`, `dealt` the health removed, `kills.husk === 1`; a hit on the dummy changes nothing); "it counts what the player suffers" (a blocked hit adds its chip to `taken` and an open hit its damage; a parry and a perfect dodge add to `parry` and `dodge`; a death to `deaths`); "the boss fight is timed while the player is in the chamber" (put in the chamber with the Warden alive, `DF.sim(3)` gives `boss.secs` within 0.1 of 3 and `boss.type === "warden"`; outside it stops; a hit taken inside adds to `boss.taken`, a death to `boss.deaths`); "the run knows its gate" (`gate === "E"` in a cave, `null` in the hall, `coop === false`).
+- [ ] **Step 2: Run** `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t34.mjs node frontend/test.mjs smoke`. Expected: FAIL.
 - [ ] **Step 3: Implement** to the interfaces above.
 - [ ] **Step 4: Run** t34 and t33. Expected: PASS.
 - [ ] **Step 5: Commit** `feat: a run counts what its record needs`.
@@ -53,9 +53,9 @@
 ### Task 2: The store
 
 **Files:**
-- Create: `src/06e_records.js`
-- Modify: `src/06_game.js` (`resetRun`, the solo exit gate where `G.state = "win"` is set), `src/09_main.js` (`DF`), `docs/notes/score.md`, `docs/notes/dev-menu.md` (one more reader of `DEV.noSave()`), `README.md`
-- Test: `tests/t34.mjs`
+- Create: `frontend/src/06e_records.js`
+- Modify: `frontend/src/06_game.js` (`resetRun`, the solo exit gate where `G.state = "win"` is set), `frontend/src/09_main.js` (`DF`), `docs/notes/score.md`, `docs/notes/dev-menu.md` (one more reader of `DEV.noSave()`), `README.md`
+- Test: `frontend/tests/t34.mjs`
 
 **Interfaces:**
 - Consumes: `G.run` as Task 1 leaves it, `G.runT`, `G.deaths`, `G.bossDead`, `G.player.clsId`, `DEV.noSave()`.
@@ -80,18 +80,18 @@
   - "a write that fails keeps the record for the session": with `localStorage.setItem` replaced by a function that throws, `runsAdd` does not throw and `runsAll()` holds the record.
   - "two runs in one millisecond are both kept".
   - "the settings are untouched": `localStorage["dungeon-raze.v2"]` is byte for byte the same before and after an add and a drop.
-  - In `tests/t28.mjs`: "a cleared run for two is recorded on the page" (with the Warden dead, the trip back to the hall leaves one record with `coop: true` and `mate` holding the bot's class and score; the room ending in the dungeon with the boss dead does the same; either with the boss alive leaves none).
+  - In `frontend/tests/t28.mjs`: "a cleared run for two is recorded on the page" (with the Warden dead, the trip back to the hall leaves one record with `coop: true` and `mate` holding the bot's class and score; the room ending in the dungeon with the boss dead does the same; either with the boss alive leaves none).
 - [ ] **Step 2: Run** t34. Expected: the new steps FAIL.
 - [ ] **Step 3: Implement `06e_records.js`** and the two calls to `runEnd`.
-- [ ] **Step 4: Run** t34, t8, t28, t30 (`title`), `node tests/t26-build.mjs`, `node tests/coop-host.mjs`. Expected: PASS.
+- [ ] **Step 4: Run** t34, t8, t28, t30 (`title`), `node frontend/tests/t26-build.mjs`, `node frontend/tests/coop-host.mjs`. Expected: PASS.
 - [ ] **Step 5: Commit** `feat: cleared runs are recorded`.
 
 ### Task 3: The ledger screen
 
 **Files:**
-- Create: `src/08f_ledger.js`
-- Modify: `index.tpl.html` (`#scr-ledger` and its CSS), `src/09_main.js` (`SCREENS`, `show`, the frame loop's sync of states core sets, the key handler, `DF`), `src/06_game.js` (`resetRun`: a `"ledger"` state goes back to `"play"`, as `"enter"` does), `src/08d_pad.js` (B), `src/08c_touch.js` (Back), `src/07c_coopclient.js` (`coopTravel`'s swap closes it), `docs/notes/score.md`, `docs/notes/zones.md`
-- Test: `tests/t34.mjs`
+- Create: `frontend/src/08f_ledger.js`
+- Modify: `frontend/index.tpl.html` (`#scr-ledger` and its CSS), `frontend/src/09_main.js` (`SCREENS`, `show`, the frame loop's sync of states core sets, the key handler, `DF`), `frontend/src/06_game.js` (`resetRun`: a `"ledger"` state goes back to `"play"`, as `"enter"` does), `frontend/src/08d_pad.js` (B), `frontend/src/08c_touch.js` (Back), `frontend/src/07c_coopclient.js` (`coopTravel`'s swap closes it), `docs/notes/score.md`, `docs/notes/zones.md`
+- Test: `frontend/tests/t34.mjs`
 
 **Interfaces:**
 - Consumes: `runsAll()`, `runBestKey`, `CLASSES`, `EDEF`, `GRADE_IDS`, `play()`.
@@ -123,8 +123,8 @@
 ### Task 4: Leaving a run asks first
 
 **Files:**
-- Modify: `index.tpl.html` (`#scr-abandon`, centred as `#scr-enter` is), `src/09_main.js` (`SCREENS`, `show`, the HUD's show list, `leaveAsk`, `abandonAnswer`, the clicks of `#btnBase`, `#btnExit`, `#btnDeadBase`, `#btnDeadExit`, the key handler, `DF`), `src/06_game.js` (the line in `update` that sets `G.state = "dead"` leaves `"abandon"` alone), `src/07c_coopclient.js` (`coopTravel`'s swap closes it), `src/08d_pad.js` (B), `src/08c_touch.js` (Back), `docs/notes/zones.md`, `docs/notes/coop.md`
-- Test: `tests/t34.mjs`; changed: `tests/t8.mjs`, `tests/t30.mjs`, `tests/t28.mjs`, `tests/coop-e2e.mjs`
+- Modify: `frontend/index.tpl.html` (`#scr-abandon`, centred as `#scr-enter` is), `frontend/src/09_main.js` (`SCREENS`, `show`, the HUD's show list, `leaveAsk`, `abandonAnswer`, the clicks of `#btnBase`, `#btnExit`, `#btnDeadBase`, `#btnDeadExit`, the key handler, `DF`), `frontend/src/06_game.js` (the line in `update` that sets `G.state = "dead"` leaves `"abandon"` alone), `frontend/src/07c_coopclient.js` (`coopTravel`'s swap closes it), `frontend/src/08d_pad.js` (B), `frontend/src/08c_touch.js` (Back), `docs/notes/zones.md`, `docs/notes/coop.md`
+- Test: `frontend/tests/t34.mjs`; changed: `frontend/tests/t8.mjs`, `frontend/tests/t30.mjs`, `frontend/tests/t28.mjs`, `frontend/tests/coop-e2e.mjs`
 
 **Interfaces:**
 - Consumes: `runAtStake()`, `toBase()`, `toTitle()`, `coopLeads()`, `ENTER_GUARD`.
@@ -134,7 +134,7 @@
   - `abandonAnswer(yes)`: does nothing off the screen or within `ENTER_GUARD` (350 ms) of it opening, and a press inside the guard starts the guard again. Yes does the remembered act. No shows the state it came from.
   - Keys: Enter answers as the focused button, and Keep fighting with none focused. Esc is Keep fighting. Space answers nothing. A controller's B and the touch Back gesture are Keep fighting, and Back re-arms.
 
-- [ ] **Step 1: Failing tests** in `tests/t34.mjs`:
+- [ ] **Step 1: Failing tests** in `frontend/tests/t34.mjs`:
   - "leaving a run asks first": `#btnBase` and `#btnExit` from pause, and `#btnDeadBase` and `#btnDeadExit` from the death screen, in cave E 99 each show `Abandon the run?` over `Its score will not be recorded.` and leave the cave as it was.
   - "Abandon leaves and Keep fighting returns": after the guard, `#btnAbandon` does what the button did (the hall, or the main menu) and writes no record; `#btnKeep` shows the pause screen again, or the death screen with the player still dead.
   - "nothing is asked where nothing is lost": in the hall, and in a cave whose boss is dead, the buttons act at once.
@@ -147,7 +147,7 @@
 - [ ] **Step 2: Run** t34 and t28. Expected: the new steps FAIL.
 - [ ] **Step 3: Implement** to the interfaces above.
 - [ ] **Step 4: The scripts that leave a run with its boss alive answer the question**, each after the guard, with `#btnAbandon`: t8 "hall screens" (both clicks), t30 "exit from a cave", "exit from death" and "the class picked after an exit is the one played", t28's Return to base step, and coop-e2e's two exits from cave E. t26's exit from the dev fight is not asked (`DEV.noSave()`); leave it.
-- [ ] **Step 5: Run** t34 (desktop and `DEVICE=iphone-se`), t8 (desktop and `DEVICE=iphone-se`), t14 on `DEVICE=moto-g4`, t16, t17, t26, t28, t30 (desktop and `DEVICE=iphone-se`), `node tests/coop-e2e.mjs`. Expected: all pass as on `main` (t8 as a phone still fails "hall HUD" only).
+- [ ] **Step 5: Run** t34 (desktop and `DEVICE=iphone-se`), t8 (desktop and `DEVICE=iphone-se`), t14 on `DEVICE=moto-g4`, t16, t17, t26, t28, t30 (desktop and `DEVICE=iphone-se`), `node frontend/tests/coop-e2e.mjs`. Expected: all pass as on `main` (t8 as a phone still fails "hall HUD" only).
 - [ ] **Step 6: Update the notes**: `zones.md` (the two new states, the question, and remove the known problem that says leaving asks nothing), `coop.md` (the host's wording, the death override, the trip), `score.md` (records, the store, the ledger, how to run t34). **Commit** `feat: leaving a run asks first`.
 
 ### Task 5: The whole branch

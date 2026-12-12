@@ -1,4 +1,4 @@
-# Online play, Phase 0 (`07g_linklog.js`, `tools/host-bench.mjs`, `spike/`)
+# Online play, Phase 0 (`07g_linklog.js`, `frontend/tools/host-bench.mjs`, `spike/`)
 
 Co-op rooms are moving from the host player's page to a server. The design is
 `docs/superpowers/specs/2026-12-01-online-play-design.md` (the spec below) and
@@ -9,11 +9,11 @@ measurements, and the place their results are written.
 
 What was built for Phase 0, and where its detail lives:
 
-- **The link log** (`src/07g_linklog.js`, fed by `07c`, copied out by two
+- **The link log** (`frontend/src/07g_linklog.js`, fed by `07c`, copied out by two
   buttons in `08e`). Every co-op page keeps 10 s windows of round trip,
   snapshot gaps, holds and frame time. `coop.md`, "The link log".
-- **The host module** (`dist/host.mjs`, written by every build) and its bench
-  (`tools/host-bench.mjs`). `coop.md`, "The host copy".
+- **The host module** (`frontend/dist/host.mjs`, written by every build) and its bench
+  (`frontend/tools/host-bench.mjs`). `coop.md`, "The host copy".
 - **The room spike** (`spike/`, throwaway): one room driver, a Node shell, a
   Durable Object shell, scripted players and a load script that prints the
   hosting gate's marks. `spike/README.md`.
@@ -253,9 +253,9 @@ half.
 
       git pull
       npm install
-      node build.mjs
+      node frontend/build.mjs
 
-  `node build.mjs` is needed: the spike imports `dist/host.mjs`, and `dist/`
+  `node frontend/build.mjs` is needed: the spike imports `frontend/dist/host.mjs`, and `frontend/dist/`
   is not committed.
 
 **1. Deploy it.**
@@ -404,7 +404,7 @@ way you prefer), git, and the repository (`MaxJLerman/dungeon-raze` on
 GitHub, cloned the way you clone it on the Mac). Then, in it:
 
     npm install
-    node build.mjs
+    node frontend/build.mjs
 
 Build from the same commit the Pages site was published from (`main` after
 the merge), so that a real page joining the box has the same build stamp.
@@ -412,7 +412,7 @@ the merge), so that a real page joining the box has the same build stamp.
 **1. The bench** (the step time and memory on this hardware, notes 9):
 
     mkdir -p reports/online-sessions
-    node --expose-gc tools/host-bench.mjs | tee reports/online-sessions/<date>-homebox-bench.txt
+    node --expose-gc frontend/tools/host-bench.mjs | tee reports/online-sessions/<date>-homebox-bench.txt
     lscpu >> reports/online-sessions/<date>-homebox-bench.txt
     free -h >> reports/online-sessions/<date>-homebox-bench.txt
 
@@ -522,8 +522,8 @@ Node 22.13.1, build `d78cbdb8`) for 2 minutes, not 30; the full output is in
 | Ticks with no time passed | 0 | 0 (local dev's clock runs freely) |
 | No room reset | none | none |
 | Sent per room | about 12 kB/s | about 12 kB/s |
-| Host step | p99 about 1 ms in the run; 1.8 ms p99 in `tools/host-bench.mjs` | whole ms only: p99 1 to 3 ms |
-| Memory | 44.8 MB of heap per big-cave room (`tools/host-bench.mjs`; after `feat/figures-off-host` a room measured 41.7 MB); the server about 240 MB resident with two | not readable from inside |
+| Host step | p99 about 1 ms in the run; 1.8 ms p99 in `frontend/tools/host-bench.mjs` | whole ms only: p99 1 to 3 ms |
+| Memory | 44.8 MB of heap per big-cave room (`frontend/tools/host-bench.mjs`; after `feat/figures-off-host` a room measured 41.7 MB); the server about 240 MB resident with two | not readable from inside |
 | `load valid` | PASS | PASS |
 
 **Found on the way, for Phase 1:**

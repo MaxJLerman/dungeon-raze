@@ -4,13 +4,13 @@
   "description": "A third-person melee and ranged combat prototype that runs in a desktop browser. You pick one of five classes, fight through a procedurally generated cave of looping tunnels, kill the boss in the deepest chamber and leave through the gate it opens.",
   "main": "index.js",
   "directories": {
-    "test": "tests"
+    "test": "frontend/tests"
   },
   "scripts": {
-    "build": "node build.mjs",
-    "assets": "node tools/assets/build.mjs",
-    "test:touch": "node tests/touch-all.mjs tests/t14.mjs",
-    "dev": "echo 'Visit the dev server: http://localhost:8000'; echo; python3 -m http.server 8000 -d dist"
+    "build": "node frontend/build.mjs",
+    "assets": "node frontend/tools/assets/build.mjs",
+    "test:touch": "node frontend/tests/touch-all.mjs frontend/tests/t14.mjs",
+    "dev": "echo 'Visit the dev server: http://localhost:8000'; echo; python3 -m http.server 8000 -d frontend/dist"
   },
   "keywords": [],
   "author": "",

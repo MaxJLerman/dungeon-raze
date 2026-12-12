@@ -6,24 +6,24 @@
 
 **Architecture:** `genWorld` takes a second argument, `big`, and with it unset draws from its random stream exactly as today. The sewer's piece cutter becomes one shared routine, `cutPieces`, that the sewer calls with its own values (its hashes do not move) and the big cave calls with circles and winding tunnels. Each world carries its own cut distance, which `visiblePieces` reads. The co-op host and the page build the big cave exactly when a dungeon is built for two (`n === 2` in the world description), so no new field travels.
 
-**Tech Stack:** Plain JavaScript in `src/` (one shared function scope), `node build.mjs`, Node tests (`tests/coop-*.mjs`), Playwright page tests through `test.mjs`.
+**Tech Stack:** Plain JavaScript in `frontend/src/` (one shared function scope), `node frontend/build.mjs`, Node tests (`frontend/tests/coop-*.mjs`), Playwright page tests through `frontend/test.mjs`.
 
 **Spec:** `docs/superpowers/specs/2026-11-26-coop-big-cave-design.md`. Read it first. Then read `docs/notes/world.md`, `docs/notes/sewer.md` (the section on pieces), `docs/notes/rendering.md` and, from Task 4 on, `docs/notes/coop.md`.
 
 ## Global Constraints
 
-- `node build.mjs` after every source change; tests run against `dist/index.html`.
-- All `src/*.js` share one scope: declare a name once across `src/`. Nothing outside `src/dev/` names anything declared there.
-- The host copy is the files matching `^0[1-6]`. It loads in Node and in a Worker and names nothing from `07` on. `cutPieces` stays in `03e` and touches `R` nowhere; only `visiblePieces` does, and the host never calls it. `node tests/t26-build.mjs` passes after every task.
+- `node frontend/build.mjs` after every source change; tests run against `frontend/dist/index.html`.
+- All `frontend/src/*.js` share one scope: declare a name once across `frontend/src/`. Nothing outside `frontend/src/dev/` names anything declared there.
+- The host copy is the files matching `^0[1-6]`. It loads in Node and in a Worker and names nothing from `07` on. `cutPieces` stays in `03e` and touches `R` nowhere; only `visiblePieces` does, and the host never calls it. `node frontend/tests/t26-build.mjs` passes after every task.
 - Every world generator returns the same shape. Seeded generators draw in a fixed order. With `big` unset `genWorld` consumes `Rn` exactly as today.
-- `tests/t22.mjs` is the proof that nothing moved: its hashes of caves 1, 7 and 99 and of sewers 1, 5 and 9 (mesh, spawns, pieces) are not edited by any task.
+- `frontend/tests/t22.mjs` is the proof that nothing moved: its hashes of caves 1, 7 and 99 and of sewers 1, 5 and 9 (mesh, spawns, pieces) are not edited by any task.
 - With `NET` and `DEV` null the game is the plain single-player game and never builds the big cave. Core does not read `NET` to decide: the caller passes `big`.
 - `big` means something only for grade E. Any other grade ignores it.
 - `COOP_TWO` is not changed. `COOP_V` goes from 2 to 3.
 - The limit: no frame of the big cave draws more than 81,835 world triangles (the whole of cave 99).
 - The Warden, its chamber and its fight are not changed. No new enemy type.
 - Notes go in the same commit as the code they describe.
-- Never read, print or copy any `tests/codes.local.*` file. Never write a plain plaque code anywhere.
+- Never read, print or copy any `frontend/tests/codes.local.*` file. Never write a plain plaque code anywhere.
 - Commits: `feat:` / `test:` / `docs:` / `refactor:` prefixes, no `Co-Authored-By` or `Claude-Session` trailers, no em dashes and no ", and" in messages.
 - A page test step fails the run when it returns an object whose `pass` is not `true`. Node tests print `ok` or `FAIL` lines and end `all passed`.
 - Three failures are older than this work and are not this plan's to fix (`docs/notes/status.md`, backlog 11 and 12): `touch-all t14`, `touch-all t29 title` on four short phones, and the flaky `coop-host` check "nothing on the host hurts or moves a proxy".
@@ -67,9 +67,9 @@ git commit -m "docs: plan for the bigger co-op cave"
 A refactor. Nothing the player sees changes.
 
 **Files:**
-- Modify: `src/03e_sewerview.js` (`sewerPieces` becomes a caller of `cutPieces`; `visiblePieces` reads the world's cut distance)
-- Modify: `src/03c_sewer.js`, `src/03_world.js`, `src/03b_hub.js` (each return gains `cut`)
-- Modify: `tests/t22.mjs`
+- Modify: `frontend/src/03e_sewerview.js` (`sewerPieces` becomes a caller of `cutPieces`; `visiblePieces` reads the world's cut distance)
+- Modify: `frontend/src/03c_sewer.js`, `frontend/src/03_world.js`, `frontend/src/03b_hub.js` (each return gains `cut`)
+- Modify: `frontend/tests/t22.mjs`
 - Modify: `docs/notes/sewer.md`, `docs/notes/world.md`, `docs/notes/rendering.md` (where it names `visiblePieces`)
 
 **Interfaces:**
@@ -82,10 +82,10 @@ A refactor. Nothing the player sees changes.
 - Produces: `sewerPieces(o)` keeps its name and arguments and calls `cutPieces` with the sewer's values: its rooms' boxes and `roomField` (the boss's circle), `[nodes[e.a], ...e.bends, nodes[e.b]]`, `SEWER.piece.runs`, `SEWER.tunR + 1`, `SEWER.piece.pad`, `.sample`, `.edge`, and `SEWER.piece.fog / ENV_SEWER.fogD`.
 - Produces: every world has `cut`, a number of metres: the sewer's is `SEWER.piece.fog / ENV_SEWER.fogD`, and it is `0` in the cave and the hall, whose `pieces` are `null`. `visiblePieces` uses `w.cut` and names neither `SEWER` nor `ENV_SEWER`.
 
-- [ ] **Step 1: Write the failing step in `tests/t22.mjs`,** beside "the cave and hall still draw whole": "a world carries its own cut distance": for `DF.genSewer(5)`, `w.cut === DF.SEWER.piece.fog / DF.ENV_SEWER.fogD`; for `DF.newRun(99)` and `DF.genHub()`, `cut === 0`; and with the sewer's `w.cut` set to 1, `DF.visiblePieces(w, w.spawn.x, w.spawn.z, w.spawn.x, w.spawn.z, false)` lists fewer pieces than it did before the change.
-- [ ] **Step 2: Run** `node build.mjs && SCRIPT=$PWD/tests/t22.mjs node test.mjs smoke`. Expected: the new step FAILS (`w.cut` is undefined), every other step passes.
+- [ ] **Step 1: Write the failing step in `frontend/tests/t22.mjs`,** beside "the cave and hall still draw whole": "a world carries its own cut distance": for `DF.genSewer(5)`, `w.cut === DF.SEWER.piece.fog / DF.ENV_SEWER.fogD`; for `DF.newRun(99)` and `DF.genHub()`, `cut === 0`; and with the sewer's `w.cut` set to 1, `DF.visiblePieces(w, w.spawn.x, w.spawn.z, w.spawn.x, w.spawn.z, false)` lists fewer pieces than it did before the change.
+- [ ] **Step 2: Run** `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t22.mjs node frontend/test.mjs smoke`. Expected: the new step FAILS (`w.cut` is undefined), every other step passes.
 - [ ] **Step 3: Implement** as the Interfaces say. Move code; do not change the order in which cells, triangles or sight lines are visited.
-- [ ] **Step 4: Run** `node build.mjs`, then t22, t23, t24 and t25 with `smoke`, and `node tests/t26-build.mjs`, `node tests/coop-host.mjs`. Expected: all pass, and in t22 "genSewer is unchanged by moving code" and "genWorld is unchanged by the refactor" pass with their `GOLD` values untouched.
+- [ ] **Step 4: Run** `node frontend/build.mjs`, then t22, t23, t24 and t25 with `smoke`, and `node frontend/tests/t26-build.mjs`, `node frontend/tests/coop-host.mjs`. Expected: all pass, and in t22 "genSewer is unchanged by moving code" and "genWorld is unchanged by the refactor" pass with their `GOLD` values untouched.
 - [ ] **Step 5: Notes.** `sewer.md`: what moved out of `sewerPieces` and what the sewer hands the cutter. `world.md`: `cutPieces`, its arguments, and `cut` in the world shape. **Commit:** `refactor: one piece cutter shared by every world`.
 
 ---
@@ -95,9 +95,9 @@ A refactor. Nothing the player sees changes.
 The big cave exists and plays, drawn whole. Task 3 cuts it into pieces.
 
 **Files:**
-- Modify: `src/03_world.js` (`genWorld`), `src/03b_hub.js`, `src/03c_sewer.js` (each returns `big: false`)
-- Modify: `src/06_game.js` (`newRun`, `enterCave`), `src/09_main.js` (the `DF` list)
-- Create: `tests/t31.mjs`
+- Modify: `frontend/src/03_world.js` (`genWorld`), `frontend/src/03b_hub.js`, `frontend/src/03c_sewer.js` (each returns `big: false`)
+- Modify: `frontend/src/06_game.js` (`newRun`, `enterCave`), `frontend/src/09_main.js` (the `DF` list)
+- Create: `frontend/tests/t31.mjs`
 - Modify: `docs/notes/world.md`, `docs/notes/zones.md`, `CLAUDE.md` (a row in the table for the big cave: `world.md`, t31), `README.md` (a row in the test table)
 
 **Interfaces:**
@@ -113,7 +113,7 @@ The big cave exists and plays, drawn whole. Task 3 cuts it into pieces.
 - **Packs:** today's six, then `["brute", "brute", "spit", "husk", "husk"]` and `["brute", "brute", "spit", "spit", "husk", "husk"]`. `deepest` is the greatest `depth` among nodes whose `kind` is `"room"` once the rest rooms are marked. A room's index is `floor((depth - 1) / (deepest - 1) * 7)` (0 when `deepest` is 1) plus today's `(Rn() * 2) | 0`, clamped to the table. Tunnel posts and the Warden's spawn are as today.
 - The order of the steps that draw from `Rn` is today's: layout, tunnels, dressing, crystals, packs, posts.
 
-- [ ] **Step 1: Write `tests/t31.mjs`** (mode `smoke`; a `step(name, body)` helper as t22 has; the big cave through `DF.newRun(seed, "E", true)`):
+- [ ] **Step 1: Write `frontend/tests/t31.mjs`** (mode `smoke`; a `step(name, body)` helper as t22 has; the big cave through `DF.newRun(seed, "E", true)`):
   - "a plain run is the small cave": after `DF.newRun(99)` and after `DF.enterCave("E", 99)`: `G.world.big === false`, 16 nodes, 47 enemies.
   - "36 rooms, every one reachable": seeds 1, 7, 99: `big === true`, 36 nodes, every `depth >= 0`, the start is node 0 with `r === 9.5`, the boss node 35 with `r === 16.5`, and `w.route` from the spawn to the boss is not null.
   - "the route is at least 10 rooms": `DF.bigCaveGraph(s).path.length >= 10` for `s` from 1 to 200, and for seeds 1, 7, 99 it equals the built world's `path`.
@@ -124,9 +124,9 @@ The big cave exists and plays, drawn whole. Task 3 cuts it into pieces.
   - "as lit as the small cave": seeds 1, 7, 99: 100 to 116 lights, no two within 12.5 m, every light within 40 m of the boss is `DF.CRY.red` (add `CRY` to `DF` if needed).
   - "big is for grade E only": `DF.newRun(5, "D", true)`: `G.world.sewer` is true and `G.world.big` is not.
   - Screenshots, to look at: the start (`t31-start`), a room on the route (`t31-room`), halfway along a tunnel looking down it (`t31-tunnel`), the Warden's chamber from its entrance (`t31-boss`). Use t22's `look` helper.
-- [ ] **Step 2: Run** `node build.mjs && SCRIPT=$PWD/tests/t31.mjs node test.mjs smoke`. Expected: FAIL (`DF.bigCaveGraph` is not a function; `big` is undefined).
+- [ ] **Step 2: Run** `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t31.mjs node frontend/test.mjs smoke`. Expected: FAIL (`DF.bigCaveGraph` is not a function; `big` is undefined).
 - [ ] **Step 3: Implement** as the Interfaces and the layout say. How `genWorld` is arranged inside is yours; every branch on `big` must leave the other side drawing from `Rn` as before.
-- [ ] **Step 4: Run** `node build.mjs`, then t31, t22, t5, t12 and t20 with `smoke`, t8 with `hub`, and `node tests/t26-build.mjs`, `node tests/coop-host.mjs`, `node tests/coop-caves.mjs`. Expected: all pass with t22's hashes untouched. Look at the four `shots/t31-*.png`: the big cave must look like `shots/t22-cave99.png`'s cave.
+- [ ] **Step 4: Run** `node frontend/build.mjs`, then t31, t22, t5, t12 and t20 with `smoke`, t8 with `hub`, and `node frontend/tests/t26-build.mjs`, `node frontend/tests/coop-host.mjs`, `node frontend/tests/coop-caves.mjs`. Expected: all pass with t22's hashes untouched. Look at the four `frontend/shots/t31-*.png`: the big cave must look like `frontend/shots/t22-cave99.png`'s cave.
 - [ ] **Step 5: Notes and tables.** `world.md`: a section on the big cave (when it is built is Task 4's to write; here: what differs, the redraw rule and why draw 8 ends it, the rest rule, the pack index, `bigCaveGraph`). `zones.md`: `newRun` and `enterCave`'s third argument. The rows in `CLAUDE.md` and `README.md`. **Commit:** `feat: a 36-room cave from genWorld`.
 
 ---
@@ -134,8 +134,8 @@ The big cave exists and plays, drawn whole. Task 3 cuts it into pieces.
 ### Task 3: The big cave in pieces
 
 **Files:**
-- Modify: `src/03_world.js`, `src/08_hud.js` (only if Step 5 says so)
-- Modify: `tests/t31.mjs`
+- Modify: `frontend/src/03_world.js`, `frontend/src/08_hud.js` (only if Step 5 says so)
+- Modify: `frontend/tests/t31.mjs`
 - Modify: `docs/notes/world.md`, `docs/notes/rendering.md`
 
 **Interfaces:**
@@ -144,7 +144,7 @@ The big cave exists and plays, drawn whole. Task 3 cuts it into pieces.
 - Produces: the big cave returns the cutter's `pieces`, `pieceGrid`, `pieceAt`, `pos` and `col` (`mat` stays `null`), and `cut: SEWER.piece.fog / ENV_CAVE.fogD` (71.5 m). It hands the cutter: each room's circle (`n.r - Math.hypot(x - n.x, z - n.z)` and the box round it), `e.pts` as the tunnel's line, the `CAVE_PIECE` values, and as `los` a sight line that marches as `world.los` does (0.8 m steps) and is blocked where `fieldAt` is below `-CAVE_PIECE.slack`. `world.los` itself is not changed.
 - Produces: `sees: !COOP_HEADLESS_HERE`. The host copy never draws, so it skips the sight lines: its build of the big cave is about 70 ms, and it builds before the page does. `world.pos` is the same either way, so the checksum agrees.
 
-- [ ] **Step 1: Write the failing steps in `tests/t31.mjs`:**
+- [ ] **Step 1: Write the failing steps in `frontend/tests/t31.mjs`:**
   - "the big cave is in pieces and the small cave is not": seed 99 big: `pieces.length` between 150 and 230, every triangle is in exactly one piece (the `count`s sum to `pos.length / 3` and the ranges do not overlap), `cut` within 0.01 of 71.53; `DF.newRun(99)`: `pieces === null`, `cut === 0`, `DF.visiblePieces(G.world, 0, 0, 0, 0) === null`.
   - "everything the camera can see is in a drawn piece": t22's step of that name, for the big cave, on seeds 1, 5, 7, 13, 42 and 99 (13 is the seed that fails without the slack): the same `camAt`, every 2 m of the route at four headings, five spots in every room at eight (the centre and 0.6 of `n.r` to each side), every third point of every tunnel at four, the camera also at 1.35 times its distance within `boss.r + 4` of the boss. `cut` is `w.cut`. `miss === 0` and `views > 4000`.
   - "no view lists more than the whole of cave 99": in the same loop, the triangles of the pieces `DF.visiblePieces(w, cx, cz, x, z, false)` lists never sum to more than `cap` (cave 99's `pos.length / 9`, read in the step). Return the most and the average.
@@ -154,11 +154,11 @@ The big cave exists and plays, drawn whole. Task 3 cuts it into pieces.
   - "the big cave builds in under 2 seconds": time `DF.newRun(11, "E", true)`; return the milliseconds. The aim is under 800.
   - "the big cave is unchanged": a `GOLD` for big seeds 1, 7 and 99 of `[h(pos), h(col), path.join(","), hs(JSON.stringify(spawns)), hs(JSON.stringify(pieces)) ^ h(pieceGrid)]`, with `h` and `hs` as t22 defines them. Leave `GOLD` empty until Step 4.
   - Screenshots: the minimap with every room and tunnel seen, at its own size (`t31-map`) and blown up as t22 does (`t31-map-big`); a view down the longest clear sight line the step can find from a room's edge across the room into a tunnel (`t31-far`); the three views of a tunnel bend that t22 takes for the sewer (`t31-bend-1` to `-3`).
-- [ ] **Step 2: Run** `node build.mjs && SCRIPT=$PWD/tests/t31.mjs node test.mjs smoke`. Expected: the new steps FAIL (`pieces` is null).
+- [ ] **Step 2: Run** `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t31.mjs node frontend/test.mjs smoke`. Expected: the new steps FAIL (`pieces` is null).
 - [ ] **Step 3: Implement** as the Interfaces say.
 - [ ] **Step 4: Run t31, put the hashes it returns into `GOLD`, run it again.** Expected: all pass twice running. If the sight step or either triangle step fails, the levers are, in this order: shorter stretches (`runs`), more slack (up to 1), denser samples. A shorter cut distance is allowed only if `t31-far` shows nothing appearing at the cut, and is recorded in `world.md`. The extra ring of neighbours in `cutPieces` is not to be removed. Thicker fog is not yours to choose: stop and report.
-- [ ] **Step 5: Look at every `shots/t31-*.png`,** and run `DEVICE=iphone-se SCRIPT=$PWD/tests/t31.mjs node test.mjs smoke` for `shots/iphone-se-t31-map.png` (Review Focus 5). No wall, floor or ceiling may be missing in `t31-far` or the bends. If the rooms or the player's mark on either map cannot be told apart, widen the map's lines for a world this wide in `08_hud.js` and nothing else, and say so in the report; if they can, leave `08_hud.js` alone.
-- [ ] **Step 6: Run** t22, t9, t11, t12 and t20 with `smoke`, `node tests/t26-build.mjs`, `node tests/coop-host.mjs`. Expected: all pass, t22's hashes untouched.
+- [ ] **Step 5: Look at every `frontend/shots/t31-*.png`,** and run `DEVICE=iphone-se SCRIPT=$PWD/frontend/tests/t31.mjs node frontend/test.mjs smoke` for `frontend/shots/iphone-se-t31-map.png` (Review Focus 5). No wall, floor or ceiling may be missing in `t31-far` or the bends. If the rooms or the player's mark on either map cannot be told apart, widen the map's lines for a world this wide in `08_hud.js` and nothing else, and say so in the report; if they can, leave `08_hud.js` alone.
+- [ ] **Step 6: Run** t22, t9, t11, t12 and t20 with `smoke`, `node frontend/tests/t26-build.mjs`, `node frontend/tests/coop-host.mjs`. Expected: all pass, t22's hashes untouched.
 - [ ] **Step 7: Notes.** `world.md`: `CAVE_PIECE`, why the slack is there (seed 13, and that denser samples did not cure it), the measured pieces, triangles and build time, that the host skips `sees`. `rendering.md`: the big cave is drawn by pieces, the small cave and hall whole. **Commit:** `feat: the big cave is drawn in pieces`.
 
 ---
@@ -166,8 +166,8 @@ The big cave exists and plays, drawn whole. Task 3 cuts it into pieces.
 ### Task 4: A cave entered by two is the big cave
 
 **Files:**
-- Modify: `src/06d_coophost.js` (`build`), `src/07c_coopclient.js` (`coopBuild`), `src/06c_coopwire.js` (`COOP_V`, `coopExtras`)
-- Modify: `tests/coop-host.mjs`, `tests/coop-wire.mjs`, `tests/coop-caves.mjs`, `tests/t27.mjs`, `tests/t28.mjs`, `tests/coop-e2e.mjs`
+- Modify: `frontend/src/06d_coophost.js` (`build`), `frontend/src/07c_coopclient.js` (`coopBuild`), `frontend/src/06c_coopwire.js` (`COOP_V`, `coopExtras`)
+- Modify: `frontend/tests/coop-host.mjs`, `frontend/tests/coop-wire.mjs`, `frontend/tests/coop-caves.mjs`, `frontend/tests/t27.mjs`, `frontend/tests/t28.mjs`, `frontend/tests/coop-e2e.mjs`
 - Modify: `docs/notes/coop.md`, `docs/notes/world.md` (when the big cave is built), `README.md` (the co-op paragraph)
 
 **Interfaces:**
@@ -176,7 +176,7 @@ The big cave exists and plays, drawn whole. Task 3 cuts it into pieces.
 - Produces, client: `coopBuild(d)` builds a cave with `enterCave(d.grade, d.seed, d.n === 2)`.
 - Produces, wire: `COOP_V = 3`. `coopExtras`: a group is deep when it holds two or more brutes (today: when it is exactly `brute, brute, spit`).
 
-- [ ] **Step 1: Write the failing checks in `tests/coop-host.mjs`:**
+- [ ] **Step 1: Write the failing checks in `frontend/tests/coop-host.mjs`:**
   - "a cave built for two is the big cave": a hall with two clients, travel to 99: the `world` event has `n === 2`, `h.G.world.big === true`, 36 nodes. `h.start({ seed: 99, grade: "E" })`: not big, 47 enemies, the `sum` `cave()` has today. `h.start({ seed: 5, grade: "D", two: true })`: `h.G.world.sewer`, not big, `h.S.n === 2`.
   - "a friend who joins a cave for one gets the small cave": hall with one client, travel 99, a second joins: its join has `n === 1`, the small cave's `sum`, 47 enemies.
   - "it stays big" : built for two; the friend leaves: `big` and the `sum` are unchanged. Both dead (a wipe): after the reset the world is the same object or has the same `sum`, `big` is true and the enemy count is what it was.
@@ -185,14 +185,14 @@ The big cave exists and plays, drawn whole. Task 3 cuts it into pieces.
   - "the enemy count for two": seeds 1 to 20 and 99 through `h.start({ seed, grade: "E", two: true })`: every count from 140 to 215. Print the least, the mean and the most.
   - "the host builds the big cave quickly": one such start takes under 1 second (the host skips `sees`; about 70 ms measured).
   - "a minute in the big cave": seed 99 for two, one client standing at the start and one in the room at `path[5]`, 60 seconds of host steps as the file's runner drives them: the mean cost of a step is under 4 ms. Print it.
-- [ ] **Step 2: Run** `node build.mjs && node tests/coop-host.mjs`. Expected: the new checks FAIL (`big` is false for two).
+- [ ] **Step 2: Run** `node frontend/build.mjs && node frontend/tests/coop-host.mjs`. Expected: the new checks FAIL (`big` is false for two).
 - [ ] **Step 3: Implement** as the Interfaces say.
-- [ ] **Step 4: Bring the existing two-player checks across.** Every check in `tests/coop-host.mjs` that builds for two now runs in the big cave. Where one names an enemy by number or a place by coordinates that belonged to small cave 99, find the same thing by what it is (the first husk of a room pack, the room before the boss, the Warden) and keep what it asserts. Do not weaken an assertion to make it pass; if one cannot hold in the big cave, stop and report it. Leave the flaky check named in Global Constraints as it is.
-- [ ] **Step 5: `tests/coop-wire.mjs`:** the join of cave 99 for two now carries the big cave's enemies (replace 62 with the count the host has); it and the join of the seed with the most enemies among 1 to 20 each encode to fewer than 16,384 bytes. Print the larger size.
-- [ ] **Step 6: `tests/coop-caves.mjs`:** also build seeds 1 to 10 for two (`start({ seed, grade: "E", two: true })`) in Node and in each engine and compare the sums, reported as the small caves are. If an engine differs, stop and report before changing the generator.
-- [ ] **Step 7: Page steps.** `tests/t27.mjs`, "puppets are built to match" (`coopSolo({ seed: 99, two: true })`): also `G.world.big === true`, 36 nodes, `DF.coopWorldSum(G.world)` equals the join's `sum`; after `DF.coopEnd("left")` and `DF.newRun(99)`: not big, 47 enemies. A new step, "a cave for two built small is refused" (Review Focus 3): tamper the `world` event for two so that `n` is 1: the page is on the title showing `COOP_SAY.cave` and `DF.net() === null`. `tests/t28.mjs`, the trip by two: the page lands in a cave with `G.world.big`, `pieces` set and the host's sum. Replace any count that named small cave 99 for two with the big cave's.
-- [ ] **Step 8: `tests/coop-e2e.mjs`:** where two pages entered cave 99 and counted 62 enemies, both now count what the host lists for the big cave (assert the two pages agree with each other and with a number you measure and write in), and both have `G.world.big` and equal sums. The Warden's kill by hits of 160 keeps its number unless the run shows otherwise: its health is unchanged.
-- [ ] **Step 9: Run** `node build.mjs`, then `node tests/coop-host.mjs`, `node tests/coop-wire.mjs`, `node tests/coop-caves.mjs`, `node tests/t26-build.mjs`, t27, t28, t31 and t22 with `smoke`, `SCRIPT=$PWD/tests/t29.mjs node test.mjs title`, `node tests/coop-e2e.mjs`. Expected: all pass. Afterwards `lsof -i :8787` and `lsof -i :8123` show nothing.
+- [ ] **Step 4: Bring the existing two-player checks across.** Every check in `frontend/tests/coop-host.mjs` that builds for two now runs in the big cave. Where one names an enemy by number or a place by coordinates that belonged to small cave 99, find the same thing by what it is (the first husk of a room pack, the room before the boss, the Warden) and keep what it asserts. Do not weaken an assertion to make it pass; if one cannot hold in the big cave, stop and report it. Leave the flaky check named in Global Constraints as it is.
+- [ ] **Step 5: `frontend/tests/coop-wire.mjs`:** the join of cave 99 for two now carries the big cave's enemies (replace 62 with the count the host has); it and the join of the seed with the most enemies among 1 to 20 each encode to fewer than 16,384 bytes. Print the larger size.
+- [ ] **Step 6: `frontend/tests/coop-caves.mjs`:** also build seeds 1 to 10 for two (`start({ seed, grade: "E", two: true })`) in Node and in each engine and compare the sums, reported as the small caves are. If an engine differs, stop and report before changing the generator.
+- [ ] **Step 7: Page steps.** `frontend/tests/t27.mjs`, "puppets are built to match" (`coopSolo({ seed: 99, two: true })`): also `G.world.big === true`, 36 nodes, `DF.coopWorldSum(G.world)` equals the join's `sum`; after `DF.coopEnd("left")` and `DF.newRun(99)`: not big, 47 enemies. A new step, "a cave for two built small is refused" (Review Focus 3): tamper the `world` event for two so that `n` is 1: the page is on the title showing `COOP_SAY.cave` and `DF.net() === null`. `frontend/tests/t28.mjs`, the trip by two: the page lands in a cave with `G.world.big`, `pieces` set and the host's sum. Replace any count that named small cave 99 for two with the big cave's.
+- [ ] **Step 8: `frontend/tests/coop-e2e.mjs`:** where two pages entered cave 99 and counted 62 enemies, both now count what the host lists for the big cave (assert the two pages agree with each other and with a number you measure and write in), and both have `G.world.big` and equal sums. The Warden's kill by hits of 160 keeps its number unless the run shows otherwise: its health is unchanged.
+- [ ] **Step 9: Run** `node frontend/build.mjs`, then `node frontend/tests/coop-host.mjs`, `node frontend/tests/coop-wire.mjs`, `node frontend/tests/coop-caves.mjs`, `node frontend/tests/t26-build.mjs`, t27, t28, t31 and t22 with `smoke`, `SCRIPT=$PWD/frontend/tests/t29.mjs node frontend/test.mjs title`, `node frontend/tests/coop-e2e.mjs`. Expected: all pass. Afterwards `lsof -i :8787` and `lsof -i :8123` show nothing.
 - [ ] **Step 10: Notes.** `coop.md`: in "A dungeon for two", that it is the big cave, how host and page each decide (`n`), that the host skips `sees`, `COOP_V` 3, the new rule for a deep pack, the measured enemy spread, join size and step cost, and under Known problems that the run's length for two is untested by hand. `world.md`: when the big cave is built. `README.md`: the co-op paragraph. **Commit:** `feat: a co-op cave entered by two is the big cave`.
 
 ---
@@ -200,17 +200,17 @@ The big cave exists and plays, drawn whole. Task 3 cuts it into pieces.
 ### Task 5: Walking the big cave alone in the dev build
 
 **Files:**
-- Modify: `src/dev/10_dev.js`
-- Modify: `tests/t26.mjs`, `tests/t26-build.mjs`
+- Modify: `frontend/src/dev/10_dev.js`
+- Modify: `frontend/tests/t26.mjs`, `frontend/tests/t26-build.mjs`
 - Modify: `docs/notes/dev-menu.md`
 
 **Interfaces:**
-- Produces: `devBigCave(seed)` in `src/dev/10_dev.js`: `enterCave("E", seed, true)`, then what `devGate` does after its own (`DEV.run`, `play()`). On `DF`. One button, "Big cave (co-op size)", in the dev menu's "Enter a gate" row.
+- Produces: `devBigCave(seed)` in `frontend/src/dev/10_dev.js`: `enterCave("E", seed, true)`, then what `devGate` does after its own (`DEV.run`, `play()`). On `DF`. One button, "Big cave (co-op size)", in the dev menu's "Enter a gate" row.
 
-- [ ] **Step 1: Write the failing steps.** `tests/t26.mjs` (mode `hub`): `DF.devBigCave(99)`: `G.zone === "cave"`, `G.world.big`, 36 nodes, `DF.net() === null`, `G.state === "play"`; the button exists in the dev screen and its click does the same; a Return to base and a walk through gate E afterwards gives the small cave. `tests/t26-build.mjs`: the release build holds neither `devBigCave` nor the button's label.
-- [ ] **Step 2: Run** `node build.mjs && SCRIPT=$PWD/tests/t26.mjs node test.mjs hub`. Expected: FAIL (`DF.devBigCave` is not a function).
+- [ ] **Step 1: Write the failing steps.** `frontend/tests/t26.mjs` (mode `hub`): `DF.devBigCave(99)`: `G.zone === "cave"`, `G.world.big`, 36 nodes, `DF.net() === null`, `G.state === "play"`; the button exists in the dev screen and its click does the same; a Return to base and a walk through gate E afterwards gives the small cave. `frontend/tests/t26-build.mjs`: the release build holds neither `devBigCave` nor the button's label.
+- [ ] **Step 2: Run** `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t26.mjs node frontend/test.mjs hub`. Expected: FAIL (`DF.devBigCave` is not a function).
 - [ ] **Step 3: Implement.**
-- [ ] **Step 4: Run** t26 with `hub`, `node tests/t26-build.mjs`. Expected: both pass.
+- [ ] **Step 4: Run** t26 with `hub`, `node frontend/tests/t26-build.mjs`. Expected: both pass.
 - [ ] **Step 5: `dev-menu.md`. Commit:** `feat: the dev menu enters the big cave alone`.
 
 ---
@@ -220,6 +220,6 @@ The big cave exists and plays, drawn whole. Task 3 cuts it into pieces.
 **Files:**
 - Modify: `CLAUDE.md` ("Where the project stands": a cave entered by two is the 36-room cave), `docs/notes/status.md` (this branch's record; backlog 9 done; the Warden for two is next), `README.md` if the test table or the co-op text is behind. `TODO` is the owner's file and is left alone.
 
-- [ ] **Step 1: Run every script in `CLAUDE.md`'s table once more** on the final build, plus `DEVICE=iphone-se SCRIPT=$PWD/tests/t30.mjs node test.mjs title`. Expected: all pass but the three failures named in Global Constraints. Report any other failure with its output; do not edit a solo test to make it pass.
-- [ ] **Step 2: Look at** `shots/t31-*.png`, `shots/t22-cave99.png` (the small cave, unchanged) and `shots/t28-*.png`.
+- [ ] **Step 1: Run every script in `CLAUDE.md`'s table once more** on the final build, plus `DEVICE=iphone-se SCRIPT=$PWD/frontend/tests/t30.mjs node frontend/test.mjs title`. Expected: all pass but the three failures named in Global Constraints. Report any other failure with its output; do not edit a solo test to make it pass.
+- [ ] **Step 2: Look at** `frontend/shots/t31-*.png`, `frontend/shots/t22-cave99.png` (the small cave, unchanged) and `frontend/shots/t28-*.png`.
 - [ ] **Step 3: Update the files.** In `status.md` write the measured numbers: pieces, build time in Node and in the page, the worst view's triangles, the enemy spread for two, and that it runs above the 150 to 190 first expected. **Commit:** `docs: record the bigger co-op cave`.

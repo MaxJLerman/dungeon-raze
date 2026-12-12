@@ -215,7 +215,7 @@ Bindings   Controller layout
 - Under touch with no pad listed, the Bindings list is hidden today; the
   Controller layout tab is hidden with it. With a pad listed it shows. (My
   call.)
-- The drawing must be readable on the smallest phone in `tests/devices.mjs`
+- The drawing must be readable on the smallest phone in `frontend/tests/devices.mjs`
   with a pad attached, in landscape. The screen may scroll.
 
 Geometry of the drawing the owner approved, as SVG in a `viewBox` of
@@ -250,7 +250,7 @@ beside it. That folder is not committed.
   speaker 1.25 times the text height, padding of 7px by 14px, and the menu
   buttons' own border and colour. It sits 18px from the top and 20px from
   the right. It must stay clear of the title on the smallest phone in
-  `tests/devices.mjs`, and under touch it needs a 44px target.
+  `frontend/tests/devices.mjs`, and under touch it needs a 44px target.
 - It does what M and a pad's mute binding do. All three flip one saved
   setting, a new `OPT.sound`, and the button always shows it. Today the
   setting is lost on reload. (Saving it is my call.)
@@ -272,7 +272,7 @@ beside it. That folder is not committed.
   `hidden-classes.md` (the plaques; never commit a plain plaque code).
 - Everything is generated in code or inlined. No image files.
 - `06_game.js` and `04_audio.js` load in Node and in a Worker.
-- One function scope across `src/`: a name is declared once.
+- One function scope across `frontend/src/`: a name is declared once.
 - Tests to run and extend: `t16` (pad bindings and menus; it holds the
   default table), `t17` (a phone with a pad, with shots of the Controls
   screen), `t18` (Interact, the plaques and the lectern; it too holds

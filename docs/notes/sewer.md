@@ -157,9 +157,9 @@ in `world.md`.
 
 ## Tests
 
-- Run `tests/t22.mjs` after any change to the sewer, water, `fieldFns`,
+- Run `frontend/tests/t22.mjs` after any change to the sewer, water, `fieldFns`,
   `meshSink`, the world shader, `visiblePieces`, `GATES`, cleared gates or
-  portal opening: `SCRIPT=$PWD/tests/t22.mjs node test.mjs smoke`. It starts
+  portal opening: `SCRIPT=$PWD/frontend/tests/t22.mjs node frontend/test.mjs smoke`. It starts
   a run with `DF.newRun(seed, "sewer")`, which reads no clears.
   It checks that `genWorld` is unchanged (hashes of caves 1, 7 and 99), that
   `genSewer` is unchanged (hashes of the mesh, materials, `Wt`, spawns, pieces
@@ -176,7 +176,7 @@ in `world.md`.
   way to the boss, in rooms and in tunnels, at several headings) within the
   fog is in a listed piece, that each world carries its own `cut`, and the
   triangle budget. It also writes
-  screenshots (`shots/t22-*.png`) of the cave, hall, sewer rooms, tunnels,
+  screenshots (`frontend/shots/t22-*.png`) of the cave, hall, sewer rooms, tunnels,
   bends, the boss cavern and wading, which are the only check on whether the
   sewer reads as brick and not as a brown cave: look at them.
 

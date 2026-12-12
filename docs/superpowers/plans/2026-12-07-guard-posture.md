@@ -7,15 +7,15 @@ blocked hits fill, and make the dodge hold itself back with a short
 invulnerable window, a recovery tail and a rewarded perfect dodge.
 
 **Architecture:** Everything is in the single-scope game sources: the player
-simulation in `src/06_game.js`, the HUD in `src/08_hud.js` and
-`index.tpl.html`, the class card in `src/09_main.js`, the pad latch in
-`src/08d_pad.js`, the host copy's proxy in `src/06d_coophost.js`, god mode in
-`src/dev/10_dev.js`. Tunables go in two new tables, `POSTURE` and `DODGE`,
+simulation in `frontend/src/06_game.js`, the HUD in `frontend/src/08_hud.js` and
+`frontend/index.tpl.html`, the class card in `frontend/src/09_main.js`, the pad latch in
+`frontend/src/08d_pad.js`, the host copy's proxy in `frontend/src/06d_coophost.js`, god mode in
+`frontend/src/dev/10_dev.js`. Tunables go in two new tables, `POSTURE` and `DODGE`,
 beside `HEALER` in `06_game.js`. Tests are the browser-driven scripts in
-`tests/`.
+`frontend/tests/`.
 
 **Tech Stack:** Plain JavaScript concatenated into one function scope,
-`node build.mjs`, headless Chromium tests through `test.mjs`.
+`node frontend/build.mjs`, headless Chromium tests through `frontend/test.mjs`.
 
 **Spec:** `docs/superpowers/specs/2026-12-07-guard-posture-design.md`. Read it
 before any task.
@@ -24,15 +24,15 @@ before any task.
 
 - Read `CLAUDE.md` and `docs/notes/player.md` before editing; also
   `controller.md` (Task 2), `dev-menu.md` (Task 1), `coop.md` (Task 1).
-- All `src/*.js` share one scope: declare each new name once. Before adding
-  `POSTURE`, `DODGE`, `pdT`, `dFree`, grep `src/` to be sure they are free.
+- All `frontend/src/*.js` share one scope: declare each new name once. Before adding
+  `POSTURE`, `DODGE`, `pdT`, `dFree`, grep `frontend/src/` to be sure they are free.
 - All damage to the player goes through `hurtPlayer`; input is read with
   `held` and `hit` only.
 - Per-run state is cleared in `resetRun()` and in `respawn`.
 - The co-op wire (`06c`) does not change and `COOP_V` stays 8. The new state
   `dtail` is not added to `COOP_PS`; it travels as `free` (`coopIdx` gives 0).
-- `node build.mjs` after every source change. Run tests as
-  `node build.mjs && SCRIPT=$PWD/tests/<t>.mjs node test.mjs smoke` (some
+- `node frontend/build.mjs` after every source change. Run tests as
+  `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/<t>.mjs node frontend/test.mjs smoke` (some
   scripts use `hub` or `title`; each says so in its notes file).
 - Numbers (all first guesses, from the spec): `maxPosture` = the class's old
   `stam`; a block adds `raw * c.blockMul`; a parry takes 20 off; drain waits
@@ -64,16 +64,16 @@ before any task.
 ### Task 1: Stamina out, guard posture in (simulation)
 
 **Files:**
-- Modify: `src/06_game.js` (`CLASSES`: class `stam` becomes `posture`, every
+- Modify: `frontend/src/06_game.js` (`CLASSES`: class `stam` becomes `posture`, every
   dodge's `cost` goes; `MOVES`: every `stam` goes; `makePlayer`, `setClass`'s
   `Object.assign` near line 2295, `resetRun`, `respawn`; `hurtPlayer`'s parry
   and block; `startMove`, `startDodge`; `playerUpdate`'s `free` case, the
   attack recovery's guard check, `gbreak`, the refill at the end)
-- Modify: `src/06d_coophost.js` (the `cls` event copies `maxPosture`, `posture`)
-- Modify: `src/dev/10_dev.js:457` (god mode sets `p.posture = 0`)
+- Modify: `frontend/src/06d_coophost.js` (the `cls` event copies `maxPosture`, `posture`)
+- Modify: `frontend/src/dev/10_dev.js:457` (god mode sets `p.posture = 0`)
 - Modify: every test that names `stam`: t1, t2, t3, t4, t6, t8, t16, t23,
   t24, t25, t26, t27, t32, t33, t34, t36, t40, t41, t42
-- Test: `tests/t6.mjs`
+- Test: `frontend/tests/t6.mjs`
 
 **Interfaces:**
 - Produces: `p.posture` (0 to `p.maxPosture`), `p.maxPosture`,
@@ -83,7 +83,7 @@ before any task.
   `gbreak`, `warn` is read by the HUD in Task 2). `p.stam`, `p.maxStam`,
   `p.stamDelay` no longer exist anywhere.
 
-- [ ] **Step 1: Write the failing steps in `tests/t6.mjs`**, using its `cls`
+- [ ] **Step 1: Write the failing steps in `frontend/tests/t6.mjs`**, using its `cls`
   and `tp` helpers, one `{ name, eval }` each:
   - `"nothing drains: chain, heavy, dodge, sprint"`: on the fighter, tap
     `light` three times, `heavy`, then hold `sprint` and `fwd` for 3 s; then
@@ -108,9 +108,9 @@ before any task.
   - `"fortress never fills posture"`: tanker, `p.buff = "fortress"`, guard
     with `p.guardT = 5`, block 3 hits of 30: `p.posture === 0`.
 
-- [ ] **Step 2: Run to see them fail.** `node build.mjs && SCRIPT=$PWD/tests/t6.mjs node test.mjs smoke`. The new steps fail.
+- [ ] **Step 2: Run to see them fail.** `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t6.mjs node frontend/test.mjs smoke`. The new steps fail.
 
-- [ ] **Step 3: Implement in `src/06_game.js`.**
+- [ ] **Step 3: Implement in `frontend/src/06_game.js`.**
   - Rename the class field `stam` to `posture` (values unchanged); drop
     every move's `stam` and every dodge's `cost`.
   - `makePlayer`, `setClass` and `respawn` set `posture: 0`, `maxPosture:
@@ -132,8 +132,8 @@ before any task.
 
 - [ ] **Step 4: The rest of the code that named stamina.** `06d_coophost.js`
   `cls` event copies `maxPosture: n.maxPosture, posture: n.posture`.
-  `src/dev/10_dev.js` god mode keeps `p.posture = 0`. Then `grep -rn
-  "stam\b\|maxStam\|stamDelay" src/` (leaving out `stamp`) returns only
+  `frontend/src/dev/10_dev.js` god mode keeps `p.posture = 0`. Then `grep -rn
+  "stam\b\|maxStam\|stamDelay" frontend/src/` (leaving out `stamp`) returns only
   `08_hud.js`, `08d_pad.js` and `09_main.js`, which Task 2 changes.
 
 - [ ] **Step 5: Update the existing tests.** In each script listed above:
@@ -151,22 +151,22 @@ before any task.
     gained (`p.posture - before`), equal to `14 * cl.blockMul` and
     `40 * p.cls.blockMul` as before; in t36 set `p.postDelay = 0` where it
     set `stamDelay`.
-  `grep -n "stam\b\|maxStam\|stamDelay" tests/*.mjs` returns nothing.
+  `grep -n "stam\b\|maxStam\|stamDelay" frontend/tests/*.mjs` returns nothing.
 
-- [ ] **Step 6: Run.** t6 passes in full. Also t26 (`node build.mjs &&
-  SCRIPT=$PWD/tests/t26.mjs node test.mjs smoke`), t32, t36, coop-host
-  (`node tests/coop-host.mjs`). Each exits 0.
+- [ ] **Step 6: Run.** t6 passes in full. Also t26 (`node frontend/build.mjs &&
+  SCRIPT=$PWD/frontend/tests/t26.mjs node frontend/test.mjs smoke`), t32, t36, coop-host
+  (`node frontend/tests/coop-host.mjs`). Each exits 0.
 
 - [ ] **Step 7: Commit** `feat: guard posture in place of stamina`.
 
 ### Task 2: What the player sees
 
 **Files:**
-- Modify: `index.tpl.html:107-115, 2477` (the `.bar.st` rules and element)
-- Modify: `src/08_hud.js:42, 111-112`
-- Modify: `src/09_main.js:328-329`
-- Modify: `src/08d_pad.js:565`
-- Test: `tests/t6.mjs`, `tests/t16.mjs`
+- Modify: `frontend/index.tpl.html:107-115, 2477` (the `.bar.st` rules and element)
+- Modify: `frontend/src/08_hud.js:42, 111-112`
+- Modify: `frontend/src/09_main.js:328-329`
+- Modify: `frontend/src/08d_pad.js:565`
+- Test: `frontend/tests/t6.mjs`, `frontend/tests/t16.mjs`
 
 **Interfaces:**
 - Consumes: `p.posture`, `p.maxPosture`, `POSTURE.warn` from Task 1.
@@ -187,26 +187,26 @@ before any task.
   - `08_hud.js`: the bar's width is `sat(p.posture / p.maxPosture)`; toggle
     `idle` when `p.posture <= 0` and `warn` when `p.posture >=
     p.maxPosture * POSTURE.warn`; drop the `out` toggle.
-  - `index.tpl.html`: `.bar.st i` is a bone or amber colour (your pick,
+  - `frontend/index.tpl.html`: `.bar.st i` is a bone or amber colour (your pick,
     from the palette in `:root`), `.bar.st.warn` has a blood outline,
     `.bar.st.idle` has `opacity: 0`, and `.bar.st` has an opacity
     transition of about 0.3 s. Remove `.bar.st.out`.
   - `09_main.js`: `"   Guard " + cur.posture`.
   - `08d_pad.js:565`: drop the `(p && p.stam <= 0)` condition.
 - [ ] **Step 4: Run** t6 and t16; both pass. Look at
-  `shots/t6-post0.png`, `t6-post50.png`, `t6-post80.png`. Then `DEVICE=iphone-se
-  SCRIPT=$PWD/tests/t6.mjs node test.mjs smoke` and look at
-  `shots/iphone-se-t6-post80.png`. Check t8 and t17 still pass.
+  `frontend/shots/t6-post0.png`, `t6-post50.png`, `t6-post80.png`. Then `DEVICE=iphone-se
+  SCRIPT=$PWD/frontend/tests/t6.mjs node frontend/test.mjs smoke` and look at
+  `frontend/shots/iphone-se-t6-post80.png`. Check t8 and t17 still pass.
 - [ ] **Step 5: Commit** `feat: the posture bar, and the card says Guard`.
 
 ### Task 3: The dodge's window and tail
 
 **Files:**
-- Modify: `src/06_game.js` (`CLASSES` dodges, `MOVES.vstep`, `startDodge`,
+- Modify: `frontend/src/06_game.js` (`CLASSES` dodges, `MOVES.vstep`, `startDodge`,
   `doAct`, `playerUpdate`'s `dodge` case and a new `dtail` case,
   `hurtPlayer`'s perfect-dodge branch)
-- Modify: `src/07k_rig.js` (`RIG_CLIPS.tanker.states.dtail`)
-- Test: `tests/t6.mjs`, `tests/t8.mjs`
+- Modify: `frontend/src/07k_rig.js` (`RIG_CLIPS.tanker.states.dtail`)
+- Test: `frontend/tests/t6.mjs`, `frontend/tests/t8.mjs`
 
 **Interfaces:**
 - Produces: player state `"dtail"`; `p.dFree` (true when the dodge was not
@@ -252,9 +252,9 @@ before any task.
 ### Task 4: The perfect dodge's counter
 
 **Files:**
-- Modify: `src/06_game.js` (`DODGE` table, `hurtPlayer`'s perfect-dodge
+- Modify: `frontend/src/06_game.js` (`DODGE` table, `hurtPlayer`'s perfect-dodge
   branch, `hitEnemy`, `makePlayer`, `setClass`, `resetRun`, `respawn`)
-- Test: `tests/t6.mjs`
+- Test: `frontend/tests/t6.mjs`
 
 **Interfaces:**
 - Consumes: `p.dFree`, `p.pdUsed`, the `dtail` skip from Task 3.
@@ -303,7 +303,7 @@ before any task.
 - [ ] **Step 1: Write the notes**, as the spec's "Notes to write" lists,
   with the numbers from the Global Constraints marked as first guesses.
 - [ ] **Step 2: Run every script the change touches**, each with `node
-  build.mjs` first: t1, t2, t3, t4, t6, t8, t16, t17, t18, t23, t24, t25,
+  frontend/build.mjs` first: t1, t2, t3, t4, t6, t8, t16, t17, t18, t23, t24, t25,
   t26, t26-build, t27, t32, t33, t34, t36, t40, t41, t42, and the coop-\*
   scripts. Every one exits 0, apart from the flakes `status.md` already
   lists (check one against `main` before calling it a flake). Where a

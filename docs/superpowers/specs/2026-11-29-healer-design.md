@@ -75,8 +75,8 @@ owner).
 
 ## Constraints
 
-- Single function scope across `src/`; declare each name once.
-  `node build.mjs` after every change.
+- Single function scope across `frontend/src/`; declare each name once.
+  `node frontend/build.mjs` after every change.
 - Everything in `06_game.js` (and anything else matching `^0[1-6]`) is in
   the co-op host copy: no DOM, no `window`. Drawing goes in `05_figures.js`
   and `07_render.js`.
@@ -324,7 +324,7 @@ the healer or set its last-seen spot.
   base classes one card sits alone on a second row, and with the three
   hidden classes open there are nine. The builder checks the main menu's
   picker, the room screen's picker and the phone-on-its-side scrolling line
-  on desktop and on the devices in `tests/devices.mjs`, and changes the grid
+  on desktop and on the devices in `frontend/tests/devices.mjs`, and changes the grid
   only if screenshots show it reads badly.
 - **Co-op in stage 1:** the healer cannot play online yet. `coopBaseCls`
   (`08e`) maps it to a base class as it maps a hidden one, the room picker
@@ -343,7 +343,7 @@ Run what the notes ask for the systems touched: t6 (player), t10, t11, t12
 and t24 (enemies and D enemies), t9, t11 and t22 (rendering), t13, t14,
 t15 and t19 (touch), t16 and t17 (controller), t18 and t21 (classes and
 codes), t26 and t26-build, and the score and library tests on the base
-branch. Add a healer case to `tests/t6.mjs` (the recipe's step 6) and a new
+branch. Add a healer case to `frontend/tests/t6.mjs` (the recipe's step 6) and a new
 test script for the guardian and Stillness that, at least:
 
 1. **Life steal.** A mace hit heals the healer 6% of what it dealt; a guardian

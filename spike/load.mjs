@@ -46,7 +46,7 @@ const P99_MAX = 25, // ms, at or under
 
 // Where the players stand: the hall's start, and the cave's start and fifth
 // room for two from seed 99, as the room will build them.
-const { makeHost } = await import(new URL("../dist/host.mjs", import.meta.url).href);
+const { makeHost } = await import(new URL("../frontend/dist/host.mjs", import.meta.url).href);
 const ref = makeHost();
 ref.start({ hub: true });
 const HALL = [ref.G.world.spawn.x, ref.G.world.spawn.z];

@@ -217,14 +217,14 @@
 
 ## Tests
 
-- Run `tests/t16.mjs` after any change to `08d_pad.js`, pad bindings or the pad
+- Run `frontend/tests/t16.mjs` after any change to `08d_pad.js`, pad bindings or the pad
   menus. It runs on the desktop page and fakes the Gamepad API with
-  `navigator.getGamepads`: `SCRIPT=$PWD/tests/t16.mjs node test.mjs smoke`.
+  `navigator.getGamepads`: `SCRIPT=$PWD/frontend/tests/t16.mjs node frontend/test.mjs smoke`.
   Set `DF.G.manual` and call `DF.PAD.poll` yourself, as the steps do.
 - t16 also holds the layouts: the tables, the shared pair and 400 random
   rebinds, the custom set, old and damaged saves, the layout tab, the
   drawing's labels for both families and for a custom set, and the pad
-  reaching the tabs. Look at `shots/pad-layout-xbox.png`,
+  reaching the tabs. Look at `frontend/shots/pad-layout-xbox.png`,
   `pad-layout-ps.png` and `pad-layout-custom.png`: no label may overlap
   another or the drawing. A step that presses a button just after
   `openMenu` must tick with the pad at rest first, because a screen change
@@ -233,12 +233,12 @@
   label is on the screen and clear of the next, the text is 11 px or more,
   and the tab goes when the pad is unplugged and comes back with it. Run it
   on `moto-g4` and `iphone-se` too, the narrowest; look at
-  `shots/<device>-pad-layout.png`.
-- Run `tests/t17.mjs` after any change to how a pad and touch share the screen.
+  `frontend/shots/<device>-pad-layout.png`.
+- Run `frontend/tests/t17.mjs` after any change to how a pad and touch share the screen.
   It uses a phone with a fake pad, and checks that How to play opens at its
   top by a tap and by a pad and that the D-pad scrolls it. Shots of the fight and the Controls menu go
-  to `shots/`:
-  `DEVICE=oneplus-13 SCRIPT=$PWD/tests/t17.mjs node test.mjs smoke`.
+  to `frontend/shots/`:
+  `DEVICE=oneplus-13 SCRIPT=$PWD/frontend/tests/t17.mjs node frontend/test.mjs smoke`.
 
 ## Known problems
 

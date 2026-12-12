@@ -62,11 +62,11 @@ of codes, the joke classes in `docs/ideas/joke-classes.md`, and a jump.
 
 - No textures in the renderer (`02_gl.js` has none). Text in the world is
   HTML positioned with `R.toScreen`, as name tags and portal labels are.
-- Single function scope across `src/`; declare each name once.
-- `node build.mjs` after every change; tests run against `dist/index.html`.
+- Single function scope across `frontend/src/`; declare each name once.
+- `node frontend/build.mjs` after every change; tests run against `frontend/dist/index.html`.
 - Touch controls: every pixel position for a touch control comes from
   `touchLayout`, and `layoutProblems` must pass on every device in
-  `tests/devices.mjs`.
+  `frontend/tests/devices.mjs`.
 - Saved data lives in `dungeon-raze.v2` in `localStorage`, read by `loadOpt`
   and written by `saveOpt`. A missing or throwing storage changes nothing.
 
@@ -213,7 +213,7 @@ differs from the five existing ones.
 
 ## Testing
 
-- **New `tests/t18.mjs`**, hub mode, covering:
+- **New `frontend/tests/t18.mjs`**, hub mode, covering:
   - Interact opens and closes a plaque on keyboard and on a faked pad;
     a press away from the plaques does nothing.
   - The Enforcer's code unlocks it on keyboard, on a faked pad and, on a
@@ -227,10 +227,10 @@ differs from the five existing ones.
   with the hash of a test sequence. `t18` uses that for every code-entry
   check, so the mechanism is tested without the real code. One extra step
   checks the real code only when a gitignored local file (for example
-  `tests/codes.local.json`) is present, and is skipped with a note otherwise.
+  `frontend/tests/codes.local.json`) is present, and is skipped with a note otherwise.
   The builder creates that file for the owner. Nothing in the page decodes a
   code.
-- Add the Enforcer to `tests/t6.mjs`.
+- Add the Enforcer to `frontend/tests/t6.mjs`.
 - Run `t8` (hall), `t10` (HUD prompt), `t13` and `t14` on every device
   (touch D-pad in the layout), `t16` (pad bindings), `t17`.
 

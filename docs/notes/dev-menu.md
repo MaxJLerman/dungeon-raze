@@ -1,4 +1,4 @@
-# Dev menu (`src/dev/10_dev.js`)
+# Dev menu (`frontend/src/dev/10_dev.js`)
 
 - Local builds only (see Rules of the build in `CLAUDE.md`). `devHost(loc)` is true for
   `file:`, for `localhost`, `127.0.0.1` and `[::1]`, and for `http:` on a private
@@ -64,7 +64,7 @@
   (`characters.md`, "The stand-in crowd"). Core names nothing of it but `DEV.crowd`. The
   button sits beside Frame test.
 - **Jump** (`#devJump` "Jump: on" or "off", `devJumpFlip()` in
-  `src/dev/30_jump.js`) flips the core switch with `setJump()` (`09_main.js`,
+  `frontend/src/dev/30_jump.js`) flips the core switch with `setJump()` (`09_main.js`,
   `height.md`) and redraws the menu's labels. The switch is core and on in every
   build, release too, unless the address says `jump=0`; it is never saved. The
   menu draws its labels again each time it shows (a `MutationObserver` on
@@ -75,7 +75,7 @@
   `devCourse(id = null)` (on `DF`) runs the core `enterCourse(id)`, the course's pad
   or the middle with none, and plays (`height.md`, "The test world"). The zone
   records nothing, so it sets no `DEV.run`. It works with the jump switched off too.
-- **Tuning** (the rows under Test world, `src/dev/30_jump.js`): a minus, the number and
+- **Tuning** (the rows under Test world, `frontend/src/dev/30_jump.js`): a minus, the number and
   a plus for each of seven numbers of `JUMP` (`JUMP_TUNE`): `h` 0.05, `air` 0.05, `steer` 1,
   `late` 0.02, `early` 0.02, `reach` 0.1 and `climb` 0.05, each with its range, then a line of
   the values (`devTuneText()`: `h 1.3, air 0.7, ...`, a moved one marked with `*`) to send back
@@ -178,7 +178,7 @@
   places: `bossFell` skips `clearGate`, so a dev kill opens no gate for
   good; `runEnd` writes no run record (`score.md`); and `runAtStake` is
   false, so the leaving question is not asked of a dev run.
-- **Co-op alone, with lag** (`#devCoop`, `src/dev/20_lagdial.js`, the lag
+- **Co-op alone, with lag** (`#devCoop`, `frontend/src/dev/20_lagdial.js`, the lag
   dial in `coop.md`). `coopSolo(o)` (`DF.coopSolo`) runs a co-op run alone
   against a host stepped on the page. Besides the link's `ping`, `jit`,
   `loss`, `rnd`, the scripted `mate`, `before`, `tamper` and `save`, it
@@ -221,5 +221,5 @@
   focus (100) full and guard posture at 0. `#devBadge` ("GOD") shows at the top of the screen while
   it is on. A new way of hurting, holding, rooting or blotting the player
   must go through those four functions, as it already must.
-  Run `tests/t26.mjs` after any change to it:
-  `node build.mjs && SCRIPT=$PWD/tests/t26.mjs node test.mjs hub`.
+  Run `frontend/tests/t26.mjs` after any change to it:
+  `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t26.mjs node frontend/test.mjs hub`.

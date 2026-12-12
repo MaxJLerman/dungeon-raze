@@ -75,7 +75,7 @@ The owner split the work. **This document covers project 1 only.**
   physics may touch no DOM there. Co-op does not know about height yet: the
   jump is off whenever `NET` is set, and every body stays at its level's
   floor. `COOP_V` stays 8.
-- Nothing outside `src/dev/` may name anything declared there. Core reads
+- Nothing outside `frontend/src/dev/` may name anything declared there. Core reads
   `DEV` only.
 - Game code reads input through `held` and `hit`. Touch positions come only
   from `touchLayout`.
@@ -291,7 +291,7 @@ only when the player is in the air or the two stand at different levels.
     13, 15 px on the shortest phones, where the minimap shrinks to suit, and
     nothing on tablets. The buttons keep their places relative to each other.
   - Measured on the real layout code: bars are 170 px wide or more on every
-    phone in `tests/devices.mjs`, and 90 px at the narrowest of all the shapes
+    phone in `frontend/tests/devices.mjs`, and 90 px at the narrowest of all the shapes
     and button sizes t13 sweeps.
     It must pass `layoutProblems` everywhere, with Jump counted.
   - It is hit as the shape it is drawn. It takes part in size, opacity and

@@ -101,7 +101,7 @@ or an exit while the question is open closes it.
   how core code learns that this page leads without naming anything from
   `07` on.
 - How the re-ask guard is held.
-- Tests: new steps in `tests/t8.mjs` (it asks, Enter goes in, Stay out lands
+- Tests: new steps in `frontend/tests/t8.mjs` (it asks, Enter goes in, Stay out lands
   outside the circle with `cam.yaw` and stamina unchanged, walking in
   sideways is still thrown straight out, no second question until the
   player has left, an early press is ignored, Space does not answer), a

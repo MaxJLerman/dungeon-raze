@@ -60,8 +60,8 @@
   passes the proxy. The host also runs its own touch rule over every hidden
   proxy before the enemies step (`touchFind`), and a page judges touch on
   its own player against the puppets: both in `coop.md`, the Healer's
-  Stillness on the host. Tests: `tests/t36.mjs`, the Stillness steps, and two steps of
-  `tests/t24.mjs`.
+  Stillness on the host. Tests: `frontend/tests/t36.mjs`, the Stillness steps, and two steps of
+  `frontend/tests/t24.mjs`.
 - **Search.** After `PURSUIT.lostT` of broken sight, `chase` hands on to
   `search` (`toSearch`), which has three steps in `e.sub`: `go` routes to the
   last-seen spot, `guess` walks on the way the player was heading, `look`
@@ -138,9 +138,9 @@
   it is and never gives up or walks home (`coop.md`, the seal).
   `fell` is the big message `kill` shows for a boss (the Warden's is
   "THE WARDEN FALLS"; a boss type needs one). `spawnEnemies` leaves out any
-  `boss` type once `G.bossDead`. `tests/t25.mjs` covers these and `atkOk`.
+  `boss` type once `G.bossDead`. `frontend/tests/t25.mjs` covers these and `atkOk`.
   Three more optional flags, whose defaults are the Warden's behaviour
-  (`tests/t41.mjs`): `lines` is `{ [phase]: string }`, the line the roar says
+  (`frontend/tests/t41.mjs`): `lines` is `{ [phase]: string }`, the line the roar says
   for a phase entered (`hitEnemy`, and a co-op page's `roar` event, where
   `WARDEN2.lines` still wins for `def.duo`), "The Warden burns hotter" for one
   it does not list; `stageTm` is an array indexed by `phase - 1` of the tempo
@@ -295,7 +295,7 @@
   their level or slightly above, much stronger. Read it only through
   `threatOf(e)`, which is where levels will plug in. It colours the name tag
   above the enemy: `.tag.t0` white, `.t1` orange, `.t2` red, in
-  `index.tpl.html`. The same classes style the name on the big boss bar.
+  `frontend/index.tpl.html`. The same classes style the name on the big boss bar.
 - The HUD keeps a pool of ten overhead slots, each a name tag over a health
   and posture bar. The locked target takes a slot first. A boss on the big bar
   gets no slot, even when locked, because that bar shows its name. A boss
@@ -380,7 +380,7 @@ wailcap's scream's wind-up), `ROOT.max` (how long a snare holds), `SPORE`
 - **`pack` and `plan`** are read by a gate's generator from `rankScale`, not
   by the table: the Grove's reads both. The cave's and the sewer's are E's
   and stay as they are.
-- Test: `tests/t37.mjs` (smoke).
+- Test: `frontend/tests/t37.mjs` (smoke).
 
 ## Recipe: add an enemy
 
@@ -394,7 +394,7 @@ wailcap's scream's wind-up), `ROOT.max` (how long a snare holds), `SPORE`
 2. Add a figure in `makeEnemyFig`, with `f.rim` and `f.eye`. A D type puts
    its figure in `EFIG` and its pose in `EPOSE` (`05b_dbodies.js`) instead.
    Set `sc` and `eye` in its `EDEF` entry, equal to its figure's `o.sc` and
-   `eye`: the simulation reads them there, and `tests/t45.mjs` holds the two
+   `eye`: the simulation reads them there, and `frontend/tests/t45.mjs` holds the two
    together (`characters.md`).
 3. Reference the type name in `CAVE_PACKS` in `03_world.js`, or, for the sewer, in
    the spawn block at the end of `genSewer`.
@@ -412,12 +412,12 @@ wailcap's scream's wind-up), `ROOT.max` (how long a snare holds), `SPORE`
 
 ## Tests
 
-- Run `tests/t37.mjs` after any change to the rank table (smoke).
-- Run `tests/t10.mjs` after any change to the HUD, enemy name tags or menus,
-  and `tests/t11.mjs` to look at them. Both use `smoke`. Their steps wait two
+- Run `frontend/tests/t37.mjs` after any change to the rank table (smoke).
+- Run `frontend/tests/t10.mjs` after any change to the HUD, enemy name tags or menus,
+  and `frontend/tests/t11.mjs` to look at them. Both use `smoke`. Their steps wait two
   animation frames before reading the DOM, because the HUD only updates when
   a frame is drawn.
-- Run `tests/t12.mjs` after any change to enemy movement, sight, giving up
+- Run `frontend/tests/t12.mjs` after any change to enemy movement, sight, giving up
   or `fieldFns`. It uses `smoke`. `DF.fieldFns` lets a test build a small
   field by hand, which is how the route tests make walls and gaps of an exact
   width.

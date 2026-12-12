@@ -6,19 +6,19 @@
 
 **Architecture:** A table `GATES` in `03b_hub.js` names every gate; `06_game.js` maps gate ids to generators and air. `G.grade` becomes the rank and a new `G.gid` holds the gate. Clears, records, the ledger, the library, co-op and the dev menu key on gate ids, and old saves and records are carried over on load. The hall world (`genHub`) grows six corridors and six rank rooms in its one field and mesh, as the library is built.
 
-**Tech Stack:** Plain JavaScript in one concatenated scope, own WebGL renderer, headless Chromium tests through `test.mjs`, Node tests for the co-op host copy.
+**Tech Stack:** Plain JavaScript in one concatenated scope, own WebGL renderer, headless Chromium tests through `frontend/test.mjs`, Node tests for the co-op host copy.
 
 **Spec:** `docs/superpowers/specs/2026-11-29-gate-rooms-design.md`, section "Project 1: the rank rooms". Lines from the code map are on `feat/gate-rooms` at `7c82108`; a full map of every grade use is in the controller's scratchpad as `gate-rooms-codemap.md` and can be handed to an implementer.
 
 ## Global Constraints
 
-- All `src/*.js` share one scope; declare a name once across `src/`. `node build.mjs` after every source change.
-- Files matching `^0[1-6]` are also the co-op host copy: no DOM, no `window`. `GATES` and every function the host calls live in those files. `node tests/t26-build.mjs` must pass.
+- All `frontend/src/*.js` share one scope; declare a name once across `frontend/src/`. `node frontend/build.mjs` after every source change.
+- Files matching `^0[1-6]` are also the co-op host copy: no DOM, no `window`. `GATES` and every function the host calls live in those files. `node frontend/tests/t26-build.mjs` must pass.
 - `G.gate` stays the exit gate over a dead boss. The gate being run is `G.gid`.
 - Every world generator returns the same shape; the hall keeps every field `genWorld` returns. The generators' draw order does not change: t22's hashes stay.
 - Walls in the hall stand on whole metres; no gap that shows open is under 2 m (the field is sampled once a metre).
 - New per-run state is cleared in `resetRun()`. `G.gid`, like `G.grade` today, is the gate last entered and is not cleared there.
-- With `DEV` and `NET` null the game is the plain single-player game. Nothing outside `src/dev/` names anything declared in `src/dev/`.
+- With `DEV` and `NET` null the game is the plain single-player game. Nothing outside `frontend/src/dev/` names anything declared in `frontend/src/dev/`.
 - The cave and the sewer keep every number. Ranks carry no difficulty.
 - Each rank has four arch slots. A rank's corridor opens when the rank is E, or the rank below is cleared (any class, any gate of it) and the rank has a `live` gate. An arch is open when its rank is open and its gate is `live`. In the co-op hall a rank or arch is open only through gates with `two` true, whatever the save holds.
 - Old saves: in `"c"`, `"E"` becomes `"cave"` and `"D"` becomes `"sewer"`; any other value that is not a gate id is dropped. Old records with `gate` `"E"` or `"D"` are read as the cave's or the sewer's, with `rank` filled in.
@@ -74,14 +74,14 @@ The hall keeps its six frames in this task. Each frame stands for its rank, and 
 Co-op is in this task, because `newRun` stops taking grade letters: the host would otherwise build no world until it sends gate ids. **Every test this task's renames break is updated in this task**, including the record and book literals in t33, t34 and t35 where a real run now records `"cave"`; Task 2 adds the new behaviour of records. Between Task 1 and Task 2 a fresh run's record gets no book in the library (its gate matches no shelf letter): that is expected and Task 2 ends it.
 
 **Files:**
-- Modify: `src/03b_hub.js` (`GATES`, lookups, `rankOpen`, `hubPortals` entries)
-- Modify: `src/06_game.js` (`WORLD_GEN`/`ENV_GRADE` → `GATE_GEN`/`GATE_ENV`, `G.gid`, `newRun`, `enterCave`, `enterHub`, `startTrans`, `G.trans`, `gateAsk`, `gateAnswer`, `transUpdate`, the hall's portal check, `bossFell`, `CLEARED` and the save)
-- Modify: `src/09_main.js` (`toBase`, the `enterQ` text, the `DF` list)
-- Modify: `src/07_render.js` (`drawPortal` colour), `src/08_hud.js` (portal label text)
-- Modify: `src/dev/10_dev.js` (gate and boss jumps)
-- Modify: `src/06c_coopwire.js` (`COOP_V` 6 → 7, `COOP.GRADES` → `COOP.GATES`), `src/06d_coophost.js` (`describe`, `build`, `start`, `gate`, `travel`, the Worker start message, test exports), `src/07c_coopclient.js` (`coopWorldOk`, `coopBuild`, `coopPortal`), `src/dev/20_lagdial.js` (`host.start` with `gate`)
-- Modify: `test.mjs` (smoke enters `"cave"`)
-- Test: `tests/t8.mjs`, `tests/t22.mjs`, `tests/t23.mjs`, `tests/t24.mjs`, `tests/t25.mjs`, `tests/t26.mjs`, `tests/t31.mjs`, `tests/t36.mjs`, `tests/t18.mjs`, `tests/t30.mjs`, `tests/t33.mjs`, `tests/t34.mjs`, `tests/t35.mjs`, `tests/t27.mjs`, `tests/t28.mjs`, `tests/t29.mjs`, `tests/coop-host.mjs`, `tests/coop-wire.mjs`, `tests/coop-caves.mjs`, `tests/coop-healer.mjs`, `tests/coop-warden.mjs`, `tests/coop-e2e.mjs`
+- Modify: `frontend/src/03b_hub.js` (`GATES`, lookups, `rankOpen`, `hubPortals` entries)
+- Modify: `frontend/src/06_game.js` (`WORLD_GEN`/`ENV_GRADE` → `GATE_GEN`/`GATE_ENV`, `G.gid`, `newRun`, `enterCave`, `enterHub`, `startTrans`, `G.trans`, `gateAsk`, `gateAnswer`, `transUpdate`, the hall's portal check, `bossFell`, `CLEARED` and the save)
+- Modify: `frontend/src/09_main.js` (`toBase`, the `enterQ` text, the `DF` list)
+- Modify: `frontend/src/07_render.js` (`drawPortal` colour), `frontend/src/08_hud.js` (portal label text)
+- Modify: `frontend/src/dev/10_dev.js` (gate and boss jumps)
+- Modify: `frontend/src/06c_coopwire.js` (`COOP_V` 6 → 7, `COOP.GRADES` → `COOP.GATES`), `frontend/src/06d_coophost.js` (`describe`, `build`, `start`, `gate`, `travel`, the Worker start message, test exports), `frontend/src/07c_coopclient.js` (`coopWorldOk`, `coopBuild`, `coopPortal`), `frontend/src/dev/20_lagdial.js` (`host.start` with `gate`)
+- Modify: `frontend/test.mjs` (smoke enters `"cave"`)
+- Test: `frontend/tests/t8.mjs`, `frontend/tests/t22.mjs`, `frontend/tests/t23.mjs`, `frontend/tests/t24.mjs`, `frontend/tests/t25.mjs`, `frontend/tests/t26.mjs`, `frontend/tests/t31.mjs`, `frontend/tests/t36.mjs`, `frontend/tests/t18.mjs`, `frontend/tests/t30.mjs`, `frontend/tests/t33.mjs`, `frontend/tests/t34.mjs`, `frontend/tests/t35.mjs`, `frontend/tests/t27.mjs`, `frontend/tests/t28.mjs`, `frontend/tests/t29.mjs`, `frontend/tests/coop-host.mjs`, `frontend/tests/coop-wire.mjs`, `frontend/tests/coop-caves.mjs`, `frontend/tests/coop-healer.mjs`, `frontend/tests/coop-warden.mjs`, `frontend/tests/coop-e2e.mjs`
 - Notes: `docs/notes/zones.md` (zones, the gate's question, clears, the recipe "open another portal" rewritten as "add a gate"), `docs/notes/world.md` (`big` is for a gate with `big`), `docs/notes/sewer.md` and `docs/notes/crocodile.md` (the sewer is an E gate, through the E frame), `docs/notes/dev-menu.md`, `docs/notes/coop.md` (travel, the world message, `COOP_V` 7 and its history line, the co-op hall's open gates, "co-op is the cave")
 
 **Interfaces:**
@@ -113,7 +113,7 @@ Co-op is in this task, because `newRun` stops taking grade letters: the host wou
 
 - [ ] **Step 1: Write the failing tests**
 
-In `tests/t22.mjs`, replace the steps on D's opening and the save with:
+In `frontend/tests/t22.mjs`, replace the steps on D's opening and the save with:
 
 ```js
 step("gates are a table of 24, four a rank", `const G = DF.GATES;
@@ -142,11 +142,11 @@ step("an unknown gate throws", `try { DF.newRun(5, "D"); return { pass: false };
 
 Keep the existing `__proto__`/`constructor` save step, with `"cave"` and `"sewer"` in place of `"E"` and `"D"`. Keep the hash steps unchanged except `newRun(seed, "D")` → `newRun(seed, "sewer")`.
 
-In `tests/t31.mjs`, "big is for grade E only" becomes "big is for a gate with big only": `DF.newRun(5, "sewer", true)` builds the sewer and ignores `big`.
+In `frontend/tests/t31.mjs`, "big is for grade E only" becomes "big is for a gate with big only": `DF.newRun(5, "sewer", true)` builds the sewer and ignores `big`.
 
-In `tests/t8.mjs`: `G.grade === "E"` checks become `G.gid === "cave" && G.grade === "E"`; "D opens once E is cleared" becomes "D stays sealed with E cleared" (open string `"100000"` before and after `DF.clearGate("cave", "fighter")`); the question step expects `"Enter The Cave (E-rank)?"` for E's frame, and the step that read `"Enter gate D?"` sets `DF.gateDef("grove").live = true` and clears the cave first, then expects `"Enter Glowcap Grove (D-rank)?"` and puts `live` back.
+In `frontend/tests/t8.mjs`: `G.grade === "E"` checks become `G.gid === "cave" && G.grade === "E"`; "D opens once E is cleared" becomes "D stays sealed with E cleared" (open string `"100000"` before and after `DF.clearGate("cave", "fighter")`); the question step expects `"Enter The Cave (E-rank)?"` for E's frame, and the step that read `"Enter gate D?"` sets `DF.gateDef("grove").live = true` and clears the cave first, then expects `"Enter Glowcap Grove (D-rank)?"` and puts `live` back.
 
-In `tests/coop-host.mjs`: every `start({ seed, grade: "E" })` → `{ seed, gate: "cave" }`; `j.grade` → `j.gate === "cave"`; travel `"E"` → `"cave"`, the refused cases `"D"` and `"Z"` → `"sewer"` (a live gate not built for two) and `"Z"`; `from === "cave"`. Add:
+In `frontend/tests/coop-host.mjs`: every `start({ seed, grade: "E" })` → `{ seed, gate: "cave" }`; `j.grade` → `j.gate === "cave"`; travel `"E"` → `"cave"`, the refused cases `"D"` and `"Z"` → `"sewer"` (a live gate not built for two) and `"Z"`; `from === "cave"`. Add:
 
 ```js
 check("a page's save never opens a co-op arch", () => {
@@ -156,26 +156,26 @@ check("a page's save never opens a co-op arch", () => {
 });
 ```
 
-In `tests/coop-wire.mjs` and `tests/t29.mjs`: `COOP_V` 7 in the hand-built join, `grade` → `gate` in the world event's key list and in the refused worlds. In `t27` and `t28`: `portals.find(o => o.gate === "cave")`, `mateAsk("travel", "cave", 99)`, recorded `rec.gate === "cave"`, `gateCleared("cave")`.
+In `frontend/tests/coop-wire.mjs` and `frontend/tests/t29.mjs`: `COOP_V` 7 in the hand-built join, `grade` → `gate` in the world event's key list and in the refused worlds. In `t27` and `t28`: `portals.find(o => o.gate === "cave")`, `mateAsk("travel", "cave", 99)`, recorded `rec.gate === "cave"`, `gateCleared("cave")`.
 
 - [ ] **Step 2: Run them to verify they fail**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t22.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t22.mjs node frontend/test.mjs smoke`
 Expected: FAIL on "gates are a table of 24" (`DF.GATES` undefined).
 
 - [ ] **Step 3: Implement the table and the gate-keyed run**
 
-Write the Interfaces above. Every `newRun(.., "D")` and `"E"` in `src/` and the listed tests becomes `"sewer"` and `"cave"`; `clearGrade("E", ..)` becomes `clearGate("cave", ..)`; `gradeCleared("E")` becomes `gateCleared("cave")` or `rankCleared("E")` by meaning. In `src/dev/10_dev.js`: `devGate(gid)`, `devBoss(gid, seed)`, `DEV_BOSSES = [["cave", "The Warden"], ["sewer", "Old Sluicejaw"]]`, the "Enter a gate" row lists all 24 gates by rank with their names (a gate that is not live gets the cave, as C to S do today), `devBigCave` enters `"cave"`. In `test.mjs` smoke enters `"cave"`.
+Write the Interfaces above. Every `newRun(.., "D")` and `"E"` in `frontend/src/` and the listed tests becomes `"sewer"` and `"cave"`; `clearGrade("E", ..)` becomes `clearGate("cave", ..)`; `gradeCleared("E")` becomes `gateCleared("cave")` or `rankCleared("E")` by meaning. In `frontend/src/dev/10_dev.js`: `devGate(gid)`, `devBoss(gid, seed)`, `DEV_BOSSES = [["cave", "The Warden"], ["sewer", "Old Sluicejaw"]]`, the "Enter a gate" row lists all 24 gates by rank with their names (a gate that is not live gets the cave, as C to S do today), `devBigCave` enters `"cave"`. In `frontend/test.mjs` smoke enters `"cave"`.
 
 - [ ] **Step 4: Run the tests to verify they pass**
 
-Run each: `node build.mjs && SCRIPT=$PWD/tests/<t>.mjs node test.mjs <mode>` for t22, t23, t24, t25, t27, t28, t31, t33, t34, t36 (`smoke`), t8, t18, t26, t35 (`hub`), t29, t30 (`title`); then `node tests/t26-build.mjs`, `node tests/coop-wire.mjs`, `node tests/coop-host.mjs`, `node tests/coop-caves.mjs`, `node tests/coop-healer.mjs`, `node tests/coop-warden.mjs`, and coop-e2e and coop-relay as `docs/notes/coop.md` says to run them.
+Run each: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/<t>.mjs node frontend/test.mjs <mode>` for t22, t23, t24, t25, t27, t28, t31, t33, t34, t36 (`smoke`), t8, t18, t26, t35 (`hub`), t29, t30 (`title`); then `node frontend/tests/t26-build.mjs`, `node frontend/tests/coop-wire.mjs`, `node frontend/tests/coop-host.mjs`, `node frontend/tests/coop-caves.mjs`, `node frontend/tests/coop-healer.mjs`, `node frontend/tests/coop-warden.mjs`, and coop-e2e and coop-relay as `docs/notes/coop.md` says to run them.
 Expected: all PASS. t14's two Pixel 9 steps are known failures and not run here. coop-warden's "sealed with nobody to fight it stays" fails about 1 run in 2 to 8 on `main` too; rerun it once before treating it as a failure.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add -A src tests test.mjs docs/notes
+git add -A src tests frontend/test.mjs docs/notes
 git commit -m "feat: gates as things of their own, the sewer an E gate, co-op by gate id"
 ```
 
@@ -184,11 +184,11 @@ git commit -m "feat: gates as things of their own, the sewer an E gate, co-op by
 ### Task 2: Records, the ledger and the library by gate
 
 **Files:**
-- Modify: `src/06e_records.js` (`runRecord`, `runsDisk`, a new `runMigrate`)
-- Modify: `src/08f_ledger.js` (chips, rows, detail, compare line)
-- Modify: `src/03b_hub.js` (`hubShelves` keyed by rank, `hubBooks` a board per gate)
-- Modify: `src/08_hud.js` (the shelf letters' sealed check reads `rank`)
-- Test: `tests/t33.mjs`, `tests/t34.mjs`, `tests/t35.mjs`
+- Modify: `frontend/src/06e_records.js` (`runRecord`, `runsDisk`, a new `runMigrate`)
+- Modify: `frontend/src/08f_ledger.js` (chips, rows, detail, compare line)
+- Modify: `frontend/src/03b_hub.js` (`hubShelves` keyed by rank, `hubBooks` a board per gate)
+- Modify: `frontend/src/08_hud.js` (the shelf letters' sealed check reads `rank`)
+- Test: `frontend/tests/t33.mjs`, `frontend/tests/t34.mjs`, `frontend/tests/t35.mjs`
 - Notes: `docs/notes/score.md` (records, the ledger), `docs/notes/zones.md` (the books)
 
 **Interfaces:**
@@ -202,7 +202,7 @@ git commit -m "feat: gates as things of their own, the sewer an E gate, co-op by
 
 - [ ] **Step 1: Write the failing tests**
 
-In `tests/t34.mjs`, the record literals take `gate: "cave"` and `"sewer"` with `rank`; add:
+In `frontend/tests/t34.mjs`, the record literals take `gate: "cave"` and `"sewer"` with `rank`; add:
 
 ```js
 step("old E and D records read as the cave and the sewer", `localStorage.setItem("dungeon-raze.runs.v1", JSON.stringify({ v: 1, runs: [
@@ -218,13 +218,13 @@ step("adding to a carried-over store makes no duplicates", `const before = DF.ru
 
 Use the store-reset helper the file already uses between steps (replace `DF.runsReset` with it). The chips step expects chips `ALL GATES, The Cave, The Sewer` and `LG.filter === "sewer"` filtering to the sewer's rows with `.lg-g` text `E`. The damaged-record step keeps `gate: "Q"` and expects `Q` in the chip and the detail.
 
-In `tests/t35.mjs`, the books steps use `rec("cave", ..)` and `rec("sewer", ..)`; add "the cave and the sewer share E's set on boards of their own": a cave book's `y` sits on board 1.75 and a sewer book's on 2.55, both inside E's set footprint. `many("E", 64)` becomes `many("cave", 64)`.
+In `frontend/tests/t35.mjs`, the books steps use `rec("cave", ..)` and `rec("sewer", ..)`; add "the cave and the sewer share E's set on boards of their own": a cave book's `y` sits on board 1.75 and a sewer book's on 2.55, both inside E's set footprint. `many("E", 64)` becomes `many("cave", 64)`.
 
-In `tests/t33.mjs`, "a new world starts clean" expects `G.run.gate === "cave"` and `G.run.rank === "E"` in the cave.
+In `frontend/tests/t33.mjs`, "a new world starts clean" expects `G.run.gate === "cave"` and `G.run.rank === "E"` in the cave.
 
 - [ ] **Step 2: Run to verify they fail**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t34.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t34.mjs node frontend/test.mjs smoke`
 Expected: FAIL on "old E and D records read as the cave and the sewer".
 
 - [ ] **Step 3: Implement the Interfaces above.**
@@ -246,9 +246,9 @@ git commit -m "feat: records, the ledger and the library tell gates apart"
 ### Task 3: Corridors, rank rooms and arches
 
 **Files:**
-- Modify: `src/03b_hub.js` (`hubMouths`, `hubArches`, `genHub`'s grid, field, ceiling, mesh, lights, labels)
-- Modify: `src/06_game.js` (`enterHub`'s return point, if it reads anything but `portals`)
-- Test: `tests/t8.mjs`, `tests/t35.mjs`, `tests/t12.mjs`, `tests/t18.mjs`, `tests/t9.mjs` (shots)
+- Modify: `frontend/src/03b_hub.js` (`hubMouths`, `hubArches`, `genHub`'s grid, field, ceiling, mesh, lights, labels)
+- Modify: `frontend/src/06_game.js` (`enterHub`'s return point, if it reads anything but `portals`)
+- Test: `frontend/tests/t8.mjs`, `frontend/tests/t35.mjs`, `frontend/tests/t12.mjs`, `frontend/tests/t18.mjs`, `frontend/tests/t9.mjs` (shots)
 - Notes: `docs/notes/zones.md` (the hall's extent, the rooms, `ceilAt`, the arches, a known problem for anything left), `docs/notes/rendering.md` (the hall's lights), `docs/notes/world.md` (the hall's `ceilAt`)
 
 **Interfaces:**
@@ -272,7 +272,7 @@ git commit -m "feat: records, the ledger and the library tell gates apart"
 
 - [ ] **Step 1: Write the failing tests**
 
-In `tests/t35.mjs`, replace the six-portal assertions in "the library is in the hall's world" with:
+In `frontend/tests/t35.mjs`, replace the six-portal assertions in "the library is in the hall's world" with:
 
 ```js
 const w = DF.genHub(), m = w.mouths, a = w.portals;
@@ -306,13 +306,13 @@ step("both halls are the same shape but for open and sealed", `/* solo pos vs ge
 
 The steps written as comments are for the implementer to write out in the file's own style, with the assertion each comment names. In the field, positive is walkable floor. Add "the co-op hall's arches ignore the save, in the rooms too": with the cave and the sewer cleared, `genHub(true)`'s open arches are only the cave's, and its open mouths only E's.
 
-In `tests/t8.mjs`, `toGate` walks into an arch from its own front (`portalFront(q, 3)` facing `q.yaw + PI`), not from `z - 3`. "sealed frames do nothing" walks into every sealed arch and every sealed mouth. "frames are solid" holds for sealed mouths and arches. "a moved portal takes its frame with it" passes a literal arch `{ x: 14, z: 0, yaw: -PI / 2, rank: "E", gate: "cave", open: true }`. "return view is clear" loops over every arch's gate. Add "the walk from the hall into the E room": from spawn, `DF.sim` walking to E's mouth, down the corridor, to the cave's arch, then the question asks `"Enter The Cave (E-rank)?"`.
+In `frontend/tests/t8.mjs`, `toGate` walks into an arch from its own front (`portalFront(q, 3)` facing `q.yaw + PI`), not from `z - 3`. "sealed frames do nothing" walks into every sealed arch and every sealed mouth. "frames are solid" holds for sealed mouths and arches. "a moved portal takes its frame with it" passes a literal arch `{ x: 14, z: 0, yaw: -PI / 2, rank: "E", gate: "cave", open: true }`. "return view is clear" loops over every arch's gate. Add "the walk from the hall into the E room": from spawn, `DF.sim` walking to E's mouth, down the corridor, to the cave's arch, then the question asks `"Enter The Cave (E-rank)?"`.
 
-In `tests/t18.mjs`, plaques stay more than 4 m from every mouth and arch. In `tests/t9.mjs`, move its shots to the new places and add `hub_top.png`, a top-down shot of the whole hall (camera high above the middle, looking down), and one shot inside each rank room.
+In `frontend/tests/t18.mjs`, plaques stay more than 4 m from every mouth and arch. In `frontend/tests/t9.mjs`, move its shots to the new places and add `hub_top.png`, a top-down shot of the whole hall (camera high above the middle, looking down), and one shot inside each rank room.
 
 - [ ] **Step 2: Run to verify they fail**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t35.mjs node test.mjs hub`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t35.mjs node frontend/test.mjs hub`
 Expected: FAIL (`w.mouths` undefined).
 
 - [ ] **Step 3: Implement the layout and the Interfaces above.**
@@ -338,9 +338,9 @@ The spec asks for the owner to see the layout from above before the rooms are dr
 ### Task 4: Arch names, labels and the rooms' dressing
 
 **Files:**
-- Modify: `src/08_hud.js` (label slots), `src/03b_hub.js` (room dressing, `HUB_OPT`)
-- Modify: `src/09_main.js` (`DF` exports `HUB_OPT`)
-- Test: `tests/t35.mjs`, `tests/t9.mjs`
+- Modify: `frontend/src/08_hud.js` (label slots), `frontend/src/03b_hub.js` (room dressing, `HUB_OPT`)
+- Modify: `frontend/src/09_main.js` (`DF` exports `HUB_OPT`)
+- Test: `frontend/tests/t35.mjs`, `frontend/tests/t9.mjs`
 - Notes: `docs/notes/zones.md` (labels), `docs/notes/rendering.md` if the dressing adds lights or halos
 
 **Interfaces:**
@@ -352,11 +352,11 @@ The spec asks for the owner to see the layout from above before the rooms are dr
 
 - [ ] **Step 1: Write the failing tests**
 
-In `tests/t35.mjs`, "the labels show where they should" becomes: standing in the E room facing its arches, the shown labels include `The Cave`, `The Sewer`, `Hollow Wood · Sealed`, `Drowned Station · Sealed`, and no more than 16 labels are shown anywhere in the hall (sample a grid of standing points). With `DF.HUB_OPT.sealedNames = false`, the sealed ones read `Sealed`. In `tests/t9.mjs`, add `room_E_named.png` and `room_E_nameless.png` (the same view, `sealedNames` true then false), and a shot of each dressed room.
+In `frontend/tests/t35.mjs`, "the labels show where they should" becomes: standing in the E room facing its arches, the shown labels include `The Cave`, `The Sewer`, `Hollow Wood · Sealed`, `Drowned Station · Sealed`, and no more than 16 labels are shown anywhere in the hall (sample a grid of standing points). With `DF.HUB_OPT.sealedNames = false`, the sealed ones read `Sealed`. In `frontend/tests/t9.mjs`, add `room_E_named.png` and `room_E_nameless.png` (the same view, `sealedNames` true then false), and a shot of each dressed room.
 
 - [ ] **Step 2: Run to verify they fail**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t35.mjs node test.mjs hub`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t35.mjs node frontend/test.mjs hub`
 Expected: FAIL on the label step.
 
 - [ ] **Step 3: Implement the Interfaces above.**
@@ -386,7 +386,7 @@ git commit -m "feat: arch names, labels and the rank rooms dressed"
 
 - [ ] **Step 2: Run every test the tasks touched**
 
-Run: `node build.mjs`, then t8, t18, t26, t35 (`hub`); t12, t22, t23, t24, t25, t27, t28, t31, t33, t34, t36 (`smoke`); t9, t29, t30 (`title`); `node tests/t26-build.mjs`; every `node tests/coop-*.mjs` as `coop.md` says.
+Run: `node frontend/build.mjs`, then t8, t18, t26, t35 (`hub`); t12, t22, t23, t24, t25, t27, t28, t31, t33, t34, t36 (`smoke`); t9, t29, t30 (`title`); `node frontend/tests/t26-build.mjs`; every `node frontend/tests/coop-*.mjs` as `coop.md` says.
 Expected: all PASS but the known flakes (coop-warden's seal step, t14's Pixel 9 steps, t25's "rubble never traps it"), each rerun once.
 
 - [ ] **Step 3: Commit**

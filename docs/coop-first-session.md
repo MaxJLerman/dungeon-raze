@@ -43,7 +43,7 @@ so you can see how it plays before involving anyone.
 1. In a terminal, in the project folder:
 
    ```
-   node build.mjs
+   node frontend/build.mjs
    npm run dev
    ```
 
@@ -62,7 +62,7 @@ so you can see how it plays before involving anyone.
    hits start to feel late. That is your yardstick for question 1 below.
 
 The dev button and this panel exist only in a build made with `node
-build.mjs`. The published page never has them.
+frontend/build.mjs`. The published page never has them.
 
 To stop the server, press Ctrl+C in the terminal.
 
@@ -70,7 +70,7 @@ To stop the server, press Ctrl+C in the terminal.
 
 **Done on 2026-11-25.** The relay is at
 `https://dungeon-raze-relay.dungeon-raze.workers.dev` and `COOP_RELAY` in
-`src/08e_coopui.js` holds it, so sections 3 and 4 are kept only for doing it
+`frontend/src/08e_coopui.js` holds it, so sections 3 and 4 are kept only for doing it
 again (after a change to `relay/`, steps 2 to 5 here are all it takes).
 
 The relay is a small program on Cloudflare's servers. Cloudflare calls a
@@ -146,7 +146,7 @@ To take the relay down later: `npx wrangler delete` in the `relay` folder.
 
 ## 4. Tell the game where the relay is, and publish
 
-Everything here runs in the project folder (the one with `build.mjs` in it),
+Everything here runs in the project folder (the one with `frontend/build.mjs` in it),
 not in `relay`. If you are still in `relay`, run `cd ..` first.
 
 The simplest way through this section is to ask Claude Code, in this project,
@@ -154,7 +154,7 @@ to do it: "set COOP_RELAY to wss://dungeon-raze-relay.<your-name>.workers.dev,
 commit it and get the branch onto main". Then do step 2 below to check it. If
 you would rather do it by hand, follow all three steps.
 
-1. Open `src/08e_coopui.js`. Near the top is this line:
+1. Open `frontend/src/08e_coopui.js`. Near the top is this line:
 
    ```js
    let COOP_RELAY = "";
@@ -172,7 +172,7 @@ you would rather do it by hand, follow all three steps.
 2. Build and look at it locally:
 
    ```
-   node build.mjs
+   node frontend/build.mjs
    npm run dev
    ```
 
@@ -188,7 +188,7 @@ you would rather do it by hand, follow all three steps.
    GitHub has it, so commit and push it first. In the project folder:
 
    ```
-   git add src/08e_coopui.js
+   git add frontend/src/08e_coopui.js
    git commit -m "feat: point co-op at the deployed relay"
    git push
    ```
@@ -476,7 +476,7 @@ daily limit, co-op returns at 00:00 UTC.
 
 ## For the record: the page's size
 
-The published page (built with `node build.mjs --release`, one HTML file) before
+The published page (built with `node frontend/build.mjs --release`, one HTML file) before
 and after the co-op work. Before is `main` where the branch left it
 (`cec89fa`):
 

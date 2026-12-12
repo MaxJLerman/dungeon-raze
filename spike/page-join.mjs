@@ -3,7 +3,7 @@
 // Run, with the server up and a room waiting (load.mjs --leader-only prints
 // its code):
 //   node spike/page-join.mjs --code CODE [--relay ws://127.0.0.1:8790] [--port 8791] [--shot out.png]
-// It serves dist/ on localhost:PORT, as tests/coop-e2e.mjs does, opens the
+// It serves frontend/dist/ on localhost:PORT, as frontend/tests/coop-e2e.mjs does, opens the
 // page in headless Chromium, points co-op at the room server
 // (DF.coopRelay), joins by the code from the room screen as a player would
 // and presses Start. It prints what the page did: the room screen's line if
@@ -25,7 +25,7 @@ const CODE = opt("code", ""),
   PORT = Number(opt("port", 8791)),
   SHOT = opt("shot", "");
 if (!/^[A-HJKMNP-Z2-9]{6}$/.test(CODE)) throw new Error("--code wants a room code");
-const DIST = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "dist");
+const DIST = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "frontend", "dist");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function until(what, fn, ms = 30000) {
   const t0 = Date.now();
@@ -65,7 +65,7 @@ try {
   p.on("console", (m) => {
     if (m.type() === "error" && !/ERR_|Failed to load resource/.test(m.text())) errs.push(m.text());
   });
-  // a plain build's jump is off here unless JUMP is set, as in test.mjs
+  // a plain build's jump is off here unless JUMP is set, as in frontend/test.mjs
   await p.goto("http://localhost:" + PORT + "/" + (process.env.JUMP ? "" : "?jump=0"));
   await p.waitForFunction(() => window.DF && DF.G && DF.G.world, null, { timeout: 30000 });
   await p.evaluate((relay) => {

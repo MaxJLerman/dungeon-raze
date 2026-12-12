@@ -1,8 +1,8 @@
-// One co-op room on a server: the host copy (dist/host.mjs) driven by a
+// One co-op room on a server: the host copy (frontend/dist/host.mjs) driven by a
 // timer, with up to two seats. Throwaway (spike/README.md). It knows nothing
 // of sockets or of Node, so the same driver can sit in a Node server or a
 // Durable Object:
-//   makeHost        dist/host.mjs's makeHost
+//   makeHost        frontend/dist/host.mjs's makeHost
 //   now()           a clock in ms (performance.now)
 //   every(fn, ms)   a repeating timer, returning a handle (setInterval)
 //   cancel(handle)  stops it (clearInterval)

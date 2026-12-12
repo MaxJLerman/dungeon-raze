@@ -12,9 +12,9 @@
 
 ## Global Constraints
 
-- All `src/*.js` files share one function scope. No imports or exports. Declare each name once across `src/`.
+- All `frontend/src/*.js` files share one function scope. No imports or exports. Declare each name once across `frontend/src/`.
 - No dependencies and nothing loaded at run time.
-- Run `node build.mjs` after every source change. `dist/` is not committed.
+- Run `node frontend/build.mjs` after every source change. `frontend/dist/` is not committed.
 - `genHub()` must return every field `genWorld()` returns.
 - `world.path` is the list of chamber ids from the start to the boss and stays as it is. The new function is `world.route`.
 - The `dummy` flag keeps its early return at the top of `enemyUpdate`.
@@ -23,7 +23,7 @@
 - The boss's 38 m and 30 m limits and its heal on return do not change.
 - Regular enemies keep their damage when they give up.
 - How an idle enemy first notices the player does not change, except inside the boss chamber rule.
-- Existing scripts `tests/t1.mjs` to `tests/t11.mjs` are not edited. `t5`, `t6`, `t8` and `t10` must still pass.
+- Existing scripts `frontend/tests/t1.mjs` to `frontend/tests/t11.mjs` are not edited. `t5`, `t6`, `t8` and `t10` must still pass.
 - Commits follow `CLAUDE.md`: no `Co-Authored-By` or session trailers.
 
 ## Review Focus
@@ -40,17 +40,17 @@ Conditions the spec implies but its own test list does not exercise. Each is pin
 
 | File | Change | Responsibility |
 | --- | --- | --- |
-| `src/03_world.js` | Modify | `route` in `fieldFns`, returned by `genWorld`; tunnel posts kept out of the boss chamber |
-| `src/03b_hub.js` | Modify | `route` returned by `genHub` |
-| `src/06_game.js` | Modify | `PURSUIT`, enemy fields, route following, sight memory, `search`, `giveUp`, leash, provoke, boss chamber flag |
-| `src/09_main.js` | Modify | `PURSUIT`, `alertE` on `DF` |
-| `index.tpl.html` | Modify | One How to play tip |
-| `tests/t12.mjs` | Create | All tests for this plan |
+| `frontend/src/03_world.js` | Modify | `route` in `fieldFns`, returned by `genWorld`; tunnel posts kept out of the boss chamber |
+| `frontend/src/03b_hub.js` | Modify | `route` returned by `genHub` |
+| `frontend/src/06_game.js` | Modify | `PURSUIT`, enemy fields, route following, sight memory, `search`, `giveUp`, leash, provoke, boss chamber flag |
+| `frontend/src/09_main.js` | Modify | `PURSUIT`, `alertE` on `DF` |
+| `frontend/index.tpl.html` | Modify | One How to play tip |
+| `frontend/tests/t12.mjs` | Create | All tests for this plan |
 | `README.md`, `CLAUDE.md` | Modify | Behaviour, `world.route`, `search` state, test table, known problems |
 
 ## Test conventions
 
-`tests/t12.mjs` runs in `smoke` mode: `SCRIPT=$PWD/tests/t12.mjs node test.mjs smoke`. Every step returns `{ pass, ... }` with the checked values included so a failure is readable. Build every step with this helper:
+`frontend/tests/t12.mjs` runs in `smoke` mode: `SCRIPT=$PWD/frontend/tests/t12.mjs node frontend/test.mjs smoke`. Every step returns `{ pass, ... }` with the checked values included so a failure is readable. Build every step with this helper:
 
 ```js
 const step = (name, body) => ({
@@ -83,8 +83,8 @@ If seed 99 has no `pair` for a step, change the seed inside that step and say so
 ### Task 1: `world.route`
 
 **Files:**
-- Create: `tests/t12.mjs`
-- Modify: `src/03_world.js` (`fieldFns`, the object `genWorld` returns), `src/03b_hub.js` (the `fieldFns` destructure and the object `genHub` returns)
+- Create: `frontend/tests/t12.mjs`
+- Modify: `frontend/src/03_world.js` (`fieldFns`, the object `genWorld` returns), `frontend/src/03b_hub.js` (the `fieldFns` destructure and the object `genHub` returns)
 
 **Interfaces:**
 - Produces: `world.route(ax, az, bx, bz, rad)` returning `Array<{ x, z }> | null`. The list is the points to walk to in order. It does not include the start. Its last entry is `(bx, bz)` when `fieldAt(bx, bz) >= rad`, otherwise the usable grid point nearest the goal.
@@ -97,7 +97,7 @@ git add docs/superpowers/specs/2026-11-16-enemy-pursuit-design.md docs/superpowe
 git commit -m "docs: design and plan for enemy pursuit"
 ```
 
-- [ ] **Step 2: Write the failing tests in `tests/t12.mjs`**
+- [ ] **Step 2: Write the failing tests in `frontend/tests/t12.mjs`**
 
 `clear(R, from, rad)` is a local helper in these steps: walk the legs of `[from, ...R]`, sample every 0.5 m, return the lowest `w.fieldAt` seen.
 
@@ -113,7 +113,7 @@ git commit -m "docs: design and plan for enemy pursuit"
 
 - [ ] **Step 3: Run the tests to see them fail**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t12.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t12.mjs node frontend/test.mjs smoke`
 Expected: every step prints `FAIL`, most with `threw` because `w.route` does not exist, and the last line is `7 failed`. `DF.PURSUIT` arrives in Task 2, which is why the helper reads `DF.PURSUIT || {}`.
 
 - [ ] **Step 4: Implement `route(ax, az, bx, bz, rad)` in `fieldFns`**
@@ -130,15 +130,15 @@ Return it beside `fieldAt`, `resolve` and `los`, and add `route` to the objects 
 
 - [ ] **Step 5: Run the tests to see them pass**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t12.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t12.mjs node frontend/test.mjs smoke`
 Expected: `all passed`.
-Run: `SCRIPT=$PWD/tests/t5.mjs node test.mjs smoke` and `SCRIPT=$PWD/tests/t8.mjs node test.mjs hub`
+Run: `SCRIPT=$PWD/frontend/tests/t5.mjs node frontend/test.mjs smoke` and `SCRIPT=$PWD/frontend/tests/t8.mjs node frontend/test.mjs hub`
 Expected: `all passed` for both, with `nbad: 0` from `t5`.
 
 - [ ] **Step 6: Commit**
 
 ```bash
-git add src/03_world.js src/03b_hub.js tests/t12.mjs
+git add frontend/src/03_world.js frontend/src/03b_hub.js frontend/tests/t12.mjs
 git commit -m "feat: world.route finds a walkable route on the collision grid"
 ```
 
@@ -147,7 +147,7 @@ git commit -m "feat: world.route finds a walkable route on the collision grid"
 ### Task 2: Following a route, going home, the boss round rock
 
 **Files:**
-- Modify: `src/06_game.js` (new `PURSUIT` next to `EDEF`, `makeEnemy`, `update`, `resetRun`, `enemyUpdate`: the 75 m skip, `return`, the boss part of `chase`), `src/09_main.js` (`window.DF`), `tests/t12.mjs`
+- Modify: `frontend/src/06_game.js` (new `PURSUIT` next to `EDEF`, `makeEnemy`, `update`, `resetRun`, `enemyUpdate`: the 75 m skip, `return`, the boss part of `chase`), `frontend/src/09_main.js` (`window.DF`), `frontend/tests/t12.mjs`
 
 **Interfaces:**
 - Consumes: `world.route` from Task 1.
@@ -168,7 +168,7 @@ git commit -m "feat: world.route finds a walkable route on the collision grid"
 
 - [ ] **Step 2: Run the tests to see them fail**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t12.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t12.mjs node frontend/test.mjs smoke`
 Expected: the five new steps print `FAIL`. Task 1's steps pass.
 
 - [ ] **Step 3: Add `PURSUIT`, the enemy fields, `setRoute` and `walkRoute`**
@@ -186,15 +186,15 @@ In `chase`, for `d.boss` only: when `w.los(e.x, e.z, p.x, p.z)` is false, the un
 
 - [ ] **Step 6: Run the tests to see them pass**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t12.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t12.mjs node frontend/test.mjs smoke`
 Expected: `all passed`.
-Run: `SCRIPT=$PWD/tests/t6.mjs node test.mjs smoke`
+Run: `SCRIPT=$PWD/frontend/tests/t6.mjs node frontend/test.mjs smoke`
 Expected: `all passed`.
 
 - [ ] **Step 7: Commit**
 
 ```bash
-git add src/06_game.js src/09_main.js tests/t12.mjs
+git add frontend/src/06_game.js frontend/src/09_main.js frontend/tests/t12.mjs
 git commit -m "feat: enemies walk home along a route and the boss rounds rock"
 ```
 
@@ -205,7 +205,7 @@ git commit -m "feat: enemies walk home along a route and the boss rounds rock"
 The 46 m rule stays in this task. Task 4 replaces it.
 
 **Files:**
-- Modify: `src/06_game.js` (`makeEnemy`, `alertE`, `hitEnemy`, `enemyUpdate`), `src/09_main.js` (`window.DF`), `tests/t12.mjs`
+- Modify: `frontend/src/06_game.js` (`makeEnemy`, `alertE`, `hitEnemy`, `enemyUpdate`), `frontend/src/09_main.js` (`window.DF`), `frontend/tests/t12.mjs`
 
 **Interfaces:**
 - Consumes: `PURSUIT`, `setRoute`, `walkRoute`, `e.fails` from Task 2.
@@ -232,7 +232,7 @@ The 46 m rule stays in this task. Task 4 replaces it.
 
 - [ ] **Step 2: Run the tests to see them fail**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t12.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t12.mjs node frontend/test.mjs smoke`
 Expected: the nine new steps print `FAIL`. Earlier steps pass.
 
 - [ ] **Step 3: Record sight every step**
@@ -252,19 +252,19 @@ In `enemyUpdate`, after the `alertIn` block, for an enemy that is aware and not 
 - `guess`: step along the unit vector of `(lvx, lvz)` at `d.speed * 0.6`, facing it, adding the distance to `gd`. End at `gd >= PURSUIT.guessDist`, after `PURSUIT.guessT`, or when the enemy has moved less than 0.3 m in 0.5 s. Then `look`.
 - `look`: stand still and sweep `yaw` about 1.1 rad each side of where it faced. After `PURSUIT.look` call `giveUp`.
 
-No pose is needed in `src/07_render.js`: states without a case there use the walk cycle from `e.speed`.
+No pose is needed in `frontend/src/07_render.js`: states without a case there use the walk cycle from `e.speed`.
 
 - [ ] **Step 6: Run the tests to see them pass**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t12.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t12.mjs node frontend/test.mjs smoke`
 Expected: `all passed`.
-Run: `SCRIPT=$PWD/tests/t6.mjs node test.mjs smoke`, `SCRIPT=$PWD/tests/t2.mjs node test.mjs smoke`, `SCRIPT=$PWD/tests/t10.mjs node test.mjs smoke`
+Run: `SCRIPT=$PWD/frontend/tests/t6.mjs node frontend/test.mjs smoke`, `SCRIPT=$PWD/frontend/tests/t2.mjs node frontend/test.mjs smoke`, `SCRIPT=$PWD/frontend/tests/t10.mjs node frontend/test.mjs smoke`
 Expected: `all passed` for each.
 
 - [ ] **Step 7: Commit**
 
 ```bash
-git add src/06_game.js src/09_main.js tests/t12.mjs
+git add frontend/src/06_game.js frontend/src/09_main.js frontend/tests/t12.mjs
 git commit -m "feat: enemies lose the player when sight breaks and search where they last saw them"
 ```
 
@@ -273,7 +273,7 @@ git commit -m "feat: enemies lose the player when sight breaks and search where 
 ### Task 4: Leash, territory and provoke
 
 **Files:**
-- Modify: `src/06_game.js` (`makeEnemy`, `hitEnemy`, `enemyUpdate`), `tests/t12.mjs`
+- Modify: `frontend/src/06_game.js` (`makeEnemy`, `hitEnemy`, `enemyUpdate`), `frontend/tests/t12.mjs`
 
 **Interfaces:**
 - Consumes: `giveUp`, `alertE(e, quiet, by)`, `alertBy`, `PURSUIT` from Tasks 2 and 3.
@@ -295,7 +295,7 @@ git commit -m "feat: enemies lose the player when sight breaks and search where 
 
 - [ ] **Step 2: Run the tests to see them fail**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t12.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t12.mjs node frontend/test.mjs smoke`
 Expected: "leash", "an enemy's own leash wins", "a returning enemy ignores a player outside its territory" and "provoked" print `FAIL`. "a returning enemy notices inside its territory" passes already and must keep passing.
 
 - [ ] **Step 3: Replace the 46 m rule with the leash**
@@ -310,15 +310,15 @@ In `enemyUpdate`: count `e.prov` down to 0 each step. For a non-boss, the give-u
 
 - [ ] **Step 5: Run the tests to see them pass**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t12.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t12.mjs node frontend/test.mjs smoke`
 Expected: `all passed`.
-Run: `SCRIPT=$PWD/tests/t6.mjs node test.mjs smoke` and `SCRIPT=$PWD/tests/t2.mjs node test.mjs smoke`
+Run: `SCRIPT=$PWD/frontend/tests/t6.mjs node frontend/test.mjs smoke` and `SCRIPT=$PWD/frontend/tests/t2.mjs node frontend/test.mjs smoke`
 Expected: `all passed` for both.
 
 - [ ] **Step 6: Commit**
 
 ```bash
-git add src/06_game.js tests/t12.mjs
+git add frontend/src/06_game.js frontend/tests/t12.mjs
 git commit -m "feat: enemies give up at a leash from their post and a hit provokes them past it"
 ```
 
@@ -327,7 +327,7 @@ git commit -m "feat: enemies give up at a leash from their post and a hit provok
 ### Task 5: The boss chamber, tunnel posts and the docs
 
 **Files:**
-- Modify: `src/06_game.js` (`G`, `resetRun`, `update`, `alertE`, `enemyUpdate`), `src/03_world.js` (the tunnel spawn loop in `genWorld`), `index.tpl.html` (`#scr-howto`), `README.md`, `CLAUDE.md`, `tests/t12.mjs`
+- Modify: `frontend/src/06_game.js` (`G`, `resetRun`, `update`, `alertE`, `enemyUpdate`), `frontend/src/03_world.js` (the tunnel spawn loop in `genWorld`), `frontend/index.tpl.html` (`#scr-howto`), `README.md`, `CLAUDE.md`, `frontend/tests/t12.mjs`
 
 **Interfaces:**
 - Consumes: `giveUp`, `PURSUIT.bossPad` from earlier tasks.
@@ -349,7 +349,7 @@ git commit -m "feat: enemies give up at a leash from their post and a hit provok
 
 - [ ] **Step 2: Run the tests to see them fail**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t12.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t12.mjs node frontend/test.mjs smoke`
 Expected: "the boss still fights in its chamber" passes. The other six print `FAIL`. "no post in the boss chamber" should list at least one seed. About one cave in seven has such a post, so if these forty happen to have none, widen the sweep to 200 seeds for this run to see it fail, then put it back to forty.
 
 - [ ] **Step 3: Add `G.inBoss` and apply it**
@@ -364,35 +364,35 @@ In the loop that posts a Husk at the midpoint of an edge: if that point is withi
 
 - [ ] **Step 5: Run the tests to see them pass**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t12.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t12.mjs node frontend/test.mjs smoke`
 Expected: `all passed`.
 
 - [ ] **Step 6: Update the docs and the How to play tip**
 
-- `index.tpl.html`, `#scr-howto`: one new `<li>` in the tips list: "Enemies chase what they can see. Break their line of sight and they search where they last saw you, then go back to their post. They will not follow you into the boss chamber."
-- `README.md`: a **Pursuit** bullet under "What is in the game" saying the same in two or three sentences with the 32 m leash, and a `tests/t12.mjs` row in the script table: "Routes, lost sight and searching, leash, provoke, boss chamber".
+- `frontend/index.tpl.html`, `#scr-howto`: one new `<li>` in the tips list: "Enemies chase what they can see. Break their line of sight and they search where they last saw you, then go back to their post. They will not follow you into the boss chamber."
+- `README.md`: a **Pursuit** bullet under "What is in the game" saying the same in two or three sentences with the 32 m leash, and a `frontend/tests/t12.mjs` row in the script table: "Routes, lost sight and searching, leash, provoke, boss chamber".
 - `CLAUDE.md`:
   - World section: `world.route(ax, az, bx, bz, rad)` and that `world.path` is the chamber list.
   - Enemies section: add `search` to the state list; replace "Enemies steer straight at the player and slide along walls. There is no pathfinding." with the sight, search, leash, provoke and boss chamber rules, the `PURSUIT` table, and the helpers `canSee`, `giveUp`, `toSearch`, `setRoute`, `walkRoute`, `inTerritory`, `leashOf`.
   - Zones section: `G.inBoss` is cleared by `resetRun`.
-  - Testing section: run `tests/t12.mjs` after any change to enemy movement, sight or `fieldFns`.
+  - Testing section: run `frontend/tests/t12.mjs` after any change to enemy movement, sight or `fieldFns`.
   - Known problems: remove the snagging line. Add: ranged hit-and-hide is not prevented; an enemy hit from inside the boss chamber does not respond.
   - "Add an enemy" recipe: an optional `leash` on the `EDEF` entry.
 
 - [ ] **Step 7: Run every script and look at the result**
 
 ```bash
-node build.mjs
-for t in 2 3 5 6 10 12; do SCRIPT=$PWD/tests/t$t.mjs node test.mjs smoke | tail -1; done
-SCRIPT=$PWD/tests/t8.mjs node test.mjs hub | tail -1
-SCRIPT=$PWD/tests/t11.mjs node test.mjs smoke | tail -1
+node frontend/build.mjs
+for t in 2 3 5 6 10 12; do SCRIPT=$PWD/frontend/tests/t$t.mjs node frontend/test.mjs smoke | tail -1; done
+SCRIPT=$PWD/frontend/tests/t8.mjs node frontend/test.mjs hub | tail -1
+SCRIPT=$PWD/frontend/tests/t11.mjs node frontend/test.mjs smoke | tail -1
 ```
 
-Expected: `all passed` on every line. Open `shots/` from `t11` and check the How to play screen still fits with the extra tip.
+Expected: `all passed` on every line. Open `frontend/shots/` from `t11` and check the How to play screen still fits with the extra tip.
 
 - [ ] **Step 8: Commit**
 
 ```bash
-git add src/06_game.js src/03_world.js index.tpl.html README.md CLAUDE.md tests/t12.mjs
+git add frontend/src/06_game.js frontend/src/03_world.js frontend/index.tpl.html README.md CLAUDE.md frontend/tests/t12.mjs
 git commit -m "feat: regular enemies leave the player alone in the boss chamber"
 ```

@@ -245,9 +245,9 @@ w, i)` makes it under wall tunnel `i` (a random one when not given):
 
 ## Tests
 
-- Run `tests/t25.mjs` after any change to the crocodile, its place in the
+- Run `frontend/tests/t25.mjs` after any change to the crocodile, its place in the
   cavern or the boss flags (`arena`, `ownPhases`, `fell`, `atkOk`):
-  `SCRIPT=$PWD/tests/t25.mjs node test.mjs smoke`. It checks the cavern
+  `SCRIPT=$PWD/frontend/tests/t25.mjs node frontend/test.mjs smoke`. It checks the cavern
   holds one crocodile and no Warden over seeds 1 to 12, poses its body in
   every state and attack, and keeps a cavern frame with it drawn within
   cave 99's triangles (the renderer counts only the world's, so the test
@@ -322,7 +322,7 @@ w, i)` makes it under wall tunnel `i` (a random one when not given):
   heading, with two more light bands, fainter at a point further from the
   same shaft, none of either on the dry floor under the shaft and none
   while it rises. Shots go to
-  `shots/t25-croc-*` (idle, rear, bite, tail, roll), `t25-wake`,
+  `frontend/shots/t25-croc-*` (idle, rear, bite, tail, roll), `t25-wake`,
   `t25-rise`, `t25-roll` (mid-roll), `t25-mouth-warn`,
   `t25-mouth-throw`, `t25-knock` (falling, knocked down) and
   `t25-ceiling` (a warning, a chunk falling and a heap) and
@@ -375,7 +375,7 @@ w, i)` makes it under wall tunnel `i` (a random one when not given):
   seed over seeds 1 to 12); the light it shows against there is drawn
   for it, round its body. Swimming along the shore, part of it lies under
   the pool's kerb.
-- `tests/t25.mjs` has one flaky check, "rubble never traps it". Now and
+- `frontend/tests/t25.mjs` has one flaky check, "rubble never traps it". Now and
   then it fails and passes on a rerun, and it failed the same way on the code
   from before the big cave branch. The cause is not investigated. It failed
   once in the Healer branch's task 5 run and passed on six later runs

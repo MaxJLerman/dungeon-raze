@@ -13,15 +13,15 @@
 ## Global Constraints
 
 - Read before editing: `docs/notes/input.md`, `controller.md`, `zones.md` (main menu, screens), `touch.md` (the Controls screen under touch), `hidden-classes.md`.
-- `node build.mjs` after every source change. The page under test is `dist/index.html`.
-- All `src/*.js` share one function scope: declare a name once across `src/`.
-- `06_game.js` and `04_audio.js` are in the co-op host copy: no DOM, no `window`, nothing from a file of `07` on. `node tests/t26-build.mjs` checks it.
+- `node frontend/build.mjs` after every source change. The page under test is `frontend/dist/index.html`.
+- All `frontend/src/*.js` share one function scope: declare a name once across `frontend/src/`.
+- `06_game.js` and `04_audio.js` are in the co-op host copy: no DOM, no `window`, nothing from a file of `07` on. `node frontend/tests/t26-build.mjs` checks it.
 - Game code reads input with `held(action)` and `hit(action)` only.
 - Everything is generated in code or inlined. No image files, no dependencies.
-- Never commit a plain plaque code. `tests/codes.local.json` is a link to the owner's ignored file; do not print or copy it.
+- Never commit a plain plaque code. `frontend/tests/codes.local.json` is a link to the owner's ignored file; do not print or copy it.
 - Notes go in the same commit as the code they describe.
 - Commits carry no `Co-Authored-By: Claude` or `Claude-Session` trailers.
-- Tests run as `node build.mjs && SCRIPT=$PWD/tests/<t>.mjs node test.mjs <mode>`; a phone as `DEVICE=<id> SCRIPT=... node test.mjs <mode>`. Screenshots land in `shots/` and must be looked at.
+- Tests run as `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/<t>.mjs node frontend/test.mjs <mode>`; a phone as `DEVICE=<id> SCRIPT=... node frontend/test.mjs <mode>`. Screenshots land in `frontend/shots/` and must be looked at.
 
 ## Review Focus
 
@@ -38,9 +38,9 @@ Conditions the spec implies that a player will meet. Each has a test in the task
 ### Task 1: Layout tables, the shared pair, custom memory and saves
 
 **Files:**
-- Modify: `src/06_game.js` (the bindings block at 105-175, `saveOpt`, `loadOpt`, `setPadBind`)
-- Modify: `src/09_main.js` (`#btnDefaults` handler, the `DF` export list)
-- Modify: `tests/t16.mjs`, `tests/t18.mjs`
+- Modify: `frontend/src/06_game.js` (the bindings block at 105-175, `saveOpt`, `loadOpt`, `setPadBind`)
+- Modify: `frontend/src/09_main.js` (`#btnDefaults` handler, the `DF` export list)
+- Modify: `frontend/tests/t16.mjs`, `frontend/tests/t18.mjs`
 - Modify: `docs/notes/input.md`, `docs/notes/controller.md`
 
 **Interfaces:**
@@ -52,7 +52,7 @@ Conditions the spec implies that a player will meet. Each has a test in the task
   - `applyPadLayout(id): boolean`: copies the table into `PAD_BIND` and saves. `"custom"` copies `PAD_SAVE.custom` and returns `false`, changing nothing, when there is none. Never touches `BIND` or `OPT`.
   - `setPadBind(a, code)`: same signature, new rules below.
 
-- [ ] **Step 1: Write the failing tests in `tests/t16.mjs`**
+- [ ] **Step 1: Write the failing tests in `frontend/tests/t16.mjs`**
 
 Change `EXPECT.interact` to `"P:5"`. Add these steps after "saving", each ending `reset()`; `reset` must also set `DF.PAD_SAVE.custom = null`.
 
@@ -118,7 +118,7 @@ step("saves from before the layouts, and saves that are damaged", `
 
 Add `PAD_CODES` to the `DF` list in `09_main.js` for the third of these.
 
-- [ ] **Step 2: Write the failing test in `tests/t18.mjs`**
+- [ ] **Step 2: Write the failing test in `frontend/tests/t18.mjs`**
 
 Change line 25's pad expectation to `DF.DEFAULT_PAD.interact === "P:5"`. Add a step after the existing pad step (the one that binds Interact to `P:13`), using that step's fake pad shape:
 
@@ -142,10 +142,10 @@ Read the neighbouring steps first and match how they restore the page; adjust th
 
 - [ ] **Step 3: Run both to see them fail**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t16.mjs node test.mjs smoke` and `SCRIPT=$PWD/tests/t18.mjs node test.mjs hub`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t16.mjs node frontend/test.mjs smoke` and `SCRIPT=$PWD/frontend/tests/t18.mjs node frontend/test.mjs hub`
 Expected: "default bindings" and the new steps fail; exit code 1.
 
-- [ ] **Step 4: Implement in `src/06_game.js`**
+- [ ] **Step 4: Implement in `frontend/src/06_game.js`**
 
 - The tables, `PAD_SAVE`, `padLayout`, `applyPadLayout` as in Interfaces.
 - `setPadBind(a, code)`. Let `old = PAD_BIND[a]`, `pair` be the other of `light` and `interact` (none for any other action), `shared` be true when `pair` holds `old` and `old` is not null, and `holders` be every other action that holds `code`.
@@ -164,7 +164,7 @@ Expected: "default bindings" and the new steps fail; exit code 1.
 
 - [ ] **Step 5: Run the tests to see them pass**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t16.mjs node test.mjs smoke`, `SCRIPT=$PWD/tests/t18.mjs node test.mjs hub`, `node tests/t26-build.mjs`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t16.mjs node frontend/test.mjs smoke`, `SCRIPT=$PWD/frontend/tests/t18.mjs node frontend/test.mjs hub`, `node frontend/tests/t26-build.mjs`
 Expected: `all passed` for each. An older t16 or t18 step that fails only because Interact left Cross is updated to the new default, not worked around.
 
 - [ ] **Step 6: Notes, then commit**
@@ -172,7 +172,7 @@ Expected: `all passed` for each. An older t16 or t18 step that fails only becaus
 `input.md`: Interact's pad default, the shared pair and why the press is read correctly. `controller.md`: `PAD_LAYOUTS`, `padLayout`, `applyPadLayout`, `PAD_SAVE`, the three rebind cases, `pc` and `pv` in the save, the old-save rule.
 
 ```bash
-git add src/06_game.js src/09_main.js tests/t16.mjs tests/t18.mjs docs/notes/input.md docs/notes/controller.md
+git add frontend/src/06_game.js frontend/src/09_main.js frontend/tests/t16.mjs frontend/tests/t18.mjs docs/notes/input.md docs/notes/controller.md
 git commit -m "feat: two controller layouts, with interact on the attack button"
 ```
 
@@ -181,10 +181,10 @@ git commit -m "feat: two controller layouts, with interact on the attack button"
 ### Task 2: The Controller layout tab and the drawing
 
 **Files:**
-- Modify: `index.tpl.html` (`#scr-controls` markup near 2322, styles near 1777 and 1865-1925)
-- Modify: `src/08d_pad.js` (after `padName`)
-- Modify: `src/09_main.js` (`renderControls`, `openMenu`, the Controls click listener, the `DF` list)
-- Modify: `tests/t16.mjs`, `tests/t17.mjs`
+- Modify: `frontend/index.tpl.html` (`#scr-controls` markup near 2322, styles near 1777 and 1865-1925)
+- Modify: `frontend/src/08d_pad.js` (after `padName`)
+- Modify: `frontend/src/09_main.js` (`renderControls`, `openMenu`, the Controls click listener, the `DF` list)
+- Modify: `frontend/tests/t16.mjs`, `frontend/tests/t17.mjs`
 - Modify: `docs/notes/controller.md`, `docs/notes/touch.md`
 
 **Interfaces:**
@@ -204,7 +204,7 @@ git commit -m "feat: two controller layouts, with interact on the attack button"
 - `P:8` and `P:17` when bound: a line each, centred at x 450, y 345 and 367, with no leader.
 - Face buttons show their glyph for `fam` inside the circle.
 
-- [ ] **Step 1: Write the failing tests in `tests/t16.mjs`**
+- [ ] **Step 1: Write the failing tests in `frontend/tests/t16.mjs`**
 
 Add before "pad fight shot". `PS` is the DualSense id that file already uses.
 
@@ -262,7 +262,7 @@ step("a pad reaches the tabs and picks a layout", `
 
 Add three shot steps beside "pad controls shot": the tab on Shoulder attacks with an Xbox pad (`"pad-layout-xbox"`), on Face attacks with a DualSense (`"pad-layout-ps"`), and on a custom set (`"pad-layout-custom"`). Expose `renderControls` on `DF`.
 
-- [ ] **Step 2: Write the failing test in `tests/t17.mjs`**
+- [ ] **Step 2: Write the failing test in `frontend/tests/t17.mjs`**
 
 Read the file for its helpers, then add, with its fake pad attached and after its Controls shot:
 
@@ -279,32 +279,32 @@ window.__pads = []; DF.PAD.poll(0); await draw();
 c.fallsBack = !shown(document.getElementById("ctlTabs")) && !shown(document.getElementById("padDraw")) && shown(document.getElementById("tset"));
 ```
 
-Run it on the smallest device in `tests/devices.mjs` as well as `oneplus-13`.
+Run it on the smallest device in `frontend/tests/devices.mjs` as well as `oneplus-13`.
 
 - [ ] **Step 3: Run to see them fail**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t16.mjs node test.mjs smoke`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t16.mjs node frontend/test.mjs smoke`
 Expected: the three new steps fail on a missing `#tabLayout`.
 
 - [ ] **Step 4: Implement**
 
 - `padDrawSvg` in `08d_pad.js`, from the rules above and the spec's geometry.
-- Markup and styles in `index.tpl.html`. `.pane { display: contents }` and `.pane[hidden] { display: none }` so the screen's column layout is unchanged. Tabs are text buttons with an ember underline on the one that is on. A layout box is a menu button with its name and one line under it; `.on` is filled bone; the Custom box has a dashed border while disabled. Drawing colours: outline bone, leaders and key names dim, `atk` ember, `soft` dim. No text under the drawing.
+- Markup and styles in `frontend/index.tpl.html`. `.pane { display: contents }` and `.pane[hidden] { display: none }` so the screen's column layout is unchanged. Tabs are text buttons with an ember underline on the one that is on. A layout box is a menu button with its name and one line under it; `.on` is filled bone; the Custom box has a dashed border while disabled. Drawing colours: outline bone, leaders and key names dim, `atk` ember, `soft` dim. No text under the drawing.
 - Under touch with no pad (`body.touch:not(.padc)`), `#ctlTabs` and `#paneLayout` are not displayed and `#paneBinds` is, whatever `ctlTab` says.
 - `renderControls`: sets the tab classes and the panes' `hidden` from `ctlTab`, and hides `#btnDefaults` on the layout tab (Reset to defaults belongs to Bindings; Back shows on both); fills `#layouts` and `#padDraw` from `padLayout()`, `PAD_SAVE.custom`, `PAD.fam`; keeps the pad focus on a layout box across the rebuild, as it does for `data-pact`. Box lines: Shoulder is `"Strike with " + padName("P:5") + " and " + padName("P:7") + "."`; Face is "Strike with Square and Triangle." for `ps` and "Strike with X and Y." otherwise; Custom is "Your own bindings.". The Custom box is disabled when `PAD_SAVE.custom` is null.
 - The Controls click listener: a tab sets `ctlTab` and renders; a layout box calls `applyPadLayout`, then `renderControls()` and `renderPicker()`.
 
 - [ ] **Step 5: Run the tests and look at the shots**
 
-Run: t16 `smoke`; t17 on `oneplus-13` and the smallest device; t13 to t15 and t19 through `node tests/touch-all.mjs` as `touch.md` says for a change to the Controls screen under touch.
-Expected: `all passed`. Open `shots/pad-layout-xbox.png`, `pad-layout-ps.png`, `pad-layout-custom.png`, `pad-controls.png` and the phone shots: no label overlaps another or the drawing, nothing is clipped, the Bindings tab looks as it did. If the phone label is under 11px, raise the SVG text size under a narrow-screen media query until it passes and still does not overlap.
+Run: t16 `smoke`; t17 on `oneplus-13` and the smallest device; t13 to t15 and t19 through `node frontend/tests/touch-all.mjs` as `touch.md` says for a change to the Controls screen under touch.
+Expected: `all passed`. Open `frontend/shots/pad-layout-xbox.png`, `pad-layout-ps.png`, `pad-layout-custom.png`, `pad-controls.png` and the phone shots: no label overlaps another or the drawing, nothing is clipped, the Bindings tab looks as it did. If the phone label is under 11px, raise the SVG text size under a narrow-screen media query until it passes and still does not overlap.
 
 - [ ] **Step 6: Notes, then commit**
 
 `controller.md`: the two panes, `ctlTab`, `padDrawSvg` and its rules, what is hidden under touch. `touch.md`: the tab under touch.
 
 ```bash
-git add index.tpl.html src/08d_pad.js src/09_main.js tests/t16.mjs tests/t17.mjs docs/notes/controller.md docs/notes/touch.md
+git add frontend/index.tpl.html frontend/src/08d_pad.js frontend/src/09_main.js frontend/tests/t16.mjs frontend/tests/t17.mjs docs/notes/controller.md docs/notes/touch.md
 git commit -m "feat: a controller layout tab with a drawn controller"
 ```
 
@@ -313,12 +313,12 @@ git commit -m "feat: a controller layout tab with a drawn controller"
 ### Task 3: The sound button
 
 **Files:**
-- Modify: `src/04_audio.js` (`init`, a new `set`)
-- Modify: `src/06_game.js` (`OPT`, `loadOpt`)
-- Modify: `src/09_main.js` (boot, the play keydown handler, a click handler, the `DF` list)
-- Modify: `src/08d_pad.js:438-442` (the pad's mute)
-- Modify: `index.tpl.html` (`#scr-title`, styles near 1309)
-- Modify: `tests/t16.mjs`, `tests/t30.mjs`
+- Modify: `frontend/src/04_audio.js` (`init`, a new `set`)
+- Modify: `frontend/src/06_game.js` (`OPT`, `loadOpt`)
+- Modify: `frontend/src/09_main.js` (boot, the play keydown handler, a click handler, the `DF` list)
+- Modify: `frontend/src/08d_pad.js:438-442` (the pad's mute)
+- Modify: `frontend/index.tpl.html` (`#scr-title`, styles near 1309)
+- Modify: `frontend/tests/t16.mjs`, `frontend/tests/t30.mjs`
 - Modify: `docs/notes/zones.md`, `docs/notes/controller.md`, `README.md` (t30's line)
 
 **Interfaces:**
@@ -330,7 +330,7 @@ git commit -m "feat: a controller layout tab with a drawn controller"
 
 - [ ] **Step 1: Write the failing tests**
 
-In `tests/t30.mjs`, after "main menu":
+In `frontend/tests/t30.mjs`, after "main menu":
 
 ```js
 step("the sound button", `
@@ -354,7 +354,7 @@ step("the sound button", `
 
 `SFX.gain()` is a small read-only test hook returning the master gain's value, or `null` before audio has started.
 
-In `tests/t16.mjs`: rewrite "the sound button works from a pad once bound" to count flips of `DF.OPT.sound` instead of stubbing `SFX.toggle`, and add:
+In `frontend/tests/t16.mjs`: rewrite "the sound button works from a pad once bound" to count flips of `DF.OPT.sound` instead of stubbing `SFX.toggle`, and add:
 
 ```js
 step("a pad reaches the sound button on the main menu", `
@@ -376,7 +376,7 @@ The first of those two opens the screen the way the neighbouring pad menu steps 
 
 - [ ] **Step 2: Run to see them fail**
 
-Run: `node build.mjs && SCRIPT=$PWD/tests/t30.mjs node test.mjs title` and t16 `smoke`
+Run: `node frontend/build.mjs && SCRIPT=$PWD/frontend/tests/t30.mjs node frontend/test.mjs title` and t16 `smoke`
 Expected: the new steps fail on a missing `#btnSound`.
 
 - [ ] **Step 3: Implement**
@@ -385,19 +385,19 @@ Expected: the new steps fail on a missing `#btnSound`.
 - `06_game.js`: `OPT.sound`, and its line in `loadOpt`.
 - `09_main.js`: `setSound`, `toggleSound`; after `loadOpt()` at boot, `SFX.set(OPT.sound)` and draw the button; `#btnSound` click calls `toggleSound()`; the play keydown calls `toggleSound()` where it called `SFX.toggle()`.
 - `08d_pad.js`: the pad's mute calls `toggleSound()`.
-- `index.tpl.html`: the button, a speaker in inline SVG with two waves, and a stroke through it shown only under `.off`. Position absolute at `top: max(18px, env(safe-area-inset-top))`, `right: max(20px, env(safe-area-inset-right))`; body font, 18px, padding 7px 14px, letter-spacing 0.03em, the speaker 1.25em; border and colours are the menu button's own. It comes after the `.row` in the markup so the screen still opens on Play solo.
+- `frontend/index.tpl.html`: the button, a speaker in inline SVG with two waves, and a stroke through it shown only under `.off`. Position absolute at `top: max(18px, env(safe-area-inset-top))`, `right: max(20px, env(safe-area-inset-right))`; body font, 18px, padding 7px 14px, letter-spacing 0.03em, the speaker 1.25em; border and colours are the menu button's own. It comes after the `.row` in the markup so the screen still opens on Play solo.
 
 - [ ] **Step 4: Run the tests and look at the shots**
 
 Run: t30 in `title` mode on the desktop and with `DEVICE=iphone-se`, and on the smallest device if that is another; t16 `smoke`; t9 and t35.
-Expected: `all passed`. Open `shots/title.png` and the phone's: the button is in the corner, clear of the title and of the notch inset.
+Expected: `all passed`. Open `frontend/shots/title.png` and the phone's: the button is in the corner, clear of the title and of the notch inset.
 
 - [ ] **Step 5: Notes, then commit**
 
 `zones.md`: the button on the main menu, `OPT.sound`, `setSound`. `controller.md`: the pad's mute goes through `toggleSound`. README: t30's line gains the sound button.
 
 ```bash
-git add src/04_audio.js src/06_game.js src/08d_pad.js src/09_main.js index.tpl.html tests/t16.mjs tests/t30.mjs docs/notes/zones.md docs/notes/controller.md README.md
+git add frontend/src/04_audio.js frontend/src/06_game.js frontend/src/08d_pad.js frontend/src/09_main.js frontend/index.tpl.html frontend/tests/t16.mjs frontend/tests/t30.mjs docs/notes/zones.md docs/notes/controller.md README.md
 git commit -m "feat: a sound button on the main menu, saved between visits"
 ```
 
@@ -414,11 +414,11 @@ Backlog 7: on a pad both layouts keep Cross or A free for the jump and Interact 
 
 - [ ] **Step 2: Run everything the CLAUDE.md table names for what changed**
 
-Run, each expecting `all passed`: `node tests/t26-build.mjs`; t16, t17 (`oneplus-13`), t18 (`hub`), t19 through `touch-all.mjs` (`hub`), t13 to t15 through `touch-all.mjs`, t6, t8, t9, t20, t21, t22, t30 (`title`, desktop and `iphone-se`), t34, t35, and the co-op scripts `coop-*`, t27, t28, t29, because the host copy's sources changed.
+Run, each expecting `all passed`: `node frontend/tests/t26-build.mjs`; t16, t17 (`oneplus-13`), t18 (`hub`), t19 through `touch-all.mjs` (`hub`), t13 to t15 through `touch-all.mjs`, t6, t8, t9, t20, t21, t22, t30 (`title`, desktop and `iphone-se`), t34, t35, and the co-op scripts `coop-*`, t27, t28, t29, because the host copy's sources changed.
 
 - [ ] **Step 3: Check both builds**
 
-Run: `node build.mjs --release && node tests/t26-build.mjs`, then `node build.mjs`.
+Run: `node frontend/build.mjs --release && node frontend/tests/t26-build.mjs`, then `node frontend/build.mjs`.
 Expected: both pass, and the release page has the tab and the button.
 
 - [ ] **Step 4: Commit**

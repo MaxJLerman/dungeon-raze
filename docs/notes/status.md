@@ -155,7 +155,7 @@
     wiped.
   - The dev menu's "Warden for two" row is how to see it alone: Fight, then
     Phase 2, 3 or 4.
-  - Every number of `WARDEN2` (`src/06b_ebeh.js`), all first guesses:
+  - Every number of `WARDEN2` (`frontend/src/06b_ebeh.js`), all first guesses:
     - `hp` 2.5, `marks` 0.75, 0.5 and 0.25, `roar` `{ 4: 2.2 }`.
     - `heed` (attention): `half` 4 s, `lead` 1.3, `every` 3 s.
     - `wave` (the aftershock): `from` phase 2, `wait` 0.35 s, `speed` 11 m/s,
@@ -186,7 +186,7 @@
     - The worst sealed frame draws 21,463 triangles (cave 5, 8 m from the
       centre), over 240 frames from the centre, the door and 12 spots 4,
       8 and 11 m out, four ways each, on seeds 1, 5, 7, 13, 18 and 99. The
-      limit is 81,835, the whole of small cave 99. `tests/t32.mjs`'s own
+      limit is 81,835, the whole of small cave 99. `frontend/tests/t32.mjs`'s own
       frames, on cave 99, peak at 11,598.
     - The dark: the spec said the crystals dim to 12%. Measured, that moved
       the frame by 2 to 4%, so the cave's ambient light and the player's lamp
@@ -216,7 +216,7 @@
       who has left is not counted, so one player dead and the other's
       socket closed is still a wipe.
     - On the iPhone SE the boss bar sits over the Warden's head and raised
-      arms at fighting distance (`shots/iphone-se-t32-dark.png`). That is older
+      arms at fighting distance (`frontend/shots/iphone-se-t32-dark.png`). That is older
       than the dark but matters more in it.
     - When the seal lands, any enemy inside the chamber's reach but not
       inside the ring is moved in, the Warden included.
@@ -248,7 +248,7 @@
   and a combo with a multiplier, for a player in a cave, solo and in co-op. The
   rules and the HUD are in `score.md`; the phone row is in `touch.md` and the
   wire in `coop.md` (Both scores). Built in four tasks:
-  - The rules (`src/06a_score.js`): a hit pays the health it takes, a kill
+  - The rules (`frontend/src/06a_score.js`): a hit pays the health it takes, a kill
     pays a bonus once per spawn slot, a combo counts one hit per attack, its
     tier doubles the pay and a meter that drains in a fight takes it down a
     tier when empty. A hit on the player breaks it. Hooks in `hitEnemy`,
@@ -315,7 +315,7 @@
     timed while the player is in the chamber with the boss alive. The
     training dummy changes none of it.
   - A cleared run is saved when the player leaves the dungeon by any way out
-    (`src/06e_records.js`, storage key `dungeon-raze.runs.v1`): Return to
+    (`frontend/src/06e_records.js`, storage key `dungeon-raze.runs.v1`): Return to
     base, Exit to main menu, entering another cave, the exit gate and, in
     co-op, the trip back and the room ending. The store keeps the newest 50
     runs and the best of each gate, class and mode. A run left before its
@@ -323,7 +323,7 @@
     switches or on the host. A page that was not in the dungeon when its
     boss died gets no record, and the host alone in its room records a solo
     run.
-  - The ledger screen (`src/08f_ledger.js`, state `"ledger"`): the list of
+  - The ledger screen (`frontend/src/08f_ledger.js`, state `"ledger"`): the list of
     runs, newest first, one run's breakdown and a comparison with a pinned
     run, with a controller and touch handled and one column at a time on a
     narrow screen. Every stored string reaches the page as text. **Nothing in
@@ -406,7 +406,7 @@
     `hub_corridor`, `hub_library`, `hub_lectern`), and by `t34` for the
     ledger's guard and empty state.
   - Over the finished branch, one script after another, after one
-    `node build.mjs`: t35 (desktop, `iphone-se`, and `touch-all` on 12
+    `node frontend/build.mjs`: t35 (desktop, `iphone-se`, and `touch-all` on 12
     devices), t8 (desktop), t9 (desktop and `iphone-se`), t22, t30 (desktop
     and `iphone-se`), t5, t12, t20, t31, t11, t6, t18, t19 (`touch-all`), t21,
     t33, t34 (desktop and `iphone-se`), t10, t23, t24, t25, t16, t17
@@ -427,7 +427,7 @@
     labels' reader guards `losHigh`; t35's camera sweep lets only the
     walls' part stand off the door's middle, at most 11 views; the notes
     on the gates' lights with D open say what is true (`zones.md`). Run
-    after it, one after another, on one `node build.mjs`: t35 (desktop,
+    after it, one after another, on one `node frontend/build.mjs`: t35 (desktop,
     `iphone-se`, and `touch-all` on 12 devices), t34 (desktop and
     `iphone-se`), t9 (desktop and `iphone-se`), t19 (`touch-all`, `hub`),
     t8 (desktop), t12, t20, t22, t30 (desktop and `iphone-se`),
@@ -483,7 +483,7 @@
     cancel it, and t24's "a still healer in the sewer is not found by
     sight" (its control waited 3 s for a siren's song or a blow, which is
     not always enough; it waits 9 s now).
-  - Run over the finished branch, after one `node build.mjs`: t5, t6, t8,
+  - Run over the finished branch, after one `node frontend/build.mjs`: t5, t6, t8,
     t9, t10 to t13, t14, t15, t16, t17, t18, t19, t20 to t25, t26,
     t26-build, t27, t28, t29, t30, t31 to t36, coop-host and coop-wire. All
     passed on the first run except t14 (the known failure, below), t24
@@ -491,11 +491,11 @@
     t29 (the room cards, fixed). Not run: t1 to t4, t7, t30-nogl,
     coop-relay, coop-warden, coop-caves, coop-e2e, and the phone variants
     of t29 and t30.
-  - `tests/t14.mjs`'s two failures ("controls screen shows touch settings",
+  - `frontend/tests/t14.mjs`'s two failures ("controls screen shows touch settings",
     "the rotate screen takes a tap") also fail on `feat/library` itself
     (`pixel-9`, in a clean worktree), so they predate this branch and are
     not caused by it. They are left as they are.
-  - `tests/t25.mjs`'s "rubble never traps it" failed once in task 5 and
+  - `frontend/tests/t25.mjs`'s "rubble never traps it" failed once in task 5 and
     passed on six later runs here.
   - Not seen by hand: any of the class's feel. The first things to judge
     are Mend's read against a pack, the guardian's rate, how long a still
@@ -522,7 +522,7 @@
     catch an enemy that walks into one.
   - The partner's page draws the Healer: field, veil shimmer, guardian at the
     right shoulder, Mend.
-  - Tests: `tests/coop-healer.mjs` (new), steps added to `t36`, `coop-wire`,
+  - Tests: `frontend/tests/coop-healer.mjs` (new), steps added to `t36`, `coop-wire`,
     `coop-host`, and a change in `t29`.
   - Left out by design: the partner's page shows no guardian dash and no
     block or parry flash of a Healer mate (it sees the guardian at the
@@ -570,8 +570,8 @@
     opens nothing for now. The owner accepted that. The next projects are
     Glowcap Grove (a D gate), then the twist layer (rare, 1 run in 10, with
     dev-menu switches), then the rest of the roster, one gate each.
-  - For the owner to compare: `shots/room_E_named.png` (sealed arches show
-    their names) and `shots/room_E_nameless.png` (they show "Sealed" alone),
+  - For the owner to compare: `frontend/shots/room_E_named.png` (sealed arches show
+    their names) and `frontend/shots/room_E_nameless.png` (they show "Sealed" alone),
     switched by `HUB_OPT.sealedNames`.
   - Known gaps left by the tasks:
     - A board holds about 18 books on a side set and 26 on a back set. A
@@ -593,7 +593,7 @@
       rerun.
   - The last task fixed CLAUDE.md's routing row for the hall (now "recipe:
     add a gate"), wrote the README's intro and hall lines, and ran every test
-    the tasks touched over the finished branch, after one `node build.mjs`:
+    the tasks touched over the finished branch, after one `node frontend/build.mjs`:
     t8, t18, t26, t35 (`hub`), t12, t22, t23, t24, t25, t27, t28, t31, t33,
     t34, t36 (`smoke`), t9, t29, t30 (`title`), `t26-build`, `coop-host`,
     `coop-wire`, `coop-warden`, `coop-healer`, `coop-caves` and `coop-relay`
@@ -750,8 +750,8 @@
     copy it as JSON. The two buttons are diagnostic and show to every co-op
     player on the public page; once Phase 0 is decided they come out or go
     behind a switch.
-  - Every build also writes the host copy as a module, `dist/host.mjs`, and
-    `tools/host-bench.mjs` times it: a big cave for two steps in 1.8 ms at
+  - Every build also writes the host copy as a module, `frontend/dist/host.mjs`, and
+    `frontend/tools/host-bench.mjs` times it: a big cave for two steps in 1.8 ms at
     p99 and weighs 44.8 MB of heap on this Mac.
   - A throwaway room spike (`spike/`): one room driver with a Node shell and
     a Durable Object shell, scripted players and a load script that prints
@@ -778,7 +778,7 @@
     first and made the host's step about three times slower, so it was
     dropped.
   - The host copy leaves the `05*` files out. A room is 2.9 MB of heap
-    lighter (44.6 to 41.7 MB, `tools/host-bench.mjs`), the host copy 102 KiB
+    lighter (44.6 to 41.7 MB, `frontend/tools/host-bench.mjs`), the host copy 102 KiB
     of source smaller, and the step time is unchanged. `t26-build` checks
     that the copy holds no figure file and that a room's enemies and players
     have no figure, and its scan of names now reads every declarator of a
@@ -794,11 +794,11 @@
   `docs/superpowers/specs/2026-12-01-character-pipeline-design.md`, the plan
   `docs/superpowers/plans/2026-12-02-character-pipeline-stage1.md`). All of it is in
   `characters.md`:
-  - An asset step (`tools/assets/`, `npm run assets`) makes the model files of
-    `assets/` from free CC0 packs kept out of the repo: the Tanker's body
+  - An asset step (`frontend/tools/assets/`, `npm run assets`) makes the model files of
+    `frontend/assets/` from free CC0 packs kept out of the repo: the Tanker's body
     (15,999 triangles, 53 joints, five materials), a stand-in enemy body (2,776 and
     800 triangles, 23 joints, one atlas) and clip sets carried onto one house
-    skeleton (`core`, `tankerclips`, `zombie`). `assets/` is committed, 1.32 MB, and
+    skeleton (`core`, `tankerclips`, `zombie`). `frontend/assets/` is committed, 1.32 MB, and
     every build copies it beside the page. `npm run assets -- --check` and
     `t47-assets` hold it.
   - Four page-only files, outside the host copy: `07h_clip.js` (a clip as a pure
@@ -815,8 +815,8 @@
   - The dev menu's Stand-in crowd draws every upright enemy as the stand-in body,
     12 near and the rest far, for measuring. The frame test gained Script ms, Figure
     tris and Stand-ins columns and a last line that says what the rows drew.
-  - The test harness serves `dist/` over http, since a page on `file:` cannot fetch
-    `assets/`; `FILE=1` opens it from `file:` and `t29`, `t30` and `t51` run so.
+  - The test harness serves `frontend/dist/` over http, since a page on `file:` cannot fetch
+    `frontend/assets/`; `FILE=1` opens it from `file:` and `t29`, `t30` and `t51` run so.
     New scripts: `t46` to `t52` (`t47-assets`, `t48-gltf`, `t49-clip`, `t50`,
     `t50-sheet`, `t51`, `t52`).
   - Budgets: all inside but the Tanker's five materials (the design guessed two or
@@ -970,6 +970,40 @@
   buttons and the steppers, so the published page plays the first guesses.
   `t26-build` checks the release page with the jump on and with `jump=0`; t54
   has a step for the button.
+- Decided on 2026-12-12, with the owner: **no React (or other UI framework)
+  for now**, even with the Hono backend coming (`backend.md`). The reasons:
+  - The page's UI is eleven screens of fixed markup in the template, switched
+    by `show()`. What changes every frame (the HUD, the touch layer) is drawn
+    from the game loop, where a framework helps least.
+  - React needs JSX and a bundler, so the module build would have to come
+    first. That build is allowed (2026-12-01) but not started, and it touches
+    the host copy, `COOP_BUILD` and `t26-build`. It is a project of its own,
+    not a side effect of a UI choice.
+  - The game's state lives in `G` and changes 60 times a second, and core
+    opens screens from it. A framework would need a bridge to `G` and would
+    have to keep `ENTER_GUARD`, the frame loop's return to the play screen and
+    the rule that pointer lock, fullscreen and audio start in a click or key
+    handler (`zones.md`). The tests find screens by element id.
+  - Hono needs no client framework: the API is plain fetch calls. Its few
+    screens (the email code sign-in, a leaderboard, perhaps an account page)
+    are made the way the ledger is (`08f_ledger.js`). A server-drawn admin or
+    stats page can use Hono's own JSX (`hono/jsx`) with no React in the page.
+  - Revisit when the module build lands and the in-game UI grows into many
+    data-driven screens (inventory, shops, skill trees). Try Preact (the same
+    API at a tenth of the size) or a small `h()` helper first. A website of its
+    own for leaderboards and accounts, outside the game, may use any framework,
+    as it does not touch the game's build.
+- Branch `chore/frontend-folder` (2026-12-12, off `main` at `6ec861c`) moves
+  the page project into `frontend/`, so that the backend can sit beside it in
+  `backend/`: the sources, the template, `assets/`, `build.mjs`, `test.mjs`,
+  `tests/`, `tools/` and the raw packs (`vendor/`, git-ignored). The page is
+  built to `frontend/dist/` and screenshots go to `frontend/shots/`. `relay/`,
+  `spike/`, `backend-prototype/`, `docs/` and `reports/` stay at the root, and
+  so does `package.json`, whose scripts run from the root. Every path in the
+  docs and in comments is now written from the root (`frontend/src/06_game.js`),
+  and every command as it runs from there. `reports/` was updated where it
+  cites this code; `research_notes/` was left as it was gathered, and its
+  paths and line numbers are of the code before the move.
 
 ## Backlog, roughly in the order discussed
 
@@ -1017,18 +1051,18 @@
     stagger loop and the grab at high ping. The wipe rule for an away player
     while the seal stands and the crush's throw through the Warden are known
     problems in `coop.md`.
-11. A phone test failure older than the co-op lobby: `tests/t29.mjs` on
+11. A phone test failure older than the co-op lobby: `frontend/tests/t29.mjs` on
     four short phones. See the known problems in `coop.md`. Cause not
     investigated.
 12. A flaky host check older than the co-op lobby: "nothing on the host
-    hurts or moves a proxy" in `tests/coop-host.mjs` fails now and then (2 runs in
+    hurts or moves a proxy" in `frontend/tests/coop-host.mjs` fails now and then (2 runs in
     400 on an idle machine, 1 run of 13 during the final review of the big
     cave, so the rate is not known). See the known problems in `coop.md`. Cause not investigated.
-    A second flaky check, "rubble never traps it" in `tests/t25.mjs`, fails
+    A second flaky check, "rubble never traps it" in `frontend/tests/t25.mjs`, fails
     now and then and passes on a rerun (not seen in six runs on
     `feat/healer`). See the known problems in
     `crocodile.md`. Cause not investigated.
-    `tests/coop-e2e.mjs` failed once in the run records sweep (its pages
+    `frontend/tests/coop-e2e.mjs` failed once in the run records sweep (its pages
     timed out waiting to hear each other) while another session was running
     browsers on the machine, and passed when run alone. Taken for load; not
     investigated further.
@@ -1063,7 +1097,7 @@
     changes, which Stage 1 put off as it had one class: `RIG_CLIPS` and
     `RIG_FALLBACK` moved to a data file of their own once more classes come;
     `t50`'s `tankerMoves` derived from the class's tool rather than naming
-    `trush`; `makeBody`'s UV remaps moved from `tools/assets/build.mjs` into
-    `lib/texture.mjs`; Step 4's logic moved from `tools/assets/build.mjs` into
+    `trush`; `makeBody`'s UV remaps moved from `frontend/tools/assets/build.mjs` into
+    `lib/texture.mjs`; Step 4's logic moved from `frontend/tools/assets/build.mjs` into
     `lib/clips.mjs`; the brows tinted; and the Tanker's five materials packed
     into fewer.
