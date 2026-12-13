@@ -36,7 +36,7 @@ export default [
     const dp = L().dpad, r = dp.d / 3; await tapAt([dp.x + r, dp.y]); await tapAt([btn("heal").x, btn("heal").y]); await draw();
     const marks = [...document.querySelectorAll("#plaqueMarks .on")].map((e) => e.textContent).join(" ");
     DF.closePlaque(true); DF.resetPlaqueCodes();
-    return { pass: marks === "→ FLASK", marks };`),
+    return { pass: marks === "→ HEAL", marks };`),
   step("touch: the D-pad shows only while inspecting, and the stick is idle", `
     DF.enterHub(); const p = stand(); await draw();
     const dp = () => document.querySelector("#touch .dpad"), vis = () => !!dp() && getComputedStyle(dp()).display !== "none";

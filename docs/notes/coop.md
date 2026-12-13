@@ -14,7 +14,7 @@ lobby).
   (`relay/`, a Cloudflare Worker with one Durable Object per room), over a
   WebSocket from each side. The host's page talks to its own Worker by
   `postMessage`. Each client owns its own player completely (movement,
-  health, guard posture, flasks, focus, tool charges, rest points, death); the
+  health, guard posture, heals, focus, tool charges, rest points, death); the
   host owns every enemy, enemy shots as they are fired, kills, the boss's
   death and resets. Player ids are 1 (the host's page) and 2 (the friend).
 - **The host copy.** `frontend/build.mjs` joins the files matching `^0[1-46]`

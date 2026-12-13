@@ -38,7 +38,7 @@ const PAD_SPOTS = {
 // buttons they keep empty say what for. Pure, so it draws any table.
 function padDrawSvg(bind, fam, layout) {
   const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;"),
-    SHORT = { heal: "Flask", mute: "Sound" },
+    SHORT = { mute: "Sound" },
     name = (a) => SHORT[a] || ACTIONS.find((x) => x[0] === a)[1],
     // the actions on each button, in the order of ACTIONS
     on = {};

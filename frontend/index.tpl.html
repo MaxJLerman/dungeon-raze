@@ -144,7 +144,7 @@
       #items u.on {
         opacity: 1;
       }
-      #flasks u.on {
+      #heals u.on {
         color: var(--ember);
       }
       #knives u.on {
@@ -930,9 +930,9 @@
       body.touch #coopCode {
         min-height: 44px;
       }
-      /* the Flask and Tool buttons show these counts; only the readout stays,
+      /* the Heal and Tool buttons show these counts; only the readout stays,
          on one line, so it cannot wrap out of the vitals box */
-      body.touch #flasks,
+      body.touch #heals,
       body.touch #knives {
         display: none;
       }
@@ -2203,13 +2203,13 @@
         display: none;
       }
       /* the buttons and stick are hidden while a pad is connected, so the
-         pause square and the camera area are what touch keeps. The flask and
+         pause square and the camera area are what touch keeps. The heal and
          tool counts come back, since no button shows them. */
       body.touch.padhide #touch .btns,
       body.touch.padhide #touch .stick {
         display: none;
       }
-      body.touch.padhide #flasks,
+      body.touch.padhide #heals,
       body.touch.padhide #knives {
         display: inline;
       }
@@ -2578,7 +2578,7 @@
         <div class="bar st" id="stBar"><i id="stF"></i></div>
         <div class="bar fo"><i id="foF"></i></div>
         <div id="items">
-          <span id="flasks"></span><span id="knives"></span
+          <span id="heals"></span><span id="knives"></span
           ><span id="blinkR"></span>
         </div>
         <div class="bar" id="mateBar" hidden><i id="mateF"></i></div>

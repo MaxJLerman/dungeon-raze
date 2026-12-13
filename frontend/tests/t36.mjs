@@ -587,16 +587,16 @@ export default [
   return { pass: v && st0 === "chase" && e.state === "search" && e.aware && p.veil === true, v, st0, st: e.state };`,
   ),
   one(
-    "reading Mend, calling the guardian and a flask keep it",
+    "reading Mend, calling the guardian and a heal keep it",
     "husk",
     30,
     `G.enemies = []; DF.sim(5, () => !p.veil); K("tool"); DF.sim(1); const mend = p.veil === true && !!p.mend;
   p.focus = 100; K("special"); DF.sim(0.2); const ward = p.veil === true && !!G.ward;
-  p.hp = 50; K("heal"); DF.sim(1); const flask = p.veil === true && p.hp > 50 && p.flasks === 2;
-  // a flask drunk on the move does not
+  p.hp = 50; K("heal"); DF.sim(1); const heal = p.veil === true && p.hp > 50 && p.heals === 2;
+  // a heal used on the move does not
   p.hp = 50; K("heal"); DF.sim(0.1); DF.keys[DF.BIND.fwd] = true; DF.sim(1 / 60); DF.keys[DF.BIND.fwd] = false;
   const walked = !p.veil && p.state === "heal";
-  return { pass: mend && ward && flask && walked, mend, ward, flask, walked };`,
+  return { pass: mend && ward && heal && walked, mend, ward, heal, walked };`,
   ),
   one(
     "a swing, a dodge and the field break it",

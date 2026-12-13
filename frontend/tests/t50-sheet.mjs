@@ -52,7 +52,7 @@ export default [
   shot("dodge", pose("dodge", "p.cls.dodge.dur * 0.4")),
   shot("hit", pose("hit", 0.12)),
   shot("gbreak", pose("gbreak", 0.3)),
-  shot("flask", pose("heal", 0.5)),
+  shot("heal", pose("heal", 0.5)),
   shot("death", pose("dead", 30)),
   // the jump (JUMP=1): the flight 1 m up, told by the speed left (tau seconds after the take-off),
   // then a walk-off's loop

@@ -467,7 +467,7 @@ function devTick() {
   if (!DEV.god || !p || p.state === "dead") return;
   p.hp = p.maxHp;
   p.posture = 0;
-  p.flasks = 3;
+  p.heals = 3;
   p.tool = p.cls.tool.max;
   p.focus = 100;
 }

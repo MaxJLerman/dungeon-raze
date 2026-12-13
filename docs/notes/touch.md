@@ -159,7 +159,7 @@
 - The stick lands where the thumb does, but its origin is clamped so the stick
   body stays inside the stick area, clear of the health bars. Landing at an
   edge therefore starts with the stick already pushed.
-- Under touch the HUD hides the flask and tool counts, because the Flask and
+- Under touch the HUD hides the heal and tool counts, because the Heal and
   Tool buttons show them, and the boss name plate is held inside the boss box.
   The Healer's `HIDDEN` mark (`#veilM`, `player.md`) sits inside the vitals
   box at the right of the focus bar's row, so it needs no box of its own

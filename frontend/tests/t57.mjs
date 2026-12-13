@@ -51,11 +51,11 @@ export default [
     return all(c);`),
   step("in the air", `
     world([]); const c = {}; DF.setClass("tanker");
-    const ready = () => { still(); at(0, 0, 0); p.state = "free"; p.buf = null; p.focus = 100; p.tool = 2; p.flasks = 3; p.hp = 50; G.mines = []; G.projs = []; };
+    const ready = () => { still(); at(0, 0, 0); p.state = "free"; p.buf = null; p.focus = 100; p.tool = 2; p.heals = 3; p.hp = 50; G.mines = []; G.projs = []; };
     const top = () => { tap("jump"); run(0.35); };
     for (const id of IDS) { DF.setClass(id); for (const a of ["light", "heavy", "dodge", "guard", "tool", "special", "heal"]) {
       ready(); top(); tap(a); if (a === "guard") down(a); let held = p.state === "air"; run(0.2, () => { held = held && p.state === "air"; });
-      c[id + " " + a] = held && p.state === "air" && p.focus === 100 && p.tool === 2 && p.flasks === 3 && p.hp === 50 && !G.ward && !G.mines.length; run(1); still(); run(1); } }
+      c[id + " " + a] = held && p.state === "air" && p.focus === 100 && p.tool === 2 && p.heals === 3 && p.hp === 50 && !G.ward && !G.mines.length; run(1); still(); run(1); } }
     // pressed 0.2 s before landing, it fires on landing
     DF.setClass("tanker"); ready(); tap("jump"); const N = fly(60); ready(); tap("jump"); let at_ = null;
     run((N + 4) / 60, (i) => { if (i === N - 12) tap("light"); if (p.state === "attack" && at_ === null) at_ = [i - N, p.air, p.move]; });
@@ -128,7 +128,7 @@ export default [
     const c = {}, put = () => { world([[0, 20, -10, 10, 1, 20]], { ceil: 60 }); DF.setClass("tanker"); p = G.player; at(0, 20, -0.3); p.hp = 60; };
     const watch = (name, n) => { let fell = false, kept = true, next = null; for (let i = 0; i < n && !next; i++) { step(); if (p.state === name) { if (p.air && p.y < 20) fell = true; } else next = p.state; } return { fell, next, y: p.y, air: p.air }; };
     put(); DF.hurtPlayer(5, null, { px: 0, pz: -3, kb: 14 }); c.hit = p.state === "hit"; const hit = watch("hit", 60); c.hitFalls = hit.fell && hit.next === "air" && hit.air && hit.y < 19.5;
-    put(); tap("heal"); step(); c.heal = p.state === "heal"; p.kz = 14; const heal = watch("heal", 90); c.healFalls = heal.fell && heal.next === "air" && heal.air && p.flasks === 2;
+    put(); tap("heal"); step(); c.heal = p.state === "heal"; p.kz = 14; const heal = watch("heal", 90); c.healFalls = heal.fell && heal.next === "air" && heal.air && p.heals === 2;
     // the dead fall too, and come to rest on what is below
     put(); p.kz = 14; run(0.2); DF.playerDie(); G.state = "play"; run(3); c.dead = p.state === "dead" && p.y === 0 && !p.air;
     // and one held: dropped once let go, never left floating (its holder stands on the block, at its level)

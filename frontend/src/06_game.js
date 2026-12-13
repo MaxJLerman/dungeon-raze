@@ -164,7 +164,7 @@ const ACTIONS = [
   ["lock", "Lock on"],
   ["special", "Class ability"],
   ["tool", "Class tool"],
-  ["heal", "Drink a flask"],
+  ["heal", "Heal"],
   ["mute", "Sound on or off"],
 ];
 const BIND = Object.assign({}, DEFAULT_BINDS);
@@ -2348,7 +2348,7 @@ function makePlayer(id) {
     pdT: 0,
     tailGuard: false,
     focus: 40,
-    flasks: 3,
+    heals: 3,
     tool: c.tool.max,
     state: "free",
     t: 0,
@@ -2843,7 +2843,7 @@ function respawn() {
     pdT: 0,
     tailGuard: false,
     focus: 40,
-    flasks: 3,
+    heals: 3,
     tool: p.cls.tool.max,
     state: "free",
     t: 0,
@@ -4234,7 +4234,7 @@ function inputMode() {
 // on a pad and by touch, the movement keys on a keyboard; the actions are
 // their bound key, pad button or touch button.
 const SYM_ARROW = { fwd: "↑", back: "↓", left: "←", right: "→" };
-const SYM_TOUCH = { dodge: "DODGE", heal: "FLASK", tool: "TOOL" };
+const SYM_TOUCH = { dodge: "DODGE", heal: "HEAL", tool: "TOOL" };
 function symText(sym, mode) {
   if (mode === "kb") return keyName(BIND[sym]);
   if (SYM_ARROW[sym]) return SYM_ARROW[sym];
@@ -4599,7 +4599,7 @@ function mendStep(t, dt) {
 // ---- the Healer's Stillness ----
 // p.veil while hidden, p.stillT the seconds still so far, p.veilK how far the
 // figure has faded (0 to 1 over HEALER.fadeT, drawing only). Standing still
-// is no move input in one of these states: reading Mend, drinking a flask, or
+// is no move input in one of these states: reading Mend, healing, or
 // free (which calling the guardian leaves the player in). Turning, the
 // camera, the lock and a shove are not move input. Neither is the move input
 // of a step that reads Mend (`read`): the read is rooted, so it only turns.
@@ -5130,7 +5130,7 @@ function playerUpdate(dt) {
     }
     if (a === "heal") {
       p.buf = null;
-      if (p.flasks > 0 && p.hp < p.maxHp) {
+      if (p.heals > 0 && p.hp < p.maxHp) {
         p.state = "heal";
         p.t = 0;
         p.healed = false;
@@ -5371,7 +5371,7 @@ function playerUpdate(dt) {
       break;
     }
     case "dtail": {
-      // a dodge's recovery: no dodge, guard, flask or tool until it ends
+      // a dodge's recovery: no dodge, guard, heal or tool until it ends
       // (those wait in the buffer), but an attack cancels it
       p.t += dt;
       p.vx = damp(p.vx, 0, 14, dt);
@@ -5421,7 +5421,7 @@ function playerUpdate(dt) {
       mvz = p.vz;
       if (p.t > 0.55 && !p.healed) {
         p.healed = true;
-        p.flasks--;
+        p.heals--;
         p.hp = Math.min(p.maxHp, p.hp + 45);
         SFX.heal();
         sparks(p.x, feetY(p) + 1.2, p.z, 14, [0.4, 1, 0.5], 3, 0.7);
@@ -5684,20 +5684,20 @@ function playerUpdate(dt) {
       d < 2.8 &&
       (!sh.lit ||
         (p.restCD <= 0 &&
-          (p.hp < p.maxHp || p.flasks < 3 || p.tool < c.tool.max)))
+          (p.hp < p.maxHp || p.heals < 3 || p.tool < c.tool.max)))
     ) {
       const first = !sh.lit;
       sh.lit = true;
       G.checkpoint = sh;
       p.hp = p.maxHp;
-      p.flasks = 3;
+      p.heals = 3;
       p.tool = c.tool.max;
       p.restCD = 8;
       SFX.shrine();
       sparks(sh.x, 1.5, sh.z, 30, AMBER, 4, 1.0);
       say(first ? "SHRINE KINDLED" : "RESTED", "good", 2);
       if (first)
-        say("Checkpoint set. Health, flasks and tools restored.", "", 3);
+        say("Checkpoint set. Health, heals and tools restored.", "", 3);
     }
   }
   if (

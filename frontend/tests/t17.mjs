@@ -50,7 +50,7 @@ export default [
       btnsGone: !shown("#touch .btns"),
       stickGone: !shown("#touch .stick"),
       pauseShown: shown("#touch .pause"),
-      flasks: shown("#flasks") && shown("#knives"),
+      heals: shown("#heals") && shown("#knives"),
     };
     // a touch where Attack was does not press it, and a drag from there turns the camera
     const y0 = cam.yaw;

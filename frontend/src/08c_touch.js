@@ -32,13 +32,13 @@ const TOUCH = {
     dodge: ["DODGE", "134,201,143"],
     heavy: ["HEAVY", "255,138,92"],
     lock: ["LOCK", "232,226,212"],
-    heal: ["FLASK", "216,67,46"],
+    heal: ["HEAL", "216,67,46"],
     tool: ["TOOL", "232,226,212"],
     special: ["ABILITY", "180,140,255"],
     jump: ["JUMP", "255,236,130"],
   };
   // buttons that show how many are left
-  const COUNTS = { heal: "flasks", tool: "tool" };
+  const COUNTS = { heal: "heals", tool: "tool" };
   // whether the D-pad is drawn, for the plaque being open
   let dpadShown = null;
   // whether the Jump bar is drawn, as barOn last said

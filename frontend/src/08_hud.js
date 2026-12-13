@@ -43,7 +43,7 @@ const HUD = (() => {
       hpL: $("hpL"),
       st: $("stF"),
       fo: $("foF"),
-      flasks: $("flasks"),
+      heals: $("heals"),
       knives: $("knives"),
       blink: $("blinkR"),
       veil: $("veilM"),
@@ -132,10 +132,10 @@ const HUD = (() => {
       hint();
     }
     const cl = p.cls,
-      it = p.flasks + "|" + p.tool + p.clsId;
+      it = p.heals + "|" + p.tool + p.clsId;
     if (it !== el.items) {
       el.items = it;
-      el.flasks.innerHTML = pips(p.flasks, 3, "◆");
+      el.heals.innerHTML = pips(p.heals, 3, "◆");
       el.knives.innerHTML = pips(p.tool, cl.tool.max, cl.tool.ch);
     }
     // the buff line: Berserk or Fortress, a Mend and the Healer's guardian
@@ -778,7 +778,7 @@ const HUD = (() => {
       c.tool.name.toLowerCase() +
       " · " +
       k("heal") +
-      " flask";
+      " heal";
   }
   return { init, update, hint, mapWater, labelsOn, drawLabels };
 })();
