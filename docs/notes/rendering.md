@@ -377,6 +377,23 @@
   round the calls (Stillness's half fade, a dead mate, an away mate's missing
   rim, the trip at 0) is as it was.
 - `R.toScreen(x, y, z)` projects to CSS pixels for HUD elements.
+- **Labels** (`R.label`, `R.tex`, `R.freeTex`; the hall's and the library's,
+  `zones.md`, "Labels"). `R.tex(canvas)` makes an image of a 2D canvas,
+  premultiplied (`{ t, w, h }`); `R.label(im, x, y, z, ax, ay, a)` queues it
+  for this frame at a point, `ax`, `ay` the share of its width and height
+  from its top left that sits on the point, at most 32 a frame. `end()`
+  draws them after the effects with their own small program (`VS_LBL`,
+  `FS_LBL`): a card facing the screen, its own size in the canvas's pixels
+  (the image is painted at the canvas's pixel ratio), the point snapped to a
+  whole pixel so the text is as sharp as the page's, blended over what is
+  drawn, depth tested and writing no depth. Every corner takes one depth,
+  that of the point moved 0.3 m toward the camera: so a body or a wall in
+  front hides it, and the board a letter hangs on does not (the library's
+  boards lean out, and their tops stand nearer than the letter's point: at
+  the point's own depth the upper half of C, D and E was cut off). In the
+  co-op host copy (`02`), but only page code calls them. Looks:
+  `frontend/shots/lbl-lib-back.png`, `lbl-lib-side.png`, `lbl-hall.png`, `lbl-hall-near.png`
+  (taken by hand, not by a test script).
 
 ## The skinned program (`07j_skin.js`)
 

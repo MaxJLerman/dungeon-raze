@@ -8,13 +8,14 @@ const step = (name, body) => ({
   name,
   eval: `(() => { const { G, cam } = DF; G.manual = true; ${body} })()`,
 });
-// look(x, z, yaw, pitch) stands the player there facing yaw, puts the camera
-// behind them as a frame would and draws the HUD's labels for that view;
-// shown() is the text of every label on show.
+// look(x, z, yaw, pitch) stands the player there facing yaw and puts the
+// camera behind them as a frame would; shown() is the text of every label
+// on show from there, and label(t) the one whose text is t ({ text, sealed,
+// letter }), as the frame would draw them (DF.HUD.labelsOn).
 const look = `const look = (x, z, yaw, pitch = 0.15) => { const p = G.player; p.x = x; p.z = z; p.yaw = yaw; cam.yaw = yaw; cam.pitch = pitch;
-    cam.px = x; cam.pz = z; cam.cd = cam.dist; DF.camUpdate(1 / 60); DF.HUD.update(1 / 60); };
-  const shown = () => [...document.querySelectorAll("#plabels .pl")].filter((d) => d.style.display === "block").map((d) => d.textContent);
-  const label = (t) => [...document.querySelectorAll("#plabels .pl")].find((d) => d.textContent === t && d.style.display === "block");`;
+    cam.px = x; cam.pz = z; cam.cd = cam.dist; DF.camUpdate(1 / 60); };
+  const shown = () => DF.HUD.labelsOn().map((o) => o.text);
+  const label = (t) => DF.HUD.labelsOn().find((o) => o.text === t);`;
 const LETTERS = ["E", "D", "C", "B", "A", "S"];
 // The books' helpers. rec(gate, cls, at) is a record as the store keeps one
 // (its rank is its gate's, none for a gate the game does not know),
@@ -218,6 +219,35 @@ export default [
   const D = co.portals[1], inD = (k) => { const v = k.split(",").map(Number); for (let i = 0; i < 9; i += 3) if (Math.abs(v[i] - D.x) > 2.3 || v[i + 2] < 14.5) return false; return true; };
   const c = { fresh: same(solo.pos, co.pos), twice: same(co.pos, co2.pos), dOnly: odd.length > 0 && odd.every(inD), lib: co.labels.length === 7 && !!co.lectern };
   return { pass: Object.values(c).every(Boolean), c, odd: odd.length };`),
+  step("a label is drawn in the scene, and a body in front of it hides it", `
+  DF.resetCleared(); DF.setClass("fighter"); DF.enterHub(); DF.show("play"); G.manual = true;
+  const R = DF.R, label = R.label, p = G.player, c = {}, got = {};
+  // a letter at chest height in the open hall, the camera pinned 8 m in front of it
+  const L = { x: 0, y: 1.2, z: -4, text: "B", range: 40, rank: "E" };
+  G.world.labels.push(L);
+  // the pixels round the label's point in a frame drawn now from the camera
+  // pinned 8 m in front of it, read in the same task as the draw; with off,
+  // the frame is drawn with no label at all
+  const grab = (off) => {
+    R.setCam(0, 1.3, 4, 0, 1.2, -4, 1.08);
+    if (off) R.label = () => {};
+    try { DF.render(); } finally { R.label = label; }
+    const s = R.toScreen(L.x, L.y, L.z), cv = document.getElementById("c"), k = cv.width / cv.clientWidth, n = 24;
+    const x = document.createElement("canvas").getContext("2d", { willReadFrequently: true }); x.canvas.width = x.canvas.height = n;
+    x.drawImage(cv, s[0] * k - n / 2, s[1] * k - n / 2, n, n, 0, 0, n, n);
+    return x.getImageData(0, 0, n, n).data;
+  };
+  const diff = (a, b) => { let d = 0; for (let i = 0; i < a.length; i += 4) if (Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])) > 24) d++; return d / (a.length / 4); };
+  try {
+    // the player well out of the way: the label is in the picture
+    p.x = 9; p.z = 9; const A = grab(false), A0 = grab(true);
+    got.clear = diff(A, A0); c.drawn = got.clear > 0.1;
+    // the player between the camera and the label: their body hides it
+    p.x = 0; p.z = 0; p.yaw = 0; const B = grab(false), B0 = grab(true);
+    got.body = diff(B0, A0); got.hidden = diff(B, B0);
+    c.body = got.body > 0.3; c.hidden = got.hidden < 0.02;
+  } finally { G.world.labels.pop(); }
+  return { pass: Object.values(c).every(Boolean), c, got };`),
   step("the labels show where they should", `
   ${look} DF.resetCleared(); DF.setClass("fighter"); DF.enterHub(); DF.show("play"); G.manual = true;
   const letters = ${JSON.stringify(LETTERS)}, c = {};
@@ -245,12 +275,12 @@ export default [
   c.corridor = !corr;
   // only E open: E lit, the rest sealed
   const seen = {};
-  for (const yaw of [Math.PI / 2, -Math.PI / 2, Math.PI]) { look(0, -31, yaw); for (const t of letters) { const d = label(t); if (d) seen[t] = d.classList.contains("sealed"); } }
+  for (const yaw of [Math.PI / 2, -Math.PI / 2, Math.PI]) { look(0, -31, yaw); for (const t of letters) { const d = label(t); if (d) seen[t] = d.sealed; } }
   c.sealed = letters.every((t) => seen[t] === (t !== "E"));
   // a cleared E opens D once D has a gate built, and D's letter with it
   const grove = DF.gateDef("grove"); grove.live = true;
   DF.clearGate("cave", "fighter"); DF.enterHub(); G.manual = true; look(0, -31, -Math.PI / 2); const dl = label("D");
-  c.dOpen = !!dl && !dl.classList.contains("sealed");
+  c.dOpen = !!dl && !dl.sealed;
   grove.live = false; DF.resetCleared();
   // only the hall has losHigh: a world with labels and without it is read
   // with its own los, and nothing throws

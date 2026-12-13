@@ -205,12 +205,12 @@ export default [
   },
   { wait: 500 },
   step("hall HUD", `${shown}
-  const L = [...document.querySelectorAll("#plabels > *")].filter((e) => getComputedStyle(e).display !== "none");
-  const open = L.find((e) => e.textContent.trim() === "E-rank gate"), sealed = L.find((e) => e.textContent.trim() === "D-rank gate · Sealed");
+  const L = DF.HUD.labelsOn();
+  const open = L.find((e) => e.text === "E-rank gate"), sealed = L.find((e) => e.text === "D-rank gate · Sealed");
   // a portal's label is its rank's, never a gate's name
   const names = DF.GATES.map((g) => g.name);
-  const c = { open: !!open && !open.classList.contains("sealed"), sealed: !!sealed && sealed.classList.contains("sealed"),
-    noNames: !L.some((e) => names.some((t) => e.textContent.trim().startsWith(t))), map: !shown("map"), fade: getComputedStyle(document.getElementById("fade")).opacity === "0" };
+  const c = { open: !!open && !open.sealed, sealed: !!sealed && sealed.sealed,
+    noNames: !L.some((e) => names.some((t) => e.text.startsWith(t))), map: !shown("map"), fade: getComputedStyle(document.getElementById("fade")).opacity === "0" };
   // the fade must cover the HUD too: probe which element is on top of the health bar
   const fd = document.getElementById("fade"), r = document.getElementById("hpF").getBoundingClientRect();
   const hud = document.getElementById("hud"); hud.style.pointerEvents = fd.style.pointerEvents = "auto";
@@ -218,7 +218,7 @@ export default [
   DF.enterCave("cave", 99); return { pass: Object.values(c).every(Boolean), c };`),
   { wait: 500 },
   step("cave HUD", `${shown}
-  const L = [...document.querySelectorAll("#plabels > *")].filter((e) => getComputedStyle(e).display !== "none");
+  const L = DF.HUD.labelsOn();
   DF.enterHub(); return { pass: L.length === 0 && shown("map") };`),
   step("portal fires inside the arch", `
   DF.enterHub(); const q = G.world.portals[0]; stand(q, 3); DF.keys[DF.BIND.fwd] = true;

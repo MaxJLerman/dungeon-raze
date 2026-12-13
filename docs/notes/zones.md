@@ -330,10 +330,20 @@
   face (the dark board it is drawn over stands 0.02 behind the face, so the
   point is on that board: 0.3 out, the letters seen from the lectern sat on
   their boards' edges, and on the phone A was off its board), range 14, `rank` the set's rank.
-  The HUD (`08_hud.js`) has a pool of `HUD_LABELS` 16
-  slots, filled each frame with the nearest labels on show, by distance
-  from the player, the portals' and these together; any more than 16
-  are not shown. A portal's label, at (its x, 4.3, its z) over its lintel,
+  The labels are drawn **in the scene**, not as the page's text over
+  the canvas, so the player, a mate, the furniture or a wall in front of
+  one hides it (the owner, 2026-12-13: as page text they showed over the
+  player). `render()` calls `HUD.drawLabels()` after `SKIN.flush` and
+  before `R.end`; it asks `labelsOn()` (`08_hud.js`, on `DF.HUD` for tests)
+  for the labels on show, the nearest `HUD_LABELS` 16 by distance from the
+  player, the portals' and these together, and queues each with `R.label`
+  (`rendering.md`, "Labels"). Each label's image is painted once into a 2D
+  canvas in the page's own type, as the page's CSS drew it (a name in the
+  body face, 13 px, capitals spaced 0.14 em; a letter in the display face,
+  26 px; vein, or bone at half when sealed; their text-shadows as canvas
+  shadows), at the game canvas's pixel ratio, and kept by text and style;
+  a face that loads later (`document.fonts` `loadingdone`) or a new ratio
+  paints them again. They are drawn in play only. A portal's label, at (its x, 4.3, its z) over its lintel,
   is its rank's `GRADES[rank].name` ("E-rank gate"), and a sealed one's
   that and " · Sealed", in the sealed style. It never names a gate. It
   shows for a portal within 16 m that the player has in sight (`losHigh`)
@@ -350,8 +360,10 @@
   `.pl.letter.sealed`) when its rank's portal in this world is not open
   (the portal whose `rank` is the label's `rank`),
   and is cyan otherwise, drawn in the display face at 26 px over its board
-  (`.pl.letter`, centred on its point, where a gate's name sits above its
-  own).
+  (centred on its point, where a gate's name sits with its line on its
+  own). `frontend/tests/t35.mjs` ("a label is drawn in the scene, and a
+  body in front of it hides it") reads the canvas round a letter at chest
+  height with the player away and in front of it, with and without labels.
 - **`losHigh(ax, az, bx, bz)`** is the hall's line of sight at a label's
   height: `los` over a second field, `Fs`, that holds only the walls, the
   frames and the pillars. The table stands between the room's middle and

@@ -2,9 +2,9 @@
 const $ = (id) => document.getElementById(id);
 // a whole number with thousands separators: 12,345,678
 const numText = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-// The hall's label slots: a pool of HUD_LABELS, filled each frame with the
-// nearest labels on show, the portals' ranks and the world's own labels
-// (the library's door and the shelves' letters) together.
+// The most labels drawn in a frame, the nearest on show: the portals' ranks
+// and the world's own labels (the library's door and the shelves' letters)
+// together.
 const HUD_LABELS = 16;
 // An enemy's name over its head shows only while it is looked at or locked:
 // it fades in over `in` seconds, stays `hold` seconds after the look leaves
@@ -13,7 +13,6 @@ const TAG = { in: 0.18, hold: 0.8, out: 0.6 };
 const HUD = (() => {
   let el = null,
     ebars = [],
-    plabels = [],
     hpLag = 100,
     mapT = 0,
     lastMsg = "",
@@ -90,14 +89,6 @@ const HUD = (() => {
         tier: -1,
         a: -1,
       });
-    }
-    // the pool of label slots
-    const ph = $("plabels");
-    for (let i = 0; i < HUD_LABELS; i++) {
-      const d = document.createElement("div");
-      d.className = "pl";
-      ph.appendChild(d);
-      plabels.push({ d, text: "" });
     }
   }
   function pips(n, max, ch) {
@@ -312,59 +303,116 @@ const HUD = (() => {
       mapT = 0.1;
       drawMap();
     }
-    // The labels on show, nearest first, as many as there are slots: a
-    // portal's rank over each portal within 16 m in sight and in view, with
-    // " · Sealed" when it is sealed; then the world's own labels that are
-    // near, in sight and in view. A shelf's letter is sealed while its
-    // rank's portal is.
-    const on = [];
+  }
+  // The labels on show, nearest first, as many as there are slots
+  // (HUD_LABELS): a portal's rank over each portal within 16 m in sight and
+  // in view, with " · Sealed" when it is sealed; then the world's own labels
+  // that are near, in sight and in view. A shelf's letter is sealed while its
+  // rank's portal is. Each is { d, text, sealed, letter, x, y, z }, its point
+  // in the world. Read from the camera set now (R.setCam).
+  function labelsOn() {
+    const p = G.player,
+      on = [];
+    if (!p || !G.world) return on;
     if (G.zone === "hub") {
       const sees = G.world.losHigh || G.world.los;
       for (const q of G.world.portals) {
-        const d = Math.hypot(q.x - p.x, q.z - p.z),
-          s = d < 16 && sees(p.x, p.z, q.x, q.z) && onScreen(q.x, 4.3, q.z);
-        if (!s) continue;
+        const d = Math.hypot(q.x - p.x, q.z - p.z);
+        if (!(d < 16 && sees(p.x, p.z, q.x, q.z) && onScreen(q.x, 4.3, q.z))) continue;
         const name = GRADES[q.rank].name;
-        on.push({ d, s, text: q.open ? name : name + " · Sealed", sealed: !q.open, letter: false });
+        on.push({ d, text: q.open ? name : name + " · Sealed", sealed: !q.open, letter: false, x: q.x, y: 4.3, z: q.z });
       }
     }
     const ports = G.world.portals || [];
     for (const l of G.world.labels || []) {
-      const s = labelSeen(l) && onScreen(l.x, l.y, l.z);
-      if (!s) continue;
+      if (!(labelSeen(l) && onScreen(l.x, l.y, l.z))) continue;
       const m = l.rank ? ports.find((o) => o.rank === l.rank) : null;
-      on.push({ d: Math.hypot(l.x - p.x, l.z - p.z), s, text: l.text, sealed: !!l.rank && !(m && m.open), letter: !!l.rank });
+      on.push({ d: Math.hypot(l.x - p.x, l.z - p.z), text: l.text, sealed: !!l.rank && !(m && m.open), letter: !!l.rank, x: l.x, y: l.y, z: l.z });
     }
     on.sort((a, b) => a.d - b.d);
-    for (let i = 0; i < plabels.length; i++) {
-      const b = plabels[i],
-        o = on[i],
-        s = o ? o.s : null,
-        text = o ? o.text : "",
-        sealed = !!o && o.sealed,
-        letter = !!o && o.letter;
-      if (!s) {
-        b.d.style.display = "none";
-        continue;
-      }
-      if (b.text !== text || b.sealed !== sealed || b.letter !== letter) {
-        b.text = text;
-        b.sealed = sealed;
-        b.letter = letter;
-        b.d.textContent = text;
-        b.d.classList.toggle("sealed", sealed);
-        b.d.classList.toggle("letter", letter);
-      }
-      b.d.style.display = "block";
-      b.d.style.transform =
-        "translate(" +
-        s[0].toFixed(1) +
-        "px," +
-        s[1].toFixed(1) +
-        "px) translate(-50%," +
-        (letter ? "-50%" : "-100%") +
-        ")";
+    return on.slice(0, HUD_LABELS);
+  }
+  // The labels are drawn in the scene (R.label), so a body or a wall in front
+  // of one hides it (the owner, 2026-12-13: as the page's own text over the
+  // canvas they showed over the player). render() calls this inside its
+  // frame. A portal's name hangs centred above its point, a letter is
+  // centred on it.
+  function drawLabels() {
+    if (G.state !== "play") return;
+    for (const o of labelsOn()) {
+      const im = labelImage(o.text, o.sealed, o.letter);
+      R.label(im, o.x, o.y, o.z, 0.5, im.ay);
     }
+  }
+  // Each label's image, painted once in the page's own type and kept: the
+  // portal's name in the body face, 13 px, 600, in capitals spaced 0.14 em,
+  // vein (sealed: 400, bone at half); a shelf's letter in the display face,
+  // 26 px, vein with a vein glow (sealed: 400, bone at half, no glow); both
+  // with a dark halo, the text-shadows the page drew them with. Painted at
+  // the game canvas's pixel ratio, so it is drawn pixel for pixel. A face
+  // that loads later, or a new ratio, paints them again.
+  const labelImgs = new Map();
+  let labelRatio = 0;
+  if (document.fonts) document.fonts.addEventListener("loadingdone", () => labelsForget());
+  function labelsForget() {
+    for (const im of labelImgs.values()) R.freeTex(im);
+    labelImgs.clear();
+  }
+  function labelImage(text, sealed, letter) {
+    const k = canvas.width / Math.max(1, canvas.clientWidth);
+    if (k !== labelRatio) {
+      labelsForget();
+      labelRatio = k;
+    }
+    const key = (letter ? "L" : "P") + (sealed ? "s" : "o") + text;
+    let im = labelImgs.get(key);
+    if (im) return im;
+    const face = letter
+        ? getComputedStyle(document.documentElement).getPropertyValue("--display").trim()
+        : getComputedStyle(document.body).fontFamily,
+      px = letter ? 26 : 13,
+      font = (sealed ? 400 : 600) + " " + px + "px " + face,
+      ch = [...(letter ? text : text.toUpperCase())],
+      gap = letter ? 0 : px * 0.14,
+      lineH = Math.round(px * 1.2),
+      pad = 14,
+      cv = document.createElement("canvas"),
+      g = cv.getContext("2d");
+    g.font = font;
+    const wid = ch.map((c) => g.measureText(c).width),
+      W = wid.reduce((a, b) => a + b + gap, 0);
+    cv.width = Math.ceil((W + pad * 2) * k);
+    cv.height = Math.ceil((lineH + pad * 2) * k);
+    g.scale(k, k);
+    g.font = font;
+    g.textBaseline = "middle";
+    g.fillStyle = sealed ? "rgba(232, 226, 212, 0.5)" : "rgb(88, 224, 255)";
+    // each shadow as the page drew it: [colour, blur, y offset]
+    const shadows = letter
+        ? sealed
+          ? [["rgba(0, 0, 0, 0.9)", 2, 1]]
+          : [["rgba(88, 224, 255, 0.55)", 12, 0], ["rgba(0, 0, 0, 0.9)", 2, 1]]
+        : [["rgba(0, 0, 0, 0.95)", 10, 0], ["rgba(0, 0, 0, 0.9)", 2, 1]],
+      write = () => {
+        let x = pad;
+        ch.forEach((c, i) => {
+          g.fillText(c, x, pad + lineH / 2);
+          x += wid[i] + gap;
+        });
+      };
+    for (const [col, blur, y] of shadows) {
+      g.shadowColor = col;
+      g.shadowBlur = blur * k;
+      g.shadowOffsetY = y * k;
+      write();
+    }
+    g.shadowColor = "transparent";
+    write();
+    im = R.tex(cv);
+    // the share of its height above the point: a name's line sits on it
+    im.ay = letter ? 0.5 : (pad + lineH) / (lineH + pad * 2);
+    labelImgs.set(key, im);
+    return im;
   }
   // A point's place on the screen, or null off it (toScreen only rejects
   // points behind the camera).
@@ -732,5 +780,5 @@ const HUD = (() => {
       k("heal") +
       " flask";
   }
-  return { init, update, hint, mapWater };
+  return { init, update, hint, mapWater, labelsOn, drawLabels };
 })();
