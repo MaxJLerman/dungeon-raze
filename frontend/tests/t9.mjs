@@ -82,5 +82,24 @@ export default [
     wait: 700,
     shot: "hub_return_" + r,
   })),
+  // the gate's menu at E's portal: as it is, with six test gates added and
+  // the list scrolled half way, and with the menu switched off
+  ...[["enter_menu", 0, true], ["enter_menu_long", 6, true], ["enter_question", 0, false]].map(([shot, n, pick]) => ({
+    name: shot,
+    eval: `(() => { const { G } = DF; G.manual = true; DF.HUB_OPT.pick = ${pick};
+      const at = DF.GATES.indexOf(DF.rankGates("E").at(-1)) + 1, add = [...Array(${n})].map((_, i) => ({ id: "t" + i, rank: "E", name: "Test Gate " + i, live: true, two: false, big: false }));
+      DF.GATES.splice(at, 0, ...add); for (const g of add) DF.GATE_BY_ID[g.id] = g; window.__added = [at, add];
+      DF.resetCleared(); DF.setClass("fighter"); DF.enterHub(); DF.show("play"); const q = G.world.portals[0], o = DF.portalFront(q, -0.25), p = G.player;
+      p.x = o.x; p.z = o.z; DF.sim(0.1); return { pass: G.state === "enter" }; })()`,
+    wait: 600,
+    shot: null,
+  })).flatMap((s) => [s, {
+    eval: `(() => { const l = document.getElementById("enterList"); l.scrollTop = (l.scrollHeight - l.clientHeight) / 2; return { pass: true }; })()`,
+    wait: 300,
+    shot: s.name,
+  }, {
+    eval: `(() => { const [at, add] = window.__added; DF.GATES.splice(at, add.length); for (const g of add) delete DF.GATE_BY_ID[g.id];
+      DF.HUB_OPT.pick = true; DF.gateAnswer(false); DF.sim(1); DF.enterHub(); return { pass: true }; })()`,
+  }]),
   { eval: `(() => { DF.enterHub(); return { pass: true }; })()` },
 ];

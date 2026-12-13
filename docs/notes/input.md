@@ -37,6 +37,10 @@
   beside the key and the touch button. `hit` reads all three taps so that all
   are consumed. To give an action a pad default, add it to `DEFAULT_PAD`.
   Movement has no entry, because it is the left stick.
+- The screens' questions read raw keys, not actions, in `09_main.js`'s
+  keydown handler: at the gate's menu (`zones.md`) ArrowUp and ArrowDown
+  move the focus, Enter presses the focused button and Escape is Stay out;
+  Space, the dodge, answers nothing there whatever it is bound to.
 
 ## Known problems
 

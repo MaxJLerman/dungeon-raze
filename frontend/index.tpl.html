@@ -1426,6 +1426,46 @@
       #scr-enter .row {
         justify-content: center;
       }
+      /* the gate's menu: a row a gate, scrolled by the wheel, a mouse drag,
+         a finger or the focus; four and a half rows high where there is room,
+         so a part of the next row says there are more, and short enough on a
+         phone held sideways for Random and Stay out to stay in view under it */
+      #enterList {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        width: min(460px, 80vw);
+        max-height: min(232px, calc(100vh - 200px));
+        max-height: min(232px, calc(100dvh - 200px));
+        min-height: 96px;
+        padding: 4px 6px;
+        box-sizing: border-box;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        touch-action: pan-y;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      #enterList[hidden],
+      #scr-enter button[hidden] {
+        display: none;
+      }
+      #enterList .gaterow {
+        flex: none;
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 16px;
+        min-height: 44px;
+        padding: 8px 18px;
+        font-size: 20px;
+        text-align: left;
+      }
+      #enterList .gaterow .sealed {
+        font-size: 14px;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+      }
       /* the leaving question is centred across as the gate's is, and sits in
          the upper half: Return to base and Exit to main menu, which ask it,
          lie below the middle of the pause and death screens, and a second
@@ -2830,8 +2870,10 @@
     </div>
     <div id="scr-enter" class="scr">
       <h1 id="enterQ"></h1>
+      <div id="enterList"></div>
       <div class="row">
-        <button id="btnEnter" type="button" data-padfirst>Enter</button
+        <button id="btnRandom" type="button">Random</button
+        ><button id="btnEnter" type="button">Enter</button
         ><button id="btnStay" type="button">Stay out</button>
       </div>
     </div>

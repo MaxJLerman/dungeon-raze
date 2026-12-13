@@ -402,11 +402,28 @@
   switches screens. `MENUS` in `09_main.js` lists the screens that open on top
   of the title or pause screen and return to it; add a new one there and to
   `SCREENS`.
-- **The gate's question** is the `enter` state (`#scr-enter`): the heading
-  `#enterQ`, "Enter E-rank gate?", the portal's rank (`"Enter " +
-  GRADES[rank].name + "?"`), and no second line, and
-  two buttons, `#btnEnter` "Enter" (with `data-padfirst`) and `#btnStay`
-  "Stay out". It sits in the middle of the view (`#scr-enter` in the
+- **The gate's question** is the `enter` state (`#scr-enter`), filled by
+  `enterFill()` in `09_main.js` as `show("enter")` opens it. With
+  `HUB_OPT.pick` (the default) it is **the gate's menu**: the heading
+  `#enterQ` the portal's rank ("E-rank gate", `GRADES[rank].name`), then
+  `#enterList`, a row (`button.gaterow[data-gate=id]`, the gate's name in
+  `.gname`) for every gate of the rank in `GATES`' order, one not open on
+  this page (`!archOpen(def, !!NET)`) greyed, marked `Sealed` (`.sealed`)
+  and `disabled`, so no click, key, pad or touch picks it; then `#btnRandom`
+  "Random" and `#btnStay` "Stay out", outside the list and so always in
+  view. The list is four and a half rows high where there is room (a part
+  of the next row shows when there are more) and shorter on a phone held
+  sideways (`min(232px, 100dvh - 200px)`), and scrolls by the wheel, by a
+  finger (the browser's own scroll: `touch-action: pan-y`), by a mouse drag
+  (past `ENTER_DRAG` 6 px it scrolls, and the click that ends it answers
+  nothing, `enterDragged`, so a drag let go over a row never picks it) and
+  by the focus (a pad's or the arrows', kept in view). It opens at its top
+  with the focus on the first open row, which carries `data-padfirst`. A
+  row answers with its gate, Random with `true` (`gatePick`). With
+  `HUB_OPT.pick` false (the dev menu's Gate menu switch, `dev-menu.md`) it
+  is the question as it was: "Enter E-rank gate?", `#btnEnter` "Enter" (a
+  random open gate, focused and `data-padfirst`) and Stay out, the list and
+  Random hidden. It sits in the middle of the view (`#scr-enter` in the
   template), not at the left as the other screens do: the browser gives
   the mouse back where play took it, which is over Resume, Rise again or
   Enter the hall, and no answer may lie there (t8 holds the buttons clear
@@ -419,11 +436,13 @@
   off the screen or in its first `ENTER_GUARD` (350 ms, real time from
   `show("enter")`), so a click or press made before the screen appeared
   answers nothing, and a press inside the guard starts it again, so a run
-  of attack clicks never answers; otherwise `gateAnswer(choice)` and then `play(lock)`.
-  Enter is `true`, a random open gate of the rank (`gatePick`).
-  The buttons call it; on the keyboard Enter is Enter (or Stay out, when that
-  button has the focus: the handler takes the key, so it must answer as
-  the focused button would) and Esc is Stay out,
+  of attack clicks never answers; otherwise `gateAnswer(choice)` and then
+  `play(lock)`, unless `gateAnswer` refused the gate and the question is
+  still up.
+  The buttons call it; on the keyboard the arrows move the focus through
+  the buttons that can be pressed (sealed rows skipped), Enter presses the
+  focused button (the `data-padfirst` one with none: the handler takes the
+  key, so it must answer as the focused button would) and Esc is Stay out,
   and **Space answers nothing**, because Space is the dodge and a player
   dodging into a gate would answer by accident. A controller's A presses
   the focused button and B is Stay out (`controller.md`), and the touch

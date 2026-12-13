@@ -37,9 +37,21 @@ const astep = (name, body, extra = {}) => ({
   const cv = document.getElementById("c"), lock = { n: 0 }, was = cv.requestPointerLock;
   cv.requestPointerLock = () => { lock.n++; return Promise.reject(new Error("test")); };
   const circle = (q = G.world.portals[0]) => { const o = DF.portalFront(q, -0.75); return Math.hypot(o.x - G.player.x, o.z - G.player.z); };
-  try { ${body} } finally { cv.requestPointerLock = was; G.noLock = false; } })()`,
+  const list = document.getElementById("enterList"), rows = () => [...document.querySelectorAll("#enterList .gaterow")];
+  const row = (id) => document.querySelector('#enterList .gaterow[data-gate="' + id + '"]');
+  const mid = (e) => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+  const inView = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth; };
+  const inList = (e) => { const r = e.getBoundingClientRect(), b = list.getBoundingClientRect(); return r.top >= b.top - 1 && r.bottom <= b.bottom + 1; };
+  ${GATES}
+  try { ${body} } finally { cv.requestPointerLock = was; G.noLock = false; DF.HUB_OPT.pick = true; } })()`,
   ...extra,
 });
+// withGates(rank, n, fn): n live test gates added after the rank's last for
+// the length of fn (awaited), then taken out of GATES and GATE_BY_ID
+const GATES = `const withGates = async (rank, n, fn) => { const G0 = DF.GATES, at = G0.indexOf(DF.rankGates(rank).at(-1)) + 1;
+    const add = [...Array(n)].map((_, i) => ({ id: "t" + i, rank, name: "Test Gate " + i, live: true, two: false, big: false }));
+    G0.splice(at, 0, ...add); for (const g of add) DF.GATE_BY_ID[g.id] = g;
+    try { return await fn(); } finally { G0.splice(at, n); for (const g of add) delete DF.GATE_BY_ID[g.id]; } };`;
 export default [
   step("hub world", `
   const w = DF.genHub(), P = w.portals, f = (o) => w.fieldAt(o.x, o.z);
@@ -286,20 +298,92 @@ export default [
   const a = G.ask === null && G.askOff === false && G.state === "play";
   toGate(G.world.portals[0]); DF.gateAnswer(false); const off = G.askOff === true; DF.enterHub();
   return { pass: asked && a && off && G.askOff === false, asked, a, off };`),
-  astep("the question is a screen", `
-  DF.enterHub(); DF.show("play"); const shown = await asked();
-  const kids = [...scr.children].map((e) => e.tagName + (e.className ? "." + e.className : "")), btn = [...scr.querySelectorAll("button")];
-  const fits = btn.every((b) => { const r = b.getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; });
-  const c = { shown, state: G.state === "enter", text: document.getElementById("enterQ").textContent === "Enter E-rank gate?",
-    kids: kids.join(" ") === "H1 DIV.row", btn: btn.map((b) => b.id + ":" + b.textContent).join("|") === "btnEnter:Enter|btnStay:Stay out", fits,
-    only: document.querySelectorAll(".scr.show").length === 1, hud: document.getElementById("hud").classList.contains("show"),
-    first: btn[0].hasAttribute("data-padfirst") };
-  return { pass: Object.values(c).every(Boolean), c, kids };`, { wait: 600, shot: "t8-enter" }),
+  astep("the menu lists the rank's gates", `
+  DF.resetCleared(); DF.enterHub(); DF.show("play"); const shown = await asked();
+  const btn = [...scr.querySelectorAll("button")].filter((b) => b.getClientRects().length > 0);
+  const fits = btn.filter((b) => !b.classList.contains("gaterow")).every(inView) && rows().every((r) => inView(r) || !inList(r));
+  const c = { shown, state: G.state === "enter", text: document.getElementById("enterQ").textContent === "E-rank gate",
+    ids: rows().map((r) => r.dataset.gate).join() === "cave,sewer,wood,station",
+    names: rows().map((r) => r.querySelector(".gname").textContent).join() === "The Cave,The Sewer,Hollow Wood,Drowned Station",
+    sealed: rows().map((r) => +r.disabled).join("") === "0011" && rows().every((r) => r.disabled === /Sealed/.test(r.textContent)),
+    random: !!document.getElementById("btnRandom").getClientRects().length && document.getElementById("btnRandom").textContent === "Random",
+    stay: !!document.getElementById("btnStay").getClientRects().length, noEnter: !document.getElementById("btnEnter").getClientRects().length,
+    focus: document.activeElement === row("cave") && row("cave").hasAttribute("data-padfirst"), fits, top: list.scrollTop === 0,
+    only: document.querySelectorAll(".scr.show").length === 1, hud: document.getElementById("hud").classList.contains("show") };
+  return { pass: Object.values(c).every(Boolean), c };`, { wait: 600, shot: "t8-enter" }),
+  astep("a row goes to its gate", `
+  if (DF.TOUCH.on) return { pass: true, skipped: "touch" };
+  DF.resetCleared(); DF.enterHub(); DF.show("play"); const shown = await asked(); await ready();
+  await __click(...mid(row("sewer"))); const c = { shown, trip: G.ask === null && G.state === "play" && !!G.trans && G.trans.gate === "sewer" && !up() };
+  DF.sim(4, () => G.zone === "hub" || !!G.trans); c.sewer = G.gid === "sewer"; DF.enterHub();
+  return { pass: Object.values(c).every(Boolean), c };`),
+  astep("a sealed row does nothing", `
+  if (DF.TOUCH.on) return { pass: true, skipped: "touch" };
+  DF.resetCleared(); DF.enterHub(); DF.show("play"); const shown = await asked(), a = G.ask; await ready();
+  await __click(...mid(row("wood"))); row("wood").click();
+  const c = { shown, still: G.ask === a && G.state === "enter" && !G.trans && up() };
+  DF.gateAnswer(false); DF.sim(1);
+  return { pass: Object.values(c).every(Boolean), c };`),
+  astep("Random goes to an open gate", `
+  DF.resetCleared(); DF.enterHub(); DF.show("play"); const shown = await asked(); await ready();
+  document.getElementById("btnRandom").click();
+  const c = { shown, trip: G.ask === null && !!G.trans && ["cave", "sewer"].includes(G.trans.gate) };
+  DF.sim(4, () => G.zone === "hub" || !!G.trans); DF.enterHub();
+  return { pass: Object.values(c).every(Boolean), c };`),
+  astep("keys: arrows move, Enter picks, Escape stays out", `
+  if (DF.TOUCH.on) return { pass: true, skipped: "touch" };
+  DF.resetCleared(); DF.enterHub(); DF.show("play"); const shown = await asked(); await ready(); const c = { shown };
+  // Space, the dodge, answers nothing even with a row focused
+  await __key("Space"); c.space = G.state === "enter" && !G.trans && document.activeElement === row("cave");
+  await __key("ArrowDown"); c.sewer = document.activeElement === row("sewer");
+  await __key("ArrowDown"); c.skips = document.activeElement === document.getElementById("btnRandom");
+  await __key("ArrowUp"); c.back = document.activeElement === row("sewer") && G.state === "enter";
+  await __key("Enter"); c.enter = G.ask === null && !!G.trans && G.trans.gate === "sewer";
+  DF.sim(4, () => G.zone === "hub" || !!G.trans); DF.enterHub(); DF.show("play");
+  c.shown2 = await asked(); await ready(); await __key("Escape"); c.esc = G.ask === null && G.player.state === "dodge" && G.askOff === true;
+  DF.sim(1);
+  return { pass: Object.values(c).every(Boolean), c };`),
+  astep("the list scrolls with the wheel", `
+  if (DF.TOUCH.on) return { pass: true, skipped: "touch" };
+  return await withGates("E", 6, async () => {
+    DF.resetCleared(); DF.enterHub(); DF.show("play"); const shown = await asked(); await ready();
+    const R = document.getElementById("btnRandom"), S = document.getElementById("btnStay");
+    const c = { shown, ten: rows().length === 10, long: list.scrollHeight > list.clientHeight + 20, hid: !inList(rows().at(-1)), btns: inView(R) && inView(S) };
+    // a part of the next row shows below the last whole one
+    const part = rows().find((r) => { const a = r.getBoundingClientRect(), b = list.getBoundingClientRect(); return a.top < b.bottom - 4 && a.bottom > b.bottom + 4; });
+    c.part = !!part;
+    await __wheel(...mid(list), 300); await draw();
+    c.wheel = list.scrollTop > 0 && G.state === "enter" && !G.trans; c.btns2 = inView(R) && inView(S);
+    DF.gateAnswer(false); DF.sim(1);
+    return { pass: Object.values(c).every(Boolean), c, st: list.scrollTop };
+  });`),
+  astep("a mouse drag scrolls and picks nothing", `
+  if (DF.TOUCH.on) return { pass: true, skipped: "touch" };
+  return await withGates("E", 6, async () => {
+    DF.resetCleared(); DF.enterHub(); DF.show("play"); const shown = await asked(); await ready();
+    const [x, y] = mid(row("sewer"));
+    await __mouseDown(x, y); for (let i = 1; i <= 6; i++) await __mouse(x, y - i * 20); await __mouseUp(x, y - 120);
+    const c = { shown, scrolled: list.scrollTop > 60, still: G.state === "enter" && !G.trans && !!G.ask };
+    // a plain click still picks: the cave's row, scrolled back into view
+    list.scrollTop = 0; await draw(); await __click(...mid(row("cave"))); c.click = !!G.trans && G.trans.gate === "cave";
+    DF.sim(4, () => G.zone === "hub" || !!G.trans); DF.enterHub();
+    return { pass: Object.values(c).every(Boolean), c, st: list.scrollTop };
+  });`),
+  astep("with the switch off the question is two buttons", `
+  DF.resetCleared(); DF.HUB_OPT.pick = false; DF.enterHub(); DF.show("play"); const shown = await asked(); await ready();
+  const vis = (id) => document.getElementById(id).getClientRects().length > 0;
+  const c = { shown, text: document.getElementById("enterQ").textContent === "Enter E-rank gate?", noList: !vis("enterList") && !vis("btnRandom"),
+    enter: vis("btnEnter") && document.getElementById("btnEnter").textContent === "Enter" && vis("btnStay") };
+  if (!DF.TOUCH.on) { c.focus = document.activeElement === document.getElementById("btnEnter"); key("Enter"); }
+  else document.getElementById("btnEnter").click();
+  c.trip = G.ask === null && !!G.trans && ["cave", "sewer"].includes(G.trans.gate);
+  DF.sim(4, () => G.zone === "hub" || !!G.trans); DF.HUB_OPT.pick = true; DF.enterHub();
+  return { pass: Object.values(c).every(Boolean), c };`, { wait: 0 }),
   astep("an answer in the screen's first moment is ignored", `
   DF.gateAnswer(false); DF.enterHub(); DF.show("play"); const shown = await asked(), a = G.ask;
-  DF.enterAnswer(true); document.getElementById("btnEnter").click(); document.getElementById("btnStay").click(); if (!DF.TOUCH.on) { key("Enter"); key("Escape"); }
+  DF.enterAnswer(true); row("cave").click(); document.getElementById("btnRandom").click(); document.getElementById("btnStay").click(); if (!DF.TOUCH.on) { key("Enter"); key("Escape"); }
   const c = { shown, early: G.ask === a && G.state === "enter" && !G.trans && G.player.state !== "dodge" && up() };
-  await ready(); document.getElementById("btnEnter").click();
+  await ready(); row("cave").click();
   c.late = G.ask === null && G.state === "play" && !!G.trans && !up();
   DF.sim(4, () => G.zone === "hub" || !!G.trans); c.cave = G.zone === "cave";
   return { pass: Object.values(c).every(Boolean), c };`),
@@ -313,7 +397,7 @@ export default [
   if (DF.TOUCH.on) return { pass: true, skipped: "touch" };
   DF.enterHub(); DF.show("play"); const shown = await asked(), a = G.ask; await ready();
   key("Space"); const c = { shown, space: G.ask === a && G.state === "enter" && up() };
-  key("Enter"); c.enter = G.ask === null && G.state === "play" && !!G.trans && !up() && lock.n === 1;
+  key("Enter"); c.enter = G.ask === null && G.state === "play" && !!G.trans && G.trans.gate === "cave" && !up() && lock.n === 1;
   DF.sim(4, () => G.zone === "hub" || !!G.trans); c.cave = G.zone === "cave";
   return { pass: Object.values(c).every(Boolean), c };`),
   astep("Esc stays out and does not ask for the mouse", `
@@ -335,7 +419,7 @@ export default [
     // B is the dodge: held as the player goes in, it answers nothing
     c.shown = await asked(); list = [mk(1)]; DF.PAD.poll(1 / 60); await ready(); DF.PAD.poll(1 / 60);
     c.heldB = !!G.ask && G.state === "enter"; list = [mk(-1)]; DF.PAD.poll(1 / 60);
-    c.focus = DF.PAD.focus === document.getElementById("btnEnter");
+    c.focus = DF.PAD.focus === row("cave");
     press(1); c.b = G.ask === null && G.state === "play" && G.player.state === "dodge" && !up();
     DF.sim(1, () => { DF.PAD.poll(1 / 60); }); c.out = circle() > 2 && G.zone === "hub" && !G.trans;
     c.shown2 = await asked(); await ready(); DF.PAD.poll(1 / 60);
@@ -357,7 +441,7 @@ export default [
   const g = DF.gateDef("grove"), was = g.live; g.live = true; const c = {};
   try {
     DF.clearGate("cave", "fighter"); DF.enterHub(); DF.show("play"); const q = G.world.portals.find((o) => o.rank === "D"); c.shown = await asked(q);
-    c.d = q.open && G.ask.rank === "D" && document.getElementById("enterQ").textContent === "Enter D-rank gate?";
+    c.d = q.open && G.ask.rank === "D" && document.getElementById("enterQ").textContent === "D-rank gate" && rows().map((r) => +r.disabled).join("") === "1101";
     DF.gateAnswer(false); await draw(); c.closed = !up() && G.state === "play";
   } finally { g.live = was; DF.resetCleared(); }
   return { pass: Object.values(c).every(Boolean), c };`),
@@ -372,20 +456,20 @@ export default [
   document.getElementById("btnStay").focus(); key("Enter"); const p = G.player;
   const c = { shown, stay: G.ask === null && G.state === "play" && !G.trans && p.state === "dodge" };
   DF.sim(1); c.out = circle() > 2 && G.zone === "hub" && !G.trans;
-  c.shown2 = await asked(); await ready(); document.getElementById("btnEnter").focus(); key("Enter");
-  c.enter = G.ask === null && !!G.trans; DF.sim(4, () => G.zone === "hub" || !!G.trans); c.cave = G.zone === "cave";
-  document.activeElement.blur();
+  c.shown2 = await asked(); await ready(); row("sewer").focus(); key("Enter");
+  c.enter = G.ask === null && !!G.trans && G.trans.gate === "sewer"; DF.sim(4, () => G.zone === "hub" || !!G.trans); c.cave = G.zone === "cave";
+  document.activeElement.blur(); DF.enterHub();
   return { pass: Object.values(c).every(Boolean), c };`),
   astep("a press inside the guard starts the guard again", `
   // real time: a try whose waits ran long says nothing and is made again
   let c = null;
   for (let i = 0; i < 6 && !c; i++) {
     DF.gateAnswer(false); DF.enterHub(); DF.show("play"); const shown = await asked(), a = G.ask, t0 = performance.now();
-    await sleep(200); const t1 = performance.now(); document.getElementById("btnEnter").click();
-    await sleep(250); const t2 = performance.now(); document.getElementById("btnEnter").click();
+    await sleep(200); const t1 = performance.now(); row("cave").click();
+    await sleep(250); const t2 = performance.now(); row("cave").click();
     if (t1 - t0 > 330 || t2 - t1 > 330 || t2 - t0 < 370) continue;
     c = { shown, held: G.ask === a && G.state === "enter" && !G.trans };
-    await ready(); document.getElementById("btnEnter").click(); c.then = G.ask === null && !!G.trans;
+    await ready(); row("cave").click(); c.then = G.ask === null && !!G.trans;
   }
   DF.sim(4, () => G.zone === "hub" || !!G.trans);
   return { pass: !!c && Object.values(c).every(Boolean), c };`),
@@ -395,7 +479,7 @@ export default [
   const at = {}, box = (id) => { const r = document.getElementById(id).getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round); };
   for (const [scrn, id] of [["pause", "btnResume"], ["dead", "btnRise"]]) { DF.enterHub(); DF.show(scrn); at[id] = box(id); }
   DF.show("title"); document.getElementById("btnSolo").click(); at.btnPlay = box("btnPlay");
-  DF.enterHub(); DF.show("play"); const shown = await asked(), ans = [box("btnEnter"), box("btnStay")];
+  DF.enterHub(); DF.show("play"); const shown = await asked(), ans = [...scr.querySelectorAll("button")].filter((b) => b.getClientRects().length > 0).map((b) => { const r = b.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round); });
   const over = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
   const under = Object.entries(at).filter(([, r]) => ans.some((b) => over(r, b))).map(([id]) => id);
   const sized = [...Object.values(at), ...ans].every((r) => r[2] > r[0] && r[3] > r[1]);
