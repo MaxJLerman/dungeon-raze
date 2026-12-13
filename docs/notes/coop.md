@@ -66,9 +66,11 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
     is true (never on the host, which has no player; on a page, when it
     leads and has no trip asked for: `coopLeads() && !CC.trip`) and the
     state is `"play"` (a paused leader in a gate is asked on Resume), and
-    otherwise calls `NET.onPortal(gate)` (the portal's gate id) at once, as
-    it did before gates asked. `gateAnswer(true)` calls `NET.onPortal(gate)` in place of
-    `startTrans` (a no-op on the host; the client's `coopPortal`).
+    otherwise calls `NET.onPortal(gatePick(rank, true))` at once (a random
+    gate of the portal's rank built for two: today always the cave; nothing
+    when there is none), as it did before gates asked. `gateAnswer(choice)`
+    calls `NET.onPortal(gid)` in place of `startTrans` (a no-op on the host;
+    the client's `coopPortal`), and only for a gate open for two.
   - `projUpdate` passes over a shot with `own === "m"` (the other player's,
     drawn only).
   - `hitEnemy`: `o.pre` marks a client's proposal applied on the host, its
@@ -214,17 +216,16 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   === 2)`, the placeholder re-pointed, `number()`, and
   `S.epoch` raised by one (the first world is epoch 1). Every proxy is
   taken along: moved to where the world put its player (the cave's start,
-  or 3.5 m in front of the arch of `from`, a gate id, in its rank's room), pid 2's `COOP.BESIDE`
+  or 3.5 m in front of the portal of `from`'s rank, `from` a gate id), pid 2's `COOP.BESIDE`
   (1.2 m) to the right of that point (`coopSpot`, below), full health, state
   `"free"`, its `seen` cleared, `heard` `-Infinity`, `ack` 0 and `here`
   false; then each is sent `world`. `S.n` is the players the world was
   built for: 2 for a dungeon for two (below), else 1. The co-op hall's open
   gates are those built for two (`two`) in an open rank, and the save is
-  not read there (`hubArches(true)` and `hubMouths(true)`, `rankOpen` and
-  `archOpen` with `coop`, `zones.md`): E's mouth and the cave's arch open,
-  every other arch and mouth sealed, the sewer's arch included, whatever a
-  page's save has cleared. The two halls differ only there: the solo hall
-  with nothing cleared has the sewer's arch open too. So the host,
+  not read there (`hubPortals(true)`, `rankOpen` and `archOpen` with
+  `coop`, `zones.md`): E's portal open with the cave its one gate to pick,
+  every other portal sealed, whatever a page's save has cleared. The two
+  halls differ only where a save opens D in the solo hall. So the host,
   which has no save, and both pages build one mesh. **Each page shows its own
   books** on the library's shelves (`zones.md`, **The books**): they come
   from that page's store and are only in what `enterHub` uploads, never
@@ -829,9 +830,9 @@ COOP_HOST;`, and embeds the result as the string `COOP_HOST_SRC` in every
   new gate. Either player in the exit gate takes both back to the hall in
   front of the cave's portal (E's frame): there is no win screen in co-op, each sees "OUT ALIVE"
   and the run's time, and the room stays open. **Only the host's page leads**:
-  it opens a hall gate (it alone is asked "Enter The Cave (E-rank)?", with the hall
+  it opens a hall gate (it alone is asked at E's portal, with the hall
   running on under the question as under pause; Enter asks the host to
-  travel, Stay out throws that player out of the arch and asks the host
+  travel, Stay out throws that player out of the portal and asks the host
   nothing; `zones.md`; the next trip is a fresh cave from a new seed) and
   its pause and death screens' Return to base takes both to the hall,
   asking first while the boss is alive (`Both of you go back and the score

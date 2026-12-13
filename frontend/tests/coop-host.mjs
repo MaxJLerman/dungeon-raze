@@ -1182,7 +1182,7 @@ check("the gate takes both back to the hall, only once the boss is dead, and the
   b.ev("gate");
   assert.equal(h.S.kind, "hub");
   assert.equal(h.S.epoch, e0 + 1);
-  const f = front(h.G.world.portals.find((q) => q.gate === "cave"), 3.5);
+  const f = front(h.G.world.portals.find((q) => q.rank === "E"), 3.5);
   for (const c of [a, b]) {
     const d = worlds(c).at(-1);
     assert.equal(worlds(c).length, 1);
@@ -1326,14 +1326,10 @@ check("a room starts in the hall", () => {
   assert.equal(j.sum, h.sum(h.G.world));
   assert.deepEqual(j.enemies.map((q) => q[1]), ["dummy"]);
   assert.deepEqual(
-    h.G.world.portals.filter((q) => q.open).map((q) => q.gate),
-    ["cave"],
-  );
-  assert.equal(h.G.world.portals.length, 24);
-  assert.deepEqual(
-    h.G.world.mouths.map((q) => [q.rank, q.open]),
+    h.G.world.portals.map((q) => [q.rank, q.open]),
     [["E", true], ["D", false], ["C", false], ["B", false], ["A", false], ["S", false]],
   );
+  assert.ok(h.G.world.portals.every((q) => !("gate" in q)));
   // the proxy stands at the hall's start and is there once it answered
   const px = h.S.px.get(1);
   assert.ok(dist(px, h.G.world.spawn) < 1e-9);
@@ -1356,19 +1352,21 @@ check("the co-op hall is the same with any save", () => {
     assert.notEqual(h.sum(h.genHub()), a.join.sum);
     h.start({ hub: true });
     assert.equal(h.sum(h.G.world), a.join.sum);
-    assert.equal(h.G.world.portals.find((q) => q.gate === "grove").open, false);
-    assert.equal(h.G.world.mouths.find((q) => q.rank === "D").open, false);
+    assert.equal(h.G.world.portals.find((q) => q.rank === "D").open, false);
   } finally {
     g.live = was;
   }
 });
-check("a page's save never opens a co-op arch", () => {
+check("a page's save never opens a co-op portal or gate", () => {
   const h = hall();
   h.clearGate("sewer", "fighter");
   h.clearGate("cave", "fighter");
-  const ps = h.genHub(true).portals.map((q) => [q.gate, q.open]);
+  const ps = h.genHub(true).portals.map((q) => [q.rank, q.open]);
   // check ignores a return value: assert it
-  assert.equal(JSON.stringify(ps.filter((p) => p[1])), '[["cave",true]]');
+  assert.equal(JSON.stringify(ps.filter((p) => p[1])), '[["E",true]]');
+  // a random gate for two is always the cave
+  for (let i = 0; i < 50; i++) assert.equal(h.gatePick("E", true), "cave");
+  assert.equal(h.gatePick("D", true), null);
 });
 check("the host's player travels", () => {
   const h = hall();
@@ -1573,7 +1571,7 @@ check("back to the hall", () => {
     assert.equal(d.won, null);
     assert.deepEqual(d.enemies.map((q) => q[1]), ["dummy"]);
   }
-  const f = front(h.G.world.portals.find((q) => q.gate === "cave"), 3.5);
+  const f = front(h.G.world.portals.find((q) => q.rank === "E"), 3.5);
   for (const px of h.S.px.values()) {
     assert.ok(dist(px, arrival(h, px.pid, f)) < 0.01, "pid " + px.pid + " is not in front of E's gate");
     assert.equal(px.hp, px.maxHp);
@@ -1669,7 +1667,7 @@ check("the friend's proxy arrives beside the host's", () => {
   a.ev("travel", "cave", 99);
   beside("the cave", h.G.world.spawn);
   a.ev("travel", "hub");
-  beside("back in the hall", front(h.G.world.portals.find((q) => q.gate === "cave"), 3.5));
+  beside("back in the hall", front(h.G.world.portals.find((q) => q.rank === "E"), 3.5));
   assert.equal(b.world.kind, "hub");
 });
 // A class picked as the host travels: dropped while that player is not

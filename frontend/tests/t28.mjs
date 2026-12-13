@@ -21,10 +21,10 @@ export default [
           return c8.r;
         },
         step: (sec, each) => c8.r.step(sec, each),
-        // a gate in the hall
-        portal: (gate = "cave") => G.world.portals.find((q) => q.gate === gate),
-        // walks this player into gate's arch in the hall from 2.5 m in
-        // front of it, answering Enter if it asks, letting go once in its
+        // the portal of a gate's rank in the hall
+        portal: (gate = "cave") => G.world.portals.find((q) => q.rank === DF.gateDef(gate).rank),
+        // walks this player into the portal of gate's rank in the hall from
+        // 2.5 m in front of it, answering with gate if it asks, letting go once in its
         // opening, and steps until
         // until() (by default: in the cave, the fade over) or sec runs out
         walkIn(gate = "cave", sec = 4, until = () => G.zone === "cave" && !G.trans) {
@@ -41,8 +41,8 @@ export default [
           DF.cam.pz = f.z;
           DF.keys[fwd] = true;
           c8.step(sec, () => {
-            // the gate asks the page that leads, and this walk says Enter
-            if (G.ask) DF.gateAnswer(true);
+            // the portal asks the page that leads, and this walk picks gate
+            if (G.ask) DF.gateAnswer(gate);
             if (G.trans || G.zone !== "hub" || Math.hypot(G.player.x - o.x, G.player.z - o.z) < 0.8) DF.keys[fwd] = false;
             if (until()) return false;
           });
@@ -916,9 +916,9 @@ export default [
         if (G.ask) return false;
       });
       DF.keys[fwd] = false;
-      c.asked = !!G.ask && G.ask.gate === "cave" && G.state === "enter" && deep() < 1;
+      c.asked = !!G.ask && G.ask.rank === "E" && G.state === "enter" && deep() < 1;
       await c8.frames();
-      c.screen = scr.classList.contains("show") && document.getElementById("enterQ").textContent === "Enter The Cave (E-rank)?";
+      c.screen = scr.classList.contains("show") && document.getElementById("enterQ").textContent === "Enter E-rank gate?";
       // the hall runs on under the question, and nothing is asked of the host
       const t0 = G.t,
         s0 = h.S.step,
@@ -1345,13 +1345,13 @@ export default [
       try {
         DF.clearGate("cave", DF.OPT.cls);
         c8.solo({ hub: true });
-        const rankD = () => G.world.portals.find((q) => q.gate === "grove");
-        const coop = c8.portal("cave").open === true && rankD().open === false && G.world.mouths[1].open === false;
+        const rankD = () => G.world.portals.find((q) => q.rank === "D");
+        const coop = c8.portal("cave").open === true && rankD().open === false;
         DF.show("pause");
         document.getElementById("btnExit").click();
         document.getElementById("btnSolo").click();
         document.getElementById("btnPlay").click();
-        const solo = G.state === "play" && DF.net() === null && G.zone === "hub" && rankD().rank === "D" && rankD().open === true && G.world.mouths[1].open === true;
+        const solo = G.state === "play" && DF.net() === null && G.zone === "hub" && rankD().open === true && DF.gatePick("D") === "grove";
         return { pass: coop && solo, coop, solo };
       } finally {
         g.live = was;

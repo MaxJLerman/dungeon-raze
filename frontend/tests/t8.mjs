@@ -42,29 +42,30 @@ const astep = (name, body, extra = {}) => ({
 });
 export default [
   step("hub world", `
-  const w = DF.genHub(), P = w.portals, M = w.mouths, f = (o) => w.fieldAt(o.x, o.z);
-  const front = P.map((q) => DF.portalFront(q, 3.5)), mfront = M.map((q) => DF.portalFront(q, 3.5));
+  const w = DF.genHub(), P = w.portals, f = (o) => w.fieldAt(o.x, o.z);
+  const front = P.map((q) => DF.portalFront(q, 3.5));
   const pillars = [-12, 12].flatMap((x) => [-9, -1, 7].map((z) => ({ x, z })));
   const c = {
-    arrays: ["nodes","edges","path","shrines","halos","lights","spawns","portals","mouths","plaques"].every((k) => Array.isArray(w[k])),
+    arrays: ["nodes","edges","path","shrines","halos","lights","spawns","portals","plaques"].every((k) => Array.isArray(w[k])),
     fns: ["fieldAt","ceilAt","resolve","los"].every((k) => typeof w[k] === "function"),
     hub: w.hub === true && w.nodes.length === 0 && w.shrines.length === 0,
     mesh: w.pos.length > 0 && w.pos.length % 9 === 0 && w.col.length === (w.pos.length / 3) * 4,
-    // an arch for every gate, in GATES' order, four in each rank's room
-    arches: P.length === 24 && P.map((q) => q.gate).join() === DF.GATES.map((g) => g.id).join() && P.every((q) => q.rank === DF.gateDef(q.gate).rank),
-    // a mouth for every rank on the north wall, E at +X, facing into the hall
-    ranks: M.map((q) => q.rank).join("") === "EDCBAS" && M.every((q, i) => q.x === 12.5 - i * 5 && q.z === 16 && q.yaw === Math.PI),
-    open: M.map((q) => +q.open).join("") === "100000" && P.filter((q) => q.open).map((q) => q.gate).join() === "cave,sewer",
+    // a portal for every rank on the north wall, E at +X, facing into the
+    // hall; a portal stands for its rank and names no gate
+    portals: P.length === 6 && P.map((q) => q.rank).join("") === "EDCBAS" && P.every((q, i) => Math.abs(q.x - (11.5 - i * 4.6)) < 1e-9 && q.z === 16 && q.yaw === Math.PI && !("gate" in q)),
+    open: P.map((q) => +q.open).join("") === "100000",
+    noRooms: !("mouths" in w) && typeof DF.hubArches === "undefined" && typeof DF.hubRooms === "undefined",
     start: w.spawn.x === 0 && w.spawn.z === -10 && w.spawnYaw === 0 && f(w.spawn) >= 1,
     dummy: w.dummySpot.x === -5 && w.dummySpot.z === -1 && f(w.dummySpot) >= 2,
     walls: f({ x: 0, z: 0 }) > 5 && f({ x: 16, z: 0 }) < 0 && f({ x: 0, z: 18 }) < 0,
     pillars: pillars.every((q) => f(q) < 0),
-    reach: P.every((q) => f(q) >= 0.4) && front.every((q) => f(q) >= 2) && mfront.every((q) => f(q) >= 2),
-    // the mouths in sight from the start, and every arch from its return point
-    sight: mfront.every((q) => w.los(w.spawn.x, w.spawn.z, q.x, q.z)) && P.every((q, i) => w.los(front[i].x, front[i].z, q.x, q.z)),
+    reach: P.every((q) => f(q) >= 0.4) && front.every((q) => f(q) >= 2),
+    // every portal in sight from the start and from its return point
+    sight: front.every((q) => w.los(w.spawn.x, w.spawn.z, q.x, q.z)) && P.every((q, i) => w.los(front[i].x, front[i].z, q.x, q.z)),
     ceil: w.ceilAt(0, 0) === 7,
-    // the hall's and the library's, E's two open arches' and the rank rooms' dressing (t35)
-    lights: w.lights.length === 45,
+    // the hall's braziers (4), the library's (3), E's open portal, the
+    // cool wash and the lectern's
+    lights: w.lights.length === 10,
     names: DF.GRADES.E.name === "E-rank gate" && DF.GRADES.S.name === "S-rank gate",
   };
   return { pass: Object.values(c).every(Boolean), c };`),
@@ -72,42 +73,42 @@ export default [
   step("E portal leads to a cave", `
   DF.enterHub(); const q = G.world.portals[0], p = stand(q, 3); DF.keys[DF.BIND.fwd] = true;
   let peak = 0, hurt = null;
-  DF.sim(4, () => { if (G.ask) DF.gateAnswer(true); if (G.trans) { peak = Math.max(peak, G.fade); if (hurt === null) hurt = DF.hurtPlayer(50, null, { px: p.x, pz: p.z - 1 }); } return G.zone === "hub" || !!G.trans; });
+  DF.sim(4, () => { if (G.ask) DF.gateAnswer("cave"); if (G.trans) { peak = Math.max(peak, G.fade); if (hurt === null) hurt = DF.hurtPlayer(50, null, { px: p.x, pz: p.z - 1 }); } return G.zone === "hub" || !!G.trans; });
   DF.keys[DF.BIND.fwd] = false; const P = G.player;
   const c = { zone: G.zone === "cave", grade: G.gid === "cave" && G.grade === "E", done: !G.trans && G.fade === 0, peak: peak > 0.95, hurt: hurt === "none",
     cave: G.world.shrines.length > 0 && G.enemies.some((e) => e.type === "warden"), fresh: P.state === "free" && P.hp === P.maxHp,
     msg: G.msgs.some((m) => m.text === "THE CAVE · E-RANK") };
   return { pass: Object.values(c).every(Boolean), c };`),
-  step("sealed arches and mouths do nothing", `
-  DF.resetCleared(); DF.enterHub(); const w = G.world, shut = w.portals.filter((q) => !q.open).concat(w.mouths.filter((q) => !q.open));
-  let ok = shut.length === 22 + 5;
+  step("sealed portals do nothing", `
+  DF.resetCleared(); DF.enterHub(); const w = G.world, shut = w.portals.filter((q) => !q.open);
+  let ok = shut.length === 5;
   for (const q of shut) { stand(q, 3); DF.keys[DF.BIND.fwd] = true; DF.sim(2.5, () => { cam.yaw = q.yaw + Math.PI; }); DF.keys[DF.BIND.fwd] = false; ok = ok && G.zone === "hub" && !G.trans && !G.ask; }
   return { pass: ok };`),
-  step("D opens with E cleared, and only the Grove's arch in it", `
-  const opens = () => G.world.mouths.map((q) => +q.open).join("") + "|" + G.world.portals.filter((q) => q.open).map((q) => q.gate).join();
+  step("D opens with E cleared, and only the Grove in it", `
+  const opens = () => G.world.portals.map((q) => +q.open).join("");
   DF.resetCleared(); DF.enterHub(); const before = opens();
   DF.clearGate("cave", "fighter"); DF.enterHub(); const after = opens();
-  const c = { before: before === "100000|cave,sewer", after: after === "110000|cave,sewer,grove", d: G.world.mouths[1].rank === "D" && G.world.mouths[1].open,
-    arches: G.world.portals.filter((q) => q.rank === "D").map((q) => +q.open).join("") === "0010" };
-  // every mouth but E's and D's stays sealed with the cave cleared
+  const c = { before: before === "100000", after: after === "110000", d: G.world.portals[1].rank === "D" && G.world.portals[1].open,
+    pick: [...Array(40)].every(() => DF.gatePick("D") === "grove") };
+  // every portal but E's and D's stays sealed with the cave cleared
   c.sealed = true;
-  for (const r of G.world.mouths.slice(2)) { stand(r, 3); DF.keys[DF.BIND.fwd] = true; DF.sim(2.5, () => { cam.yaw = r.yaw + Math.PI; }); DF.keys[DF.BIND.fwd] = false;
+  for (const r of G.world.portals.slice(2)) { stand(r, 3); DF.keys[DF.BIND.fwd] = true; DF.sim(2.5, () => { cam.yaw = r.yaw + Math.PI; }); DF.keys[DF.BIND.fwd] = false;
     c.sealed = c.sealed && !r.open && G.zone === "hub" && !G.trans && ahead(r) > -0.1; }
   DF.resetCleared(); DF.enterHub();
   return { pass: Object.values(c).every(Boolean), c, before, after };`),
   step("return to base", `
   DF.enterCave("cave", 99); DF.enterHub(G.gid); const p = G.player, q = G.world.portals[0], f = DF.portalFront(q, 3.5);
-  // in front of its arch, looking into its room
-  const at = Math.hypot(p.x - f.x, p.z - f.z) < 0.01 && p.yaw === q.yaw;
+  // in front of its rank's portal, looking toward the middle of the hall
+  const at = Math.hypot(p.x - f.x, p.z - f.z) < 0.01 && Math.cos(p.yaw) < -0.5;
   DF.sim(2); return { pass: at && G.zone === "hub" && !G.trans && G.checkpoint === null };`),
-  step("return from a gate behind a sealed mouth lands at the spawn", `
-  // a gate whose rank is not open (the dev menu's Enter a gate, with E not yet
-  // cleared) has its arch behind a sealed mouth: its arch's front would trap
-  // the player there
+  step("return from a gate behind a sealed portal lands at the spawn", `
+  // a gate whose rank is not open (the dev menu's Enter a gate, with E not
+  // yet cleared) has its rank's portal sealed: the player is not put in
+  // front of bricks
   DF.resetCleared(); DF.enterHub(); const sp = [G.player.x, G.player.z, G.player.yaw];
-  DF.newRun(5, "grove"); const g = G.gid; DF.enterHub(G.gid); const p = G.player, q = G.world.portals.find((o) => o.gate === "grove");
-  const m = G.world.mouths.find((o) => o.rank === q.rank), f = DF.portalFront(q, 3.5);
-  const c = { grove: g === "grove" && !m.open, spawn: p.x === sp[0] && p.z === sp[1] && p.yaw === sp[2], notArch: Math.hypot(p.x - f.x, p.z - f.z) > 5, floor: G.world.fieldAt(p.x, p.z) > 0.5 };
+  DF.newRun(5, "grove"); const g = G.gid; DF.enterHub(G.gid); const p = G.player, q = G.world.portals.find((o) => o.rank === "D");
+  const f = DF.portalFront(q, 3.5);
+  const c = { grove: g === "grove" && !q.open, spawn: p.x === sp[0] && p.z === sp[1] && p.yaw === sp[2], notArch: Math.hypot(p.x - f.x, p.z - f.z) > 5, floor: G.world.fieldAt(p.x, p.z) > 0.5 };
   return { pass: Object.values(c).every(Boolean), c };`),
   step("round trips stay fresh", `
   let ok = true; const seeds = new Set();
@@ -186,18 +187,18 @@ export default [
   c.deadBtns = shown("btnRise") && txt("btnDeadBase") === "Return to base"; click("btnDeadBase"); c.askDead = await abandon();
   c.fromDead = G.zone === "hub" && G.state === "play" && G.player.state === "free" && G.player.hp === G.player.maxHp;
   DF.enterCave("cave", 99); DF.show("win"); c.win = txt("btnAgain") === "Return to base"; click("btnAgain"); c.fromWin = G.zone === "hub" && G.state === "play";
-  // in the middle of E's room, facing its far wall
-  const b = DF.hubRooms()[0].room, p = G.player; p.x = (b[0] + b[2]) / 2; p.z = (b[1] + b[3]) / 2; p.yaw = cam.yaw = Math.PI / 2; cam.pitch = 0.1; cam.px = p.x; cam.pz = p.z;
+  // in the hall before E's and D's portals, facing the north wall
+  const p = G.player; p.x = 9; p.z = 8; p.yaw = cam.yaw = 0; cam.pitch = 0.1; cam.px = p.x; cam.pz = p.z;
   return { pass: Object.values(c).every(Boolean), c }; })()`,
   },
   { wait: 500 },
   step("hall HUD", `${shown}
   const L = [...document.querySelectorAll("#plabels > *")].filter((e) => getComputedStyle(e).display !== "none");
-  const open = L.find((e) => e.textContent.trim() === "The Cave"), sealed = L.find((e) => /^(Hollow Wood|Drowned Station) · Sealed$/.test(e.textContent.trim()));
-  // the room's own arches, and none of another room's through its walls (D's is 14.5 m off, behind the north wall)
-  const others = DF.GATES.filter((g) => g.rank !== "E").map((g) => g.name);
+  const open = L.find((e) => e.textContent.trim() === "E-rank gate"), sealed = L.find((e) => e.textContent.trim() === "D-rank gate · Sealed");
+  // a portal's label is its rank's, never a gate's name
+  const names = DF.GATES.map((g) => g.name);
   const c = { open: !!open && !open.classList.contains("sealed"), sealed: !!sealed && sealed.classList.contains("sealed"),
-    far: !L.some((e) => others.some((t) => e.textContent.trim().startsWith(t))), map: !shown("map"), fade: getComputedStyle(document.getElementById("fade")).opacity === "0" };
+    noNames: !L.some((e) => names.some((t) => e.textContent.trim().startsWith(t))), map: !shown("map"), fade: getComputedStyle(document.getElementById("fade")).opacity === "0" };
   // the fade must cover the HUD too: probe which element is on top of the health bar
   const fd = document.getElementById("fade"), r = document.getElementById("hpF").getBoundingClientRect();
   const hud = document.getElementById("hud"); hud.style.pointerEvents = fd.style.pointerEvents = "auto";
@@ -209,23 +210,40 @@ export default [
   DF.enterHub(); return { pass: L.length === 0 && shown("map") };`),
   step("portal fires inside the arch", `
   DF.enterHub(); const q = G.world.portals[0]; stand(q, 3); DF.keys[DF.BIND.fwd] = true;
-  let at = null; DF.sim(4, () => { if (G.ask) DF.gateAnswer(true); if (G.trans && at === null) at = ahead(q); return G.zone === "hub" || !!G.trans; });
+  let at = null; DF.sim(4, () => { if (G.ask) DF.gateAnswer("cave"); if (G.trans && at === null) at = ahead(q); return G.zone === "hub" || !!G.trans; });
   DF.keys[DF.BIND.fwd] = false;
   // the frame's front face is 0.5 m behind the arch's point; the fade must not start out on the floor ring
   return { pass: G.zone === "cave" && at !== null && at <= 0.3, at };`),
   step("a gate asks first", `${toGate}
   DF.enterHub(); const q = G.world.portals[0], p = G.player, o = DF.portalFront(q, -0.75); toGate(q);
-  const a = G.ask, c = { ask: !!a && a.gate === "cave", state: G.state === "enter", inside: Math.hypot(o.x - p.x, o.z - p.z) < 1, hub: G.zone === "hub", still: !G.trans };
+  const a = G.ask, c = { ask: !!a && a.rank === "E" && !("gate" in a), state: G.state === "enter", inside: Math.hypot(o.x - p.x, o.z - p.z) < 1, hub: G.zone === "hub", still: !G.trans };
   // it asks once and nothing travels while it waits
   DF.keys[DF.BIND.fwd] = true; DF.sim(1); DF.keys[DF.BIND.fwd] = false;
   c.waits = G.ask === a && G.state === "enter" && G.zone === "hub" && !G.trans;
   DF.gateAnswer(false); DF.sim(1);
   return { pass: Object.values(c).every(Boolean), c };`),
+  step("gatePick picks only open gates", `
+  DF.resetCleared(); const seen = new Set(); let ok = true;
+  for (let i = 0; i < 400; i++) { const g = DF.gatePick("E"); seen.add(g); ok = ok && (g === "cave" || g === "sewer"); }
+  const c = { solo: ok && seen.size === 2, coop: [...Array(50)].every(() => DF.gatePick("E", true) === "cave"), none: DF.gatePick("C") === null, sealedD: DF.gatePick("D") === null };
+  return { pass: Object.values(c).every(Boolean), c, seen: [...seen] };`),
+  step("a picked gate goes there", `${toGate}
+  DF.resetCleared(); DF.enterHub(); toGate(G.world.portals[0]); const asked = !!G.ask; DF.gateAnswer("sewer");
+  const c = { asked, trip: !!G.trans && G.trans.gate === "sewer" && G.ask === null && G.state === "play" };
+  DF.sim(4, () => G.zone === "hub" || !!G.trans); c.sewer = G.zone === "cave" && G.gid === "sewer" && G.grade === "E";
+  DF.enterHub();
+  return { pass: Object.values(c).every(Boolean), c };`),
+  step("a gate of another rank or a sealed one is refused", `${toGate}
+  DF.resetCleared(); DF.enterHub(); toGate(G.world.portals[0]); const a = G.ask, c = {};
+  for (const g of ["grove", "wood", "nope", "__proto__"]) { DF.gateAnswer(g); c[g] = G.ask === a && G.state === "enter" && !G.trans && G.player.state !== "dodge"; }
+  DF.gateAnswer(true); c.random = !!G.trans && ["cave", "sewer"].includes(G.trans.gate);
+  DF.sim(4, () => G.zone === "hub" || !!G.trans); DF.enterHub();
+  return { pass: Object.values(c).every(Boolean), c };`),
   step("Enter goes in", `${toGate}
   DF.enterHub(); toGate(G.world.portals[0]); const asked = !!G.ask; DF.gateAnswer(true);
   const c = { asked, closed: G.ask === null && G.state === "play", fades: !!G.trans && G.zone === "hub" };
   DF.sim(4, () => (G.ask && DF.gateAnswer(true), G.zone === "hub" || !!G.trans));
-  c.cave = G.zone === "cave" && G.gid === "cave" && G.grade === "E" && !G.trans && G.ask === null;
+  c.cave = G.zone === "cave" && ["cave", "sewer"].includes(G.gid) && G.grade === "E" && !G.trans && G.ask === null;
   // an answer with nothing asked does nothing
   DF.enterHub(); DF.gateAnswer(true); DF.gateAnswer(false); c.idle = G.zone === "hub" && !G.trans && G.player.state === "free";
   return { pass: Object.values(c).every(Boolean), c };`),
@@ -272,7 +290,7 @@ export default [
   DF.enterHub(); DF.show("play"); const shown = await asked();
   const kids = [...scr.children].map((e) => e.tagName + (e.className ? "." + e.className : "")), btn = [...scr.querySelectorAll("button")];
   const fits = btn.every((b) => { const r = b.getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; });
-  const c = { shown, state: G.state === "enter", text: document.getElementById("enterQ").textContent === "Enter The Cave (E-rank)?",
+  const c = { shown, state: G.state === "enter", text: document.getElementById("enterQ").textContent === "Enter E-rank gate?",
     kids: kids.join(" ") === "H1 DIV.row", btn: btn.map((b) => b.id + ":" + b.textContent).join("|") === "btnEnter:Enter|btnStay:Stay out", fits,
     only: document.querySelectorAll(".scr.show").length === 1, hud: document.getElementById("hud").classList.contains("show"),
     first: btn[0].hasAttribute("data-padfirst") };
@@ -335,11 +353,11 @@ export default [
   const c = { shown, closed: G.ask === null && G.state === "play" && !up(), dodge: p.state === "dodge" };
   DF.sim(1); c.out = circle() > 2 && G.zone === "hub";
   return { pass: Object.values(c).every(Boolean), c };`),
-  astep("a D gate asks by its own name, and an answer from a test closes the screen", `
+  astep("a D portal asks by its rank, and an answer from a test closes the screen", `
   const g = DF.gateDef("grove"), was = g.live; g.live = true; const c = {};
   try {
-    DF.clearGate("cave", "fighter"); DF.enterHub(); DF.show("play"); const q = G.world.portals.find((o) => o.gate === "grove"); c.shown = await asked(q);
-    c.d = q.open && q.rank === "D" && G.world.mouths[1].open && document.getElementById("enterQ").textContent === "Enter Glowcap Grove (D-rank)?";
+    DF.clearGate("cave", "fighter"); DF.enterHub(); DF.show("play"); const q = G.world.portals.find((o) => o.rank === "D"); c.shown = await asked(q);
+    c.d = q.open && G.ask.rank === "D" && document.getElementById("enterQ").textContent === "Enter D-rank gate?";
     DF.gateAnswer(false); await draw(); c.closed = !up() && G.state === "play";
   } finally { g.live = was; DF.resetCleared(); }
   return { pass: Object.values(c).every(Boolean), c };`),
@@ -390,75 +408,58 @@ export default [
   G.state = "play"; DF.sim(0.1); const asks = !!G.ask && G.state === "enter";
   DF.gateAnswer(false); DF.sim(1);
   return { pass: quiet && asks, quiet, asks };`),
-  step("sealed arches and mouths are solid", `
+  step("sealed portals are solid", `
   DF.resetCleared(); DF.enterHub(); const w = G.world, at = [];
-  const shut = w.portals.filter((q) => !q.open).concat(w.mouths.filter((q) => !q.open));
+  const shut = w.portals.filter((q) => !q.open);
   for (const q of shut) { stand(q, 3); DF.keys[DF.BIND.fwd] = true; DF.sim(2.5, () => { cam.yaw = q.yaw + Math.PI; }); DF.keys[DF.BIND.fwd] = false; at.push(+ahead(q).toFixed(2)); }
   // player radius is 0.45 and the frame's front face 0.5 behind the point, so
   // the body must stop at the face, having reached it
-  return { pass: G.zone === "hub" && shut.length === 27 && at.every((d) => d >= -0.07 && d <= 0.1), at };`),
+  return { pass: G.zone === "hub" && shut.length === 5 && at.every((d) => d >= -0.07 && d <= 0.1), at };`),
   step("respawn in the hall is safe", `
   DF.enterHub(); let threw = false; try { DF.respawn(); } catch (e) { threw = true; }
   const p = G.player; return { pass: !threw && G.zone === "hub" && p.state === "free" && p.hp === p.maxHp && G.enemies.length === 1 };`),
   step("return view is clear", `
   // every rank open (every gate built, a gate of each rank below S cleared):
-  // a sealed rank's arch is not returned to (the step after the round trips)
+  // a sealed rank's portal is not returned to (the step after the round trips)
   const blocked = [], was = DF.GATES.map((g) => g.live);
   try {
     DF.GATES.forEach((g) => { g.live = true; }); DF.resetCleared();
     for (const r of ["E", "D", "C", "B", "A"]) DF.clearGate(DF.rankGates(r)[0].id, "fighter");
-    for (const g of DF.hubArches().map((q) => q.gate)) { DF.enterHub(g); const p = G.player, q = G.world.portals.find((o) => o.gate === g);
-      // nothing solid within 6 m straight ahead, and the view is into the room, away from the arch
-      if (!G.world.los(p.x, p.z, p.x + Math.sin(p.yaw) * 6, p.z + Math.cos(p.yaw) * 6) || p.yaw !== q.yaw || Math.abs(cam.yaw - p.yaw) > 1e-9) blocked.push(g); }
+    for (const g of DF.GATES.map((o) => o.id)) { DF.enterHub(g); const p = G.player, q = G.world.portals.find((o) => o.rank === DF.gateDef(g).rank);
+      // in front of its portal, nothing solid within 10 m straight ahead, and the view is into the hall
+      const f = DF.portalFront(q, 3.5);
+      if (Math.hypot(p.x - f.x, p.z - f.z) > 0.01 || !G.world.los(p.x, p.z, p.x + Math.sin(p.yaw) * 10, p.z + Math.cos(p.yaw) * 10) || Math.cos(p.yaw) > -0.5 || Math.abs(cam.yaw - p.yaw) > 1e-9) blocked.push(g); }
   } finally { DF.GATES.forEach((g, i) => { g.live = was[i]; }); DF.resetCleared(); DF.enterHub(); }
   return { pass: blocked.length === 0, blocked };`),
-  step("every arch's No lands on floor outside it", `const w = DF.genHub(), out = [];
+  step("every portal's No lands on floor outside it", `const w = DF.genHub(), out = [];
   for (const q of w.portals) { const f = DF.portalFront(q, 4);
-    if (!(w.fieldAt(f.x, f.z) > 0.5)) out.push(q.gate); }
+    if (!(w.fieldAt(f.x, f.z) > 0.5)) out.push(q.rank); }
   return { pass: out.length === 0, out };`),
-  step("every open arch's No, played, lands outside its trigger", `
+  step("every open portal's No, played, lands outside its trigger", `
   // with a D gate built and the cave cleared, so a D arch is played too
   const g = DF.gateDef("grove"), was = g.live; g.live = true; const bad = [], seen = [];
   try {
     DF.clearGate("cave", "fighter"); DF.setClass("fighter"); DF.enterHub();
     for (const q of G.world.portals.filter((o) => o.open)) {
       const o = DF.portalFront(q, -0.75), p = G.player; p.x = o.x; p.z = o.z; p.state = "free"; p.posture = 0; G.askOff = false; DF.sim(0.1);
-      const asked = !!G.ask && G.ask.gate === q.gate; DF.gateAnswer(false);
+      const asked = !!G.ask && G.ask.rank === q.rank; DF.gateAnswer(false);
       DF.sim(2, () => p.state === "dodge" || p.state === "recover" ? undefined : false); DF.sim(0.2);
-      seen.push(q.gate);
-      if (!asked || !(Math.hypot(p.x - o.x, p.z - o.z) > 1) || !(G.world.fieldAt(p.x, p.z) > 0) || G.zone !== "hub") bad.push([q.gate, asked, +p.x.toFixed(2), +p.z.toFixed(2)]);
+      seen.push(q.rank);
+      if (!asked || !(Math.hypot(p.x - o.x, p.z - o.z) > 1) || !(G.world.fieldAt(p.x, p.z) > 0) || G.zone !== "hub") bad.push([q.rank, asked, +p.x.toFixed(2), +p.z.toFixed(2)]);
     }
   } finally { g.live = was; DF.resetCleared(); DF.enterHub(); }
-  return { pass: bad.length === 0 && seen.join() === "cave,sewer,grove", bad, seen };`),
-  step("coming back from a gate lands at its arch", `const res = [];
-  for (const g of ["cave", "sewer"]) { DF.newRun(5, g); DF.enterHub(DF.G.gid);
-    const q = DF.G.world.portals.find(o => o.gate === g), f = DF.portalFront(q, 3.5), p = DF.G.player;
-    res.push(Math.hypot(p.x - f.x, p.z - f.z) < 0.01); }
+  return { pass: bad.length === 0 && seen.join() === "E,D", bad, seen };`),
+  step("coming back from a gate lands at its rank's portal", `const res = [];
+  DF.resetCleared(); DF.clearGate("cave", "fighter");
+  for (const g of ["cave", "sewer", "grove"]) { DF.newRun(5, g); DF.enterHub(DF.G.gid);
+    const q = DF.G.world.portals.find(o => o.rank === DF.gateDef(g).rank), f = DF.portalFront(q, 3.5), p = DF.G.player;
+    res.push(Math.hypot(p.x - f.x, p.z - f.z) < 0.01 && Math.cos(p.yaw) < -0.5); }
+  DF.resetCleared(); DF.enterHub();
   return { pass: res.every(Boolean), res };`),
-  step("the walk from the hall into the E room", `
-  // from the start, through E's mouth, down its corridor and into the room,
-  // to the cave's arch, steering by the camera along a route as a player would
-  DF.resetCleared(); DF.setClass("fighter"); DF.enterHub(); DF.show("play"); G.manual = true;
-  const w = G.world, p = G.player, q = w.portals.find((o) => o.gate === "cave"), f = DF.portalFront(q, 2), R = w.route(p.x, p.z, f.x, f.z, p.r);
-  if (!R) return { pass: false, route: null };
-  const way = R.concat([DF.portalFront(q, -0.75)]), m = w.mouths[0], seen = { mouth: false, corridor: false, room: false };
-  let k = 0; DF.keys[DF.BIND.fwd] = true;
-  const n = DF.sim(20, () => { if (G.ask) return false;
-    while (k < way.length - 1 && Math.hypot(way[k].x - p.x, way[k].z - p.z) < 0.5) k++;
-    cam.yaw = Math.atan2(way[k].x - p.x, way[k].z - p.z);
-    if (Math.abs(p.x - m.x) < 1.5 && p.z > 16.5 && p.z < 17.5) seen.mouth = true;
-    if (p.z > 18 && p.x > 11 && p.x < 19) seen.corridor = true;
-    if (p.x > 19) seen.room = true; });
-  DF.keys[DF.BIND.fwd] = false;
-  const c = { ...seen, asked: !!G.ask && G.ask.gate === "cave" && G.state === "enter", secs: n / 60 < 15 };
-  // the frame loop shows the screen; its text is the question's own
-  DF.show("enter"); c.text = document.getElementById("enterQ").textContent === "Enter The Cave (E-rank)?";
-  DF.gateAnswer(false); DF.sim(1); DF.show("play");
-  return { pass: Object.values(c).every(Boolean), c, at: [+p.x.toFixed(2), +p.z.toFixed(2)], secs: n / 60 };`),
   step("round trips through the portal and the menu", `
   let ok = true; DF.enterHub();
   for (let i = 0; i < 3; i++) { const q = G.world.portals[0]; stand(q, 2);
-    DF.keys[DF.BIND.fwd] = true; DF.sim(4, () => (G.ask && DF.gateAnswer(true), G.zone === "hub" || !!G.trans)); DF.keys[DF.BIND.fwd] = false;
+    DF.keys[DF.BIND.fwd] = true; DF.sim(4, () => (G.ask && DF.gateAnswer("cave"), G.zone === "hub" || !!G.trans)); DF.keys[DF.BIND.fwd] = false;
     const b = G.enemies.find((e) => e.type === "warden"); ok = ok && G.zone === "cave" && !!b && !b.dead && !G.gate;
     DF.hitEnemy(b, 1e6, 0, {}); ok = ok && G.bossDead; DF.toBase();
     ok = ok && G.zone === "hub" && G.state === "play" && !G.gate && !G.bossDead && G.enemies.length === 1 && G.player.hp === G.player.maxHp; }
@@ -469,16 +470,16 @@ export default [
   DF.sim(4, () => { if (G.ask) DF.gateAnswer(true); if (G.zone === "hub" && G.trans && p.state === "attack") mid = true; return G.zone === "hub" || !!G.trans; }); DF.keys[DF.BIND.fwd] = false;
   const P = G.player; return { pass: G.zone === "cave" && P.state === "free" && P.buf === null, mid };`),
   step("a moved portal takes its frame with it", `
-  // one open gate on the hall's east wall, facing west into the hall, and
-  // none in the rooms: the cave's own place on E's far wall is bare
-  const home = DF.hubArches()[0], w = DF.genHub([{ x: 14, z: 0, yaw: -Math.PI / 2, rank: "E", gate: "cave", open: true }]), v = w.pos, hf = DF.portalFront(home, -0.5);
+  // one open portal on the hall's east wall, facing west into the hall, and
+  // none on the north wall: E's own place there is bare
+  const home = DF.hubPortals()[0], w = DF.genHub([{ x: 14, z: 0, yaw: -Math.PI / 2, rank: "E", open: true }]), v = w.pos, hf = DF.portalFront(home, -0.5);
   let frame = false, room = false;
   for (let i = 0; i < v.length; i += 3) {
     if (Math.abs(v[i] - 14.5) < 0.01 && Math.abs(v[i + 2]) < 2 && v[i + 1] > 3) frame = true;
     if (Math.abs(v[i] - hf.x) < 0.01 && Math.abs(v[i + 2] - hf.z) < 2 && v[i + 1] > 3 && v[i + 1] < 4.1) room = true;
   }
   const f = DF.portalFront(w.portals[0], 3.5), at = DF.portalFront(home, -0.3);
-  return { pass: frame && !room && w.fieldAt(14.45, 0) < 0.1 && w.fieldAt(at.x, at.z) > 0.5 && Math.abs(f.x - 10.5) < 0.01 && w.lights.length === 44 && w.portals.length === 1 && w.mouths.length === 6, frame, room };`),
+  return { pass: frame && !room && w.fieldAt(14.45, 0) < 0.1 && w.fieldAt(at.x, at.z) > 0.5 && Math.abs(f.x - 10.5) < 0.01 && w.lights.length === 10 && w.portals.length === 1, frame, room };`),
   step("zone air is not shared", `
   DF.enterHub(); const a = DF.R.env.amb[0]; DF.R.env.amb[0] = 9; DF.enterHub(); const hub = DF.R.env.amb[0];
   DF.enterCave("cave", 99); const c = DF.R.env.fogD; DF.R.env.fog[0] = 9; DF.enterCave("cave", 99); const cave = DF.R.env.fog[0]; DF.enterHub();

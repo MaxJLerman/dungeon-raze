@@ -3,8 +3,8 @@ const $ = (id) => document.getElementById(id);
 // a whole number with thousands separators: 12,345,678
 const numText = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 // The hall's label slots: a pool of HUD_LABELS, filled each frame with the
-// nearest labels on show, the arches' names and the world's own labels
-// (the library's door, the shelves' letters and the mouths') together.
+// nearest labels on show, the portals' ranks and the world's own labels
+// (the library's door and the shelves' letters) together.
 const HUD_LABELS = 16;
 // An enemy's name over its head shows only while it is looked at or locked:
 // it fades in over `in` seconds, stays `hold` seconds after the look leaves
@@ -312,11 +312,11 @@ const HUD = (() => {
       mapT = 0.1;
       drawMap();
     }
-    // The labels on show, nearest first, as many as there are slots: an
-    // arch's name over each arch within 16 m in sight and in view, its gate's
-    // name, or as HUB_OPT says when it is sealed; then the world's own labels
-    // that are near, in sight and in view. A shelf's or a mouth's letter is
-    // sealed while its rank's mouth is.
+    // The labels on show, nearest first, as many as there are slots: a
+    // portal's rank over each portal within 16 m in sight and in view, with
+    // " · Sealed" when it is sealed; then the world's own labels that are
+    // near, in sight and in view. A shelf's letter is sealed while its
+    // rank's portal is.
     const on = [];
     if (G.zone === "hub") {
       const sees = G.world.losHigh || G.world.los;
@@ -324,16 +324,15 @@ const HUD = (() => {
         const d = Math.hypot(q.x - p.x, q.z - p.z),
           s = d < 16 && sees(p.x, p.z, q.x, q.z) && onScreen(q.x, 4.3, q.z);
         if (!s) continue;
-        const g = gateDef(q.gate),
-          name = g ? g.name : GRADES[q.rank].name;
-        on.push({ d, s, text: q.open ? name : HUB_OPT.sealedNames ? name + " · Sealed" : "Sealed", sealed: !q.open, letter: false });
+        const name = GRADES[q.rank].name;
+        on.push({ d, s, text: q.open ? name : name + " · Sealed", sealed: !q.open, letter: false });
       }
     }
-    const mouths = G.world.mouths || [];
+    const ports = G.world.portals || [];
     for (const l of G.world.labels || []) {
       const s = labelSeen(l) && onScreen(l.x, l.y, l.z);
       if (!s) continue;
-      const m = l.rank ? mouths.find((o) => o.rank === l.rank) : null;
+      const m = l.rank ? ports.find((o) => o.rank === l.rank) : null;
       on.push({ d: Math.hypot(l.x - p.x, l.z - p.z), s, text: l.text, sealed: !!l.rank && !(m && m.open), letter: !!l.rank });
     }
     on.sort((a, b) => a.d - b.d);

@@ -459,7 +459,7 @@ export default [
       DF.show("play");
       const joined = !!DF.net() && G.zone === "hub";
       // the host's page steps into E's gate
-      const q = G.world.portals.find((o) => o.gate === "cave"),
+      const q = G.world.portals.find((o) => o.rank === "E"),
         o = DF.portalFront(q, -0.75),
         p = G.player;
       p.x = o.x;
@@ -497,7 +497,7 @@ export default [
         hall = { x: m.x, z: m.z, away: m.away };
       // the host's page steps into E's gate; at the first step in the new
       // world the other player has had no snapshot of it yet
-      const q = G.world.portals.find((o) => o.gate === "cave"),
+      const q = G.world.portals.find((o) => o.rank === "E"),
         o = DF.portalFront(q, -0.75),
         p = G.player;
       p.x = o.x;
@@ -702,7 +702,7 @@ export default [
       });
       DF.show("play");
       const joined = !!DF.net() && G.zone === "hub";
-      const q = G.world.portals.find((o) => o.gate === "cave"),
+      const q = G.world.portals.find((o) => o.rank === "E"),
         o = DF.portalFront(q, -0.75),
         p = G.player;
       p.x = o.x;

@@ -182,7 +182,7 @@ export default [
   DF.enterHub(G.gid); G.state = "play";
   const p = G.player, q = G.world.portals[0], f = DF.portalFront(q, 3);
   p.x = f.x; p.z = f.z; p.yaw = DF.cam.yaw = q.yaw + Math.PI; DF.keys[DF.BIND.fwd] = true;
-  DF.sim(4, () => (G.ask && DF.gateAnswer(true), G.zone === "hub" || !!G.trans)); DF.keys[DF.BIND.fwd] = false;
+  DF.sim(4, () => (G.ask && DF.gateAnswer("cave"), G.zone === "hub" || !!G.trans)); DF.keys[DF.BIND.fwd] = false;
   const small = G.zone === "cave" && G.gid === "cave" && !G.trans && !G.world.big && G.world.nodes.length < 36;
   return { pass: bigA === true && a !== b && small, a, b, bigA, zone: G.zone, big: G.world.big, n: G.world.nodes.length };`),
   step("boss jump lands at the last rest point", `

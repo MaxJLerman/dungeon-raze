@@ -29,8 +29,9 @@ const G = {
   // rank above E, rankDefs; a co-op dungeon for two, coopTwoDefs), else null
   edef: null,
   gate: null,
-  // the hall gate that is asking whether to enter, { gate, yaw } (gateAsk),
-  // and true from "Stay out" until the player is outside every open gate
+  // the hall portal that is asking which gate to enter, { rank, yaw }
+  // (gateAsk), and true from "Stay out" until the player is outside every
+  // open portal
   ask: null,
   askOff: false,
   flashRed: 0,
@@ -2719,16 +2720,18 @@ function enterHub(fromGate = null, coop = false) {
       );
   }
   const p = (G.player = makePlayer(OPT.cls));
-  // the arch's own front only when its rank's mouth is open in this hall: a
-  // gate not built yet (the dev menu can enter one) has its arch behind a
-  // sealed mouth, and its front would trap the player in a sealed room
-  const q = fromGate && G.world.portals.find((o) => o.gate === fromGate);
-  if (q && G.world.mouths.some((m) => m.rank === q.rank && m.open)) {
+  // in front of the portal of the gate's rank, only when it is open in this
+  // hall: a rank not open yet (the dev menu can enter its gate) has its
+  // portal bricked up, and the player is put at the start
+  const def = gateDef(fromGate),
+    q = def && G.world.portals.find((o) => o.rank === def.rank);
+  if (q && q.open) {
     const f = portalFront(q, 3.5);
     p.x = f.x;
     p.z = f.z;
-    // looking away from the arch, into its room
-    p.yaw = q.yaw;
+    // looking away from the portal toward the middle of the hall, not
+    // straight ahead: the end portals line up with the pillar rows
+    p.yaw = Math.atan2(-f.x, -f.z);
   }
   G.checkpoint = null;
   spawnEnemies();
@@ -2755,28 +2758,37 @@ function startTrans(gid, cut = RM) {
   if (cut) enterCave(gid);
   else G.trans = { t: 0, gate: gid, swapped: false };
 }
-// An open hall gate the player has stepped into asks before the trip: the
-// state is "enter" and the frame loop shows its screen (09_main.js). q is
-// the portal.
+// An open hall portal the player has stepped into asks before the trip: the
+// state is "enter" and the frame loop shows its screen (09_main.js), the
+// gate's menu of the rank's gates. q is the portal.
 function gateAsk(q) {
-  G.ask = { gate: q.gate, yaw: q.yaw };
+  G.ask = { rank: q.rank, yaw: q.yaw };
   G.state = "enter";
 }
-// The answer to a gate's question; nothing with none asked. Yes is the trip
-// that stepping in used to start (in a co-op run it is asked of the host).
-// No throws the player out of the arch: a free dodge the way the gate
-// faces, whichever way they walked in, with their facing, their lock and
-// the camera left alone. The shortest dodge is longer than the gate's
-// circle is deep, so it lands outside, and G.askOff keeps the gate quiet
-// until it has.
-function gateAnswer(yes) {
+// The answer to a portal's question; nothing with none asked. choice is a
+// gate id, true for Random (gatePick) or false for Stay out. A gate id that
+// is not of the asked rank, or not open on this page, answers nothing and
+// the question stays; so does Random with no gate open. A gate is the trip
+// (in a co-op run it is asked of the host). Stay out throws the player out
+// of the portal: a free dodge the way it faces, whichever way they walked
+// in, with their facing, their lock and the camera left alone. The shortest
+// dodge is longer than the portal's circle is deep, so it lands outside,
+// and G.askOff keeps the portal quiet until it has.
+function gateAnswer(choice) {
   const a = G.ask;
   if (!a) return;
+  let gid = null;
+  if (choice === true) gid = gatePick(a.rank, !!NET);
+  else if (typeof choice === "string") {
+    const def = gateDef(choice);
+    if (def && def.rank === a.rank && archOpen(def, !!NET)) gid = def.id;
+  }
+  if (choice !== false && !gid) return;
   G.ask = null;
   if (G.state === "enter") G.state = "play";
-  if (yes) {
-    if (NET) NET.onPortal(a.gate);
-    else startTrans(a.gate);
+  if (gid) {
+    if (NET) NET.onPortal(gid);
+    else startTrans(gid);
   } else {
     G.askOff = true;
     startDodge(Math.sin(a.yaw), Math.cos(a.yaw), 1, true);
@@ -7483,10 +7495,11 @@ function update(dt) {
     G.state = "dead";
   // a local build's test switches top the player up (null in a release build)
   if (DEV) DEV.tick();
-  // open portals in the hall: stepping into the arch asks whether to enter
+  // open portals in the hall: stepping into one asks which gate to enter
   // (gateAsk), once, and not again after "Stay out" until the player has
-  // been outside every arch. A co-op page that may not ask (a friend's, or
-  // the host's with a trip under way) goes to NET.onPortal as before.
+  // been outside every portal. A co-op page that may not ask (a friend's, or
+  // the host's with a trip under way) goes to NET.onPortal with a random
+  // gate of the rank built for two (today always the cave).
   if (G.zone === "hub" && p.state !== "dead" && !G.ask) {
     let at = null;
     for (const q of w.portals) {
@@ -7498,7 +7511,10 @@ function update(dt) {
       }
     }
     if (!at) G.askOff = false;
-    else if (NET && !NET.asks()) NET.onPortal(at.gate);
+    else if (NET && !NET.asks()) {
+      const gid = gatePick(at.rank, true);
+      if (gid) NET.onPortal(gid);
+    }
     // only on the play screen: in a co-op run update runs under a pause
     // or a menu too, and the question waits for play to come back
     // nor in mid-jump, where "Stay out" could not throw them clear

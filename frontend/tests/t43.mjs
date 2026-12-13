@@ -85,7 +85,7 @@ export default [
   { ...step("the hall with D open", `
     DF.setClass("fighter"); DF.resetCleared(); DF.runsDrop(); DF.clearGate("cave", "fighter"); DF.enterHub(); DF.show("play"); G.manual = true;
     const p = G.player; p.x = 0; p.z = 6; p.yaw = 0; cam.yaw = 0; cam.pitch = 0.12; cam.px = p.x; cam.pz = p.z; cam.cd = 5.6;
-    return { pass: G.zone === "hub" && G.world.mouths[1].rank === "D" && G.world.mouths[1].open === true && G.world.portals.filter((q) => q.open).map((q) => q.gate).join() === "cave,sewer,grove" };`),
+    return { pass: G.zone === "hub" && G.world.portals[1].rank === "D" && G.world.portals.map((q) => +q.open).join("") === "110000" && DF.gatePick("D") === "grove" };`),
     wait: 700, shot: "t43-hall-d-open" },
   step("cleaned up", `DF.resetCleared(); DF.runsDrop(); DF.enterHub(); return { pass: DF.rankOpen("D") === false };`),
 ];

@@ -1038,6 +1038,7 @@ const COOP_HOST = COOP_HEADLESS_HERE
         genWorld,
         clearGate,
         gateDef,
+        gatePick,
         wire: {
           type: coopType,
           snapEncode: coopSnapEncode,

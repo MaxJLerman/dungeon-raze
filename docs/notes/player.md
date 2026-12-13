@@ -173,7 +173,7 @@ hold and not a state: the player keeps fighting.
   - a free dodge (a gate's answer, `startDodge(..., true)`) still starts,
     the state, its i-frames and its sound, but the zeroed movement above
     means it moves nothing: rooted, the gate's answer leaves the player in
-    the arch;
+    the portal;
   - an execution's lunge (Ruling R6): rooted, an execution happens where the
     player stands. `nearestStaggered` reaches only as far as the class's
     first light swing (`MOVES[cls.chain].range`, not 3.7) while

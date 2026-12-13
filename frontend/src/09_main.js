@@ -42,12 +42,12 @@ let abandonFor = null,
 function show(state) {
   // a plaque closes at once when play stops
   if (state !== "play") closePlaque(true);
-  // the gate's question, named by its gate's name and rank; any other
+  // the portal's question, named by its rank; any other
   // screen ends one that was open, and the gate asks again if the player is
   // still in it
   if (state === "enter") {
-    const def = G.ask && gateDef(G.ask.gate);
-    $("enterQ").textContent = def ? "Enter " + def.name + " (" + def.rank + "-rank)?" : "";
+    const g = G.ask && GRADES[G.ask.rank];
+    $("enterQ").textContent = g ? "Enter " + g.name + "?" : "";
     enterAt = performance.now();
   } else G.ask = null;
   if (state === "abandon") abandonAt = performance.now();
@@ -1267,14 +1267,10 @@ window.DF = {
   gateCleared,
   rankCleared,
   resetCleared,
-  hubRooms,
-  hubMouths,
-  hubArches,
-  hubFloors,
-  archLightR,
-  ARCH_LIGHT,
+  hubPortals,
+  gatePick,
+  GATE_BY_ID,
   HUB_OPT,
-  hubDressing,
   kill,
   wadeOf,
   wadeMul,

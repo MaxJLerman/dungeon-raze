@@ -9,16 +9,19 @@ const view = (shot, x, z, yaw, pitch) => ({
   wait: 700,
   shot,
 });
-// a room's shot: from 2.5 m in from the wall with its door, on the room's
-// middle line, facing its far wall
-const room = (i) => `const r = DF.hubRooms()[${i}], b = r.room, P = r.path, a = P[P.length - 2], d = P[P.length - 1];
-  const fx = Math.sign(d[0] - a[0]), fz = Math.sign(d[1] - a[1]), cx = (b[0] + b[2]) / 2, cz = (b[1] + b[3]) / 2, hf = fx ? (b[2] - b[0]) / 2 : (b[3] - b[1]) / 2;
-  const x = cx - fx * (hf - 2.5), z = cz - fz * (hf - 2.5), yaw = Math.atan2(fx, fz);`;
 const dummy = `const d = G.enemies.find((e) => e.def.dummy); p.x = d.x; p.z = d.z - 2.4; p.yaw = 0; cam.yaw = 0.6; cam.pitch = 0.28; cam.px = p.x; cam.pz = p.z;`;
 export default [
   view("hub_start", 0, -10, 0, 0.15),
-  // the six mouths from the middle of the hall, and D's sealed one near
-  view("hub_mouths", 0, 6, 0, 0.12),
+  // the six portals from the middle of the hall, and D's sealed one near
+  view("hub_portals", 0, 6, 0, 0.12),
+  // the same with E cleared: D's portal lit too
+  {
+    name: "hub_portals_open",
+    eval: `(() => { DF.setClass("fighter"); DF.resetCleared(); DF.clearGate("cave", "fighter"); DF.enterHub(); ${at(0, 6, 0, 0.12)} return { pass: G.zone === "hub" && G.world.portals[1].open }; })()`,
+    wait: 700,
+    shot: "hub_portals_open",
+  },
+  { eval: `(() => { DF.resetCleared(); DF.enterHub(); return { pass: true }; })()` },
   view("hub_sealed", 5.5, 11, 0.25, 0.1),
   view("hub_side", 0, 5, Math.PI / 2, 0.2),
   // the library: its door from the hall, the corridor, the room from its
@@ -39,52 +42,8 @@ export default [
     wait: 700,
     shot: "hub_stagger",
   },
-  // the cave's and the sewer's open arches, on E's far wall
-  view("hub_portal", 23, 15.5, Math.PI / 2, 0.12),
-  // each rank's room from its door
-  ...["E", "D", "C", "B", "A", "S"].map((r, i) => ({
-    name: "hub_room_" + r,
-    eval: `(() => { DF.setClass("fighter"); DF.enterHub(); ${room(i)} ${at("x", "z", "yaw", 0.22)} return { pass: G.zone === "hub" }; })()`,
-    wait: 700,
-    shot: "hub_room_" + r,
-  })),
-  // each rank's room from 6 m in on the door's line, looking at the door and
-  // the rank's letter over it
-  ...["E", "D", "C", "B", "A", "S"].map((r, i) => ({
-    name: "hub_door_" + r,
-    eval: `(() => { DF.setClass("fighter"); DF.enterHub(); ${room(i)} ${at("d[0] + fx * 6", "d[1] + fz * 6", "yaw + Math.PI", 0.2)} return { pass: G.zone === "hub" }; })()`,
-    wait: 700,
-    shot: "hub_door_" + r,
-  })),
-  // each rank's room from its door again, all four of its arches opened (a
-  // list of arches in place of the flag), to see every slot's light, the
-  // short ones too
-  ...["E", "D", "C", "B", "A", "S"].map((r, i) => ({
-    name: "hub_lit_" + r,
-    eval: `(() => { DF.setClass("fighter"); DF.enterHub(null, DF.hubArches().map((q) => ({ ...q, open: q.rank === "${r}" }))); ${room(i)} ${at("x", "z", "yaw", 0.22)} return { pass: G.zone === "hub" && G.world.portals.filter((q) => q.open).length === 4 }; })()`,
-    wait: 700,
-    shot: "hub_lit_" + r,
-  })),
-  // each rank's corridor: from the start of its longest leg, a third of the
-  // way along, looking along it toward the room
-  ...["E", "D", "C", "B", "A", "S"].map((r, i) => ({
-    name: "hub_way_" + r,
-    eval: `(() => { DF.setClass("fighter"); DF.enterHub(); const P = DF.hubRooms()[${i}].path;
-      const k = P.slice(1).reduce((m, q, j) => (Math.hypot(q[0] - P[j][0], q[1] - P[j][1]) > Math.hypot(P[m + 1][0] - P[m][0], P[m + 1][1] - P[m][1]) ? j : m), 0), a = P[k], q = P[k + 1];
-      ${at("a[0] + (q[0] - a[0]) / 3", "a[1] + (q[1] - a[1]) / 3", "Math.atan2(q[0] - a[0], q[1] - a[1])", 0.3)} return { pass: G.zone === "hub" }; })()`,
-    wait: 700,
-    shot: "hub_way_" + r,
-  })),
-  // E's room from just inside its door, turned to see all four arches, the
-  // sealed ones named, then the same view with HUB_OPT.sealedNames false: the
-  // two differ only in the sealed labels
-  ...[["room_E_named", true], ["room_E_nameless", false]].map(([shot, on]) => ({
-    name: shot,
-    eval: `(() => { DF.setClass("fighter"); DF.resetCleared(); DF.enterHub(); DF.HUB_OPT.sealedNames = ${on}; const b = DF.hubRooms()[0].room; ${at("(b[0] + b[2]) / 2 - 4.5", "(b[1] + b[3]) / 2 + 3", 2.1, 0.18)} return { pass: G.zone === "hub" }; })()`,
-    wait: 700,
-    shot,
-  })),
-  { eval: `(() => { DF.HUB_OPT.sealedNames = true; return { pass: true }; })()` },
+  // E's open portal, close
+  view("hub_portal", 9.5, 10.5, 0.3, 0.12),
   // the whole hall from above, north at the top: the ceilings and the walls'
   // upper courses left out of what is drawn, the light raised and the fog
   // off, so the plan reads
