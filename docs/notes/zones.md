@@ -416,7 +416,10 @@
   sideways (`min(232px, 100dvh - 200px)`), and scrolls by the wheel, by a
   finger (the browser's own scroll: `touch-action: pan-y`), by a mouse drag
   (past `ENTER_DRAG` 6 px it scrolls, and the click that ends it answers
-  nothing, `enterDragged`, so a drag let go over a row never picks it) and
+  nothing, `enterDragged`, so a drag let go over a row never picks it; the
+  mark is set only for a drag let go inside the list, as one let go off it
+  sends its click to `#scr-enter`, so it never eats a later Enter or A; a
+  move with no button held ends a drag whose button came up off the window) and
   by the focus (a pad's or the arrows', kept in view). It opens at its top
   with the focus on the first open row, which carries `data-padfirst`. A
   row answers with its gate, Random with `true` (`gatePick`). With
@@ -432,7 +435,7 @@
   state is `"play"` again under it (an answer from `gateAnswer` alone, as a
   test gives, or a world that went). It is not one of `MENUS`. The HUD
   stays up under it, and solo the game stands still, as under pause.
-  `enterAnswer(yes, lock)` is every answer from the screen: it does nothing
+  `enterAnswer(choice, lock)` is every answer from the screen: it does nothing
   off the screen or in its first `ENTER_GUARD` (350 ms, real time from
   `show("enter")`), so a click or press made before the screen appeared
   answers nothing, and a press inside the guard starts it again, so a run

@@ -277,7 +277,9 @@ skipped without it (`height.md`).
   sewer are both E gates, and a gate is a thing of its own (`GATES`), not a
   grade letter. The design, with the roster, the twist layer and the order the
   projects are built in, is
-  `docs/superpowers/specs/2026-11-29-gate-rooms-design.md`.
+  `docs/superpowers/specs/2026-11-29-gate-rooms-design.md`. Its rank rooms
+  were replaced on 2026-12-13 by six portals, each asking which gate of its
+  rank to enter (`docs/superpowers/specs/2026-12-13-rank-portals-design.md`).
 - **Online play** (the owner, 2026-12-01). Rooms are capped at two players
   and stay co-op: no strangers, matchmaking or public lobbies. Co-op rooms
   move from the host's page to a server: a Cloudflare Durable Object first,

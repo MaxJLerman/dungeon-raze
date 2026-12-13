@@ -1028,7 +1028,7 @@
    `feat/d-enemies`, `feat/d-enemies-water`, `feat/crocodile`,
    `feat/crocodile-2`) is an E gate now. Glowcap Grove, a D gate, is built and
    live (`feat/glowcap-grove`, `feat/pale-mother`: the Pale Mother and the bad
-   trip), and D's corridor is open; next the owner's playtest of it, then the twist layer (rare, 1 run in 10, with dev-menu
+   trip), and D's portal is open; next the owner's playtest of it, then the twist layer (rare, 1 run in 10, with dev-menu
    switches); then the other 20 gates of the roster in
    `docs/superpowers/specs/2026-11-29-gate-rooms-design.md`. Revisit whether dying should send the player back
    to the base once there are rewards to lose.

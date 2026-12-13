@@ -918,7 +918,10 @@ export default [
       DF.keys[fwd] = false;
       c.asked = !!G.ask && G.ask.rank === "E" && G.state === "enter" && deep() < 1;
       await c8.frames();
-      c.screen = scr.classList.contains("show") && document.getElementById("enterQ").textContent === "Enter E-rank gate?";
+      c.screen = scr.classList.contains("show") && document.getElementById("enterQ").textContent === "E-rank gate";
+      // in co-op only a gate built for two is open: the cave, not the sewer
+      const gr = (id) => document.querySelector('#enterList .gaterow[data-gate="' + id + '"]');
+      c.coopRows = !!gr("cave") && !gr("cave").disabled && !!gr("sewer") && gr("sewer").disabled;
       // the hall runs on under the question, and nothing is asked of the host
       const t0 = G.t,
         s0 = h.S.step,

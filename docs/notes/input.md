@@ -40,7 +40,9 @@
 - The screens' questions read raw keys, not actions, in `09_main.js`'s
   keydown handler: at the gate's menu (`zones.md`) ArrowUp and ArrowDown
   move the focus, Enter presses the focused button and Escape is Stay out;
-  Space, the dodge, answers nothing there whatever it is bound to.
+  Space, the dodge, answers nothing there whatever it is bound to: its
+  keydown and its keyup are both held back, as some browsers press a
+  focused button when Space comes up.
 
 ## Known problems
 

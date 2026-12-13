@@ -37,7 +37,9 @@ const ENTER_GUARD = 350;
 let enterAt = 0;
 // The gate's menu: a mouse drag on the list past ENTER_DRAG pixels scrolls
 // it, and the click that ends that drag answers nothing (enterDragged), so
-// a drag let go over a row never picks it. A finger scrolls the list as the
+// a drag let go over a row never picks it. The mark is set only for a drag
+// let go inside the list, the one whose click passes through it (one let go
+// off it sends its click elsewhere), so it never eats a later Enter or A. A finger scrolls the list as the
 // browser does, and a scroll there is never a click.
 const ENTER_DRAG = 6;
 let enterDrag = null,
@@ -49,6 +51,8 @@ let enterDrag = null,
 // random open gate) and Stay out. Returns what has the focus first: the
 // first open row, or Enter, marked data-padfirst for a pad too.
 function enterFill() {
+  enterDrag = null;
+  enterDragged = false;
   const a = G.ask,
     pick = HUB_OPT.pick,
     list = $("enterList"),
@@ -1042,6 +1046,9 @@ function boot() {
   });
   addEventListener("keyup", (e) => {
     keys[e.code] = false;
+    // a browser may press the focused button when Space comes up even with
+    // its keydown held back: at the gate's question Space answers nothing
+    if (G.state === "enter" && e.code === "Space") e.preventDefault();
   });
   addEventListener("blur", () => {
     for (const k in keys) keys[k] = false;
@@ -1133,15 +1140,23 @@ function boot() {
     });
     addEventListener("pointermove", (e) => {
       if (!enterDrag) return;
+      // the button came up off the window, where no pointerup reaches
+      if (!(e.buttons & 1)) {
+        enterDrag = null;
+        return;
+      }
       const dy = e.clientY - enterDrag.y;
       if (Math.abs(dy) > ENTER_DRAG) enterDrag.moved = true;
       if (enterDrag.moved) list.scrollTop = enterDrag.top - dy;
     });
-    addEventListener("pointerup", () => {
+    addEventListener("pointerup", (e) => {
       if (!enterDrag) return;
-      enterDragged = enterDrag.moved;
+      // the click that ends the drag goes to what holds both ends of it, so
+      // it passes through the list only when let go inside it
+      enterDragged = enterDrag.moved && list.contains(e.target);
       enterDrag = null;
     });
+    addEventListener("pointercancel", () => (enterDrag = null));
   }
   $("btnRise").addEventListener("click", () => {
     respawn();

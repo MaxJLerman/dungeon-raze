@@ -362,13 +362,60 @@ export default [
   return await withGates("E", 6, async () => {
     DF.resetCleared(); DF.enterHub(); DF.show("play"); const shown = await asked(); await ready();
     const [x, y] = mid(row("sewer"));
-    await __mouseDown(x, y); for (let i = 1; i <= 6; i++) await __mouse(x, y - i * 20); await __mouseUp(x, y - 120);
-    const c = { shown, scrolled: list.scrollTop > 60, still: G.state === "enter" && !G.trans && !!G.ask };
+    // let go over an open row, inside the list: the row moved with the
+    // pointer, so it is the one the drag began on
+    await __mouseDown(x, y); for (let i = 1; i <= 4; i++) await __mouse(x, y - i * 10);
+    const under = document.elementFromPoint(x, y - 40), onRow = !!(under && under.closest(".gaterow:not([disabled])"));
+    await __mouseUp(x, y - 40);
+    const c = { shown, onRow, scrolled: list.scrollTop > 20, still: G.state === "enter" && !G.trans && !!G.ask };
+    // let go over another row, dragging down at the list's top
+    list.scrollTop = 0; await draw();
+    const [cx, cy] = mid(row("cave"));
+    await __mouseDown(cx, cy); for (let i = 1; i <= 5; i++) await __mouse(cx, cy + i * 10);
+    const under2 = document.elementFromPoint(cx, cy + 50); c.onRow2 = !!(under2 && under2.closest(".gaterow") && under2.closest(".gaterow") !== row("cave"));
+    await __mouseUp(cx, cy + 50); c.still2 = G.state === "enter" && !G.trans && !!G.ask;
     // a plain click still picks: the cave's row, scrolled back into view
     list.scrollTop = 0; await draw(); await __click(...mid(row("cave"))); c.click = !!G.trans && G.trans.gate === "cave";
     DF.sim(4, () => G.zone === "hub" || !!G.trans); DF.enterHub();
     return { pass: Object.values(c).every(Boolean), c, st: list.scrollTop };
   });`),
+  astep("a drag let go off the list leaves the next Enter its own", `
+  if (DF.TOUCH.on) return { pass: true, skipped: "touch" };
+  return await withGates("E", 6, async () => {
+    DF.resetCleared(); DF.enterHub(); DF.show("play"); const shown = await asked(); await ready();
+    const [x, y] = mid(row("sewer"));
+    await __mouseDown(x, y); for (let i = 1; i <= 6; i++) await __mouse(x, y - i * 20); await __mouseUp(x, y - 120);
+    const c = { shown, scrolled: list.scrollTop > 60, still: G.state === "enter" && !G.trans, focus: document.activeElement === row("sewer") };
+    // the next Enter presses the focused row, not a drag's leftover
+    await __key("Enter"); c.enter = !!G.trans && G.trans.gate === "sewer";
+    DF.sim(4, () => G.zone === "hub" || !!G.trans); DF.enterHub();
+    return { pass: Object.values(c).every(Boolean), c, st: list.scrollTop };
+  });`),
+  astep("a drag whose button was let go off the window stops", `
+  if (DF.TOUCH.on) return { pass: true, skipped: "touch" };
+  return await withGates("E", 6, async () => {
+    DF.resetCleared(); DF.enterHub(); DF.show("play"); const shown = await asked(); await ready();
+    const [x, y] = mid(row("sewer"));
+    await __mouseDown(x, y); for (let i = 1; i <= 3; i++) await __mouse(x, y - i * 10);
+    const st0 = list.scrollTop;
+    // the button came up outside the window, so no pointerup came: the
+    // next move has no button held
+    dispatchEvent(new PointerEvent("pointermove", { pointerType: "mouse", pointerId: 1, clientX: x, clientY: y - 140, buttons: 0, bubbles: true }));
+    const c = { shown, began: st0 > 0, stopped: list.scrollTop === st0 };
+    await __mouseUp(x, y - 30);
+    DF.gateAnswer(false); DF.sim(1);
+    return { pass: Object.values(c).every(Boolean), c, st0, st: list.scrollTop };
+  });`),
+  astep("Space's release at the question presses nothing", `
+  if (DF.TOUCH.on) return { pass: true, skipped: "touch" };
+  DF.resetCleared(); DF.enterHub(); DF.show("play"); const shown = await asked(); await ready();
+  // a browser may press a focused button when Space comes up, even with its
+  // press held back: the release must be held back too
+  const f = document.activeElement, up = new KeyboardEvent("keyup", { code: "Space", key: " ", bubbles: true, cancelable: true });
+  f.dispatchEvent(up);
+  const c = { shown, focused: f === row("cave"), held: up.defaultPrevented, still: G.state === "enter" && !G.trans };
+  DF.gateAnswer(false); DF.sim(1);
+  return { pass: Object.values(c).every(Boolean), c };`),
   astep("with the switch off the question is two buttons", `
   DF.resetCleared(); DF.HUB_OPT.pick = false; DF.enterHub(); DF.show("play"); const shown = await asked(); await ready();
   const vis = (id) => document.getElementById(id).getClientRects().length > 0;
