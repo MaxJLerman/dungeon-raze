@@ -198,7 +198,10 @@
   `.sel`) is marked in vein, never drawn pressed, so what is picked and
   where the focus is stay apart; a picked option with the focus is drawn
   pressed (or glowing) and keeps any vein bar or tint, and the ledger's
-  pinned row its ember edge. Everything inside a button drawn pressed takes
+  pinned row its ember edge. The mouse over a picked option keeps its vein
+  edge and deepens its blue (`rgba(30, 130, 175, 0.35)`) instead of taking
+  the plain hover, so the player sees both that it is picked and that the
+  mouse is on it (the owner, 2026-12-13; t16). Everything inside a button drawn pressed takes
   its dark text, whatever colour it has of its own. The rule is the last
   of the template's styles and weighs two ids (`:not(#_)` twice), over any
   screen's own (`#scr-ledger`'s buttons). t16's audit puts the focus on

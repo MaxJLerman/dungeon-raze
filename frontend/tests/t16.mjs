@@ -558,6 +558,32 @@ export default [
     DF.runsDrop(); DF.show("title"); pads(mk()); tick(2); DF.PAD.setActive(false);
   }
   return { pass: bad.length === 0 && Object.keys(counts).length >= 20, bad: bad.slice(0, 40), n: bad.length, counts };`),
+  step("the mouse over a picked option deepens its blue and keeps its edge", `
+  const q = (s) => document.querySelector(s), c = {}, got = {};
+  const VEIN = "rgb(88, 224, 255)", DEEP = "rgba(30, 130, 175, 0.35)";
+  const over = async (e) => { const r = e.getBoundingClientRect(); await __mouse(r.left + r.width / 2 + 3, r.top + r.height / 2); await __mouse(r.left + r.width / 2, r.top + r.height / 2); await draw(); };
+  const deep = (k, e) => { const s = getComputedStyle(e); got[k] = { bg: s.backgroundColor, bd: s.borderTopColor, fg: s.color }; return s.backgroundColor === DEEP && s.borderTopColor === VEIN && s.color === "rgb(232, 226, 212)"; };
+  const plain = (e) => getComputedStyle(e).backgroundColor !== DEEP;
+  const rec = (gate, cls, at, o = {}) => ({ v: 1, mode: "gate", at, gate, rank: (DF.gateDef(gate) || {}).rank, twist: null, cls, coop: false, mate: null, secs: 300, score: 1200, tier: 2, long: 6, broke: 1,
+    kills: { rat: 3 }, landed: 20, dealt: 400, taken: 60, parry: 0, dodge: 0, deaths: 0, boss: null, ...o });
+  pads(mk()); tick(2); DF.PAD.setActive(false);
+  try {
+    DF.show("title"); DF.openMenu("class"); await draw();
+    const card = q("#scr-class .card.on"); c.cardPlain = plain(card); await over(card); c.card = deep("card", card);
+    // a card not picked still takes the plain hover
+    const other = q("#scr-class .card:not(.on)"); await over(other); c.otherCard = getComputedStyle(other).backgroundColor === "rgb(232, 226, 212)";
+    DF.openMenu("controls"); q("#tabLayout").click(); await draw();
+    const lay = q("#layouts button.on"); await over(lay); c.layout = deep("layout", lay);
+    c.laySub = getComputedStyle(lay.querySelector("span")).color !== "rgb(59, 67, 80)";
+    q("#tabBinds").click();
+    DF.runsDrop(); DF.runsAdd(rec("sewer", "fighter", Date.now() - 9e6)); DF.runsAdd(rec("cave", "assassin", Date.now() - 8e6));
+    DF.resetCleared(); DF.setClass("fighter"); DF.enterHub(); DF.show("play"); DF.ledgerOpen(); for (let i = 0; i < 30 && !q("#scr-ledger").classList.contains("show"); i++) await draw();
+    const row = q("#scr-ledger .lg-row.sel"); await over(row); c.row = deep("row", row);
+    const chip = q("#scr-ledger .lg-chip.on"); await over(chip); c.chip = deep("chip", chip);
+  } finally {
+    await __mouse(2, 2); DF.runsDrop(); DF.show("title");
+  }
+  return { pass: Object.values(c).every(Boolean), c, got };`),
   step("holding repeats", `
   DF.show("controls"); pads(mk()); tick(2);
   let n = 0; const o = DF.PAD.step; DF.PAD.step = function (d) { n++; return o.call(this, d); };

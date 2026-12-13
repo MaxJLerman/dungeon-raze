@@ -2532,6 +2532,21 @@
           font-size: 15px;
         }
       }
+      /* The mouse over a picked option (a class card, a layout box, the
+         ledger's chip and row) keeps its vein edge and deepens its blue,
+         so both show: what is picked, and that the mouse is on it (the
+         owner, 2026-12-13). The plain hover, bone behind abyss, is only
+         for what is not picked. */
+      @media (hover: hover) {
+        body:not(.pad):not(.keynav) .scr button:is(.card.on, .lg-chip.on, .lg-row.sel, #layouts button.on):hover:not(#_):not(#_) {
+          background: rgba(30, 130, 175, 0.35);
+          border-color: var(--vein);
+          color: var(--bone);
+        }
+        body:not(.pad):not(.keynav) .scr button:is(.card.on, #layouts button.on):hover:not(#_):not(#_) span {
+          color: var(--dim);
+        }
+      }
       /* The selection: the button with the keyboard's focus, or a pad's.
          Only one is drawn: while a pad is in use its focus, else the
          page's own. A button of a line of text is drawn pressed, bone
