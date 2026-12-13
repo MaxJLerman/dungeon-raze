@@ -63,6 +63,11 @@
   walking `z_walk`, for the frame test to measure a crowd of rigged figures
   (`characters.md`, "The stand-in crowd"). Core names nothing of it but `DEV.crowd`. The
   button sits beside Frame test.
+- **Gate menu** (`#devPick` "Gate menu: on" or "off (random)", `devPick(on?)`, on
+  `DF`) sets the core `HUB_OPT.pick` (`03b_hub.js`, `zones.md`), on at each load and
+  never saved. Off, a portal asks the old question, Enter (a random open gate of its
+  rank) or Stay out, as the scattered portals of a bigger world are to. The button sits
+  beside Stand-in crowd (t26).
 - **Jump** (`#devJump` "Jump: on" or "off", `devJumpFlip()` in
   `frontend/src/dev/30_jump.js`) flips the core switch with `setJump()` (`09_main.js`,
   `height.md`) and redraws the menu's labels. The switch is core and on in every
