@@ -905,7 +905,7 @@
         padding: 10px 12px;
       }
       #coopCode:focus-visible {
-        outline: 2px solid var(--vein);
+        outline: 2px solid var(--bone);
         outline-offset: 2px;
       }
       #coopRoom {
@@ -1274,15 +1274,9 @@
           color: var(--abyss);
         }
       }
-      .scr button:focus-visible {
-        outline: 2px solid var(--vein);
-        outline-offset: 3px;
-      }
-      /* where a controller is: only while a pad was the last input */
-      body.pad .padfocus {
-        outline: 2px solid var(--ember);
-        outline-offset: 3px;
-      }
+      /* the focus (the keyboard's, or a pad's while a pad was the last
+         input) is drawn as a pressed button: see "the selection" at the
+         end, which outranks every button's own look */
       .scr button:disabled {
         opacity: 0.4;
         cursor: default;
@@ -2528,6 +2522,26 @@
           grid-template-columns: 110px minmax(0, 1fr) 26px;
           font-size: 15px;
         }
+      }
+      /* The selection: the button with the keyboard's focus, or a pad's, is
+         drawn as a pressed one, bone behind abyss, and never as a coloured
+         outline. Last in the sheet and doubled in weight, so it outranks
+         a button's own state (a picked class card, a tab, a layout).
+         What is not a button (a range, a checkbox) keeps an outline, in
+         the buttons' bone. */
+      body .scr button:focus-visible:not(:disabled),
+      body.pad .scr button.padfocus:not(:disabled) {
+        background: var(--bone);
+        color: var(--abyss);
+        outline: none;
+      }
+      body .scr button:focus-visible:not(:disabled) span,
+      body.pad .scr button.padfocus:not(:disabled) span {
+        color: #3b4350;
+      }
+      body.pad .padfocus:not(button) {
+        outline: 2px solid var(--bone);
+        outline-offset: 3px;
       }
     </style>
   </head>

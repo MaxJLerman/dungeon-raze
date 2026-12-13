@@ -343,6 +343,20 @@ export default [
   c.shown2 = await asked(); await ready(); await __key("Escape"); c.esc = G.ask === null && G.player.state === "dodge" && G.askOff === true;
   DF.sim(1);
   return { pass: Object.values(c).every(Boolean), c };`),
+  astep("a focused row looks pressed, with no outline", `
+  if (DF.TOUCH.on) return { pass: true, skipped: "touch" };
+  DF.resetCleared(); DF.enterHub(); DF.show("play"); const shown = await asked(); await ready();
+  const BONE = "rgb(232, 226, 212)", ABYSS = "rgb(5, 7, 12)";
+  const look = (e) => { const s = getComputedStyle(e); return { bg: s.backgroundColor, fg: s.color, ol: s.outlineStyle }; };
+  const pressed = (e) => { const l = look(e); return l.bg === BONE && l.fg === ABYSS && l.ol === "none"; };
+  // the mouse away from the list, so no row is under it
+  await __mouse(5, 5);
+  await __key("ArrowDown"); await draw();
+  const c = { shown, sewer: document.activeElement === row("sewer") && pressed(row("sewer")), cave: !pressed(row("cave")), random: !pressed(document.getElementById("btnRandom")) };
+  await __key("ArrowUp"); await draw(); c.back = pressed(row("cave")) && !pressed(row("sewer"));
+  const seen = { sewer: look(row("sewer")), cave: look(row("cave")) };
+  DF.gateAnswer(false); DF.sim(1);
+  return { pass: Object.values(c).every(Boolean), c, seen };`),
   astep("the list scrolls with the wheel", `
   if (DF.TOUCH.on) return { pass: true, skipped: "touch" };
   return await withGates("E", 6, async () => {

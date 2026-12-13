@@ -178,7 +178,14 @@
   solo opened it, because class cards come first; `#btnResume` on the
   pause screen, because a co-op host's copy buttons come first; on the
   room screen `#coopHost`, or `#coopJoin` when an invite link opened it). The focus is drawn by
-  `.padfocus`, styled under `body.pad`. A range takes left and right.
+  `.padfocus`, styled under `body.pad`: a focused button, the keyboard's
+  (`:focus-visible`) or a pad's, is drawn as a pressed one, bone behind abyss
+  as `:hover` draws it, never as a coloured outline (the owner, 2026-12-13);
+  a range or a checkbox keeps an outline, in bone. The rule is the last of
+  the template's styles and heavier than any button's own state (a picked
+  class card, a tab, a layout), so the focus shows over them; on a layout
+  that is already drawn pressed (`.on`) it looks the same. t8 and t16 check
+  the colours. A range takes left and right.
   The focus a screen opens on does not scroll it (`setFocus` with `scroll`
   false): a screen starts at its top, as `show` leaves it. `PAD.menu` runs
   under touch with no pad listed too, so a focus that scrolled would scroll a

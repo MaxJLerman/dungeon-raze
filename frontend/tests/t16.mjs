@@ -435,6 +435,27 @@ export default [
     pads(mk()); tick(2); DF.PAD.setActive(false); DF.resetCleared(); DF.show("title");
   }
   return { pass: Object.values(c).every(Boolean), c };`),
+  step("the focus looks pressed, with no coloured outline", `
+  const tap = (b) => { pads(mk({ b: { [b]: 1 } })); tick(1); pads(mk()); tick(2); };
+  const BONE = "rgb(232, 226, 212)", ABYSS = "rgb(5, 7, 12)";
+  const look = (e) => { const s = getComputedStyle(e); return { bg: s.backgroundColor, fg: s.color, ol: s.outlineStyle, olc: s.outlineColor }; };
+  const pressed = (e) => { const l = look(e); return l.bg === BONE && l.fg === ABYSS && l.ol === "none"; };
+  const c = {}, look0 = {};
+  // the main menu: the focused button is drawn as pressed, the others are not
+  DF.show("title"); DF.PAD.setActive(true); pads(mk()); tick(2); await draw();
+  const f0 = DF.PAD.focus; look0.title = look(f0);
+  c.title = !!f0 && f0.tagName === "BUTTON" && pressed(f0);
+  c.others = [...document.querySelectorAll("#scr-title button")].filter((b) => b !== f0 && b.getClientRects().length).every((b) => !pressed(b));
+  // a class card
+  DF.show("pause"); DF.openMenu("class"); pads(mk()); tick(2); await draw();
+  const card = DF.PAD.focus; look0.card = card && look(card);
+  c.card = !!card && card.classList.contains("card") && pressed(card);
+  // a range or a checkbox keeps an outline, in the button's white
+  DF.openMenu("controls"); pads(mk()); tick(2);
+  const inp = [...document.querySelectorAll("#scr-controls input")].find((e) => e.getClientRects().length);
+  if (inp) { DF.PAD.setFocus(inp); await draw(); const l = look(inp); look0.input = l; c.input = l.ol !== "none" && l.olc === BONE; } else c.input = true;
+  DF.show("title"); pads(mk()); tick(2); DF.PAD.setActive(false);
+  return { pass: Object.values(c).every(Boolean), c, look0 };`),
   step("holding repeats", `
   DF.show("controls"); pads(mk()); tick(2);
   let n = 0; const o = DF.PAD.step; DF.PAD.step = function (d) { n++; return o.call(this, d); };
