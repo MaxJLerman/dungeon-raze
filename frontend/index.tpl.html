@@ -1267,9 +1267,12 @@
       body.touch .scr button {
         min-height: 44px;
       }
-      /* a touch screen keeps :hover after a tap, so only a pointer that hovers gets it */
+      /* a touch screen keeps :hover after a tap, so only a pointer that hovers
+         gets it, and not while a pad is in use or the keyboard moves the
+         focus (body.keynav): a mouse resting still over a button is not
+         where the player is */
       @media (hover: hover) {
-        .scr button:hover {
+        body:not(.pad):not(.keynav) .scr button:hover {
           background: var(--bone);
           color: var(--abyss);
         }
@@ -1277,6 +1280,9 @@
       /* the focus (the keyboard's, or a pad's while a pad was the last
          input) is drawn as a pressed button: see "the selection" at the
          end, which outranks every button's own look */
+      .scr button:focus-visible {
+        outline: none;
+      }
       .scr button:disabled {
         opacity: 0.4;
         cursor: default;
@@ -1532,10 +1538,12 @@
         border: 1px solid rgba(232, 226, 212, 0.25);
         padding: 3px 12px;
       }
+      /* the picked gate is marked as a picked class card is, in vein: bone
+         behind abyss is the focus's look */
       #scr-ledger .lg-chip.on {
-        color: var(--abyss);
-        background: var(--bone);
-        border-color: var(--bone);
+        color: var(--bone);
+        background: rgba(88, 224, 255, 0.12);
+        border-color: var(--vein);
       }
       /* the padding keeps a focus outline inside the scroller; the margin
          puts the rows back in line with the chips */
@@ -1566,15 +1574,15 @@
         text-align: left;
       }
       @media (hover: hover) {
-        #scr-ledger .lg-row:hover {
+        body:not(.pad):not(.keynav) #scr-ledger .lg-row:hover {
           border-color: rgba(232, 226, 212, 0.45);
           background: rgba(232, 226, 212, 0.03);
           color: var(--bone);
         }
       }
       #scr-ledger .lg-row.sel {
-        border-color: var(--bone);
-        background: rgba(232, 226, 212, 0.1);
+        border-color: var(--vein);
+        background: rgba(88, 224, 255, 0.1);
       }
       #scr-ledger .lg-row.pin {
         box-shadow: inset 3px 0 0 var(--ember);
@@ -1730,7 +1738,7 @@
         padding: 3px 12px;
       }
       @media (hover: hover) {
-        #scr-ledger .lg-btn:hover {
+        body:not(.pad):not(.keynav) #scr-ledger .lg-btn:hover {
           color: var(--abyss);
           background: var(--bone);
         }
@@ -1878,7 +1886,7 @@
         box-shadow: inset 0 -3px 0 var(--vein);
       }
       @media (hover: hover) {
-        .scr button.card:hover span {
+        body:not(.pad):not(.keynav) .scr button.card:hover span {
           color: inherit;
         }
       }
@@ -1976,15 +1984,16 @@
         letter-spacing: 0;
         color: var(--dim);
       }
-      .scr #layouts button.on {
-        background: var(--bone);
-        color: var(--abyss);
-      }
-      #layouts button.on span {
-        color: #3b4350;
+      /* a picked layout is marked as a picked class card is, never drawn
+         pressed, which is the focus's look (:where keeps the focus's rule
+         the heavier) */
+      .scr :where(#layouts) button.on {
+        border-color: var(--vein);
+        background: rgba(88, 224, 255, 0.12);
+        box-shadow: inset 0 -3px 0 var(--vein);
       }
       @media (hover: hover) {
-        #layouts button:hover:not(:disabled) span {
+        body:not(.pad):not(.keynav) #layouts button:hover:not(:disabled) span {
           color: #3b4350;
         }
         .scr #layouts button:disabled:hover {
@@ -2523,21 +2532,49 @@
           font-size: 15px;
         }
       }
-      /* The selection: the button with the keyboard's focus, or a pad's, is
-         drawn as a pressed one, bone behind abyss, and never as a coloured
-         outline. Last in the sheet and doubled in weight, so it outranks
-         a button's own state (a picked class card, a tab, a layout).
-         What is not a button (a range, a checkbox) keeps an outline, in
-         the buttons' bone. */
-      body .scr button:focus-visible:not(:disabled),
-      body.pad .scr button.padfocus:not(:disabled) {
+      /* The selection: the button with the keyboard's focus, or a pad's.
+         Only one is drawn: while a pad is in use its focus, else the
+         page's own. A button of a line of text is drawn pressed, bone
+         behind abyss, everything inside it taking the dark text. A button
+         with more in it (a ledger row, a class card, a layout box: a
+         second line, a rank letter, a gold "Best", a score) keeps its own
+         colours and is drawn with a bone edge and a soft bone glow, as
+         bone behind it would be too loud (the owner, 2026-12-13). Never a
+         coloured outline. A picked option (.on, .sel) keeps its vein mark
+         under either. Last in the sheet; :not(#_) twice gives the rules
+         the weight of two ids, over any screen's own (the ledger's
+         buttons are styled under #scr-ledger). What is not a button (a
+         range, a checkbox) keeps an outline, in the buttons' bone. */
+      body:not(.pad) .scr button:focus-visible:not(:disabled):not(.lg-row, .card, #layouts button):not(#_):not(#_),
+      body.pad .scr button.padfocus:not(:disabled):not(.lg-row, .card, #layouts button):not(#_):not(#_) {
         background: var(--bone);
         color: var(--abyss);
         outline: none;
       }
-      body .scr button:focus-visible:not(:disabled) span,
-      body.pad .scr button.padfocus:not(:disabled) span {
-        color: #3b4350;
+      body:not(.pad) .scr button:focus-visible:not(:disabled):not(.lg-row, .card, #layouts button):not(#_):not(#_) *,
+      body.pad .scr button.padfocus:not(:disabled):not(.lg-row, .card, #layouts button):not(#_):not(#_) * {
+        color: inherit;
+      }
+      body:not(.pad) .scr button:focus-visible:not(:disabled):is(.lg-row, .card, #layouts button):not(#_):not(#_),
+      body.pad .scr button.padfocus:not(:disabled):is(.lg-row, .card, #layouts button):not(#_):not(#_) {
+        --glow: 0 0 0 1px var(--bone), 0 0 18px rgba(232, 226, 212, 0.4);
+        background: rgba(232, 226, 212, 0.08);
+        border-color: var(--bone);
+        box-shadow: var(--glow);
+        outline: none;
+      }
+      body:not(.pad) .scr button:focus-visible:not(:disabled):is(.card.on, #layouts button.on):not(#_):not(#_),
+      body.pad .scr button.padfocus:not(:disabled):is(.card.on, #layouts button.on):not(#_):not(#_) {
+        background: rgba(88, 224, 255, 0.12);
+        box-shadow: inset 0 -3px 0 var(--vein), var(--glow);
+      }
+      body:not(.pad) .scr button.lg-row.sel:focus-visible:not(#_):not(#_),
+      body.pad .scr button.lg-row.sel.padfocus:not(#_):not(#_) {
+        background: rgba(88, 224, 255, 0.1);
+      }
+      body:not(.pad) .scr button.lg-row.pin:focus-visible:not(#_):not(#_),
+      body.pad .scr button.lg-row.pin.padfocus:not(#_):not(#_) {
+        box-shadow: inset 3px 0 0 var(--ember), var(--glow);
       }
       body.pad .padfocus:not(button) {
         outline: 2px solid var(--bone);

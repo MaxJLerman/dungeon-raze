@@ -179,13 +179,37 @@
   pause screen, because a co-op host's copy buttons come first; on the
   room screen `#coopHost`, or `#coopJoin` when an invite link opened it). The focus is drawn by
   `.padfocus`, styled under `body.pad`: a focused button, the keyboard's
-  (`:focus-visible`) or a pad's, is drawn as a pressed one, bone behind abyss
-  as `:hover` draws it, never as a coloured outline (the owner, 2026-12-13);
-  a range or a checkbox keeps an outline, in bone. The rule is the last of
-  the template's styles and heavier than any button's own state (a picked
-  class card, a tab, a layout), so the focus shows over them; on a layout
-  that is already drawn pressed (`.on`) it looks the same. t8 and t16 check
-  the colours. A range takes left and right.
+  (`:focus-visible`) or a pad's, is never drawn with a coloured outline
+  (the owner, 2026-12-13). A button of a line of text is drawn pressed,
+  bone behind abyss as `:hover` draws it. A button with more in it (a
+  ledger row, a class card, a layout box: `.lg-row`, `.card`, `#layouts
+  button`) keeps its own colours and gets a bone edge and a soft bone glow
+  (`--glow`), as bone behind a rank letter, a gold `Best` and a score was
+  too loud (the owner chose this, style C, from four drawn side by side);
+  a range or a checkbox keeps an outline, in bone. Only one button is ever
+  drawn as selected: under `body.pad` the pad's focus, and neither the
+  page's own focus (which a redrawn list hands back to its new element, as
+  `renderClass` does for a card) nor `:hover` (a mouse resting still);
+  otherwise the page's `:focus-visible`, and the browser's own ring is off.
+  While the keyboard moves the focus (Tab, Enter or an arrow add
+  `body.keynav`, in `09_main.js`; a mouse that moves or presses takes it
+  off) a still mouse's `:hover` is not drawn either. A picked option (a
+  class card, a controller layout, the ledger's chip and row: `.on`,
+  `.sel`) is marked in vein, never drawn pressed, so what is picked and
+  where the focus is stay apart; a picked option with the focus is drawn
+  pressed (or glowing) and keeps any vein bar or tint, and the ledger's
+  pinned row its ember edge. Everything inside a button drawn pressed takes
+  its dark text, whatever colour it has of its own. The rule is the last
+  of the template's styles and weighs two ids (`:not(#_)` twice), over any
+  screen's own (`#scr-ledger`'s buttons). t16's audit puts the focus on
+  every button of every screen, by pad and by keyboard with a mouse
+  resting over a button, and checks the button is bone (or glows, for a
+  row, card or layout box), the only one drawn so, and every text in it
+  4.5:1 or better against what is behind it; t8 checks the gate's
+  menu by keyboard. **A new screen or button needs nothing** but to be a
+  `button` in a `.scr`; give a picked state the vein mark, not bone, and
+  add a button with more than a line of text in it to the glow's list
+  (`:is(.lg-row, .card, #layouts button)` and its `:not()` twin). A range takes left and right.
   The focus a screen opens on does not scroll it (`setFocus` with `scroll`
   false): a screen starts at its top, as `show` leaves it. `PAD.menu` runs
   under touch with no pad listed too, so a focus that scrolled would scroll a

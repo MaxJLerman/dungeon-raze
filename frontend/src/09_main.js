@@ -1044,6 +1044,20 @@ function boot() {
     }
     if (e.code === "Escape" && MENUS.includes(G.state)) menuGoBack();
   });
+  // the keyboard moving the focus (body.keynav) hides the hover of a mouse
+  // resting still, so only the focus is drawn as selected, until the mouse
+  // moves or presses
+  addEventListener(
+    "keydown",
+    (e) => {
+      if (e.code === "Tab" || e.code === "Enter" || e.code.startsWith("Arrow")) document.body.classList.add("keynav");
+    },
+    true,
+  );
+  addEventListener("mousemove", (e) => {
+    if (e.movementX || e.movementY) document.body.classList.remove("keynav");
+  });
+  addEventListener("pointerdown", () => document.body.classList.remove("keynav"), true);
   addEventListener("keyup", (e) => {
     keys[e.code] = false;
     // a browser may press the focused button when Space comes up even with
