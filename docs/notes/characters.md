@@ -1348,7 +1348,7 @@ and 0.21 m off the face; the climb's end and a let-go on clips, the rig's root w
 in cave 99 (its enemies taken away) at the game's camera distance, `sheet-tanker-<pose>`
 three quarters from the mace side for `idle`, `run`, each move's `-wind` (0.6 of the
 wind-up), `-hit` (at `wind`) and `-rec` (half the recovery), `guard`, `dodge`, `hit`,
-`gbreak`, `flask` and `death`, and `<move>-hit-cam` from the game's own camera behind
+`gbreak`, `heal` and `death`, and `<move>-hit-cam` from the game's own camera behind
 the player. Each step asserts only that the pose was drawn rigged with finite
 matrices; the judgement is by eye. What they showed on 2026-12-02: the idle with the
 shield at the side and the mace forward; the run leaning into a sprint; `t1`'s wind-up
@@ -1358,7 +1358,7 @@ its recovery the mace held out to the right; `t3`'s hit the mace coming down ahe
 the helm, its recovery bent over the mace held low ahead; `tbash` the shield brought across in front;
 `trush` a crouched charge with the shield flat ahead (above); the guard with the
 shield across the chest, its face and boss forward; the dodge upside down mid-roll; the
-hit the head thrown back; the guard break the shield flung out to the left; the flask
+hit the head thrown back; the guard break the shield flung out to the left; the heal
 the shield arm raised to the mouth; the death lying on its back on the floor, neither
 sunk nor floating. Nothing clips through the shield arm.
 

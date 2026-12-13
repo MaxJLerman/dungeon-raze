@@ -210,7 +210,7 @@ function layoutAt(W, H, ins, scale, jump) {
     A = { x: W - m - ins.r - P / 2, y: H - m - ins.b - P * 0.433, d: P };
   // The owner's layout, drawn on a OnePlus 13. Each button sits g clear of
   // the one it hangs off, in the direction that layout had: guard on top of
-  // attack and flask on top of guard, heavy at attack's upper left and dodge
+  // attack and heal on top of guard, heavy at attack's upper left and dodge
   // at its lower left, ability left of heavy, lock above ability, and tool
   // above heavy. Lock and tool keep the wider gaps that layout gave them.
   const deg = (d) => (d * Math.PI) / 180;
@@ -221,7 +221,7 @@ function layoutAt(W, H, ins, scale, jump) {
   at.special = hexBeside(at.heavy, u, deg(-162), g);
   at.dodge = hexBeside(A, u, deg(-165), g);
   // Where there is less room, as on the smallest screens, tool slides left
-  // round heavy until it clears flask, and lock slides left round ability
+  // round heavy until it clears heal, and lock slides left round ability
   // until it clears tool.
   const step = Math.PI / 360;
   at.tool = hexRoll(at.heavy, S, deg(83), step, g * 1.85, g, [at.heal, at.guard]);

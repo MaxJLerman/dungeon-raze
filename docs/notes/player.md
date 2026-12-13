@@ -116,7 +116,7 @@
   for every class) is invulnerability from its start; past it the dodge
   only moves the player. A hit inside it is a perfect dodge. A dodge the
   player pressed then ends in `dtail` for `tail` (0.15 s): standing, open to
-  hits, no dodge, guard, flask or tool (those wait in the 0.3 s buffer and
+  hits, no dodge, guard, heal or tool (those wait in the 0.3 s buffer and
   start the frame after it ends; a guard tap is kept in `p.tailGuard` and
   raises the guard, its parry window fresh, as the tail ends). A light in
   the tail executes a staggered enemy in reach, as a light in `free` does,
@@ -154,7 +154,7 @@ hold and not a state: the player keeps fighting.
 - **What it blocks**, while `p.root > 0`:
   - the move input: `playerUpdate` zeroes `ix`, `iz` and `il` after reading
     them, so there is no walk, no sprint (`il > 0` is needed), no class dash
-    (it needs a sprint) and no dodge's way, and in guard, a flask or a
+    (it needs a sprint) and no dodge's way, and in guard, a heal or a
     ranged swing no walking either. It keeps the raw input in `tx`, `tz`,
     `tl`, which the `free` state's turn, `inYaw` (a swing's aim) and the
     Mend read's turn read, so the player still turns. Unrooted they are the
@@ -181,7 +181,7 @@ hold and not a state: the player keeps fighting.
     Execute prompt agrees) and the light attack goes as ever; `startExecute`
     sets `exX`, `exZ` to the player's own place, so the execute state's
     damp moves nothing.
-  Attacks, the heavy, the guard and parry, a flask, tools that do not dash,
+  Attacks, the heavy, the guard and parry, a heal, tools that do not dash,
   the ability (but blink and grapple), an execution within reach and the
   lock all work.
 - **Stillness.** Rooted feet are no move input, so a still healer who is
@@ -362,10 +362,10 @@ tool `mend` and the ability `ward` (named "Guardian"). Both are built (below).
   still down is a move and breaks it.
   - **What keeps it:** no move input. Turning the camera, the lock, a shove
     (knockback) are not move input. Reading Mend (state
-    `mend`), calling the guardian (it changes no state) and drinking a flask
+    `mend`), calling the guardian (it changes no state) and healing
     (`heal`) keep it while there is no move input. Turning in Mend's read by
     the stick or keys keeps it too (the read is rooted and only turns the
-    healer); a flask drunk on the move does not.
+    healer); a heal used on the move does not.
   - **What breaks it:** any move input; any state outside `STILL_KEEP`
     (`attack` for a swing, the heavy and the dash, `dodge`, `guard`,
     `execute`, `held`, `hit`, `dead`, a plaque's `inspect`; the check at the
@@ -444,7 +444,7 @@ block figure is not drawn. The rigged body plays the clips of `RIG_CLIPS`
 (`characters.md`, "Clips and moves"): each move's clip fitted to its `wind`, `act`
 and `rec` so the clip's hit frame is drawn as the active window opens, locomotion
 on the simulation's own `walk` and `speed`, and a clip for the dodge, guard, hit,
-guard break, flask and death. A state or move with no clip (the Tanker's `held` and
+guard break, heal and death. A state or move with no clip (the Tanker's `held` and
 `execute`, every state of a class with no table) is posed by `posePlayer` as before
 and carried onto the rig (`rigFallback`: the hips, chest, head, upper arms and
 thighs, an elbow or knee being the block's arm or leg with a fixed bend). On the

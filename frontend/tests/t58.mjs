@@ -54,7 +54,7 @@ export default [
     // toward the ledge is as the camera looks, with a locked target too
     hang(); cam.yaw = Math.PI / 2; down("right"); c.camera = climb(); hang(); const e = DF.makeEnemy({ type: "husk", x: 6, z: -6, yaw: 0, node: -1 }); G.enemies = [e]; p.lock = e; down("back"); step(); c.locked = p.state === "air"; still(); G.enemies = [];
     // the other presses do nothing there, and one made late in the climb fires on top
-    const idle = (a) => { p.focus = 100; p.tool = 2; p.flasks = 3; p.hp = 50; tap(a); if (a === "guard") down(a); }, same = () => p.focus === 100 && p.tool === 2 && p.flasks === 3 && p.hp === 50;
+    const idle = (a) => { p.focus = 100; p.tool = 2; p.heals = 3; p.hp = 50; tap(a); if (a === "guard") down(a); }, same = () => p.focus === 100 && p.tool === 2 && p.heals === 3 && p.hp === 50;
     for (const a of ["light", "heavy", "guard", "tool", "special", "heal"]) { hang(); idle(a); c["hanging " + a] = stays(0.4) && same(); still(); down("fwd"); step(); still(); idle(a); let held = p.state === "climb"; run(0.1, () => { held = held && p.state === "climb"; }); c["climbing " + a] = held && same(); still(); run(1); }
     hang(); down("fwd"); step(); still(); run(0.3); tap("light"); let swung = false; run(0.4, () => { swung = swung || (p.state === "attack" && p.y === 2.8); }); c.onTop = swung;
     // Jump pressed as the hands catch climbs: the stick may be let go at once

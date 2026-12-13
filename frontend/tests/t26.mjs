@@ -230,10 +230,10 @@ export default [
     on[0] === "none" && on[1] === p.maxHp && on[2] === "none" && on[3] === p.maxHp && on[4] === false;
   return { pass, off, on };`),
   step("god keeps everything full", `
-  const p = G.player; p.posture = p.maxPosture; p.flasks = 0; p.tool = 0; p.focus = 0; p.hp = 1;
+  const p = G.player; p.posture = p.maxPosture; p.heals = 0; p.tool = 0; p.focus = 0; p.hp = 1;
   DF.sim(1 / 60);
-  const out = { hp: p.hp, posture: p.posture, flasks: p.flasks, tool: p.tool, focus: p.focus };
-  return { pass: p.hp === p.maxHp && p.posture === 0 && p.flasks === 3 && p.tool === p.cls.tool.max && p.focus === 100, ...out };`),
+  const out = { hp: p.hp, posture: p.posture, heals: p.heals, tool: p.tool, focus: p.focus };
+  return { pass: p.hp === p.maxHp && p.posture === 0 && p.heals === 3 && p.tool === p.cls.tool.max && p.focus === 100, ...out };`),
   step("god holds through world swaps", `
   DF.enterCave("sewer"); DF.enterHub(); DF.enterCave("cave"); G.player.hp = 0; DF.respawn(); await draw();
   const badge = $("#devBadge"), shown = !!badge && !badge.hidden, btn = $("#devGod").textContent;

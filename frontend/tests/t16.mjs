@@ -1163,13 +1163,13 @@ export default [
   c.boxes = box("shoulder").classList.contains("on") && !box("face").classList.contains("on") && box("custom").disabled && !box("custom").classList.contains("on");
   c.boxText = box("shoulder").textContent.includes("Strike with RB and RT.") && box("face").textContent.includes("Strike with X and Y.");
   c.noGames = !/god of war|jedi|in the style/i.test(q("#scr-controls").textContent) && !/pauses\\./i.test(q("#paneLayout").textContent);
-  c.shoulder = lab("P:5") === "RB Attack · Interact" && lab("P:7") === "RT Heavy attack" && lab("P:2") === "X Flask" && lab("P:3") === "Y Class tool" && lab("P:1") === "B Dodge" && lab("P:6") === "Class ability LT" && lab("P:4") === "Guard and parry LB";
+  c.shoulder = lab("P:5") === "RB Attack · Interact" && lab("P:7") === "RT Heavy attack" && lab("P:2") === "X Heal" && lab("P:3") === "Y Class tool" && lab("P:1") === "B Dodge" && lab("P:6") === "Class ability LT" && lab("P:4") === "Guard and parry LB";
   c.empty = lab("P:0") === "A Jump (not built yet)" && lab("dpad") === "Empty, kept for later abilities D-pad";
   c.sticks = lab("P:10") === "Move · press LS to sprint Left stick" && lab("P:11") === "Right stick Look · press RS to lock on";
   const atk = () => [...document.querySelectorAll("#padDraw .atk")].map((e) => e.dataset.btn).sort().join();
   c.amber = atk() === "P:5,P:7";
   box("face").click();
-  c.picked = DF.padLayout() === "face" && box("face").classList.contains("on") && !box("shoulder").classList.contains("on") && lab("P:2") === "X Attack · Interact" && lab("P:5") === "RB Flask" && atk() === "P:2,P:3";
+  c.picked = DF.padLayout() === "face" && box("face").classList.contains("on") && !box("shoulder").classList.contains("on") && lab("P:2") === "X Attack · Interact" && lab("P:5") === "RB Heal" && atk() === "P:2,P:3";
   c.stillThere = G.state === "controls" && shown(q("#padDraw svg"));
   q("#tabBinds").click(); c.listFollows = shown(q("#binds")) && q('#binds [data-pact="heal"]').textContent === "RB";
   DF.show("title"); DF.openMenu("controls"); c.reopensOnBindings = shown(q("#binds")) && !shown(q("#padDraw"));
@@ -1189,7 +1189,7 @@ export default [
   DF.setPadBind("heal", "P:12"); DF.setPadBind("tool", "P:8"); DF.setPadBind("dodge", "P:17"); DF.PAD_BIND.guard = null; DF.renderControls();
   const all = q("#padDraw").textContent;
   c.custom = DF.padLayout() === "custom" && q('#layouts [data-layout="custom"]').classList.contains("on") && !q('#layouts [data-layout="custom"]').disabled;
-  c.customDraw = lab("P:12") === "Flask D-pad up" && lab("P:8") === "Create Class tool" && lab("P:17") === "Touchpad Dodge" && !/Guard and parry/.test(all) && !/not built yet|kept for later/.test(all) && lab("P:0") === null && lab("P:2") === null;
+  c.customDraw = lab("P:12") === "Heal D-pad up" && lab("P:8") === "Create Class tool" && lab("P:17") === "Touchpad Dodge" && !/Guard and parry/.test(all) && !/not built yet|kept for later/.test(all) && lab("P:0") === null && lab("P:2") === null;
   q('#layouts [data-layout="shoulder"]').click(); c.away = DF.padLayout() === "shoulder" && !q('#layouts [data-layout="custom"]').disabled && lab("P:0") === "✕ Jump (not built yet)";
   q('#layouts [data-layout="custom"]').click(); c.back = DF.padLayout() === "custom" && DF.PAD_BIND.heal === "P:12";
   // a pure function: it draws a table it is handed, and an empty one

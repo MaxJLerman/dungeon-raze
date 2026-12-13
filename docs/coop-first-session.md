@@ -267,7 +267,7 @@ Your friend:
 
 Once in: you start together at the cave's start. Pause does not stop the
 dungeon in co-op, and the pause screen says so. Each of you has your own
-health, flasks and rest points. Dying sends you back to your own last lit
+health, heals and rest points. Dying sends you back to your own last lit
 rest point and brings no enemies back, unless you are both dead at once, in
 which case they all come back. When either of you steps into the exit gate
 after the boss, the run ends for both and the room closes. For another run,

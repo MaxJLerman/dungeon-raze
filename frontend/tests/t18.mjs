@@ -214,7 +214,7 @@ export default [
   step("a code reads in each input's own notation", `
   const s = ["right", "heal", "fwd", "back", "left", "dodge", "tool"], t = (m) => DF.codeText(s, m).join(" ");
   const got = { kb: t("kb"), touch: t("touch"), xbox: t("xbox"), ps: t("ps") };
-  const want = { kb: "D E W S A Space R", touch: "→ FLASK ↑ ↓ ← DODGE TOOL", xbox: "→ X ↑ ↓ ← B Y", ps: "→ □ ↑ ↓ ← ○ △" };
+  const want = { kb: "D E W S A Space R", touch: "→ HEAL ↑ ↓ ← DODGE TOOL", xbox: "→ X ↑ ↓ ← B Y", ps: "→ □ ↑ ↓ ← ○ △" };
   DF.BIND.dodge = "KeyC"; DF.PAD_BIND.heal = "P:0";
   const rebound = DF.codeText(["dodge"], "kb")[0] === "C" && DF.codeText(["heal"], "xbox")[0] === "A";
   Object.assign(DF.BIND, DF.DEFAULT_BINDS); Object.assign(DF.PAD_BIND, DF.DEFAULT_PAD);

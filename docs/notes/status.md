@@ -613,7 +613,7 @@
   added, in three tasks:
   - Two layouts as tables (`PAD_LAYOUTS`): Shoulder attacks, which is the
     default and is the old layout, and Face attacks, with the attacks on
-    Square and Triangle, the flask on R1 and the tool on R2. In both,
+    Square and Triangle, the heal on R1 and the tool on R2. In both,
     Interact is on the attack button, and Cross or A and the D-pad hold
     nothing: the owner is keeping them for a jump and for three or four
     more abilities (1 to 4 on the keyboard). Attack and Interact are the

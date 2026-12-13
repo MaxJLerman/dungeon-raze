@@ -17,9 +17,9 @@
   tap in play and calls `toggleSound` (`zones.md`). `setPadBind` swaps with the action that
   held the code.
 - Layouts. `PAD_LAYOUTS` holds two tables with the keys of `DEFAULT_PAD`:
-  `shoulder` (which is `DEFAULT_PAD`: attacks on R1 and R2, flask on
+  `shoulder` (which is `DEFAULT_PAD`: attacks on R1 and R2, heal on
   Square, tool on Triangle) and `face` (attacks on Square and Triangle,
-  flask on R1, tool on R2). In both, Interact is on the attack button,
+  heal on R1, tool on R2). In both, Interact is on the attack button,
   Cross or A (`P:0`) holds nothing, kept for the jump, and the D-pad holds
   nothing, kept for the abilities to come. No layout's name is saved:
   `padLayout()` compares `PAD_BIND` with each table and answers `shoulder`,
@@ -53,8 +53,8 @@
   given the live `PAD_BIND`, so the drawing is always what the pad does
   now, a custom set included. Every label is a `<text data-code="P:n">` and
   every button shape has `data-btn="P:n"`. A button's label is the names of
-  the actions on it in `ACTIONS` order, joined with a middle dot (`heal`
-  reads Flask and `mute` Sound). The sticks always read Move and Look, with
+  the actions on it in `ACTIONS` order, joined with a middle dot (`mute`
+  reads Sound). The sticks always read Move and Look, with
   what their press does after it. A button holding `light` or `heavy` has
   the class `atk` and is drawn in ember. The D-pad is one cross with four
   arms over it (`.arm`, `data-btn` `P:12` to `P:15`) that draw nothing
@@ -239,7 +239,7 @@
   ends. Esc or P also pause whenever the pointer is not locked, which is always
   so for a pad player. Under touch the rules in `touch.md` apply.
 - With touch on and a pad connected, `TOUCH.update` sets `body.padhide`, which
-  hides the buttons and the stick. The flask and tool counts are shown again,
+  hides the buttons and the stick. The heal and tool counts are shown again,
   because no button shows them. `classify` stops treating those areas as
   controls so a finger there turns the camera. The buttons come back when the
   pad is unplugged, when `OPT.padHideTouch` (on by default) is turned off or

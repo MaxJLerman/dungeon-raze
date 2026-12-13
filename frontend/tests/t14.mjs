@@ -204,10 +204,10 @@ export default [
     const cnt = (act) => { const e = el.querySelector('.cnt[data-act="' + act + '"]'); return e ? e.textContent : null; };
     const empty = (act) => poly(act).classList.contains("empty");
     const c = {};
-    p.flasks = 2; await draw();
-    c.flaskCount = cnt("heal") === "2"; c.flaskFull = !empty("heal");
-    p.flasks = 0; await draw();
-    c.flaskEmpty = empty("heal");
+    p.heals = 2; await draw();
+    c.healCount = cnt("heal") === "2"; c.healFull = !empty("heal");
+    p.heals = 0; await draw();
+    c.healEmpty = empty("heal");
     p.focus = 0; await draw();
     c.abilityEmpty = empty("special");
     p.focus = p.cls.special.cost; await draw();

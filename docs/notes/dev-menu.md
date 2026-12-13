@@ -222,7 +222,7 @@
   `grabPlayer`, `rootPlayer` (a root crawler's snare, `player.md`),
   `blotPlayer` (the Grove's ink blots, `grove.md`) and `tripSpike` (the Pale
   Mother's burst, `d-enemies.md`) refuse, and `DEV.tick()`
-  at the end of `update` keeps health, flasks (3), tool charges and
+  at the end of `update` keeps health, heals (3), tool charges and
   focus (100) full and guard posture at 0. `#devBadge` ("GOD") shows at the top of the screen while
   it is on. A new way of hurting, holding, rooting or blotting the player
   must go through those four functions, as it already must.
