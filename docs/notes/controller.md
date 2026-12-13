@@ -156,7 +156,12 @@
   repeating after 0.35 s and then every 0.12 s, `P:0` presses it and `P:1`
   clicks that screen's `[data-back]` button, or on the gate's question
   (`enter`, `zones.md`) its Stay out button, `#btnStay`; that screen opens
-  on `#btnEnter`. On the ledger (`ledger`, `score.md`) B clicks its
+  on its `data-padfirst` button, the first open row of the gate's menu (or
+  `#btnEnter` with the menu switched off). The d-pad moves through the
+  menu's rows as through any screen's buttons: a sealed row is `disabled`,
+  so `PAD.focusables` skips it, and `PAD.setFocus` scrolls the focused row
+  into the list's view (`nearest`), down past the last row to Random and
+  Stay out. On the ledger (`ledger`, `score.md`) B clicks its
   `[data-back]` button, `#btnLedgerBack`, which is play (A and B do
   nothing inside its guard; the press that opened it at the lectern is
   Interact, on the attack button since the layouts, which a menu does not
@@ -173,7 +178,41 @@
   solo opened it, because class cards come first; `#btnResume` on the
   pause screen, because a co-op host's copy buttons come first; on the
   room screen `#coopHost`, or `#coopJoin` when an invite link opened it). The focus is drawn by
-  `.padfocus`, styled under `body.pad`. A range takes left and right.
+  `.padfocus`, styled under `body.pad`: a focused button, the keyboard's
+  (`:focus-visible`) or a pad's, is never drawn with a coloured outline
+  (the owner, 2026-12-13). A button of a line of text is drawn pressed,
+  bone behind abyss as `:hover` draws it. A button with more in it (a
+  ledger row, a class card, a layout box: `.lg-row`, `.card`, `#layouts
+  button`) keeps its own colours and gets a bone edge and a soft bone glow
+  (`--glow`), as bone behind a rank letter, a gold `Best` and a score was
+  too loud (the owner chose this, style C, from four drawn side by side);
+  a range or a checkbox keeps an outline, in bone. Only one button is ever
+  drawn as selected: under `body.pad` the pad's focus, and neither the
+  page's own focus (which a redrawn list hands back to its new element, as
+  `renderClass` does for a card) nor `:hover` (a mouse resting still);
+  otherwise the page's `:focus-visible`, and the browser's own ring is off.
+  While the keyboard moves the focus (Tab, Enter or an arrow add
+  `body.keynav`, in `09_main.js`; a mouse that moves or presses takes it
+  off) a still mouse's `:hover` is not drawn either. A picked option (a
+  class card, a controller layout, the ledger's chip and row: `.on`,
+  `.sel`) is marked in vein, never drawn pressed, so what is picked and
+  where the focus is stay apart; a picked option with the focus is drawn
+  pressed (or glowing) and keeps any vein bar or tint, and the ledger's
+  pinned row its ember edge. The mouse over a picked option keeps its vein
+  edge and deepens its blue (`rgba(30, 130, 175, 0.35)`) instead of taking
+  the plain hover, so the player sees both that it is picked and that the
+  mouse is on it (the owner, 2026-12-13; t16). Everything inside a button drawn pressed takes
+  its dark text, whatever colour it has of its own. The rule is the last
+  of the template's styles and weighs two ids (`:not(#_)` twice), over any
+  screen's own (`#scr-ledger`'s buttons). t16's audit puts the focus on
+  every button of every screen, by pad and by keyboard with a mouse
+  resting over a button, and checks the button is bone (or glows, for a
+  row, card or layout box), the only one drawn so, and every text in it
+  4.5:1 or better against what is behind it; t8 checks the gate's
+  menu by keyboard. **A new screen or button needs nothing** but to be a
+  `button` in a `.scr`; give a picked state the vein mark, not bone, and
+  add a button with more than a line of text in it to the glow's list
+  (`:is(.lg-row, .card, #layouts button)` and its `:not()` twin). A range takes left and right.
   The focus a screen opens on does not scroll it (`setFocus` with `scroll`
   false): a screen starts at its top, as `show` leaves it. `PAD.menu` runs
   under touch with no pad listed too, so a focus that scrolled would scroll a

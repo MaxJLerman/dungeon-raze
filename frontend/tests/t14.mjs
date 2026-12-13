@@ -897,4 +897,37 @@ export default [
     c.same = location.href === href;
     DF.play(); await draw(); await leaveFs();
     return { pass: Object.values(c).every((v) => v === true), ...c };`),
+  step("a long list scrolls by finger and keeps its buttons in view", `
+    const scr = document.getElementById("scr-enter"), list = document.getElementById("enterList");
+    const row = (id) => list.querySelector('.gaterow[data-gate="' + id + '"]');
+    const mid = (e) => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+    const inView = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth; };
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    // six live test gates after E's four, for the length of the step
+    const at = DF.GATES.indexOf(DF.rankGates("E").at(-1)) + 1, add = [...Array(6)].map((_, i) => ({ id: "t" + i, rank: "E", name: "Test Gate " + i, live: true, two: false, big: false }));
+    DF.GATES.splice(at, 0, ...add); for (const g of add) DF.GATE_BY_ID[g.id] = g;
+    const c = {};
+    try {
+      DF.resetCleared(); DF.enterHub(); DF.show("play"); TOUCH.release();
+      const q = G.world.portals[0], o = DF.portalFront(q, -0.25), p = G.player; p.x = o.x; p.z = o.z; DF.sim(0.1);
+      for (let i = 0; i < 60 && !scr.classList.contains("show"); i++) await draw();
+      await sleep(420);
+      const R = document.getElementById("btnRandom"), S = document.getElementById("btnStay");
+      c.shown = scr.classList.contains("show"); c.long = list.scrollHeight > list.clientHeight + 20; c.btns = inView(R) && inView(S);
+      // at least two and a half rows show, so the list reads as a list
+      c.rows = list.clientHeight >= 2.5 * (row("cave").offsetHeight + 6);
+      // a finger dragged up over the list scrolls it and picks nothing
+      const [x, y] = mid(row("sewer"));
+      await T.down(1, x, y); for (let i = 1; i <= 6; i++) await T.move(1, x, y - i * 20); await T.up(1);
+      await sleep(300); await draw();
+      c.scrolled = list.scrollTop > 0; c.still = G.state === "enter" && !G.trans && !!G.ask; c.btns2 = inView(R) && inView(S);
+      // a tap on a row picks it
+      list.scrollTop = 0; await draw();
+      const [sx, sy] = mid(row("sewer")); await T.down(2, sx, sy); await T.up(2); await sleep(100);
+      c.tap = !!G.trans && G.trans.gate === "sewer";
+    } finally {
+      DF.GATES.splice(at, 6); for (const g of add) delete DF.GATE_BY_ID[g.id];
+      G.trans = null; G.fade = 0; DF.gateAnswer(false); DF.enterHub(); DF.show("play"); await leaveFs();
+    }
+    return { pass: Object.values(c).every((v) => v === true), ...c, st: list.scrollTop };`),
 ];

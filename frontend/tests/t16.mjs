@@ -404,6 +404,186 @@ export default [
   c.stick = DF.PAD.focus !== a && ctr(DF.PAD.focus)[0] > ax;
   DF.show("title");
   return { pass: Object.values(c).every(Boolean), c };`),
+  step("the gate's menu by controller", `
+  const tap = (b) => { pads(mk({ b: { [b]: 1 } })); tick(1); pads(mk()); tick(2); };
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const scr = document.getElementById("scr-enter"), list = document.getElementById("enterList");
+  const row = (id) => list.querySelector('.gaterow[data-gate="' + id + '"]');
+  const inList = (e) => { const r = e.getBoundingClientRect(), b = list.getBoundingClientRect(); return r.top >= b.top - 1 && r.bottom <= b.bottom + 1; };
+  // six live test gates after E's four, for the length of the step
+  const at = DF.GATES.indexOf(DF.rankGates("E").at(-1)) + 1, add = [...Array(6)].map((_, i) => ({ id: "t" + i, rank: "E", name: "Test Gate " + i, live: true, two: false, big: false }));
+  DF.GATES.splice(at, 0, ...add); for (const g of add) DF.GATE_BY_ID[g.id] = g;
+  const ask = async () => { const q = G.world.portals[0], o = DF.portalFront(q, -0.25), p = G.player; p.x = o.x; p.z = o.z; p.state = "free"; G.askOff = false;
+    tick(6); for (let i = 0; i < 60 && !scr.classList.contains("show"); i++) await draw(); tick(2); return scr.classList.contains("show"); };
+  const c = {};
+  try {
+    DF.resetCleared(); DF.enterHub(); DF.show("play"); DF.PAD.setActive(true); pads(mk()); tick(2);
+    c.shown = await ask(); c.first = DF.PAD.focus === row("cave");
+    tap(13); c.sewer = DF.PAD.focus === row("sewer");
+    // the sealed rows are skipped
+    tap(13); c.skips = DF.PAD.focus === row("t0");
+    tap(13); c.t1 = DF.PAD.focus === row("t1") && inList(row("t1"));
+    for (let i = 0; i < 12 && DF.PAD.focus && DF.PAD.focus.classList.contains("gaterow"); i++) tap(13);
+    c.last = list.scrollTop > 0 && inList(row("t5"));
+    if (DF.PAD.focus === document.getElementById("btnStay")) tap(14);
+    c.random = DF.PAD.focus === document.getElementById("btnRandom");
+    await sleep(420); tap(0); c.a = G.ask === null && !!G.trans && ["cave", "sewer", "t0", "t1", "t2", "t3", "t4", "t5"].includes(G.trans.gate);
+    G.trans = null; G.fade = 0; DF.enterHub(); DF.show("play"); pads(mk()); tick(2);
+    c.shown2 = await ask(); await sleep(420); tap(1); c.b = G.ask === null && G.state === "play" && G.player.state === "dodge" && !G.trans;
+  } finally {
+    DF.GATES.splice(at, 6); for (const g of add) delete DF.GATE_BY_ID[g.id];
+    pads(mk()); tick(2); DF.PAD.setActive(false); DF.resetCleared(); DF.show("title");
+  }
+  return { pass: Object.values(c).every(Boolean), c };`),
+  step("the focus looks pressed, with no coloured outline", `
+  const tap = (b) => { pads(mk({ b: { [b]: 1 } })); tick(1); pads(mk()); tick(2); };
+  const BONE = "rgb(232, 226, 212)", ABYSS = "rgb(5, 7, 12)";
+  const look = (e) => { const s = getComputedStyle(e); return { bg: s.backgroundColor, fg: s.color, ol: s.outlineStyle, olc: s.outlineColor }; };
+  const pressed = (e) => { const l = look(e); return l.bg === BONE && l.fg === ABYSS && l.ol === "none"; };
+  // a card, a layout box or a ledger row (more than a line of text) is drawn
+  // with a bone edge and glow instead, keeping its own colours
+  const glow = (e) => { const s = getComputedStyle(e); return s.backgroundColor !== "rgb(232, 226, 212)" && s.borderTopColor === "rgb(232, 226, 212)" && /rgba?\\(232, 226, 212[^)]*\\) 0px 0px 18px/.test(s.boxShadow); };
+  const c = {}, look0 = {};
+  // the main menu: the focused button is drawn as pressed, the others are not
+  DF.show("title"); DF.PAD.setActive(true); pads(mk()); tick(2); await draw();
+  const f0 = DF.PAD.focus; look0.title = look(f0);
+  c.title = !!f0 && f0.tagName === "BUTTON" && pressed(f0);
+  c.others = [...document.querySelectorAll("#scr-title button")].filter((b) => b !== f0 && b.getClientRects().length).every((b) => !pressed(b));
+  // a class card
+  DF.show("pause"); DF.openMenu("class"); pads(mk()); tick(2); await draw();
+  const card = DF.PAD.focus; look0.card = card && look(card);
+  c.card = !!card && card.classList.contains("card") && glow(card) && !pressed(card) && getComputedStyle(card).outlineStyle === "none";
+  // a range or a checkbox keeps an outline, in the button's white
+  DF.openMenu("controls"); pads(mk()); tick(2);
+  const inp = [...document.querySelectorAll("#scr-controls input")].find((e) => e.getClientRects().length);
+  if (inp) { DF.PAD.setFocus(inp); await draw(); const l = look(inp); look0.input = l; c.input = l.ol !== "none" && l.olc === BONE; } else c.input = true;
+  DF.show("title"); pads(mk()); tick(2); DF.PAD.setActive(false);
+  return { pass: Object.values(c).every(Boolean), c, look0 };`),
+  step("with a pad in use only its focus is drawn, and a picked option is not drawn as the focus", `
+  const BONE = "rgb(232, 226, 212)", ABYSS = "rgb(5, 7, 12)";
+  const look = (e) => { const s = getComputedStyle(e); return { bg: s.backgroundColor, fg: s.color, sh: s.boxShadow }; };
+  const pressed = (e) => { const l = look(e); return l.bg === BONE && l.fg === ABYSS; };
+  const glow = (e) => { const s = getComputedStyle(e); return s.backgroundColor !== "rgb(232, 226, 212)" && s.borderTopColor === "rgb(232, 226, 212)" && /rgba?\\(232, 226, 212[^)]*\\) 0px 0px 18px/.test(s.boxShadow); };
+  const q = (s) => document.querySelector(s), c = {}, got = {};
+  // the class screen from Play solo: the page's own focus left on the picked
+  // card, as a redrawn list leaves it, after a key, so the browser marks it
+  DF.show("title"); DF.openMenu("class"); pads(mk()); tick(2); await draw();
+  const picked = q("#scr-class .card.on");
+  await __key("Shift"); picked.focus();
+  DF.PAD.setActive(true); DF.PAD.setFocus(q("#btnPlay")); await draw();
+  // turning the pad on redraws the cards, and the page's focus goes to the new one
+  const picked2 = q("#scr-class .card.on"); c.refocused = document.activeElement === picked2;
+  c.marked = picked2.matches(":focus-visible"); got.picked = look(picked2); got.play = look(q("#btnPlay"));
+  c.onlyPad = !pressed(picked2) && !glow(picked2) && pressed(q("#btnPlay"));
+  // and no ring of the browser's own around it
+  c.noRing = getComputedStyle(picked2).outlineStyle === "none";
+  // the picked card keeps its mark, apart from the focus
+  c.pickedMark = /88, 224, 255/.test(got.picked.sh);
+  // a picked controller layout, not focused: marked as picked, not pressed
+  DF.openMenu("controls"); pads(mk()); tick(2); q("#tabLayout").click(); await draw();
+  const lay = q("#layouts button.on"), other = [...document.querySelectorAll("#layouts button:not(.on):not(:disabled)")][0];
+  DF.PAD.setFocus(other); await draw(); got.lay = look(lay);
+  c.layPicked = !!lay && !pressed(lay) && !glow(lay) && /88, 224, 255/.test(got.lay.sh) && glow(other);
+  // the picked layout with the focus on it is drawn pressed, keeping its mark
+  DF.PAD.setFocus(lay); await draw(); got.layF = look(lay);
+  // the picked layout with the focus glows and keeps its vein bar
+  c.layBoth = glow(lay) && /88, 224, 255/.test(got.layF.sh);
+  q("#tabBinds").click(); DF.show("title"); pads(mk()); tick(2); DF.PAD.setActive(false);
+  return { pass: Object.values(c).every(Boolean), c, got };`),
+  step("every button reads clearly with the focus on it, on every screen, by pad and by keyboard", `
+  const q = (s) => document.querySelector(s);
+  const rgba = (c) => { const m = c.match(/[\\d.]+/g) || [0, 0, 0, 0]; return [+m[0], +m[1], +m[2], m[3] === undefined ? 1 : +m[3]]; };
+  const lum = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+  const over = (top, under) => { const a = top[3]; return [0, 1, 2].map((i) => top[i] * a + under[i] * (1 - a)); };
+  const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  // the colour behind an element inside the button: the nearest opaque-ish
+  // background up to the button, laid over the button's own
+  const behind = (e, btn) => { const stack = []; for (let n = e; n && n !== btn.parentElement; n = n.parentElement) { const c = rgba(getComputedStyle(n).backgroundColor); if (c[3] > 0) stack.push(c); }
+    let col = [5, 7, 12]; for (let i = stack.length - 1; i >= 0; i--) col = over(stack[i], col); return col; };
+  const glow = (e) => { const s = getComputedStyle(e); return s.backgroundColor !== "rgb(232, 226, 212)" && s.borderTopColor === "rgb(232, 226, 212)" && /rgba?\\(232, 226, 212[^)]*\\) 0px 0px 18px/.test(s.boxShadow); };
+  const bad = [], counts = {};
+  const audit = (scr, how) => {
+    const list = DF.PAD.focusables().filter((e) => e.tagName === "BUTTON");
+    counts[scr + "/" + how] = list.length;
+    for (const b of list) {
+      if (how === "pad") DF.PAD.setFocus(b, list, false); else b.focus({ preventScroll: true });
+      const name = scr + "/" + how + ":" + (b.id || b.dataset.gate || b.dataset.cls || b.dataset.layout || b.textContent.trim().slice(0, 20));
+      const bs = getComputedStyle(b), rich = b.matches(".lg-row, .card, #layouts button");
+      // a button of a line of text is drawn pressed; a ledger row, a class
+      // card or a layout box glows instead, keeping its colours
+      if (rich ? !glow(b) : bs.backgroundColor !== "rgb(232, 226, 212)") { bad.push(name + (rich ? " no glow " + bs.boxShadow : " bg " + bs.backgroundColor)); continue; }
+      // nothing else on the screen is drawn as the focus is, a picked option included
+      const twins = list.filter((o) => o !== b && (getComputedStyle(o).backgroundColor === "rgb(232, 226, 212)" || glow(o)));
+      if (twins.length) bad.push(name + " drawn as the focus too: " + twins.map((o) => o.id || o.textContent.trim().slice(0, 14)).join(", "));
+      const walk = document.createTreeWalker(b, NodeFilter.SHOW_TEXT);
+      for (let t = walk.nextNode(); t; t = walk.nextNode()) {
+        if (!t.textContent.trim()) continue;
+        const el = t.parentElement, st = getComputedStyle(el);
+        if (st.visibility === "hidden" || el.getClientRects().length === 0) continue;
+        let op = 1; for (let n = el; n && n !== b.parentElement; n = n.parentElement) op *= +getComputedStyle(n).opacity;
+        const bg = behind(el, b), fg = over(rgba(st.color), bg), r = ratio(fg, bg);
+        if (op < 0.95 || r < 4.5) bad.push(name + " '" + t.textContent.trim().slice(0, 14) + "' " + st.color + " on " + bg.map(Math.round).join(",") + " ratio " + r.toFixed(2) + (op < 0.95 ? " opacity " + op : ""));
+      }
+    }
+  };
+  // the mouse rests over the screen's first button, as a still mouse may,
+  // while the pad and then the keyboard (its Tab) move the focus
+  const both = async (scr) => { await draw(); const f = DF.PAD.focusables().find((e) => e.tagName === "BUTTON");
+    if (f) { const r = f.getBoundingClientRect(); await __mouse(r.left + r.width / 2, r.top + r.height / 2); }
+    DF.PAD.setActive(true); audit(scr, "pad"); DF.PAD.setActive(false); DF.PAD.setFocus(null); await __key("Tab"); await draw(); audit(scr, "key"); await __mouse(2, 2); };
+  const rec = (gate, cls, at, o = {}) => ({ v: 1, mode: "gate", at, gate, rank: (DF.gateDef(gate) || {}).rank, twist: null, cls, coop: false, mate: null, secs: 300, score: 1200, tier: 2, long: 6, broke: 1,
+    kills: { rat: 3 }, landed: 20, dealt: 400, taken: 60, parry: 0, dodge: 0, deaths: 0, boss: null, ...o });
+  pads(mk()); tick(2);
+  try {
+    DF.show("title"); await both("title");
+    DF.openMenu("class"); await both("class");
+    DF.show("title"); q("#btnSolo") && q("#btnSolo").click(); await draw(); if (q("#scr-class").classList.contains("show")) await both("class-solo");
+    DF.show("title"); DF.openMenu("controls"); await both("controls-binds");
+    q("#tabLayout").click(); await both("controls-layout"); q("#tabBinds").click();
+    DF.show("title"); DF.openMenu("howto"); await both("howto");
+    DF.show("title"); DF.openMenu("coop"); await both("coop");
+    if (DF.DEV) { DF.show("title"); DF.openMenu("dev"); await both("dev"); }
+    DF.runsDrop(); DF.runsAdd(rec("sewer", "fighter", Date.now() - 9e6, { score: 86485 })); DF.runsAdd(rec("cave", "assassin", Date.now() - 8e6, { score: 129390 }));
+    DF.resetCleared(); DF.setClass("fighter"); DF.enterHub(); DF.show("play"); DF.ledgerOpen(); for (let i = 0; i < 30 && !q("#scr-ledger").classList.contains("show"); i++) await draw();
+    await new Promise((r) => setTimeout(r, 420)); await both("ledger");
+    DF.show("play"); DF.show("pause"); await both("pause");
+    DF.show("dead"); await both("dead");
+    DF.show("win"); await both("win");
+    DF.show("abandon"); await both("abandon");
+    DF.show("play"); DF.enterHub(); DF.show("play");
+    const o = DF.portalFront(G.world.portals[0], -0.25); G.player.x = o.x; G.player.z = o.z; DF.sim(0.1);
+    for (let i = 0; i < 30 && !q("#scr-enter").classList.contains("show"); i++) await draw(); await both("enter");
+    DF.gateAnswer(false); DF.sim(1);
+  } finally {
+    DF.runsDrop(); DF.show("title"); pads(mk()); tick(2); DF.PAD.setActive(false);
+  }
+  return { pass: bad.length === 0 && Object.keys(counts).length >= 20, bad: bad.slice(0, 40), n: bad.length, counts };`),
+  step("the mouse over a picked option deepens its blue and keeps its edge", `
+  const q = (s) => document.querySelector(s), c = {}, got = {};
+  const VEIN = "rgb(88, 224, 255)", DEEP = "rgba(30, 130, 175, 0.35)";
+  const over = async (e) => { const r = e.getBoundingClientRect(); await __mouse(r.left + r.width / 2 + 3, r.top + r.height / 2); await __mouse(r.left + r.width / 2, r.top + r.height / 2); await draw(); };
+  const deep = (k, e) => { const s = getComputedStyle(e); got[k] = { bg: s.backgroundColor, bd: s.borderTopColor, fg: s.color }; return s.backgroundColor === DEEP && s.borderTopColor === VEIN && s.color === "rgb(232, 226, 212)"; };
+  const plain = (e) => getComputedStyle(e).backgroundColor !== DEEP;
+  const rec = (gate, cls, at, o = {}) => ({ v: 1, mode: "gate", at, gate, rank: (DF.gateDef(gate) || {}).rank, twist: null, cls, coop: false, mate: null, secs: 300, score: 1200, tier: 2, long: 6, broke: 1,
+    kills: { rat: 3 }, landed: 20, dealt: 400, taken: 60, parry: 0, dodge: 0, deaths: 0, boss: null, ...o });
+  pads(mk()); tick(2); DF.PAD.setActive(false);
+  try {
+    DF.show("title"); DF.openMenu("class"); await draw();
+    const card = q("#scr-class .card.on"); c.cardPlain = plain(card); await over(card); c.card = deep("card", card);
+    // a card not picked still takes the plain hover
+    const other = q("#scr-class .card:not(.on)"); await over(other); c.otherCard = getComputedStyle(other).backgroundColor === "rgb(232, 226, 212)";
+    DF.openMenu("controls"); q("#tabLayout").click(); await draw();
+    const lay = q("#layouts button.on"); await over(lay); c.layout = deep("layout", lay);
+    c.laySub = getComputedStyle(lay.querySelector("span")).color !== "rgb(59, 67, 80)";
+    q("#tabBinds").click();
+    DF.runsDrop(); DF.runsAdd(rec("sewer", "fighter", Date.now() - 9e6)); DF.runsAdd(rec("cave", "assassin", Date.now() - 8e6));
+    DF.resetCleared(); DF.setClass("fighter"); DF.enterHub(); DF.show("play"); DF.ledgerOpen(); for (let i = 0; i < 30 && !q("#scr-ledger").classList.contains("show"); i++) await draw();
+    const row = q("#scr-ledger .lg-row.sel"); await over(row); c.row = deep("row", row);
+    const chip = q("#scr-ledger .lg-chip.on"); await over(chip); c.chip = deep("chip", chip);
+  } finally {
+    await __mouse(2, 2); DF.runsDrop(); DF.show("title");
+  }
+  return { pass: Object.values(c).every(Boolean), c, got };`),
   step("holding repeats", `
   DF.show("controls"); pads(mk()); tick(2);
   let n = 0; const o = DF.PAD.step; DF.PAD.step = function (d) { n++; return o.call(this, d); };

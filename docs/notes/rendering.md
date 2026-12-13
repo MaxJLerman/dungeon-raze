@@ -13,32 +13,24 @@
   `07_render.js`: the player's lamp first, then shrines, gate, flashes, the
   boss (not while it is hidden), then the world's lights nearest a point
   7 m ahead of the player along the camera's yaw (crystals, the sewer's
-  lamps, the hall's braziers and arches). **In the hall** (`w.hub`) a light
+  lamps, the hall's braziers and portals). **In the hall** (`w.hub`) a light
   is ranked by how far its reach falls short of that point (distance less
   radius), not by distance: the hall's braziers reach 17 m and its wash 22,
-  the library's lights 8 to 10 and an open arch's at most 10, and by distance the
+  the library's lights 8 to 10 and an open portal's 15, and by distance the
   library's corridor brazier would crowd the hall's own out at the arrival
-  point. Before that, the lights of the part of the hall the player stands
-  in rank first: each hall light carries `area` and the hall's world has
-  `areaAt(x, z)` (`"hall"`, `"library"`, `"room E"`, `"corridor E"` and
-  so on, `zones.md`), so in a rank's room its own seven (its arches', its
-  brazier's, its crystal's and its sconce's) are all drawn whatever the
-  hall's braziers reach, and in a corridor its own sconces. Ranked so,
-  every one of the hall's own lights (four braziers and the wash) is drawn
-  at the arrival point facing the mouths, the library's own in the
-  library, and a room's and a corridor's own in them (t35 checks all of
-  them). No light of a rank's reaches a floor but its own room's and
-  corridor's (its reach is cut short of every other floor, `hubReach`,
-  `zones.md`).
+  point. Ranked so, every one of the hall's own lights (four braziers and
+  the wash) is drawn at the arrival point facing the portals, and the
+  library's own in the library (t35). A world may give `areaAt(x, z)` and
+  its lights an `area`, and then the lights of the player's own area rank
+  first; no world does since the rank rooms went.
   Every other world ranks by distance as before, so its pictures do not
   change. `DF.buildLights` runs it for a test, which can wrap
   `DF.R.setLights` to see the list.
 - A world's halos (`w.halos`, `{ x, y, z, c, s }`) that are not a lamp's
   are each drawn as a glow of size 1.9 at its point, scaled by `s / 1.5`
-  (the cave's crystals and the hall's braziers have `s` 1.5, so only the
-  hall's sconces are drawn smaller). In the hall a
+  (the cave's crystals and the hall's braziers have `s` 1.5). In the hall a
   halo is a flame too: four sprites rising from 0.1 under its `y`, scaled
-  the same way (a brazier's `y` 1.3, a sconce's 2.48 with `s` 0.8).
+  the same way (a brazier's `y` 1.3).
 - `uToon` switches characters to three-step lighting. The world uses smooth
   wrapped lighting.
 - Effects go through `R.sprite`, `R.ribbon`, `R.ring` and `R.blob`. They are
@@ -385,6 +377,23 @@
   round the calls (Stillness's half fade, a dead mate, an away mate's missing
   rim, the trip at 0) is as it was.
 - `R.toScreen(x, y, z)` projects to CSS pixels for HUD elements.
+- **Labels** (`R.label`, `R.tex`, `R.freeTex`; the hall's and the library's,
+  `zones.md`, "Labels"). `R.tex(canvas)` makes an image of a 2D canvas,
+  premultiplied (`{ t, w, h }`); `R.label(im, x, y, z, ax, ay, a)` queues it
+  for this frame at a point, `ax`, `ay` the share of its width and height
+  from its top left that sits on the point, at most 32 a frame. `end()`
+  draws them after the effects with their own small program (`VS_LBL`,
+  `FS_LBL`): a card facing the screen, its own size in the canvas's pixels
+  (the image is painted at the canvas's pixel ratio), the point snapped to a
+  whole pixel so the text is as sharp as the page's, blended over what is
+  drawn, depth tested and writing no depth. Every corner takes one depth,
+  that of the point moved 0.3 m toward the camera: so a body or a wall in
+  front hides it, and the board a letter hangs on does not (the library's
+  boards lean out, and their tops stand nearer than the letter's point: at
+  the point's own depth the upper half of C, D and E was cut off). In the
+  co-op host copy (`02`), but only page code calls them. Looks:
+  `frontend/shots/lbl-lib-back.png`, `lbl-lib-side.png`, `lbl-hall.png`, `lbl-hall-near.png`
+  (taken by hand, not by a test script).
 
 ## The skinned program (`07j_skin.js`)
 

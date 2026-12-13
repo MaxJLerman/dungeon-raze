@@ -16,11 +16,11 @@
 - Touch controls for phones and tablets were added on branch
   `feat/touch-controls`, tested under Chromium device emulation only. No
   phone has been played on yet.
-- The game starts in a base of operations: a built hall with six corridors,
-  one for each rank, E to S, and a training dummy. A corridor leads to a room
-  of four arches, one for each gate of the rank (`GATES`, 24 gates, three
-  built). E's room holds the cave and the sewer, D's the Grove. A higher rank's corridor
-  opens once any gate of the rank below has had its boss killed and while the
+- The game starts in a base of operations: a built hall with six portals,
+  one for each rank, E to S, and a training dummy. Stepping into a portal asks
+  which gate of the rank to enter, or a random one (`GATES`, 24 gates, three
+  built). E's portal leads to the cave and the sewer, D's to the Grove. A
+  higher rank's portal opens once any gate of the rank below has had its boss killed and while the
   rank has a built gate: D opens with Glowcap Grove, which is live, and C to
   S stay sealed until a gate of theirs is built. Ranks
   carry no difficulty or rewards yet; the owner wants enemy difficulty and
@@ -993,6 +993,21 @@
     API at a tenth of the size) or a small `h()` helper first. A website of its
     own for leaderboards and accounts, outside the game, may use any framework,
     as it does not touch the game's build.
+- Branch `feat/rank-portals` (2026-12-13, off `main`) takes the rank rooms
+  of `feat/gate-rooms` out of the hall at the owner's asking: they were small
+  rooms hung off an already small wall. The hall has its six portals again,
+  one a rank, rebuilt by hand from the hall before the rooms (`a68d3d3`), and
+  a portal no longer stands for a gate. Stepping into an open one opens the
+  gate's menu: the rank's gates in `GATES`' order, the unbuilt ones greyed and
+  "Sealed", then Random (a random open gate, `gatePick`) and Stay out. The
+  list scrolls by the wheel, a mouse drag (one that scrolls picks nothing), a
+  finger and the controller, and is built for six or more gates a rank, which
+  the owner plans. Inside, the dungeon is named as before. The menu is
+  groundwork for a bigger world of a live service, whose portals are to be
+  scattered and send the player to a random dungeon of their rank without
+  saying which: `HUB_OPT.pick` off (the dev menu's Gate menu switch) gives the
+  old question, Enter (random) or Stay out. Co-op still goes to the cave. The
+  design is `docs/superpowers/specs/2026-12-13-rank-portals-design.md`.
 - Branch `chore/frontend-folder` (2026-12-12, off `main` at `6ec861c`) moves
   the page project into `frontend/`, so that the backend can sit beside it in
   `backend/`: the sources, the template, `assets/`, `build.mjs`, `test.mjs`,
@@ -1013,7 +1028,7 @@
    `feat/d-enemies`, `feat/d-enemies-water`, `feat/crocodile`,
    `feat/crocodile-2`) is an E gate now. Glowcap Grove, a D gate, is built and
    live (`feat/glowcap-grove`, `feat/pale-mother`: the Pale Mother and the bad
-   trip), and D's corridor is open; next the owner's playtest of it, then the twist layer (rare, 1 run in 10, with dev-menu
+   trip), and D's portal is open; next the owner's playtest of it, then the twist layer (rare, 1 run in 10, with dev-menu
    switches); then the other 20 gates of the roster in
    `docs/superpowers/specs/2026-11-29-gate-rooms-design.md`. Revisit whether dying should send the player back
    to the base once there are rewards to lose.

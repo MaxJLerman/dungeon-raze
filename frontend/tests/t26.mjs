@@ -69,6 +69,19 @@ export default [
   const on = DF.devCrowd(true), l1 = b.textContent, off = DF.devCrowd(), l2 = b.textContent;
   return { pass: was === false && l0 === "Stand-in crowd: off" && on === true && l1 === "Stand-in crowd: on" &&
     off === false && l2 === "Stand-in crowd: off" && DF.DEV.crowd === false, l0, l1, l2 };`),
+  step("the gate menu switch: on at load, its button says so, and off asks Enter or Stay out", `
+  const b = $("#devPick"), was = DF.HUB_OPT.pick, l0 = b && b.textContent;
+  const off = DF.devPick(false), l1 = b.textContent;
+  // a portal asked with the menu off: no list, Enter and Stay out
+  DF.resetCleared(); DF.enterHub(); DF.show("play");
+  const q = G.world.portals[0], o = DF.portalFront(q, -0.25); G.player.x = o.x; G.player.z = o.z; DF.sim(0.1);
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  const vis = (id) => document.getElementById(id).getClientRects().length > 0;
+  const plain = G.state === "enter" && document.getElementById("enterQ").textContent === "Enter E-rank gate?" && !vis("enterList") && !vis("btnRandom") && vis("btnEnter") && vis("btnStay");
+  DF.gateAnswer(false); DF.sim(1); DF.enterHub(); DF.show("title");
+  const on = DF.devPick(), l2 = b.textContent;
+  return { pass: was === true && l0 === "Gate menu: on" && off === false && l1 === "Gate menu: off (random)" && plain &&
+    on === true && l2 === "Gate menu: on" && DF.HUB_OPT.pick === true, l0, l1, l2, plain };`),
   step("a row measured while the game is paused is marked", `
   const run = DF.devFrameTest({ secs: 0.5, settle: 0, scenes: ["hall"] });
   DF.show("pause");
@@ -182,7 +195,7 @@ export default [
   DF.enterHub(G.gid); G.state = "play";
   const p = G.player, q = G.world.portals[0], f = DF.portalFront(q, 3);
   p.x = f.x; p.z = f.z; p.yaw = DF.cam.yaw = q.yaw + Math.PI; DF.keys[DF.BIND.fwd] = true;
-  DF.sim(4, () => (G.ask && DF.gateAnswer(true), G.zone === "hub" || !!G.trans)); DF.keys[DF.BIND.fwd] = false;
+  DF.sim(4, () => (G.ask && DF.gateAnswer("cave"), G.zone === "hub" || !!G.trans)); DF.keys[DF.BIND.fwd] = false;
   const small = G.zone === "cave" && G.gid === "cave" && !G.trans && !G.world.big && G.world.nodes.length < 36;
   return { pass: bigA === true && a !== b && small, a, b, bigA, zone: G.zone, big: G.world.big, n: G.world.nodes.length };`),
   step("boss jump lands at the last rest point", `

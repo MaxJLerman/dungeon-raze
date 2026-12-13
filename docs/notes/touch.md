@@ -82,7 +82,11 @@
   gate's question (`enter`, `zones.md`) it is Stay out (`enterAnswer(false)`)
   and arms another (on Android in fullscreen the first Back likely only
   leaves fullscreen, as it does in play, and the second is Stay out; not
-  tried on a phone). On the ledger (`score.md`) it closes the ledger
+  tried on a phone). The gate's menu's list scrolls by a finger as the
+  browser scrolls any list (`touch-action: pan-y`), and a drag is never a
+  tap, so it picks no row; on a phone held sideways (`max-height: 420px`)
+  its heading and gaps shrink so the list keeps two and a half rows or more
+  above Random and Stay out (t14). On the ledger (`score.md`) it closes the ledger
   (`ledgerClose()`, play; nothing inside its guard) and arms another. On the leaving question
   (`abandon`, `zones.md`) it is Keep fighting (`abandonAnswer(false)`,
   back to the pause or death screen) and arms another. From the

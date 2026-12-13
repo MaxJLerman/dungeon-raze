@@ -35,6 +35,70 @@ let classFor = null;
 // or press made before it appeared answers nothing.
 const ENTER_GUARD = 350;
 let enterAt = 0;
+// The gate's menu: a mouse drag on the list past ENTER_DRAG pixels scrolls
+// it, and the click that ends that drag answers nothing (enterDragged), so
+// a drag let go over a row never picks it. The mark is set only for a drag
+// let go inside the list, the one whose click passes through it (one let go
+// off it sends its click elsewhere), so it never eats a later Enter or A. A finger scrolls the list as the
+// browser does, and a scroll there is never a click.
+const ENTER_DRAG = 6;
+let enterDrag = null,
+  enterDragged = false;
+// Fills the question's screen for G.ask: with HUB_OPT.pick the rank's name
+// over the gate's menu, a row for every gate of the rank in GATES' order
+// (one not open on this page greyed, "Sealed", and disabled), Random and
+// Stay out; without it the old question, "Enter E-rank gate?", Enter (a
+// random open gate) and Stay out. Returns what has the focus first: the
+// first open row, or Enter, marked data-padfirst for a pad too.
+function enterFill() {
+  enterDrag = null;
+  enterDragged = false;
+  const a = G.ask,
+    pick = HUB_OPT.pick,
+    list = $("enterList"),
+    g = a && GRADES[a.rank];
+  $("enterQ").textContent = g ? (pick ? g.name : "Enter " + g.name + "?") : "";
+  list.hidden = !pick;
+  $("btnRandom").hidden = !pick;
+  $("btnEnter").hidden = pick;
+  list.textContent = "";
+  let first = null;
+  if (a && pick)
+    for (const def of rankGates(a.rank)) {
+      const b = document.createElement("button"),
+        n = document.createElement("span");
+      b.type = "button";
+      b.className = "gaterow";
+      b.dataset.gate = def.id;
+      n.className = "gname";
+      n.textContent = def.name;
+      b.append(n);
+      if (archOpen(def, !!NET)) first = first || b;
+      else {
+        const t = document.createElement("span");
+        t.className = "sealed";
+        t.textContent = "Sealed";
+        b.append(t);
+        b.disabled = true;
+      }
+      list.append(b);
+    }
+  for (const e of $("scr-enter").querySelectorAll("[data-padfirst]")) e.removeAttribute("data-padfirst");
+  first = first || (pick ? $("btnRandom") : $("btnEnter"));
+  first.setAttribute("data-padfirst", "");
+  return first;
+}
+// The keyboard's arrows at the question: the focus to the next or the
+// previous button that can be pressed, in the screen's order, a row kept
+// in the list's view.
+function enterStep(dir) {
+  const bs = [...$("scr-enter").querySelectorAll("button")].filter((b) => !b.disabled && b.getClientRects().length > 0),
+    i = bs.indexOf(document.activeElement),
+    n = bs[i < 0 ? 0 : Math.max(0, Math.min(bs.length - 1, i + dir))];
+  if (!n) return;
+  n.focus({ preventScroll: true });
+  if (n.classList.contains("gaterow")) n.scrollIntoView({ block: "nearest" });
+}
 // The leaving question ("abandon", leaveAsk): what was asked for and the
 // screen it was asked from, and when it opened, for the same guard.
 let abandonFor = null,
@@ -42,12 +106,12 @@ let abandonFor = null,
 function show(state) {
   // a plaque closes at once when play stops
   if (state !== "play") closePlaque(true);
-  // the gate's question, named by its gate's name and rank; any other
+  // the portal's question, named by its rank; any other
   // screen ends one that was open, and the gate asks again if the player is
   // still in it
+  let enterFirst = null;
   if (state === "enter") {
-    const def = G.ask && gateDef(G.ask.gate);
-    $("enterQ").textContent = def ? "Enter " + def.name + " (" + def.rank + "-rank)?" : "";
+    enterFirst = enterFill();
     enterAt = performance.now();
   } else G.ask = null;
   if (state === "abandon") abandonAt = performance.now();
@@ -61,6 +125,12 @@ function show(state) {
     const fresh = s === state && !e.classList.contains("show");
     e.classList.toggle("show", s === state);
     if (fresh) e.scrollTop = 0;
+  }
+  // the gate's menu opens at its top, with the focus on its first open row
+  // (or Enter), once the screen can take it
+  if (enterFirst) {
+    $("enterList").scrollTop = 0;
+    enterFirst.focus({ preventScroll: true });
   }
   // the ledger is drawn as it shows, from the top when it opens
   if (state === "ledger") ledgerRender(!ledgerUp);
@@ -136,8 +206,10 @@ function play(lock) {
 }
 // The answer to the gate's question from its screen: nothing off that
 // screen or inside its guard, else gateAnswer (the trip, or the throw out of
-// the arch) and back to play. lock false is play's.
-function enterAnswer(yes, lock) {
+// the portal) and back to play. choice is gateAnswer's: a gate id, true for
+// a random one, false for Stay out; a gate gateAnswer refuses leaves the
+// question up. lock false is play's.
+function enterAnswer(choice, lock) {
   if (G.state !== "enter") return;
   // a press inside the guard starts the guard again, so a run of presses
   // (attack clicks, with the freed mouse over a button) never answers
@@ -146,7 +218,8 @@ function enterAnswer(yes, lock) {
     enterAt = now;
     return;
   }
-  gateAnswer(yes);
+  gateAnswer(choice);
+  if (G.ask) return;
   play(lock);
 }
 // Leaves the cave for the hall, stepping out of the portal that was used.
@@ -920,17 +993,20 @@ function boot() {
       if (e.code === BIND.mute && !e.repeat) toggleSound();
       return;
     }
-    // the gate's question: Enter enters and Esc stays out. Space is the
-    // dodge, which a player may be pressing as they go in, so it answers
-    // nothing. The browser will not lock the mouse from Esc.
+    // the gate's question: the arrows move the focus, Enter presses the
+    // focused button and Esc stays out. Space is the dodge, which a player
+    // may be pressing as they go in, so it answers nothing. The browser
+    // will not lock the mouse from Esc.
     if (G.state === "enter") {
-      if (e.code === "Enter" || e.code === "Space" || e.code === "Escape")
-        e.preventDefault();
+      if (["Enter", "Space", "Escape", "ArrowUp", "ArrowDown"].includes(e.code)) e.preventDefault();
+      if (e.code === "ArrowUp" || e.code === "ArrowDown") enterStep(e.code === "ArrowDown" ? 1 : -1);
       if (e.repeat) return;
-      // Enter presses the button that has the focus, and enters with none
-      if (e.code === "Enter")
-        enterAnswer(document.activeElement !== $("btnStay"));
-      else if (e.code === "Escape") enterAnswer(false, false);
+      // Enter presses the button that has the focus, and the first with none
+      if (e.code === "Enter") {
+        const f = document.activeElement,
+          b = f && f.tagName === "BUTTON" && $("scr-enter").contains(f) ? f : $("scr-enter").querySelector("[data-padfirst]");
+        if (b && !b.disabled) b.click();
+      } else if (e.code === "Escape") enterAnswer(false, false);
       return;
     }
     // the leaving question, as the gate's: Enter presses the focused button
@@ -968,8 +1044,25 @@ function boot() {
     }
     if (e.code === "Escape" && MENUS.includes(G.state)) menuGoBack();
   });
+  // the keyboard moving the focus (body.keynav) hides the hover of a mouse
+  // resting still, so only the focus is drawn as selected, until the mouse
+  // moves or presses
+  addEventListener(
+    "keydown",
+    (e) => {
+      if (e.code === "Tab" || e.code === "Enter" || e.code.startsWith("Arrow")) document.body.classList.add("keynav");
+    },
+    true,
+  );
+  addEventListener("mousemove", (e) => {
+    if (e.movementX || e.movementY) document.body.classList.remove("keynav");
+  });
+  addEventListener("pointerdown", () => document.body.classList.remove("keynav"), true);
   addEventListener("keyup", (e) => {
     keys[e.code] = false;
+    // a browser may press the focused button when Space comes up even with
+    // its keydown held back: at the gate's question Space answers nothing
+    if (G.state === "enter" && e.code === "Space") e.preventDefault();
   });
   addEventListener("blur", () => {
     for (const k in keys) keys[k] = false;
@@ -1035,7 +1128,50 @@ function boot() {
   $("btnCourse").addEventListener("click", courseGo);
   $("btnResume").addEventListener("click", () => play());
   $("btnEnter").addEventListener("click", () => enterAnswer(true));
+  $("btnRandom").addEventListener("click", () => enterAnswer(true));
   $("btnStay").addEventListener("click", () => enterAnswer(false));
+  {
+    // the gate's menu: a row answers with its gate; a mouse drag scrolls the
+    // list and its closing click answers nothing (ENTER_DRAG)
+    const list = $("enterList");
+    list.addEventListener(
+      "click",
+      (e) => {
+        if (!enterDragged) return;
+        enterDragged = false;
+        e.stopPropagation();
+        e.preventDefault();
+      },
+      true,
+    );
+    list.addEventListener("click", (e) => {
+      const b = e.target.closest(".gaterow");
+      if (b && !b.disabled) enterAnswer(b.dataset.gate);
+    });
+    list.addEventListener("pointerdown", (e) => {
+      enterDragged = false;
+      if (e.pointerType === "mouse" && e.button === 0) enterDrag = { y: e.clientY, top: list.scrollTop, moved: false };
+    });
+    addEventListener("pointermove", (e) => {
+      if (!enterDrag) return;
+      // the button came up off the window, where no pointerup reaches
+      if (!(e.buttons & 1)) {
+        enterDrag = null;
+        return;
+      }
+      const dy = e.clientY - enterDrag.y;
+      if (Math.abs(dy) > ENTER_DRAG) enterDrag.moved = true;
+      if (enterDrag.moved) list.scrollTop = enterDrag.top - dy;
+    });
+    addEventListener("pointerup", (e) => {
+      if (!enterDrag) return;
+      // the click that ends the drag goes to what holds both ends of it, so
+      // it passes through the list only when let go inside it
+      enterDragged = enterDrag.moved && list.contains(e.target);
+      enterDrag = null;
+    });
+    addEventListener("pointercancel", () => (enterDrag = null));
+  }
   $("btnRise").addEventListener("click", () => {
     respawn();
     play();
@@ -1267,14 +1403,10 @@ window.DF = {
   gateCleared,
   rankCleared,
   resetCleared,
-  hubRooms,
-  hubMouths,
-  hubArches,
-  hubFloors,
-  archLightR,
-  ARCH_LIGHT,
+  hubPortals,
+  gatePick,
+  GATE_BY_ID,
   HUB_OPT,
-  hubDressing,
   kill,
   wadeOf,
   wadeMul,

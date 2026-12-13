@@ -439,11 +439,11 @@ const markSteps = [
 const runSteps = [
   step("a full sewer run ends at the crocodile", `
   DF.setClass("fighter"); DF.resetCleared(); DF.enterHub(); DF.show("play"); G.state = "play";
-  let p = G.player; const q = G.world.portals.find((r) => r.gate === "sewer"), keep = () => { p.hp = p.maxHp; p.posture = 0; };
+  let p = G.player; const q = G.world.portals.find((r) => r.rank === "E"), keep = () => { p.hp = p.maxHp; p.posture = 0; };
   const until = (f, sec) => DF.sim(sec, () => { if (f()) return false; keep(); });
   try {
     const f = DF.portalFront(q, 3); p.x = f.x; p.z = f.z; p.yaw = cam.yaw = q.yaw + Math.PI; DF.keys[DF.BIND.fwd] = true;
-    DF.sim(4, () => (G.ask && DF.gateAnswer(true), G.zone === "hub" || !!G.trans)); DF.keys[DF.BIND.fwd] = false;
+    DF.sim(4, () => (G.ask && DF.gateAnswer("sewer"), G.zone === "hub" || !!G.trans)); DF.keys[DF.BIND.fwd] = false;
     p = G.player; const w = G.world, B = w.boss, e = G.enemies.find((o) => o.type === "croc");
     const into = { open: q.open, gate: G.gid === "sewer" && G.grade === "E", sewer: !!w.sewer, croc: !!e, done: !G.trans };
     let ring = null; for (let k = 0; k < 64 && !ring; k++) { const a = (k / 64) * Math.PI * 2, x = B.x + Math.sin(a) * 14, z = B.z + Math.cos(a) * 14;

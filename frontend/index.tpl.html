@@ -464,37 +464,6 @@
         box-shadow: 0 0 8px rgba(0, 0, 0, 0.8);
         display: none;
       }
-      #plabels .pl {
-        position: absolute;
-        left: 0;
-        top: 0;
-        display: none;
-        white-space: nowrap;
-        font-size: 13px;
-        font-weight: 600;
-        letter-spacing: 0.14em;
-        text-transform: uppercase;
-        color: var(--vein);
-        text-shadow:
-          0 0 10px rgba(0, 0, 0, 0.95),
-          0 1px 2px rgba(0, 0, 0, 0.9);
-      }
-      #plabels .pl.sealed {
-        font-weight: 400;
-        color: rgba(232, 226, 212, 0.5);
-      }
-      /* a shelf's letter in the library, on the dark board over its set */
-      #plabels .pl.letter {
-        font-family: var(--display);
-        font-size: 26px;
-        letter-spacing: 0;
-        text-shadow:
-          0 0 12px rgba(88, 224, 255, 0.55),
-          0 1px 2px rgba(0, 0, 0, 0.9);
-      }
-      #plabels .pl.letter.sealed {
-        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
-      }
       #ebars .eb {
         position: absolute;
         left: 0;
@@ -905,7 +874,7 @@
         padding: 10px 12px;
       }
       #coopCode:focus-visible {
-        outline: 2px solid var(--vein);
+        outline: 2px solid var(--bone);
         outline-offset: 2px;
       }
       #coopRoom {
@@ -1267,21 +1236,21 @@
       body.touch .scr button {
         min-height: 44px;
       }
-      /* a touch screen keeps :hover after a tap, so only a pointer that hovers gets it */
+      /* a touch screen keeps :hover after a tap, so only a pointer that hovers
+         gets it, and not while a pad is in use or the keyboard moves the
+         focus (body.keynav): a mouse resting still over a button is not
+         where the player is */
       @media (hover: hover) {
-        .scr button:hover {
+        body:not(.pad):not(.keynav) .scr button:hover {
           background: var(--bone);
           color: var(--abyss);
         }
       }
+      /* the focus (the keyboard's, or a pad's while a pad was the last
+         input) is drawn as a pressed button: see "the selection" at the
+         end, which outranks every button's own look */
       .scr button:focus-visible {
-        outline: 2px solid var(--vein);
-        outline-offset: 3px;
-      }
-      /* where a controller is: only while a pad was the last input */
-      body.pad .padfocus {
-        outline: 2px solid var(--ember);
-        outline-offset: 3px;
+        outline: none;
       }
       .scr button:disabled {
         opacity: 0.4;
@@ -1426,6 +1395,60 @@
       #scr-enter .row {
         justify-content: center;
       }
+      /* the gate's menu: a row a gate, scrolled by the wheel, a mouse drag,
+         a finger or the focus; four and a half rows high where there is room,
+         so a part of the next row says there are more, and short enough on a
+         phone held sideways for Random and Stay out to stay in view under it */
+      #enterList {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        width: min(460px, 80vw);
+        max-height: min(232px, calc(100vh - 200px));
+        max-height: min(232px, calc(100dvh - 200px));
+        min-height: 96px;
+        padding: 4px 6px;
+        box-sizing: border-box;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        touch-action: pan-y;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      #enterList[hidden],
+      #scr-enter button[hidden] {
+        display: none;
+      }
+      #enterList .gaterow {
+        flex: none;
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 16px;
+        min-height: 44px;
+        padding: 8px 18px;
+        font-size: 20px;
+        text-align: left;
+      }
+      #enterList .gaterow .sealed {
+        font-size: 14px;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+      }
+      /* a phone held sideways: a smaller heading and gaps, so the list keeps
+         two and a half rows or more */
+      @media (max-height: 420px) {
+        #scr-enter {
+          gap: 10px;
+        }
+        #scr-enter h1 {
+          font-size: 34px;
+        }
+        #enterList {
+          max-height: calc(100vh - 150px);
+          max-height: calc(100dvh - 150px);
+        }
+      }
       /* the leaving question is centred across as the gate's is, and sits in
          the upper half: Return to base and Exit to main menu, which ask it,
          lie below the middle of the pause and death screens, and a second
@@ -1484,10 +1507,12 @@
         border: 1px solid rgba(232, 226, 212, 0.25);
         padding: 3px 12px;
       }
+      /* the picked gate is marked as a picked class card is, in vein: bone
+         behind abyss is the focus's look */
       #scr-ledger .lg-chip.on {
-        color: var(--abyss);
-        background: var(--bone);
-        border-color: var(--bone);
+        color: var(--bone);
+        background: rgba(88, 224, 255, 0.12);
+        border-color: var(--vein);
       }
       /* the padding keeps a focus outline inside the scroller; the margin
          puts the rows back in line with the chips */
@@ -1518,15 +1543,15 @@
         text-align: left;
       }
       @media (hover: hover) {
-        #scr-ledger .lg-row:hover {
+        body:not(.pad):not(.keynav) #scr-ledger .lg-row:hover {
           border-color: rgba(232, 226, 212, 0.45);
           background: rgba(232, 226, 212, 0.03);
           color: var(--bone);
         }
       }
       #scr-ledger .lg-row.sel {
-        border-color: var(--bone);
-        background: rgba(232, 226, 212, 0.1);
+        border-color: var(--vein);
+        background: rgba(88, 224, 255, 0.1);
       }
       #scr-ledger .lg-row.pin {
         box-shadow: inset 3px 0 0 var(--ember);
@@ -1682,7 +1707,7 @@
         padding: 3px 12px;
       }
       @media (hover: hover) {
-        #scr-ledger .lg-btn:hover {
+        body:not(.pad):not(.keynav) #scr-ledger .lg-btn:hover {
           color: var(--abyss);
           background: var(--bone);
         }
@@ -1830,7 +1855,7 @@
         box-shadow: inset 0 -3px 0 var(--vein);
       }
       @media (hover: hover) {
-        .scr button.card:hover span {
+        body:not(.pad):not(.keynav) .scr button.card:hover span {
           color: inherit;
         }
       }
@@ -1928,15 +1953,16 @@
         letter-spacing: 0;
         color: var(--dim);
       }
-      .scr #layouts button.on {
-        background: var(--bone);
-        color: var(--abyss);
-      }
-      #layouts button.on span {
-        color: #3b4350;
+      /* a picked layout is marked as a picked class card is, never drawn
+         pressed, which is the focus's look (:where keeps the focus's rule
+         the heavier) */
+      .scr :where(#layouts) button.on {
+        border-color: var(--vein);
+        background: rgba(88, 224, 255, 0.12);
+        box-shadow: inset 0 -3px 0 var(--vein);
       }
       @media (hover: hover) {
-        #layouts button:hover:not(:disabled) span {
+        body:not(.pad):not(.keynav) #layouts button:hover:not(:disabled) span {
           color: #3b4350;
         }
         .scr #layouts button:disabled:hover {
@@ -2475,6 +2501,69 @@
           font-size: 15px;
         }
       }
+      /* The mouse over a picked option (a class card, a layout box, the
+         ledger's chip and row) keeps its vein edge and deepens its blue,
+         so both show: what is picked, and that the mouse is on it (the
+         owner, 2026-12-13). The plain hover, bone behind abyss, is only
+         for what is not picked. */
+      @media (hover: hover) {
+        body:not(.pad):not(.keynav) .scr button:is(.card.on, .lg-chip.on, .lg-row.sel, #layouts button.on):hover:not(#_):not(#_) {
+          background: rgba(30, 130, 175, 0.35);
+          border-color: var(--vein);
+          color: var(--bone);
+        }
+        body:not(.pad):not(.keynav) .scr button:is(.card.on, #layouts button.on):hover:not(#_):not(#_) span {
+          color: var(--dim);
+        }
+      }
+      /* The selection: the button with the keyboard's focus, or a pad's.
+         Only one is drawn: while a pad is in use its focus, else the
+         page's own. A button of a line of text is drawn pressed, bone
+         behind abyss, everything inside it taking the dark text. A button
+         with more in it (a ledger row, a class card, a layout box: a
+         second line, a rank letter, a gold "Best", a score) keeps its own
+         colours and is drawn with a bone edge and a soft bone glow, as
+         bone behind it would be too loud (the owner, 2026-12-13). Never a
+         coloured outline. A picked option (.on, .sel) keeps its vein mark
+         under either. Last in the sheet; :not(#_) twice gives the rules
+         the weight of two ids, over any screen's own (the ledger's
+         buttons are styled under #scr-ledger). What is not a button (a
+         range, a checkbox) keeps an outline, in the buttons' bone. */
+      body:not(.pad) .scr button:focus-visible:not(:disabled):not(.lg-row, .card, #layouts button):not(#_):not(#_),
+      body.pad .scr button.padfocus:not(:disabled):not(.lg-row, .card, #layouts button):not(#_):not(#_) {
+        background: var(--bone);
+        color: var(--abyss);
+        outline: none;
+      }
+      body:not(.pad) .scr button:focus-visible:not(:disabled):not(.lg-row, .card, #layouts button):not(#_):not(#_) *,
+      body.pad .scr button.padfocus:not(:disabled):not(.lg-row, .card, #layouts button):not(#_):not(#_) * {
+        color: inherit;
+      }
+      body:not(.pad) .scr button:focus-visible:not(:disabled):is(.lg-row, .card, #layouts button):not(#_):not(#_),
+      body.pad .scr button.padfocus:not(:disabled):is(.lg-row, .card, #layouts button):not(#_):not(#_) {
+        --glow: 0 0 0 1px var(--bone), 0 0 18px rgba(232, 226, 212, 0.4);
+        background: rgba(232, 226, 212, 0.08);
+        border-color: var(--bone);
+        box-shadow: var(--glow);
+        outline: none;
+      }
+      body:not(.pad) .scr button:focus-visible:not(:disabled):is(.card.on, #layouts button.on):not(#_):not(#_),
+      body.pad .scr button.padfocus:not(:disabled):is(.card.on, #layouts button.on):not(#_):not(#_) {
+        background: rgba(88, 224, 255, 0.12);
+        box-shadow: inset 0 -3px 0 var(--vein), var(--glow);
+      }
+      body:not(.pad) .scr button.lg-row.sel:focus-visible:not(#_):not(#_),
+      body.pad .scr button.lg-row.sel.padfocus:not(#_):not(#_) {
+        background: rgba(88, 224, 255, 0.1);
+      }
+      body:not(.pad) .scr button.lg-row.pin:focus-visible:not(#_):not(#_),
+      body.pad .scr button.lg-row.pin.padfocus:not(#_):not(#_) {
+        box-shadow: inset 3px 0 0 var(--ember), var(--glow);
+      }
+      body.pad .padfocus:not(button) {
+        outline: 2px solid var(--bone);
+        outline-offset: 3px;
+      }
     </style>
   </head>
   <body>
@@ -2513,7 +2602,6 @@
       <canvas id="map" width="170" height="170"></canvas>
       <div id="msgs"></div>
       <div id="ebars"></div>
-      <div id="plabels"></div>
       <div id="ret"></div>
       <div id="prompt"></div>
       <div id="plaque">
@@ -2830,8 +2918,10 @@
     </div>
     <div id="scr-enter" class="scr">
       <h1 id="enterQ"></h1>
+      <div id="enterList"></div>
       <div class="row">
-        <button id="btnEnter" type="button" data-padfirst>Enter</button
+        <button id="btnRandom" type="button">Random</button
+        ><button id="btnEnter" type="button">Enter</button
         ><button id="btnStay" type="button">Stay out</button>
       </div>
     </div>

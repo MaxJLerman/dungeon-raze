@@ -488,7 +488,10 @@ Interact at it calls `ledgerOpen()` (`zones.md`, **The lectern**).
   (`.lg-g`, 34 px, so the letter and no name; `?` where it has none), the class's name (`.lg-c`) with the tag `co-op`, the date
   (`.lg-d`, `28 Nov, 14:32`) with the tags `Best` and `Pinned` (`.lg-tag`,
   the last two in `--ember`) and the score (`.s`). `.sel` marks the run on
-  show and carries `data-padfirst`; `.pin` gives the pinned row a 3 px
+  show and carries `data-padfirst`; the picked chip (`.on`) and the picked
+  row (`.sel`) are marked in `--vein` (edge and a faint tint), never bone
+  behind abyss, which is a focused chip's look; a focused row keeps its
+  colours and gets a bone edge and glow (`controller.md`, Menus); `.pin` gives the pinned row a 3 px
   `--ember` left edge. **Best** is `runsBest(runsAll())`, the records the
   store keeps as bests. With no records the list says `No runs recorded
   yet.`, and the chips and the run are hidden (`#scr-ledger.none`): the

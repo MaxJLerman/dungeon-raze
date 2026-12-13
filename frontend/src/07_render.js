@@ -1954,5 +1954,7 @@ function render() {
   }
   // the frame's skinned figures (07j_skin.js), after every solid draw
   SKIN.flush();
+  // the hall's and the library's labels, in the scene (08_hud.js)
+  HUD.drawLabels();
   R.end();
 }

@@ -2,6 +2,10 @@
 
 ## Intent
 
+> The rank rooms of this design were taken out on 2026-12-13: the hall has six
+> portals again, and each asks which gate of its rank to enter
+> (`docs/superpowers/specs/2026-12-13-rank-portals-design.md`).
+
 Today each rank has one gate: E is the cave, D is the sewer, C to S are
 sealed. The owner wants variety within a rank, so a rank holds several gates,
 each a different place with its own scenery, enemies and boss. The six frames

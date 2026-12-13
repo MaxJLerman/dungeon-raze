@@ -105,6 +105,11 @@ if (process.env.DEVICE) {
     await p.mouse.move(x, y);
     await p.mouse.up();
   });
+  // the mouse moved there and the wheel turned dy pixels (down for positive)
+  await p.exposeFunction("__wheel", async (x, y, dy) => {
+    await p.mouse.move(x, y);
+    await p.mouse.wheel(0, dy);
+  });
 }
 const errs = [];
 p.on("console", (m) => {

@@ -452,6 +452,15 @@ function devCrowd(on = !DEV.crowd) {
   devRender();
   return DEV.crowd;
 }
+// The gate's menu (zones.md): off, a portal asks the old question, Enter
+// (a random open gate of its rank) or Stay out, as the scattered portals of
+// a bigger world will. Sets the core HUB_OPT.pick; on at each load, never
+// saved. Returns the new setting.
+function devPick(on = !HUB_OPT.pick) {
+  HUB_OPT.pick = !!on;
+  devRender();
+  return HUB_OPT.pick;
+}
 function devTick() {
   const p = G.player;
   if (DEV.god) DEV.runR = G.run;
@@ -474,6 +483,8 @@ function devRender() {
   if (g) g.textContent = "God mode: " + (DEV.god ? "on" : "off");
   const cr = $("devCrowd");
   if (cr) cr.textContent = "Stand-in crowd: " + (DEV.crowd ? "on" : "off");
+  const pk = $("devPick");
+  if (pk) pk.textContent = "Gate menu: " + (HUB_OPT.pick ? "on" : "off (random)");
   const j = $("devJump");
   if (j) j.textContent = "Jump: " + (jumpBuild() ? "on" : "off");
   const b = $("devBadge");
@@ -500,7 +511,8 @@ function devBuild() {
     '<button type="button" id="devGod"></button></div>' +
     '<div class="row">' +
     '<button type="button" id="devFrame">Frame test (about 130 s)</button>' +
-    '<button type="button" id="devCrowd"></button></div>' +
+    '<button type="button" id="devCrowd"></button>' +
+    '<button type="button" id="devPick"></button></div>' +
     '<p class="sub" id="devFrameMsg" hidden></p>' +
     '<table id="devFrames" hidden style="border-collapse:collapse;font:16px/1.5 monospace;color:var(--bone)"></table>' +
     // every gate, a row to a rank, with the big cave last in E's
@@ -572,6 +584,7 @@ function devBuild() {
     });
   $("devFrame").addEventListener("click", () => devFrameTest());
   $("devCrowd").addEventListener("click", () => devCrowd());
+  $("devPick").addEventListener("click", () => devPick());
   const st = document.createElement("style");
   st.textContent = "#devFrames td,#devFrames th{padding:2px 10px 2px 0;text-align:left}";
   document.head.append(st);
@@ -614,7 +627,7 @@ if (devHost(location)) {
     // is not recorded
     noSave: () => DEV.god || (!!G.world && DEV.run === G.world) || (!!DEV.runR && DEV.runR === G.run),
   };
-  Object.assign(DF, { DEV, devUnlockAll, devGate, devBigCave, devBoss, DEV_BOSSES, devMotherStage, devGod, devFrameScene, devFrameTest, devFrameShow, devFrameSum, frameStats, devCrowd, DEV_FRAME_SCENES, devWardenTwo, devWardenPhase, devWardenRun: devWardenLive });
+  Object.assign(DF, { DEV, devUnlockAll, devGate, devBigCave, devBoss, DEV_BOSSES, devMotherStage, devGod, devFrameScene, devFrameTest, devFrameShow, devFrameSum, frameStats, devCrowd, devPick, DEV_FRAME_SCENES, devWardenTwo, devWardenPhase, devWardenRun: devWardenLive });
   devBuild();
 }
 DF.devHost = devHost;

@@ -513,9 +513,9 @@ export default [
   c.start = c9.shown(enter) && !enter.disabled && enter.textContent.trim() === "Start";
   enter.click();
   c.play = DF.G.state === "play" && DF.G.zone === "hub" && !!DF.net() && DF.net().live;
-  // the co-op hall: E open, every other gate sealed
+  // the co-op hall: E's portal open, every other sealed
   const ports = DF.G.world.portals;
-  c.gates = ports.find((q) => q.gate === "cave").open === true && ports.filter((q) => q.gate !== "cave").every((q) => q.open === false);
+  c.gates = ports.map((q) => +q.open).join("") === "100000";
   DF.toTitle();
   for (let i = 0; i < 40 && !(w && w.dead); i++) await c9.wait(50);
   c.ended = DF.net() === null && !!w && w.dead === true;

@@ -33,6 +33,9 @@ const R = (() => {
     litPlain,
     litSee,
     fx,
+    lbl,
+    lblVao,
+    lblBuf,
     // the program bound now (useProg), and the frame each program was last
     // given the frame's uniforms in
     cur = null,
@@ -220,6 +223,30 @@ const R = (() => {
   in vec2 vUV; in vec4 vCol; out vec4 o;
   void main(){ float a=max(0.,1.-dot(vUV,vUV)); o=vec4(vCol.rgb*vCol.a*a*a,1.); }`;
 
+  // A label (the hall's and the library's, 08_hud.js): a card of text that is
+  // a fixed size on screen and faces it, at a point in the world. Every
+  // corner takes the depth of that point, so what stands in front of the
+  // point hides the card and the board it hangs on, just behind it, does
+  // not: the depth is taken 0.3 m from the point toward the camera, as the
+  // library's boards lean out and their tops stand nearer than a letter's
+  // point (nothing stands that close in front of a label). The point is snapped to a whole pixel and the card is drawn pixel
+  // for pixel from its image, so the text stays as sharp as the page's own.
+  // aOff is the corner's offset from the point in the canvas's pixels.
+  const VS_LBL = `#version 300 es
+  layout(location=0) in vec3 aPos; layout(location=1) in vec2 aOff; layout(location=2) in vec2 aUV;
+  uniform mat4 uVP; uniform vec2 uSize; uniform vec3 uCam;
+  out vec2 vUV;
+  void main(){ vUV=aUV; vec4 p=uVP*vec4(aPos,1.), d=uVP*vec4(aPos+normalize(uCam-aPos)*.3,1.);
+    vec2 s=floor((p.xy/p.w*.5+.5)*uSize+.5)+aOff; p.xy=(s/uSize*2.-1.)*p.w; p.z=d.z/d.w*p.w; gl_Position=p; }`;
+  const FS_LBL = `#version 300 es
+  precision mediump float;
+  uniform sampler2D uTex; uniform float uA; in vec2 vUV; out vec4 o;
+  void main(){ o=texture(uTex,vUV)*uA; }`;
+  // labels queued this frame, at most LBL_MAX, 6 corners of 7 floats each
+  const LBL_MAX = 32,
+    lblQ = [],
+    lblA = new Float32Array(LBL_MAX * 6 * 7);
+
   function prog(vs, fs) {
     const mk = (t, s) => {
       const sh = gl.createShader(t);
@@ -393,6 +420,19 @@ const R = (() => {
     gl.enableVertexAttribArray(2);
     gl.vertexAttribPointer(2, 4, gl.FLOAT, false, FXV * 4, 20);
     gl.bindVertexArray(null);
+    lbl = prog(VS_LBL, FS_LBL);
+    lblVao = gl.createVertexArray();
+    gl.bindVertexArray(lblVao);
+    lblBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, lblBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, lblA.byteLength, gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0);
+    gl.enableVertexAttribArray(1);
+    gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 28, 12);
+    gl.enableVertexAttribArray(2);
+    gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 28, 20);
+    gl.bindVertexArray(null);
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
     gl.disable(gl.CULL_FACE);
@@ -484,6 +524,7 @@ const R = (() => {
     useProg(null);
     nA = 0;
     nD = 0;
+    lblQ.length = 0;
     stats.draws = 0;
     stats.tris = 0;
     stats.figTris = 0;
@@ -781,9 +822,72 @@ const R = (() => {
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, fxA.subarray(0, nA * FXV));
       gl.drawArrays(gl.TRIANGLES, 0, nA);
     }
+    if (lblQ.length) drawLabels();
     gl.depthMask(true);
     gl.disable(gl.BLEND);
     gl.bindVertexArray(null);
+  }
+  // An image for labels, from a canvas whose pixels are the canvas's own (a
+  // 2D canvas painted at the game canvas's pixel ratio): { t, w, h }, kept
+  // premultiplied. Page code only; the host copy never calls it.
+  function tex(src) {
+    const t = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+    return { t, w: src.width, h: src.height };
+  }
+  function freeTex(o) {
+    gl.deleteTexture(o.t);
+  }
+  // Queue image o as a label at (x, y, z) for this frame, valid between
+  // begin() and end(): ax and ay are the fraction of its width and height
+  // that sits on the point (0.5, 1 hangs it centred above it), a its alpha.
+  function label(o, x, y, z, ax = 0.5, ay = 0.5, a = 1) {
+    if (lblQ.length < LBL_MAX) lblQ.push({ o, x, y, z, ax, ay, a });
+  }
+  // The labels, after the effects: blended over what is drawn, tested
+  // against its depth and writing none.
+  function drawLabels() {
+    gl.useProgram(lbl.p);
+    cur = lbl;
+    gl.uniformMatrix4fv(lbl.u.uVP, false, VP);
+    gl.uniform2f(lbl.u.uSize, canvas.width, canvas.height);
+    gl.uniform3f(lbl.u.uCam, cam.x, cam.y, cam.z);
+    gl.uniform1i(lbl.u.uTex, 0);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindVertexArray(lblVao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, lblBuf);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    let n = 0;
+    for (const q of lblQ) {
+      const x0 = -q.ax * q.o.w,
+        y0 = (q.ay - 1) * q.o.h,
+        c = (i, j) => {
+          lblA.set([q.x, q.y, q.z, x0 + i * q.o.w, y0 + j * q.o.h, i, 1 - j], n * 7);
+          n++;
+        };
+      c(0, 0);
+      c(1, 0);
+      c(1, 1);
+      c(0, 0);
+      c(1, 1);
+      c(0, 1);
+    }
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, lblA.subarray(0, n * 7));
+    lblQ.forEach((q, i) => {
+      gl.bindTexture(gl.TEXTURE_2D, q.o.t);
+      gl.uniform1f(lbl.u.uA, q.a);
+      gl.drawArrays(gl.TRIANGLES, i * 6, 6);
+    });
+    gl.bindTexture(gl.TEXTURE_2D, null);
+    lblQ.length = 0;
   }
   function toScreen(x, y, z) {
     const w = VP[3] * x + VP[7] * y + VP[11] * z + VP[15];
@@ -814,6 +918,9 @@ const R = (() => {
     placeNode,
     nodePos,
     sprite,
+    label,
+    tex,
+    freeTex,
     flat,
     blob,
     ribbon,
