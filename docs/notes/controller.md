@@ -156,7 +156,12 @@
   repeating after 0.35 s and then every 0.12 s, `P:0` presses it and `P:1`
   clicks that screen's `[data-back]` button, or on the gate's question
   (`enter`, `zones.md`) its Stay out button, `#btnStay`; that screen opens
-  on `#btnEnter`. On the ledger (`ledger`, `score.md`) B clicks its
+  on its `data-padfirst` button, the first open row of the gate's menu (or
+  `#btnEnter` with the menu switched off). The d-pad moves through the
+  menu's rows as through any screen's buttons: a sealed row is `disabled`,
+  so `PAD.focusables` skips it, and `PAD.setFocus` scrolls the focused row
+  into the list's view (`nearest`), down past the last row to Random and
+  Stay out. On the ledger (`ledger`, `score.md`) B clicks its
   `[data-back]` button, `#btnLedgerBack`, which is play (A and B do
   nothing inside its guard; the press that opened it at the lectern is
   Interact, on the attack button since the layouts, which a menu does not

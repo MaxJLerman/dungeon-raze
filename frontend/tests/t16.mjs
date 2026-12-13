@@ -404,6 +404,37 @@ export default [
   c.stick = DF.PAD.focus !== a && ctr(DF.PAD.focus)[0] > ax;
   DF.show("title");
   return { pass: Object.values(c).every(Boolean), c };`),
+  step("the gate's menu by controller", `
+  const tap = (b) => { pads(mk({ b: { [b]: 1 } })); tick(1); pads(mk()); tick(2); };
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const scr = document.getElementById("scr-enter"), list = document.getElementById("enterList");
+  const row = (id) => list.querySelector('.gaterow[data-gate="' + id + '"]');
+  const inList = (e) => { const r = e.getBoundingClientRect(), b = list.getBoundingClientRect(); return r.top >= b.top - 1 && r.bottom <= b.bottom + 1; };
+  // six live test gates after E's four, for the length of the step
+  const at = DF.GATES.indexOf(DF.rankGates("E").at(-1)) + 1, add = [...Array(6)].map((_, i) => ({ id: "t" + i, rank: "E", name: "Test Gate " + i, live: true, two: false, big: false }));
+  DF.GATES.splice(at, 0, ...add); for (const g of add) DF.GATE_BY_ID[g.id] = g;
+  const ask = async () => { const q = G.world.portals[0], o = DF.portalFront(q, -0.25), p = G.player; p.x = o.x; p.z = o.z; p.state = "free"; G.askOff = false;
+    tick(6); for (let i = 0; i < 60 && !scr.classList.contains("show"); i++) await draw(); tick(2); return scr.classList.contains("show"); };
+  const c = {};
+  try {
+    DF.resetCleared(); DF.enterHub(); DF.show("play"); DF.PAD.setActive(true); pads(mk()); tick(2);
+    c.shown = await ask(); c.first = DF.PAD.focus === row("cave");
+    tap(13); c.sewer = DF.PAD.focus === row("sewer");
+    // the sealed rows are skipped
+    tap(13); c.skips = DF.PAD.focus === row("t0");
+    tap(13); c.t1 = DF.PAD.focus === row("t1") && inList(row("t1"));
+    for (let i = 0; i < 12 && DF.PAD.focus && DF.PAD.focus.classList.contains("gaterow"); i++) tap(13);
+    c.last = list.scrollTop > 0 && inList(row("t5"));
+    if (DF.PAD.focus === document.getElementById("btnStay")) tap(14);
+    c.random = DF.PAD.focus === document.getElementById("btnRandom");
+    await sleep(420); tap(0); c.a = G.ask === null && !!G.trans && ["cave", "sewer", "t0", "t1", "t2", "t3", "t4", "t5"].includes(G.trans.gate);
+    G.trans = null; G.fade = 0; DF.enterHub(); DF.show("play"); pads(mk()); tick(2);
+    c.shown2 = await ask(); await sleep(420); tap(1); c.b = G.ask === null && G.state === "play" && G.player.state === "dodge" && !G.trans;
+  } finally {
+    DF.GATES.splice(at, 6); for (const g of add) delete DF.GATE_BY_ID[g.id];
+    pads(mk()); tick(2); DF.PAD.setActive(false); DF.resetCleared(); DF.show("title");
+  }
+  return { pass: Object.values(c).every(Boolean), c };`),
   step("holding repeats", `
   DF.show("controls"); pads(mk()); tick(2);
   let n = 0; const o = DF.PAD.step; DF.PAD.step = function (d) { n++; return o.call(this, d); };

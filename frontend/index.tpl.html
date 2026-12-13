@@ -1466,6 +1466,20 @@
         letter-spacing: 0.14em;
         text-transform: uppercase;
       }
+      /* a phone held sideways: a smaller heading and gaps, so the list keeps
+         two and a half rows or more */
+      @media (max-height: 420px) {
+        #scr-enter {
+          gap: 10px;
+        }
+        #scr-enter h1 {
+          font-size: 34px;
+        }
+        #enterList {
+          max-height: calc(100vh - 150px);
+          max-height: calc(100dvh - 150px);
+        }
+      }
       /* the leaving question is centred across as the gate's is, and sits in
          the upper half: Return to base and Exit to main menu, which ask it,
          lie below the middle of the pause and death screens, and a second
