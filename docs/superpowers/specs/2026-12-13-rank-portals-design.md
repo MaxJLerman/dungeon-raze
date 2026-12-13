@@ -142,12 +142,15 @@ reason for this change.
   caller). A gate id that is not of the asked rank or not `archOpen` on
   this page is refused (nothing happens, the question stays). Random and
   `true` pick with `gatePick(rank, coop)` (a new DOM-free helper beside
-  `rankOpen`), which returns a random open gate id or `null`.
+  `rankOpen`), which returns a random open gate id or `null` (Random is then
+  unavailable; only a test that edits `GATES` can make that happen). The
+  host copy's portal check may call it: its `onPortal` does nothing.
 - The trip is `startTrans(gid)` or, in a co-op run, `NET.onPortal(gid)`,
   as today.
 - `enterAnswer` in `09_main.js` takes the same `choice`. The guard applies
   to every answer.
-- The keyboard: Enter answers with the focused button (a row, Random or
+- The keyboard: focus starts on the first open row, as the pad's does, so
+  Enter never answers with nothing focused. Enter answers with the focused button (a row, Random or
   Stay out), Escape is Stay out; arrow keys move between the rows as the
   pad does.
 - The pad: the rows are buttons in the focus list; sealed rows are disabled
@@ -177,7 +180,8 @@ co-op ones, and t26-build. New checks, at least:
   finger drag (`DEVICE=`) and pad; a drag picks nothing;
 - returning from the cave, the sewer and the Grove lands in front of E's
   and D's portals;
-- a co-op friend's page stepping into E goes to the Cave;
+- a co-op friend's page stepping into E sends `NET.onPortal("cave")`
+  and is refused as today ("Only the host can open a gate.");
 - screenshots: the hall's wall of six, the menu on a desktop and on a
   landscape phone with a long list, the switch-off question.
 
