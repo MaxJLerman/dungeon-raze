@@ -5,10 +5,14 @@ import { pinoLogger } from "@/utils/pinoLogger.js";
 import type { IBindings } from "@/types/bindings.js";
 import { serveEmojiFavicon } from "@/middlewares/serveEmojiFavicon.js";
 
-export const createApp = () => {
-  const app = new OpenAPIHono<IBindings>({
+export const createRouter = () => {
+  return new OpenAPIHono<IBindings>({
     strict: false,
   });
+};
+
+export const createApp = () => {
+  const app = createRouter();
 
   app.use(serveEmojiFavicon("🥷"));
   app.use(pinoLogger());
