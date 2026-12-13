@@ -17,7 +17,7 @@ subagent, name the notes files it must read.
 | Cave generation, the field, collision, sight, routes, rock, water (`03`) | `world.md` | t5, t12, t20, t22 |
 | The big cave (`genWorld` with `big`) | `world.md` | t31, t22 |
 | The sewer: layout, water, pillars, pieces, dressing, spawns (`03c` to `03e`) | `sewer.md`, `world.md` | t22, t23, t24 |
-| Hall, its corridors and rank rooms, gates, run and reset, game state, main menu, screens, the leaving question (`03b`, `06`, `09`); **recipe: add a gate** | `zones.md` | t8, t9, t22, t30, t34, t35, t43 |
+| Hall, its portals and the gate's menu, gates, run and reset, game state, main menu, screens, the leaving question (`03b`, `06`, `09`); **recipe: add a gate** | `zones.md` | t8, t9, t22, t30, t34, t35, t43 |
 | Dev menu, god mode (`frontend/src/dev/10_dev.js`) | `dev-menu.md` | t26, t26-build |
 | Actions, bindings | `input.md` | t16, t18 |
 | The jump and height: the switch, its keys and their save, `JUMP`, the player's jump, fall and ledge grab, and their camera, shadow, poses and sounds (`06i_height.js`, `07_render.js`, `09_main.js`, `frontend/src/dev/30_jump.js`); blocks and a world made of them (`03h_blocks.js`, `06j_course.js`); the test world and its courses (`03i_course.js`, `06j_course.js`, `07l_blocks.js`); how high enemies' attacks and the player's reach, and bodies solid in height; enemies on their own level among blocks, and cover; the classes' moves among blocks and over gaps | `height.md`, `world.md`, `zones.md`, `input.md`, `controller.md`, `dev-menu.md`, `touch.md`, `rendering.md`, `player.md` for the jump and fall, `enemies.md` for attacks and levels, `d-enemies.md` for hooks, and `hidden-classes.md` for mines, bombs, Blink, Grapple, rifts, Drop and the cave-in | t54, t55, t56, t57, t58, t59, t60, t61, t62, t63, t64, t65, t50, t50-sheet, t10, t12, t24, t6, t20, t21, t33, t36, t9, t11, t35, t13, t16, t17, t18, t22, t26-build |
@@ -53,25 +53,26 @@ notes file and a row above.
   characters and signature moves from those series are deliberately not used.
 - The shadow-necromancer class (raising killed enemies) was dropped by the
   owner. Do not reintroduce it unless asked.
-- Built: the hall with six corridors, E to S, each to a room of four arches,
-  one for each gate of the rank (24 gates in `GATES`, three built), and a
-  library off it. E's room holds the cave (the Warden) and the sewer (seven
-  enemy types, Old Sluicejaw), both E gates. A higher rank's corridor opens
+- Built: the hall with six portals, E to S, each asking which of its rank's
+  dungeons to enter (a scrollable menu of the rank's gates, Random and Stay
+  out; 24 gates in `GATES`, three built), and a library off it. E's portal
+  leads to the cave (the Warden) and the sewer (seven enemy types, Old
+  Sluicejaw), both E gates. A higher rank's portal opens
   once any gate of the rank below is cleared and the rank has a built gate,
   so D stays sealed until a D gate is live. Glowcap Grove, the first D gate,
   is built and live (`feat/glowcap-grove`, `feat/pale-mother`: 25 glades of
   glowing caps, ink blots, seven enemy types of its own and, in its heart
   glade, the Pale Mother, a boss of four stages whose spores give a bad
-  trip). Clearing any E gate opens D's corridor to it, and it is solo only.
+  trip). Clearing any E gate opens D's portal to it, and it is solo only.
   The twist layer is next, then the rest of the roster. Six base classes (the Healer too,
   solo and in co-op) and three hidden ones, touch, controller, dev menu, main
   menu and two-player co-op. A co-op room meets in the hall, the two travel
-  through the cave's arch together and back, and a cave entered by two is a
+  through E's portal to the cave together and back, and a cave entered by two is a
   much bigger cave (36 rooms, drawn in pieces) and harder, and its Warden is a
   harder fight of four phases (it hunts whoever hurt it most, an aftershock
   follows each slam, a grab only the other player can break, and a last phase
-  that seals the chamber and puts the lights out). In co-op only the cave's
-  arch opens, as the sewer is not built for two. A rank's table
+  that seals the chamber and puts the lights out). In co-op only the cave
+  opens, as the sewer is not built for two. A rank's table
   (`RANK_SCALE`) makes D's enemies harder and its dungeons bigger; ranks
   carry no rewards yet.
 - A score and a combo in the caves: a hit pays the health it takes, a kill
