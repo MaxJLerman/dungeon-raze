@@ -1,0 +1,26 @@
+{
+  "name": "backend",
+  "type": "module",
+  "version": "1.0.0",
+  "scripts": {
+    "dev": "cf dev",
+    "build": "cf build",
+    "deploy": "cf deploy",
+    "typecheck": "cf workers types && tsc"
+  },
+  "dependencies": {
+    "@hono/zod-openapi": "^1.6.4",
+    "hono": "^5.0.0",
+    "hono-pino": "^0.10.3",
+    "pino": "^10.4.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.0.0-rc.10",
+    "@hono/cli": "^1.0.0",
+    "cf": "^1.0.0-rc.9",
+    "pino-pretty": "^13.2.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.0"
+  }
+}

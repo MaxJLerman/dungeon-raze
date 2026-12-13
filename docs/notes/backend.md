@@ -526,6 +526,37 @@ later release), because a Worker rollback does not undo the schema *(docs)*.
   `ALLOWED_ORIGINS` once more. Sessions are cookies on the old host, so
   players signed in on workers.dev sign in again.
 
+## Notes from `backend/` as built
+
+`backend/` is a Hono app on the `cf` CLI (no Wrangler), not the `api/` folder
+the parts above describe. Found on 2026-12-12, all *(local)*:
+
+- **`Env` comes from `cloudflare.config.ts` through
+  `.cloudflare/types/index.d.ts`, whose import of it has no file extension.**
+  Under `"moduleResolution": "NodeNext"` with `"type": "module"` that import
+  fails, `skipLibCheck` hides the error, and `Env` becomes `any`: every
+  `c.env.X` compiles, typo or not, and autocomplete offers nothing. Keep
+  `"module": "ESNext"` and `"moduleResolution": "Bundler"` in
+  `backend/tsconfig.json`. To check, hover a binding such as `c.env.MODE`: it
+  must show its values, not `any`.
+- **The log level follows the mode**, in `backend/src/utils/pinoLogger.ts`:
+  `debug` and pretty output in development (`import.meta.env.DEV`), `info` and
+  JSON in production. There is no `LOG_LEVEL` binding.
+- **The Vite plugin fills only `bindings.secret()` from `.env` and
+  `.dev.vars`.** Its docs say "variables and secrets", but miniflare's
+  `resolveLocalBindings` (5.20261208.1) passes every other binding through
+  untouched, and copies only `CLOUDFLARE_*` names into `process.env`, so
+  neither a text binding nor `cloudflare.config.ts` sees the rest. Secrets such
+  as database credentials: declare `bindings.secret()` and put the local value
+  in `.env` (ignored for secrets once a `.dev.vars` exists). A missing one only
+  warns; it does not stop the dev server. A secret is never written into the
+  build. A Hyperdrive binding reads its local connection string from
+  `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_<NAME>`.
+- **hono-pino ignores a logger passed beside a function.** With
+  `pino: (c) => ({ level })` it builds its own default `pino()` as the root, so
+  a logger of your own goes unused (0.10.3). Pass the logger itself, as
+  `pinoLogger.ts` does.
+
 ## Taking it all down
 
 `npx wrangler delete` in `api/` and again with `--env staging`;
