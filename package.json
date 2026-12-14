@@ -10,7 +10,7 @@
     "build": "node frontend/build.mjs",
     "assets": "node frontend/tools/assets/build.mjs",
     "test:touch": "node frontend/tests/touch-all.mjs frontend/tests/t14.mjs",
-    "dev": "echo 'Visit the dev server: http://localhost:8000'; echo; python3 -m http.server 8000 -d frontend/dist"
+    "dev": "npm run build; echo; echo 'Visit the dev server: http://localhost:8000'; echo; python3 -m http.server 8000 -d frontend/dist"
   },
   "keywords": [],
   "author": "",
