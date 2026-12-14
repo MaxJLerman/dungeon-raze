@@ -18,10 +18,13 @@
   upright enemy as the stand-in body (Stand-in crowd, below).
 - The dev file runs after `boot()`, so it builds `#scr-dev` in JS (the
   template carries nothing), binds its own clicks, and pushes `"dev"` onto
-  `SCREENS` and `MENUS`. `#btnDev` ("Dev menu") is appended to
+  `SCREENS` and `MENUS`. It is the last tab of Settings (`zones.md`): the
+  pane `#scr-dev` (class `tabpane`) is appended to `#scr-settings` and its
+  trigger, "Dev" (`data-tab="dev"`), to `#setTabs`, so Q and E and a pad's
+  shoulders reach it like any tab. `#btnDev` ("Dev menu") is appended to
   the main menu's `.row`, whose grid puts a fifth button alone under the
-  other four (`zones.md`), and `#btnDevPause` ("Dev") sits on the pause
-  screen; Back, Esc and the pad's back button
+  other four (`zones.md`), and opens Settings on the Dev tab; the pause
+  screen reaches it through Settings. Back, Esc and the pad's back button
   return as from any menu. The backquote key runs `devToggle()`: from play
   it pauses and opens the menu over pause, on the menu it goes back, and on
   any other screen it does nothing. A player who binds backquote to an

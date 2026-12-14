@@ -425,6 +425,12 @@ const PAD = {
         if (b) b.click();
       } else if (s === "enter") $("btnStay").click();
       else if (s === "abandon") $("btnKeep").click();
+    } else if (taps["P:4"] || taps["P:5"]) {
+      // the shoulder buttons go through the Settings tabs (settingsCycle)
+      const dir = taps["P:5"] ? 1 : -1;
+      delete taps["P:4"];
+      delete taps["P:5"];
+      settingsCycle(dir);
     }
     // an action that changed the screen takes what is held with it
     if (G.state !== s)

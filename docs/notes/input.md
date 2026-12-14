@@ -42,7 +42,9 @@
   move the focus, Enter presses the focused button and Escape is Stay out;
   Space, the dodge, answers nothing there whatever it is bound to: its
   keydown and its keyup are both held back, as some browsers press a
-  focused button when Space comes up.
+  focused button when Space comes up. On a Settings tab Q and E go to the
+  tab before or after (`settingsCycle`, `zones.md`), as raw keys too: a menu
+  reads no action, and a key wait on the Controls tab takes them first.
 
 ## Known problems
 

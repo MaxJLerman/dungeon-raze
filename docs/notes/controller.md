@@ -37,7 +37,8 @@
   children lay out as the screen's own, and the CSS shows one pane by that
   class. Reset to defaults shows on Bindings only; Back shows on both. The
   tabs and the layout boxes are buttons, so the menu focus reaches them, and
-  the screen now opens with the focus on the Bindings tab. A click on a tab
+  the screen opens with the focus on Settings' Controls trigger, the
+  Bindings tab one press down. A click on a tab
   ends a wait for a pad button. While a key is waited for, the click is
   taken as the key (the left mouse button), as any click on the screen is.
 - The layout tab holds a box for each layout and one for Custom
@@ -170,7 +171,11 @@
   opens on the selected row (`data-padfirst`). On the leaving question
   (`abandon`, `zones.md`) B clicks `#btnKeep`, Keep fighting, and the
   screen opens on it too (`data-padfirst`), so A on the first focus keeps
-  the player in the run. B is the dodge by default, and one held as the player
+  the player in the run. On a Settings tab (`zones.md`) L1 and R1 (LB and
+  RB, `P:4` and `P:5`) go to the tab before or after (`settingsCycle`), and
+  the tab opens with the focus on its trigger (`data-padfirst`), so the
+  Controls tab opens on its trigger and Down reaches the Bindings tab.
+  B is the dodge by default, and one held as the player
   goes in is muted by the screen change like any other. `focusables` skips the keyboard
   binding column (`#binds button[data-act]`), which the rebind flow covers.
   A screen opens on its first control, or the one with `data-padfirst`
@@ -212,12 +217,14 @@
   menu by keyboard. **A new screen or button needs nothing** but to be a
   `button` in a `.scr`; give a picked state the vein mark, not bone, and
   add a button with more than a line of text in it to the glow's list
-  (`:is(.lg-row, .card, #layouts button)` and its `:not()` twin). A range takes left and right.
+  (`:is(.lg-row, .card, .swrow, #layouts button)` and its `:not()` twin;
+  the Sound tab's switch row, `.swrow`, is on it). A range takes left and right.
   The focus a screen opens on does not scroll it (`setFocus` with `scroll`
   false): a screen starts at its top, as `show` leaves it. `PAD.menu` runs
   under touch with no pad listed too, so a focus that scrolled would scroll a
-  phone's screen as well; How to play, whose only control is Back at its
-  foot, opened at its bottom on a phone that way. Every later move of the
+  phone's screen as well; How to play, whose only control was Back at its
+  foot, opened at its bottom on a phone that way. (A Settings tab now opens
+  on its trigger, at the top.) Every later move of the
   focus scrolls it into view. Up or down with no control that way scrolls
   the screen by 40% of its height, so a pad can read past the last control.
   `PAD.menu` does not run while `PAD.rebind` is set.
@@ -275,7 +282,8 @@
   `frontend/shots/<device>-pad-layout.png`.
 - Run `frontend/tests/t17.mjs` after any change to how a pad and touch share the screen.
   It uses a phone with a fake pad, and checks that How to play opens at its
-  top by a tap and by a pad and that the D-pad scrolls it. Shots of the fight and the Controls menu go
+  top by a tap and by a pad (on its Settings trigger), that the D-pad reaches
+  Back and scrolls it, and that up comes back to the tab list. Shots of the fight and the Controls menu go
   to `frontend/shots/`:
   `DEVICE=oneplus-13 SCRIPT=$PWD/frontend/tests/t17.mjs node frontend/test.mjs smoke`.
 

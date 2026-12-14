@@ -140,7 +140,7 @@ export default [
   return { pass: Object.values(c).every(Boolean), c };`),
   step("how to play opens from pause", `
   const $ = (q) => document.querySelector(q), on = (q) => $(q).classList.contains("show");
-  DF.newRun(99); DF.show("play"); DF.show("pause"); $('#scr-pause [data-open="howto"]').click();
+  DF.newRun(99); DF.show("play"); DF.show("pause"); $('#scr-pause [data-open="settings"]').click(); $('#setTabs [data-tab="howto"]').click();
   const c = { state: G.state === "howto", shown: on("#scr-howto"), hud: on("#hud") };
   window.dispatchEvent(new KeyboardEvent("keydown", { code: "Escape" })); c.back = G.state === "pause" && !on("#scr-howto");
   return { pass: Object.values(c).every(Boolean), c };`),

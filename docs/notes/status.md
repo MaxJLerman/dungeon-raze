@@ -993,6 +993,16 @@
     API at a tenth of the size) or a small `h()` helper first. A website of its
     own for leaderboards and accounts, outside the game, may use any framework,
     as it does not touch the game's build.
+- Branch `feat/settings-tabs` (2026-12-14, off `main`) gathers the pause
+  screen's How to play, Controls, sound and Dev buttons into one Settings
+  button, at the owner's asking. Settings is one screen of tabs, Controls,
+  Sound, How to play and (in a local build) Dev, drawn in the shape of
+  shadcn's Tabs, and Q and E or a pad's shoulder buttons go round them. The
+  sound button became the Sound tab, with one Master volume switch for now.
+  The pause screen is two to a row: Resume, Change class, Settings and Exit
+  to main menu in the hall, and Return to base before Exit in a dungeon,
+  with Exit alone in the middle beneath. The main menu keeps its buttons;
+  How to play and Controls open Settings on their tabs (`zones.md`).
 - Branch `feat/rank-portals` (2026-12-13, off `main`) takes the rank rooms
   of `feat/gate-rooms` out of the hall at the owner's asking: they were small
   rooms hung off an already small wall. The hall has its six portals again,

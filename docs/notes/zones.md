@@ -410,10 +410,39 @@
 - A button style that outranks `.scr button:hover` and sets a background sets
   the text colour too, or the hover's dark text shows on it.
 - `G` is the single state object. `G.state` is one of `title`, `play`,
-  `pause`, `dead`, `win`, `enter`, `abandon`, `ledger`, `class`, `controls`, `howto`, `coop`, and `show(state)`
+  `pause`, `dead`, `win`, `enter`, `abandon`, `ledger`, `class`, `controls`, `sound`, `howto`, `coop`
+  (and `dev` in a local build), and `show(state)`
   switches screens. `MENUS` in `09_main.js` lists the screens that open on top
   of the title or pause screen and return to it; add a new one there and to
   `SCREENS`.
+- **Settings** is one screen, `#scr-settings`, of tabs, and **each tab is a
+  state of its own**: `controls`, `sound`, `howto`, and `dev` in a local build
+  (`dev-menu.md`). A tab's pane is `#scr-<state>` (class `tabpane`, inside
+  `#scr-settings`, `display: contents` while it shows, so its children lay out
+  as the screen's), and each pane keeps its own Back row, so Back, Esc, a
+  pad's B and the touch Back gesture leave Settings for the screen it was
+  opened over, as for any menu, and the tests' `G.state === "controls"` still
+  means the Controls tab is open. `settingsTabs()` reads the tabs from the
+  triggers in `#setTabs` (`button[data-tab]`), in their order, so a file that
+  adds a trigger and a pane (the dev file) adds a tab. `show` of a tab shows
+  `#scr-settings` around its pane, raises its trigger (`.on`,
+  `aria-selected`) and marks it `data-padfirst`, so a pad lands on the open
+  tab; a tab that was not showing starts the screen at its top.
+  `openMenu("settings")` (the pause screen's Settings button) opens the tab
+  last open (`setTab`, Controls at first, kept for the session only);
+  `openMenu(tab)` opens that tab, which is what the main menu's How to play
+  and Controls do, and a trigger's click. **The tabs cycle**: Q and E on the
+  keyboard, a pad's L1 and R1 (LB and RB, `P:4` and `P:5`, in `PAD.menu`)
+  call `settingsCycle(dir)`, which goes round from the last tab to the first
+  and back, and puts a keyboard focus left on the pane that went on the new
+  trigger. A key wait on the Controls tab takes Q and E as keys, and a pad
+  button wait takes the shoulders. The tab list is drawn in the shape of
+  shadcn's Tabs: a rounded tray with each trigger a rounded pill in it and
+  the open one raised, with the keys that cycle it (`.tabkey`, for the
+  keyboard or the pad family, none under touch) either side. The **Sound**
+  tab holds one row, `#sndMaster` "Master volume", a button with
+  `role="switch"` and `aria-checked`, drawn as a switch at the row's right;
+  it is `OPT.sound` (below), for now the only sound setting.
 - **The gate's question** is the `enter` state (`#scr-enter`), filled by
   `enterFill()` in `09_main.js` as `show("enter")` opens it. With
   `HUB_OPT.pick` (the default) it is **the gate's menu**: the heading
@@ -515,7 +544,8 @@
   it is taken and a press there starts the guard again (`score.md`), so
   the press, click or tap that opened it lands on nothing.
 - **The main menu** is the `title` state (`#scr-title`): `#btnSolo` "Play
-  solo", `#btnCoop` "Play online", How to play and Controls, and no class
+  solo", `#btnCoop` "Play online", How to play and Controls (each opens
+  Settings on its own tab), and no class
   picker or blurb. It is centred, title over buttons, and its `.row` is a
   grid of two buttons to a row (`#scr-title .row` in the template); an odd
   last button, which is the dev build's `#btnDev`, sits alone in the middle
@@ -530,14 +560,13 @@
   three: 18 px body text, a speaker 1.25 em, padding 7 px by 14 px, 18 px
   from the top and 20 px from the right. It comes after the `.row` in the
   markup, so the screen still opens on Play solo, and a pad reaches it by
-  pressing up from the top row. The pause screen's top right corner holds
-  the minimap, so its sound button (`#btnSoundP`) is one of its `.row`
-  instead, after Controls and before Return to base, in the row's own type
-  with the same speaker. Both carry class `snd` (the speaker's rules) and a
-  `.sndTxt` span. Sound is `OPT.sound`, saved under `o`, and `setSound(v)`
-  in `09_main.js` is the one way it changes: it sets the option, calls
-  `SFX.set`, saves and redraws both buttons (`soundShow`). The buttons, the
-  mute key (in play) and a pad's mute binding all call `toggleSound()`. `boot()` hands the saved setting to `SFX.set` before
+  pressing up from the top row. It carries class `snd` (the speaker's rules)
+  and a `.sndTxt` span. The pause screen has no sound button: sound is
+  Settings' Sound tab there (above). Sound is `OPT.sound`, saved under `o`,
+  and `setSound(v)` in `09_main.js` is the one way it changes: it sets the
+  option, calls `SFX.set`, saves and redraws the button and the Sound tab's
+  switch (`soundShow`). The button, the switch, the mute key (in play) and a
+  pad's mute binding all call `toggleSound()`. `boot()` hands the saved setting to `SFX.set` before
   audio can start, and `SFX.init` starts the volume from it, so a mute
   holds through the first click; it used to be undone there, and lost on
   reload. In a browser with no WebGL 2 `boot()` returns before any of this
@@ -583,6 +612,14 @@
   `cardsReveal()` brings the chosen card into the line clear of the
   padding. `openMenu` calls it again after `show`, because a line on a
   hidden screen cannot be measured. A taller screen keeps the grid.
+- **The pause screen** (`#scr-pause`) has `#pauseRow`: Resume (`data-padfirst`),
+  Change class, Settings, Return to base and Exit to main menu, in that order,
+  two to a row in the main menu's grid. In the hall, and on a co-op friend's
+  page, Return to base is gone and the four are a square; in a dungeon Exit to
+  main menu sits alone in the middle under the other four. `show` marks the
+  row `odd` when it holds an odd number of buttons that show, which is what
+  puts the last one in the middle (Return to base is hidden by its
+  `style.display`, which `:nth-child` would still count).
 - **Return to base.** `toBase()` is `enterHub(G.gid)` then `play()`, from
   `#btnBase` (pause, hidden in the hall) and `#btnDeadBase` (death), which
   ask first through `leaveAsk("base")`, and `#btnAgain` (win), which does
@@ -802,9 +839,17 @@
   class is picked, answer the leaving question with Abandon after the
   guard. `FILE=1 node frontend/tests/touch-all.mjs frontend/tests/t30.mjs title` runs it on
   every device.
+  It also holds the pause screen (the four in the hall in a square, the five
+  in a dungeon with Exit alone beneath in the middle, no sound, How to play,
+  Controls or Dev button left on it) and Settings (the tabs and their order,
+  the Sound tab's switch turning sound off and on, saved and shown by the main
+  menu's button too, Settings opening again on the tab last open, Q and E
+  round the tabs both ways, Esc out to pause, and How to play on the main
+  menu opening Settings on its tab).
   Look at `frontend/shots/t30-menu.png`, `frontend/shots/t30-class.png`,
   `frontend/shots/t30-class-all.png` (every class), `frontend/shots/t30-pause.png` (the
-  pause screen's sound button, off) and the four
+  pause screen in the hall), `frontend/shots/t30-pause-cave.png` (in a
+  dungeon), `frontend/shots/t30-sound.png` (the Sound tab, off) and the
   `frontend/shots/iphone-se-t30-*.png`.
   `node frontend/tests/t30-nogl.mjs` opens the page in a browser with no WebGL 2 and
   checks the message, that both Play buttons are disabled and that the

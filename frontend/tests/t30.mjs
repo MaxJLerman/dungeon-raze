@@ -77,28 +77,68 @@ export default [
   c.badSave = c.badSave !== false; DF.setSound(true);
   return { ...all(c), started };`),
 
-  step("the sound button on the pause screen", `
+  step("the pause screen: two to a row, Exit alone beneath in a dungeon", `
+  const c = {};
+  const vis = () => [...$("#pauseRow").children].filter(shown);
+  const names = () => JSON.stringify(vis().map((b) => b.textContent.trim()));
+  const box = (el) => el.getBoundingClientRect(), near = (a, b) => Math.abs(a - b) <= 1, mid = (r) => (r.left + r.right) / 2;
+  DF.enterHub(); DF.show("play"); DF.show("pause");
+  await frames();
+  // the hall: Resume, Change class, Settings and Exit to main menu, a square of four
+  c.hall = names() === JSON.stringify(["Resume", "Change class", "Settings", "Exit to main menu"]);
+  let [a, b, d, e] = vis().map(box);
+  c.hallGrid = near(a.top, b.top) && near(d.top, e.top) && d.top >= a.bottom && near(a.left, d.left) && near(b.left, e.left) && near(a.width, e.width);
+  c.noSound = !id("btnSoundP") && !$('#scr-pause [data-open="howto"]') && !$('#scr-pause [data-open="controls"]') && !id("btnDevPause");
+  c.padFirst = id("btnResume").hasAttribute("data-padfirst");
+  // a dungeon: Return to base and Exit to main menu last, Exit alone in the middle beneath
+  DF.enterCave("cave", 99); DF.show("play"); DF.show("pause");
+  await frames();
+  c.cave = names() === JSON.stringify(["Resume", "Change class", "Settings", "Return to base", "Exit to main menu"]);
+  const r = vis().map(box);
+  c.caveGrid = near(r[0].top, r[1].top) && near(r[2].top, r[3].top) && r[2].top >= r[0].bottom && r[4].top >= r[2].bottom
+    && near(mid(r[4]), (r[0].left + r[1].right) / 2) && near(r[4].width, r[0].width);
+  const vw = document.documentElement.clientWidth;
+  c.fits = [...id("scr-pause").querySelectorAll("button")].filter(shown).every((e) => { const q = e.getBoundingClientRect(); return q.left >= -0.5 && q.right <= vw + 0.5; });
+  DF.enterHub();
+  home();
+  return all(c);`),
+
+  step("Settings and its Sound tab", `
   const c = {}, saved = () => JSON.parse(localStorage.getItem("dungeon-raze.v2")).o.sound;
   DF.setSound(true); DF.enterHub(); DF.show("play"); DF.show("pause");
   await frames();
-  const b = id("btnSoundP"), row = $("#scr-pause .row");
-  // in the pause menu's row, after Controls and before the ways out, with the speaker
-  c.there = shown(b) && b.parentElement === row && b.textContent.trim() === "Sound on" && b.getAttribute("aria-pressed") === "true" && !!b.querySelector("svg");
-  c.afterControls = b.previousElementSibling === $('#scr-pause [data-open="controls"]');
-  c.padFirstStill = id("btnResume").hasAttribute("data-padfirst") && !b.hasAttribute("data-padfirst");
-  const vw = document.documentElement.clientWidth;
-  c.fits = [...id("scr-pause").querySelectorAll("button")].filter(shown).every((e) => { const r = e.getBoundingClientRect(); return r.left >= -0.5 && r.right <= vw + 0.5; });
-  c.target = !DF.TOUCH.on || b.getBoundingClientRect().height >= 44;
-  b.click();
-  const slash = b.querySelector(".slash");
-  c.off = DF.OPT.sound === false && saved() === false && b.textContent.trim() === "Sound off" && b.classList.contains("off") && b.getAttribute("aria-pressed") === "false" && G.state === "pause" && getComputedStyle(slash).display !== "none";
+  $('#scr-pause [data-open="settings"]').click();
+  await frames();
+  const tabs = [...document.querySelectorAll("#setTabs [data-tab]")].map((b) => b.dataset.tab);
+  c.tabs = JSON.stringify(tabs.filter((t) => t !== "dev")) === JSON.stringify(["controls", "sound", "howto"]) && (!DF.DEV || tabs[tabs.length - 1] === "dev");
+  c.open = id("scr-settings").classList.contains("show") && tabs.includes(G.state) && id("scr-" + G.state).classList.contains("show");
+  $('#setTabs [data-tab="sound"]').click();
+  await frames();
+  const sw = id("sndMaster"), on = () => $('#setTabs [data-tab="sound"]');
+  c.sound = G.state === "sound" && shown(sw) && on().classList.contains("on") && on().getAttribute("aria-selected") === "true" && !shown(id("scr-controls"));
+  c.switchOn = sw.getAttribute("role") === "switch" && sw.getAttribute("aria-checked") === "true" && txt("sndMasterV") === "On";
+  c.target = !DF.TOUCH.on || sw.getBoundingClientRect().height >= 44;
+  sw.click();
+  c.off = DF.OPT.sound === false && saved() === false && sw.getAttribute("aria-checked") === "false" && txt("sndMasterV") === "Off" && G.state === "sound";
   // the main menu's button says the same
   c.menuToo = txt("btnSound") === "Sound off" && id("btnSound").classList.contains("off");
-  b.click();
-  c.on = DF.OPT.sound === true && saved() === true && b.textContent.trim() === "Sound on" && !b.classList.contains("off") && getComputedStyle(slash).display === "none" && txt("btnSound") === "Sound on";
-  // the mute key, from play, redraws it too
-  DF.setSound(false); c.follows = b.textContent.trim() === "Sound off";
+  sw.click();
+  c.on = DF.OPT.sound === true && saved() === true && sw.getAttribute("aria-checked") === "true" && txt("btnSound") === "Sound on";
+  // the mute key, from play, moves it too
+  DF.setSound(false); c.follows = sw.getAttribute("aria-checked") === "false";
   DF.setSound(true);
+  // Settings opens again on the tab last open
+  key("Escape"); c.back = G.state === "pause";
+  $('#scr-pause [data-open="settings"]').click(); c.again = G.state === "sound";
+  // Q and E go round the tabs, from the last to the first
+  key("KeyE"); c.e = G.state === "howto";
+  key("KeyQ"); key("KeyQ"); c.q = G.state === "controls";
+  key("KeyQ"); c.wrap = G.state === tabs[tabs.length - 1];
+  key("KeyE"); c.wrapBack = G.state === "controls";
+  key("Escape"); c.out = G.state === "pause" && !id("scr-settings").classList.contains("show");
+  // the main menu's How to play and Controls open Settings on their tabs, and Back goes home
+  home(); $('#scr-title [data-open="howto"]').click(); c.howto = G.state === "howto" && id("scr-settings").classList.contains("show");
+  $("#scr-howto [data-back]").click(); c.home = G.state === "title";
   home();
   return all(c);`),
 
@@ -488,7 +528,8 @@ export default [
   }
   return all(c);`),
 
-  // shots to look at: frontend/shots/[device-]t30-menu.png, t30-class.png and t30-pause.png
+  // shots to look at: frontend/shots/[device-]t30-menu.png, t30-class.png, t30-pause.png,
+  // t30-pause-cave.png and t30-sound.png
   { name: "shot: the main menu", eval: `DF.show("title")`, wait: 400, shot: "t30-menu" },
   { name: "shot: the class screen for a solo start", eval: `document.getElementById("btnSolo").click()`, wait: 400, shot: "t30-class" },
   // every class, hidden ones too: the line of cards. Nothing is saved.
@@ -499,7 +540,10 @@ export default [
     window.__t30add = add;
   })()`, wait: 400, shot: "t30-class-all" },
   { name: "back to the main menu", eval: `for (const k of window.__t30add) DF.UNLOCKED.delete(k); DF.renderPicker(); DF.show("title"); DF.coopLoc(null)` },
-  // the pause screen with its sound button, turned off to show the struck speaker
-  { name: "shot: the pause screen", eval: `DF.enterHub(); DF.show("play"); DF.show("pause"); DF.setSound(false)`, wait: 400, shot: "t30-pause" },
+  // the pause screen in the hall (four) and in a dungeon (five), and the
+  // Sound tab with the switch off
+  { name: "shot: the pause screen", eval: `DF.enterHub(); DF.show("play"); DF.show("pause")`, wait: 400, shot: "t30-pause" },
+  { name: "shot: the pause screen in a dungeon", eval: `DF.enterCave("cave", 99); DF.show("play"); DF.show("pause")`, wait: 400, shot: "t30-pause-cave" },
+  { name: "shot: the Sound tab", eval: `DF.enterHub(); DF.show("play"); DF.show("pause"); DF.openMenu("sound"); DF.setSound(false)`, wait: 400, shot: "t30-sound" },
   { name: "sound back on, to the main menu", eval: `DF.setSound(true); DF.show("title")` },
 ];
