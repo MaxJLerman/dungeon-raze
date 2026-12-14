@@ -95,18 +95,19 @@ notes file and a row above.
   which the owner asked for to test it on a phone away from home): a jump and a
   ledge grab, solid blocks a world can hold, height that counts in a fight both
   ways, enemies that keep to their own level and take cover, the classes' moves
-  among blocks, and a test world of eight courses (eleven on `feat/air-moves`),
-  opened from the class screen. The steppers for the numbers are in the dev menu only, and a co-op run
+  among blocks, and a test world of eleven courses, opened from the class
+  screen. Built on `feat/air-moves`: a wall run, a rope swing and jump pads for
+  every class, with the last three of those courses (`height.md`, "Air
+  moves"). The steppers for the numbers are in the dev menu only, and a co-op run
   has the jump off. Every number is a first guess until the owner has played it
   on keyboard, controller and phone and passed the feel; project 2 of
   `docs/superpowers/specs/2026-12-10-jump-and-height-design.md` comes after.
-- On `feat/air-moves`, not yet on `main`: a wall run, a rope swing and jump pads
-  for every class, with three more courses (`height.md`, "Air moves").
 - Next: Stage 2 of the character pipeline (the other eight classes). Stage 1's
   phone measurement passed on 2026-12-02 with the Tanker rigged and the crowd
   on (`characters.md`, "The phone measurement"), and the owner's verdict on the
   Tanker's looks is still to come, and so is the owner's verdict on the jump
-  (`status.md`, `feat/jump`). Then the owner's verdict on the combat and a
+  (`status.md`, `feat/jump`) and on the air moves (`status.md`,
+  `feat/air-moves`). Then the owner's verdict on the combat and a
   playtest of co-op with two people (every number of the Warden for two,
   `WARDEN2`, is a first guess), then widening the game with several agents in
   parallel. The detail and the backlog are in `docs/notes/status.md`.
