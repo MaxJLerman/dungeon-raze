@@ -208,13 +208,14 @@ function drawRopes() {
 
 // ---- the pad's flash ----
 // A ring of light spreading over the top of the pad that threw the player, at the
-// height it was thrown from (p.padFx, set by padLaunch), for as long as that lasts.
-const PADFX = { t: 0.25, r0: 0.3, r1: 1.6, col: [0.25, 1, 0.65] };
+// height it was thrown from (p.padFx, set by padLaunch), for as long as that lasts
+// (JUMPPAD.fxT, core's, so the timer and the spread are one length).
+const PADFX = { r0: 0.3, r1: 1.6, col: [0.25, 1, 0.65] };
 function drawPadFx() {
   const p = G.player,
     f = p && p.padFx;
   if (!f) return;
-  const k = 1 - sat(f.t / PADFX.t),
+  const k = 1 - sat(f.t / JUMPPAD.fxT),
     fade = 1 - k,
     r = lerp(PADFX.r0, PADFX.r1, Math.sqrt(k)),
     [cr, cg, cb] = PADFX.col;

@@ -61,6 +61,7 @@ function airMoveDrop(p) {
 // (fallStep). Every number a first guess.
 const JUMPPAD = {
   h: 4, // how high over the pad's top it throws the player
+  fxT: 0.25, // how long the pad's flash lasts, s (p.padFx, drawn by drawPadFx)
 };
 // The states a pad does not launch, as the player is not themselves in them
 const PAD_NOT = { dead: 1, held: 1, execute: 1, inspect: 1 };
@@ -89,6 +90,6 @@ function padLaunch(p, b, vx, vz) {
   p.on = null;
   toAir(p);
   SFX.pad();
-  p.padFx = { x: (b.x0 + b.x1) / 2, y: b.y1, z: (b.z0 + b.z1) / 2, t: 0.25 };
+  p.padFx = { x: (b.x0 + b.x1) / 2, y: b.y1, z: (b.z0 + b.z1) / 2, t: JUMPPAD.fxT };
   return true;
 }

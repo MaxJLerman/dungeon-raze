@@ -65,7 +65,7 @@ export default [
     // the pad itself says no to the close-ups, and then yes for a player who is free
     still(); world([PAD]); DF.setClass("tanker"); p = G.player; at(0, 0.5, 0);
     for (const st of ["dead", "held", "execute", "inspect"]) { p.state = st; c["asked " + st] = DF.padLaunch(p, w.blocks[0]) === false && p.vy === 0 && !p.air && p.state === st && p.padFx === null; }
-    p.state = "free"; c.free = DF.padLaunch(p, w.blocks[0]) === true && p.air && p.vy > 5 && p.leapt && p.on === null && p.state === "air" && p.padFx.t === 0.25 && p.padFx.y === 0.5;
+    p.state = "free"; c.free = DF.padLaunch(p, w.blocks[0]) === true && p.air && p.vy > 5 && p.leapt && p.on === null && p.state === "air" && p.padFx.t === DF.JUMPPAD.fxT && p.padFx.y === 0.5;
     run(0.3); c.fx = p.padFx === null;
     return all(c);`),
   step("moving pad", `

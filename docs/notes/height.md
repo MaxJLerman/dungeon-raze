@@ -20,17 +20,21 @@ training room for every player, with looks, signs and times) gets a design of
 its own. **Every
 number here is a first guess** until the owner's tuning line comes back.
 
-- **Height is asked only through the functions of `03h_blocks.js` and
-  `06i_height.js`** (`supportAt`, `roomAt`, `blockWalk`, `sees3`, `levelOf`,
+- **Height is asked only through the functions of `03h_blocks.js`,
+  `06i_height.js` and the air moves' files, `06k_airmove.js`, `06l_wallrun.js`
+  and `06m_rope.js`** (`supportAt`, `roomAt`, `blockWalk`, `sees3`, `levelOf`,
   `atkReaches`, `blowReaches`, `shotMeets`, `burstReaches` and the rest, below).
   Each answers as the flat world did when there are no blocks and the jump is off.
-  - Every comparison of two heights goes through a band helper of `06i`, never
-    by hand: `sameLevel(a, b)` (two levels are one, within `BLOCK_EPS`, 1 mm),
+  - Every comparison of two heights outside those files goes through a band
+    helper of `06i`, never by hand: `sameLevel(a, b)` (two levels are one, within `BLOCK_EPS`, 1 mm),
     `bandMeets(lo, hi, bot, top)` (two bands of height meet, touching counts,
     within `BLOCK_EPS`; a point is a band with `lo` equal to `hi`), and those
     built on them or alike (`atLevel`, `bodyIn`, `bodiesMeet`, `atkReaches`,
     `riftMeets`). A caller keeps no tolerance of its own, such as 0.05 m.
-  - Outside `03h`, `06i` and `06j`, `w.blocks` is read only as a fast path for a
+    Inside them a comparison by hand is allowed, as the ledge's in `06i` and
+    the wall run's `wallCovers` are, with `BLOCK_EPS` as its only tolerance, so
+    a change to the band or its tolerance is made in those files alone.
+  - Outside `03h`, `06i`, `06j` and the air moves' `06k` to `06m`, `w.blocks` is read only as a fast path for a
     world without blocks (`w.blocks.length`), to draw the blocks (`07l`) or to
     pick those near the camera (`camEase`). In a world without blocks every level
     is the floor's, 0 in every world built, so the band helpers answer there as
@@ -203,7 +207,7 @@ number here is a first guess** until the owner's tuning line comes back.
 | `stepY`, `landT`, `landK` | for drawing alone: see "What is seen and heard" |
 | `ledgeOff`, `ledgeCD` | the ledge last let go of, as `hang` was, and the seconds until that one can be caught again |
 | `wall`, `wallChain`, `rope`, `ropeOff`, `ropeCD` | the air moves' own ("Air moves"): `null`, `null`, `null`, `null` and 0 out of them |
-| `padFx` | for drawing alone: the pad that last threw them, `{ x, y, z, t }`, `null` once `t` (0.25 s) has run out in `lookStep` ("The jump pad") |
+| `padFx` | for drawing alone: the pad that last threw them, `{ x, y, z, t }`, `null` once `t` (`JUMPPAD.fxT`, 0.25 s) has run out in `lookStep` ("The jump pad") |
 | `slide`, `slideStuck`, `sepY` | the enemy whose head they came down on and are sliding off, and the way off it that made no headway; the feet at the last `separate` ("Fights") |
 
 - **Anything that puts the player somewhere calls `heightClear(p, y)`**, as
@@ -652,7 +656,8 @@ a state, so a pad that moves is a pad that moves. **The table is `JUMPPAD`, not 
   it does not pass through it (the spec says "bending at the hands"). The held shape is
   eased in and out by `ROPE_LOOK.in_` (12 a second) and `out` (3), by the game's clock, and
   kept in a `WeakMap` per rope. A vertex is always at the hands' distance.
-- **The pad's flash** (`drawPadFx`): while `p.padFx` lasts (0.25 s), two rings of light
+- **The pad's flash** (`drawPadFx`): while `p.padFx` lasts (`JUMPPAD.fxT`, 0.25 s, core's,
+  which `PADFX` does not repeat), two rings of light
   spreading over the pad's top at `padFx.y` (0.06 m over it, the height it was thrown
   from, never a fixed one) and a soft disc, fading.
 - **How to play**'s Jump line (`howtoJump`) ends with one sentence naming wall runs, ropes
