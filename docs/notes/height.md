@@ -122,9 +122,13 @@ number here is a first guess** until the owner's tuning line comes back.
 - Every world has `blocks`, empty but in a world of blocks, and `floorAt(x, z)`,
   the height of its floor, 0 but there. **Never assume it is 0.** With `blocks`
   empty each function gives the answer the world gave without it.
-- A block is `{ x0, x1, y0, y1, z0, z1, mv, dx, dy, dz }`, made by
-  `makeBlocks([[x, y, z, w, h, d, mv?], ...])`: `x, z` its middle, `y` its
-  **top**. The field, `los`, `route`, `resolve` and `ceilAt` know nothing of it.
+- A block is `{ x0, x1, y0, y1, z0, z1, mv, dx, dy, dz, run, pad }`, made by
+  `makeBlocks([[x, y, z, w, h, d, mv?, more?], ...])`: `x, z` its middle, `y` its
+  **top**. `more` is `{ run, pad }`, both optional: `run` names the faces a wall
+  run may use, of `"x0 x1 z0 z1"` (as `"x0 z1"`), and becomes `{ x0, x1, z0, z1 }`
+  of booleans, or `null` with none; `pad` true makes its top a jump pad (`b.pad`,
+  false if not given). The field, `los`, `route`, `resolve` and `ceilAt` know
+  nothing of it.
 
 | Function | Answer |
 | --- | --- |
@@ -198,6 +202,7 @@ number here is a first guess** until the owner's tuning line comes back.
 | `hang` | the ledge held, in `"hang"` and `"climb"` alone, else null ("The ledge grab") |
 | `stepY`, `landT`, `landK` | for drawing alone: see "What is seen and heard" |
 | `ledgeOff`, `ledgeCD` | the ledge last let go of, as `hang` was, and the seconds until that one can be caught again |
+| `wall`, `wallChain`, `rope`, `ropeOff`, `ropeCD` | the air moves' own ("Air moves"): `null`, `null`, `null`, `null` and 0 out of them |
 | `slide`, `slideStuck`, `sepY` | the enemy whose head they came down on and are sliding off, and the way off it that made no headway; the feet at the last `separate` ("Fights") |
 
 - **Anything that puts the player somewhere calls `heightClear(p, y)`**, as
@@ -210,7 +215,7 @@ number here is a first guess** until the owner's tuning line comes back.
   part moves flat and then falls (`fallStep`). With no blocks and the feet on the
   floor it is the two additions it replaced.
 - **Gravity runs in every state** but those of `AFLOAT` (`blink`, `grapple`,
-  `execute`, `hang`, `climb`). A branch of
+  `execute`, `hang`, `climb`, `wall`, `rope`). A branch of
   `playerUpdate` that returns early must call `fallStep` itself, as `dead`,
   `inspect` and `held` do. `free`, `guard`, `dodge` and `dtail` become `"air"`
   when the ground goes (`TO_AIR`); any other state runs on while the player falls,
@@ -313,10 +318,11 @@ number here is a first guess** until the owner's tuning line comes back.
   choice. Every other press waits in the buffer, as in the air, since `p.air` is
   true in both states.
 - **`hangDrop(p)` ends every hang** but a climb's end: at rest but for the block's
-  speed, `p.ledgeCD` at `JUMP.letGo`, and `"hang"` or `"climb"` turned to `"air"`. `hurtPlayer` calls it for a hit that
-  throws the player (armour does not help; a `dot` hit throws nobody), and so do
-  `grabPlayer`, `rootPlayer` and `playerDie`. Whatever else takes the state is
-  caught by `rideStep` at the next step.
+  speed, `p.ledgeCD` at `JUMP.letGo`, and `"hang"` or `"climb"` turned to `"air"`. `hurtPlayer` calls it, through
+  `airMoveDrop` ("Air moves"), for a hit that throws the player (armour does not
+  help; a `dot` hit throws nobody), and so do `grabPlayer`, `rootPlayer` and
+  `playerDie`. Whatever else takes the state is caught by `rideStep` at the next
+  step.
 - **The time after letting go is for that ledge alone** (`ledgeSame`). Blocks that
   carry on its edge, face and top level and no gap between, are the same ledge, so
   sliding along a wall of tiles does not catch at once. Any other is caught.
@@ -328,6 +334,45 @@ number here is a first guess** until the owner's tuning line comes back.
   (5.5 m). With the hands they reach 8.3 and 6.9 m.
 - `hangState(p, state)` plays the sounds of the catch and the climb.
 - With the jump switched off no ledge is caught.
+
+## Air moves (`frontend/src/06k_airmove.js`)
+
+The design is `docs/superpowers/specs/2026-12-14-wall-run-ropes-and-lava-tower-design.md`,
+project 1, "The hook list". `06k` is in the co-op host copy.
+
+- **`AIRMOVES`** is the list of moves a flight can be caught by, each
+  `{ state, catch(p, ix, iz, dt), ride(p), step(p, dt, ix, iz), drop(p), held(p) }`.
+  The moves' own files push their entries; it is empty until they do, and then
+  every world plays as it did. `held(p)` says whether the player is in that move
+  (has its record on the player, `p.wall` or `p.rope`).
+- **Catching.** In each part of a flight `bodyMove` asks the ledge first (only with
+  the stick pushed), then `airMoveCatch(p, ix, iz, dt)`, which asks each entry's
+  `catch` in the list's order, in the state `"air"` alone and only with `jumpOn()`.
+  It is asked in every part of a flight, with no stick too, as a rope needs none.
+  `dt` means what it does to `ledgeCatch`: the time into the part at which the
+  catch is judged (how much of the part was made before something stopped it).
+  A catch sets the state and the move's record and returns true, and the flight's
+  step ends there.
+- **Who places a player in a move.** The move's own hooks alone: `ride` after the
+  blocks' step (`rideStep`, where a held move counts for `p.rode` as the hang does)
+  and `step` in `playerUpdate`'s `"wall"` and `"rope"` cases (`airMoveStep`).
+  `bodyMove`, `separate` and the rifts leave a player in a move where they are, as
+  they leave `p.hang`, and the states are in `AFLOAT`, so gravity leaves them too.
+  A step in which the move lets go flies the rest of it at `p.vx, p.vz`, as the
+  hang's does. A move's state with no move holding it falls (`"air"`), so nobody
+  is left hanging.
+- **`airMoveDrop(p)` is the one way out for a hit**: `hangDrop(p)`, then the `drop`
+  of the move that holds the player, if one does. `hurtPlayer` (a hit that throws),
+  `grabPlayer`, `rootPlayer` and `playerDie` call it where they called `hangDrop`.
+  `hangDrop` stays for the hang's own use.
+- **`heightClear`** forgets every move: `p.wall`, `p.wallChain`, `p.rope` and
+  `p.ropeOff` null and `p.ropeCD` 0, so leaving a world, a class change, a new run
+  and a respawn end them.
+- `airMoveHeld(p)` is whether any move holds the player.
+- **Ropes** are on every world, `w.ropes`, `[]` in every generator but a world of
+  blocks given some (`blockWorld({ ropes })`): `{ x, y, z, len }`, the top each
+  hangs from and its length. Read them, as `w.blocks`, only through the moves'
+  functions, but for a fast path (`.length`) or to draw them.
 
 ## What is seen and heard
 
@@ -384,8 +429,8 @@ number here is a first guess** until the owner's tuning line comes back.
 
 ## A world of blocks
 
-- `blockWorld({ half, floor, ceil, list, spawn, spawnYaw, labels })` (40, 0, 30,
-  none, the middle, 0, none) returns an open square world, `half` metres each way
+- `blockWorld({ half, floor, ceil, list, spawn, spawnYaw, labels, ropes })` (40, 0,
+  30, none, the middle, 0, none, none) returns an open square world, `half` metres each way
   from the middle, with every field `genWorld` returns, and `labels`, `spawnY`
   and `blockT`. `spawn` is `{ x, z, y }`, and `y` becomes `spawnY`, 0 if not given
   whatever the floor's height. Labels are as the hall's (`zones.md`).
@@ -946,6 +991,15 @@ number here is a first guess** until the owner's tuning line comes back.
   class, an execution by each, a Blink, the rifts with a crossing and a Drop, a
   cave-in and a kick, the guardian, a grapple and Starfall are the same with the jump
   off and on.
+- `JUMP=1 SCRIPT=$PWD/frontend/tests/t66.mjs node frontend/test.mjs smoke`: the seam for air
+  moves. `ropes` empty in the cave, the sewer, the Grove, the hall and a world of
+  blocks, and kept when given; the blocks' `run` and `pad`; `heightClear`, a class
+  change, the test world and a respawn forgetting the moves' fields; the hang let go
+  through `airMoveDrop`; and, with a stand-in move pushed onto `AIRMOVES` for the
+  step alone, its `catch` asked in the air with no stick, `step` and `ride` each step
+  while nothing else moves the player, a held move counted in `p.rode`, the step
+  that lets go flown at the move's speed, a hit and `airMoveDrop` calling its `drop`,
+  and nothing asked with the jump off.
 - `FIGS=rigged JUMP=1 SCRIPT=$PWD/frontend/tests/t50.mjs node frontend/test.mjs hub`: the rigged Tanker's
   jump among its other steps (`characters.md`, "Clips and moves"): the air and the landing
   on clips with the root at `p.y`, hanging and climbing on the fallback with the hands at

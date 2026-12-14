@@ -3,10 +3,11 @@
 // A world's blocks (w.blocks) lie straight to the map's axes. Every world has the
 // list, empty but in a world of blocks, and with it empty each question below
 // gives the answer the world gave before there were blocks.
-// A block is { x0, x1, y0, y1, z0, z1, mv, dx, dy, dz }. mv is null or, for one
-// that moves, { ax, amp, per, ph, lo, hi }: it lies amp * sin(TAU * (t / per +
-// ph)) along the axis ax from its middle place, lo to hi. dx, dy and dz are how
-// far its last step took it.
+// A block is { x0, x1, y0, y1, z0, z1, mv, dx, dy, dz, run, pad }. mv is null or,
+// for one that moves, { ax, amp, per, ph, lo, hi }: it lies amp * sin(TAU * (t /
+// per + ph)) along the axis ax from its middle place, lo to hi. dx, dy and dz are
+// how far its last step took it. run is null or { x0, x1, z0, z1 }, which of its
+// faces can be run along (the wall run), and pad whether its top is a jump pad.
 // JUMP (06i_height.js) is declared after this file: read it only when a
 // function runs.
 
@@ -18,10 +19,13 @@ const BLOCK_EPS = 0.001;
 // need the most, as each push undoes most of the last.
 const BLOCK_PASSES = 100;
 
-// Blocks from [x, y, z, w, h, d, mv?]: x and z its middle, y its top, w, h and d
-// its size along x, y and z. A moving one is where its clock's 0 puts it.
+// Blocks from [x, y, z, w, h, d, mv?, more?]: x and z its middle, y its top, w, h
+// and d its size along x, y and z. A moving one is where its clock's 0 puts it.
+// more is { run, pad }, both optional: run the names of the faces that can be run
+// along, of "x0 x1 z0 z1" (as "x0 z1"), and pad true for a jump pad.
 function makeBlocks(list) {
-  return list.map(([x, y, z, w, h, d, mv = null]) => {
+  return list.map(([x, y, z, w, h, d, mv = null, more = {}]) => {
+    const run = more.run ? more.run.split(/\s+/) : null;
     const b = {
       x0: x - w / 2,
       x1: x + w / 2,
@@ -33,6 +37,8 @@ function makeBlocks(list) {
       dx: 0,
       dy: 0,
       dz: 0,
+      run: run && { x0: run.includes("x0"), x1: run.includes("x1"), z0: run.includes("z0"), z1: run.includes("z1") },
+      pad: !!more.pad,
     };
     if (mv) {
       const { ax, amp, per, ph = 0 } = mv;
@@ -462,7 +468,8 @@ const BLOCK_LOOK = {
 // the height floor, a ceiling at ceil (not drawn) and the blocks of list
 // (makeBlocks). spawn is { x, z, y }, y the height of the start (spawnY, 0 if
 // not given). labels are the world's, as the hall's ({ x, y, z, text, range,
-// rank }, rank null for a plain sign). It returns every field genWorld does,
+// rank }, rank null for a plain sign), and ropes its ropes ({ x, y, z, len }: the
+// top each hangs from and its length). It returns every field genWorld does,
 // and labels, spawnY and blockT, the moving blocks' clock. Those are not in its
 // mesh, which cannot move.
 function blockWorld({
@@ -473,6 +480,7 @@ function blockWorld({
   spawn = { x: 0, z: 0 },
   spawnYaw = 0,
   labels = [],
+  ropes = [],
 } = {}) {
   const edge = Math.ceil(half) + 3,
     W = edge * 2,
@@ -497,6 +505,7 @@ function blockWorld({
     ceilAt: () => ceil,
     floorAt: () => floor,
     blocks,
+    ropes,
     blockT: 0,
     bodies: [],
     grates: [],
