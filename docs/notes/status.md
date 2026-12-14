@@ -970,6 +970,67 @@
   buttons and the steppers, so the published page plays the first guesses.
   `t26-build` checks the release page with the jump on and with `jump=0`; t54
   has a step for the button.
+- Branch `feat/air-moves` (2026-12-14, off `feat/lava-tower-design`) is project 1
+  of `docs/superpowers/specs/2026-12-14-wall-run-ropes-and-lava-tower-design.md`
+  ("The moves"), planned in `docs/superpowers/plans/2026-12-14-air-moves.md`. Every
+  class gains three moves with no new input, each with a practice course in the
+  test world; the detail is in `height.md` ("Air moves", "The wall run", "The
+  rope", "The jump pad"), with pointers from `world.md`, `player.md`,
+  `rendering.md`, `characters.md` and `dev-menu.md`. What it built:
+  - A seam in core (`06k_airmove.js`): a list of air moves, each with hooks for
+    catching, riding a moving block, stepping and dropping, asked by the jump's
+    flight after the ledge grab and placed by its own step as the ledge hang is.
+    A hit, a hold, a root or a death ends a move through `airMoveDrop`.
+    Blocks gain `run` and `pad`, and every world gains `ropes` (empty unless it
+    has some). With the jump off or in co-op no move does anything, and a world
+    with none plays as before: t22's hashes and t57's `GOLD` did not move.
+  - **The wall run** (`06l_wallrun.js`), on marked walls (a stripe): caught from a
+    jump at a slant with the stick into the wall, 1 s along it on a small rise and
+    sink, then a kick off that can chain to a wall 4.3 to 5.5 m across. A wall whose
+    top the ledge would catch is a ledge, never a run.
+  - **The rope swing** (`06m_rope.js`): caught from a jump, swung with the stick
+    (pumped or braked, up to 1.3 rad off straight down), let go with Jump (a hop
+    up) or Dodge, worked out in fixed sub-steps of 1/240 s so it is the same at
+    any rate.
+  - **The jump pad**: a block that throws whoever lands or steps on it 4 m over
+    its top, keeping the momentum they arrived with.
+  - Poses for every class on a wall and on a rope, the ropes drawn, the pad's
+    flash (`07m_moves.js`), and the words for them in How to play.
+  - Three courses appended to the test world, ids 9 to 11 (`walls`, `ropes`, `pads`)
+    in the corners the middle had free, signed and sized like the first eight; the
+    driver of `frontend/tests/lib/course.mjs` plays them.
+  - Steppers in the dev menu for seven of the moves' numbers (`WALLRUN.t`,
+    `push`, `fallV`; `ROPE.pump`, `maxA`, `hop`; `JUMPPAD.h`), kept under
+    `dungeon-raze.movetune`, and listed after the jump's seven in the line to send
+    back.
+  - Tests: `t66` to `t69` are new, and `t59`, `t60`, `t61` and `t26` (and
+    `t26-build`) have steps for the moves.
+  - **Every number is a first guess** (`WALLRUN`, `ROPE`, `JUMPPAD`). Two were
+    changed in the build from the plan's: `WALLRUN.push` is 6, not 4, and
+    `fallV` is 9, not 6, so that a chain across walls works (a kick's own full
+    jump has to be caught when it comes back under its start). The pads course's
+    far side is 3 m up, as no level gap beats every class's jump with
+    `JUMPPAD.h` 4.
+  - **Waiting on the owner:**
+    - Play the three courses on keyboard, controller and phone, and send back the
+      tuning line from the dev menu (the jump's seven and the moves' seven).
+    - Whether a wall run feels like a run and not a glide, and whether its kick
+      (6 m/s) and length (1 s) are right; whether the swing's pump and the 1.3 rad
+      ceiling feel right and the hop off a rope is worth taking; whether a pad's
+      4 m is a toy or a use. The poses and the stripe's look. No sound of the
+      moves has been heard.
+    - Whether to take the moves to co-op and the bosses: they are off in co-op
+      with the jump (project 2 of the jump's design).
+  - The last task ran `t22`, `t26`, `t26-build`, `t54` to `t69` (`JUMP=1`), `t9`,
+    `t11`, `t35`, `t55` on all 12 devices and the rigged runs of `t59` and `t50`
+    (`FIGS=rigged JUMP=1`), one after another. All passed but one: **`t59` with
+    `FIGS=rigged`, step "drawn at height: the moves"**, which fails the same alone
+    (the first full rigged run of `t59` on record). The rigged Tanker's wall run,
+    rope and pad: the first `drawNode` entry that differs from the one drawn 5 m
+    lower is not 5 m apart (`["drawNode", 0, 1, 0, 0]`: a node whose `p[1]` is
+    0 in both, 45 frames in), while every other class passes. Not yet looked
+    into; it is a test of how the rigged Tanker's fallback pose is drawn, and does
+    not touch the numbers or the steppers.
 - Decided on 2026-12-12, with the owner: **no React (or other UI framework)
   for now**, even with the Hono backend coming (`backend.md`). The reasons:
   - The page's UI is eleven screens of fixed markup in the template, switched

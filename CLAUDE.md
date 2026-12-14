@@ -20,7 +20,7 @@ subagent, name the notes files it must read.
 | Hall, its portals and the gate's menu, gates, run and reset, game state, main menu, screens, the leaving question (`03b`, `06`, `09`); **recipe: add a gate** | `zones.md` | t8, t9, t22, t30, t34, t35, t43 |
 | Dev menu, god mode (`frontend/src/dev/10_dev.js`) | `dev-menu.md` | t26, t26-build |
 | Actions, bindings | `input.md` | t16, t18 |
-| The jump and height: the switch, its keys and their save, `JUMP`, the player's jump, fall and ledge grab, and their camera, shadow, poses and sounds (`06i_height.js`, `07_render.js`, `09_main.js`, `frontend/src/dev/30_jump.js`); blocks and a world made of them (`03h_blocks.js`, `06j_course.js`); the test world and its courses (`03i_course.js`, `06j_course.js`, `07l_blocks.js`); how high enemies' attacks and the player's reach, and bodies solid in height; enemies on their own level among blocks, and cover; the classes' moves among blocks and over gaps | `height.md`, `world.md`, `zones.md`, `input.md`, `controller.md`, `dev-menu.md`, `touch.md`, `rendering.md`, `player.md` for the jump and fall, `enemies.md` for attacks and levels, `d-enemies.md` for hooks, and `hidden-classes.md` for mines, bombs, Blink, Grapple, rifts, Drop and the cave-in | t54, t55, t56, t57, t58, t59, t60, t61, t62, t63, t64, t65, t50, t50-sheet, t10, t12, t24, t6, t20, t21, t33, t36, t9, t11, t35, t13, t16, t17, t18, t22, t26-build |
+| The jump and height: the switch, its keys and their save, `JUMP`, the player's jump, fall and ledge grab, and their camera, shadow, poses and sounds (`06i_height.js`, `07_render.js`, `09_main.js`, `frontend/src/dev/30_jump.js`); blocks and a world made of them (`03h_blocks.js`, `06j_course.js`); the air moves, the wall run, the rope and the jump pad (`06k_airmove.js`, `06l_wallrun.js`, `06m_rope.js`, `07m_moves.js`); the test world and its courses (`03i_course.js`, `06j_course.js`, `07l_blocks.js`); how high enemies' attacks and the player's reach, and bodies solid in height; enemies on their own level among blocks, and cover; the classes' moves among blocks and over gaps | `height.md`, `world.md`, `zones.md`, `input.md`, `controller.md`, `dev-menu.md`, `touch.md`, `rendering.md`, `player.md` for the jump and fall, `enemies.md` for attacks and levels, `d-enemies.md` for hooks, and `hidden-classes.md` for mines, bombs, Blink, Grapple, rifts, Drop and the cave-in | t54, t55, t56, t57, t58, t59, t60, t61, t62, t63, t64, t65, t66, t67, t68, t69, t50, t50-sheet, t10, t12, t24, t6, t20, t21, t33, t36, t9, t11, t35, t13, t16, t17, t18, t22, t26-build |
 | Touch layout and controls (`08b`, `08c`) | `touch.md` | t13, t14, t15, t19, t55 |
 | Controller (`08d`) | `controller.md` | t16, t17 |
 | Player states, damage, holds, wading; **recipes: add or tune a move, add a class**; the Healer (Mend, guardian, Stillness) | `player.md` | t6, t36 |
@@ -100,6 +100,11 @@ notes file and a row above.
   has the jump off. Every number is a first guess until the owner has played it
   on keyboard, controller and phone and passed the feel; project 2 of
   `docs/superpowers/specs/2026-12-10-jump-and-height-design.md` comes after.
+- The moves are built on `feat/air-moves`, not yet on `main`: a wall run on
+  marked walls, a rope swing and jump pads, for every class with no new input,
+  with three more courses (`walls`, `ropes`, `pads`) in the test world and
+  steppers for seven of their numbers in the dev menu (`height.md`, "Air
+  moves"). Every number is a first guess.
 - Next: Stage 2 of the character pipeline (the other eight classes). Stage 1's
   phone measurement passed on 2026-12-02 with the Tanker rigged and the crowd
   on (`characters.md`, "The phone measurement"), and the owner's verdict on the

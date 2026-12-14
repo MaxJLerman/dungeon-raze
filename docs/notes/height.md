@@ -859,6 +859,16 @@ a state, so a pad that moves is a pad that moves. **The table is `JUMPPAD`, not 
   `dungeon-raze.jumptune` until "Reset the numbers", and a line of text lists all seven for
   the owner to send back (`dev-menu.md`, "Tuning"). The others (`step`, `fall`, `foot`, ...)
   are not offered: the courses' sizes were drawn against them.
+- Seven numbers of the moves have steppers after them (`MOVE_TUNE`): `WALLRUN.t`,
+  `WALLRUN.push`, `WALLRUN.fallV`, `ROPE.pump`, `ROPE.maxA`, `ROPE.hop` and `JUMPPAD.h`. They
+  act at once too (each is read every step, none is copied when the page loads), are kept
+  under `dungeon-raze.movetune`, are put back by the same "Reset the numbers", and the
+  line to send back lists them after the jump's seven (`WALLRUN.t 1, ...`). Not offered:
+  `ROPE.hands`, `reach`, `letGo` and `dt` (`dt` is the swing's sub-step, which makes it the
+  same at every rate) and `WALLRUN.vy`, `g`, `aimLo`, `aimHi` and `stepT`. **A stepper can break a course** as the jump's
+  can: `walls` is sized for `push` 6 and `fallV` 9 (a chain of walls 4.3 to 5.5 m apart), `ropes` for
+  `ROPE.maxA` and `pump`, `pads` for `JUMPPAD.h` 4. t68 and t69 read the tables as they
+  find them, so run t60 to t69 with the numbers reset.
 - Only the dev file lays the values over `JUMP`; core code reads `JUMP` and nothing else.
   A release build has no tuning and plays the first guesses, and in a co-op run the jump
   is off.
@@ -1363,10 +1373,16 @@ a state, so a pad that moves is a pad that moves. **The table is `JUMPPAD`, not 
 - `frontend/tests/lib/jump.mjs` is the set-up the jump's scripts share: `jstep`, whose
   body has `world(list, opts)`, `at`, `tap`, `down`, `up`, `run`, `near`, `all` and `onScreen`.
   `frontend/tests/lib/course.mjs` adds the test world's helpers and the driver, for t60 and t61.
+- `SCRIPT=$PWD/frontend/tests/t26.mjs node frontend/test.mjs hub`, the step "the moves'
+  numbers have steppers": a stepper for each of the seven (a minus, a plus and the number),
+  a step and a click changing the table at once by its own step, a reload (`devTuneLoad`)
+  keeping it under `dungeon-raze.movetune` and the jump's own under `jumptune`, the line
+  listing the moves after `climb` with a moved one starred, a range kept and bad kept data
+  ignored, and "Reset the numbers" putting back the moves with the jump's and keeping nothing.
 - `node frontend/tests/t26-build.mjs` opens the release page with a save a jump build
   wrote: as it is, with the jump on and that save's keys; with `jump=0`, with no
   jump showing and Dodge on Space. It also checks that only the plain build has
-  the jump's menu and tuning.
+  the jump's menu and tuning, the moves' too.
 - t55's step "no bar in co-op" needs a plain build, as it fakes the co-op run
   with the dev file's `coopSolo`. Its other steps pass on a release build.
 

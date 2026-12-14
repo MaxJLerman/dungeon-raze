@@ -85,18 +85,27 @@
   records nothing, so it sets no `DEV.run`. It works with the jump switched off too.
 - **Tuning** (the rows under Test world, `frontend/src/dev/30_jump.js`): a minus, the number and
   a plus for each of seven numbers of `JUMP` (`JUMP_TUNE`): `h` 0.05, `air` 0.05, `steer` 1,
-  `late` 0.02, `early` 0.02, `reach` 0.1 and `climb` 0.05, each with its range, then a line of
-  the values (`devTuneText()`: `h 1.3, air 0.7, ...`, a moved one marked with `*`) to send back
-  and "Reset the numbers". `devTune(key, dir)` (on `DF`) moves one a step at once, within
-  its range, and returns it (`null` for a key not listed); `devTuneReset()` and
+  `late` 0.02, `early` 0.02, `reach` 0.1 and `climb` 0.05, each with its range, and seven of
+  the moves' (`MOVE_TUNE`, rows `[table, key, step, least, most, what]`, the table named by a
+  string and found in `MOVE_TABLES`, so core never names this file): `WALLRUN.t` 0.1 (0.3 to
+  2), `WALLRUN.push` 0.5 (1 to 10), `WALLRUN.fallV` 0.5 (3 to 14), `ROPE.pump` 0.5 (0 to 20),
+  `ROPE.maxA` 0.05 (0.3 to 1.4, kept under the quarter turn so a swing never goes over the
+  top), `ROPE.hop` 0.25 (0 to 8) and `JUMPPAD.h` 0.25 (1 to 10). Then a line of the values
+  (`devTuneText()`: `h 1.3, air 0.7, ..., climb 0.45, WALLRUN.t 1, ...`, the jump's seven
+  then the moves', a moved one marked with `*`) to send back and "Reset the numbers", which
+  puts both back. A move's number is named `TABLE.key` on the screen, in the line and for
+  `devTune`. `devTune(id, dir)` (on `DF`) moves one a step at once, within
+  its range, and returns it (`null` for an id not listed); `devTuneReset()` and
   `devTuneLoad()` are on `DF` too. **Unlike the rest of the menu this is saved:** the values
-  that differ from the core's, under `dungeon-raze.jumptune` in localStorage, read at every
+  that differ from the core's, the jump's under `dungeon-raze.jumptune` and the moves' under
+  `dungeon-raze.movetune` (an object keyed `"WALLRUN.t"`) in localStorage, read at every
   load (`devTuneLoad`: the core's numbers first, then the kept ones that are numbers in
   range; anything else is ignored) inside the `devHost` check, so only a local page reads
   it. Core never reads it and a release build has no dev file, so no tuning reaches a
-  published page (`t26-build` looks for `jumptune` there); a co-op run has the jump off, and
+  published page (`t26-build` looks for `jumptune` and `movetune` there); a co-op run has the jump off, and
   every height rule asks `jumpOn()`, so the numbers are not used there. A page with no
-  storage keeps a change for that page only. t61 tests it (`height.md`).
+  storage keeps a change for that page only. t61 tests the jump's seven (`height.md`) and t26 the
+  moves' seven: a stepper for each, a step at once, a reload, bad kept data, the reset and the line.
 - **Frame test** (`#devFrame` "Frame test (about 130 s)", `devFrameTest(opts)`,
   `devFrameScene(name)`, `frameStats(ms)`, `DEV_FRAME_SCENES`, all on `DF`; the
   button and the table `#devFrames` are under Unlock hidden classes and God mode) times frames in four
