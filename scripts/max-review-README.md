@@ -51,6 +51,10 @@ The 3 pair agents (for small diffs) reference the category agents and need no se
 
 The scout refuses to review when you are on a protected branch. Edit the `PROTECTED_BRANCHES` array in `scripts/review-scout.mjs` (default: `["main"]`; set at install with `--base`).
 
+### Review account
+
+Reviews are posted as one GitHub account, set by `REVIEW_ACCOUNT` in `scripts/review-scout.mjs`. The scout looks for the previous review by that account, and warns when `gh`'s active account is another one. `review-post.mjs` posts nothing under any other account: it saves the review and prints the `gh auth switch` command, then the `gh api` command that posts it.
+
 ### Default base branch
 
 The scout diffs against the base branch. Edit `DEFAULT_BASE` in `scripts/review-scout.mjs` (default: `"main"`; set at install with `--base`). When a PR exists, the PR's base branch is used instead.

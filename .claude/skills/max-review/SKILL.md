@@ -28,7 +28,7 @@ node scripts/review-scout.mjs <flags> --out-dir <scratch>/review
 
 Exit codes: `0` continue; `2` nothing to review (print the stderr line and stop); `3` invalid target (print the stderr line and stop); anything else is an error (print stderr and stop). On `0` the JSON on stdout is the scout output. Read the same object back from its `scoutPath` field when you need it later.
 
-Before continuing, warn in one line each when `dirty` is true (uncommitted changes are not reviewed) and when `changedLines` exceeds 3000 (large diff, the run will be slow).
+Before continuing, warn in one line each when `dirty` is true (uncommitted changes are not reviewed) and when `changedLines` exceeds 3000 (large diff, the run will be slow). When `post` is true and `login` is not `reviewAccount`, also warn: `gh's active account is <login>, not <reviewAccount>. Run gh auth switch --user <reviewAccount> before the review ends, or it will not be posted.`
 
 ## 3. Run the workflow
 
@@ -96,7 +96,7 @@ If `post` is true in the scout output:
 node scripts/review-post.mjs --scout <scoutPath> --result <runDir>/result.json
 ```
 
-On success append `Posted to PR #<pr.number>: <reviewUrl> (<inline> inline, <inSummary> in the summary).` On failure print the script's stderr, which ends with the exact `gh api` retry command, and carry on.
+On success append `Posted to PR #<pr.number>: <reviewUrl> (<inline> inline, <inSummary> in the summary).` On failure print the script's stderr, which ends with the exact `gh api` retry command, and carry on. When gh's active account is not `reviewAccount` the script posts nothing and its stderr also gives the `gh auth switch` command to run before the retry.
 
 If `post` is false append `Not posted: <postReason>.` with the scout's `postReason` string verbatim.
 
