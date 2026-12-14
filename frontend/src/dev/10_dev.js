@@ -501,11 +501,12 @@ function devToggle() {
   else if (G.state === "dev") show(menuBack);
 }
 function devBuild() {
+  // a tab of Settings (zones.md): its pane after the others, its trigger last
   const scr = document.createElement("div");
   scr.id = "scr-dev";
-  scr.className = "scr wide";
+  scr.className = "tabpane";
+  scr.setAttribute("role", "tabpanel");
   scr.innerHTML =
-    '<h1 class="sm">Dev</h1>' +
     '<p class="sub">Local builds only. Nothing here is saved but the jump tuning.</p>' +
     '<div class="row"><button type="button" id="devUnlock"></button>' +
     '<button type="button" id="devGod"></button></div>' +
@@ -543,7 +544,13 @@ function devBuild() {
       .join("") +
     '</div><p class="sub" id="devW2Msg" hidden></p>' +
     '<div class="row"><button type="button" data-back="1">Back</button></div>';
-  $("scr-title").after(scr);
+  $("scr-settings").append(scr);
+  const tab = document.createElement("button");
+  tab.type = "button";
+  tab.setAttribute("role", "tab");
+  tab.dataset.tab = "dev";
+  tab.textContent = "Dev";
+  $("setTabs").append(tab);
   scr
     .querySelector("[data-back]")
     .addEventListener("click", () => show(menuBack));
@@ -556,7 +563,6 @@ function devBuild() {
     return b;
   };
   $("scr-title").querySelector(".row").append(open("btnDev", "Dev menu"));
-  $("btnBase").before(open("btnDevPause", "Dev"));
   $("devUnlock").addEventListener("click", devUnlockAll);
   $("devGod").addEventListener("click", () => devGod());
   // shown over the game while god mode is on, so it is never forgotten

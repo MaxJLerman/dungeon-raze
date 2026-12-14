@@ -508,7 +508,7 @@ export default [
     for (const b of list) {
       if (how === "pad") DF.PAD.setFocus(b, list, false); else b.focus({ preventScroll: true });
       const name = scr + "/" + how + ":" + (b.id || b.dataset.gate || b.dataset.cls || b.dataset.layout || b.textContent.trim().slice(0, 20));
-      const bs = getComputedStyle(b), rich = b.matches(".lg-row, .card, #layouts button");
+      const bs = getComputedStyle(b), rich = b.matches(".lg-row, .card, .swrow, #layouts button");
       // a button of a line of text is drawn pressed; a ledger row, a class
       // card or a layout box glows instead, keeping its colours
       if (rich ? !glow(b) : bs.backgroundColor !== "rgb(232, 226, 212)") { bad.push(name + (rich ? " no glow " + bs.boxShadow : " bg " + bs.backgroundColor)); continue; }
@@ -540,6 +540,7 @@ export default [
     DF.show("title"); q("#btnSolo") && q("#btnSolo").click(); await draw(); if (q("#scr-class").classList.contains("show")) await both("class-solo");
     DF.show("title"); DF.openMenu("controls"); await both("controls-binds");
     q("#tabLayout").click(); await both("controls-layout"); q("#tabBinds").click();
+    DF.show("title"); DF.openMenu("sound"); await both("sound");
     DF.show("title"); DF.openMenu("howto"); await both("howto");
     DF.show("title"); DF.openMenu("coop"); await both("coop");
     if (DF.DEV) { DF.show("title"); DF.openMenu("dev"); await both("dev"); }
@@ -630,8 +631,8 @@ export default [
   tap(1); c.classBack = G.state === "title";
   // from pause, B resumes (Task 3) and Back returns to pause
   DF.show("pause"); tick(2);
-  DF.PAD.setFocus(document.querySelector('#scr-pause [data-open="howto"]'));
-  tap(0); c.fromPause = G.state === "howto";
+  DF.PAD.setFocus(document.querySelector('#scr-pause [data-open="settings"]'));
+  tap(0); c.fromPause = ["controls", "sound", "howto", "dev"].includes(G.state);
   tap(1); c.backPause = G.state === "pause";
   // the class screen: A on a card chooses it
   DF.openMenu("class"); tick(2);
@@ -669,8 +670,30 @@ export default [
   for (const b of [14, 15, 13, 15, 12, 14]) { tap(b); chk(); }
   DF.show("title");
   return { pass: bad === 0 && n > 0, bad, n };`),
+  step("the shoulders go round Settings' tabs", `
+  const tap = (b) => { pads(mk({ b: { [b]: 1 } })); tick(1); pads(mk()); tick(2); };
+  const tabs = [...document.querySelectorAll("#setTabs [data-tab]")].map((b) => b.dataset.tab), c = {};
+  DF.show("pause"); pads(mk()); tick(2);
+  DF.openMenu("controls"); tick(2);
+  // the tab opens with the pad on its trigger
+  c.onTrigger = !!DF.PAD.focus && DF.PAD.focus.dataset.tab === "controls";
+  tap(5); c.next = G.state === "sound" && DF.PAD.focus && DF.PAD.focus.dataset.tab === "sound";
+  tap(5); c.next2 = G.state === "howto";
+  tap(4); tap(4); c.prev = G.state === "controls";
+  tap(4); c.wrap = G.state === tabs[tabs.length - 1];
+  tap(5); c.wrapBack = G.state === "controls";
+  // A on the sound tab's switch turns sound off
+  tap(5); DF.PAD.setFocus(document.getElementById("sndMaster")); tap(0);
+  c.switch = DF.OPT.sound === false && document.getElementById("sndMaster").getAttribute("aria-checked") === "false";
+  DF.setSound(true);
+  // B leaves Settings for pause; the shoulders do nothing there
+  tap(1); c.back = G.state === "pause";
+  tap(5); c.pause = G.state === "pause";
+  DF.show("title");
+  return { pass: Object.values(c).every(Boolean), c, tabs };`),
   step("focus scrolls into view", `
-  const scr = document.getElementById("scr-controls");
+  // the Controls tab scrolls with Settings, the screen around it
+  const scr = document.getElementById("scr-settings");
   scr.style.height = "300px";
   DF.show("controls"); pads(mk()); tick(2);
   const tap = (b) => { pads(mk({ b: { [b]: 1 } })); tick(1); pads(mk()); tick(1); };

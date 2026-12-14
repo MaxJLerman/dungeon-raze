@@ -31,13 +31,16 @@ The page opens on the main menu:
 | ----------- | -------------------------------------------------------------------- |
 | Play solo   | Choose a class, then Enter the hall                                  |
 | Play online | Host or join a room with a friend, then choose a class (see Co-op)   |
-| How to play | The rules of a fight                                                 |
-| Controls    | Keys, controller buttons and touch settings, all of which can be changed |
+| How to play | Settings on its How to play tab: the rules of a fight                |
+| Controls    | Settings on its Controls tab: keys, controller buttons and touch settings, all of which can be changed |
 | Sound on    | In the top right corner: turns sound off and on. It is remembered    |
 
 The class chosen last time is already selected. It can be changed later from
-the pause screen. The pause, death and win screens each have **Exit to main
-menu**, and in a dungeon also **Return to base**, which goes back to the hall.
+the pause screen. The pause screen also has **Settings**, whose tabs (Controls,
+Sound, How to play) Q and E or a controller's shoulder buttons go through; Sound
+holds the master volume switch. The pause, death and win screens each have
+**Exit to main menu**, and in a dungeon also **Return to base**, which goes
+back to the hall.
 Neither asks first, because nothing is lost yet.
 
 Phones and tablets play in landscape by touch. The file runs on Android and on
@@ -449,9 +452,10 @@ command runs from there.
   half health the cavern's ceiling falls in on the dry ring, with a warning
   ring first, and the rock stays. Bloaters wash down the falls during the
   fight, and its shadow shows in the water under the light shafts.
-- **Menus:** class picker, controls menu with rebinding, mouse sensitivity and
-  inverted look, and a How to play screen with the name colour key and combat
-  tips. How to play opens from the title and pause screens.
+- **Menus:** class picker, and Settings, a screen of tabs: Controls (rebinding,
+  mouse sensitivity and inverted look), Sound (the master volume switch) and
+  How to play (the name colour key and combat tips). The title screen opens
+  How to play and Controls directly; the pause screen opens Settings.
 
 ## Tests
 

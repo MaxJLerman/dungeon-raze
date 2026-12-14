@@ -16,11 +16,18 @@ const SCREENS = [
   "ledger",
   "class",
   "controls",
+  "sound",
   "howto",
   "coop",
 ];
 // screens opened on top of the title or pause screen, which Back returns to
-const MENUS = ["class", "controls", "howto", "coop"];
+const MENUS = ["class", "controls", "sound", "howto", "coop"];
+// Settings is one screen (#scr-settings) of tabs, and each tab is a state of
+// its own (its pane is #scr-<state>): controls, sound, howto, and dev in a
+// local build, whose file adds its tab. The tabs are read from the tab list,
+// in its order. setTab is the one Settings opens on: the last one open.
+const settingsTabs = () => [...$("setTabs").querySelectorAll("[data-tab]")].map((b) => b.dataset.tab);
+let setTab = "controls";
 let menuBack = "title",
   rebind = null,
   swallowClick = false;
@@ -119,6 +126,20 @@ function show(state) {
   // the state back to play before the frame loop took the screen down
   const ledgerUp = G.state === "ledger" && $("scr-ledger").classList.contains("show");
   G.state = state;
+  // a Settings tab shows the Settings screen around its pane, with its own
+  // trigger raised; another tab starts the screen at its top again
+  const tabs = settingsTabs(),
+    tab = tabs.includes(state),
+    sets = $("scr-settings");
+  if (tab && !$("scr-" + state).classList.contains("show")) sets.scrollTop = 0;
+  sets.classList.toggle("show", tab);
+  for (const b of $("setTabs").querySelectorAll("[data-tab]")) {
+    const on = b.dataset.tab === state;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-selected", String(on));
+    // a pad lands on the open tab's trigger
+    b.toggleAttribute("data-padfirst", on);
+  }
   for (const s of SCREENS) {
     const e = $("scr-" + s);
     // a screen that comes up again starts at its top
@@ -166,6 +187,10 @@ function show(state) {
   // only the host's page leads the party back
   const lead = coopLeads();
   $("btnBase").style.display = G.zone === "hub" || !lead ? "none" : "";
+  // the pause screen's buttons two to a row, an odd last one alone in the
+  // middle under them: Exit to main menu, when Return to base is there
+  const row = $("pauseRow");
+  row.classList.toggle("odd", [...row.children].filter((b) => b.style.display !== "none" && !b.hidden).length % 2 === 1);
   $("btnDeadBase").style.display = lead ? "" : "none";
   if (state !== "play" && document.pointerLockElement === canvas)
     document.exitPointerLock();
@@ -282,8 +307,11 @@ function menuGoBack() {
   show(menuBack);
 }
 // why is read for the class screen only: "solo" when Play solo on the main
-// menu opens it, nothing when the pause screen does.
+// menu opens it, nothing when the pause screen does. "settings" opens
+// Settings on the tab last open there; a tab's name opens it on that tab.
 function openMenu(which, why) {
+  if (which === "settings") which = settingsTabs().includes(setTab) ? setTab : settingsTabs()[0];
+  if (settingsTabs().includes(which)) setTab = which;
   if (!MENUS.includes(G.state)) menuBack = G.state;
   // under touch, Back from a menu over the main menu must have an entry to use
   if (menuBack === "title") TOUCH.menuOpen();
@@ -297,10 +325,23 @@ function openMenu(which, why) {
     classRender();
   } else if (which === "coop") renderPicker();
   else if (which === "howto") howtoJump();
+  else if (which === "sound") soundShow();
   show(which);
   // only a screen that shows can be measured
   cardsReveal();
   if (which === "coop") coopRoomOpen();
+}
+// Q and E on the keyboard, a pad's shoulder buttons: the next Settings tab
+// (dir 1) or the one before (-1), round from the last to the first. A focus
+// left on the pane that went is put on the new tab's trigger.
+function settingsCycle(dir) {
+  const tabs = settingsTabs(),
+    i = tabs.indexOf(G.state);
+  if (i < 0) return;
+  const f = document.activeElement,
+    lost = f && f !== document.body && $("scr-settings").contains(f);
+  openMenu(tabs[(i + dir + tabs.length) % tabs.length]);
+  if (lost) $("setTabs").querySelector('[data-tab="' + G.state + '"]').focus({ preventScroll: true });
 }
 // The class screen's forward button and its line, from classFor. Opened
 // from the pause screen there is no way forward, only Back.
@@ -553,8 +594,8 @@ function finishPadRebind(code) {
 }
 // ---- sound on or off ----
 // The one way sound is turned on or off: the main menu's corner button, the
-// pause screen's button, the mute key and a pad's mute binding all come here.
-// It is saved, and both buttons always show it.
+// Sound tab's Master volume switch, the mute key and a pad's mute binding all
+// come here. It is saved, and the button and the switch always show it.
 function setSound(v) {
   OPT.sound = !!v;
   SFX.set(OPT.sound);
@@ -565,12 +606,13 @@ function toggleSound() {
   setSound(!OPT.sound);
 }
 function soundShow() {
-  for (const id of ["btnSound", "btnSoundP"]) {
-    const b = $(id);
-    b.classList.toggle("off", !OPT.sound);
-    b.setAttribute("aria-pressed", String(OPT.sound));
-    b.querySelector(".sndTxt").textContent = OPT.sound ? "Sound on" : "Sound off";
-  }
+  const b = $("btnSound"),
+    sw = $("sndMaster");
+  b.classList.toggle("off", !OPT.sound);
+  b.setAttribute("aria-pressed", String(OPT.sound));
+  b.querySelector(".sndTxt").textContent = OPT.sound ? "Sound on" : "Sound off";
+  sw.setAttribute("aria-checked", String(OPT.sound));
+  $("sndMasterV").textContent = OPT.sound ? "On" : "Off";
 }
 function finishRebind(code) {
   if (code) setBind(rebind, code);
@@ -925,7 +967,7 @@ function boot() {
   SFX.set(OPT.sound);
   soundShow();
   $("btnSound").addEventListener("click", toggleSound);
-  $("btnSoundP").addEventListener("click", toggleSound);
+  $("sndMaster").addEventListener("click", toggleSound);
   HUD.init();
   TOUCH.init();
   PAD.init();
@@ -1043,6 +1085,10 @@ function boot() {
       else if (G.state === "class" && classFor) classGo();
     }
     if (e.code === "Escape" && MENUS.includes(G.state)) menuGoBack();
+    // Q and E go through the Settings tabs. A key wait on the Controls tab
+    // never gets here: it takes the key.
+    if ((e.code === "KeyQ" || e.code === "KeyE") && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey)
+      settingsCycle(e.code === "KeyE" ? 1 : -1);
   });
   // the keyboard moving the focus (body.keynav) hides the hover of a mouse
   // resting still, so only the focus is drawn as selected, until the mouse
@@ -1188,6 +1234,12 @@ function boot() {
   $("btnKeep").addEventListener("click", () => abandonAnswer(false));
   for (const b of document.querySelectorAll("[data-open]"))
     b.addEventListener("click", () => openMenu(b.dataset.open));
+  // a Settings tab's trigger opens its pane; the list is read on the click,
+  // so a tab added later (the dev file's) works too
+  $("setTabs").addEventListener("click", (e) => {
+    const b = e.target.closest && e.target.closest("[data-tab]");
+    if (b && b.dataset.tab !== G.state) openMenu(b.dataset.tab);
+  });
   for (const b of document.querySelectorAll("[data-back]")) b.addEventListener("click", menuGoBack);
   document.addEventListener("click", (e) => {
     const card = e.target.closest && e.target.closest(".card");

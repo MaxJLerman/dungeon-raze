@@ -1364,13 +1364,6 @@
       .scr #btnSound[hidden] {
         display: none;
       }
-      /* the pause screen's sound button (#btnSoundP) is one of its row, in
-         the row's own type, as its top right corner holds the minimap */
-      #btnSoundP {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.4em;
-      }
       .snd svg {
         width: 1.25em;
         height: 1.25em;
@@ -1802,15 +1795,20 @@
       body.touch #scr-ledger button {
         min-height: 44px;
       }
-      #scr-title .row {
+      #scr-title .row,
+      #pauseRow {
         display: grid;
         grid-template-columns: repeat(4, 1fr);
       }
-      #scr-title .row > button {
+      #scr-title .row > button,
+      #pauseRow > button {
         grid-column: span 2;
       }
-      /* an odd one out sits alone under the rest, in the middle */
-      #scr-title .row > button:last-child:nth-child(odd) {
+      /* an odd one out sits alone under the rest, in the middle. The pause
+         screen's Return to base is gone in the hall, so show() counts the
+         buttons that are there and marks the row odd. */
+      #scr-title .row > button:last-child:nth-child(odd),
+      #pauseRow.odd > button:last-child {
         grid-column: 2 / span 2;
       }
       .scr h1.sm {
@@ -1928,6 +1926,153 @@
         .scr .tabs button:hover {
           background: none;
           color: var(--bone);
+        }
+      }
+      /* Settings (docs/notes/zones.md): a pane a tab, one showing. A pane
+         is not a box, as the Controls screen's own panes are not: its
+         children lay out as the screen's. */
+      .tabpane {
+        display: none;
+      }
+      .tabpane.show {
+        display: contents;
+      }
+      /* the tab list, in the shape of shadcn's Tabs: a rounded tray, each
+         trigger a rounded pill inside it, the open one raised. Q and E (a
+         pad's shoulder buttons) cycle through them, as the keys either side
+         say. */
+      .settabs {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        max-width: 100%;
+      }
+      #setTabs {
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+        min-width: 0;
+        padding: 4px;
+        border: 1px solid rgba(232, 226, 212, 0.12);
+        border-radius: 10px;
+        background: rgba(232, 226, 212, 0.06);
+        overflow-x: auto;
+        scrollbar-width: none;
+      }
+      .scr #setTabs button {
+        flex: none;
+        font-family: var(--body);
+        font-size: 19px;
+        font-weight: 500;
+        letter-spacing: 0.03em;
+        white-space: nowrap;
+        padding: 6px 18px;
+        border: 1px solid transparent;
+        border-radius: 7px;
+        background: none;
+        color: var(--dim);
+      }
+      .scr #setTabs button.on {
+        color: var(--bone);
+        background: rgba(232, 226, 212, 0.13);
+        border-color: rgba(232, 226, 212, 0.22);
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+      }
+      @media (hover: hover) {
+        body:not(.pad):not(.keynav) .scr #setTabs button:hover {
+          color: var(--bone);
+          background: rgba(232, 226, 212, 0.07);
+        }
+        body:not(.pad):not(.keynav) .scr #setTabs button.on:hover {
+          background: rgba(232, 226, 212, 0.16);
+        }
+      }
+      .tabkey {
+        flex: none;
+        min-width: 1.7em;
+        padding: 2px 7px;
+        border: 1px solid rgba(232, 226, 212, 0.25);
+        border-radius: 5px;
+        font-family: var(--body);
+        font-size: 14px;
+        line-height: 1.3;
+        text-align: center;
+        color: var(--dim);
+      }
+      /* a touch screen has neither key */
+      body.touch:not(.pad) .tabkey {
+        display: none;
+      }
+      /* the Sound tab: a row a setting, its switch at the right */
+      .setlist {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        width: min(560px, 100%);
+      }
+      .scr button.swrow {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 24px;
+        width: 100%;
+        padding: 12px 16px;
+        text-align: left;
+        font-family: var(--body);
+        border-color: rgba(232, 226, 212, 0.3);
+      }
+      .swtxt {
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+      }
+      .swtxt b {
+        font-family: var(--display);
+        font-weight: 400;
+        font-size: 21px;
+        letter-spacing: 0.06em;
+      }
+      .swtxt span {
+        font-size: 16px;
+        letter-spacing: 0.03em;
+        color: var(--dim);
+      }
+      .sw {
+        position: relative;
+        flex: none;
+        width: 46px;
+        height: 26px;
+        border-radius: 13px;
+        background: rgba(232, 226, 212, 0.2);
+        transition: background 0.15s;
+      }
+      .sw .knob {
+        position: absolute;
+        top: 3px;
+        left: 3px;
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        background: var(--bone);
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+        transition: transform 0.15s;
+      }
+      .swrow[aria-checked="true"] .sw {
+        background: var(--vein);
+      }
+      .swrow[aria-checked="true"] .sw .knob {
+        transform: translateX(20px);
+      }
+      @media (hover: hover) {
+        body:not(.pad):not(.keynav) .scr button.swrow:hover {
+          color: var(--bone);
+          background: rgba(232, 226, 212, 0.1);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .sw,
+        .sw .knob {
+          transition: none;
         }
       }
       #layouts {
@@ -2380,6 +2525,13 @@
         #pauseLogRow {
           gap: 8px;
         }
+        .scr #setTabs button {
+          font-size: 16px;
+          padding: 3px 12px;
+        }
+        .scr button.swrow {
+          padding: 6px 14px;
+        }
         .picker {
           gap: 8px;
           width: 100%;
@@ -2529,18 +2681,18 @@
          the weight of two ids, over any screen's own (the ledger's
          buttons are styled under #scr-ledger). What is not a button (a
          range, a checkbox) keeps an outline, in the buttons' bone. */
-      body:not(.pad) .scr button:focus-visible:not(:disabled):not(.lg-row, .card, #layouts button):not(#_):not(#_),
-      body.pad .scr button.padfocus:not(:disabled):not(.lg-row, .card, #layouts button):not(#_):not(#_) {
+      body:not(.pad) .scr button:focus-visible:not(:disabled):not(.lg-row, .card, .swrow, #layouts button):not(#_):not(#_),
+      body.pad .scr button.padfocus:not(:disabled):not(.lg-row, .card, .swrow, #layouts button):not(#_):not(#_) {
         background: var(--bone);
         color: var(--abyss);
         outline: none;
       }
-      body:not(.pad) .scr button:focus-visible:not(:disabled):not(.lg-row, .card, #layouts button):not(#_):not(#_) *,
-      body.pad .scr button.padfocus:not(:disabled):not(.lg-row, .card, #layouts button):not(#_):not(#_) * {
+      body:not(.pad) .scr button:focus-visible:not(:disabled):not(.lg-row, .card, .swrow, #layouts button):not(#_):not(#_) *,
+      body.pad .scr button.padfocus:not(:disabled):not(.lg-row, .card, .swrow, #layouts button):not(#_):not(#_) * {
         color: inherit;
       }
-      body:not(.pad) .scr button:focus-visible:not(:disabled):is(.lg-row, .card, #layouts button):not(#_):not(#_),
-      body.pad .scr button.padfocus:not(:disabled):is(.lg-row, .card, #layouts button):not(#_):not(#_) {
+      body:not(.pad) .scr button:focus-visible:not(:disabled):is(.lg-row, .card, .swrow, #layouts button):not(#_):not(#_),
+      body.pad .scr button.padfocus:not(:disabled):is(.lg-row, .card, .swrow, #layouts button):not(#_):not(#_) {
         --glow: 0 0 0 1px var(--bone), 0 0 18px rgba(232, 226, 212, 0.4);
         background: rgba(232, 226, 212, 0.08);
         border-color: var(--bone);
@@ -2676,25 +2828,10 @@
       <div id="pauseLogRow" hidden>
         <button id="pauseLog" type="button">Copy connection log</button>
       </div>
-      <div class="row">
+      <div id="pauseRow" class="row">
         <button id="btnResume" type="button" data-padfirst>Resume</button
         ><button type="button" data-open="class">Change class</button
-        ><button type="button" data-open="howto">How to play</button
-        ><button type="button" data-open="controls">Controls</button
-        ><button id="btnSoundP" class="snd" type="button" aria-pressed="true">
-          <svg
-            viewBox="0 0 20 20"
-            aria-hidden="true"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.5"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <path d="M3 8v4h3l4 3.5v-11L6 8H3z" />
-            <path class="waves" d="M13 7.5a3.5 3.5 0 010 5M15 5a7 7 0 010 10" />
-            <path class="slash" d="M3 3l14 14" /></svg
-          ><span class="sndTxt">Sound on</span></button
+        ><button type="button" data-open="settings">Settings</button
         ><button id="btnBase" type="button">Return to base</button
         ><button id="btnExit" type="button">Exit to main menu</button>
       </div>
@@ -2711,160 +2848,187 @@
         ><button type="button" data-back="1">Back</button>
       </div>
     </div>
-    <div id="scr-controls" class="scr wide">
-      <h1 class="sm">Controls</h1>
-      <div id="ctlTabs" class="tabs">
-        <button id="tabBinds" type="button" class="on">Bindings</button
-        ><button id="tabLayout" type="button">Controller layout</button>
+    <!-- Settings: one screen, a tab to a pane (docs/notes/zones.md). Each
+         pane is a state of its own (controls, sound, howto, and dev in a
+         local build), so Back, Esc and a pad's B work as for any menu. -->
+    <div id="scr-settings" class="scr wide">
+      <h1 class="sm">Settings</h1>
+      <div class="settabs">
+        <kbd class="tabkey" aria-hidden="true"
+          ><span class="lk-mouse">Q</span
+          ><span class="lk-pad"><span class="ps">L1</span><span class="xb">LB</span></span></kbd
+        ><div id="setTabs" role="tablist" aria-label="Settings">
+          <button type="button" role="tab" data-tab="controls">Controls</button
+          ><button type="button" role="tab" data-tab="sound">Sound</button
+          ><button type="button" role="tab" data-tab="howto">How to play</button>
+        </div
+        ><kbd class="tabkey" aria-hidden="true"
+          ><span class="lk-mouse">E</span
+          ><span class="lk-pad"><span class="ps">R1</span><span class="xb">RB</span></span></kbd
+        >
       </div>
-      <div id="paneLayout" class="pane">
-        <div id="layouts"></div>
-        <div id="padDraw"></div>
-      </div>
-      <div id="paneBinds" class="pane">
-      <p class="sub kbonly">
-        Click a binding, then press the key or mouse button you want. Esc
-        cancels. A key already in use swaps places.
-      </p>
-      <p class="sub padonly">
-        Choose a controller binding with ✕ or A, then press the button you want.
-        Options or Menu cancels.
-      </p>
-      <p id="pnote" hidden>
-        This browser doesn't fully recognise your controller, so buttons may be
-        mixed up. Rebind them below. Chrome and Edge recognise the most
-        controllers.
-      </p>
-      <div id="binds"></div>
-      <div id="tset">
-        <label for="tsize"
-          >Button size
-          <input
-            id="tsize"
-            type="range"
-            min="0.8"
-            max="1.2"
-            step="0.05"
-            value="1"
-          />
-          <span id="tsizeV">1.00×</span></label
-        >
-        <label for="topac"
-          >Button opacity
-          <input
-            id="topac"
-            type="range"
-            min="0.2"
-            max="1"
-            step="0.05"
-            value="0.6"
-          />
-          <span id="topacV">60%</span></label
-        >
-        <label for="tnotch"
-          ><input id="tnotch" type="checkbox" checked /> Keep controls clear of
-          the notch and rounded corners</label
-        >
-        <p id="tnotchNote">
-          Off can put buttons under the notch or a curved corner, where touches
-          may not register.
+      <div id="scr-controls" class="tabpane" role="tabpanel">
+        <div id="ctlTabs" class="tabs">
+          <button id="tabBinds" type="button" class="on">Bindings</button
+          ><button id="tabLayout" type="button">Controller layout</button>
+        </div>
+        <div id="paneLayout" class="pane">
+          <div id="layouts"></div>
+          <div id="padDraw"></div>
+        </div>
+        <div id="paneBinds" class="pane">
+        <p class="sub kbonly">
+          Click a binding, then press the key or mouse button you want. Esc
+          cancels. A key already in use swaps places.
         </p>
-      </div>
-      <div class="opts">
-        <label for="sens"
-          ><span
-            ><span class="lk-mouse">Mouse</span
-            ><span class="lk-touch">Look</span
-            ><span class="lk-pad">Mouse</span> sensitivity</span
+        <p class="sub padonly">
+          Choose a controller binding with ✕ or A, then press the button you want.
+          Options or Menu cancels.
+        </p>
+        <p id="pnote" hidden>
+          This browser doesn't fully recognise your controller, so buttons may be
+          mixed up. Rebind them below. Chrome and Edge recognise the most
+          controllers.
+        </p>
+        <div id="binds"></div>
+        <div id="tset">
+          <label for="tsize"
+            >Button size
+            <input
+              id="tsize"
+              type="range"
+              min="0.8"
+              max="1.2"
+              step="0.05"
+              value="1"
+            />
+            <span id="tsizeV">1.00×</span></label
           >
-          <input
-            id="sens"
-            type="range"
-            min="0.2"
-            max="3"
-            step="0.05"
-            value="1"
-          />
-          <span id="sensV">1.00×</span></label
-        >
-        <label for="invY"
-          ><input id="invY" type="checkbox" /> Invert vertical look</label
-        >
-      </div>
-      <div id="pset">
-        <h2>Controller</h2>
-        <label for="psens"
-          >Camera speed (stick)
-          <input
-            id="psens"
-            type="range"
-            min="0.2"
-            max="3"
-            step="0.05"
-            value="1"
-          />
-          <span id="psensV">1.00×</span></label
-        >
-        <label for="padHideTouch"
-          ><input id="padHideTouch" type="checkbox" checked /> Hide touch
-          buttons while a controller is connected</label
-        >
-        <label for="rumble"
-          ><input id="rumble" type="checkbox" checked /> Vibration</label
-        >
-      </div>
-      </div>
-      <div class="row">
-        <button type="button" data-back="1">Back</button
-        ><button id="btnDefaults" type="button">Reset to defaults</button>
-      </div>
-    </div>
-    <div id="scr-howto" class="scr wide">
-      <h1 class="sm">How to play</h1>
-      <h2>Enemy names</h2>
-      <p class="sub">
-        A name appears above an enemy when it notices you or when you look at
-        it. The colour of the name compares that enemy with you.
-      </p>
-      <ul class="key">
-        <li>
-          <span><span class="tag t0">Husk</span></span>
-          <span><b>White name:</b> weaker than you.</span>
-        </li>
-        <li>
-          <span><span class="tag t1">Brute</span></span>
-          <span><b>Orange name:</b> around your level or slightly above.</span>
-        </li>
-        <li>
-          <span><span class="tag t2">The Ossuary Warden</span></span>
-          <span><b>Red name:</b> much stronger than you.</span>
-        </li>
-      </ul>
-      <h2>Combat</h2>
-      <ul class="tips">
-        <li>
-          <b>Pale flash:</b> parry it. <b>Red glow:</b> you cannot block it, so
-          dodge.
-        </li>
-        <li id="howJump" hidden></li>
-        <li>
-          <b>Orange bar full:</b> the enemy kneels. Attack beside it to execute.
-        </li>
-        <li>
-          <b>Out of sight:</b> enemies chase what they can see. Break their line
-          of sight and they search where they last saw you, then go back to
-          their post. They will not follow you into the boss chamber.
-        </li>
-        <li>
-          <b>Shrines</b> are checkpoints and refill everything.
-          <b class="lk-mouse">Esc</b><b class="lk-touch">The pause button</b
-          ><b class="lk-pad"
-            ><span class="ps">Options</span><span class="xb">Menu</span></b
+          <label for="topac"
+            >Button opacity
+            <input
+              id="topac"
+              type="range"
+              min="0.2"
+              max="1"
+              step="0.05"
+              value="0.6"
+            />
+            <span id="topacV">60%</span></label
           >
-          pauses.
-        </li>
-      </ul>
-      <div class="row"><button type="button" data-back="1">Back</button></div>
+          <label for="tnotch"
+            ><input id="tnotch" type="checkbox" checked /> Keep controls clear of
+            the notch and rounded corners</label
+          >
+          <p id="tnotchNote">
+            Off can put buttons under the notch or a curved corner, where touches
+            may not register.
+          </p>
+        </div>
+        <div class="opts">
+          <label for="sens"
+            ><span
+              ><span class="lk-mouse">Mouse</span
+              ><span class="lk-touch">Look</span
+              ><span class="lk-pad">Mouse</span> sensitivity</span
+            >
+            <input
+              id="sens"
+              type="range"
+              min="0.2"
+              max="3"
+              step="0.05"
+              value="1"
+            />
+            <span id="sensV">1.00×</span></label
+          >
+          <label for="invY"
+            ><input id="invY" type="checkbox" /> Invert vertical look</label
+          >
+        </div>
+        <div id="pset">
+          <h2>Controller</h2>
+          <label for="psens"
+            >Camera speed (stick)
+            <input
+              id="psens"
+              type="range"
+              min="0.2"
+              max="3"
+              step="0.05"
+              value="1"
+            />
+            <span id="psensV">1.00×</span></label
+          >
+          <label for="padHideTouch"
+            ><input id="padHideTouch" type="checkbox" checked /> Hide touch
+            buttons while a controller is connected</label
+          >
+          <label for="rumble"
+            ><input id="rumble" type="checkbox" checked /> Vibration</label
+          >
+        </div>
+        </div>
+        <div class="row">
+          <button type="button" data-back="1">Back</button
+          ><button id="btnDefaults" type="button">Reset to defaults</button>
+        </div>
+      </div>
+      <div id="scr-sound" class="tabpane" role="tabpanel">
+        <div class="setlist">
+          <button id="sndMaster" class="swrow" type="button" role="switch" aria-checked="true"
+            ><span class="swtxt"><b>Master volume</b><span id="sndMasterV">On</span></span
+            ><span class="sw" aria-hidden="true"><span class="knob"></span></span
+          ></button>
+        </div>
+        <div class="row"><button type="button" data-back="1">Back</button></div>
+      </div>
+      <div id="scr-howto" class="tabpane" role="tabpanel">
+        <h2>Enemy names</h2>
+        <p class="sub">
+          A name appears above an enemy when it notices you or when you look at
+          it. The colour of the name compares that enemy with you.
+        </p>
+        <ul class="key">
+          <li>
+            <span><span class="tag t0">Husk</span></span>
+            <span><b>White name:</b> weaker than you.</span>
+          </li>
+          <li>
+            <span><span class="tag t1">Brute</span></span>
+            <span><b>Orange name:</b> around your level or slightly above.</span>
+          </li>
+          <li>
+            <span><span class="tag t2">The Ossuary Warden</span></span>
+            <span><b>Red name:</b> much stronger than you.</span>
+          </li>
+        </ul>
+        <h2>Combat</h2>
+        <ul class="tips">
+          <li>
+            <b>Pale flash:</b> parry it. <b>Red glow:</b> you cannot block it, so
+            dodge.
+          </li>
+          <li id="howJump" hidden></li>
+          <li>
+            <b>Orange bar full:</b> the enemy kneels. Attack beside it to execute.
+          </li>
+          <li>
+            <b>Out of sight:</b> enemies chase what they can see. Break their line
+            of sight and they search where they last saw you, then go back to
+            their post. They will not follow you into the boss chamber.
+          </li>
+          <li>
+            <b>Shrines</b> are checkpoints and refill everything.
+            <b class="lk-mouse">Esc</b><b class="lk-touch">The pause button</b
+            ><b class="lk-pad"
+              ><span class="ps">Options</span><span class="xb">Menu</span></b
+            >
+            pauses.
+          </li>
+        </ul>
+        <div class="row"><button type="button" data-back="1">Back</button></div>
+      </div>
     </div>
     <div id="scr-coop" class="scr wide">
       <h1 class="sm">Play online</h1>

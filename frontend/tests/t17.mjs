@@ -194,7 +194,8 @@ export default [
     const W = innerWidth, H = innerHeight;
     try { await __viewport(W, 300); } catch (e) { return { pass: false, e: String(e) }; }
     await draw(); await draw(); TOUCH.checkPortrait();
-    const s = document.getElementById("scr-howto"), back = s.querySelector("[data-back]");
+    // How to play is a tab of Settings, the screen that scrolls; a pad opens it on its trigger
+    const s = document.getElementById("scr-settings"), back = document.querySelector("#scr-howto [data-back]"), trig = document.querySelector('#setTabs [data-tab="howto"]');
     const c = {};
     // a tap on How to play, no pad listed: PAD.menu still runs and focuses Back
     DF.show("title"); tick(2); await draw();
@@ -206,19 +207,20 @@ export default [
     c.overflows = s.scrollHeight > s.clientHeight + 40;
     c.tapTop = s.scrollTop === 0;
     back.click(); tick(2);
-    // a pad: the screen opens on Back without scrolling to it
+    // a pad: the screen opens on the tab's trigger, at its top
     const press = (b) => { pads(mk({ b: { [b]: 1 } })); tick(); pads(mk()); tick(2); };
     pads(mk()); tick(2); DF.PAD.setFocus(document.querySelector('#scr-title [data-open="howto"]'));
     press(0); await draw();
-    c.padOpened = G.state === "howto" && DF.PAD.focus === back;
+    c.padOpened = G.state === "howto" && DF.PAD.focus === trig;
     c.padTop = s.scrollTop === 0;
-    // down with no control below scrolls the screen, up scrolls it back
-    press(13); const y1 = s.scrollTop;
+    // down reaches Back below the fold, down with no control below scrolls the
+    // screen, and up goes back to the tab list at the top (the nearest trigger)
+    press(13); const y1 = s.scrollTop; c.toBack = DF.PAD.focus === back;
     for (let i = 0; i < 8; i++) press(13);
     c.down = y1 > 0;
     c.bottom = s.scrollTop >= s.scrollHeight - s.clientHeight - 1;
     for (let i = 0; i < 10; i++) press(12);
-    c.up = s.scrollTop === 0 && DF.PAD.focus === back;
+    c.up = s.scrollTop === 0 && !!DF.PAD.focus && DF.PAD.focus.parentNode === trig.parentNode;
     press(1); c.back = G.state === "title";
     try { await __viewport(W, H); } catch (e) { c.restore = String(e); }
     await draw(); await draw(); TOUCH.checkPortrait();

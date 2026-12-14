@@ -119,9 +119,9 @@ export default [
   const opened = G.state, shown = $("#scr-dev").classList.contains("show");
   $("#scr-dev [data-back]").click(); await draw();
   return { pass: opened === "dev" && shown && G.state === "title", opened, shown, back: G.state };`),
-  step("from pause it returns to pause", `
+  step("from pause, Settings' Dev tab returns to pause", `
   DF.show("pause"); await draw();
-  $("#btnDevPause").click(); await draw();
+  $('#scr-pause [data-open="settings"]').click(); $('#setTabs [data-tab="dev"]').click(); await draw();
   const opened = G.state;
   key("Escape"); await draw();
   return { pass: opened === "dev" && G.state === "pause", opened, back: G.state };`),
