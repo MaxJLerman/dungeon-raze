@@ -11,7 +11,7 @@ import { jstep } from "./lib/jump.mjs";
 //   go(cls, yaw, hz, o) a sprint at yaw, the stick held that way, from x -4 (o.x)
 //                       and z 1 (o.z) in the world o.list (the long wall), that
 //                       jumps o.d (1) m short of the face at x = o.face (1), which
-//                       faces -x (o.dir 1) or +x (o.dir -1); o.n seconds
+//                       faces -x (o.dir 1) or +x (o.dir -1), walking with o.walk; o.n seconds
 //                       (3) at most, o.each(log) before every step, false ends it.
 //                       Returns the log: catches ({ y, x, z, o, s, t, b }), the steps
 //                       in "wall" after each catch ({ t, y, o, x, z }), the let-gos
@@ -29,7 +29,7 @@ const K = `
     const log = { catches: [], steps: [], offs: [], states: new Set(), hz };
     const off = DF.SFX.wallOff;
     DF.SFX.wallOff = () => { log.offs.push({ t: p.wall && p.wall.t, o: p.wall && p.wall.o, x: p.x, y: p.y, z: p.z }); off(); };
-    down("fwd"); down("sprint"); let jumped = false, was = false;
+    down("fwd"); if (!o.walk) down("sprint"); let jumped = false, was = false;
     try {
       for (let i = 0; i < (o.n || 3) * hz; i++) {
         if (o.each && o.each(log) === false) break;
@@ -67,6 +67,15 @@ export default [
   step("straight in", `
     const c = {}, out = {};
     for (const hz of HZ) { const L = go("tanker", Math.PI / 2, hz); out[hz] = [...L.states]; c["none " + hz] = L.catches.length === 0 && !L.states.has("wall"); }
+    return all(c, { out });`),
+  step("at a slant", `
+    // the stick forward alone, the camera behind, jumped at the wall 1 m short of it at 25 to 65 degrees off running along
+    // it, walking or sprinting: every class takes the wall (the stick's slant is the rule, the run then goes at a walk or more)
+    const c = {}, out = {};
+    for (const id of Object.keys(DF.CLASSES)) for (const walk of [false, true]) { const miss = [];
+      for (const deg of [25, 35, 45, 55, 65]) { const L = go(id, (deg * Math.PI) / 180, 60, { walk, n: 4 }), k = L.catches[0]; if (!k || k.s < p.cls.walk - 1e-9) miss.push(deg); }
+      const n = id + (walk ? " walking" : " sprinting"); c[n] = miss.length === 0; if (miss.length) out[n] = miss; }
+    still(); DF.setClass("tanker"); p = G.player;
     return all(c, { out });`),
   step("unmarked", `
     const c = {};

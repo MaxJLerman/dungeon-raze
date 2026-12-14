@@ -388,10 +388,19 @@ project 1, "The hook list". `06k` is in the co-op host copy.
 The design is the spec's "The wall run". The move is `AIRMOVES`' entry with `state:
 "wall"`, in the co-op host copy. **Every number of `WALLRUN` is a first guess**: `t` 1 s,
 `vy` 2 m/s up at the start, `g` 6 m/s² the curve's pull, `fallV` 9 m/s the fastest fall
-caught, the stick into the wall between `aimLo` (cos 70°) and `aimHi` (cos 20°), `push` 6
-m/s the kick away, `stepT` 0.25 s between footsteps, `first` 1 m of face the run must have
+caught, the stick into the wall between `aimLo` (cos 70°) and `aimHi` (cos 20°), `along`
+1.5 m/s the least speed along the face a catch needs, `push` 6 m/s the kick away, `stepT` 0.25 s between footsteps, `first` 1 m of face the run must have
 ahead of it (the spec's metre, a call rather than a guess).
 
+- **Why `along` 1.5** (the owner's playtest, 2026-12-14: the run "doesn't always lock on").
+  It was a walk (`cls.walk`, the spec's guess). The stick forward alone, the camera behind,
+  a flight's speed along the face is the run's or the walk's times the cosine of the slant,
+  so with it a walk was never caught at any slant and a sprint only from 25° to 45° off
+  running along the wall, a third of the stick's 20° to 70°. At 1.5 m/s every class takes
+  25° to 65° walking or sprinting (the slowest, the tanker walking at 70°, makes 1.64), so
+  the stick's slant is the rule, as the spec means it. The run itself still goes at a walk
+  or more. Measured with t68's `go` at 10° to 80° in 5° steps, jumped 0.2 to 3.5 m short:
+  the take-off's distance never mattered, only the slant.
 - **Why `fallV` 9 and `push` 6** (a ruling, 2026-12-14; first 6 and 4). A chain's next
   catch must be no higher than the last start, and a kick is a whole jump (`leapV()`, 7.4
   m/s up): it is back under the height it left only after 0.7 s, falling at 7.4 m/s. With
@@ -417,8 +426,8 @@ ahead of it (the spec's metre, a call rather than a guess).
   feet, `b.y1` at or over the head, within `BLOCK_EPS`), and so over the run's first
   metre ahead (`wallFirst`, "The first metre" below); the stick's push into it
   (`ledgePush`) from `aimLo` to `aimHi`, so straight in is never a run; the flight going
-  along the face, the way the stick points, at a walk or more past the block's own
-  speed; room there (`roomAt`); and with a chain, no higher than its last start and on
+  along the face, the way the stick points, at `WALLRUN.along` or more past the block's
+  own speed; room there (`roomAt`); and with a chain, no higher than its last start and on
   no face of it (`wallSame`). Of several faces, the one pushed at most squarely. The run
   goes the way the stick points along the face at the flight's speed that way, held
   between `cls.walk` and `cls.run`. A catch zeroes `jumpT`, `coyT` and the knock,
@@ -624,7 +633,9 @@ a state, so a pad that moves is a pad that moves. **The table is `JUMPPAD`, not 
     feet, and the body let in to it, toward the face, until its nearest point (the torso's
     bottom corner or a foot) is `flush` (0.06 m) off; the near arm (the wall's side, from the
     run's way and the face's normal) up and over so that its hand is `hand` (0.03 m) off the
-    face; the far arm and the legs swinging against each other at `stride` (2.1 rad) a
+    face (the roll is `f.root.r[2]`, which `poseBase` puts back to 0 each frame, so the
+    figure is upright again once the run lets go); the far arm and the legs swinging
+    against each other at `stride` (2.1 rad) a
     metre of the run's own speed (`wall.t * wall.s`, as the ground's walk is
     `speed * 2.1`), the cape back. It eases in over 0.12 s of the run, as the yaw
     settles. Measured every class, both sides: the near hand 0.03 m off the face, the
@@ -1248,7 +1259,8 @@ a state, so a pad that moves is a pad that moves. **The table is `JUMPPAD`, not 
   swing" runs `watch`/`smooth` through a run on either side and swings of 1 and 0.4
   rad at 30, 60 and 120 steps a second, the player on screen in every frame. "The poses
   on a wall" and "on a rope" measure them in every class: the hand and the body from the
-  face, the hands from the rope's drawn segments (`segs`: the boxes of
+  face ("upright after a wall run": the roll back to 0 once the run lets go, in the air
+  and on the ground, either side), the hands from the rope's drawn segments (`segs`: the boxes of
   `ROPE_LOOK.w`), the feet toward the swing. "The rope is drawn", "the pad's flash" and
   "How to play names the moves" (the Jump line names wall runs, ropes and jump pads with
   the jump on and none with it off, and tells the wall run's slant: "at a slant", "into it
@@ -1390,7 +1402,9 @@ a state, so a pad that moves is a pad that moves. **The table is `JUMPPAD`, not 
   each at 30, 60 and 120 steps a second where it says. "a run": the tanker sprint-jumping
   at 45° at a 20 m wall runs it, the feet on the curve each step (within 0.01), letting go
   at `t = WALLRUN.t` having gone `s * WALLRUN.t` (within 0.05), and lands free; straight
-  in, or an unmarked wall, no run; a 2.4 m wall is a ledge, never a run, jumped at from 1.5,
+  in, or an unmarked wall, no run; "at a slant": the stick forward alone, jumped at the
+  wall 1 m short of it at 25°, 35°, 45°, 55° and 65°, walking and sprinting, every class
+  takes it at a walk or more; a 2.4 m wall is a ledge, never a run, jumped at from 1.5,
   0.6, 0.3 or 0.1 m off; "near the end": a face met 1.2 m from its end taken, 0.8 m from it
   never, either way along, a runnable post 0.5 m wide never, and a top that covers the body
   but not the curve's rise over the first metre never at once; a body rising faster than

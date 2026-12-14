@@ -18,6 +18,7 @@ const WALLRUN = {
   fallV: 9, // the fastest fall a wall still catches: a kick's full jump, back under its start
   aimLo: Math.cos((70 * PI) / 180), // the stick into the wall: at most 70 degrees off straight in
   aimHi: Math.cos((20 * PI) / 180), // and at least 20, as straight in is never a run
+  along: 1.5, // the least flat speed along the face a catch needs: the stick's slant is the rule, and the run goes at a walk or more
   push: 6, // the kick off it, away from the wall: to a face 4.3 to 5.5 m off
   stepT: 0.25, // seconds between footsteps
   first: 1, // the face must go on this far the way of the run, covering the body, for a run to start
@@ -62,8 +63,8 @@ function wallFirst(b, nx, o, t, y, s) {
 // (bodyMove): rising no faster than JUMP.grabV, as the ledge asks, and falling no
 // faster than WALLRUN.fallV, the face going on WALLRUN.first the way of the run
 // and covering the body over it (wallFirst: no run on a low block or a thin
-// post), the stick into it at a slant, and the flight going along it at a walk or
-// more past the block's own speed. In a chain, no higher than its last start and
+// post), the stick into it at a slant, and the flight going along it at
+// WALLRUN.along or more past the block's own speed. In a chain, no higher than its last start and
 // on no face of it. Of several faces, the one pushed at most squarely. Returns
 // whether it took them.
 function wallCatch(p, ix, iz, dt) {
@@ -90,7 +91,7 @@ function wallCatch(p, ix, iz, dt) {
         tz = nx ? Math.sign(iz) : 0,
         along = (p.vx - blockSpeed(w, b, "x")) * tx + (p.vz - blockSpeed(w, b, "z")) * tz,
         s = wallSpot(p, b, nx, nz, o);
-      if (along < p.cls.walk || !roomAt(w, s.x, s.z, y, p.r, JUMP.body)) continue;
+      if (along < WALLRUN.along || !roomAt(w, s.x, s.z, y, p.r, JUMP.body)) continue;
       const sp = clamp(along, p.cls.walk, p.cls.run);
       if (!wallFirst(b, nx, o, tx + tz, y, sp)) continue;
       best = { b, nx, nz, tx, tz, o, h0: y - b.y1, t: 0, s: sp };

@@ -332,6 +332,14 @@ export default [
       const lo = (a) => Math.min(...a), hi = (a) => Math.max(...a); out[k] = { hands: [+lo(hands).toFixed(3), +hi(hands).toFixed(3)], body: [+lo(bodies).toFixed(3), +hi(bodies).toFixed(3)], lean: +lo(leans).toFixed(3), legs: +legs.toFixed(2) };
       c[k] = got && hands.length === 24 && lo(hands) >= -0.03 && hi(hands) <= (p.fig.rig ? 0.3 : 0.12) && lo(bodies) >= -0.02 && hi(bodies) <= 0.2 && lo(leans) >= 0.1 && legs > 0.8; }
     return all(c, out);`),
+  step("upright after a wall run", `
+    // the roll of the wall's pose is gone once the run has let go, in the air and on the ground; every class, either side
+    const c = {}, out = {};
+    for (const id of IDS) for (const side of [-1, 1]) { const k = id + " " + side; const got = onWall(id, 0, side); frame(20); const on = p.fig.root.r[2];
+      let air = null; for (let i = 0; i < 180 && p.state !== "free"; i++) { frame(1); if (p.state === "air" && air === null) air = p.fig.root.r[2]; } frame(2);
+      out[k] = [+on.toFixed(3), air === null ? null : +air.toFixed(3), +p.fig.root.r[2].toFixed(3), p.state];
+      c[k] = got && Math.abs(on) > 0.1 && air === 0 && p.fig.root.r[2] === 0 && p.state === "free"; }
+    return all(c, out);`),
   step("the poses on a rope", `
     // both hands on the rope within 0.1 m, rest and swung either way; the figure follows the swing; every class. The rigged Tanker's hands are
     // the rig's, on its fallback (a ruling): its shoulders are narrower than the block figure's, so they may be 0.3 m off.

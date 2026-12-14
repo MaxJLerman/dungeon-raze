@@ -1037,6 +1037,13 @@
     more in for every class. At 45 degrees a run carries the tanker only about 0.7 m
     past its own sprint jump with its hands, so that gap is one its jump reaches with
     the hands, and the faster classes' clear (`height.md`, "The test world").
+  - **The owner's first playtest** (2026-12-14) found two things, both fixed. The run
+    did not always take: the catch wanted a walk's speed along the face, which left
+    a walk no slant at all and a sprint only 25° to 45°; it now wants
+    `WALLRUN.along`, 1.5 m/s, and every class takes 25° to 65° walking or sprinting
+    (`height.md`, "Why `along` 1.5"). And the figure stayed rolled after a run, as
+    nothing put the wall pose's roll back; `poseBase` now does. t68 "at a slant"
+    and t59 "upright after a wall run" are the tests.
 - Decided on 2026-12-12, with the owner: **no React (or other UI framework)
   for now**, even with the Hono backend coming (`backend.md`). The reasons:
   - The page's UI is eleven screens of fixed markup in the template, switched
