@@ -416,7 +416,7 @@ const RIGGED = [
   step("the table: every move and state of the Tanker is on a clip or on the fallback, never both", `${CLIPS}
     if (!T || !F) return { pass: false, why: "no RIG_CLIPS.tanker or RIG_FALLBACK.tanker" };
     const list = tankerMoves().map((m) => "attack:" + m)
-      .concat(["free", "dodge", "guard", "parry", "hit", "held", "gbreak", "heal", "execute", "dead", "air", "hang", "climb"]);
+      .concat(["free", "dodge", "guard", "parry", "hit", "held", "gbreak", "heal", "execute", "dead", "air", "hang", "climb", "wall", "rope"]);
     const onClip = (k) => k.startsWith("attack:") ? !!T.moves[k.slice(7)] : k === "free" ? !!T.loco : !!T.states[k];
     const onFb = (k) => Object.prototype.hasOwnProperty.call(F, k);
     const bad = list.filter((k) => onClip(k) === onFb(k));

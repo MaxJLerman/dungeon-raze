@@ -457,8 +457,7 @@ m/s the kick away, `stepT` 0.25 s between footsteps.
 - **Its look**: a band of `BLOCK_LOOK.run` (a light blue), glowing `runGlow`, along the
   middle third of each runnable face's height under the rim (`blockFaces`, which takes
   `run` from the block; `07l_blocks.js` passes it for a moving one). First guesses
-  (`rendering.md`). The poses are `07m_moves.js`'s, a later task's: until then the block
-  figure is drawn in its plain pose.
+  (`rendering.md`). Its pose is `wallPose` ("What is seen and heard").
 - Test `t68`, below.
 
 ## The rope (`frontend/src/06m_rope.js`)
@@ -471,7 +470,7 @@ a Jump, `letGo` 0.4 s, `dt` 1/240 s the swing's sub-step. `ROPE_SLOW` (0.3 m/s) 
 `ROPE_CREAK` (0.6 rad) are first guesses too.
 
 - **A rope** is `{ x, y, z, len }` in `w.ropes` ("Air moves"): it hangs straight down from
-  its top, and only `ropeAt` and the move read the list (or a drawing, a later task's).
+  its top, and only `ropeAt` and the move read the list (or a drawing: `drawRopes`, `07m_moves.js`).
 - **The catch** (`ropeCatch`, asked by the seam in each part of a flight, after the ledge
   and the wall run, at `met`, with or without the stick). With the jump on, in `"air"`, at
   that moment's height: the body's middle within `p.r + ROPE.reach` of the rope's line on
@@ -519,8 +518,7 @@ a Jump, `letGo` 0.4 s, `dt` 1/240 s the swing's sub-step. `ROPE_SLOW` (0.3 m/s) 
 - **The camera** keeps `cam.lv` at `ropeRestY(p)` while the rope is held (`camFollow`), so
   it follows the swing on the flat, and its rise only past `CAM_UP`, as a jump's
   (`world.md`).
-- **Its look and poses** are `07m_moves.js`'s, a later task's: until then no rope is drawn
-  and the block figure hangs in its plain pose.
+- **Its look and pose** are `drawRopes` and `ropePose` (`07m_moves.js`, "What is seen and heard").
 - Test `t69`, below.
 
 ## The jump pad (`frontend/src/06k_airmove.js`)
@@ -597,6 +595,56 @@ a state, so a pad that moves is a pad that moves. **The table is `JUMPPAD`, not 
   head.
 - The take-off's crouch is told by the speed up, not by `p.t`: a hit in mid-jump
   begins the state `"air"` again.
+- **The air moves' poses** (`07m_moves.js`, page code: no core file calls a name in it;
+  `posePlayer` calls `wallPose` and `ropePose` on `"wall"` and `"rope"`). Each takes `f.ledge`
+  away, as it would otherwise hold the figure under a ledge's clamp. First guesses
+  (`WALLPOSE`, `ROPEPOSE`).
+  - **`wallPose(f, p)`**: rolled `WALLPOSE.lean` (0.22 rad) out from the wall about the
+    feet, and the body let in to it, toward the face, until its nearest point (the torso's
+    bottom corner or a foot) is `flush` (0.06 m) off; the near arm (the wall's side, from the
+    run's way and the face's normal) up and over so that its hand is `hand` (0.03 m) off the
+    face; the far arm and the legs swinging against each other at `stride` (2.1 rad) a
+    metre of the run's own speed (`wall.t * wall.s`, as the ground's walk is
+    `speed * 2.1`), the cape back. It eases in over 0.12 s of the run, as the yaw
+    settles. Measured every class, both sides: the near hand 0.03 m off the face, the
+    nearest of the body 0.06 to 0.12, the head 0.29 m farther out than the feet (t59).
+  - **`ropePose(f, p)`**: the figure faces along the swing's plane (`ropeYaw`: the end
+    nearer to where the player already faces, eased in over the first 0.35 m the hands are
+    off the rope's axis), both arms straight up in that plane, in to the rope's line over the shoulders, as
+    on a ledge, so that a weapon in the hand points back over the head; the legs forward
+    by `ROPEPOSE.swing` (0.5) of the rope's angle and trailing back at `trail` (0.04 rad per
+    m/s) along the swing; the whole body turned about the hands by `tilt` (0.22) of that
+    angle, at most 0.3 rad. **The root is set from the hands' place** (`p.x`, `bodyY(p) +
+    ROPE.hands`, `p.z`), whatever the class's arm and leg lengths, so that both hands are on
+    the rope's line, within 0.06 m (t59), and 0 m of the hands' height.
+  - Both are for block figures. **The rigged Tanker is on its fallback in both** (a ruling,
+    2026-12-14, as for a ledge: `RIG_FALLBACK.tanker.wall` and `.rope`, `characters.md`), so
+    the rig draws the block figure's pose and its root. **Its hands are the rig's, not
+    the block figure's, and are off**: measured (`FIGS=rigged`, t59) 0.23 to 0.25 m from the
+    rope's line and 0.1 m under its height, and 0.23 m from the wall, where a block figure
+    is 0.04 to 0.06 and 0.03 m. The rig's shoulders are narrower than the block's (the
+    arms cross over the rope by 0.2 m), and the poses are worked out from the block's
+    numbers. t59 allows the rigged Tanker 0.3 m. Fixing it means working the arms out from
+    the rig's own shoulders and arms (Stage 2 of the characters).
+- **Ropes** (`drawRopes`, called beside `drawBlocks`): each is a column of `ROPE_LOOK.w`
+  (0.07 m) boxes, about 0.5 m long, from its top to its end, drawn at the rope's own `y`
+  (the simulation made it there). Free, it hangs with a sway at rest (`sway` 0.05 of its
+  length at the end, bent quadratically, from the clock alone, so everyone sees the same, for
+  looks alone). Held, it is the straight line from the top to the hands and **bends there**:
+  what is left hangs plumb from the hands, `tail` (0.3 m) out in front of the body, so that
+  it does not pass through it (the spec says "bending at the hands"). The held shape is
+  eased in and out by `ROPE_LOOK.in_` (12 a second) and `out` (3), by the game's clock, and
+  kept in a `WeakMap` per rope. A vertex is always at the hands' distance.
+- **The pad's flash** (`drawPadFx`): while `p.padFx` lasts (0.25 s), two rings of light
+  spreading over the pad's top at `padFx.y` (0.06 m over it, the height it was thrown
+  from, never a fixed one) and a soft disc, fading.
+- **How to play**'s Jump line (`howtoJump`) ends with one sentence naming wall runs, ropes
+  and jump pads, with the jump on; with it off the line is empty and hidden as before.
+- **The camera on a wall and a rope** needs nothing new (`world.md`; on a rope `camFollow` keeps
+  `cam.lv` at `ropeRestY(p)`, "The rope"). t59 runs the rule of every case (`watch`, `smooth`) through a
+  run on either side and swings of 1 and 0.4 rad at 30, 60 and 120 steps a second: the camera
+  goes at most 0.03 m beyond the player's own move on a wall and 0.59 m on a swing, never turns
+  the view, and the player is on screen in every frame.
 - **The rigged Tanker** (`characters.md`, "Clips and moves") flies on `jump_start` then
   `jump_loop` and lands on `jump_land` over locomotion for 0.2 s, its root at `bodyY`
   (`p.y` in the air and landing) plus what `ledgeEase` draws the block figure off it
@@ -1072,8 +1120,20 @@ a state, so a pad that moves is a pad that moves. **The table is `JUMPPAD`, not 
   by, backing up to a low block, catching a ledge with a platform behind, under a
   slab that moves, turning, and in tidy random worlds. **No step holds an allowance:
   do not write one in.** The player is on the screen in every frame of them all.
+  "drawn at height: the moves" does the same for a wall run, a swing and a pad's
+  launch on a slab 5 m up (the rope is drawn at its own top, the pad's ring on its
+  own top), and wants the ring seen at all. "The camera through a wall run and a
+  swing" runs `watch`/`smooth` through a run on either side and swings of 1 and 0.4
+  rad at 30, 60 and 120 steps a second, the player on screen in every frame. "The poses
+  on a wall" and "on a rope" measure them in every class: the hand and the body from the
+  face, the hands from the rope's drawn segments (`segs`: the boxes of
+  `ROPE_LOOK.w`), the feet toward the swing. "The rope is drawn", "the pad's flash" and
+  "How to play names the moves" (the Jump line names wall runs, ropes and jump pads with
+  the jump on and none with it off) are the rest.
   Look at `frontend/shots/t59-<class>.png` (each pose from behind
-  in the game's view, and under it from the side), `t59-camera.png` (the shadow and
+  in the game's view, and under it from the side), `t59-wall-<class>.png` and
+  `t59-rope-<class>.png` (a run from behind, from the open side and from above; a swing from
+  behind, from the side and at rest), `t59-pad.png` (the ring just after a launch), `t59-camera.png` (the shadow and
   the camera) and `t59-cave.png`. Run it with `FIGS=rigged` too.
 - `JUMP=1 SCRIPT=$PWD/frontend/tests/t60.mjs node frontend/test.mjs smoke`: the test world. The
   sizes measured on the blocks against `COURSE_SIZES` and signed within 2 m, the

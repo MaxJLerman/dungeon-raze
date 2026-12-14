@@ -272,6 +272,12 @@
     when the world changes. A world whose blocks all move gets one empty triangle of
     `MAT.BLOCK` in its mesh, as that byte is what picks the see-through program.
     `drawRise` draws the test world's rising floor the same way (`height.md`).
+  - **Ropes and the pad's flash** (`07m_moves.js`, called in `render` beside `drawBlocks`):
+    a rope is a column of thin lit boxes (`part("box")`, `R.drawNode`, set up per frame from
+    a `WeakMap` of nodes per rope), not a mesh, as it bends; the flash is two `R.ring`s and
+    an `R.flat` on the pad's top. Neither is in the see-through rule. Their numbers are
+    `ROPE_LOOK` and `PADFX`, first guesses; the poses are `WALLPOSE` and `ROPEPOSE`
+    (`height.md`, "What is seen and heard").
   - What hides the player is thinned as a prop is: what the line of sight to them
     passes within 1.1 m over and under their middle and 0.7 m to each side.
   - `R.setSee(a, b, k)`: `k` (`cam.thin`, 0 if not given) adds the prop's own tube

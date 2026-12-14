@@ -1159,7 +1159,9 @@ class and the entity.
 arms thrown up against the grip, and the Warden's seize lifts the block root to its
 chest), `execute` (no free clip: the finishing blow's lunge and strike), and `hang` and
 `climb` (no hang or mantle clip in the packs: "Clips", the ruling on `ClimbUp_1m`; the
-block's `ledgePose` puts the hands at the edge, within 0.15 m of its top on the rig). A state or
+block's `ledgePose` puts the hands at the edge, within 0.15 m of its top on the rig), and `wall` and `rope`
+(a ruling, 2026-12-14, the same: no pack has a wall run or a rope swing; the block's `wallPose` and
+`ropePose` of `07m_moves.js` are drawn, root and all, as `ledgePose` is). A state or
 move of a class that is in neither table (a plaque's `inspect`, another class's
 `blink`) is on the fallback too, and so is every state of a class with no table. **A key
 of `RIG_FALLBACK` is a state's name, or `attack:<id>` for a move** (`attack:execute`
@@ -1308,7 +1310,9 @@ Fighter's move (the fallback), `dodge`, `hit`, `dead` and `held`.
   `jump_start` (1.33 s) is seen in a hop; the loop shows in longer falls.
 - Hanging and climbing are the block figure's poses on the rigged body (`ledgePose` through
   the fallback): the arms straight, no grip of the fingers, and the climb is the block's
-  lean and raised knee, not a mantle. They wait for a clip (Stage 2).
+  lean and raised knee, not a mantle. They wait for a clip (Stage 2). So do the wall run and
+  the rope swing (`wallPose`, `ropePose`; `t50`'s table step holds `wall` and `rope` to the
+  fallback list).
 
 **Tests.** `frontend/tests/t50.mjs` (`FIGS=rigged JUMP=1`, `hub`; without `JUMP=1` the jump's steps
 pass as skipped), after the finite-matrices step:
