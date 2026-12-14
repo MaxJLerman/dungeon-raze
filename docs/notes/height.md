@@ -6,7 +6,7 @@ controller button, the Jump bar on a phone and the words that name them;
 worlds that can hold solid blocks; the jump itself (the player has a height,
 stands on blocks and falls); the ledge grab; all that is seen and heard of them
 (the camera, the shadow, the poses and the sounds); the test world with its
-eight courses and the dev menu's steppers for the numbers; fights that know of
+courses (eight, and three since for the air moves) and the dev menu's steppers for the numbers; fights that know of
 height both ways, with bodies solid in height ("Fights"); enemies that keep to
 a level of their own among blocks and take cover from a player out of their
 reach ("Enemies on their level"); and the classes' own moves among blocks and
@@ -401,7 +401,8 @@ m/s the kick away, `stepT` 0.25 s between footsteps.
   opens the window below 5.1 m.
 
 - **Only marked faces.** `b.run[face]` (`"x0"` the face at `x0`, facing -x, and so on;
-  `wallFace(nx, nz)` names one). No block of the eight courses has one.
+  `wallFace(nx, nz)` names one). No block of the first eight courses has one; `walls` and
+  `ropes` have five ("The test world").
 - **The catch** (`wallCatch`, asked by the seam in each part of a flight, after the
   ledge, at `met`, the moment the face was met; not at the flight's top as the ledge
   also is). With the stick pushed and, at that moment: rising no faster than
@@ -689,8 +690,12 @@ a state, so a pad that moves is a pad that moves. **The table is `JUMPPAD`, not 
   each lane from a start block 4 m long, level with the middle and against it, with
   its pad 2 m in. In order round the middle: `steps` and `gaps` north, `sprint` and
   `ledges` east, `tower` and `movers` south, `rise` west at -z and `fight` west at
-  +z. **The ids and their order are fixed:** the tests drive every course from its
-  `way`.
+  +z. The moves' courses, `walls`, `ropes` and `pads`, are in the three corners left
+  free (+x +z, +x -z and -x -z): each start block is against the middle's corner by 0.5 m
+  of its side, so that the pad is walked to from the middle, and the course runs out
+  along x on the side away from its neighbour's lane. **The ids and their order are
+  fixed:** the tests drive every course from its `way`, and the three are 9 to 11,
+  after the eight, whose blocks, pads, boxes and signs did not move (t60).
 - A course is `{ id, name, pad: { x, y, z, yaw }, box, kill, way, marks }`, `rise`
   has `climbs`, and `fight` has `foes` and `trap`. A course's `build` may return
   its own `box` (the fight's is wider than its lane, toward +z, where nothing
@@ -703,7 +708,11 @@ a state, so a pad that moves is a pad that moves. **The table is `JUMPPAD`, not 
   `wait`), `b` the index in `w.blocks` of what it stands on. A point on a moving
   block is where it is at the clock's 0: add the block's travel since. `wait` is:
   stand at the point before until this one, where its block has taken it, is within
-  2.5 m on the flat and `JUMP.step` in height, then walk to it.
+  2.5 m on the flat and `JUMP.step` in height, then walk to it. The moves' `how`s,
+  `wallrun`, `rope` and `pad`, are got to by the moves, and their point has `via`, what
+  is used on the way in order, each `{ wall }` (an index in `w.blocks`, a runnable block),
+  `{ rope }` (an index in `w.ropes`) or `{ pad }` (a pad block); `go(u, v, b, how,
+  via)`. The point before is where the move starts from on foot.
 - **`marks`** are the sizes, `{ kind, size, a, b, x, y, z }`: `kind` what is
   measured, a key of `COURSE_SIZES` or one of `ferry`, `lift`, `across` and `tread`,
   `a` and `b` the blocks before and after (a gap is between their faces, a step,
@@ -713,7 +722,10 @@ a state, so a pad that moves is a pad that moves. **The table is `JUMPPAD`, not 
   moving block takes the player over (the ferry, the lift, the jump between the two
   going side to side) also has the block (`by`) and its top speed, amp times 2π
   over its period (`speed`, m/s), which its sign ends with. The tower's mark is the
-  rise of its first tread. Each course has its name on a sign 3.2 m over its pad,
+  rise of its first tread. The moves' marks have the kind `wallrun`, `rope` or `pad`,
+  and a sign that names the move the size is for (the spec: a size on a sign means a
+  jump from the ground unless it says so); their size is a gap, or with `of: "up"`
+  (the first pad's) `b`'s top over `a`'s. Each course has its name on a sign 3.2 m over its pad,
   above the signs further on as seen from there. Signs use the world's `labels` and the HUD's
   slots.
 - The courses: 1 `steps`, up 0.3 to 1.2 m and down 1, 3 and 6 m, to -7; 2 `gaps`;
@@ -725,7 +737,40 @@ a state, so a pad that moves is a pad that moves. **The table is `JUMPPAD`, not 
   together (2.6 m/s) with a 2.5 m gap between them to jump; 7 `rise`, three climbs
   of four 1 m steps, each 3.2 m long, to a landing 5 m up. The fastest class's
   walking jump up 1 m lands about 3 m on, so 3.2 m leaves every class room to land;
-  8 `fight` ("The fight", below).
+  8 `fight` ("The fight", below); 9 to 11, below.
+- **The moves' courses** are sized for the tanker with the moves' first guesses
+  (`WALLRUN`, `ROPE`, `JUMPPAD`), and measured by driving every class through them at
+  30, 60 and 120 steps a second. Built in a lane's axes, a block's `run` names its
+  faces in them too (`u0`, `u1`, `v0`, `v1`, the face at that end, facing out), and
+  `courseLane`'s `block` turns them into the map's; `c.rope(u, v, y, len)` adds a rope.
+  **Every runnable face is one block, and no two runnable blocks touch**: on a wall of
+  touching runnable tiles a run ends at a tile's end and `wallSame` refuses the next.
+  - 9 `walls`: a runnable wall beside a 7 m gap, which the tanker's jump does not cross
+    (6.9 m with its hands); a pit of 10 m between two runnable walls 5 m apart face to
+    face (in the 4.3 to 5.5 m a chain crosses), a run, a kick and a run; then a 6 m gap
+    to a block 2.5 m up, beside a runnable wall whose run meets its face, where the
+    ledge is caught. The walls are 6 m high and the gaps' blocks at 0. Measured: the
+    first run reaches its wall's end, over the landing, with the tanker's feet 0.47 m
+    up; the tanker catches the second wall 0.23 m under the first run's start; the
+    ledge is 0.97 to 1.31 m over the feet as it is caught (`JUMP.reach` 1.6).
+  - 10 `ropes`: a rope over a gap of 8.5 m (past every jump: 8.3 m with the fastest
+    class's hands), three in a row 6 m apart over 20 m, then one 1.5 m from a runnable
+    wall and the run along it over 21 m to a block 5 m up. The ropes hang from 8 m, 6 m
+    long, so that a jump's hands (2.1 to 3.4 m up) take them; the last from 10 m, 8 m
+    long. That part turns toward -z, where the corner is empty, so that the course keeps
+    inside the world's 66 m. A slab across the last rope's line leaves a slot of 1.2 m
+    along the wall: a flight straight off the rope meets it and the run passes it, as the
+    rope's flight alone would land about as far as the run. Every landing measured is
+    2 m or more from the far edge of its block.
+  - 11 `pads`: a pad level with the start, a block `JUMPPAD.h - 0.5` (3.5 m) high 0.5 m
+    past it; a pad level with that block's top, then a gap of 5 m to a block 3 m up;
+    then a pad up to a rope (its top 12 m over that block, 4.5 m long, its end 1.1 m
+    over a jump's hands from there) and a swing over 8.3 m. **The second is not the
+    brief's "gap no jump clears" at one level**, as none can be with `JUMPPAD.h` 4: the
+    tanker sprinting onto a pad flies 8.9 m from its edge on its feet, 7.6 m past a pad
+    1.2 m long, and the fastest class jumps 7.4 m, 8.3 m with its hands. So its far side
+    is 3 m up, over every jump's reach (`JUMP.h` and `JUMP.reach`, 2.9 m): a walk onto the
+    pad falls short and the tanker's sprint lands 0.6 m past the edge.
 - **`hands` are gaps** (the design: "gaps of 5.5 and 6 m caught by the hands"),
   between level tops. The tanker needs its hands for both; faster classes may land
   on their feet, as the design sizes gaps for the slowest class. No course has a
@@ -796,8 +841,9 @@ a state, so a pad that moves is a pad that moves. **The table is `JUMPPAD`, not 
   player on screen in every frame, the camera never nearer the player than 2.2 m,
   and a block within 0.3 m of it for 0.03 s at most.
 - **Every class through every course.** t60 drives all nine classes through all
-  eight courses on keys alone, with no class tool (its "every class" step), each in
-  3.5 to 22 s. On `fight` the driver takes its foes and its trap away first, as keys
+  eleven courses on keys alone, with no class tool (its "every class" step), each in
+  3.5 to 22 s (the moves' courses 5.7 to 19 s, `ropes` the longest, as a swing is
+  pumped). On `fight` the driver takes its foes and its trap away first, as keys
   alone cannot fight: it proves the blocks can be climbed by every class; the foes
   and the trap are t64's. On `rise` it reports the margin of each climb: the least time, at the
   floor's speed, between the floor and the feet over it. At 0.5, 1 and 1.6 m/s it
@@ -825,10 +871,24 @@ a state, so a pad that moves is a pad that moves. **The table is `JUMPPAD`, not 
   point, the stick, sprint, a jump at an edge or before a higher block, `wait` points) and
   puts the class back to the tanker when it is done. `each()` runs after every step. t61
   steps the camera there and reads `cam.cd` and `onScreen()` (`lib/jump.mjs`).
-- **The camera on the way** (t61): the tanker through all eight courses (the fight's foes and trap taken away) and the other eight
+- **The driver's moves** (`moves(q)`, for a point with `via`), each a first guess at how a
+  player plays them, with nothing but the stick, sprint and Jump. **A wall:** a sprint at
+  45 degrees to its face, along it toward the point, a jump 2.5 m short of the face or at
+  the edge, and the stick held so on the wall; with more to come, a kick at once (the step
+  after the catch, as the stick must stay into the wall until the kick is made) and the
+  stick at what comes next. **A rope:** a sprint at it and a jump at the edge or 3 m short;
+  hanging, the stick along the swing, toward what comes next or away as the swing goes, so
+  that it pumps both ways, and Jump once the swing toward it passes 0.9 rad; toward a wall
+  only with the hands going along it at the class's walk, as the run's catch asks, so
+  that it pumps a whole swing first (from a sprint's catch the first pass of 0.9 rad is
+  far under a walk). **A pad:** a sprint onto it. In the air the stick is at what comes
+  next: 45 degrees into a wall, a rope's line, then the point, where a ledge on the way is
+  caught and climbed. It fails at once on landing with something still to use.
+- **The camera on the way** (t61): the tanker through all eleven courses (the fight's foes and trap taken away) and the other eight
   classes through `sprint`, `ledges` and `movers`, each within 90 s of play, the camera never
-  within 1.5 m of the player (`cam.cd`: 5.6 m on the flat, 2.2 m, `CAM_LEAST`, at the tower)
-  and the player in view in every step.
+  within 1.5 m of the player (`cam.cd`: 5.6 m on the flat, 2.2 m, `CAM_LEAST`, at the tower
+  and beside the tall walls of `walls` and `ropes`, 4 m on `pads`) and the player in view in
+  every step.
 
 ## Fights (`frontend/src/06i_height.js`)
 
@@ -1145,11 +1205,16 @@ a state, so a pad that moves is a pad that moves. **The table is `JUMPPAD`, not 
   the side and pushed along, and waiting at the edge of the block before the lift
   as it comes down: kept, and moved under `p.r`), a jump off a mover 1.4 m longer,
   the movers' and the tower's sizes and speeds on their signs, the fight's blocks of
-  1.3 and 2.5 m, every class through every course with `rise`'s margins (the fight's
-  foes and trap taken away), and the frame cost.
+  1.3 and 2.5 m, the moves' sizes against signs that name the move, what makes each move
+  the way (the pads' blocks and the pad's rope out of every jump's reach, the ledge 2.5 m
+  up, the slab's slot, each runnable face a block of its own touching no other), the moves'
+  courses against the middle's corners, the eight courses as they were (a hash of their
+  blocks, courses and signs, none runnable or a pad), every class through every course
+  with `rise`'s margins (the fight's foes and trap taken away), and the frame cost.
   Look at `frontend/shots/t60-<course>.png`, `t60-movers-moving.png` and
   `t60-rise-floor.png`: every top edge must stand out from its side and from the
-  floor beyond it.
+  floor beyond it; on `t60-walls`, `-ropes` and `-pads`, from the pad, a wall's blue band,
+  the first rope and the green top of the first pad.
 - `JUMP=1 SCRIPT=$PWD/frontend/tests/t61.mjs node frontend/test.mjs smoke`: the tuning and the run through
   the courses. "The slowest class gets round" and "and the others" are the driver of
   `lib/course.mjs` with the camera watched (Tuning, above). "Tuning": `h` up one step
