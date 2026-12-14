@@ -15,10 +15,10 @@ const WALLRUN = {
   t: 1, // how long a run lasts
   vy: 2, // the speed up as it starts
   g: 6, // the pull of its curve: a small rise, then a sink
-  fallV: 6, // the fastest fall a wall still catches
+  fallV: 9, // the fastest fall a wall still catches: a kick's full jump, back under its start
   aimLo: Math.cos((70 * PI) / 180), // the stick into the wall: at most 70 degrees off straight in
   aimHi: Math.cos((20 * PI) / 180), // and at least 20, as straight in is never a run
-  push: 4, // the kick off it, away from the wall
+  push: 6, // the kick off it, away from the wall: to a face 4.3 to 5.5 m off
   stepT: 0.25, // seconds between footsteps
 };
 
@@ -47,7 +47,8 @@ function wallSame(a, c) {
 }
 
 // Takes the player onto a runnable face they touch, dt into a part of a flight
-// (bodyMove): falling no faster than WALLRUN.fallV, the face covering the body,
+// (bodyMove): rising no faster than JUMP.grabV, as the ledge asks, and falling no
+// faster than WALLRUN.fallV, the face covering the body,
 // the stick into it at a slant, and the flight going along it at a walk or more
 // past the block's own speed. In a chain, no higher than its last start and on no
 // face of it. Of several faces, the one pushed at most squarely. Returns whether
@@ -57,7 +58,8 @@ function wallCatch(p, ix, iz, dt) {
     g = gravity(),
     y = p.y + p.vy * dt - (g * dt * dt) / 2,
     ch = p.wallChain;
-  if (!(ix || iz) || p.vy - g * dt < -WALLRUN.fallV || (ch && y > ch.y + BLOCK_EPS)) return false;
+  const vy = p.vy - g * dt;
+  if (!(ix || iz) || vy > JUMP.grabV || vy < -WALLRUN.fallV || (ch && y > ch.y + BLOCK_EPS)) return false;
   let best = null,
     most = -1;
   for (const b of w.blocks) {

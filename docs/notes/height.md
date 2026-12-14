@@ -383,15 +383,29 @@ project 1, "The hook list". `06k` is in the co-op host copy.
 
 The design is the spec's "The wall run". The move is `AIRMOVES`' entry with `state:
 "wall"`, in the co-op host copy. **Every number of `WALLRUN` is a first guess**: `t` 1 s,
-`vy` 2 m/s up at the start, `g` 6 m/s² the curve's pull, `fallV` 6 m/s the fastest fall
-caught, the stick into the wall between `aimLo` (cos 70°) and `aimHi` (cos 20°), `push` 4
+`vy` 2 m/s up at the start, `g` 6 m/s² the curve's pull, `fallV` 9 m/s the fastest fall
+caught, the stick into the wall between `aimLo` (cos 70°) and `aimHi` (cos 20°), `push` 6
 m/s the kick away, `stepT` 0.25 s between footsteps.
+
+- **Why `fallV` 9 and `push` 6** (a ruling, 2026-12-14; first 6 and 4). A chain's next
+  catch must be no higher than the last start, and a kick is a whole jump (`leapV()`, 7.4
+  m/s up): it is back under the height it left only after 0.7 s, falling at 7.4 m/s. With
+  `fallV` 6 no kick but one in a run's last 0.15 s could ever chain. At 9 m/s the flight may
+  go on to 0.775 s, and at 6 m/s away that crosses to the next face. Measured (t68's way,
+  the tanker, the stick along the kick so the flight is not steered, 60 steps a second):
+  kicked at once, faces **4.3 to 5.5 m apart** (face to face) chain, wall after wall, each
+  start lower; kicked at the run's end (1 m under its start), from 1.3 to 5.5 m. Past 5.5 m
+  the fall is faster than 9 m/s when the face is met. A body that meets the next face too
+  early (too high, or rising) is not caught then, but flies on along it, the stick into
+  it, and is caught once it is under the chain's start and slow enough: that is what
+  opens the window below 5.1 m.
 
 - **Only marked faces.** `b.run[face]` (`"x0"` the face at `x0`, facing -x, and so on;
   `wallFace(nx, nz)` names one). No block of the eight courses has one.
 - **The catch** (`wallCatch`, asked by the seam in each part of a flight, after the
   ledge, at `met`, the moment the face was met; not at the flight's top as the ledge
-  also is). With the stick pushed and, at that moment: falling no faster than
+  also is). With the stick pushed and, at that moment: rising no faster than
+  `JUMP.grabV` (2 m/s), as the ledge asks (the spec's rule), and falling no faster than
   `WALLRUN.fallV`; the middle within `LEDGE.near` past touching a runnable face and
   between its ends; the block covering the body (`wallCovers`: `b.y0` at or under the
   feet, `b.y1` at or over the head, within `BLOCK_EPS`); the stick's push into it
@@ -433,8 +447,10 @@ m/s the kick away, `stepT` 0.25 s between footsteps.
   it that overlap or touch, so a wall of tiles is one wall.
 - **Ledge first.** The seam asks the ledge before the run. With the first guesses the two
   never compete at one moment: a run needs the top 1.8 m (the body) or more over the
-  feet, a ledge `JUMP.reach` (1.6 m) or less. A 2.4 m wall met near the top of a jump is
-  a ledge (t68 "ledge first").
+  feet, a ledge `JUMP.reach` (1.6 m) or less. The rise limit keeps a low runnable wall a
+  ledge: a jump is still rising faster than `grabV` until about 1.2 m up, where the top of
+  a 2.4 m wall no longer covers the body, so it is not run however close by the jump left
+  (t68 "ledge first": from 1.5, 0.6, 0.3 and 0.1 m off, always the ledge).
 - **Hits.** A hit that throws ends the run through `airMoveDrop` (`hurtPlayer`), as do a
   hold, a root and death; a `dot` hit leaves it going. `separate` leaves a runner where
   they are, so an enemy body cannot push them off the face.
@@ -1120,9 +1136,12 @@ a state, so a pad that moves is a pad that moves. **The table is `JUMPPAD`, not 
   each at 30, 60 and 120 steps a second where it says. "a run": the tanker sprint-jumping
   at 45° at a 20 m wall runs it, the feet on the curve each step (within 0.01), letting go
   at `t = WALLRUN.t` having gone `s * WALLRUN.t` (within 0.05), and lands free; straight
-  in, or an unmarked wall, no run; a 2.4 m wall is a ledge, never a run; a fall faster
-  than `fallV` is not caught, a slower one is; the kick's speed and `vy === leapV()`; two
-  walls 4 m apart, each catch no higher than the last and the rule itself; a wall let go
+  in, or an unmarked wall, no run; a 2.4 m wall is a ledge, never a run, jumped at from 1.5,
+  0.6, 0.3 or 0.1 m off; a body rising faster than `grabV` refused at every ask, the first
+  slower ask taken; a fall faster than `fallV` is not caught, a slower one is; the kick's
+  speed and `vy === leapV()`; two rows of walls 5.3 m apart, the tanker kicking at once off
+  each: 7 or 8 catches, each on the next block and no higher than the last, landing under the
+  first, and the rule itself; a wall let go
   of not caught again, though low and slow enough, and the next one caught, and
   `wallSame`; the stick let go, turned away or along, and Dodge each letting go at once;
   a state taken by a broken guard ending the run at the next step; a wall moving along
@@ -1231,16 +1250,3 @@ a state, so a pad that moves is a pad that moves. **The table is `JUMPPAD`, not 
 - With Jump unbound (a pad set from before the layouts that uses Cross), How to
   play's line and the hint line call its key "Unbound", as the Controls screen
   does.
-- **With the first guesses a chain of wall runs hardly ever catches a second wall.** A
-  kick rises at `leapV()` (7.4 m/s), and the next catch must be no higher than the last
-  run's start and falling no faster than `fallV` (6 m/s): falling back to the height it
-  left takes 0.7 s and ends at 7.4 m/s. So only a kick 0.45 m or more under the run's
-  start (its last 0.15 s) can chain, and then only to a face met 0.54 to 0.63 s later:
-  walls about 3.1 to 3.7 m apart, face to face, with no steering. t68's walls 4 m apart
-  catch once. `fallV`, `push` and the curve are for the owner's tuning.
-- **A low runnable wall is run low.** Jumped at at a slant from close by, a wall of about
-  2.4 m is met with the feet under its top less the body (1.8 m), so it is a run, not the
-  ledge a jump from further off catches: the run goes on until the head passes the top or
-  the feet come down to the floor (from a take-off 0.1 m off a 2.4 m wall, 0.7 s along it
-  at 0.05 to 0.4 m up; from 0.3 m off, 0.17 s, then a fall). Mark only walls taller than the
-  body and the curve's rise.

@@ -73,10 +73,27 @@ export default [
     for (const hz of HZ) { const L = go("tanker", Math.PI / 4, hz, { list: [WALL(null)] }); c["none " + hz] = L.catches.length === 0 && !L.states.has("wall"); }
     return all(c);`),
   step("ledge first", `
-    // a 2.4 m wall, its top in reach, met near the top of a sprint jump at 45 degrees
+    // a 2.4 m wall, its top in reach, jumped at at 45 degrees: met near the top of the jump (1.5 m
+    // off), or close by (0.1, 0.3 and 0.6 m off), where the face is met low and rising fast
     const c = {}, out = {};
-    for (const hz of HZ) { const L = go("tanker", Math.PI / 4, hz, { list: [WALL("x0", 2.4)], d: 1.5, n: 1.5, each: () => p.state !== "hang" });
-      out[hz] = [...L.states]; c["hang " + hz] = p.state === "hang" && !L.states.has("wall"); }
+    for (const hz of HZ) for (const d of [1.5, 0.6, 0.3, 0.1]) {
+      const L = go("tanker", Math.PI / 4, hz, { list: [WALL("x0", 2.4)], d, n: 1.5, each: () => p.state !== "hang" });
+      out[d + " " + hz] = [...L.states]; c["hang " + d + " " + hz] = p.state === "hang" && !L.states.has("wall"); }
+    return all(c, { out });`),
+  step("rising", `
+    // a body rising fast along a runnable wall, flush with it and the stick into it: every ask
+    // while it rises faster than JUMP.grabV is refused, the first once it is slower takes
+    const c = {}, out = {}, E = DF.AIRMOVES.find((m) => m.state === "wall"), c0 = E.catch, GRAV = (8 * J.h) / J.air ** 2;
+    for (const hz of HZ) {
+      const asks = [];
+      E.catch = (q, ix, iz, dt) => { const v = q.vy - GRAV * dt, got = c0(q, ix, iz, dt); if (q === p) asks.push({ v, got }); return got; };
+      try { world([WALL()]); midair("tanker", 0, 0.5, 5, Math.PI / 4); p.x = 1 - p.r; p.vx = 1; p.vz = p.cls.run; p.topV = Math.hypot(p.vx, p.vz); p.vy = 6;
+        run(0.5, () => !p.wall, hz); } finally { E.catch = c0; still(); }
+      const fast = asks.filter((a) => a.v > J.grabV), first = asks.find((a) => a.v <= J.grabV);
+      out[hz] = { asks: asks.length, fast: fast.length, at: first && first.v };
+      c["refused fast " + hz] = fast.length >= 3 && fast.every((a) => !a.got);
+      c["taken slow " + hz] = !!first && first.got && p.state === "wall";
+    }
     return all(c, { out });`),
   step("too fast a fall", `
     const c = {}, out = {};
@@ -96,16 +113,29 @@ export default [
     return all(c, { out });`),
   step("no ladder", `
     const c = {}, out = {};
-    // two walls 4 m apart, face to face: A's face at x = -1 facing +x, B's at x = 3 facing -x
-    const A = [-2, 6, 10, 2, 6, 20, null, { run: "x1" }], B = [4, 6, 10, 2, 6, 20, null, { run: "x0" }];
+    // two rows of runnable walls 5.3 m apart, face to face (A's faces at x = -2.65 facing +x, B's at
+    // x = 2.65 facing -x), each row of blocks with 1 m gaps, so that no wall is met twice; the tanker
+    // put on the first A at 3 m, at a run, kicks at once off each wall, the stick along the kick,
+    // so the flight is not steered. Each block is centred where its catch comes along the rows.
+    DF.setClass("tanker"); p = G.player;
+    const D = 5.3, R = p.r, run_ = p.cls.run, tau = (D - 2 * R) / WR.push;
     for (const hz of HZ) {
-      // kick late in each run, the stick turned 45 degrees into the other wall
-      const L = go("ranger", -Math.PI / 4, hz, { list: [A, B], x: 2.5, n: 6, d: 0.8, face: -1, dir: -1,
-        each: () => { if (p.wall && p.wall.t >= 0.9 - 1e-9) { cam.yaw = p.wall.nx > 0 ? Math.PI / 4 : -Math.PI / 4; tap("jump"); } } });
-      const ys = L.catches.map((k) => k.y);
-      out[hz] = { ys, end: p.y };
-      c["never higher " + hz] = ys.length >= 1 && ys.every((y, i) => i === 0 || y <= ys[i - 1] + 0.001);
-      c["down " + hz] = p.y < ys[0];
+      const half = run_ * (tau + 1 / hz), list = [];
+      for (let k = 0; k < 8; k++) list.push(k % 2 ? [D / 2 + 1, 6, 2 + k * half, 2, 6, 2 * half - 1, null, { run: "x0" }] : [-D / 2 - 1, 6, 2 + k * half, 2, 6, 2 * half - 1, null, { run: "x1" }]);
+      world(list); midair("tanker", -D / 2 + R, 3, 2, -Math.PI / 4); p.vx = -1; p.vz = run_; p.topV = Math.hypot(p.vx, p.vz); p.vy = 0;
+      const ks = []; let was = null;
+      run(9, () => {
+        const r = p.wall;
+        if (r && r.t > 0) { cam.yaw = Math.atan2(r.tx * r.s + r.nx * WR.push, r.tz * r.s + r.nz * WR.push); tap("jump"); }
+        if (r && r !== was) ks.push({ y: p.y, b: w.blocks.indexOf(r.b) });
+        was = r;
+      }, hz);
+      still();
+      const ys = ks.map((k) => k.y);
+      out[hz] = { ys: ys.map((y) => +y.toFixed(3)), bs: ks.map((k) => k.b), end: p.y };
+      c["chains " + hz] = ks.length >= 3 && ks.every((k, i) => k.b === i);
+      c["never higher " + hz] = ys.every((y, i) => i === 0 || y <= ys[i - 1] + 0.001);
+      c["down " + hz] = ks.length > 0 && p.y < ys[0] && !p.air;
     }
     // the rule itself: a chain whose last run started under the feet refuses, one over them takes
     const chain = (y0) => { world([WALL()]); midair("tanker", 0, 2, 5, Math.PI / 4); p.x = 1 - p.r; p.vx = 1; p.vz = p.cls.run; p.topV = p.cls.run; p.vy = 0;
