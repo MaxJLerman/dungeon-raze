@@ -216,6 +216,19 @@ const SFX = (() => {
     wallOff() {
       noise(0.12, 600, 1500, 0.16, "bandpass", 0.9);
     },
+    // the rope: the hands closing on it, the creak of a big swing at its peak,
+    // and letting go
+    ropeCatch() {
+      noise(0.09, 1100, 400, 0.3, "bandpass", 1.2);
+      tone(0.1, 180, 100, 0.22, "triangle");
+    },
+    ropeCreak() {
+      tone(0.32, 95, 70, 0.12, "sawtooth");
+      noise(0.28, 500, 300, 0.08, "bandpass", 3);
+    },
+    ropeOff() {
+      noise(0.1, 700, 1400, 0.14, "bandpass", 1);
+    },
     hurt() {
       tone(0.25, 210, 70, 0.8, "sawtooth");
       noise(0.16, 900, 200, 0.6, "lowpass", 0.7);

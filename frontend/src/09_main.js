@@ -688,6 +688,9 @@ const CAM_UP = 1.5,
 function camFollow(p, dt) {
   const y = feetY(p);
   if (!p.air || p.hang) cam.lv = y;
+  // on a rope, the level the feet hang at straight down, so a swing is followed up
+  // and down only past CAM_UP and CAM_DOWN, as a jump is
+  else if (p.rope) cam.lv = ropeRestY(p);
   const to = clamp(cam.lv, y - CAM_UP, y + CAM_DOWN),
     lag = CAM_LAG * cam.cd,
     max = (CAM_RISE + Math.abs(p.vy)) * dt;
@@ -1407,6 +1410,9 @@ window.DF = {
   padLaunch,
   WALLRUN,
   wallSame,
+  ROPE,
+  ropeAt,
+  ropeRestY,
   BLOCK_LOOK,
   blockSpeed,
   atkReaches,

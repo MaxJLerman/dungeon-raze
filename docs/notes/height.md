@@ -461,6 +461,68 @@ m/s the kick away, `stepT` 0.25 s between footsteps.
   figure is drawn in its plain pose.
 - Test `t68`, below.
 
+## The rope (`frontend/src/06m_rope.js`)
+
+The design is the spec's "The rope swing". The move is `AIRMOVES`' entry with `state:
+"rope"`, after the wall run's, in the co-op host copy. **Every number of `ROPE` is a first
+guess**: `reach` 0.35 m past the body's radius, `hands` 2.1 m over the feet, `pump` 6 m/s²,
+`maxA` 1.3 rad off straight down (under level, so nobody goes over the top), `hop` 3 m/s up on
+a Jump, `letGo` 0.4 s, `dt` 1/240 s the swing's sub-step. `ROPE_SLOW` (0.3 m/s) and
+`ROPE_CREAK` (0.6 rad) are first guesses too.
+
+- **A rope** is `{ x, y, z, len }` in `w.ropes` ("Air moves"): it hangs straight down from
+  its top, and only `ropeAt` and the move read the list (or a drawing, a later task's).
+- **The catch** (`ropeCatch`, asked by the seam in each part of a flight, after the ledge
+  and the wall run, at `met`, with or without the stick). With the jump on, in `"air"`, at
+  that moment's height: the body's middle within `p.r + ROPE.reach` of the rope's line on
+  the flat and the hands (`p.y + ROPE.hands`) between its end and its top (`bandMeets`), and
+  not `p.ropeOff` while `p.ropeCD` runs (`ropeAt`, which takes the nearest of several). The
+  hands take the rope on its line at that height, so the body comes in to it on the flat,
+  and only where there is room there (`ropeRoom`). The flight's velocity is the hands', less
+  its part along the rope. A catch zeroes `jumpT`, `coyT` and the knock, forgets a dodge
+  waiting, ends the wall run's chain (`p.wallChain = null`) and sounds `SFX.ropeCatch`.
+- **`p.rope` is `{ r, d, x, y, z, vx, vy, vz, t, acc, a, up }`**: the rope, the hands'
+  distance from its top, their place and velocity, seconds held, the time owed to the
+  sub-steps, and the last angle and whether it was growing (for the creak). **It says where
+  the player is:** `ropePlace` puts the feet `ROPE.hands` straight under the hands and gives
+  the player the hands' velocity. `ropeRestY(p)` is the feet's height hanging straight down,
+  `r.y - d - ROPE.hands`.
+- **The swing** (`ropeStep`, then `ropeSwing` for each sub-step): fixed sub-steps of
+  `ROPE.dt`, `n = round((acc + dt) / ROPE.dt)` of them, and `acc` keeps what is owed (under
+  half a sub-step either way), so at 30, 60 and 120 steps a second it is 8, 4 and 2 a step,
+  `acc` stays 0 and the swing is the same to the last bit (t69 "rates"); at another rate it
+  is never more than 1/480 s behind or ahead. In each: gravity, then **the pump**: with `fx,
+  fz` the flat velocity's way (the stick's when it is under `ROPE_SLOW`), the velocity gains
+  `ROPE.pump * (ix * fx + iz * fz) * h` along `fx, fz`, so the stick along the swing adds
+  speed and against it takes it off. Then the hands move by the velocity, are put back at `d`
+  from the top, and the velocity's part along the rope is taken out. **The limit:** past
+  `ROPE.maxA` the hands are put back at it, in the same upright plane, and the velocity's
+  part away from straight down is taken out. **Blocks:** a sub-step whose body has no room
+  is not taken and the velocity is set to 0: the swing loses its speed into what it met. The
+  room is `ropeRoom`: the body **and the arms**, from the feet up to the hands
+  (`ROPE.hands`, not `JUMP.body`), clear of blocks, walls and the ceiling, and the feet not
+  under the floor (`roomAt` does not ask the floor). So neither the body nor the hands go
+  into a slab.
+- **Letting go.** Jump (`p.jumpT > 0`, a press made on the rope) leaps off: `"air"`, the
+  hands' velocity and `ROPE.hop` more up, `leapt`, `jumpT` 0, the buffer forgotten,
+  `SFX.jump`. Dodge (the buffer) lets go with the hands' velocity alone, `SFX.ropeOff`, as
+  does the entry's `drop`, and so a hit that throws, a hold, a root and death
+  (`airMoveDrop`). Both: `topV` the flat speed, so steering may keep it, `topY` the feet,
+  `p.ride` zero, `p.ropeOff` the rope and `p.ropeCD` `ROPE.letGo`, which `playerUpdate`
+  counts down beside `ledgeCD`. A step that lets go is flown whole from where the player was
+  (`playerUpdate`'s `"rope"` case), as the wall run's is; that step swings nothing. Nothing
+  else lets go: the stick may be let go of on a rope.
+- **Riding** (`ropeRide`): ropes do not move; a moving block that has come into the body
+  lets go.
+- **The creak** (`SFX.ropeCreak`): at a peak of the swing (the angle grew, then shrank,
+  within a sub-step) past `ROPE_CREAK`, at most once a step.
+- **The camera** keeps `cam.lv` at `ropeRestY(p)` while the rope is held (`camFollow`), so
+  it follows the swing on the flat, and its rise only past `CAM_UP`, as a jump's
+  (`world.md`).
+- **Its look and poses** are `07m_moves.js`'s, a later task's: until then no rope is drawn
+  and the block figure hangs in its plain pose.
+- Test `t69`, below.
+
 ## The jump pad (`frontend/src/06k_airmove.js`)
 
 A pad is a block with `b.pad` (`blockWorld`'s list, the eighth element `{ pad: true }`), not
@@ -546,7 +608,8 @@ a state, so a pad that moves is a pad that moves. **The table is `JUMPPAD`, not 
   pitch 0.3 and 0.9, 0.1 at worst. With no blocks it is 0.003. Not measured on a
   phone.
 - **Sounds:** `SFX.jump`, `SFX.land(drop)`, `SFX.catchLedge`, `SFX.climb`, `SFX.pad`,
-  and the wall run's `SFX.wallCatch`, `SFX.wallStep` and `SFX.wallOff` (`04_audio.js`). A step down off a lip is silent; a jump always lands with one.
+  the wall run's `SFX.wallCatch`, `SFX.wallStep` and `SFX.wallOff`, and the rope's
+  `SFX.ropeCatch`, `SFX.ropeCreak` and `SFX.ropeOff` (`04_audio.js`). A step down off a lip is silent; a jump always lands with one.
 
 ## A world of blocks
 
@@ -1150,6 +1213,23 @@ a state, so a pad that moves is a pad that moves. **The table is `JUMPPAD`, not 
   husk kept overlapping a runner not moving them; every class running the 20 m wall; the
   stripe in the mesh (shot `t68-stripe.png`: the right-hand block's near face and inner
   side carry the band); and nothing with the jump off.
+- `JUMP=1 SCRIPT=$PWD/frontend/tests/t69.mjs node frontend/test.mjs smoke`: the rope, each
+  at 30, 60 and 120 steps a second where it says. "catch": a jump at the rope from 3 m
+  catches, walking under it and a jump 1 m to its side do not, the hands on its line at
+  their height with no speed along it, a jump and a dodge waiting and the chain forgotten,
+  and hands under its end not taken; "pump": the stick with the swing raises each peak (0.55,
+  1.08, 1.3 rad) up to `ROPE.maxA` and never past it, a creak at each peak past 0.6 rad,
+  against it a 1 rad swing is under 0.2 rad in 4 s, and the camera's level is
+  `ropeRestY`; "rates": a catch at 1/30 s and the stick decided each 1/30 s give the same
+  hands to the last bit after 3 s; "release": Jump at the bottom of a 1 rad swing on a 6 m
+  hold leaves at the hands' flat speed (10.7 m/s) with `ROPE.hop` more up and lands 6.4 m
+  on, past a sprint jump's 5 m; "same rope": after Dodge the rope is caught again exactly
+  `ROPE.letGo` later, not before; "swing into blocks": a wall beside the rope and a slab
+  over the swing, the stick at random for 6 s, both met, and every step the body has room
+  and neither it nor the hands are in a block; "a hit" that throws ends the swing and the
+  player lands free, a `dot` hit leaves it; "pause": 2 s on the pause screen moves nothing,
+  and the swing goes on as one never paused; "every class" catches from a run and jump; and
+  nothing with the jump off.
 - `FIGS=rigged JUMP=1 SCRIPT=$PWD/frontend/tests/t50.mjs node frontend/test.mjs hub`: the rigged Tanker's
   jump among its other steps (`characters.md`, "Clips and moves"): the air and the landing
   on clips with the root at `p.y`, hanging and climbing on the fallback with the hands at

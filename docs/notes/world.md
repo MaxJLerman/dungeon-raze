@@ -83,7 +83,10 @@
   ground, and in the air to the level they left until they are `CAM_UP` (1.5 m)
   over it or `CAM_DOWN` (0.3 m) under it, at rate 12 and never further behind than
   `CAM_LAG` (0.07) of the camera's distance, or a long fall takes the player off
-  the screen. Nobody in the air: it is 0 and the camera is where it always was.
+  the screen. On a rope (`height.md`, "The rope") the level is where the feet
+  hang straight down (`ropeRestY`), so a swing's rise is followed only past
+  `CAM_UP`, as a jump's is. Nobody in the air: it is 0 and the camera is where it
+  always was.
 - **The camera among blocks.** With `G.world.blocks` empty none of this runs, and
   the camera is the same to the last bit. Three rules:
   - **It has a place to rest, worked out from where the pivot is now**

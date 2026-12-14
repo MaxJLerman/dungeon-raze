@@ -4941,6 +4941,7 @@ function playerUpdate(dt) {
   if (p.noise > 0) p.noise -= dt;
   if (p.runMem.t > 0) p.runMem.t -= dt;
   if (p.ledgeCD > 0) p.ledgeCD -= dt;
+  if (p.ropeCD > 0) p.ropeCD -= dt;
   p.toolCD -= dt;
   p.parryCD -= dt;
   p.restCD -= dt;
