@@ -711,8 +711,14 @@ a state, so a pad that moves is a pad that moves. **The table is `JUMPPAD`, not 
   `ledges` east, `tower` and `movers` south, `rise` west at -z and `fight` west at
   +z. The moves' courses, `walls`, `ropes` and `pads`, are in the three corners left
   free (+x +z, +x -z and -x -z): each start block is against the middle's corner by 0.5 m
-  of its side, so that the pad is walked to from the middle, and the course runs out
-  along x on the side away from its neighbour's lane. **The ids and their order are
+  of its side, and the course runs out along x on the side away from its neighbour's
+  lane. **The way in** (`wayIn` in `genCourse`): two blocks level with the middle beside
+  each of their starts, one along each side of the corner, 2 m of each into the empty
+  edge of the neighbouring lanes and 1 m clear of their blocks, so that the course's
+  floor meets the middle along 4 m, not a strip of 0.5 m. Those two are in no box of
+  their own: the part in a neighbour's box counts as that course (a fall from it starts
+  that one over, at its pad close by), the part beside the corner as the middle. The
+  corner leaves no more room: the lanes' boxes beside it come to 1 m of it, or to it. **The ids and their order are
   fixed:** the tests drive every course from its `way`, and the three are 9 to 11,
   after the eight, whose blocks, pads, boxes and signs did not move (t60).
 - A course is `{ id, name, pad: { x, y, z, yaw }, box, kill, way, marks }`, `rise`
@@ -759,19 +765,33 @@ a state, so a pad that moves is a pad that moves. **The table is `JUMPPAD`, not 
   8 `fight` ("The fight", below); 9 to 11, below.
 - **The moves' courses** are sized for the tanker with the moves' first guesses
   (`WALLRUN`, `ROPE`, `JUMPPAD`), and measured by driving every class through them at
-  30, 60 and 120 steps a second. Built in a lane's axes, a block's `run` names its
+  60 steps a second (t60; the moves themselves are checked the same at 30, 60 and 120 in
+  t66 to t69, the courses are not driven at 30 or 120). Built in a lane's axes, a block's `run` names its
   faces in them too (`u0`, `u1`, `v0`, `v1`, the face at that end, facing out), and
   `courseLane`'s `block` turns them into the map's; `c.rope(u, v, y, len)` adds a rope.
   **Every runnable face is one block, and no two runnable blocks touch**: on a wall of
   touching runnable tiles a run ends at a tile's end and `wallSame` refuses the next.
-  - 9 `walls`: a runnable wall beside a 7 m gap, which the tanker's jump does not cross
-    (6.9 m with its hands); a pit of 10 m between two runnable walls 5 m apart face to
-    face (in the 4.3 to 5.5 m a chain crosses), a run, a kick and a run; then a 6 m gap
-    to a block 2.5 m up, beside a runnable wall whose run meets its face, where the
-    ledge is caught. The walls are 6 m high and the gaps' blocks at 0. Measured: the
-    first run reaches its wall's end, over the landing, with the tanker's feet 0.47 m
-    up; the tanker catches the second wall 0.23 m under the first run's start; the
-    ledge is 0.97 to 1.31 m over the feet as it is caught (`JUMP.reach` 1.6).
+  - 9 `walls`: a runnable wall beside a 5.5 m gap; a pit of 8.5 m between two runnable
+    walls 5 m apart face to face (in the 4.3 to 5.5 m a chain crosses), a run, a kick and a
+    run; then a 6 m gap to a block 2.5 m up, beside a runnable wall whose run meets its
+    face, where the ledge is caught. The walls are 6 m high and the gaps' blocks at 0.
+    The first wall goes on 3 m over its landing block, and the second pair's last wall
+    stands 1.5 m onto its landing block, so that a run is not cut at the gap's edge:
+    **every wall run's landing is 2 m or more past the near edge of its block, for every
+    class** (t60 "the wall runs' landings": 2.19 m for the tanker, the least, on the first,
+    2.8 m on the second; 3.52 and 3.4 m for the ranger). The tanker catches the second wall
+    0.23 m under the first run's start; the ledge is 0.97 to 1.31 m over the feet as it is
+    caught (`JUMP.reach` 1.6).
+    **The first gap is no longer one no jump crosses** (it was 7 m, with 0.5 m of landing
+    room for the tanker). At 45 degrees (the driver's, and the plan's) the run carries the
+    tanker about 7.6 m past the edge it jumped from: 2.5 m of flight to the wall and a
+    second at 5.1 m/s, its flat speed along the face. Its sprint jump reaches 5 m on its
+    feet and 6.9 m with its hands, so a gap with 2 m of landing room after the run is one
+    its jump reaches with its hands: at 5.5 m the tanker's sprint jump catches the far edge
+    by the hands, and the faster classes clear it on their feet, from its very edge to 0.7 m
+    past it (measured, a sprint straight off the edge). A gap that no jump reaches even by the hands leaves the
+    run under 1 m of room with the first guesses; a longer run (`WALLRUN.t`) or a shallower
+    way in would change that.
   - 10 `ropes`: a rope over a gap of 8.5 m (past every jump: 8.3 m with the fastest
     class's hands), three in a row 6 m apart over 20 m, then one 1.5 m from a runnable
     wall and the run along it over 21 m to a block 5 m up. The ropes hang from 8 m, 6 m
@@ -1240,7 +1260,10 @@ a state, so a pad that moves is a pad that moves. **The table is `JUMPPAD`, not 
   1.3 and 2.5 m, the moves' sizes against signs that name the move, what makes each move
   the way (the pads' blocks and the pad's rope out of every jump's reach, the ledge 2.5 m
   up, the slab's slot, each runnable face a block of its own touching no other), the moves'
-  courses against the middle's corners, the eight courses as they were (a hash of their
+  courses at the middle's corners, their floor there meeting its sides along 3 m or more
+  (4 m: the start and the way in) and 1 m clear of the eight's blocks, every wall run's
+  landing in `walls` 2 m or more past its block's near edge for every class ("the wall
+  runs' landings"), the eight courses as they were (a hash of their
   blocks, courses and signs, none runnable or a pad), every class through every course
   with `rise`'s margins (the fight's foes and trap taken away), and the frame cost.
   Look at `frontend/shots/t60-<course>.png`, `t60-movers-moving.png` and

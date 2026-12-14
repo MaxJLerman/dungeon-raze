@@ -342,22 +342,35 @@ function genCourse() {
     };
   });
   // The courses of the moves, one in each corner left free, each start block
-  // against the middle's corner by 0.5 m of its side, so that it is walked to
-  // from the middle. Each runs out along the map's x from the corner, and keeps
-  // to the side away from its neighbour's lane. Sized for the slowest class with
-  // the moves' first guesses (WALLRUN, ROPE, JUMPPAD), and every runnable face
-  // a block of its own: a run ends at the end of its block.
+  // against the middle's corner by 0.5 m of its side. Each runs out along the
+  // map's x from the corner, and keeps to the side away from its neighbour's
+  // lane. Sized for the slowest class with the moves' first guesses (WALLRUN,
+  // ROPE, JUMPPAD), and every runnable face a block of its own: a run ends at the
+  // end of its block.
+  // The way in: two blocks level with the middle beside the start, one along
+  // each of the corner's sides, 2 m of each into the empty edge of the
+  // neighbouring lanes and 1 m clear of their blocks, so that the course's floor
+  // meets the middle along 4 m and is walked to from the middle at a glance. s
+  // is the side of the lane the middle is on (1 toward +v); the middle's side
+  // along the lane is at v = 1.5 s
+  const wayIn = (c, s) => {
+    c.add(0, 4, 2 * s, 3.5 * s, 0);
+    c.add(-2, 0, -0.5 * s, 1.5 * s, 0);
+  };
   // 9. Wall runs: a wall beside a gap the run crosses, two walls facing across
-  // a pit (a run, a kick, a run), then a run onto a ledge
+  // a pit (a run, a kick, a run), then a run onto a ledge. The first two runs
+  // go on past the near edge of the block they land on (the second's wall
+  // stands on it), so that every class lands 2 m or more in
   course("walls", "9 Wall runs", courseLane(K.mid, K.mid + 1.5, 1, 0), 52, 5, K.kill, (c) => {
+    wayIn(c, -1);
     const R = { run: "v0" },
       L = { run: "v1" },
       up = c.add(4, 10, -W, 4, 0),
-      w0 = c.add(6, 17, 4, 5, 6, -4, null, R),
-      b = c.add(17, 23, -W, 4, 0),
+      w0 = c.add(6, 18.5, 4, 5, 6, -4, null, R),
+      b = c.add(15.5, 23, -W, 4, 0),
       w1 = c.add(22, 30, 4, 5, 6, -4, null, R),
       w2 = c.add(27, 33, -W, -1, 6, -4, null, L),
-      cc = c.add(33, 40, -W, 4, 0),
+      cc = c.add(31.5, 40, -W, 4, 0),
       w3 = c.add(39, 46, 4, 5, 6, -4, null, R),
       d = c.add(46, 52, -W, 4, 2.5);
     c.go(7.5, -1.45, up, "walk");
@@ -366,15 +379,16 @@ function genCourse() {
     c.go(36, 1, cc, "wallrun", [{ wall: w1 }, { wall: w2 }]);
     c.go(37.5, -1.45, cc, "walk");
     c.go(49, 1, d, "wallrun", [{ wall: w3 }]);
-    c.mark("wallrun", 7, up, b, 13.5, "Wall run gap 7 m");
+    c.mark("wallrun", 5.5, up, b, 12.75, "Wall run gap 5.5 m");
     c.mark("wallrun", 5, w2, w1, 28.5, "Wall run, kick 5 m, wall run", { v: 1.5 });
-    c.mark("wallrun", 10, b, cc, 28, "Wall runs, gap 10 m");
+    c.mark("wallrun", 8.5, b, cc, 27.25, "Wall runs, gap 8.5 m");
     c.mark("wallrun", 6, cc, d, 43, "Wall run to a ledge 2.5 m up, gap 6 m");
     return { box: c.L.area(0, 52, -W, 5) };
   });
   // 10. Ropes: one over a gap, a row of three, then one onto a runnable wall,
   // the last turned toward -v, where the corner is empty
   course("ropes", "10 Ropes", courseLane(K.mid, -K.mid - 1.5, 1, 0), 53, 34, K.kill, (c) => {
+    wayIn(c, 1);
     const up = c.add(4, 9, -W, W, 0),
       r1 = c.rope(13.25, 0, 8, 6),
       b = c.add(17.5, 24, -W, W, 0),
@@ -404,6 +418,7 @@ function genCourse() {
   // across a gap to a block 3 m up, out of every jump's reach, then one up to a
   // rope
   course("pads", "11 Jump pads", courseLane(-K.mid, -K.mid - 1.5, -1, 0), 44, W, K.kill, (c) => {
+    wayIn(c, -1);
     const P = { pad: true },
       hi = JUMPPAD.h - 0.5,
       p1 = c.add(4, 5.5, -W, W, 0, -1, null, P),

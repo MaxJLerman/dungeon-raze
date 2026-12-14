@@ -43,7 +43,7 @@ export default [
       if (mv) out[key + " m/s"] = speed;
       c[key + " signed"] = (key === "tread" || (!!mv && m.speed === speed)) && w.labels.some((l) => Math.hypot(l.x - m.x, l.y - m.y, l.z - m.z) <= 2.5 && l.text.includes(String(v) + " m") && (!mv || l.text.includes(speed + " m/s"))); }
     // the moves' courses: each size a gap between the faces of a and b, or b's top over a's ("up"), on a sign that names the move
-    const MOVES = { wallrun: [[7, 5, 10, 6], "wall run"], rope: [[8.5, 20, 21], "rope"], pad: [[DF.JUMPPAD.h - 0.5, 5, 8.3], "pad"] };
+    const MOVES = { wallrun: [[5.5, 5, 8.5, 6], "wall run"], rope: [[8.5, 20, 21], "rope"], pad: [[DF.JUMPPAD.h - 0.5, 5, 8.3], "pad"] };
     for (const [key, [want, word]] of Object.entries(MOVES)) {
       const ms = w.courses.flatMap((k) => k.marks).filter((m) => m.kind === key), got = ms.map((m) => { const a = w.blocks[m.a], b = w.blocks[m.b]; return m.of === "up" ? b.y1 - a.y1 : gap(a, b); });
       out[key] = got.map((v) => +v.toFixed(3));
@@ -66,8 +66,13 @@ export default [
     // every point of every way stands on its block, as it is at the clock's 0, and what a move's point goes by is there
     const via = (v) => (v.wall !== undefined ? !!w.blocks[v.wall] && !!w.blocks[v.wall].run : v.rope !== undefined ? !!w.ropes[v.rope] : !!w.blocks[v.pad] && w.blocks[v.pad].pad);
     c.ways = w.courses.every((k) => k.way.length > 2 && k.way.every((q) => { const b = w.blocks[q.b]; return q.y === b.y1 && q.x >= b.x0 && q.x <= b.x1 && q.z >= b.z0 && q.z <= b.z1 && ["walk", "sprint", "jump", "sprintjump", "grab", "wait"].concat(q.via ? ["wallrun", "rope", "pad"] : []).includes(q.how) && (!q.via || (q.via.length > 0 && q.via.every(via))); }));
-    // the moves' courses each start against a corner of the middle, by 0.5 m of its side, at its level
-    c.corners = [K9, K10, K11].every((k) => { const s = B(k, 0); return s.y1 === 0 && (s.x0 === 10 || s.x1 === -10) && near(Math.min(s.z1, 10) - Math.max(s.z0, -10), 0.5, 1e-9); });
+    // the moves' courses each start at a corner of the middle, at its level, and their floor there (the start and what touches
+    // it at that level) meets the middle's sides along 3 m or more, each block of it 1 m or more from every block of the eight
+    const side = (b) => (b.x0 === 10 || b.x1 === -10 ? Math.max(0, Math.min(b.z1, 10) - Math.max(b.z0, -10)) : 0) + (b.z0 === 10 || b.z1 === -10 ? Math.max(0, Math.min(b.x1, 10) - Math.max(b.x0, -10)) : 0);
+    const floorOf = (s) => { const got = [s]; for (let i = 0; i < got.length; i++) for (const b of w.blocks.slice(78)) if (b.y1 === 0 && !b.mv && !got.includes(b) && gap(b, got[i]) <= 1e-9) got.push(b); return got; };
+    out.ways = {};
+    c.corners = [K9, K10, K11].every((k) => { const s = B(k, 0), fl = floorOf(s), way = fl.reduce((t, b) => t + side(b), 0), clear = Math.min(...fl.flatMap((b) => w.blocks.slice(1, 78).map((e) => gap(b, e))));
+      out.ways[k.id] = [+way.toFixed(2), +clear.toFixed(2)]; return s.y1 === 0 && (s.x0 === 10 || s.x1 === -10) && way >= 3 && clear >= 1 - 1e-9; });
     // each pad in its course's box and on its start, level with the middle; no two boxes meet, nor the middle
     const inBox = (k, x, z) => x >= k.box.x0 && x <= k.box.x1 && z >= k.box.z0 && z <= k.box.z1;
     c.pads = w.courses.every((k) => inBox(k, k.pad.x, k.pad.z) && DF.courseAt(w, k.pad.x, k.pad.z) === k && DF.supportAt(w, k.pad.x, k.pad.z, 0).y === 0);
@@ -75,6 +80,19 @@ export default [
     c.apart = w.courses.every((k, i) => !meet(k.box, middle) && w.courses.every((q, j) => i === j || !meet(k.box, q.box)));
     // the rising floor's speeds
     c.rise = JSON.stringify(DF.courseOf(w, "rise").climbs.map((q) => q.v)) === JSON.stringify(S.rise);
+    return all(c, out);`),
+  step("the wall runs' landings", `
+    // every class driven through walls: each landing that ends a wall run (or a chain of them) is 2 m or more from the edge of
+    // its block the flight came over
+    const c = {}, out = {};
+    for (const cls of Object.keys(DF.CLASSES)) {
+      let was = null; const lands = [];
+      const r = drive(cls, "walls", () => { const now = { air: p.air, chain: !!p.wallChain, vx: p.vx, vz: p.vz };
+        if (was && was.air && was.chain && !p.air && p.on) { const b = p.on, m = Math.abs(was.vx) >= Math.abs(was.vz) ? (was.vx > 0 ? p.x - b.x0 : b.x1 - p.x) : was.vz > 0 ? p.z - b.z0 : b.z1 - p.z;
+          lands.push({ b: w.blocks.indexOf(b), m: +m.toFixed(2) }); }
+        was = now; });
+      out[cls] = r.ok ? lands : r.why;
+      c[cls] = r.ok && lands.length >= 2 && lands.every((l) => l.m >= 2); }
     return all(c, out);`),
   step("the eight as they were", `
     // the moves' courses are put after the eight: their blocks, courses and signs are as they were, and none of their blocks is
