@@ -18,6 +18,7 @@ const ROPE = {
   hop: 3, // the speed up a Jump adds as it lets go
   letGo: 0.4, // a rope let go of is not caught again for this long
   dt: 1 / 240, // the swing's sub-step
+  top: 0.5, // the hands are never taken nearer the rope's top than this: there is nothing to swing on
 };
 // Under this flat speed the pump goes the stick's way, not the swing's
 const ROPE_SLOW = 0.3,
@@ -36,8 +37,9 @@ function ropeRoom(w, p, x, y, z) {
   return y >= w.floorAt(x, z) - BLOCK_EPS && roomAt(w, x, z, y, p.r, ROPE.hands);
 }
 // The rope the body reaches where it is, or null: its middle within p.r +
-// ROPE.reach of the rope's line at rest, and the hands between its end and its
-// top. Not the one let go of while p.ropeCD runs. Of several, the nearest.
+// ROPE.reach of the rope's line at rest, and the hands between its end and
+// ROPE.top under its top. Not the one let go of while p.ropeCD runs. Of several,
+// the nearest.
 // Returns { r, d }, d how far under the top the hands would take it.
 function ropeAt(w, p) {
   const hy = p.y + ROPE.hands;
@@ -46,8 +48,8 @@ function ropeAt(w, p) {
   for (const r of w.ropes) {
     if (p.ropeCD > 1e-6 && r === p.ropeOff) continue;
     const f = Math.hypot(p.x - r.x, p.z - r.z);
-    if (f > p.r + ROPE.reach || f >= far || !bandMeets(hy, hy, r.y - r.len, r.y)) continue;
-    best = { r, d: clamp(r.y - hy, 0, r.len) };
+    if (f > p.r + ROPE.reach || f >= far || !bandMeets(hy, hy, r.y - r.len, r.y - ROPE.top)) continue;
+    best = { r, d: clamp(r.y - hy, ROPE.top, r.len) };
     far = f;
   }
   return best;

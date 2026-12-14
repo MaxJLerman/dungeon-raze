@@ -95,6 +95,29 @@ export default [
       c["taken slow " + hz] = !!first && first.got && p.state === "wall";
     }
     return all(c, { out });`),
+  step("near the end", `
+    // the face must go on WALLRUN.first (1 m) the way of the run from where it is met, covering the body over that metre:
+    // met 1.2 m from its end it takes, 0.8 m from it never, either way along; a runnable post 0.5 m wide never; a top
+    // that covers the body as it is met but not the curve's rise over the metre does not take at once, one 0.4 m over the
+    // head does. Each flight starts a step's travel short of the place it is met at.
+    const c = {}, out = {};
+    const fly = (list, left, way, hz, s = 0.4) => { world(list); DF.setClass("tanker"); p = G.player; const v = p.cls.run, b = w.blocks[0],
+        z = way > 0 ? b.z1 - left - v / hz : b.z0 + left + v / hz;
+      midair("tanker", 0, 2, z, way > 0 ? Math.PI / 4 : (3 * Math.PI) / 4); p.x = 1 - p.r; p.vx = 1; p.vz = way * v; p.topV = Math.hypot(p.vx, p.vz); p.vy = 0;
+      let k = null; const seen = () => { if (p.wall && !k) k = { left: way > 0 ? b.z1 - b.z0 - p.wall.o : p.wall.o, y: p.y }; };
+      run(s, seen, hz); seen(); still(); return k; };
+    const post = [[2, 6, 5, 2, 6, 0.5, null, { run: "x0" }]];
+    for (const hz of HZ) {
+      const r = { up12: fly([WALL()], 1.2, 1, hz), up08: fly([WALL()], 0.8, 1, hz), down12: fly([WALL()], 1.2, -1, hz), down08: fly([WALL()], 0.8, -1, hz),
+        post0: fly(post, 0.5, 1, hz), post1: fly(post, 0.25, 1, hz), post2: fly(post, 0.5, -1, hz),
+        low: fly([WALL("x0", 2 + J.body + 0.1)], 5, 1, hz, 1 / hz), high: fly([WALL("x0", 2 + J.body + 0.4)], 5, 1, hz, 1 / hz) };
+      out[hz] = r;
+      c["1.2 m " + hz] = !!r.up12 && !!r.down12 && near(r.up12.left, 1.2, 0.01) && near(r.down12.left, 1.2, 0.01);
+      c["0.8 m " + hz] = !r.up08 && !r.down08;
+      c["post " + hz] = !r.post0 && !r.post1 && !r.post2;
+      c["over the metre " + hz] = !r.low && !!r.high;
+    }
+    return all(c, { out });`),
   step("too fast a fall", `
     const c = {}, out = {};
     const drop = (vy, hz) => { world([WALL()]); midair("tanker", 0, 2, 5, Math.PI / 4); p.x = 1 - p.r; p.vx = 1; p.vz = p.cls.run; p.topV = Math.hypot(p.vx, p.vz); p.vy = vy;

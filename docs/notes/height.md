@@ -385,7 +385,8 @@ The design is the spec's "The wall run". The move is `AIRMOVES`' entry with `sta
 "wall"`, in the co-op host copy. **Every number of `WALLRUN` is a first guess**: `t` 1 s,
 `vy` 2 m/s up at the start, `g` 6 m/s² the curve's pull, `fallV` 9 m/s the fastest fall
 caught, the stick into the wall between `aimLo` (cos 70°) and `aimHi` (cos 20°), `push` 6
-m/s the kick away, `stepT` 0.25 s between footsteps.
+m/s the kick away, `stepT` 0.25 s between footsteps, `first` 1 m of face the run must have
+ahead of it (the spec's metre, a call rather than a guess).
 
 - **Why `fallV` 9 and `push` 6** (a ruling, 2026-12-14; first 6 and 4). A chain's next
   catch must be no higher than the last start, and a kick is a whole jump (`leapV()`, 7.4
@@ -409,7 +410,8 @@ m/s the kick away, `stepT` 0.25 s between footsteps.
   `JUMP.grabV` (2 m/s), as the ledge asks (the spec's rule), and falling no faster than
   `WALLRUN.fallV`; the middle within `LEDGE.near` past touching a runnable face and
   between its ends; the block covering the body (`wallCovers`: `b.y0` at or under the
-  feet, `b.y1` at or over the head, within `BLOCK_EPS`); the stick's push into it
+  feet, `b.y1` at or over the head, within `BLOCK_EPS`), and so over the run's first
+  metre ahead (`wallFirst`, "The first metre" below); the stick's push into it
   (`ledgePush`) from `aimLo` to `aimHi`, so straight in is never a run; the flight going
   along the face, the way the stick points, at a walk or more past the block's own
   speed; room there (`roomAt`); and with a chain, no higher than its last start and on
@@ -445,7 +447,18 @@ m/s the kick away, `stepT` 0.25 s between footsteps.
   (`ledgeCatch`), a rope caught and `padLaunch` set it to `null` (and `heightClear`). So
   wall to wall never climbs, and a wall let go of is not caught again in the air.
   `wallSame(a, b)`: the same normal, the face's plane within `BLOCK_EPS`, and spans along
-  it that overlap or touch, so a wall of tiles is one wall.
+  it that overlap or touch, so the chain counts a wall of tiles as one wall it has run.
+  **A run does not carry across tiles**: it ends at the end of its own block's face, and
+  the next tile, being the same wall, is then refused. So a runnable face must be one
+  block (Known problems).
+- **The first metre** (`wallFirst`, the spec's "the face covers the whole body ... along
+  the run's first metre"): the face must go on `WALLRUN.first` (1 m) from where it is
+  met, the way the run goes, and the block must cover the body over it from the curve's
+  lowest to its highest there (at the run's speed `s`, over `min(first / s, t)`; with the
+  first guesses up to 0.33 m of rise). So no run starts on a low block, a thin post or
+  the last metre of a face (t68 "near the end": met 1.2 m from the end it takes, 0.8 m
+  never, either way along; a post 0.5 m wide never; a top 0.1 m over the head as it is
+  met never, 0.4 m over it does).
 - **Ledge first.** The seam asks the ledge before the run. With the first guesses the two
   never compete at one moment: a run needs the top 1.8 m (the body) or more over the
   feet, a ledge `JUMP.reach` (1.6 m) or less. The rise limit keeps a low runnable wall a
@@ -467,7 +480,8 @@ The design is the spec's "The rope swing". The move is `AIRMOVES`' entry with `s
 "rope"`, after the wall run's, in the co-op host copy. **Every number of `ROPE` is a first
 guess**: `reach` 0.35 m past the body's radius, `hands` 2.1 m over the feet, `pump` 6 m/s²,
 `maxA` 1.3 rad off straight down (under level, so nobody goes over the top), `hop` 3 m/s up on
-a Jump, `letGo` 0.4 s, `dt` 1/240 s the swing's sub-step. `ROPE_SLOW` (0.3 m/s) and
+a Jump, `letGo` 0.4 s, `dt` 1/240 s the swing's sub-step, `top` 0.5 m the nearest the
+hands are taken to the rope's top. `ROPE_SLOW` (0.3 m/s) and
 `ROPE_CREAK` (0.6 rad) are first guesses too.
 
 - **A rope** is `{ x, y, z, len }` in `w.ropes` ("Air moves"): it hangs straight down from
@@ -475,8 +489,10 @@ a Jump, `letGo` 0.4 s, `dt` 1/240 s the swing's sub-step. `ROPE_SLOW` (0.3 m/s) 
 - **The catch** (`ropeCatch`, asked by the seam in each part of a flight, after the ledge
   and the wall run, at `met`, with or without the stick). With the jump on, in `"air"`, at
   that moment's height: the body's middle within `p.r + ROPE.reach` of the rope's line on
-  the flat and the hands (`p.y + ROPE.hands`) between its end and its top (`bandMeets`), and
-  not `p.ropeOff` while `p.ropeCD` runs (`ropeAt`, which takes the nearest of several). The
+  the flat and the hands (`p.y + ROPE.hands`) between its end and `ROPE.top` under its top
+  (`bandMeets`; hands at the top itself would have nothing to swing on and the player would
+  hang there until Jump or Dodge, so a body there falls on and takes it 0.5 m down, t69 "the
+  top"), and not `p.ropeOff` while `p.ropeCD` runs (`ropeAt`, which takes the nearest of several). The
   hands take the rope on its line at that height, so the body comes in to it on the flat,
   and only where there is room there (`ropeRoom`). The flight's velocity is the hands', less
   its part along the rope. A catch zeroes `jumpT`, `coyT` and the knock, forgets a dodge
@@ -1337,7 +1353,10 @@ a state, so a pad that moves is a pad that moves. **The table is `JUMPPAD`, not 
   at 45° at a 20 m wall runs it, the feet on the curve each step (within 0.01), letting go
   at `t = WALLRUN.t` having gone `s * WALLRUN.t` (within 0.05), and lands free; straight
   in, or an unmarked wall, no run; a 2.4 m wall is a ledge, never a run, jumped at from 1.5,
-  0.6, 0.3 or 0.1 m off; a body rising faster than `grabV` refused at every ask, the first
+  0.6, 0.3 or 0.1 m off; "near the end": a face met 1.2 m from its end taken, 0.8 m from it
+  never, either way along, a runnable post 0.5 m wide never, and a top that covers the body
+  but not the curve's rise over the first metre never at once; a body rising faster than
+  `grabV` refused at every ask, the first
   slower ask taken; a fall faster than `fallV` is not caught, a slower one is; the kick's
   speed and `vy === leapV()`; two rows of walls 5.3 m apart, the tanker kicking at once off
   each: 7 or 8 catches, each on the next block and no higher than the last, landing under the
@@ -1354,7 +1373,9 @@ a state, so a pad that moves is a pad that moves. **The table is `JUMPPAD`, not 
   at 30, 60 and 120 steps a second where it says. "catch": a jump at the rope from 3 m
   catches, walking under it and a jump 1 m to its side do not, the hands on its line at
   their height with no speed along it, a jump and a dodge waiting and the chain forgotten,
-  and hands under its end not taken; "pump": the stick with the swing raises each peak (0.55,
+  and hands under its end not taken; "the top": hands at the top or 0.3 m under it not
+  taken, 0.6 m under it taken, and a body let fall from the top taking it 0.5 to 0.6 m down
+  and swinging with the stick; "pump": the stick with the swing raises each peak (0.55,
   1.08, 1.3 rad) up to `ROPE.maxA` and never past it, a creak at each peak past 0.6 rad,
   against it a 1 rad swing is under 0.2 rad in 4 s, and the camera's level is
   `ropeRestY`; "rates": a catch at 1/30 s and the stick decided each 1/30 s give the same

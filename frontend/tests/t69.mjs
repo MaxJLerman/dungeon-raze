@@ -65,6 +65,19 @@ export default [
     still(); world([], { ropes: [ROPE1] }); at(0, ROPE1.y - ROPE1.len - RP.hands - 0.2, 4, 0); p.air = true; p.state = "air"; p.vy = -1; step();
     c["under its end"] = !p.rope;
     still(); return all(c, { out });`),
+  step("the top", `
+    // hands at the rope's very top, or nearer it than ROPE.top (0.5 m), are not taken, so nobody hangs there with nothing to
+    // swing on: a body let fall from the top, the stick pushed, takes the rope ROPE.top or more under it and swings
+    const c = {}, out = {}, R = { x: 0, y: 10, z: 0, len: 8 };
+    for (const hz of HZ) {
+      const o = { d0: hangOn("tanker", R, 0, [], hz), d03: hangOn("tanker", R, 0.3, [], hz), d06: hangOn("tanker", R, 0.6, [], hz) };
+      c["refused " + hz] = !o.d0 && !o.d03 && o.d06;
+      hangOn("tanker", R, 0, [], hz); cam.yaw = Math.PI / 2; down("fwd"); let k = null;
+      run(1, () => { if (p.rope && !k) k = { d: p.rope.d }; }, hz);
+      o.fell = k; o.a = p.rope && angle(); still(); out[hz] = o;
+      c["under it " + hz] = !!k && k.d >= RP.top - 1e-9 && k.d < RP.top + 0.3 && o.a > 0.05;
+    }
+    return all(c, { out });`),
   step("pump", `
     const c = {}, out = {}, R = { x: 0, y: 10, z: 0, len: 8 };
     for (const hz of HZ) {

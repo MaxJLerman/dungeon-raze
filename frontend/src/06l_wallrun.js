@@ -20,6 +20,7 @@ const WALLRUN = {
   aimHi: Math.cos((20 * PI) / 180), // and at least 20, as straight in is never a run
   push: 6, // the kick off it, away from the wall: to a face 4.3 to 5.5 m off
   stepT: 0.25, // seconds between footsteps
+  first: 1, // the face must go on this far the way of the run, covering the body, for a run to start
 };
 
 // The name of the face with the outward normal nx, nz, as in b.run
@@ -46,13 +47,25 @@ function wallSame(a, c) {
   return Math.abs(a.b[f] - c.b[f]) <= BLOCK_EPS && a.b[lo] <= c.b[hi] + BLOCK_EPS && a.b[hi] >= c.b[lo] - BLOCK_EPS;
 }
 
+// Whether the face of b met o along it covers a body with its feet at y over
+// the run's first WALLRUN.first, going the way t (1 or -1) at s: the face goes on
+// that far, and b covers the body from the curve's lowest to its highest over it
+function wallFirst(b, nx, o, t, y, s) {
+  const left = t > 0 ? wallLen(b, nx) - o : o,
+    T = Math.min(WALLRUN.first / s, WALLRUN.t),
+    top = Math.min(WALLRUN.vy / WALLRUN.g, T),
+    hi = WALLRUN.vy * top - (WALLRUN.g * top * top) / 2,
+    lo = Math.min(0, WALLRUN.vy * T - (WALLRUN.g * T * T) / 2);
+  return left >= WALLRUN.first && wallCovers(b, y + lo) && wallCovers(b, y + hi);
+}
 // Takes the player onto a runnable face they touch, dt into a part of a flight
 // (bodyMove): rising no faster than JUMP.grabV, as the ledge asks, and falling no
-// faster than WALLRUN.fallV, the face covering the body,
-// the stick into it at a slant, and the flight going along it at a walk or more
-// past the block's own speed. In a chain, no higher than its last start and on no
-// face of it. Of several faces, the one pushed at most squarely. Returns whether
-// it took them.
+// faster than WALLRUN.fallV, the face going on WALLRUN.first the way of the run
+// and covering the body over it (wallFirst: no run on a low block or a thin
+// post), the stick into it at a slant, and the flight going along it at a walk or
+// more past the block's own speed. In a chain, no higher than its last start and
+// on no face of it. Of several faces, the one pushed at most squarely. Returns
+// whether it took them.
 function wallCatch(p, ix, iz, dt) {
   const w = G.world,
     g = gravity(),
@@ -78,7 +91,9 @@ function wallCatch(p, ix, iz, dt) {
         along = (p.vx - blockSpeed(w, b, "x")) * tx + (p.vz - blockSpeed(w, b, "z")) * tz,
         s = wallSpot(p, b, nx, nz, o);
       if (along < p.cls.walk || !roomAt(w, s.x, s.z, y, p.r, JUMP.body)) continue;
-      best = { b, nx, nz, tx, tz, o, h0: y - b.y1, t: 0, s: clamp(along, p.cls.walk, p.cls.run) };
+      const sp = clamp(along, p.cls.walk, p.cls.run);
+      if (!wallFirst(b, nx, o, tx + tz, y, sp)) continue;
+      best = { b, nx, nz, tx, tz, o, h0: y - b.y1, t: 0, s: sp };
       most = push;
     }
   }
