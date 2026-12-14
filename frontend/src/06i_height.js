@@ -77,7 +77,7 @@ function heightClear(p, y = 0) {
   p.runMem = { x: 0, z: 0, t: 0 };
   p.rode = { x: 0, y: 0, z: 0 };
   p.hang = p.ledgeOff = null;
-  p.wall = p.wallChain = p.rope = p.ropeOff = null;
+  p.wall = p.wallChain = p.rope = p.ropeOff = p.padFx = null;
   p.ledgeCD = p.ropeCD = p.stepY = p.landT = p.landK = 0;
   p.slide = p.slideStuck = null;
   p.sepY = y;
@@ -92,6 +92,7 @@ function feetStep(p, y) {
 function lookStep(p, dt) {
   if (p.stepY) p.stepY = Math.abs(p.stepY) < 0.001 ? 0 : damp(p.stepY, 0, LAND.ease, dt);
   if (p.landT > 0) p.landT -= dt;
+  if (p.padFx && (p.padFx.t -= dt) <= 0) p.padFx = null;
 }
 // A press of Jump waits: in the air for a landing, on the ground for a state
 // that allows it
@@ -343,7 +344,10 @@ function fallStep(p, dt, vx = 0, vz = 0, ry = 0) {
     const s = footing(w, p);
     if (s) {
       if (s.y !== p.y) feetStep(p, s.y);
+      // stepping onto a pad launches, at the speed of the step (a dodge's too)
+      const onto = s.b && s.b.pad && s.b !== p.on;
       p.on = s.b;
+      if (onto) padLaunch(p, s.b, vx, vz);
     } else {
       launch(p, vx, vz);
       knockHold(p, p.vx, p.vz);
@@ -410,6 +414,8 @@ function land(p, s) {
   // a press that came in time jumps on the next step, however long that is
   if (p.jumpT > 0) p.jumpT = PRESS_T;
   landed(p, p.topY - s.y);
+  // a landing on a pad is thrown up again, at the speed it arrived with
+  if (s.b && s.b.pad) padLaunch(p, s.b);
 }
 // A landing, drop metres under the highest the feet have been: heard, from a
 // jump or from far enough up (enemyUpdate). One that is no step down off a lip

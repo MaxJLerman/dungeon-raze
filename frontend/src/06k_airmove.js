@@ -50,3 +50,41 @@ function airMoveDrop(p) {
   const m = airMoveOf(p);
   if (m) m.drop(p);
 }
+
+// ---- the jump pad ----
+// docs/notes/height.md, "The jump pad". A pad is a block with b.pad: not a state,
+// asked where a flight lands on it (land) and where a step walks onto it
+// (fallStep). Every number a first guess.
+const JUMPPAD = {
+  h: 4, // how high over the pad's top it throws the player
+};
+// The states a pad does not launch, as the player is not themselves in them
+const PAD_NOT = { dead: 1, held: 1, execute: 1, inspect: 1 };
+// Throws the player off the pad block b: straight up to JUMPPAD.h over its top,
+// and a block that is rising adds its own rise. The flat speed is the one they
+// arrived with and the block's own (p.ride), uncapped by the class's run, so a
+// pad keeps the momentum of a flight, a kick-off or a rope; a dodge's burst is no
+// momentum, so a dodge or its tail keeps no more than a run. It is a flight like
+// a jump's. vx and vz are the speed they arrived at where the step knows it
+// (walking onto the pad, already slowed by water); a landing's is p.vx and p.vz,
+// which water has not slowed. Returns false when it does nothing: the player is dead, held, in a
+// close-up or the jump is off.
+function padLaunch(p, b, vx, vz) {
+  if (!jumpOn() || PAD_NOT[p.state]) return false;
+  const w = G.world,
+    wade = vx === undefined ? wadeUnder(p) : 1,
+    max = p.state === "dodge" || p.state === "dtail" ? p.cls.run : Infinity;
+  p.on = b;
+  launch(p, (vx === undefined ? p.vx : vx) * wade, (vz === undefined ? p.vz : vz) * wade, max);
+  p.vy = Math.sqrt(2 * gravity() * JUMPPAD.h) + Math.max(0, blockSpeed(w, b, "y"));
+  p.leapt = true;
+  p.topY = p.y;
+  p.coyT = p.jumpT = 0;
+  p.wallChain = null;
+  p.air = true;
+  p.on = null;
+  toAir(p);
+  SFX.pad();
+  p.padFx = { x: (b.x0 + b.x1) / 2, y: b.y1, z: (b.z0 + b.z1) / 2, t: 0.25 };
+  return true;
+}

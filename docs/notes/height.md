@@ -203,6 +203,7 @@ number here is a first guess** until the owner's tuning line comes back.
 | `stepY`, `landT`, `landK` | for drawing alone: see "What is seen and heard" |
 | `ledgeOff`, `ledgeCD` | the ledge last let go of, as `hang` was, and the seconds until that one can be caught again |
 | `wall`, `wallChain`, `rope`, `ropeOff`, `ropeCD` | the air moves' own ("Air moves"): `null`, `null`, `null`, `null` and 0 out of them |
+| `padFx` | for drawing alone: the pad that last threw them, `{ x, y, z, t }`, `null` once `t` (0.25 s) has run out in `lookStep` ("The jump pad") |
 | `slide`, `slideStuck`, `sepY` | the enemy whose head they came down on and are sliding off, and the way off it that made no headway; the feet at the last `separate` ("Fights") |
 
 - **Anything that puts the player somewhere calls `heightClear(p, y)`**, as
@@ -373,6 +374,40 @@ project 1, "The hook list". `06k` is in the co-op host copy.
   blocks given some (`blockWorld({ ropes })`): `{ x, y, z, len }`, the top each
   hangs from and its length. Read them, as `w.blocks`, only through the moves'
   functions, but for a fast path (`.length`) or to draw them.
+
+## The jump pad (`frontend/src/06k_airmove.js`)
+
+A pad is a block with `b.pad` (`blockWorld`'s list, the eighth element `{ pad: true }`), not
+a state, so a pad that moves is a pad that moves. **The table is `JUMPPAD`, not `PAD`**:
+`PAD` is the gamepad's (`08d_pad.js`), and a name is declared once.
+
+- **`JUMPPAD.h` is 4 m** over the pad's top (a first guess, three jumps). `padLaunch(p, b,
+  vx, vz)` throws the player off `b`: up at `sqrt(2 * gravity() * JUMPPAD.h)` plus the
+  block's own rise (`blockSpeed(w, b, "y")`, never less: a sinking pad still gives the
+  full 4 m over the place it was left), `p.leapt`, `p.topY = p.y`, `coyT` and `jumpT`
+  0, `p.wallChain = null`, `toAir`. `SFX.pad()` sounds and `p.padFx` is set, for the
+  ring of light to be drawn.
+- **Where it is asked**: in `land(p, s)` when `s.b.pad`, after the landing is made, and
+  in `fallStep`'s ground branch when the footing found is a pad that is not `p.on`
+  (walking onto one; standing on one asks nothing). A pad that rises under falling
+  feet lands them through `standRide`, so it throws them too. Neither is asked in
+  `"dead"`, `"held"`, `"execute"` or `"inspect"`, nor with `!jumpOn()`.
+- **Flat speed is what the player arrived with, uncapped, and the pad's own (`p.ride`)**:
+  it goes through `launch`, with `max` infinite, so a pad keeps the momentum of a
+  flight, a kick-off or a rope, and `land` having taken the block's speed off, a
+  moving pad neither loses nor doubles it. Water counts once, as in a jump (a
+  landing's `p.vx` is before the water, a step's `vx` after). A player in `"dodge"` or
+  `"dtail"` keeps at most `p.cls.run`, as a jump does: the burst is not momentum.
+- **A flight like a jump's.** The rise is worked out exactly by `fallStep`, so the top is
+  `0.5 + JUMPPAD.h` within 0.02 at 30, 60 and 120 steps a second. Under a low roof the
+  flight stops at it (`fallStep`'s `roof`) and the player lands on the pad again and is
+  thrown again, never inside the block.
+- **Its look**: the middle of the top is `BLOCK_LOOK.pad` (a bright green) and glows
+  (`padGlow`), inside the same bright rim as any top, so it stands out from a plain
+  one. `blockFaces` takes `pad` from the block, and `07l_blocks.js` passes it for a
+  moving one. First guesses (`rendering.md`).
+- Test `t67`, below. A pad as high as 0.5 m is a wall to a walker (`JUMP.step`), so a
+  test walks onto one from a lower step.
 
 ## What is seen and heard
 
@@ -1000,6 +1035,17 @@ project 1, "The hook list". `06k` is in the co-op host copy.
   while nothing else moves the player, a held move counted in `p.rode`, the step
   that lets go flown at the move's speed, a hit and `airMoveDrop` calling its `drop`,
   and nothing asked with the jump off.
+- `JUMP=1 SCRIPT=$PWD/frontend/tests/t67.mjs node frontend/test.mjs smoke`: the jump pad,
+  each at 30, 60 and 120 steps a second. The top of the throw at 0.5 m + `JUMPPAD.h`
+  within 0.02, from a walk onto it, for three classes; a sprint jump from a block
+  leaving at the speed it landed with, and an arrival at 1.5 times a run kept whole; a
+  dodge onto it (the burst well over a run) leaving at no more than `cls.run`; dead
+  and held players staying on it, and the close-ups refusing it; a rising pad adding
+  its rise to the throw and a sinking one giving the full height from where it was left;
+  a slab 2.5 m over it stopping the flight with the body never in a block and the
+  player thrown again; the jump off doing nothing; and the look, the pad's mesh bytes
+  differing and glowing more than a plain block's (shot `t67-pad.png`, a pad beside a
+  plain top).
 - `FIGS=rigged JUMP=1 SCRIPT=$PWD/frontend/tests/t50.mjs node frontend/test.mjs hub`: the rigged Tanker's
   jump among its other steps (`characters.md`, "Clips and moves"): the air and the landing
   on clips with the root at `p.y`, hanging and climbing on the fallback with the hands at

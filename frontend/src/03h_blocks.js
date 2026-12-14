@@ -462,6 +462,9 @@ const BLOCK_LOOK = {
   sideZ: hexc(0x4c5361),
   under: hexc(0x3a3f4a),
   floor: [hexc(0x23272f), hexc(0x2b303a)],
+  // the top of a jump pad, a bright green that glows more than a rim
+  pad: hexc(0x35f0a0),
+  padGlow: 0.75,
   tile: 2,
 };
 // An open square world, half metres each way from 0, 0, with a flat floor at
@@ -555,7 +558,7 @@ function blockMesh(blocks, half, floor) {
 // A block's faces into a meshSink, all MAT.BLOCK and going round anticlockwise
 // seen from outside, as the shader draws no inside of one: a light top, darker
 // sides, and a bright rim round the top's every edge, on the top and down the side
-function blockFaces(sink, { x0, x1, y0, y1, z0, z1 }) {
+function blockFaces(sink, { x0, x1, y0, y1, z0, z1, pad }) {
   const K = BLOCK_LOOK,
     quad = (a, b, c, d, col, glow) => {
       sink.tri(a, b, c, col, glow, MAT.BLOCK);
@@ -570,7 +573,7 @@ function blockFaces(sink, { x0, x1, y0, y1, z0, z1 }) {
     rx = Math.min(K.rim, (x1 - x0) / 2),
     rz = Math.min(K.rim, (z1 - z0) / 2),
     yr = Math.max(y0, y1 - K.rim);
-  flat(x0 + rx, z0 + rz, x1 - rx, z1 - rz, y1, K.top);
+  flat(x0 + rx, z0 + rz, x1 - rx, z1 - rz, y1, pad ? K.pad : K.top, pad ? K.padGlow : 0);
   flat(x0, z0, x1, z0 + rz, y1, K.edge, K.glow);
   flat(x0, z1 - rz, x1, z1, y1, K.edge, K.glow);
   flat(x0, z0 + rz, x0 + rx, z1 - rz, y1, K.edge, K.glow);

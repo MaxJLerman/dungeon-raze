@@ -186,6 +186,11 @@ const SFX = (() => {
       noise(0.14, 350, 1300, 0.2, "bandpass", 0.9);
       tone(0.1, 130, 210, 0.16, "sine");
     },
+    // a jump pad's throw: a rising tone and a rush
+    pad() {
+      tone(0.22, 240, 880, 0.3, "triangle");
+      noise(0.16, 700, 2600, 0.18, "bandpass", 1);
+    },
     land(drop) {
       const k = sat(drop / 6);
       tone(0.12 + 0.2 * k, 130 - 40 * k, 42, 0.3 + 0.6 * k, "sine");
