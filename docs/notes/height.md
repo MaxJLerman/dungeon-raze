@@ -656,7 +656,10 @@ a state, so a pad that moves is a pad that moves. **The table is `JUMPPAD`, not 
   spreading over the pad's top at `padFx.y` (0.06 m over it, the height it was thrown
   from, never a fixed one) and a soft disc, fading.
 - **How to play**'s Jump line (`howtoJump`) ends with one sentence naming wall runs, ropes
-  and jump pads, with the jump on; with it off the line is empty and hidden as before.
+  and jump pads, with the jump on; with it off the line is empty and hidden as before. A wall
+  run is told as jumping at the striped wall at a slant, the stick pushed into it and along it:
+  a stick pushed along it alone reads nothing into it (`ledgePush` 0), so it is never caught
+  and a run lets go.
 - **The camera on a wall and a rope** needs nothing new (`world.md`; on a rope `camFollow` keeps
   `cam.lv` at `ropeRestY(p)`, "The rope"). t59 runs the rule of every case (`watch`, `smooth`) through a
   run on either side and swings of 1 and 0.4 rad at 30, 60 and 120 steps a second: the camera
@@ -1217,7 +1220,8 @@ a state, so a pad that moves is a pad that moves. **The table is `JUMPPAD`, not 
   face, the hands from the rope's drawn segments (`segs`: the boxes of
   `ROPE_LOOK.w`), the feet toward the swing. "The rope is drawn", "the pad's flash" and
   "How to play names the moves" (the Jump line names wall runs, ropes and jump pads with
-  the jump on and none with it off) are the rest.
+  the jump on and none with it off, and tells the wall run's slant: "at a slant", "into it
+  and along it") are the rest.
   Look at `frontend/shots/t59-<class>.png` (each pose from behind
   in the game's view, and under it from the side), `t59-wall-<class>.png` and
   `t59-rope-<class>.png` (a run from behind, from the open side and from above; a swing from

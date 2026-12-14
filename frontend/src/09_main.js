@@ -424,7 +424,7 @@ function howtoJump() {
       both(keyName(BIND.jump), "the Jump bar", pad("jump")) +
       "</b>, <b>dodge</b> with <b>" +
       both(keyName(BIND.dodge), "the Dodge button", pad("dodge")) +
-      "</b>. A jump clears a slam along the floor, not a swing. Push into a ledge you just miss to hang from it; push on, or jump, to climb, and pull away to drop. Jump at a wall with a blue stripe, pushing along it, to wall run, and Jump again to kick off; grab a rope as you pass and swing on it with the stick; a green jump pad throws you high."
+      "</b>. A jump clears a slam along the floor, not a swing. Push into a ledge you just miss to hang from it; push on, or jump, to climb, and pull away to drop. Jump at a wall with a blue stripe at a slant, the stick pushed into it and along it, to wall run, and Jump again to kick off; grab a rope as you pass and swing on it with the stick; a green jump pad throws you high."
     : "";
 }
 // On a phone on its side the cards are one line that scrolls sideways (the

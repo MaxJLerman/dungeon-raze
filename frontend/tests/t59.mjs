@@ -368,8 +368,9 @@ export default [
       run(0.5); c["gone " + up] = !p.padFx && rings().filter((a) => Math.abs(a[0] - f.x) < 0.01 && Math.abs(a[2] - f.z) < 0.01).length === 0; }
     return all(c, out);`),
   step("How to play names the moves", `
-    // the Jump line names wall runs, ropes and pads with the jump on, and nothing of them with it off
-    const c = {}, q = (s) => document.querySelector(s), words = (t) => ({ run: /wall run/i.test(t), rope: /\\brope/i.test(t), pad: /jump pad/i.test(t) });
+    // the Jump line names wall runs, ropes and pads with the jump on, and nothing of them with it off; a wall run is jumped
+    // into at a slant, the stick into the wall and along it (pushed along it alone it never catches)
+    const c = {}, q = (s) => document.querySelector(s), words = (t) => ({ run: /wall run/i.test(t), slant: /at a slant/i.test(t) && /into it and along it/i.test(t), rope: /\\brope/i.test(t), pad: /jump pad/i.test(t) });
     DF.setJump(true); DF.show("title"); DF.openMenu("howto"); const on = q("#howJump"), got = on.textContent; c.on = !on.hidden && Object.values(words(got)).every(Boolean);
     DF.setJump(false); DF.show("title"); DF.openMenu("howto"); const off = q("#howJump"); c.off = off.hidden && !Object.values(words(off.textContent)).some(Boolean);
     DF.setJump(true); DF.show("title");
