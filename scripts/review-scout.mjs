@@ -14,6 +14,9 @@ export const EXIT = { OK: 0, ERROR: 1, NOTHING: 2, INVALID_TARGET: 3 };
 // --- Customise these for your project ---
 export const DEFAULT_BASE = "main";
 export const PROTECTED_BRANCHES = ["main"];
+// The GitHub account reviews are posted as. The scout finds the previous
+// review by this account, and review-post.mjs refuses to post as any other.
+export const REVIEW_ACCOUNT = "MaxJLerman";
 // -----------------------------------------
 
 export const PR_BODY_LIMIT = 4000;
@@ -294,7 +297,7 @@ export const runScout = (args, cwd, deps = defaultDeps) => {
 
     const marker =
       pr !== null && !args.full
-        ? findMarker(listReviews(gh, cwd, repo, pr.number), login)
+        ? findMarker(listReviews(gh, cwd, repo, pr.number), REVIEW_ACCOUNT)
         : null;
     const isAncestor = (sha, head) => {
       try {
@@ -387,6 +390,8 @@ export const runScout = (args, cwd, deps = defaultDeps) => {
     const out = {
       mode: args.pr !== null ? "pr" : "branch",
       repo,
+      login,
+      reviewAccount: REVIEW_ACCOUNT,
       root,
       worktreePath,
       pr:

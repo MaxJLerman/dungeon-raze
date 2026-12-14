@@ -5,6 +5,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, realpathSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { REVIEW_ACCOUNT } from "./review-scout.mjs";
 
 export const SEVERITIES = ["critical", "major", "minor", "trivial", "info"];
 
@@ -212,6 +213,20 @@ export const runPost = (
   const endpoint = `repos/${scout.repo}/pulls/${scout.pr.number}/reviews`;
   const retry = `gh api ${endpoint} --method POST --input ${payloadPath}`;
   if (dryRun) return { reviewUrl: null, inline, inSummary, payloadPath, retry };
+  const switchTo = `gh auth switch --user ${REVIEW_ACCOUNT}`;
+  let login;
+  try {
+    login = deps.gh(["api", "user", "-q", ".login"]).trim();
+  } catch (error) {
+    throw new Error(
+      `Could not read gh's active account, so the review was not posted: ${error.message}\nSwitch with: ${switchTo}\nThen post with: ${retry}`,
+    );
+  }
+  if (login !== REVIEW_ACCOUNT) {
+    throw new Error(
+      `gh's active account is ${login || "none"}, not ${REVIEW_ACCOUNT}, so the review was not posted.\nSwitch with: ${switchTo}\nThen post with: ${retry}`,
+    );
+  }
   let raw;
   try {
     raw = deps.gh([
