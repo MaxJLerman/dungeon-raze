@@ -95,16 +95,13 @@ notes file and a row above.
   which the owner asked for to test it on a phone away from home): a jump and a
   ledge grab, solid blocks a world can hold, height that counts in a fight both
   ways, enemies that keep to their own level and take cover, the classes' moves
-  among blocks, and a test world of eight courses, opened from the class
-  screen. The steppers for the numbers are in the dev menu only, and a co-op run
+  among blocks, and a test world of eight courses (eleven on `feat/air-moves`),
+  opened from the class screen. The steppers for the numbers are in the dev menu only, and a co-op run
   has the jump off. Every number is a first guess until the owner has played it
   on keyboard, controller and phone and passed the feel; project 2 of
   `docs/superpowers/specs/2026-12-10-jump-and-height-design.md` comes after.
-- The moves are built on `feat/air-moves`, not yet on `main`: a wall run on
-  marked walls, a rope swing and jump pads, for every class with no new input,
-  with three more courses (`walls`, `ropes`, `pads`) in the test world and
-  steppers for seven of their numbers in the dev menu (`height.md`, "Air
-  moves"). Every number is a first guess.
+- On `feat/air-moves`, not yet on `main`: a wall run, a rope swing and jump pads
+  for every class, with three more courses (`height.md`, "Air moves").
 - Next: Stage 2 of the character pipeline (the other eight classes). Stage 1's
   phone measurement passed on 2026-12-02 with the Tanker rigged and the crowd
   on (`characters.md`, "The phone measurement"), and the owner's verdict on the
@@ -238,7 +235,7 @@ The harness serves `frontend/dist/` over http, since a page on `file:` cannot fe
 `FILE=1` opens the page from `file:` as it once always was; `t29`, `t30` and
 `t51` run with `FILE=1`. Every build has the jump on, but the harness opens
 it with `jump=0` (the game without it) unless `JUMP=1` is given, which `t54`
-to `t65` need, and `t50` and `t50-sheet` for their jump steps, which pass as
+to `t69` need, and `t50` and `t50-sheet` for their jump steps, which pass as
 skipped without it (`height.md`).
 
 - `window.DF` exposes the internals to tests. Set `DF.G.manual = true` to stop

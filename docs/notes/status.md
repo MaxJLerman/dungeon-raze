@@ -1023,14 +1023,20 @@
       with the jump (project 2 of the jump's design).
   - The last task ran `t22`, `t26`, `t26-build`, `t54` to `t69` (`JUMP=1`), `t9`,
     `t11`, `t35`, `t55` on all 12 devices and the rigged runs of `t59` and `t50`
-    (`FIGS=rigged JUMP=1`), one after another. All passed but one: **`t59` with
-    `FIGS=rigged`, step "drawn at height: the moves"**, which fails the same alone
-    (the first full rigged run of `t59` on record). The rigged Tanker's wall run,
-    rope and pad: the first `drawNode` entry that differs from the one drawn 5 m
-    lower is not 5 m apart (`["drawNode", 0, 1, 0, 0]`: a node whose `p[1]` is
-    0 in both, 45 frames in), while every other class passes. Not yet looked
-    into; it is a test of how the rigged Tanker's fallback pose is drawn, and does
-    not touch the numbers or the steppers.
+    (`FIGS=rigged JUMP=1`). The one failure then, rigged `t59`'s "drawn at height:
+    the moves", was the test's own: it read the rigged Tanker's gear, drawn on a
+    socket, by its local height, which a body 5 m higher does not change. Since
+    `0d10546` it reads that node's height through its parent's matrix, and rigged
+    `t59` passes whole.
+  - The final review's fixes: a wall run needs 1 m of face ahead, covering the body
+    over it (`WALLRUN.first`, the spec's first metre); a rope is never taken nearer
+    its top than 0.5 m (`ROPE.top`), where the player used to hang frozen; How to play
+    tells the wall run's slant; the moves' courses have a way in of 4 m from the
+    middle (two blocks beside each start); and the first gap of `walls` is 5.5 m, not
+    7, with its walls running on over their landings, so every wall run lands 2 m or
+    more in for every class. At 45 degrees a run carries the tanker only about 0.7 m
+    past its own sprint jump with its hands, so that gap is one its jump reaches with
+    the hands, and the faster classes' clear (`height.md`, "The test world").
 - Decided on 2026-12-12, with the owner: **no React (or other UI framework)
   for now**, even with the Hono backend coming (`backend.md`). The reasons:
   - The page's UI is eleven screens of fixed markup in the template, switched

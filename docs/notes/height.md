@@ -810,6 +810,11 @@ a state, so a pad that moves is a pad that moves. **The table is `JUMPPAD`, not 
     1.2 m long, and the fastest class jumps 7.4 m, 8.3 m with its hands. So its far side
     is 3 m up, over every jump's reach (`JUMP.h` and `JUMP.reach`, 2.9 m): a walk onto the
     pad falls short and the tanker's sprint lands 0.6 m past the edge.
+    **Its heights follow `JUMPPAD.h`**: `genCourse` reads it (the first block and the second
+    pad are `JUMPPAD.h - 0.5` high, and the rest stand on them), so a stepped `JUMPPAD.h`
+    ("Tuning") moves them too, from the next time the test world is entered (`enterCourse`
+    makes it anew); the world already entered keeps the heights it was made with. The
+    first mark's size and sign say the height it was made with.
 - **`hands` are gaps** (the design: "gaps of 5.5 and 6 m caught by the hands"),
   between level tops. The tanker needs its hands for both; faster classes may land
   on their feet, as the design sizes gaps for the slowest class. No course has a
@@ -906,7 +911,8 @@ a state, so a pad that moves is a pad that moves. **The table is `JUMPPAD`, not 
   `ROPE.hands`, `reach`, `letGo` and `dt` (`dt` is the swing's sub-step, which makes it the
   same at every rate) and `WALLRUN.vy`, `g`, `aimLo`, `aimHi` and `stepT`. **A stepper can break a course** as the jump's
   can: `walls` is sized for `push` 6 and `fallV` 9 (a chain of walls 4.3 to 5.5 m apart), `ropes` for
-  `ROPE.maxA` and `pump`, `pads` for `JUMPPAD.h` 4. t68 and t69 read the tables as they
+  `ROPE.maxA` and `pump`, `pads` for `JUMPPAD.h` 4 (its blocks' heights follow `JUMPPAD.h`
+  from the next entry to the test world, "The test world"). t68 and t69 read the tables as they
   find them, so run t60 to t69 with the numbers reset.
 - Only the dev file lays the values over `JUMP`; core code reads `JUMP` and nothing else.
   A release build has no tuning and plays the first guesses, and in a co-op run the jump
@@ -1521,3 +1527,14 @@ a state, so a pad that moves is a pad that moves. **The table is `JUMPPAD`, not 
 - With Jump unbound (a pad set from before the layouts that uses Cross), How to
   play's line and the hint line call its key "Unbound", as the Controls screen
   does.
+- **A jump pad throws only a player who comes onto it by a step or a landing**
+  (`fallStep` asks `s.b !== p.on`). Blink and Grapple put the player on the ground with
+  `standHere`, which sets `p.on` to what is under them, so one put on a pad by them stands
+  on it and is not thrown. One who spawns there, comes back to life there, changes class
+  there or comes out of a rift onto it is thrown at the next step: `heightClear` (spawn,
+  respawn, `setClass`) and a rift sets `p.on` to `null` or to the block it went in from,
+  so the pad is walked onto. No world has a pad where any of these puts a player.
+- **A runnable face must be one block.** A wall of touching runnable tiles ends a run at
+  the end of a tile (`wallPlace` asks the run's own block), and `wallSame` takes the next
+  tile for the same wall, so it is not caught in that chain either: the run stops there.
+  The test world's runnable faces are each one block, none touching another (t60).
