@@ -50,7 +50,7 @@ export default [
     // with nothing held it does nothing
     const y = p.y, st = p.state; DF.airMoveDrop(p); c.nothing = p.y === y && p.state === st && p.ledgeCD < J.letGo;
     return all(c);`),
-  // a stand-in move pushed onto AIRMOVES for this step alone: every hook is
+  // a stand-in move in place of the real ones for this step alone: every hook is
   // asked where the seam says
   step("the seam asks the moves", `
     const c = {}, log = [];
@@ -62,6 +62,7 @@ export default [
       step: (q, dt, ix, iz) => { log.push({ k: "step", dt }); q.wall.t += dt; if (q.wall.t >= keep - 1e-9) { q.wall = null; q.state = "air"; q.t = 0; q.vx = 6; q.vz = 0; } },
       drop: (q) => { log.push({ k: "drop" }); q.wall = null; q.state = "air"; } };
     const n = (k) => log.filter((e) => e.k === k).length;
+    const real = DF.AIRMOVES.splice(0);
     DF.AIRMOVES.push(E);
     try {
       // asked in the air with no stick, in the state "air" alone, never holding a ledge
@@ -91,7 +92,7 @@ export default [
       run(1.5); c.dropLands = !p.air && p.state === "free";
       // the jump switched off asks nothing
       DF.setJump(false); const k0 = n("catch"); at(0, 3, 0); run(1); c.off = n("catch") === k0 && !p.air; DF.setJump(true);
-    } finally { DF.AIRMOVES.splice(DF.AIRMOVES.indexOf(E), 1); still(); }
-    c.removed = DF.AIRMOVES.length === 0;
+    } finally { DF.AIRMOVES.splice(0, DF.AIRMOVES.length, ...real); still(); }
+    c.removed = DF.AIRMOVES.length === real.length && real.every((m, i) => DF.AIRMOVES[i] === m) && real.some((m) => m.state === "wall");
     return all(c, { log: log.length });`),
 ];

@@ -204,6 +204,18 @@ const SFX = (() => {
       noise(0.3, 500, 1100, 0.16, "bandpass", 1.1);
       noise(0.1, 1300, 500, 0.2, "bandpass", 1.3, 0.28);
     },
+    // the wall run: the feet slapping onto the wall, a quick step along it, and
+    // the push off it as it ends
+    wallCatch() {
+      noise(0.08, 1500, 500, 0.32, "bandpass", 1.1);
+      tone(0.08, 200, 110, 0.24, "triangle");
+    },
+    wallStep() {
+      noise(0.05, 1200, 600, 0.16, "bandpass", 1.4);
+    },
+    wallOff() {
+      noise(0.12, 600, 1500, 0.16, "bandpass", 0.9);
+    },
     hurt() {
       tone(0.25, 210, 70, 0.8, "sawtooth");
       noise(0.16, 900, 200, 0.6, "lowpass", 0.7);

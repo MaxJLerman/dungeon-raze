@@ -357,6 +357,10 @@ project 1, "The hook list". `06k` is in the co-op host copy.
 - **Who places a player in a move.** The move's own hooks alone: `ride` after the
   blocks' step (`rideStep`, where a held move counts for `p.rode` as the hang does)
   and `step` in `playerUpdate`'s `"wall"` and `"rope"` cases (`airMoveStep`).
+  **A state taken by anything else ends the move in one place:** `airMoveRide` calls
+  the held entry's `drop` instead of its `ride` when `p.state` is not the entry's
+  `state` (a close-up, a broken guard), as `hangRide` does for the hang, so no move
+  need ask it itself. Its `drop` leaves a state that has already changed as it is.
   `bodyMove`, `separate` and the rifts leave a player in a move where they are, as
   they leave `p.hang`, and the states are in `AFLOAT`, so gravity leaves them too.
   A step in which the move lets go flies the rest of it at `p.vx, p.vz`, as the
@@ -374,6 +378,72 @@ project 1, "The hook list". `06k` is in the co-op host copy.
   blocks given some (`blockWorld({ ropes })`): `{ x, y, z, len }`, the top each
   hangs from and its length. Read them, as `w.blocks`, only through the moves'
   functions, but for a fast path (`.length`) or to draw them.
+
+## The wall run (`frontend/src/06l_wallrun.js`)
+
+The design is the spec's "The wall run". The move is `AIRMOVES`' entry with `state:
+"wall"`, in the co-op host copy. **Every number of `WALLRUN` is a first guess**: `t` 1 s,
+`vy` 2 m/s up at the start, `g` 6 m/s² the curve's pull, `fallV` 6 m/s the fastest fall
+caught, the stick into the wall between `aimLo` (cos 70°) and `aimHi` (cos 20°), `push` 4
+m/s the kick away, `stepT` 0.25 s between footsteps.
+
+- **Only marked faces.** `b.run[face]` (`"x0"` the face at `x0`, facing -x, and so on;
+  `wallFace(nx, nz)` names one). No block of the eight courses has one.
+- **The catch** (`wallCatch`, asked by the seam in each part of a flight, after the
+  ledge, at `met`, the moment the face was met; not at the flight's top as the ledge
+  also is). With the stick pushed and, at that moment: falling no faster than
+  `WALLRUN.fallV`; the middle within `LEDGE.near` past touching a runnable face and
+  between its ends; the block covering the body (`wallCovers`: `b.y0` at or under the
+  feet, `b.y1` at or over the head, within `BLOCK_EPS`); the stick's push into it
+  (`ledgePush`) from `aimLo` to `aimHi`, so straight in is never a run; the flight going
+  along the face, the way the stick points, at a walk or more past the block's own
+  speed; room there (`roomAt`); and with a chain, no higher than its last start and on
+  no face of it (`wallSame`). Of several faces, the one pushed at most squarely. The run
+  goes the way the stick points along the face at the flight's speed that way, held
+  between `cls.walk` and `cls.run`. A catch zeroes `jumpT`, `coyT` and the knock,
+  forgets a dodge waiting, adds the face to the chain and sets its `y`, and sounds
+  `SFX.wallCatch`.
+- **`p.wall` is `{ b, nx, nz, tx, tz, o, h0, t, s }`**: the block, the face's outward
+  normal, the run's way along it (unit), the place along it from the block's lower
+  corner on that axis, the feet's start height less the block's top (`p.y - b.y1`, so a
+  moving block carries the run), seconds run, and the flat speed along the face.
+  **It says where the player is:** `wallPlace` alone puts them `p.r` out from the face, `o`
+  along it, with the feet at `b.y1 + h0 + vy t - g t² / 2`, worked out from the start
+  (exact at any rate), and sets `vx`, `vz`, `vy` to the run's own for whatever reads them.
+- **A step** (`wallStep`): Dodge lets go (and is spent), Jump (`p.jumpT > 0`) kicks, the
+  stick let go or turned from the wall (push at or under 0) lets go, and `t` at
+  `WALLRUN.t` lets go, in that order, so a Jump pressed as the stick swings to the next
+  wall kicks. Else `t` goes on by `dt` (never past `WALLRUN.t`) and `o` by `s` times that,
+  and the place is taken if it is on the face, covered and with room; if not, the run
+  lets go where it was. A step that lets go or kicks is flown whole from the last place
+  (`playerUpdate`'s `"wall"` case), as the hang's is. A footstep (`SFX.wallStep`) each
+  `WALLRUN.stepT` of `t`.
+- **Letting go** (`wallLetGo`, the entry's `drop`, and so `airMoveDrop`'s): `SFX.wallOff`,
+  then the fall keeps the speed along the face and the block's own (`p.ride`), `vy` the
+  curve's at `t`, `"wall"` turned to `"air"`. **The kick** (`wallKick`): the same with
+  `WALLRUN.push` away from the face added, `p.vy = leapV()`, `leapt`, `jumpT` 0, the buffer
+  forgotten, `SFX.jump`; `topV` is the flat speed, so steering may keep it.
+- **Riding** (`wallRide`): after the blocks' step the record places the player on the
+  block as it moved; with no room there it lets go. A face moving along itself carries
+  the runner with it and `o` still grows by `s` a second.
+- **The chain** `p.wallChain = { y, faces }` lasts until `land`, a ledge caught
+  (`ledgeCatch`), a rope caught and `padLaunch` set it to `null` (and `heightClear`). So
+  wall to wall never climbs, and a wall let go of is not caught again in the air.
+  `wallSame(a, b)`: the same normal, the face's plane within `BLOCK_EPS`, and spans along
+  it that overlap or touch, so a wall of tiles is one wall.
+- **Ledge first.** The seam asks the ledge before the run. With the first guesses the two
+  never compete at one moment: a run needs the top 1.8 m (the body) or more over the
+  feet, a ledge `JUMP.reach` (1.6 m) or less. A 2.4 m wall met near the top of a jump is
+  a ledge (t68 "ledge first").
+- **Hits.** A hit that throws ends the run through `airMoveDrop` (`hurtPlayer`), as do a
+  hold, a root and death; a `dot` hit leaves it going. `separate` leaves a runner where
+  they are, so an enemy body cannot push them off the face.
+- **Its look**: a band of `BLOCK_LOOK.run` (a light blue), glowing `runGlow`, along the
+  middle third of each runnable face's height under the rim (`blockFaces`, which takes
+  `run` from the block; `07l_blocks.js` passes it for a moving one). First guesses
+  (`rendering.md`). The poses are `07m_moves.js`'s, a later task's: until then the block
+  figure is drawn in its plain pose.
+- Test `t68`, below.
 
 ## The jump pad (`frontend/src/06k_airmove.js`)
 
@@ -459,8 +529,8 @@ a state, so a pad that moves is a pad that moves. **The table is `JUMPPAD`, not 
   headless, with 400 blocks in a wide grid: 0.03 ms on average, running or still, at
   pitch 0.3 and 0.9, 0.1 at worst. With no blocks it is 0.003. Not measured on a
   phone.
-- **Sounds:** `SFX.jump`, `SFX.land(drop)`, `SFX.catchLedge`, `SFX.climb`
-  (`04_audio.js`). A step down off a lip is silent; a jump always lands with one.
+- **Sounds:** `SFX.jump`, `SFX.land(drop)`, `SFX.catchLedge`, `SFX.climb`, `SFX.pad`,
+  and the wall run's `SFX.wallCatch`, `SFX.wallStep` and `SFX.wallOff` (`04_audio.js`). A step down off a lip is silent; a jump always lands with one.
 
 ## A world of blocks
 
@@ -1030,7 +1100,7 @@ a state, so a pad that moves is a pad that moves. **The table is `JUMPPAD`, not 
   moves. `ropes` empty in the cave, the sewer, the Grove, the hall and a world of
   blocks, and kept when given; the blocks' `run` and `pad`; `heightClear`, a class
   change, the test world and a respawn forgetting the moves' fields; the hang let go
-  through `airMoveDrop`; and, with a stand-in move pushed onto `AIRMOVES` for the
+  through `airMoveDrop`; and, with a stand-in move in place of the real ones for the
   step alone, its `catch` asked in the air with no stick, `step` and `ride` each step
   while nothing else moves the player, a held move counted in `p.rode`, the step
   that lets go flown at the move's speed, a hit and `airMoveDrop` calling its `drop`,
@@ -1046,6 +1116,21 @@ a state, so a pad that moves is a pad that moves. **The table is `JUMPPAD`, not 
   player thrown again; the jump off doing nothing; and the look, the pad's mesh bytes
   differing and glowing more than a plain block's (shot `t67-pad.png`, a pad beside a
   plain top).
+- `JUMP=1 SCRIPT=$PWD/frontend/tests/t68.mjs node frontend/test.mjs smoke`: the wall run,
+  each at 30, 60 and 120 steps a second where it says. "a run": the tanker sprint-jumping
+  at 45° at a 20 m wall runs it, the feet on the curve each step (within 0.01), letting go
+  at `t = WALLRUN.t` having gone `s * WALLRUN.t` (within 0.05), and lands free; straight
+  in, or an unmarked wall, no run; a 2.4 m wall is a ledge, never a run; a fall faster
+  than `fallV` is not caught, a slower one is; the kick's speed and `vy === leapV()`; two
+  walls 4 m apart, each catch no higher than the last and the rule itself; a wall let go
+  of not caught again, though low and slow enough, and the next one caught, and
+  `wallSame`; the stick let go, turned away or along, and Dodge each letting go at once;
+  a state taken by a broken guard ending the run at the next step; a wall moving along
+  its face and one moving away carrying the run at its place with room every step; a
+  real husk's swipe ending it and the player landing free, a `dot` hit leaving it, and a
+  husk kept overlapping a runner not moving them; every class running the 20 m wall; the
+  stripe in the mesh (shot `t68-stripe.png`: the right-hand block's near face and inner
+  side carry the band); and nothing with the jump off.
 - `FIGS=rigged JUMP=1 SCRIPT=$PWD/frontend/tests/t50.mjs node frontend/test.mjs hub`: the rigged Tanker's
   jump among its other steps (`characters.md`, "Clips and moves"): the air and the landing
   on clips with the root at `p.y`, hanging and climbing on the fallback with the hands at
@@ -1146,3 +1231,16 @@ a state, so a pad that moves is a pad that moves. **The table is `JUMPPAD`, not 
 - With Jump unbound (a pad set from before the layouts that uses Cross), How to
   play's line and the hint line call its key "Unbound", as the Controls screen
   does.
+- **With the first guesses a chain of wall runs hardly ever catches a second wall.** A
+  kick rises at `leapV()` (7.4 m/s), and the next catch must be no higher than the last
+  run's start and falling no faster than `fallV` (6 m/s): falling back to the height it
+  left takes 0.7 s and ends at 7.4 m/s. So only a kick 0.45 m or more under the run's
+  start (its last 0.15 s) can chain, and then only to a face met 0.54 to 0.63 s later:
+  walls about 3.1 to 3.7 m apart, face to face, with no steering. t68's walls 4 m apart
+  catch once. `fallV`, `push` and the curve are for the owner's tuning.
+- **A low runnable wall is run low.** Jumped at at a slant from close by, a wall of about
+  2.4 m is met with the feet under its top less the body (1.8 m), so it is a run, not the
+  ledge a jump from further off catches: the run goes on until the head passes the top or
+  the feet come down to the floor (from a take-off 0.1 m off a 2.4 m wall, 0.7 s along it
+  at 0.05 to 0.4 m up; from 0.3 m off, 0.17 s, then a fall). Mark only walls taller than the
+  body and the curve's rise.

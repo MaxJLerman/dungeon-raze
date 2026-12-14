@@ -395,6 +395,8 @@ function land(p, s) {
   p.air = false;
   p.on = s.b;
   p.coyT = 0;
+  // the ground ends a chain of wall runs
+  p.wallChain = null;
   if (s.b) {
     p.vx -= blockSpeed(w, s.b, "x");
     p.vz -= blockSpeed(w, s.b, "z");
@@ -589,6 +591,8 @@ function ledgeCatch(p, ix, iz, dt) {
   p.vx = p.vz = p.vy = p.kx = p.kz = 0;
   p.coyT = 0;
   p.leapt = false;
+  // a ledge ends a chain of wall runs
+  p.wallChain = null;
   // a dodge pressed in the air is not one that lets go
   if (p.buf === "dodge") p.buf = null;
   hangState(p, "hang");

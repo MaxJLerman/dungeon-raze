@@ -30,10 +30,14 @@ function airMoveCatch(p, ix, iz, dt) {
   for (const m of AIRMOVES) if (m.catch(p, ix, iz, dt)) return true;
   return false;
 }
-// What the step of the blocks does to a player in a move (rideStep)
+// What the step of the blocks does to a player in a move (rideStep). A state
+// taken by anything else (a close-up, a broken guard) has ended the move, here
+// for every move, as hangRide ends the hang.
 function airMoveRide(p) {
   const m = airMoveOf(p);
-  if (m) m.ride(p);
+  if (!m) return;
+  if (m.state !== p.state) m.drop(p);
+  else m.ride(p);
 }
 // A step of the move that holds the player, in a move's state (playerUpdate).
 // With none holding them any longer they fall, never left hanging in the air.

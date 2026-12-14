@@ -465,6 +465,10 @@ const BLOCK_LOOK = {
   // the top of a jump pad, a bright green that glows more than a rim
   pad: hexc(0x35f0a0),
   padGlow: 0.75,
+  // a face a wall run may use: a band of its own colour along the middle third
+  // of its height
+  run: hexc(0x4fb4ff),
+  runGlow: 0.45,
   tile: 2,
 };
 // An open square world, half metres each way from 0, 0, with a flat floor at
@@ -557,8 +561,9 @@ function blockMesh(blocks, half, floor) {
 }
 // A block's faces into a meshSink, all MAT.BLOCK and going round anticlockwise
 // seen from outside, as the shader draws no inside of one: a light top, darker
-// sides, and a bright rim round the top's every edge, on the top and down the side
-function blockFaces(sink, { x0, x1, y0, y1, z0, z1, pad }) {
+// sides, a bright rim round the top's every edge, on the top and down the side,
+// and a band along each face a wall run may use (run)
+function blockFaces(sink, { x0, x1, y0, y1, z0, z1, pad, run }) {
   const K = BLOCK_LOOK,
     quad = (a, b, c, d, col, glow) => {
       sink.tri(a, b, c, col, glow, MAT.BLOCK);
@@ -579,13 +584,20 @@ function blockFaces(sink, { x0, x1, y0, y1, z0, z1, pad }) {
   flat(x0, z0 + rz, x0 + rx, z1 - rz, y1, K.edge, K.glow);
   flat(x1 - rx, z0 + rz, x1, z1 - rz, y1, K.edge, K.glow);
   quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], K.under);
-  for (const [ax, az, bx, bz, col] of [
-    [x1, z0, x0, z0, K.side],
-    [x0, z1, x1, z1, K.side],
-    [x0, z0, x0, z1, K.sideZ],
-    [x1, z1, x1, z0, K.sideZ],
+  // the runnable band's bottom and top, under the rim
+  const ya = Math.min(yr, y0 + (y1 - y0) / 3),
+    yb = Math.min(yr, y0 + (2 * (y1 - y0)) / 3);
+  for (const [ax, az, bx, bz, col, face] of [
+    [x1, z0, x0, z0, K.side, "z0"],
+    [x0, z1, x1, z1, K.side, "z1"],
+    [x0, z0, x0, z1, K.sideZ, "x0"],
+    [x1, z1, x1, z0, K.sideZ, "x1"],
   ]) {
-    wall(ax, az, bx, bz, y0, yr, col);
+    if (run && run[face]) {
+      wall(ax, az, bx, bz, y0, ya, col);
+      wall(ax, az, bx, bz, ya, yb, K.run, K.runGlow);
+      wall(ax, az, bx, bz, yb, yr, col);
+    } else wall(ax, az, bx, bz, y0, yr, col);
     wall(ax, az, bx, bz, yr, y1, K.edge, K.glow);
   }
 }

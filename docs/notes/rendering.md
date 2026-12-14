@@ -260,6 +260,9 @@
     new block mesh.
     A block with `pad` has the middle of its top in `BLOCK_LOOK.pad`, glowing
     (`padGlow`), inside the usual rim; `07l_blocks.js` passes `pad` to a mover's mesh.
+    A face named in `run` (a wall run's) has a band of `BLOCK_LOOK.run`, glowing
+    (`runGlow`), along the middle third of its height under the rim, in place of that
+    much of its side; `07l_blocks.js` passes `run` too.
   - **Moving blocks** are not in the world's mesh (it cannot move). `drawBlocks`
     (`07l_blocks.js`, called once in `render` after `drawWorld`) gives each its own
     mesh, made once per world with `blockFaces` at the middle of its way, through
