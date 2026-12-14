@@ -1181,7 +1181,9 @@ a state, so a pad that moves is a pad that moves. **The table is `JUMPPAD`, not 
 - `JUMP=1 SCRIPT=$PWD/frontend/tests/t59.mjs node frontend/test.mjs smoke`: what is seen and heard.
   "drawn at height" plays every class's moves at 0 and on a block 5 m up, logs
   every call of the renderer and wants each 5 m higher: **a new effect drawn at a
-  fixed height fails it.** The camera's steps share `watch` and `smooth`: no frame
+  fixed height fails it.** A node drawn on a parent matrix (the rigged Tanker's gear on the rig's
+  sockets, `R.drawNode(gear, rim, socket.m)`) is at its local place through that matrix, so the log
+  reads `height(node, pm)`, not `p[1]`, which is 0 there. The camera's steps share `watch` and `smooth`: no frame
   moves the camera over 1 m beyond the player's own move or turns the view over
   0.1 rad, and the player is never off it, also when they back off a ledge with a
   wall at the back. The view's swings beside a wall are counted against bounds a

@@ -14,7 +14,10 @@ const K = `
   // settle: the camera left to come to rest where the player stands
   const settle = (pitch = cam.pitch) => { cam.pitch = pitch; for (let i = 0; i < 240; i++) DF.camUpdate(1 / 60); };
   const gap = () => DF.blockGap(w, cam.x, cam.y, cam.z);
-  const CALLS = { sprite: (a) => a[1], ring: (a) => a[1], flat: (a) => a[1], blob: (a) => (a[6] === undefined ? 0.12 : a[6]), ribbon: (a) => [0, 0.5, 1].flatMap((t) => [a[1](t, 0)[1], a[1](t, 1)[1]]), drawNode: (a) => { a[0] && 0; return a[0].p[1]; }, placeNode: (a) => a[0].p[1] };
+  // the height a node is drawn at: its own place when it is drawn on its own, and through the parent matrix pm when it is not (the rigged
+  // Tanker's gear hangs on the rig's sockets and is drawn as drawNode(gear, rim, socket.m): its local p[1] is 0 and the height is in pm)
+  const height = (n, pm) => (pm ? pm[1] * n.p[0] + pm[5] * n.p[1] + pm[9] * n.p[2] + pm[13] : n.p[1]);
+  const CALLS = { sprite: (a) => a[1], ring: (a) => a[1], flat: (a) => a[1], blob: (a) => (a[6] === undefined ? 0.12 : a[6]), ribbon: (a) => [0, 0.5, 1].flatMap((t) => [a[1](t, 0)[1], a[1](t, 1)[1]]), drawNode: (a) => height(a[0], a[2]), placeNode: (a) => height(a[0], a[1]) };
   const drawn = () => { const log = [], was = {}; for (const k in CALLS) { was[k] = R[k]; R[k] = (...a) => { log.push([k, CALLS[k](a)]); return was[k](...a); }; } try { DF.render(); } finally { for (const k in was) R[k] = was[k]; } return log; };
 
   // a sheet over the page: cells of [label, how], how() draws one, cut from the middle of the game's canvas and scaled to fit
