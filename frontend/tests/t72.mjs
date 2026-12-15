@@ -53,16 +53,26 @@ export default [
       run(0.5, null, hz); c["moved " + k] = p.z * way > 0.5 && near(p.x, x, 1e-6); }
     return all(c, out);`),
   step("blade met at speed", `
-    // a thin, fast one and a dodge or a sprint at it: at 20 steps a second the two go past each other in a step
-    const c = {}, out = {};
-    for (const hz of HZ) { let n = 0, miss = 0;
-      for (let i = 0; i < 20; i++) { const [h] = go([roll(0, 10 + i * 0.05, 14, -24, { r: 0.12, y: 0.5, mv: { kind: "stream", ax: "z", len: -24, v: 14, sink: 0.01 } })], far, { cls: "riftwalker" }); at(0, 0, 0); down("fwd"); down("sprint"); let hit = false;
+    // a thin one and a sprint at it, so fast that the two close by more in a step than both are wide: asked only where a step ends
+    // they would pass each other, at any of 40 starts spread over one step's closing
+    const c = {}, out = {}, R = 0.12;
+    for (const hz of HZ) { let n = 0, miss = 0; const v = 1.5 * hz, step = (v + DF.CLASSES.riftwalker.run) / hz;
+      for (let i = 0; i < 40; i++) { const [h] = go([roll(0, 10 + (i * step) / 40, v, -24, { r: R, y: 0.5, mv: { kind: "stream", ax: "z", len: -24, v, sink: 0.01 } })], far, { cls: "riftwalker" }); at(0, 0, 0); down("fwd"); down("sprint"); let hit = false;
         run(2, () => { if (p.state === "hit") hit = true; return !hit && p.z < h.at.z + 4; }, hz); n++; if (!hit) miss++; }
-      out[hz] = [n, miss]; c[hz] = miss === 0; }
+      out[hz] = { n, miss, step, wide: 2 * (p.r + R) }; c[hz] = miss === 0; c["past in a step " + hz] = step > 2 * (p.r + R); }
     still(); DF.setClass("tanker");
     // put on its far side it has not been met on the way there
     const [h] = go([{ ...roll(0, 0), mv: null }]); at(0, 0, -3); tick(); at(0, 0, 3); tick(); tick(); c.put = p.state === "free" && h.cd === 0;
     return all(c, out);`),
+  step("through a rift", `
+    // a still blade half way between two ends 12 m apart: a dodge, a sprint or a walk in at one and out at the other has not met it
+    const c = {}, out = {};
+    for (const hz of HZ) for (const how of ["dodge", "sprint", "walk"]) { const [h] = go([{ ...roll(0, 7), mv: null, wide: 4 }], far, { cls: "riftwalker" }); at(0, 0, 0); G.run.dodge = 0; G.slowT = 0;
+      const ends = [DF.openRift(0, 1, 0, 0), DF.openRift(0, 13, 0, 0)].every((e) => typeof e === "object"); let least = Infinity, over = false;
+      down("fwd"); if (how === "sprint") down("sprint"); if (how === "dodge") tap("dodge");
+      run(1, () => { least = Math.min(least, Math.abs(p.z - 7)); over = p.z > 10; return !over; }, hz); still(); const k = how + " " + hz;
+      out[k] = { z: +p.z.toFixed(2), least: +least.toFixed(2), dodge: G.run.dodge, slow: G.slowT, cd: h.cd, st: p.state }; c[k] = ends && over && least > 2 && G.run.dodge === 0 && G.slowT === 0 && h.cd === 0 && p.state !== "hit"; }
+    DF.setClass("tanker"); return all(c, out);`),
   step("blade misses", `
     const c = {}, out = {};
     for (const hz of HZ) {

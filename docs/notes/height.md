@@ -797,8 +797,10 @@ over. Any world of blocks may place one: nothing here knows of a course.
     time does**: a blade takes up to 0.55 s to go by a body and a dodge is safe for 0.15 s, so
     without it the blade dodged perfectly then hit (the Tanker, 25 of 37 perfect dodges at 5 m/s).
   - **The player's way is asked too.** `p.hazAt` is where they were at the end of the last
-    `hazardsStep`, `null` after `heightClear`, so whatever puts the player somewhere and calls that, as it
-    must, is not taken for a move through what lies between.
+    `hazardsStep`, and what lies between it and where they are now is met. **What puts the player somewhere
+    must clear it**, or every blade on the line between is met: `heightClear` does, and `riftBodies` does it itself,
+    as a rift keeps their flight and so does not call `heightClear`. What moves the player with neither (the
+    seal's door, the crocodile's pushes, the dev menu's scenes) is only in worlds without blocks, so without hazards.
 - **A blade**, `{ kind: "blade", x, y, z, r, wide, axle: "x" | "z", mv, dmg, kb }`, is a cylinder round a level
   axle `wide` long, its middle at `x, y, z` (`y` the floor's height for one half sunk). `mv` is a sway or a
   stream, or left out for one that stands still; a stream sinks `2 * r`. A roller is one with a long axle.
@@ -1590,7 +1592,9 @@ over. Any world of blocks may place one: nothing here knows of a course.
 - `JUMP=1 SCRIPT=$PWD/frontend/tests/t72.mjs node frontend/test.mjs smoke`: hazards and blades, at 20,
   30, 60 and 120 steps a second. "shapes": `hazards` in every world; "blade moves": where `mvAt` says;
   "blade hits": as its edge reaches the body, the knock along its travel; "blade met at speed": a thin one
-  at 14 m/s and a sprint at it never pass through each other; "blade misses": a jump, 0.05 m outside
+  at 30 to 180 m/s, 1.5 m a step at every rate, and a sprint at it, which close by more in a step than both are
+  wide (1.14 m), from 40 starts over one step's closing: it fails if `bladeStep` asks only where a step ends;
+  "through a rift": a blade between the two ends is not met by going in at one and out at the other; "blade misses": a jump, 0.05 m outside
   its span, under one and over one; "once"; "every state": hanging, a wall run and a rope end in a fall, a
   dodge begun at 15 moments is perfect or a hit and never both, parry, block, from behind, dead and god mode;
   "enemies are let be"; "roller": sprint jumps at three rollers, and the wall run over them; "heard";

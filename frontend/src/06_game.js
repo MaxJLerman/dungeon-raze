@@ -6915,6 +6915,8 @@ function riftBodies(prev) {
     cam.yaw += a;
     cam.px = p.x;
     cam.pz = p.z;
+    // they did not go the way between the ends, so no hazard there was met (hazardsStep)
+    p.hazAt = null;
     p.iframe = Math.max(p.iframe, RIFT.safe);
     p.riftBonus = RIFT.bonusT;
     p.riftCD = RIFT.cd;

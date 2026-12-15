@@ -80,7 +80,8 @@ function hazardsReset(w) {
 }
 // One step of the world's hazards, after the player's. p.hazAt is where the player
 // was at the end of the last one, null once they have been put somewhere
-// (heightClear), so that nothing is met on a way they did not go.
+// (heightClear, or out of a rift, riftBodies), so that nothing is met on a way they
+// did not go.
 function hazardsStep(dt) {
   const w = G.world,
     p = G.player;
