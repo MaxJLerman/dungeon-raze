@@ -597,6 +597,7 @@ function genGrove(seed) {
     props: dress.props,
     sounds: "grove",
     blocks: [],
+    ropes: [],
     floorAt: () => 0,
   };
 }

@@ -408,6 +408,12 @@ function posePlayer(p) {
     case "climb":
       if (p.hang) ledgePose(f, p);
       break;
+    case "wall":
+      if (p.wall) wallPose(f, p);
+      break;
+    case "rope":
+      if (p.rope) ropePose(f, p);
+      break;
     case "dead": {
       const k = smooth(p.t / 0.6);
       f.root.r[0] = (-PI / 2) * k;
@@ -1412,6 +1418,8 @@ function render() {
   // what of the world moves (07l_blocks.js)
   drawBlocks();
   drawRise();
+  drawRopes();
+  drawPadFx();
   R.trip(0, 0, 0);
   posePlayer(p);
   // the Healer's Stillness: the solid figure until it is half faded, then only

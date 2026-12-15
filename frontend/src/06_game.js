@@ -3697,8 +3697,8 @@ function hurtPlayer(dmg, e, atk) {
   if (!atk.dot) G.hitstop = Math.max(G.hitstop, 0.06);
   SFX.hurt();
   if (!soft) {
-    // off a ledge held, armour or not
-    hangDrop(p);
+    // off a ledge or an air move held, armour or not
+    airMoveDrop(p);
     const kb = (atk.kb || (atk.unb ? 11 : 7)) * (armored ? 0.3 : 1);
     p.kx = -kdx * kb;
     p.kz = -kdz * kb;
@@ -3741,7 +3741,7 @@ function grabPlayer(e, { dps, tx, tz, speed, max = HOLD.max, mash = true, press,
     ["dead", "execute", "blink", "inspect", "grapple", "held"].includes(p.state)
   )
     return false;
-  hangDrop(p);
+  airMoveDrop(p);
   p.state = "held";
   unveil(p);
   p.hold = { by: e, t: 0, tick: 0, jolt: 0, dps, tx, tz, speed, max, mash, press, limit };
@@ -3795,7 +3795,7 @@ function rootPlayer(e, t) {
     ["dead", "execute", "blink", "inspect", "grapple", "held"].includes(p.state)
   )
     return false;
-  hangDrop(p);
+  airMoveDrop(p);
   p.root = t;
   p.rootBy = e;
   p.sprint = false;
@@ -3857,7 +3857,7 @@ function heldUpdate(dt) {
 function playerDie() {
   const p = G.player;
   p.hp = 0;
-  hangDrop(p);
+  airMoveDrop(p);
   p.state = "dead";
   G.insp = null;
   endHold();
@@ -4941,6 +4941,7 @@ function playerUpdate(dt) {
   if (p.noise > 0) p.noise -= dt;
   if (p.runMem.t > 0) p.runMem.t -= dt;
   if (p.ledgeCD > 0) p.ledgeCD -= dt;
+  if (p.ropeCD > 0) p.ropeCD -= dt;
   p.toolCD -= dt;
   p.parryCD -= dt;
   p.restCD -= dt;
@@ -5167,6 +5168,16 @@ function playerUpdate(dt) {
       hangUpdate(p, dt, ix, iz);
       // let go: the fall begins in this step
       if (p.air && !p.hang) {
+        mvx = p.vx;
+        mvz = p.vz;
+      }
+      break;
+    }
+    case "wall":
+    case "rope": {
+      airMoveStep(p, dt, ix, iz);
+      // let go: the flight begins in this step, at the move's speed
+      if (p.air && !airMoveHeld(p)) {
         mvx = p.vx;
         mvz = p.vz;
       }
@@ -6881,6 +6892,7 @@ function riftBodies(prev) {
     p.state !== "inspect" &&
     p.state !== "held" &&
     !p.hang &&
+    !airMoveHeld(p) &&
     !(p.riftCD > 0) &&
     riftMove(p, prev.p[0], prev.p[1], p.r, (A, B, x, z) => riftMeets(A, p.y, p.y + JUMP.body) && (!w.blocks.length || roomAt(w, x, z, p.y + B.y - A.y, p.r, JUMP.body)))
   ) {
@@ -7334,6 +7346,7 @@ function separate(dt = 1 / 60) {
     if (
       p.state !== "dead" &&
       !p.hang &&
+      !airMoveHeld(p) &&
       p.state !== "dodge" &&
       p.state !== "blink" &&
       p.state !== "execute" &&

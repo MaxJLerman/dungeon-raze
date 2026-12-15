@@ -22,7 +22,7 @@ function blockDraws(w) {
   for (const b of w.blocks) {
     if (!b.mv) continue;
     const { ax, lo, hi } = b.mv,
-      mid = { x0: b.x0, x1: b.x1, y0: b.y0, y1: b.y1, z0: b.z0, z1: b.z1 },
+      mid = { x0: b.x0, x1: b.x1, y0: b.y0, y1: b.y1, z0: b.z0, z1: b.z1, pad: b.pad, run: b.run },
       sink = meshSink();
     mid[ax + "0"] = lo;
     mid[ax + "1"] = hi;

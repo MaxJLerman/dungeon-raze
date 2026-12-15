@@ -14,7 +14,10 @@ const K = `
   // settle: the camera left to come to rest where the player stands
   const settle = (pitch = cam.pitch) => { cam.pitch = pitch; for (let i = 0; i < 240; i++) DF.camUpdate(1 / 60); };
   const gap = () => DF.blockGap(w, cam.x, cam.y, cam.z);
-  const CALLS = { sprite: (a) => a[1], ring: (a) => a[1], flat: (a) => a[1], blob: (a) => (a[6] === undefined ? 0.12 : a[6]), ribbon: (a) => [0, 0.5, 1].flatMap((t) => [a[1](t, 0)[1], a[1](t, 1)[1]]), drawNode: (a) => { a[0] && 0; return a[0].p[1]; }, placeNode: (a) => a[0].p[1] };
+  // the height a node is drawn at: its own place when it is drawn on its own, and through the parent matrix pm when it is not (the rigged
+  // Tanker's gear hangs on the rig's sockets and is drawn as drawNode(gear, rim, socket.m): its local p[1] is 0 and the height is in pm)
+  const height = (n, pm) => (pm ? pm[1] * n.p[0] + pm[5] * n.p[1] + pm[9] * n.p[2] + pm[13] : n.p[1]);
+  const CALLS = { sprite: (a) => a[1], ring: (a) => a[1], flat: (a) => a[1], blob: (a) => (a[6] === undefined ? 0.12 : a[6]), ribbon: (a) => [0, 0.5, 1].flatMap((t) => [a[1](t, 0)[1], a[1](t, 1)[1]]), drawNode: (a) => height(a[0], a[2]), placeNode: (a) => height(a[0], a[1]) };
   const drawn = () => { const log = [], was = {}; for (const k in CALLS) { was[k] = R[k]; R[k] = (...a) => { log.push([k, CALLS[k](a)]); return was[k](...a); }; } try { DF.render(); } finally { for (const k in was) R[k] = was[k]; } return log; };
 
   // a sheet over the page: cells of [label, how], how() draws one, cut from the middle of the game's canvas and scaled to fit
@@ -46,6 +49,30 @@ const K = `
   // walls at the player's back too tall to look over
   const back = [0, 6, -0.96, 12, 6, 1], WALLS = { "thick wall": [[0, 6, -2.96, 12, 6, 5]], "thin wall": [[0, 6, -0.61, 12, 6, 0.3]], "two walls": [back, [0, 6, -2.9, 12, 6, 1.5]], "slab and wall": [back, [0, 2.6, 2, 6, 0.4, 5]], "two walls that meet": [back, [-0.96, 6, 0, 1, 6, 8]] };
   const onLine = () => DF.blockRay(w, p.x, p.y + 1.1, p.z, cam.x, cam.y, cam.z) < 1;
+
+  // the moves' set-ups (docs/notes/height.md, "Air moves"). up lifts the whole of one by that many metres, on a slab whose
+  // top is at up, so a world with up 5 is the world with up 0 shifted 5 m up and nothing else
+  const seed7 = (fn) => { const was = Math.random; let s = 7; Math.random = () => (s = (s * 16807) % 2147483647) / 2147483647; try { return fn(); } finally { Math.random = was; } };
+  const slab = (up) => (up ? [[0, up, 10, 60, up, 60]] : []);
+  // side -1: a wall on the left, the face at x = 1 run along +z; side 1: on the right, the face at x = 3. The player is caught in the
+  // first step and then runs for secs
+  const prepWall = (id, up, side) => {
+    still(); world([...slab(up), [2, up + 6, 10, 2, 6, 20, null, { run: side < 0 ? "x0" : "x1" }]]); DF.setClass(id); p = G.player; at(0, up + 2, 5, (side < 0 ? 1 : -1) * Math.PI / 4); p.air = true; p.state = "air";
+    p.x = side < 0 ? 1 - p.r : 3 + p.r; p.vx = -side; p.vz = p.cls.run; p.topV = p.cls.run; p.vy = 0; cam.px = p.x; };
+  const onWall = (id, up, side, secs = 0) => { prepWall(id, up, side); down("fwd"); run(1 / 60); if (secs) run(secs); return p.state === "wall"; };
+  // on the rope { x 0, y up + 8, z 4, len 5 }, the hands d under its top and a rad off straight down toward +x
+  const onRope = (id, up, a = 0, d = 3) => {
+    still(); world(slab(up), { ropes: [{ x: 0, y: up + 8, z: 4, len: 5 }] }); DF.setClass(id); p = G.player; at(0, up + 8 - d - DF.ROPE.hands, 4, 0); p.air = true; p.state = "air"; run(1 / 60);
+    const r = p.rope; if (r && a) { r.x = r.r.x + r.d * Math.sin(a); r.y = r.r.y - r.d * Math.cos(a); r.z = r.r.z; r.vx = r.vy = r.vz = 0; } return p.state === "rope"; };
+  // the pad 0.5 m high under the player, who falls onto it from a metre over it
+  const onPad = (id, up) => { still(); world([...slab(up), [0, up + 0.5, 0, 4, 0.5, 4, null, { pad: true }]]); DF.setClass(id); p = G.player; at(0, up + 1.5, 0, 0); p.air = true; p.state = "air"; };
+  // the segments of the ropes a render draws (07m_moves.js): thin boxes of ROPE_LOOK.w
+  const segs = () => { const out = [], was = R.drawNode; R.drawNode = (n, ...a) => { if (n.prim === "box" && n.s[0] === DF.ROPE_LOOK.w && n.s[2] === n.s[0]) out.push({ p: n.p.slice(), r: n.r.slice(), s: n.s.slice() }); return was(n, ...a); }; try { DF.render(); } finally { R.drawNode = was; } return out; };
+  // how far q is from the axis of a segment of the rope, which lies along its local Y
+  const segDist = (q, n) => { const t = n.r[0], y = n.r[1], d = [Math.sin(y) * Math.sin(t), Math.cos(t), Math.cos(y) * Math.sin(t)], h = n.s[1] / 2, v = [q[0] - n.p[0], q[1] - n.p[1], q[2] - n.p[2]], k = Math.max(-h, Math.min(h, v[0] * d[0] + v[1] * d[1] + v[2] * d[2])); return Math.hypot(v[0] - d[0] * k, v[1] - d[1] * k, v[2] - d[2] * k); };
+  const frame = (n) => { for (let i = 0; i < n; i++) { run(1 / 60); DF.render(); } };
+  // the figure's own points, in the world: the corners of the torso, and the feet
+  const bodyPts = (f) => { const o = f.o, P = (n, x, y, z) => R.nodePos(n, x, y, z), pts = []; for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (const y of [0, o.th]) pts.push(P(f.chest, sx * o.w / 2, y, sz * o.d / 2)); for (const l of [f.legR, f.legL]) for (const sx of [-1, 1]) for (const sz of [-1, 1]) pts.push(P(l, sx * o.lw / 2, -o.leg, sz * o.lw / 2)); return pts; };
 `;
 const step = (name, body, shot) => jstep(name, K + body, shot);
 
@@ -273,6 +300,89 @@ export default [
       S.init(); for (const k in was) was[k](0.5); was.land(0); was.land(40); c.play = true;
     } finally { for (const k in was) S[k] = was[k]; }
     return all(c);`),
+  step("drawn at height: the moves", `
+    // a wall run, a swing and a pad's launch, on a slab 5 m up and on the floor: whatever is drawn, the one is 5 m over the other
+    // (a rope is drawn at its own top, the pad's ring at the pad's own top)
+    const c = {}, out = {};
+    const plays = {
+      wall: (id, up) => { onWall(id, up, -1); return { n: 45, y: () => p.y, on: () => p.state === "wall" }; },
+      rope: (id, up) => { onRope(id, up, 1); return { n: 45, y: () => p.y, on: () => p.state === "rope" }; },
+      pad: (id, up) => { onPad(id, up); return { n: 75, y: () => p.y, on: () => !!p.padFx } } };
+    const film = (id, play, up) => seed7(() => { const q = plays[play](id, up); G.t = 100; const shots = []; let seen = 0, rings = 0;
+      for (let i = 0; i < q.n; i++) { R.setCam(-3, p.y + 3, p.z - 5, 1, p.y + 1, p.z, 1.08); run(1 / 60); if (q.on()) seen++; if (i % 3 === 1) { const l = drawn(); shots.push(l); if (p.padFx) rings += l.filter((e) => e[0] === "ring").length; } }
+      still(); return { shots, seen, rings }; });
+    for (const id of IDS) for (const play in plays) { const a = film(id, play, 0), b = film(id, play, 5); let bad = null;
+      a.shots.forEach((l, i) => { const m = b.shots[i]; if (l.length !== m.length) bad = bad || ["count", i, l.length, m.length]; else l.forEach((e, k) => { const u = [e[1]].flat(), v = [m[k][1]].flat(); u.forEach((h, n) => { if (!near(v[n] - h, 5, 0.001)) bad = bad || [e[0], i, k, h, v[n]]; }); }); });
+      const k = id + " " + play; c[k] = bad === null && a.seen > 8 && b.seen === a.seen && (play !== "pad" || a.rings > 0); if (c[k] !== true) out[k] = [bad, a.seen, b.seen, a.rings]; }
+    return all(c, out);`),
+  step("the camera through a wall run and a swing", `
+    // the view as the rule of every case wants it, with the player on the screen in every frame, on a wall run each side, a chain of
+    // two and a swing a rad off straight down, at the rate of 30, 60 and 120 steps a second
+    const c = {}, out = {};
+    for (const side of [-1, 1]) for (const hz of [30, 60, 120]) { prepWall("tanker", 0, side); settle(0.3); down("fwd"); let on = 0; const o = watch(1.4, () => { if (p.state === "wall") on++; }, hz); const k = "wall " + side + " " + hz; c[k] = smooth(o) && !o.off && on > 0.8 * hz; out[k] = [said(o), on]; }
+    for (const hz of [30, 60, 120]) for (const a of [1, 0.4]) { onRope("tanker", 0, a); settle(0.3); let on = 0; const o = watch(3, () => { if (p.state === "rope") on++; }, hz); const k = "rope " + a + " " + hz; c[k] = smooth(o) && !o.off && on > 2.5 * hz; out[k] = [said(o), on]; }
+    return all(c, out);`),
+  step("the poses on a wall", `
+    // the body leaning out from the wall and flush to it, the near hand on it, the legs running; either side, every class. The rigged
+    // Tanker's hand is the rig's (as on the rope): it may be 0.3 m off.
+    const c = {}, out = {};
+    for (const id of IDS) for (const side of [-1, 1]) { const k = id + " " + side; const got = onWall(id, 0, side); let legs = 0; const hands = [], bodies = [], leans = [];
+      frame(14); for (let i = 0; i < 24; i++) { frame(1); const f = p.fig, r = p.wall; if (!r) break; const fx = r.nx > 0 ? r.b.x1 : r.b.x0, d = (q) => (q[0] - fx) * r.nx;
+        hands.push(Math.min(...[f.handR, f.handL].map((n) => d(R.nodePos(n, 0, 0, 0))))); bodies.push(Math.min(...bodyPts(f).map(d))); leans.push(d(R.nodePos(f.headN, 0, 0, 0)) - (d(R.nodePos(f.legR, 0, -f.o.leg, 0)) + d(R.nodePos(f.legL, 0, -f.o.leg, 0))) / 2); legs = Math.max(legs, Math.abs(f.legR.r[0]) + Math.abs(f.legL.r[0])); }
+      const lo = (a) => Math.min(...a), hi = (a) => Math.max(...a); out[k] = { hands: [+lo(hands).toFixed(3), +hi(hands).toFixed(3)], body: [+lo(bodies).toFixed(3), +hi(bodies).toFixed(3)], lean: +lo(leans).toFixed(3), legs: +legs.toFixed(2) };
+      c[k] = got && hands.length === 24 && lo(hands) >= -0.03 && hi(hands) <= (p.fig.rig ? 0.3 : 0.12) && lo(bodies) >= -0.02 && hi(bodies) <= 0.2 && lo(leans) >= 0.1 && legs > 0.8; }
+    return all(c, out);`),
+  step("upright after a wall run", `
+    // the roll of the wall's pose is gone once the run has let go, in the air and on the ground; every class, either side
+    const c = {}, out = {};
+    for (const id of IDS) for (const side of [-1, 1]) { const k = id + " " + side; const got = onWall(id, 0, side); frame(20); const on = p.fig.root.r[2];
+      let air = null; for (let i = 0; i < 180 && p.state !== "free"; i++) { frame(1); if (p.state === "air" && air === null) air = p.fig.root.r[2]; } frame(2);
+      out[k] = [+on.toFixed(3), air === null ? null : +air.toFixed(3), +p.fig.root.r[2].toFixed(3), p.state];
+      c[k] = got && Math.abs(on) > 0.1 && air === 0 && p.fig.root.r[2] === 0 && p.state === "free"; }
+    return all(c, out);`),
+  step("the poses on a rope", `
+    // both hands on the rope within 0.1 m, rest and swung either way; the figure follows the swing; every class. The rigged Tanker's hands are
+    // the rig's, on its fallback (a ruling): its shoulders are narrower than the block figure's, so they may be 0.3 m off.
+    const c = {}, out = {};
+    for (const id of IDS) for (const a of [0, 1, -1]) { const k = id + " " + a; const got = onRope(id, 0, a); frame(24); const f = p.fig, r = p.rope; if (!r) { c[k] = false; continue; }
+      const s = segs(), hs = [f.handR, f.handL].map((n) => R.nodePos(n, 0, 0, 0)), dist = hs.map((q) => Math.min(...s.map((n) => segDist(q, n)))), up = hs.map((q) => Math.abs(q[1] - r.y));
+      const foot = R.nodePos(f.legR, 0, -f.o.leg, 0), ahead = (foot[0] - p.x) * Math.sign(r.x - r.r.x || 1);
+      out[k] = { segs: s.length, dist: dist.map((v) => +v.toFixed(3)), up: up.map((v) => +v.toFixed(3)), ahead: +ahead.toFixed(2), a: +Math.atan2(Math.hypot(r.x - r.r.x, r.z - r.r.z), r.r.y - r.y).toFixed(2) };
+      c[k] = got && s.length >= 8 && dist.every((v) => v <= (f.rig ? 0.3 : 0.1)) && up.every((v) => v <= (f.rig ? 0.15 : 0.1)) && (Math.abs(r.x - r.r.x) < 0.3 || ahead > 0.15); }
+    return all(c, out);`),
+  step("the rope is drawn", `
+    // from its top to its end, straight at rest but for a sway, through the hands while held, back to hanging after
+    const c = {}, out = {}, R0 = { x: 0, y: 8, z: 4, len: 5 };
+    world([], { ropes: [R0] }); DF.setClass("tanker"); p = G.player; at(3, 0, 0, 0); G.t = 10; let s = segs(); const top = (l) => Math.max(...l.map((n) => n.p[1] + n.s[1] / 2)), bot = (l) => Math.min(...l.map((n) => n.p[1] - n.s[1] / 2)); out.rest = [s.length, +top(s).toFixed(2), +bot(s).toFixed(2)];
+    c.rest = s.length >= 8 && Math.abs(top(s) - 8) < 0.05 && Math.abs(bot(s) - 3) < 0.3;
+    const bends = []; for (let t = 10; t < 18; t += 0.5) { G.t = t; const l = segs(); bends.push(Math.max(...l.map((n) => Math.hypot(n.p[0], n.p[2] - 4)))); } out.sway = [+Math.min(...bends).toFixed(3), +Math.max(...bends).toFixed(3)];
+    c.sway = Math.max(...bends) > 0.01 && Math.max(...bends) < 0.6;
+    // none drawn by a world with none, and a world's ropes are all drawn
+    world([], { ropes: [R0, { x: 6, y: 9, z: 4, len: 4 }] }); at(3, 0, 0, 0); c.two = segs().length >= 16; world([]); c.none = segs().length === 0;
+    // held a rad off straight down: a straight line from the top through the hands, back to hanging a second after
+    onRope("fighter", 0, 1); frame(30); const r = p.rope, l = segs(); const want = Math.hypot(r.x - r.r.x, r.y - r.r.y, r.z - r.r.z); out.held = [r.d, +want.toFixed(3)];
+    const above = l.filter((n) => n.p[1] > r.y), tail = l.filter((n) => n.p[1] < r.y); out.parts = [above.length, tail.length];
+    c.held = above.length >= 4 && above.every((n) => segDist([r.r.x + (r.x - r.r.x) * (n.p[1] - r.r.y) / (r.y - r.r.y), n.p[1], r.r.z], n) < 0.1);
+    // and what is left of it hangs plumb from the hands, within 0.5 m of them, and not through the body
+    c.tail = tail.length >= 2 && tail.every((n) => Math.hypot(n.p[0] - r.x, n.p[2] - r.z) <= 0.5 && Math.PI - n.r[0] < 0.7) && tail.some((n) => Math.hypot(n.p[0] - r.x, n.p[2] - r.z) > 0.1);
+    DF.hurtPlayer(5, null, { dmg: 5, px: p.x + 2, pz: p.z }); frame(90); const after = segs(); c.back = !p.rope && after.every((n) => Math.hypot(n.p[0], n.p[2] - 4) < 0.6) && Math.abs(bot(after) - 3) < 0.3;
+    return all(c, out);`),
+  step("the pad's flash", `
+    // a ring of light on the pad's top while padFx lasts, at its height, gone after
+    const c = {}, out = {};
+    const rings = () => { const got = [], was = R.ring; R.ring = (...a) => { got.push(a); return was(...a); }; try { DF.render(); } finally { R.ring = was; } return got; };
+    for (const up of [0, 5]) { onPad("tanker", up); let at_ = null; run(2, () => { if (p.padFx) return false; }); const f = p.padFx; c["launched " + up] = !!f; if (!f) continue; const mine = rings().filter((a) => Math.abs(a[0] - f.x) < 0.01 && Math.abs(a[2] - f.z) < 0.01);
+      out["ring " + up] = mine.map((a) => [+(a[1] - f.y).toFixed(3), +a[4].toFixed(2)]); c["ring " + up] = mine.length > 0 && mine.every((a) => a[1] - f.y > 0 && a[1] - f.y < 0.3) && near(f.y, up + 0.5);
+      run(0.5); c["gone " + up] = !p.padFx && rings().filter((a) => Math.abs(a[0] - f.x) < 0.01 && Math.abs(a[2] - f.z) < 0.01).length === 0; }
+    return all(c, out);`),
+  step("How to play names the moves", `
+    // the Jump line names wall runs, ropes and pads with the jump on, and nothing of them with it off; a wall run is jumped
+    // into at a slant, the stick into the wall and along it (pushed along it alone it never catches)
+    const c = {}, q = (s) => document.querySelector(s), words = (t) => ({ run: /wall run/i.test(t), slant: /at a slant/i.test(t) && /into it and along it/i.test(t), rope: /\\brope/i.test(t), pad: /jump pad/i.test(t) });
+    DF.setJump(true); DF.show("title"); DF.openMenu("howto"); const on = q("#howJump"), got = on.textContent; c.on = !on.hidden && Object.values(words(got)).every(Boolean);
+    DF.setJump(false); DF.show("title"); DF.openMenu("howto"); const off = q("#howJump"); c.off = off.hidden && !Object.values(words(off.textContent)).some(Boolean);
+    DF.setJump(true); DF.show("title");
+    return all(c, { got });`),
   // every class at take-off, rising, falling, landing, hanging, climbing and going in over the top, from behind as the game shows it and from the side
   ...["assassin", "fighter", "tanker", "mage", "ranger", "healer", "enforcer", "sapper", "riftwalker"].map((id) =>
     step("look at " + id, `
@@ -292,5 +402,19 @@ export default [
   step("look at a cave", `
       DF.setClass("fighter"); DF.newRun(99); DF.show("play"); p = G.player; w = G.world; G.enemies = []; const c = [["standing", () => { settle(0.3); view(); }], ["top of a jump", () => { tap("jump"); frames(0.35); view(); }], ["falling", () => { frames(0.22); view(); }], ["landing", () => { frames(1, () => p.air); frames(0.03); view(); }]];
       return sheet(2, 2, c, 1);`, "t59-cave"),
+  // every class on a wall and on a rope, from behind and from the side
+  ...["assassin", "fighter", "tanker", "mage", "ranger", "healer", "enforcer", "sapper", "riftwalker"].map((id) =>
+    step("look at " + id + " on a wall", `
+      onWall("${id}", 0, -1, 0.4); DF.render(); const r = p.wall, f = p.fig, look = (dx, dz) => { R.setCam(p.x + dx * 4.2, p.y + 1.7, p.z + dz * 4.2, p.x, p.y + 1, p.z, 1.0); DF.render(); };
+      const behind = () => look(-r.tx, -r.tz), flank = () => look(r.nx * 0.82 - r.tx * 0.57, r.nz * 0.82 - r.tz * 0.57), above = () => look(-r.tx * 0.6, -r.tz * 0.6);
+      return sheet(3, 1, [["from behind, the wall on the left", behind], ["from the open side", flank], ["from behind and above", above]], 0.62);`, "t59-wall-" + id)),
+  ...["assassin", "fighter", "tanker", "mage", "ranger", "healer", "enforcer", "sapper", "riftwalker"].map((id) =>
+    step("look at " + id + " on a rope", `
+      onRope("${id}", 0, 1); frame(20); const look = (turn) => { const y = p.fig.root.r[1] + turn; R.setCam(p.x - Math.sin(y) * 4.4, p.y + 2.6, p.z - Math.cos(y) * 4.4, p.x, p.y + 1.4, p.z, 1.0); DF.render(); };
+      return sheet(3, 1, [["from behind, mid swing", () => look(0)], ["from the side", () => look(Math.PI / 2)], ["at rest, from behind", () => { onRope("${id}", 0, 0); frame(20); look(0); }]], 0.62);`, "t59-rope-" + id)),
+  step("look at a pad's flash", `
+      // just thrown from a pad, from the game's view, from the side and from above: the ring on the pad's top
+      onPad("fighter", 0); run(2, () => !p.padFx); run(0.06); const look = (dx, dy, dz) => { R.setCam(p.x + dx, dy, p.z + dz, 0, 0.6, 0, 1.0); DF.render(); };
+      return sheet(3, 1, [["from behind", () => look(0, 2.6, -5)], ["from the side", () => look(-5, 1.2, 0)], ["from above", () => look(0, 7, -2.5)]], 0.62);`, "t59-pad"),
   step("put away", `const s = document.getElementById("sheet"); if (s) s.remove(); return { pass: true };`),
 ];

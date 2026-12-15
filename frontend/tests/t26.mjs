@@ -429,6 +429,42 @@ export default [
   const out = { sealed, seal: G.seal === null, hostSeal: run.host.G.seal === null, net: DF.net() !== null };
   DF.enterHub();
   return { pass: sealed && out.seal && out.hostSeal && DF.net() === null, out };`),
+  step("the moves' numbers have steppers, kept on the device and put back by the reset", `
+  // docs/notes/dev-menu.md, "Tuning": seven rows of MOVE_TUNE after the jump's seven, under dungeon-raze.movetune
+  const c = {}, out = {}, IDS = ["WALLRUN.t", "WALLRUN.push", "WALLRUN.fallV", "ROPE.pump", "ROPE.maxA", "ROPE.hop", "JUMPPAD.h"];
+  const BASE = [1, 6, 9, 6, 1.3, 3, 4], STEP = [0.1, 0.5, 0.5, 0.5, 0.05, 0.25, 0.25];
+  const tab = (id) => DF[id.split(".")[0]], val = (id) => tab(id)[id.split(".")[1]];
+  const stored = () => localStorage.getItem("dungeon-raze.movetune");
+  DF.devTuneReset();
+  c.base = IDS.every((id, i) => val(id) === BASE[i]) && stored() === null;
+  // the dev screen shows a stepper for each, a minus and a plus and the number
+  const b = (k, d) => document.querySelector('[data-dev-tune="' + k + '"][data-dir="' + d + '"]');
+  c.rows = IDS.every((id) => b(id, -1) && b(id, 1) && document.querySelector('[data-dev-tune-value="' + id + '"]').textContent === id + " " + val(id));
+  // a step changes the table at once, both ways, by its own step
+  c.steps = IDS.every((id, i) => { const v = val(id), up = DF.devTune(id, 1), dn = DF.devTune(id, -1); return Math.abs(up - v - STEP[i]) < 1e-9 && dn === v && val(id) === v; });
+  // a click does the same and keeps it
+  b("WALLRUN.push", 1).click(); b("WALLRUN.push", 1).click(); b("ROPE.maxA", -1).click();
+  c.click = DF.WALLRUN.push === 7 && DF.ROPE.maxA === 1.25 && stored() !== null && JSON.parse(stored())["WALLRUN.push"] === 7;
+  c.shown = document.querySelector('[data-dev-tune-value="WALLRUN.push"]').textContent === "WALLRUN.push 7" && $("#devTuneText").textContent === DF.devTuneText();
+  // a reload keeps it: the load starts from the core's numbers and lays the kept ones over them
+  DF.WALLRUN.push = 6; DF.ROPE.maxA = 1.3; DF.devTuneLoad();
+  c.reloaded = DF.WALLRUN.push === 7 && DF.ROPE.maxA === 1.25 && DF.JUMPPAD.h === 4;
+  // the jump's own numbers keep their own key, and the line lists the moves after the jump's seven
+  DF.devTune("h", 1);
+  const text = DF.devTuneText(); out.text = text;
+  c.keys = stored() !== null && localStorage.getItem("dungeon-raze.jumptune") !== null && !("h" in JSON.parse(stored()));
+  c.line = text.indexOf("climb ") > -1 && IDS.every((id) => text.indexOf(id + " ") > text.indexOf("climb ")) && text.includes("WALLRUN.push 7*") && text.includes("ROPE.maxA 1.25*") && text.includes("JUMPPAD.h 4") && !text.includes("NaN");
+  // a step keeps to its range, and bad kept data is ignored
+  for (let i = 0; i < 200; i++) { DF.devTune("ROPE.hop", -1); DF.devTune("JUMPPAD.h", 1); DF.devTune("WALLRUN.t", 1); }
+  c.range = DF.ROPE.hop === 0 && DF.JUMPPAD.h === 10 && DF.WALLRUN.t === 2 && DF.devTune("ROPE.nothing", 1) === null;
+  localStorage.setItem("dungeon-raze.movetune", JSON.stringify({ "WALLRUN.t": "x", "WALLRUN.push": 99, "ROPE.pump": 9, "ROPE.dt": 1, junk: 1 })); DF.devTuneLoad();
+  c.bad = DF.WALLRUN.t === 1 && DF.WALLRUN.push === 6 && DF.ROPE.pump === 9 && DF.ROPE.dt === 1 / 240;
+  localStorage.setItem("dungeon-raze.movetune", "{not json"); DF.devTuneLoad(); c.broken = DF.ROPE.pump === 6;
+  // the reset puts the moves back with the jump's, and keeps nothing
+  DF.devTune("ROPE.hop", 1); DF.devTune("h", 1);
+  $("#devTuneReset").click();
+  c.reset = IDS.every((id, i) => val(id) === BASE[i]) && DF.JUMP.h === 1.3 && stored() === null && localStorage.getItem("dungeon-raze.jumptune") === null;
+  return { pass: Object.values(c).every(Boolean), ...c, out };`),
   step("the dev screen over the title", `
   DF.enterHub(); DF.show("title"); DF.openMenu("dev"); await draw(); await draw();
   return { pass: G.state === "dev" };`),

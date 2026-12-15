@@ -555,7 +555,7 @@ function poseBase(f, walk, amp, lean) {
   f.chest.r[1] = 0;
   f.chest.r[2] = 0;
   f.headN.r[0] = 0;
-  f.root.r[0] = 0;
+  f.root.r[0] = f.root.r[2] = 0;
   f.root.p[1] = 0;
 }
 const POSE_CH = (f) => [f.armR.r, f.armL.r, f.chest.r, f.legR.r, f.legL.r];

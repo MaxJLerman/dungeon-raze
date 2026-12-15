@@ -416,6 +416,9 @@ const RIG_FALLBACK = {
     // and no pack has a hang or a mantle; a clip for them waits for Stage 2
     hang: "no hang clip in the packs (UAL2's ClimbUp_1m is a running hop up a 1 m step that repeats, its hands at 1.1 m on frame 0): the block's ledge pose, the hands at the edge and the body let down to them",
     climb: "no mantle clip in the packs (UAL2's ClimbUp_1m is a running hop up a 1 m step that repeats): the block's climb, the hands pressing on the edge as the body rises past",
+    // a ruling (2026-12-14), as the ledge's: no pack has a wall run or a rope swing
+    wall: "no wall-run clip in the packs: the block's wallPose (07m_moves.js), rolled out from the wall with the near hand on it and the legs running",
+    rope: "no rope clip in the packs: the block's ropePose (07m_moves.js), both hands on the rope and the body hanging from them along the swing",
   },
 };
 // How long a change of state or move blends from the pose drawn before it,

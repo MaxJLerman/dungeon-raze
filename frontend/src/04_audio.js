@@ -186,6 +186,11 @@ const SFX = (() => {
       noise(0.14, 350, 1300, 0.2, "bandpass", 0.9);
       tone(0.1, 130, 210, 0.16, "sine");
     },
+    // a jump pad's throw: a rising tone and a rush
+    pad() {
+      tone(0.22, 240, 880, 0.3, "triangle");
+      noise(0.16, 700, 2600, 0.18, "bandpass", 1);
+    },
     land(drop) {
       const k = sat(drop / 6);
       tone(0.12 + 0.2 * k, 130 - 40 * k, 42, 0.3 + 0.6 * k, "sine");
@@ -198,6 +203,31 @@ const SFX = (() => {
     climb() {
       noise(0.3, 500, 1100, 0.16, "bandpass", 1.1);
       noise(0.1, 1300, 500, 0.2, "bandpass", 1.3, 0.28);
+    },
+    // the wall run: the feet slapping onto the wall, a quick step along it, and
+    // the push off it as it ends
+    wallCatch() {
+      noise(0.08, 1500, 500, 0.32, "bandpass", 1.1);
+      tone(0.08, 200, 110, 0.24, "triangle");
+    },
+    wallStep() {
+      noise(0.05, 1200, 600, 0.16, "bandpass", 1.4);
+    },
+    wallOff() {
+      noise(0.12, 600, 1500, 0.16, "bandpass", 0.9);
+    },
+    // the rope: the hands closing on it, the creak of a big swing at its peak,
+    // and letting go
+    ropeCatch() {
+      noise(0.09, 1100, 400, 0.3, "bandpass", 1.2);
+      tone(0.1, 180, 100, 0.22, "triangle");
+    },
+    ropeCreak() {
+      tone(0.32, 95, 70, 0.12, "sawtooth");
+      noise(0.28, 500, 300, 0.08, "bandpass", 3);
+    },
+    ropeOff() {
+      noise(0.1, 700, 1400, 0.14, "bandpass", 1);
     },
     hurt() {
       tone(0.25, 210, 70, 0.8, "sawtooth");

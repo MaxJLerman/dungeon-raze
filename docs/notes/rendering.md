@@ -258,6 +258,11 @@
     one must go round anticlockwise seen from outside. Drawn both ways, the inside
     filled the view. `blockFaces(sink, b)` writes a block's faces so; use it for any
     new block mesh.
+    A block with `pad` has the middle of its top in `BLOCK_LOOK.pad`, glowing
+    (`padGlow`), inside the usual rim; `07l_blocks.js` passes `pad` to a mover's mesh.
+    A face named in `run` (a wall run's) has a band of `BLOCK_LOOK.run`, glowing
+    (`runGlow`), along the middle third of its height under the rim, in place of that
+    much of its side; `07l_blocks.js` passes `run` too.
   - **Moving blocks** are not in the world's mesh (it cannot move). `drawBlocks`
     (`07l_blocks.js`, called once in `render` after `drawWorld`) gives each its own
     mesh, made once per world with `blockFaces` at the middle of its way, through
@@ -267,6 +272,12 @@
     when the world changes. A world whose blocks all move gets one empty triangle of
     `MAT.BLOCK` in its mesh, as that byte is what picks the see-through program.
     `drawRise` draws the test world's rising floor the same way (`height.md`).
+  - **Ropes and the pad's flash** (`07m_moves.js`, called in `render` beside `drawBlocks`):
+    a rope is a column of thin lit boxes (`part("box")`, `R.drawNode`, set up per frame from
+    a `WeakMap` of nodes per rope), not a mesh, as it bends; the flash is two `R.ring`s and
+    an `R.flat` on the pad's top. Neither is in the see-through rule. Their numbers are
+    `ROPE_LOOK` and `PADFX`, first guesses; the poses are `WALLPOSE` and `ROPEPOSE`
+    (`height.md`, "What is seen and heard").
   - What hides the player is thinned as a prop is: what the line of sight to them
     passes within 1.1 m over and under their middle and 0.7 m to each side.
   - `R.setSee(a, b, k)`: `k` (`cam.thin`, 0 if not given) adds the prop's own tube

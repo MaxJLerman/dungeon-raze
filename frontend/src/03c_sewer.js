@@ -1592,6 +1592,7 @@ function genSewer(seed) {
     props: [],
     sounds: null,
     blocks: [],
+    ropes: [],
     floorAt: () => 0,
   };
 }

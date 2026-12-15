@@ -44,7 +44,8 @@ function jumpOn() {
 // of, { x, z, t }, as it was over the ground; rode, how far a block has carried
 // them in this step, { x, y, z }; hang, the ledge held in "hang" and "climb",
 // else null (ledgeAt); ledgeOff, the last one let go of, as hang was;
-// ledgeCD, seconds until that one can be caught again; slide, slideStuck and
+// ledgeCD, seconds until that one can be caught again; wall, wallChain, rope,
+// ropeOff and ropeCD, the air moves' own (06k_airmove.js); slide, slideStuck and
 // sepY, the enemy whose head they came down on, the way off it that made no
 // headway, and the feet at the last separate (slidePush); and, for drawing alone,
 // stepY, how far the figure is still drawn over or under the feet after a step
@@ -63,7 +64,7 @@ const LAND = { t: 0.12, deep: 6, ease: 18 };
 const PART = 0.25;
 // The states gravity leaves alone, and those that become "air" when the ground
 // goes. Any other runs on while the player falls.
-const AFLOAT = { blink: 1, grapple: 1, execute: 1, hang: 1, climb: 1 },
+const AFLOAT = { blink: 1, grapple: 1, execute: 1, hang: 1, climb: 1, wall: 1, rope: 1 },
   TO_AIR = { free: 1, guard: 1, dtail: 1, dodge: 1 };
 
 // Puts the feet at y, at rest, and forgets any flight or press
@@ -76,7 +77,8 @@ function heightClear(p, y = 0) {
   p.runMem = { x: 0, z: 0, t: 0 };
   p.rode = { x: 0, y: 0, z: 0 };
   p.hang = p.ledgeOff = null;
-  p.ledgeCD = p.stepY = p.landT = p.landK = 0;
+  p.wall = p.wallChain = p.rope = p.ropeOff = p.padFx = null;
+  p.ledgeCD = p.ropeCD = p.stepY = p.landT = p.landK = 0;
   p.slide = p.slideStuck = null;
   p.sepY = y;
 }
@@ -90,6 +92,7 @@ function feetStep(p, y) {
 function lookStep(p, dt) {
   if (p.stepY) p.stepY = Math.abs(p.stepY) < 0.001 ? 0 : damp(p.stepY, 0, LAND.ease, dt);
   if (p.landT > 0) p.landT -= dt;
+  if (p.padFx && (p.padFx.t -= dt) <= 0) p.padFx = null;
 }
 // A press of Jump waits: in the air for a landing, on the ground for a state
 // that allows it
@@ -277,12 +280,12 @@ function airPart(w, p, dx, dz) {
 // The player's move over a step of dt, dx and dz on the flat with the knock in
 // them, and their rise or fall with it. In parts, each no longer than PART on
 // any axis, so that nothing is passed through. With edge the move ends where
-// the ground does. ix and iz are the stick's way, for a ledge it is pushed at.
-// Returns the first block touched, or null.
+// the ground does. ix and iz are the stick's way, for a ledge it is pushed at,
+// and for the air moves. Returns the first block touched, or null.
 function bodyMove(p, dx, dz, dt, edge, ix = 0, iz = 0) {
   const w = G.world;
-  // a ledge held says where the player is (hangUpdate)
-  if (p.hang) return null;
+  // a ledge or a move held says where the player is (hangUpdate, airMoveStep)
+  if (p.hang || airMoveHeld(p)) return null;
   if (!p.air && !w.blocks.length) {
     p.x += dx;
     p.z += dz;
@@ -308,13 +311,16 @@ function bodyMove(p, dx, dz, dt, edge, ix = 0, iz = 0) {
       z = p.z,
       b = air ? airPart(w, p, dx / n, dz / n) : groundPart(w, p, dx / n, dz / n, edge);
     hit = hit || b;
-    if (air && (ix || iz)) {
+    if (air) {
       // how much of the part was made before something stopped it, on either axis
       const made = (d, m) => (d ? clamp((m * n) / d, 0, 1) : 1),
         met = dx || dz ? (Math.min(made(dx, p.x - x), made(dz, p.z - z)) * dt) / n : 0,
         // the top of the flight counts too, if it lies in what is left of the part
         top = p.vy / gravity();
-      if (ledgeCatch(p, ix, iz, met) || (top > met && top <= dt / n && ledgeCatch(p, ix, iz, top))) return hit;
+      // the ledge first, with the stick alone, then the moves, which may need none
+      if ((ix || iz) && (ledgeCatch(p, ix, iz, met) || (top > met && top <= dt / n && ledgeCatch(p, ix, iz, top))))
+        return hit;
+      if (airMoveCatch(p, ix, iz, met)) return hit;
     }
     fallStep(p, dt / n, vx, vz, ry / n);
     if (p.air && !air) {
@@ -338,7 +344,10 @@ function fallStep(p, dt, vx = 0, vz = 0, ry = 0) {
     const s = footing(w, p);
     if (s) {
       if (s.y !== p.y) feetStep(p, s.y);
+      // stepping onto a pad launches, at the speed of the step (a dodge's too)
+      const onto = s.b && s.b.pad && s.b !== p.on;
       p.on = s.b;
+      if (onto) padLaunch(p, s.b, vx, vz);
     } else {
       launch(p, vx, vz);
       knockHold(p, p.vx, p.vz);
@@ -386,6 +395,8 @@ function land(p, s) {
   p.air = false;
   p.on = s.b;
   p.coyT = 0;
+  // the ground ends a chain of wall runs
+  p.wallChain = null;
   if (s.b) {
     p.vx -= blockSpeed(w, s.b, "x");
     p.vz -= blockSpeed(w, s.b, "z");
@@ -405,6 +416,8 @@ function land(p, s) {
   // a press that came in time jumps on the next step, however long that is
   if (p.jumpT > 0) p.jumpT = PRESS_T;
   landed(p, p.topY - s.y);
+  // a landing on a pad is thrown up again, at the speed it arrived with
+  if (s.b && s.b.pad) padLaunch(p, s.b);
 }
 // A landing, drop metres under the highest the feet have been: heard, from a
 // jump or from far enough up (enemyUpdate). One that is no step down off a lip
@@ -417,15 +430,17 @@ function landed(p, drop) {
   SFX.land(drop);
 }
 // What the step of the blocks does to the player, before their own: the one
-// stood on or held to carries them, and one that came up past falling feet
-// catches them. p.rode is how far they were carried, which a catch is not.
+// stood on or held to (a ledge, or what an air move holds) carries them, and one
+// that came up past falling feet catches them. p.rode is how far they were
+// carried, which a catch is not.
 function rideStep(p) {
   const { x, y, z } = p,
     stood = !p.air;
   if (p.hang) hangRide(p);
+  else if (airMoveHeld(p)) airMoveRide(p);
   // a lift that rose past hanging feet has ended the hang, and catches them now
   if (!p.hang) standRide(p);
-  const k = p.hang || stood ? 1 : 0;
+  const k = p.hang || airMoveHeld(p) || stood ? 1 : 0;
   p.rode.x = (p.x - x) * k;
   p.rode.y = (p.y - y) * k;
   p.rode.z = (p.z - z) * k;
@@ -576,6 +591,8 @@ function ledgeCatch(p, ix, iz, dt) {
   p.vx = p.vz = p.vy = p.kx = p.kz = 0;
   p.coyT = 0;
   p.leapt = false;
+  // a ledge ends a chain of wall runs
+  p.wallChain = null;
   // a dodge pressed in the air is not one that lets go
   if (p.buf === "dodge") p.buf = null;
   hangState(p, "hang");

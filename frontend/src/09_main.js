@@ -424,7 +424,7 @@ function howtoJump() {
       both(keyName(BIND.jump), "the Jump bar", pad("jump")) +
       "</b>, <b>dodge</b> with <b>" +
       both(keyName(BIND.dodge), "the Dodge button", pad("dodge")) +
-      "</b>. A jump clears a slam along the floor, not a swing. Push into a ledge you just miss to hang from it; push on, or jump, to climb, and pull away to drop."
+      "</b>. A jump clears a slam along the floor, not a swing. Push into a ledge you just miss to hang from it; push on, or jump, to climb, and pull away to drop. Jump at a wall with a blue stripe at a slant, the stick pushed into it and along it, to wall run, and Jump again to kick off; grab a rope as you pass and swing on it with the stick; a green jump pad throws you high."
     : "";
 }
 // On a phone on its side the cards are one line that scrolls sideways (the
@@ -688,6 +688,9 @@ const CAM_UP = 1.5,
 function camFollow(p, dt) {
   const y = feetY(p);
   if (!p.air || p.hang) cam.lv = y;
+  // on a rope, the level the feet hang at straight down, so a swing is followed up
+  // and down only past CAM_UP and CAM_DOWN, as a jump is
+  else if (p.rope) cam.lv = ropeRestY(p);
   const to = clamp(cam.lv, y - CAM_UP, y + CAM_DOWN),
     lag = CAM_LAG * cam.cd,
     max = (CAM_RISE + Math.abs(p.vy)) * dt;
@@ -1365,6 +1368,7 @@ window.DF = {
   startTrans,
   gateAnswer,
   enterAnswer,
+  genWorld,
   genHub,
   genSewer,
   genGrove,
@@ -1398,6 +1402,20 @@ window.DF = {
   jumpBuild,
   jumpOn,
   heightClear,
+  AFLOAT,
+  AIRMOVES,
+  airMoveHeld,
+  airMoveDrop,
+  JUMPPAD,
+  padLaunch,
+  WALLRUN,
+  wallSame,
+  ROPE,
+  ropeAt,
+  ropeRestY,
+  ROPE_LOOK,
+  BLOCK_LOOK,
+  blockSpeed,
   atkReaches,
   shotMeets,
   waveStart,

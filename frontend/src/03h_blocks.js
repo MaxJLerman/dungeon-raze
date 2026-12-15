@@ -3,10 +3,11 @@
 // A world's blocks (w.blocks) lie straight to the map's axes. Every world has the
 // list, empty but in a world of blocks, and with it empty each question below
 // gives the answer the world gave before there were blocks.
-// A block is { x0, x1, y0, y1, z0, z1, mv, dx, dy, dz }. mv is null or, for one
-// that moves, { ax, amp, per, ph, lo, hi }: it lies amp * sin(TAU * (t / per +
-// ph)) along the axis ax from its middle place, lo to hi. dx, dy and dz are how
-// far its last step took it.
+// A block is { x0, x1, y0, y1, z0, z1, mv, dx, dy, dz, run, pad }. mv is null or,
+// for one that moves, { ax, amp, per, ph, lo, hi }: it lies amp * sin(TAU * (t /
+// per + ph)) along the axis ax from its middle place, lo to hi. dx, dy and dz are
+// how far its last step took it. run is null or { x0, x1, z0, z1 }, which of its
+// faces can be run along (the wall run), and pad whether its top is a jump pad.
 // JUMP (06i_height.js) is declared after this file: read it only when a
 // function runs.
 
@@ -18,10 +19,13 @@ const BLOCK_EPS = 0.001;
 // need the most, as each push undoes most of the last.
 const BLOCK_PASSES = 100;
 
-// Blocks from [x, y, z, w, h, d, mv?]: x and z its middle, y its top, w, h and d
-// its size along x, y and z. A moving one is where its clock's 0 puts it.
+// Blocks from [x, y, z, w, h, d, mv?, more?]: x and z its middle, y its top, w, h
+// and d its size along x, y and z. A moving one is where its clock's 0 puts it.
+// more is { run, pad }, both optional: run the names of the faces that can be run
+// along, of "x0 x1 z0 z1" (as "x0 z1"), and pad true for a jump pad.
 function makeBlocks(list) {
-  return list.map(([x, y, z, w, h, d, mv = null]) => {
+  return list.map(([x, y, z, w, h, d, mv = null, more = {}]) => {
+    const run = more.run ? more.run.split(/\s+/) : null;
     const b = {
       x0: x - w / 2,
       x1: x + w / 2,
@@ -33,6 +37,8 @@ function makeBlocks(list) {
       dx: 0,
       dy: 0,
       dz: 0,
+      run: run && { x0: run.includes("x0"), x1: run.includes("x1"), z0: run.includes("z0"), z1: run.includes("z1") },
+      pad: !!more.pad,
     };
     if (mv) {
       const { ax, amp, per, ph = 0 } = mv;
@@ -456,13 +462,21 @@ const BLOCK_LOOK = {
   sideZ: hexc(0x4c5361),
   under: hexc(0x3a3f4a),
   floor: [hexc(0x23272f), hexc(0x2b303a)],
+  // the top of a jump pad, a bright green that glows more than a rim
+  pad: hexc(0x35f0a0),
+  padGlow: 0.75,
+  // a face a wall run may use: a band of its own colour along the middle third
+  // of its height
+  run: hexc(0x4fb4ff),
+  runGlow: 0.45,
   tile: 2,
 };
 // An open square world, half metres each way from 0, 0, with a flat floor at
 // the height floor, a ceiling at ceil (not drawn) and the blocks of list
 // (makeBlocks). spawn is { x, z, y }, y the height of the start (spawnY, 0 if
 // not given). labels are the world's, as the hall's ({ x, y, z, text, range,
-// rank }, rank null for a plain sign). It returns every field genWorld does,
+// rank }, rank null for a plain sign), and ropes its ropes ({ x, y, z, len }: the
+// top each hangs from and its length). It returns every field genWorld does,
 // and labels, spawnY and blockT, the moving blocks' clock. Those are not in its
 // mesh, which cannot move.
 function blockWorld({
@@ -473,6 +487,7 @@ function blockWorld({
   spawn = { x: 0, z: 0 },
   spawnYaw = 0,
   labels = [],
+  ropes = [],
 } = {}) {
   const edge = Math.ceil(half) + 3,
     W = edge * 2,
@@ -497,6 +512,7 @@ function blockWorld({
     ceilAt: () => ceil,
     floorAt: () => floor,
     blocks,
+    ropes,
     blockT: 0,
     bodies: [],
     grates: [],
@@ -545,8 +561,9 @@ function blockMesh(blocks, half, floor) {
 }
 // A block's faces into a meshSink, all MAT.BLOCK and going round anticlockwise
 // seen from outside, as the shader draws no inside of one: a light top, darker
-// sides, and a bright rim round the top's every edge, on the top and down the side
-function blockFaces(sink, { x0, x1, y0, y1, z0, z1 }) {
+// sides, a bright rim round the top's every edge, on the top and down the side,
+// and a band along each face a wall run may use (run)
+function blockFaces(sink, { x0, x1, y0, y1, z0, z1, pad, run }) {
   const K = BLOCK_LOOK,
     quad = (a, b, c, d, col, glow) => {
       sink.tri(a, b, c, col, glow, MAT.BLOCK);
@@ -561,19 +578,26 @@ function blockFaces(sink, { x0, x1, y0, y1, z0, z1 }) {
     rx = Math.min(K.rim, (x1 - x0) / 2),
     rz = Math.min(K.rim, (z1 - z0) / 2),
     yr = Math.max(y0, y1 - K.rim);
-  flat(x0 + rx, z0 + rz, x1 - rx, z1 - rz, y1, K.top);
+  flat(x0 + rx, z0 + rz, x1 - rx, z1 - rz, y1, pad ? K.pad : K.top, pad ? K.padGlow : 0);
   flat(x0, z0, x1, z0 + rz, y1, K.edge, K.glow);
   flat(x0, z1 - rz, x1, z1, y1, K.edge, K.glow);
   flat(x0, z0 + rz, x0 + rx, z1 - rz, y1, K.edge, K.glow);
   flat(x1 - rx, z0 + rz, x1, z1 - rz, y1, K.edge, K.glow);
   quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], K.under);
-  for (const [ax, az, bx, bz, col] of [
-    [x1, z0, x0, z0, K.side],
-    [x0, z1, x1, z1, K.side],
-    [x0, z0, x0, z1, K.sideZ],
-    [x1, z1, x1, z0, K.sideZ],
+  // the runnable band's bottom and top, under the rim
+  const ya = Math.min(yr, y0 + (y1 - y0) / 3),
+    yb = Math.min(yr, y0 + (2 * (y1 - y0)) / 3);
+  for (const [ax, az, bx, bz, col, face] of [
+    [x1, z0, x0, z0, K.side, "z0"],
+    [x0, z1, x1, z1, K.side, "z1"],
+    [x0, z0, x0, z1, K.sideZ, "x0"],
+    [x1, z1, x1, z0, K.sideZ, "x1"],
   ]) {
-    wall(ax, az, bx, bz, y0, yr, col);
+    if (run && run[face]) {
+      wall(ax, az, bx, bz, y0, ya, col);
+      wall(ax, az, bx, bz, ya, yb, K.run, K.runGlow);
+      wall(ax, az, bx, bz, yb, yr, col);
+    } else wall(ax, az, bx, bz, y0, yr, col);
     wall(ax, az, bx, bz, yr, y1, K.edge, K.glow);
   }
 }

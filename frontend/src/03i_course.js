@@ -43,29 +43,41 @@ function courseLane(ox, oz, fx, fz) {
       return { x0: Math.min(ax, bx), x1: Math.max(ax, bx), z0: Math.min(az, bz), z1: Math.max(az, bz) };
     },
     // a block over u0..u1 and v0..v1, its top at y, down to y0, as makeBlocks
-    // takes it; mv in the lane's axes, { ax: "u" | "v" | "y", amp, per, ph }
-    block(u0, u1, v0, v1, y, y0, mv) {
+    // takes it; mv in the lane's axes, { ax: "u" | "v" | "y", amp, per, ph };
+    // more, { run, pad }, with run's faces named in the lane's axes ("v0 u1",
+    // v0 the face at v0, facing -v), as makeBlocks takes it in the map's
+    block(u0, u1, v0, v1, y, y0, mv, more) {
       const a = this.area(u0, u1, v0, v1),
-        m = mv && { ax: axis[mv.ax][0], amp: mv.amp * axis[mv.ax][1], per: mv.per, ph: mv.ph || 0 };
-      return [(a.x0 + a.x1) / 2, y, (a.z0 + a.z1) / 2, a.x1 - a.x0, y - y0, a.z1 - a.z0, m];
+        m = mv && { ax: axis[mv.ax][0], amp: mv.amp * axis[mv.ax][1], per: mv.per, ph: mv.ph || 0 },
+        // the lane's face at an axis's low end is the map's at its low end
+        // where the two run the same way
+        face = (f) => axis[f[0]][0] + ((f[1] === "0") === (axis[f[0]][1] > 0) ? "0" : "1"),
+        b = [(a.x0 + a.x1) / 2, y, (a.z0 + a.z1) / 2, a.x1 - a.x0, y - y0, a.z1 - a.z0, m];
+      if (more) b.push({ ...more, run: more.run && more.run.split(" ").map(face).join(" ") });
+      return b;
     },
   };
 }
 // The test world (blockWorld): a middle platform at 0 with a course off each
-// side's two lanes, the last a fight. Its courses are
+// side's two lanes, the last of them a fight, and the moves' three courses in
+// the corners left free. Its courses are
 // [{ id, name, pad: { x, y, z, yaw }, box, kill, way, marks, climbs, foes, trap }]:
 // - box, { x0, x1, z0, z1 }, is where the player is in it; kill the height
 //   under which they start it over;
 // - way is the line through it, [{ x, y, z, how, b }]: how is how to get to the
 //   point from the one before ("walk", "sprint", "jump", "sprintjump", "grab"
-//   or "wait"), b the index in blocks of what it is on. A point on a moving
-//   block is where it is at the clock's 0. "wait" means: stand at the point
-//   before until this one, where its block has taken it, is within 2.5 m on
-//   the flat and JUMP.step in height, then walk to it;
+//   or "wait", or one of the moves, "wallrun", "rope" or "pad"), b the index in
+//   blocks of what it is on. A point on a moving block is where it is at the
+//   clock's 0. "wait" means: stand at the point before until this one, where
+//   its block has taken it, is within 2.5 m on the flat and JUMP.step in
+//   height, then walk to it. A move's point has via, what it uses on the way in
+//   order, each { wall } (an index in blocks), { rope } (in the world's ropes)
+//   or { pad } (in blocks);
 // - marks are the sizes it is built to, [{ kind, size, a, b, x, y, z }]: kind
 //   what is measured, a key of COURSE_SIZES or one of ferry, lift, across and
-//   tread, a and b the blocks before and after, x, y, z the middle of the edge
-//   or gap, its sign 1.2 m over it and 1 m to a side;
+//   tread, or the move a size is for (wallrun, rope or pad, with of "up" where
+//   it is a height), a and b the blocks before and after, x, y, z the middle of
+//   the edge or gap, its sign 1.2 m over it and 1 m to a side;
 // - climbs, on "rise" alone, the rising floor of each climb;
 // - foes and trap, on "fight" alone: its enemies as spawns, each with its
 //   level, lv, which courseFoes makes, and { x, y, z }, the spot where a slam
@@ -75,23 +87,30 @@ function genCourse() {
     list = [],
     labels = [],
     courses = [],
+    ropes = [],
     add = (b) => list.push(b) - 1,
     top = (i) => list[i][1];
   // the middle platform
   add([0, 0, 0, K.mid * 2, 1, K.mid * 2]);
   // Each course is built in its lane's axes (c.L) by build(c, start): blocks with
-  // c.add, which returns the index, sizes with c.mark, the way with c.go, signs
-  // with c.sign. start is its first block, level with the middle and against it.
-  // What build returns is added to the course.
+  // c.add, which returns the index, ropes with c.rope, which returns theirs,
+  // sizes with c.mark, the way with c.go, signs with c.sign. start is its first
+  // block, level with the middle and against it. What build returns is added to
+  // the course.
   const course = (id, name, L, len, wide, kill, build) => {
     const way = [],
       marks = [],
       c = {
         L,
-        add: (u0, u1, v0, v1, y, y0 = Math.min(-1, y - 1), mv) => add(L.block(u0, u1, v0, v1, y, y0, mv)),
-        go: (u, v, b, how) => {
+        add: (u0, u1, v0, v1, y, y0 = Math.min(-1, y - 1), mv, more) => add(L.block(u0, u1, v0, v1, y, y0, mv, more)),
+        // a rope hanging len from its top at (u, v) and y
+        rope: (u, v, y, len) => {
           const [x, z] = L.at(u, v);
-          way.push({ x, y: top(b), z, how, b });
+          return ropes.push({ x, y, z, len }) - 1;
+        },
+        go: (u, v, b, how, via) => {
+          const [x, z] = L.at(u, v);
+          way.push(via ? { x, y: top(b), z, how, b, via } : { x, y: top(b), z, how, b });
         },
         sign: (u, v, y, text) => {
           const [x, z] = L.at(u, v);
@@ -99,12 +118,14 @@ function genCourse() {
         },
         // by, for a size a moving block takes the player over, is its index, and
         // its top speed goes on the mark and its sign
-        mark(kind, size, a, b, u, text, { v = 0, by = null } = {}) {
+        // of, on a move's mark, is what its size is: the gap between a and b, or
+        // "up", b's top over a's
+        mark(kind, size, a, b, u, text, { v = 0, by = null, of = null } = {}) {
           const y = Math.max(top(a), top(b)),
             [x, z] = L.at(u, v),
             m = by === null ? null : list[by][6],
             speed = m ? +((Math.abs(m.amp) * TAU) / m.per).toFixed(1) : null;
-          marks.push({ kind, size, a, b, x, y, z, by, speed });
+          marks.push(of ? { kind, size, a, b, x, y, z, by, speed, of } : { kind, size, a, b, x, y, z, by, speed });
           // to each side in turn, so that signs one behind another do not cover each other
           this.sign(u, v + (marks.length % 2 ? 1 : -1), y + 1.2, text + (m ? ", " + speed + " m/s" : ""));
         },
@@ -320,6 +341,102 @@ function genCourse() {
       trap: { x: tx, y: 0, z: tz },
     };
   });
+  // The courses of the moves, one in each corner left free, each start block
+  // against the middle's corner by 0.5 m of its side. Each runs out along the
+  // map's x from the corner, and keeps to the side away from its neighbour's
+  // lane. Sized for the slowest class with the moves' first guesses (WALLRUN,
+  // ROPE, JUMPPAD), and every runnable face a block of its own: a run ends at the
+  // end of its block.
+  // The way in: two blocks level with the middle beside the start, one along
+  // each of the corner's sides, 2 m of each into the empty edge of the
+  // neighbouring lanes and 1 m clear of their blocks, so that the course's floor
+  // meets the middle along 4 m and is walked to from the middle at a glance. s
+  // is the side of the lane the middle is on (1 toward +v); the middle's side
+  // along the lane is at v = 1.5 s
+  const wayIn = (c, s) => {
+    c.add(0, 4, 2 * s, 3.5 * s, 0);
+    c.add(-2, 0, -0.5 * s, 1.5 * s, 0);
+  };
+  // 9. Wall runs: a wall beside a gap the run crosses, two walls facing across
+  // a pit (a run, a kick, a run), then a run onto a ledge. The first two runs
+  // go on past the near edge of the block they land on (the second's wall
+  // stands on it), so that every class lands 2 m or more in
+  course("walls", "9 Wall runs", courseLane(K.mid, K.mid + 1.5, 1, 0), 52, 5, K.kill, (c) => {
+    wayIn(c, -1);
+    const R = { run: "v0" },
+      L = { run: "v1" },
+      up = c.add(4, 10, -W, 4, 0),
+      w0 = c.add(6, 18.5, 4, 5, 6, -4, null, R),
+      b = c.add(15.5, 23, -W, 4, 0),
+      w1 = c.add(22, 30, 4, 5, 6, -4, null, R),
+      w2 = c.add(27, 33, -W, -1, 6, -4, null, L),
+      cc = c.add(31.5, 40, -W, 4, 0),
+      w3 = c.add(39, 46, 4, 5, 6, -4, null, R),
+      d = c.add(46, 52, -W, 4, 2.5);
+    c.go(7.5, -1.45, up, "walk");
+    c.go(20, 1, b, "wallrun", [{ wall: w0 }]);
+    c.go(20.5, -1.45, b, "walk");
+    c.go(36, 1, cc, "wallrun", [{ wall: w1 }, { wall: w2 }]);
+    c.go(37.5, -1.45, cc, "walk");
+    c.go(49, 1, d, "wallrun", [{ wall: w3 }]);
+    c.mark("wallrun", 5.5, up, b, 12.75, "Wall run gap 5.5 m");
+    c.mark("wallrun", 5, w2, w1, 28.5, "Wall run, kick 5 m, wall run", { v: 1.5 });
+    c.mark("wallrun", 8.5, b, cc, 27.25, "Wall runs, gap 8.5 m");
+    c.mark("wallrun", 6, cc, d, 43, "Wall run to a ledge 2.5 m up, gap 6 m");
+    return { box: c.L.area(0, 52, -W, 5) };
+  });
+  // 10. Ropes: one over a gap, a row of three, then one onto a runnable wall,
+  // the last turned toward -v, where the corner is empty
+  course("ropes", "10 Ropes", courseLane(K.mid, -K.mid - 1.5, 1, 0), 53, 34, K.kill, (c) => {
+    wayIn(c, 1);
+    const up = c.add(4, 9, -W, W, 0),
+      r1 = c.rope(13.25, 0, 8, 6),
+      b = c.add(17.5, 24, -W, W, 0),
+      r2 = c.rope(28, 0, 8, 6),
+      r3 = c.rope(34, 0, 8, 6),
+      r4 = c.rope(40, 0, 8, 6),
+      cc = c.add(44, 53, -W, W, 0),
+      r5 = c.rope(48.5, -6, 10, 8),
+      wall = c.add(50, 52.5, -30, -8, 14, -4, null, { run: "u0" }),
+      d = c.add(45, 50, -34, -23, 5);
+    // a slab across the last swing's line, with a slot along the wall: the run
+    // passes it, a flight straight off the rope, which would land about as far,
+    // meets it
+    c.add(41.5, 48.8, -22, -21, 14, -4);
+    c.go(6, 0, up, "walk");
+    c.go(20, 0, b, "rope", [{ rope: r1 }]);
+    c.go(21.5, 0, b, "walk");
+    c.go(47, 0, cc, "rope", [{ rope: r2 }, { rope: r3 }, { rope: r4 }]);
+    c.go(48.5, 0, cc, "walk");
+    c.go(47.5, -29, d, "rope", [{ rope: r5 }, { wall }]);
+    c.mark("rope", 8.5, up, b, 13.25, "Rope gap 8.5 m");
+    c.mark("rope", 20, b, cc, 34, "Three ropes, gap 20 m");
+    c.mark("rope", 21, cc, d, 47.5, "Rope and wall run, gap 21 m", { v: -12.5 });
+    return { box: c.L.area(0, 53, -34, W) };
+  });
+  // 11. Jump pads: one up onto a block 0.5 m under its throw, a sprint onto one
+  // across a gap to a block 3 m up, out of every jump's reach, then one up to a
+  // rope
+  course("pads", "11 Jump pads", courseLane(-K.mid, -K.mid - 1.5, -1, 0), 44, W, K.kill, (c) => {
+    wayIn(c, -1);
+    const P = { pad: true },
+      hi = JUMPPAD.h - 0.5,
+      p1 = c.add(4, 5.5, -W, W, 0, -1, null, P),
+      h = c.add(6, 14, -W, W, hi),
+      p2 = c.add(14, 15.2, -W, W, hi, hi - 1, null, P),
+      i = c.add(20.2, 27, -W, W, hi + 3),
+      p3 = c.add(27, 28.2, -W, W, hi + 3, hi + 2, null, P),
+      r = c.rope(30.5, 0, hi + 12, 4.5),
+      l = c.add(36.5, 44, -W, W, hi + 3);
+    c.go(10, 0, h, "pad", [{ pad: p1 }]);
+    c.go(8, 0, h, "walk");
+    c.go(23, 0, i, "pad", [{ pad: p2 }]);
+    c.go(24, 0, i, "walk");
+    c.go(40, 0, l, "pad", [{ pad: p3 }, { rope: r }]);
+    c.mark("pad", hi, p1, h, 6, "Pad up " + hi + " m", { of: "up" });
+    c.mark("pad", 5, p2, i, 17.7, "Pad gap 5 m, 3 m up");
+    c.mark("pad", 8.3, p3, l, 32.35, "Pad to a rope, gap 8.3 m");
+  });
   const w = blockWorld({
     half: K.half,
     floor: K.floor,
@@ -328,6 +445,7 @@ function genCourse() {
     spawn: { x: 0, z: 0, y: 0 },
     spawnYaw: 0,
     labels,
+    ropes,
   });
   w.courses = courses;
   // above the middle the player starts over at the spawn

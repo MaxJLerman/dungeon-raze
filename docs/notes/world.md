@@ -22,7 +22,10 @@
 - **Two fields for height** are on every world: `blocks`, its solid boxes (`[]`
   but in a world of blocks), and `floorAt(x, z)`, the height of its floor (0 but
   there). `blockWorld` (`03h_blocks.js`) makes a world of blocks, of the same
-  shape with `labels`, `spawnY` and `blockT` added. Read both only as
+  shape with `labels`, `spawnY` and `blockT` added. Every world also has
+  `ropes`, `[]` but in a world of blocks given some (`blockWorld({ ropes })`,
+  `{ x, y, z, len }` each: the top it hangs from and its length), for the rope
+  swing (`height.md`, "Air moves"). Read all three only as
   `height.md` says. `levelOf(w, lv)` makes the ground at one height a field of
   its own, for an enemy on it, kept on `w` as `w.levels`; with no blocks it is
   `w` (`height.md`, "Enemies on their level").
@@ -80,7 +83,10 @@
   ground, and in the air to the level they left until they are `CAM_UP` (1.5 m)
   over it or `CAM_DOWN` (0.3 m) under it, at rate 12 and never further behind than
   `CAM_LAG` (0.07) of the camera's distance, or a long fall takes the player off
-  the screen. Nobody in the air: it is 0 and the camera is where it always was.
+  the screen. On a rope (`height.md`, "The rope") the level is where the feet
+  hang straight down (`ropeRestY`), so a swing's rise is followed only past
+  `CAM_UP`, as a jump's is. Nobody in the air: it is 0 and the camera is where it
+  always was.
 - **The camera among blocks.** With `G.world.blocks` empty none of this runs, and
   the camera is the same to the last bit. Three rules:
   - **It has a place to rest, worked out from where the pivot is now**

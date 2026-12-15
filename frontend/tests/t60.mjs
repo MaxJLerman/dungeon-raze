@@ -1,8 +1,10 @@
 // The test world: its courses built to the design's sizes and signed, the
 // tower, starting a course over (a fall, the rising floor, a squeeze, a death),
-// the fight's blocks of 1.3 and 2.5 m (its foes and trap are t64's),
-// the pads all reached from the middle, pausing on a moving platform and a
-// jump off one (docs/notes/height.md, "The test world").
+// the fight's blocks of 1.3 and 2.5 m (its foes and trap are t64's), the
+// moves' courses (wall runs, ropes, jump pads) and the eight before them as they
+// were, the pads all reached from the middle, pausing on a moving platform and a
+// jump off one, and every class through every course (docs/notes/height.md, "The
+// test world").
 // Run with: JUMP=1 SCRIPT=$PWD/frontend/tests/t60.mjs node frontend/test.mjs smoke
 // Then look at frontend/shots/t60-<course>.png: every top edge must stand out from its
 // side and from the floor beyond it.
@@ -40,8 +42,37 @@ export default [
       const mv = m.by === null ? null : w.blocks[m.by].mv, speed = mv ? +((Math.abs(mv.amp) * Math.PI * 2) / mv.per).toFixed(1) : null;
       if (mv) out[key + " m/s"] = speed;
       c[key + " signed"] = (key === "tread" || (!!mv && m.speed === speed)) && w.labels.some((l) => Math.hypot(l.x - m.x, l.y - m.y, l.z - m.z) <= 2.5 && l.text.includes(String(v) + " m") && (!mv || l.text.includes(speed + " m/s"))); }
-    // every point of every way stands on its block, as it is at the clock's 0
-    c.ways = w.courses.every((k) => k.way.length > 2 && k.way.every((q) => { const b = w.blocks[q.b]; return q.y === b.y1 && q.x >= b.x0 && q.x <= b.x1 && q.z >= b.z0 && q.z <= b.z1 && ["walk", "sprint", "jump", "sprintjump", "grab", "wait"].includes(q.how); }));
+    // the moves' courses: each size a gap between the faces of a and b, or b's top over a's ("up"), on a sign that names the move
+    const MOVES = { wallrun: [[5.5, 5, 8.5, 6], "wall run"], rope: [[8.5, 20, 21], "rope"], pad: [[DF.JUMPPAD.h - 0.5, 5, 8.3], "pad"] };
+    for (const [key, [want, word]] of Object.entries(MOVES)) {
+      const ms = w.courses.flatMap((k) => k.marks).filter((m) => m.kind === key), got = ms.map((m) => { const a = w.blocks[m.a], b = w.blocks[m.b]; return m.of === "up" ? b.y1 - a.y1 : gap(a, b); });
+      out[key] = got.map((v) => +v.toFixed(3));
+      c[key] = got.length === want.length && got.every((v, i) => near(v, want[i]) && near(ms[i].size, want[i]));
+      c[key + " signed"] = ms.every((m) => w.labels.some((l) => Math.hypot(l.x - m.x, l.y - m.y, l.z - m.z) <= 2 && l.text.includes(String(m.size)) && l.text.toLowerCase().includes(word))); }
+    // what makes each move the way: the pads' blocks are out of every jump's reach (its top and the hands), and so is the rope a
+    // pad throws up to; the ledge after a wall run is 2.5 m up; a slab across the last rope's line leaves a slot along the wall no
+    // wider than a body and a half; and every runnable face is a block of its own, touching no other runnable block (a run ends
+    // at its block's end), and the world has the six ropes and three pads
+    const K9 = DF.courseOf(w, "walls"), K10 = DF.courseOf(w, "ropes"), K11 = DF.courseOf(w, "pads"), B = (k, i) => w.blocks[k.way[i].b], reach = J.h + J.reach;
+    const pm = K11.marks, R11 = w.ropes[K11.way[5].via[1].rope];
+    out.pads = pm.map((m) => +(w.blocks[m.b].y1 - w.blocks[m.a].y1).toFixed(2));
+    c["pads out of reach"] = pm[0].size > reach && w.blocks[pm[1].b].y1 - w.blocks[pm[1].a].y1 === 3 && 3 > reach && R11.y - R11.len - DF.ROPE.hands > B(K11, 4).y1 + J.h;
+    c.ledge = B(K9, 6).y1 - B(K9, 5).y1 === 2.5 && K9.way[6].how === "wallrun";
+    const wall = w.blocks[K10.way[6].via[1].wall], R5 = w.ropes[K10.way[6].via[0].rope], slab = w.blocks.find((b) => b !== wall && !b.run && b.y1 === wall.y1 && DF.courseAt(w, (b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2) === K10);
+    out.slot = slab && +(wall.x0 - slab.x1).toFixed(2); c.slot = !!slab && slab.x0 < R5.x && slab.x1 > R5.x && wall.x0 - slab.x1 > 0.9 && wall.x0 - slab.x1 < 1.5;
+    const runs = w.blocks.filter((b) => b.run);
+    c["runs whole"] = runs.length === 5 && runs.every((b) => Object.values(b.run).filter((v) => v).length === 1 && runs.every((o) => o === b || !(o.x0 <= b.x1 && b.x0 <= o.x1 && o.z0 <= b.z1 && b.z0 <= o.z1 && o.y0 <= b.y1 && b.y0 <= o.y1)));
+    c.ropes = w.ropes.length === 6 && w.blocks.filter((b) => b.pad).length === 3;
+    // every point of every way stands on its block, as it is at the clock's 0, and what a move's point goes by is there
+    const via = (v) => (v.wall !== undefined ? !!w.blocks[v.wall] && !!w.blocks[v.wall].run : v.rope !== undefined ? !!w.ropes[v.rope] : !!w.blocks[v.pad] && w.blocks[v.pad].pad);
+    c.ways = w.courses.every((k) => k.way.length > 2 && k.way.every((q) => { const b = w.blocks[q.b]; return q.y === b.y1 && q.x >= b.x0 && q.x <= b.x1 && q.z >= b.z0 && q.z <= b.z1 && ["walk", "sprint", "jump", "sprintjump", "grab", "wait"].concat(q.via ? ["wallrun", "rope", "pad"] : []).includes(q.how) && (!q.via || (q.via.length > 0 && q.via.every(via))); }));
+    // the moves' courses each start at a corner of the middle, at its level, and their floor there (the start and what touches
+    // it at that level) meets the middle's sides along 3 m or more, each block of it 1 m or more from every block of the eight
+    const side = (b) => (b.x0 === 10 || b.x1 === -10 ? Math.max(0, Math.min(b.z1, 10) - Math.max(b.z0, -10)) : 0) + (b.z0 === 10 || b.z1 === -10 ? Math.max(0, Math.min(b.x1, 10) - Math.max(b.x0, -10)) : 0);
+    const floorOf = (s) => { const got = [s]; for (let i = 0; i < got.length; i++) for (const b of w.blocks.slice(78)) if (b.y1 === 0 && !b.mv && !got.includes(b) && gap(b, got[i]) <= 1e-9) got.push(b); return got; };
+    out.ways = {};
+    c.corners = [K9, K10, K11].every((k) => { const s = B(k, 0), fl = floorOf(s), way = fl.reduce((t, b) => t + side(b), 0), clear = Math.min(...fl.flatMap((b) => w.blocks.slice(1, 78).map((e) => gap(b, e))));
+      out.ways[k.id] = [+way.toFixed(2), +clear.toFixed(2)]; return s.y1 === 0 && (s.x0 === 10 || s.x1 === -10) && way >= 3 && clear >= 1 - 1e-9; });
     // each pad in its course's box and on its start, level with the middle; no two boxes meet, nor the middle
     const inBox = (k, x, z) => x >= k.box.x0 && x <= k.box.x1 && z >= k.box.z0 && z <= k.box.z1;
     c.pads = w.courses.every((k) => inBox(k, k.pad.x, k.pad.z) && DF.courseAt(w, k.pad.x, k.pad.z) === k && DF.supportAt(w, k.pad.x, k.pad.z, 0).y === 0);
@@ -50,6 +81,26 @@ export default [
     // the rising floor's speeds
     c.rise = JSON.stringify(DF.courseOf(w, "rise").climbs.map((q) => q.v)) === JSON.stringify(S.rise);
     return all(c, out);`),
+  step("the wall runs' landings", `
+    // every class driven through walls: each landing that ends a wall run (or a chain of them) is 2 m or more from the edge of
+    // its block the flight came over
+    const c = {}, out = {};
+    for (const cls of Object.keys(DF.CLASSES)) {
+      let was = null; const lands = [];
+      const r = drive(cls, "walls", () => { const now = { air: p.air, chain: !!p.wallChain, vx: p.vx, vz: p.vz };
+        if (was && was.air && was.chain && !p.air && p.on) { const b = p.on, m = Math.abs(was.vx) >= Math.abs(was.vz) ? (was.vx > 0 ? p.x - b.x0 : b.x1 - p.x) : was.vz > 0 ? p.z - b.z0 : b.z1 - p.z;
+          lands.push({ b: w.blocks.indexOf(b), m: +m.toFixed(2) }); }
+        was = now; });
+      out[cls] = r.ok ? lands : r.why;
+      c[cls] = r.ok && lands.length >= 2 && lands.every((l) => l.m >= 2); }
+    return all(c, out);`),
+  step("the eight as they were", `
+    // the moves' courses are put after the eight: their blocks, courses and signs are as they were, and none of their blocks is
+    // runnable or a pad
+    const w0 = DF.genCourse(), fnv = (s) => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16); };
+    const got = { blocks: fnv(snap(w0.blocks.slice(0, 78))), courses: fnv(JSON.stringify(w0.courses.slice(0, 8))), labels: fnv(JSON.stringify(w0.labels.slice(0, 39))) };
+    const c = { blocks: got.blocks === "8263df67", courses: got.courses === "cbde5408", labels: got.labels === "a31621d1", plain: w0.blocks.slice(0, 78).every((b) => b.run === null && b.pad === false) };
+    return all(c, got);`),
   step("the tower", `
     const k = DF.courseOf(DF.genCourse(), "tower"), way = k.way, ys = way.map((q) => q.y), climb = Math.max(...ys) - Math.min(...ys);
     let over = 0; for (let i = 0; i < way.length; i++) for (let j = i + 1; j < way.length; j++) if (Math.hypot(way[i].x - way[j].x, way[i].z - way[j].z) < 1.5 && Math.abs(way[i].y - way[j].y) >= 3) over++;
@@ -167,6 +218,9 @@ export default [
     ["movers", 1, 0.35],
     ["rise", 0, 0.4],
     ["fight", 1, 0.3],
+    ["walls", 0, 0.3],
+    ["ropes", 0, 0.3],
+    ["pads", 0, 0.35],
   ].map(([id, i, pitch]) => look(id, i, pitch)),
   // the platforms on their way, and the rising floor come up over the first two steps, seen from the fourth looking back
   look("movers", 8, 0.35, "movers-moving", 10, "run(1.4);"),

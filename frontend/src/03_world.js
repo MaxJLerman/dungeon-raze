@@ -1117,6 +1117,7 @@ function genWorld(seed, big = false) {
     props: [],
     sounds: null,
     blocks: [],
+    ropes: [],
     floorAt: () => 0,
   };
 }
