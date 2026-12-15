@@ -1,6 +1,6 @@
 // The Lava Tower (docs/notes/height.md, "The Lava Tower"): its shape (with the doorways to the test world on its foot and top), a lane with a base
 // height, how far one falling stone sinks, the lava that waits at a landing and rises once
-// it is left, the checkpoints, being sent back by the lava, a squeeze or a death and in
+// it is left, the checkpoints (a landing's rim too), being sent back by the lava, a squeeze or a death and in
 // every state, its enemies, a pause, the top, every class through the first section, and
 // nothing of it in any other world.
 // Run with: JUMP=1 SCRIPT=$PWD/frontend/tests/t74.mjs node frontend/test.mjs smoke
@@ -119,6 +119,16 @@ export default [
     const T = tower(3, { at: 1 }); leave(); step(); put(T.lands[2]); step(); run(0.5); put(T.lands[1]); step(); put(T.lands[2]); c.early = C.lava.on && C.lava.y < LV(2); run(2); out.early = [C.lava.y, LV(2)]; c.then = C.lava.y > LV(2) && C.lava.y < LV(2) + 2 * T.secs[0].v;
     // under the landing is not on it
     tower(3); leave(); step(); const q = w.tower.lands[1]; at(q.pad.x, q.y - 4, q.pad.z); p.air = false; DF.towerUpdate(1 / 60); c.under = C.at === 0;
+    return all(c, out);`),
+  step("a landing's rim", `
+    // feet stand up to JUMP.foot outside an edge. Who comes down there with Jump pressed again leaves at the next step, their middle never over the landing: it is taken all the same, from each side and off a corner, where they are farthest out
+    const c = {}, out = {};
+    for (const hz of HZ) for (const [ex, ez] of [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, 1]]) { const k = " " + [hz, ex, ez].join("/"); tower(3); leave(hz); step(hz); const q = w.tower.lands[1], r = DF.TOWER.land / 2 + J.foot - 0.05, me = p; at(q.pad.x + ex * r, q.y + 0.4, q.pad.z + ez * r, q.pad.yaw); p.air = true; p.state = "air"; p.vx = p.vz = p.vy = 0;
+      let stood = 0, inside = false, hop = false; run(0.5, () => { if (!p.air) stood++; if (DF.blockFar(q, p.x, p.z) === 0) inside = true; if (stood && p.air && p.vy > 0) hop = true; if (!hop) tap("jump"); }, hz); still();
+      c["hops on" + k] = stood === 1 && hop && !inside && G.player === me; c["taken" + k] = C.at === 1; }
+    // hanging from its edge, or in the air over its rim or beside it under its top, is not standing on it
+    tower(3); leave(); step(); HOLD.hang(); still(); c.hangs = p.state === "hang"; run(1); c["hang is none"] = p.state === "hang" && C.at === 0;
+    for (const [k, dy] of [["over", 1.5], ["under", -2.2]]) { tower(3); leave(); step(); const q = w.tower.lands[1], x = q.x0 - (dy < 0 ? p.r + 0.05 : 0.1), me = p; at(x, q.y + dy, q.z0 - 1, 0); p.air = true; p.state = "air"; p.vx = 0; p.vy = 6; p.vz = 8; let near_ = false; run(0.4, () => { if (DF.blockFar(q, p.x, p.z) < p.r + 0.1) near_ = true; }); c[k + " went by"] = near_ && p.air && G.player === me; c[k + " is none"] = C.at === 0; }
     return all(c, out);`),
   step("sent back", `
     const c = {}, out = {};

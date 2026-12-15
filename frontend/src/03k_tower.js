@@ -75,9 +75,10 @@ function towerStones(c, from, to) {
 // walls, two to a climb. first is how long the ledge between the stretches is, and gap what
 // is open before and after the last. fence is how far back along the landing's edge the wall
 // at its inner corner goes: with the corridor's own side wall it keeps a plain jump from the
-// last stones, turned over the landing, 0.7 m or more short of the corridor. The middle of
-// that edge, where the stones' way comes in, is left open.
-const TOWER_RUSH = { ups: [2.1, 2.4], first: 3.5, gap: 1.5, fence: 2.25 };
+// last stones, turned over the landing, more than 0.5 m short of the corridor for every
+// class (t78), late off the edge too. The half of that edge the stones' way comes in by is
+// left open.
+const TOWER_RUSH = { ups: [2.1, 2.4], first: 3.5, gap: 1.5, fence: 2.75 };
 function towerRush(c, from, to) {
   const { land, rest, half: H, deep, towers, blades, walls } = YARD_RUSH,
     { ups, first, gap, fence } = TOWER_RUSH,

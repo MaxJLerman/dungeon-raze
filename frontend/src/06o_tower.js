@@ -85,6 +85,14 @@ const noKit = () => !!G.climb;
 function towerOff(p) {
   return blockFar(towerLand(), p.x, p.z) > 0;
 }
+// Whether the player stands on the landing q, whatever part of them is over it: their feet
+// hold up to JUMP.foot outside its edges, as supportAt has it. Their middle over it is not
+// asked, as who comes down on the rim with Jump pressed again is gone at the next step.
+// Nor is p.on, which is only told by their own step, after this one.
+function towerOn(p, q) {
+  const r = JUMP.foot;
+  return !p.air && sameLevel(p.y, q.y) && p.x >= q.x0 - r && p.x <= q.x1 + r && p.z >= q.z0 - r && p.z <= q.z1 + r;
+}
 // Puts the climb C at the landing it last took: the blocks at their start, a fresh player
 // on the pad, the section's enemies made anew and the lava at rest at once
 function towerStart(C) {
@@ -236,7 +244,7 @@ function towerUpdate(dt) {
   if (courseSqueezed(w, p)) return towerBack();
   lavaHeard(p, dt);
   const next = w.tower.lands[C.at + 1];
-  if (next && !p.air && sameLevel(p.y, next.y) && blockFar(next, p.x, p.z) === 0) towerTake();
+  if (next && towerOn(p, next)) towerTake();
   // a doorway on the foot or the top, back to the test world
   if (wayUnder(w, p)) {
     SFX.cross();
