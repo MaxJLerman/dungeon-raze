@@ -114,15 +114,17 @@ function climbsDisk() {
 // read it: climbs are told apart by their at. An ended climb on either is ended; one of the
 // same at on both is the better (climbPick). An open climb that has been ended on either is
 // not open; of those that are left the newest is, and an older one has been replaced (by a
-// page that began another) and is ended, as it stands. Of one open climb on both the first
-// given, this page's, is kept. The best of both is kept, as is each best climb, and so are
+// page that began another) and is ended, as it stands. Of one open climb on both the one further
+// on (its t only grows; this page's if they are level) is kept. The best of both is kept, as is each best climb, and so are
 // the newest CLIMBS_KEEP of the ended ones.
 function climbsMerge(a, b) {
   const ended = new Map(),
     put = (c) => ended.set(c.at, ended.has(c.at) ? climbPick(ended.get(c.at), c) : c),
     best = {};
   for (const c of [...a.climbs, ...b.climbs]) put(c);
-  const live = [a.open, b.open].filter((c) => c && !ended.has(c.at)).sort((x, y) => y.at - x.at),
+  // one climb open on both is the one further on: a page that has been waiting has a copy that is behind
+  const both = a.open && b.open && a.open.at === b.open.at ? [climbPick(a.open, b.open)] : [a.open, b.open],
+    live = both.filter((c) => c && !ended.has(c.at)).sort((x, y) => y.at - x.at),
     open = live[0] || null;
   for (const c of live) if (c.at !== open.at) put(c);
   for (const k of new Set([...Object.keys(a.best), ...Object.keys(b.best)])) {

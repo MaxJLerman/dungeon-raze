@@ -1074,8 +1074,9 @@ function boot() {
     // focused button (Carry on with none) and Esc stays out. Space, the dodge, answers
     // nothing.
     if (G.state === "climb") {
-      if (["Enter", "Space", "Escape", "ArrowUp", "ArrowDown"].includes(e.code)) e.preventDefault();
-      if (e.code === "ArrowUp" || e.code === "ArrowDown") enterStep(e.code === "ArrowDown" ? 1 : -1, "scr-climb");
+      if (["Enter", "Space", "Escape", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) e.preventDefault();
+      // its buttons lie in a row, so left and right move the focus as up and down do
+      if (/^Arrow(Up|Down|Left|Right)$/.test(e.code)) enterStep(e.code === "ArrowDown" || e.code === "ArrowRight" ? 1 : -1, "scr-climb");
       if (e.repeat) return;
       if (e.code === "Enter") {
         const f = document.activeElement,
@@ -1140,8 +1141,8 @@ function boot() {
   addEventListener("keyup", (e) => {
     keys[e.code] = false;
     // a browser may press the focused button when Space comes up even with
-    // its keydown held back: at the gate's question Space answers nothing
-    if (G.state === "enter" && e.code === "Space") e.preventDefault();
+    // its keydown held back: at the gate's question and the tower's Space answers nothing
+    if ((G.state === "enter" || G.state === "climb") && e.code === "Space") e.preventDefault();
   });
   addEventListener("blur", () => {
     for (const k in keys) keys[k] = false;

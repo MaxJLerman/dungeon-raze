@@ -17,7 +17,9 @@ const LAVA = { under: 8, ease: 1.5, hear: 6, warn: 4, save: 5, split: 5 };
 //   place under a landing, the seconds since, and whether it rises;
 // - t, the climb's time, always the sum of those in secs, [{ id, t, backs }]: for each
 //   section the seconds spent in it and how often the player was sent back;
-// - cls, the ids of the classes it was climbed with;
+// - cls, the ids of the classes it was climbed with, in order: the one it left the foot
+//   with, then each that is played with while the timer runs (not one only looked at on
+//   the class screen);
 // - live, whether the timer runs; done, whether the top was reached; practice, whether it
 //   is one never kept; split, the difference to the best climb, null with none to show.
 
@@ -40,7 +42,7 @@ function enterTower({ at = 0, climb = null, practice = false } = {}, w = genTowe
           began: climb.began ?? towerBegan(),
           lay,
           secs: climb.secs.map((s) => ({ ...s })),
-          cls: climb.cls.includes(OPT.cls) ? [...climb.cls] : [...climb.cls, OPT.cls],
+          cls: [...climb.cls],
           live: false,
           split: null,
         }
@@ -162,7 +164,20 @@ function towerUpdate(dt) {
   const w = G.world,
     p = G.player,
     dead = p.state === "dead";
-  if (!dead && !C.done && towerOff(p)) C.live = C.lava.on = true;
+  // the dev menu's god mode (or a run it is on for) taints the climb for good: the menu
+  // remembers it by the run, which a send-back replaces. One kept before it is ended as it
+  // stands, not left to be carried on as if it were clean.
+  if (!C.practice && DEV && DEV.noSave()) {
+    C.practice = true;
+    const o = climbOpen();
+    if (o && o.at === C.began) climbEnd(o);
+  }
+  if (!dead && !C.done && towerOff(p)) {
+    // a fresh climb is of the class it leaves the foot with, whatever was looked at before
+    if (!C.live && C.t === 0) C.cls = [OPT.cls];
+    C.live = C.lava.on = true;
+  }
+  if (C.live && !C.cls.includes(OPT.cls)) C.cls.push(OPT.cls);
   if (C.live) {
     const was = C.t;
     C.secs[C.at].t += dt;

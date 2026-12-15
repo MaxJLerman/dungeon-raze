@@ -149,7 +149,8 @@ export default [
     c.focus = document.activeElement === $("btnClimbOn") && $("btnClimbOn").hasAttribute("data-padfirst");
     const key = (code) => document.dispatchEvent(new KeyboardEvent("keydown", { code, bubbles: true }));
     key("ArrowDown"); c.down = document.activeElement === $("btnClimbNew"); key("ArrowDown"); c.down2 = document.activeElement === $("btnClimbOut"); key("ArrowDown"); c.end = document.activeElement === $("btnClimbOut"); key("ArrowUp"); key("ArrowUp"); c.up = document.activeElement === $("btnClimbOn");
-    key("Space"); c.space = G.state === "climb"; key("Enter"); cur(); C = G.climb; c.enter = G.state === "play" && !!C && C.at === 2;
+    key("Space"); c.space = G.state === "climb"; const kup = new KeyboardEvent("keyup", { code: "Space", bubbles: true, cancelable: true }); document.dispatchEvent(kup); c.spaceUp = kup.defaultPrevented && G.state === "climb";
+    key("ArrowRight"); c.right = document.activeElement === $("btnClimbNew"); key("ArrowRight"); key("ArrowLeft"); c.left = document.activeElement === $("btnClimbNew"); key("ArrowLeft"); c.leftEnd = document.activeElement === $("btnClimbOn"); key("Enter"); cur(); C = G.climb; c.enter = G.state === "play" && !!C && C.at === 2;
     DF.towerLeave(); cur(); walkIn(); await shown(); await sleep(400); key("Escape"); cur(); c.esc = G.state === "play" && G.climb === null && !G.askClimb && DF.climbOpen() !== null;
     walkIn(); await shown(); await sleep(400); $("btnClimbNew").click(); cur(); c.click = G.state === "play" && !!G.climb && G.climb.at === 0;
     return all(B(c), out);`),
@@ -181,7 +182,7 @@ export default [
     const over = (a, b) => { const p_ = r(a), q = r(b); return p_.left < q.right - 1 && q.left < p_.right - 1 && p_.top < q.bottom - 1 && q.top < p_.bottom - 1; };
     c.inside = [h, ...bs].every(inside); c.apart = !over(bs[0], bs[1]) && !over(bs[1], bs[2]) && !over(bs[0], bs[2]) && ![...bs].some((b) => over(b, h));
     c.targets = bs.every((b) => r(b).height >= 43.5 && r(b).width >= 70); c.noScroll = s.scrollHeight <= s.clientHeight + 1 && s.scrollWidth <= s.clientWidth + 1;
-    // not at the left, where the mouse comes back over Resume and Rise again, nor on the middle of the screen's width where it would lie under Start again's centre? the three are centred as a row
+    // the three lie as a row, centred, and none at the left, where the mouse comes back over Resume and Rise again
     c.centred = bs.every((b) => r(b).left > vw * 0.12) && Math.abs((r(bs[0]).left + r(bs[2]).right) / 2 - vw / 2) < vw * 0.06;
     c.words = $("climbQ").textContent.includes("section 3 of ") && bs.map((b) => b.textContent).join() === "Carry on,Start again,Stay out";
     out.size = [vw, vh]; out.boxes = [h, ...bs].map((e) => { const b = r(e); return [Math.round(b.left), Math.round(b.top), Math.round(b.width), Math.round(b.height)]; });
@@ -247,13 +248,19 @@ export default [
     DF.climbsDrop(); localStorage.setItem(KEY, JSON.stringify({ v: 1, open: good, climbs: [{ ...good, at: 5, sec: -1 }, { ...mk({ i: 7 }) }, null, 3], best: {} })); c.among = DF.climbsAll().length === 2 && DF.climbOpen().at === good.at;
     return all(B(c), out);`),
   step("another class", `
+    // a climb names the classes it was played with while its timer ran, in order: the one it left the foot with first, and not one only looked at on the class screen
     const c = {}; wide(3); fresh(); let T = tower(); c.start = C.cls.join() === "tanker";
-    DF.setClass("ranger"); c.two = C.cls.join() === "tanker,ranger" && G.climb === C && p.clsId === "ranger"; DF.setClass("tanker"); DF.setClass("ranger"); DF.setClass("tanker"); c.once = C.cls.join() === "tanker,ranger";
-    leave(); step(); put(T.lands[1]); step(); c.kept = store().open.cls.join() === "tanker,ranger" && G.climb === C && C.at === 1; DF.towerLeave(); cur();
-    // carried on with a class that is new to it, chosen before: it is in its list, and the climb is played with it
-    opened(); DF.setClass("ranger"); walkIn(); await shown(); await answer("on"); c.carried = !!C && C.cls.join() === "tanker,ranger" && p.clsId === "ranger" && C.at === 2; DF.towerLeave(); cur(); c.stored = store().open.cls.join() === "tanker,ranger";
+    DF.setClass("ranger"); c.foot = C.cls.join() === "tanker" && G.climb === C && p.clsId === "ranger";
+    leave(); step(); c.left = C.cls.join() === "ranger" && C.live;
+    DF.setClass("tanker"); step(); DF.setClass("ranger"); step(); DF.setClass("tanker"); step(); c.once = C.cls.join() === "ranger,tanker";
+    put(T.lands[1]); step(); c.kept = store().open.cls.join() === "ranger,tanker" && G.climb === C && C.at === 1; DF.towerLeave(); cur();
+    // looked at in the pause screen while it runs, and put back, is not played with
+    fresh(); T = tower(); leave(); step(); run(0.5); DF.show("pause"); document.querySelector('.card[data-cls="ranger"]').click(); document.querySelector('.card[data-cls="tanker"]').click(); DF.show("play"); step(); c.looked = C.cls.join() === "tanker";
+    // carried on with a class that is new to it, chosen before: it is added once the timer runs again, and the climb is played with it
+    opened(); DF.setClass("ranger"); walkIn(); await shown(); await answer("on"); c.carried = !!C && C.cls.join() === "tanker" && p.clsId === "ranger" && C.at === 2;
+    leave(); step(); c.carriedLive = C.cls.join() === "tanker,ranger"; DF.towerLeave(); cur(); c.stored = store().open.cls.join() === "tanker,ranger";
     // with one that is already there it is not added again
-    walkIn(); await shown(); await answer("on"); c.again = C.cls.join() === "tanker,ranger"; DF.setClass("tanker"); c.back = C.cls.join() === "tanker,ranger" && p.clsId === "tanker";
+    walkIn(); await shown(); await answer("on"); leave(); step(); c.again = C.cls.join() === "tanker,ranger"; DF.setClass("tanker"); step(); c.back = C.cls.join() === "tanker,ranger" && p.clsId === "tanker";
     // a test world has no climb to add to
     DF.towerLeave(); cur(); DF.setClass("ranger"); DF.setClass("tanker"); c.world = G.climb === null;
     return all(B(c));`),
@@ -287,6 +294,19 @@ export default [
     if (DF.DEV) { try { DF.DEV.god = true; run_({}, true); c.god = raw() === null && DF.climbsAll().length === 0 && DF.climbBest(LAY) === null; } finally { DF.DEV.god = false; } }
     // and a climb that is kept is not made not kept by what was
     run_({}, false); c.kept = !!raw() && !!DF.climbOpen();
+    // god mode on for a while and then off taints the climb for good, though the dev menu forgets it by its run at a send-back
+    if (DF.DEV) {
+      try {
+        wide(3); fresh(); const T = tower(); DF.DEV.god = true; leave(); step(); put(T.lands[1]); step(); run(1); DF.DEV.god = false; run(1.6);
+        DF.respawn(); cur(); C = G.climb; c.noSaveOff = !DF.DEV.noSave(); leave(); step(); put(T.lands[2]); step(); run(1); put(T.lands[3]); step(); c.tainted = C.practice === true && C.done === true;
+        window.dispatchEvent(new Event("pagehide")); c.godOff = raw() === null && DF.climbsAll().length === 0 && DF.climbBest(LAY) === null; DF.towerLeave(); cur();
+        // one kept before god mode touches it is ended as it stands, not left to be carried on
+        fresh(); const U = tower(); leave(); step(); put(U.lands[1]); step(); run(1); const before = store().open; c.clean = !!before && before.t > 0;
+        DF.DEV.god = true; step(); DF.DEV.god = false; run(1); put(U.lands[2]); step(); run(1);
+        const s = store(); c.ended = s.open === null && s.climbs.length === 1 && s.climbs[0].at === before.at && s.climbs[0].done === false && s.climbs[0].t === before.t && s.climbs[0].sec === before.sec;
+        DF.towerLeave(); cur(); c.after = DF.climbOpen() === null && store().open === null;
+      } finally { DF.DEV.god = false; }
+    }
     return all(B(c), out);`),
   step("two pages", `
     // the key is read again before each write: what another page wrote is merged in by a climb's at, and the newer open climb stays open
@@ -294,6 +314,9 @@ export default [
     // this page holds A open; another writes B open and E ended
     DF.climbKeep(A); other({ open: Bc, climbs: [E], best: {} }); DF.climbKeep({ ...A, t: 6 });
     let s = store(); c.newer = s.open.at === Bc.at && s.climbs.map((q) => q.at).join() === [A.at, E.at].join() && s.climbs[0].t === 6;
+    // the same climb open on both, the key's further on (another tab carried it on): this page, which has been waiting, does not write its copy back, and reads the key's
+    fresh(); const far = { ...A, t: 500, sec: 2, secs: A.secs.map((q, k) => ({ ...q, t: k < 2 ? 250 : 0 })) }; DF.climbKeep(A); other({ open: far, climbs: [], best: {} }); DF.climbKeep({ ...A, t: 6 }); s = store(); c.behind = s.open.t === 500 && s.open.sec === 2 && DF.climbOpen().t === 500;
+    fresh(); DF.climbKeep(A); other({ open: far, climbs: [], best: {} }); c.behindRead = DF.climbOpen().t === 500 && DF.climbOpen().sec === 2;
     // this page's is the newer: the other's older open climb is ended
     fresh(); DF.climbKeep(Bc); other({ open: A, climbs: [], best: {} }); DF.climbKeep({ ...Bc, t: 7 }); s = store(); c.mine = s.open.at === Bc.at && s.open.t === 7 && s.climbs.map((q) => q.at).join() === String(A.at);
     // one the other page ended stays ended

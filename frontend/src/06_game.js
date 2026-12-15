@@ -2411,8 +2411,6 @@ function setClass(id) {
   saveOpt();
   const p = G.player;
   if (!p) return;
-  // a climb of the tower names every class it was climbed with, once each, in order
-  if (G.climb && !G.climb.cls.includes(id)) G.climb.cls.push(id);
   // the tiers' lengths change with the class; the class already in play
   // changes nothing
   if (p.cls !== CLASSES[id]) scoreBreak();
