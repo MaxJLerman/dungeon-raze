@@ -1044,6 +1044,90 @@
     (`height.md`, "Why `along` 1.5"). And the figure stayed rolled after a run, as
     nothing put the wall pose's roll back; `poseBase` now does. t68 "at a slant"
     and t59 "upright after a wall run" are the tests.
+- Branch `feat/obstacle-pieces` (2026-12-15, off `main` at `12af1a6`) is project 2
+  of the same spec, with a design of its own,
+  `docs/superpowers/specs/2026-12-15-obstacle-pieces-design.md`, planned in
+  `docs/superpowers/plans/2026-12-15-obstacle-pieces.md`. Obstacles any world of
+  blocks can place, and a second test world with the five courses the owner asked
+  for. They push and do no damage; falls send the player back. The detail is in
+  `height.md` ("Obstacle pieces", "The Obstacle Yard") and `rendering.md`
+  ("Blocks"), with pointers from `world.md`, `zones.md`, `enemies.md` and
+  `dev-menu.md`. What it built:
+  - **Three new ways for a block to move** (`03h_blocks.js`): a stream goes one way
+    and starts over, a falling stone goes once stood on and comes back, a door goes
+    down for a player who is near and could see it. A fake door rattles and stays. An
+    enemy can be posted behind a door and sleeps until it opens.
+  - **Hazards** (`w.hazards`, `06n_pieces.js`), which only hit or push: blades and
+    rollers, guns (an arrow or a cannonball) and gusts of wind. They are drawn, with
+    the stones, doors, lava and doorways, by `07n_pieces.js`.
+  - **The Obstacle Yard** (`03j_yard.js`), through a doorway behind the test world's
+    spawn and by a row of buttons in the dev menu: `corridor`, `stones`, `bridge`,
+    `maze` and `bob`. Every class gets through all five on keys alone, in 7 to 23 s.
+  - Tests: `t70` to `t73` are new, and `t60` has a step for the kit both worlds are
+    built with. A world with none of the parts plays as before: t22's hashes, t57's
+    `GOLD` and the test world's eleven courses did not move.
+  - **Decided on the way** (Claude's calls, the owner can overrule each):
+    - A door opens only for a player with a clear line to it. By distance alone it
+      opened through the maze's walls and let out the husk behind.
+    - A blade or a shot met in a dodge's safe time is spent: a blade takes longer to
+      go by than a dodge is safe, so it hit the player who had just dodged it.
+    - A shot hits only with no block between it and the player, as a ball's reach is
+      wider than a thin wall.
+    - A player who guards in god mode is still slid 0.4 m by a blade, as by any attack.
+    - Rollers are 2.6 m apart, not 3: at 3 m, hops on the spot pass them. The floor
+      under them is out for 8 m, as on a whole floor a sprint, a guard or dodges did.
+    - In the corridor a slot before the first landing takes the walls as they come up,
+      since they threw a player over the next stretch. The pit is 3 m long, and every
+      leg can be run without being touched, by the bumps either.
+    - A stream has a look of its own (dark plates, pale chevrons) and a sound as it
+      goes by: the design asks for both and no task of the plan had them.
+    - The doorway does not take a player who has just come through one until they let
+      the move go, as with Back held they went to and fro without end.
+    - No course can be skipped from the one beside it: fences 8.6 m high by `stones`
+      and `bob`, butts of 3.6 m on the bridge, and higher and longer outer walls on
+      the maze.
+    - The wind's numbers stayed as planned. A gust alone or a ball alone leaves who
+      stands in the middle of a plank on it, with 0.15 m to spare for the gust, so the
+      two never push the same way within 1 s.
+  - **Known and left as it is:**
+    - The squeeze rule (a player pinned by a moving block starts over) runs only with
+      `G.course`. Elsewhere they are left in the block. **Project 3 needs it in its
+      own world.**
+    - A type that wakes by its own rule (the crawler, the grabber) cannot be posted
+      behind a door.
+    - The tests of what can be skipped leave out class tools (Blink, Grapple and the
+      rest).
+    - An older bug, on `main` and not fixed here: `drawRise` is declared twice, in
+      `07e_motherfx.js` and `07l_blocks.js`. The later one wins, so the Pale Mother's
+      growths rise without their dirt and their ring.
+  - **Waiting on the owner:** play the five courses on keyboard, controller and
+    phone, and say of each whether it is fair, too hard or too easy. Every number is
+    a first guess. The questions:
+    - `corridor`: the wall run over the rollers needs a jump off the wall about 0.85 s
+      in, and no sign says so. Should one? And its second stretch, blades and arrows,
+      cannot be failed, as a hit only pushes. Is that right?
+    - `bridge`: is it too easy at a walk? A driver that steers for the middle of the
+      next plank gets across each gap at 85 of 100 moments or more.
+    - `maze`: with a wall at the player's back the camera rises over the walls and
+      shows the maze from above. Is that a help or a cheat? A fake also shows by
+      staying shut, as every real door of a room opens by its middle.
+    - `bob`: the design has the slowest class, the Tanker, clear a gap only from high
+      to low, but it also crosses from level on a platform that is rising, as its
+      speed adds to the jump. No size of gap stops that. Keep it, as it rewards timing?
+    - Doors: a sprint reaches one about 0.2 s before it is down and is stopped by it.
+    - The fences hide the later courses from the spawn. Does that matter?
+    - Nobody has heard any of the sounds.
+    - On a phone: the frame rate. The Yard draws 44 to 84 calls from its pads and 90
+      at most in the maze, against 17 to 22 in the test world, and a door opening in
+      the maze costs 3 ms on the owner's Mac, 8 the first time. Neither was measured on
+      a phone.
+  - **Next:** the five extras (a wall with a hole, a collapsing floor, blinking
+    platforms, wrecking balls, crushers) are the next plan, on the Yard's other side,
+    once the owner has played these. Project 3, the Lava Tower, follows.
+  - The last task ran `t54` and `t56` to `t73` (`JUMP=1`), `t55` on all 12 devices,
+    `t59` with rigged figures too, `t6`, `t9` to `t12`, `t20` to `t22`, `t24`, `t26`,
+    `t26-build`, `t28`, `t31`, `t33`, `t35` and `t36`: all passed. The Mac had a
+    controller plugged in, which plays in headless runs, so they ran with it hidden.
 - Decided on 2026-12-12, with the owner: **no React (or other UI framework)
   for now**, even with the Hono backend coming (`backend.md`). The reasons:
   - The page's UI is eleven screens of fixed markup in the template, switched
@@ -1128,8 +1212,11 @@
    published page since `feat/jump-live`: Space (Dodge on C), Cross or A, a Jump
    bar on a phone, and the test world from the class screen. Next is the
    owner's verdict on its feel, from the courses of the test world, with the
-   tuning line sent back. Then project 2, with a design of its own: co-op with
-   height (on the wire, judged by the host), the bosses a jump makes easier
+   tuning line sent back. The air moves (`feat/air-moves`) and the first five
+   obstacle pieces (`feat/obstacle-pieces`) are built on it and wait on the owner
+   too; the five extras and the Lava Tower follow them. Then the jump's project 2,
+   with a design of its own: co-op with height (on the wire, judged by the host),
+   the bosses a jump makes easier
    retuned (the Warden first), and the test world as a training room off the
    hall for every player (looks, signs, a timer and best times). Left for later by the design: a crouch,
    air attacks and plunges, enemies that jump or climb, a sprint slide, wall

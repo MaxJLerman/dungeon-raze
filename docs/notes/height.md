@@ -10,7 +10,9 @@ courses (eight, and three since for the air moves) and the dev menu's steppers f
 height both ways, with bodies solid in height ("Fights"); enemies that keep to
 a level of their own among blocks and take cover from a player out of their
 reach ("Enemies on their level"); and the classes' own moves among blocks and
-over gaps ("Classes' moves").
+over gaps ("Classes' moves"). Two more projects were built on it, each with a design
+of its own: the air moves ("Air moves") and the obstacle pieces ("Obstacle pieces", "The
+Obstacle Yard").
 
 It is in every build, the published page too, since `feat/jump-live`
 (2026-12-12): the owner asked for it there to test it on a phone away from
@@ -274,8 +276,8 @@ number here is a first guess** until the owner's tuning line comes back.
   past falling feet catches them. This must come before support is asked for, as
   `supportAt` ignores a top over the feet.
 - **A player crushed by a moving block** is pushed out, and stays finite, but may
-  overlap it for some steps and then be thrown up to 1.8 m. In the test world the
-  squeeze rule ("The test world") acts first; in any other world of blocks nothing
+  overlap it for some steps and then be thrown up to 1.8 m. In the test world and
+  the Yard the squeeze rule ("The test world") acts first; in any other world of blocks nothing
   does.
 - **Noise.** A landing from a jump, or from `JUMP.noise` (1 m) or more, is heard
   for `NOISE_T` (0.2 s) as a sprint is, 7.5 m from behind. `landed(p, drop)` is
@@ -733,7 +735,7 @@ over. Any world of blocks may place one: nothing here knows of a course.
     push takes a body out past its side, as into an alcove, has not squeezed it.
   - **For dungeon makers.** A player shoved is moved by the push out of blocks, so a
     stream must go less than the body's radius in the longest step: under 9 m/s (0.45 m
-    in 0.05 s). The squeeze rule is the test world's: in a world without it a
+    in 0.05 s). The squeeze rule runs only with `G.course`, so in the test world and the Yard: in a world without it a
     player pinned by a stream is left in it, as by any moving block. A stream 4.5 m high
     comes up at 21 m/s, and a jump off its top then adds that: start it where nobody can
     stand. The ground it sinks into hides only as deep as it is: a 4.5 m wall under a
@@ -762,7 +764,7 @@ over. Any world of blocks may place one: nothing here knows of a course.
     their own step is made, threw them out of its side.
   - Where it goes into ground less than `depth` down it sets its rider down there (`setDown`).
   - **The squeeze rule** judges its fall as a lift's: one that comes down on a player who has no
-    way out from under it starts them over. Outside the test world nothing does, and they
+    way out from under it starts them over. Without `G.course` nothing does, and they
     are pushed out from under it.
   - **For dungeon makers.** A jump off one on its way up adds its 8.3 m/s, so it goes about
     5.9 m up. Leave 1.8 m free over its place. Enemies' levels leave it out, so no enemy walks on one.
@@ -866,7 +868,7 @@ over. Any world of blocks may place one: nothing here knows of a course.
 - **Heard**: `hazardHeard`, within `DANGER.hear` (20 m, height counted) of the muzzle or the box. `SFX.arrow()`, `SFX.cannon()`, and
   `SFX.gust(k)`, one short puff every `WIND.puff` (0.15 s) from the warning to the gust's end, so that no sound goes on in a pause. Not
   yet judged by ear.
-- Tests `t70`, `t71` and `t72`, below. They are played in the Obstacle Yard (below, and t73).
+- The pieces are tested by `t70`, `t71` and `t72`, and played in the Obstacle Yard, which `t73` tests.
 
 ## A world of blocks
 
@@ -911,7 +913,7 @@ over. Any world of blocks may place one: nothing here knows of a course.
   fixed:** the tests drive every course from its `way`, and the three are 9 to 11,
   after the eight, whose blocks, pads, boxes and signs did not move (t60).
 - A course is `{ id, name, pad: { x, y, z, yaw }, box, kill, way, marks }`, `rise`
-  has `climbs`, and `fight` has `foes` and `trap`. A course's `build` may return
+  has `climbs`, and `fight` has `foes` and `trap` (in the Yard, `maze` has `foes` and all five `lava`). A course's `build` may return
   its own `box` (the fight's is wider than its lane, toward +z, where nothing
   lies). `courseOf(w, id)` and `courseAt(w, x, z)` (by `box`) find
   one. A course is built in its lane's own axes (`courseLane`: `u` out from the
@@ -1098,13 +1100,13 @@ over. Any world of blocks may place one: nothing here knows of a course.
   z -30, facing +z, with the doorway back 8 m behind them. The courses run toward +x, each in the lane `courseLane(6, z, 1, 0)`.
   `kill` is -3 and the floor -12, so a stone, which sinks 5 m, never leaves anyone riding it.
 
-| Id | Sign | z | |
-| --- | --- | --- | --- |
-| `corridor` | 1 Rushing corridor | -30 | built |
-| `stones` | 2 Falling stones | -14 | built |
-| `bridge` | 3 Swaying bridge | 0 | built |
-| `maze` | 4 Door maze | 16 | built |
-| `bob` | 5 Bobbing platforms | 32 | built |
+| Id | Sign | z |
+| --- | --- | --- |
+| `corridor` | 1 Rushing corridor | -30 |
+| `stones` | 2 Falling stones | -14 |
+| `bridge` | 3 Swaying bridge | 0 |
+| `maze` | 4 Door maze | 16 |
+| `bob` | 5 Bobbing platforms | 32 |
 
   **The ids and their order are fixed.** The -x side is kept for five more (a wall with a hole, a collapsing floor,
   blinking platforms, wrecking balls, crushers).
@@ -1229,14 +1231,13 @@ over. Any world of blocks may place one: nothing here knows of a course.
   blows and no ball will cross that plank as they land, then jumps. Its `how` `"bob"` stands at the point before until the top stood on is 4 m or more over the next, then sprints and jumps.
   `"dash"` (the corridor's) rehearses each leg from every 0.05 s of the stream's turn, waits in hiding for an opening, sprints to the next place and jumps what comes low. Nothing of the stream touches any class on the way.
 - **What it costs.** On the owner's Mac, headless: a step of the game 0.04 ms on average in `stones`, `bridge` and `bob`, 0.07 in `corridor` and 0.02 in `maze`, 0.4 at worst, as in the test world, **but for the step in which a door opens in the maze**:
-  its level is made again, 3 ms and 8 the first time.
+  its level is made again, 3 ms and 8 the first time. (t73 prints about 0.45 for `maze`, as it starts the course over for each leg, so doors open far more often than in play.)
   Draws from a pad, with all five built: 44 at `corridor` (28 from inside it), 57 at `stones`, 73 at `bridge` (47 from out on it), **84 at `maze`** (47 to 76 facing out from its rooms, 90 at most), 51 at `bob`, 63 from the middle, and up to 3 fewer from run to run, where the test world has 17 to 22. Each falling stone is one draw, as
   each mover is, a pool one (under 1000 triangles), a doorway one, **a door one** (its frame in it; two while it goes down) and each husk of the maze 9, though walls hide it. The cave draws 50 to 120. Not measured on a phone.
-- The Yard is made once more when the dev menu loads, for its courses' names, as the test world is.
 
 ## Tuning (`frontend/src/dev/30_jump.js`)
 
-- Seven numbers of `JUMP` have steppers on the dev screen, under the test world's row:
+- Seven numbers of `JUMP` have steppers on the dev screen, under the Yard's row:
   `h`, `air`, `steer`, `late`, `early`, `reach` and `climb`. They act at once (`gravity()`
   and `leapV()` read `JUMP` each step), are kept on the device under
   `dungeon-raze.jumptune` until "Reset the numbers", and a line of text lists all seven for
