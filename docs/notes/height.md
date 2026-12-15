@@ -818,6 +818,39 @@ over. Any world of blocks may place one: nothing here knows of a course.
     at 2.5 to 3 m apart, but **hops on the spot, one over each, do at 2.7 m or more** (each has 0.08 s to be
     timed in), and at 2.5 and 2.6 m nothing did. A wall run from 26 degrees off the wall passes over three
     3 m apart; from 45 degrees the Tanker's run comes down on one of them unless they kick off.
+- **When a gun fires and a gust begins**: each time the clock passes `(n + ph) * every`
+  (`hazardRounds`), so a bigger `ph` is later. Nothing comes round for a time before the clock's 0 or at it:
+  with `ph` 0 the first is at `every`. The warning runs up to that moment (`hazardWarn`, 0 to 1), so
+  **`ph * every` must be at least the warning**, or the first after a start over has less of one.
+- **A gun**, `{ kind: "gun", shot: "arrow" | "ball", x, y, z, yaw, every, ph, lv, dmg }` (`GUN`, first guesses), fires from
+  its muzzle `(x, y, z)` along `yaw`. It counts its shots (`h.shots`), so each time passed is fired once at any step.
+  - **A shot is the game's own**, in `G.projs`, flown and judged by `projUpdate`: `own: "e"`, `src: null`, `dmg` 0,
+    `lv` the gun's level, and three fields of its own. `hr` is its reach on the flat (0.8 m for any other shot), `kb`
+    its push, and `past` is set once it is dodged. Shots of the game's enemies have none and are as they were.
+  - One with `hr` is asked all along its step (`shotFar`), so it hits alike at any rate. One met in a dodge's safe
+    time goes by for good: a ball takes 0.2 s to pass a player and a dodge is safe for 0.15 s.
+  - Parried it is the player's, as any shot: 30 damage, back the way it came, as there is no shooter. Through a
+    rift it is the player's too, but keeps its own `dmg`, so with 0 it only adds posture. Until then enemies are let be.
+  - It is seen a step late at most, and moves in the step it is fired in, as `hazardsStep` comes before `projUpdate`.
+  - **For dungeon makers.** Put the muzzle flush with a block's face or out of it, never inside, or each shot stops at once; the
+    barrel runs back 1.35 m (a cannon) or 0.54 m (an arrow's gun) from it. `lv` must be the level of the ground it fires
+    over: a player standing on that is met whatever the shot's height (`shotMeets`). An arrow 1 m up is jumped. A standing
+    player is moved about 0.6 m by an arrow and 1.25 m by a ball. One that meets nothing flies `GUN.life` (4 s: 72 m, 36 m).
+- **Wind**, `{ kind: "wind", x0, x1, y0, y1, z0, z1, dx, dz, v, every, ph }` (`WIND`, first guesses), blows in gusts toward `(dx, dz)`,
+  which must be of length 1: `blow` (1.5 s), climbing to `v` over `ramp` (0.3 s) and falling over the last. `every` must be over
+  `warn + blow` (2.5 s).
+  - **`windPush(w, p, t0, t1)`** is how far it moves the player between two clocks, `[x, z]` in metres: the exact area
+    (`windBlown`), so it is the same at any rate. `playerUpdate` asks it for the step the clock has just made. In the air all of it, 3 m a gust,
+    and on the ground `ground` (0.5) of it, 1.5 m, as the player is at that step.
+  - None outside the box (their middle on the flat, any of their body in height), rooted, or in a state of `AFLOAT`: a ledge, a
+    wall run, a rope. God mode does not stop it, as it is no hit.
+  - **It is a way, not a speed.** `bodyMove` takes it apart from the rest (`wx`, `wz`), so it meets blocks as any move does but is in no
+    take-off speed (`p.topV`, `p.vx`), pad's throw or wall run, nor held by `knockHold`. The speed kept after flying into a block has it
+    taken off. Whatever else comes to read how far `bodyMove` went must take it off too.
+  - It moves a player off an edge, and they fall with no speed of their own.
+- **Heard**: `hazardHeard`, within `DANGER.hear` (20 m, height counted) of the muzzle or the box. `SFX.arrow()`, `SFX.cannon()`, and
+  `SFX.gust(k)`, one short puff every `WIND.puff` (0.15 s) from the warning to the gust's end, so that no sound goes on in a pause. Not
+  yet judged by ear.
 - Tests `t70`, `t71` and `t72`, below.
 
 ## A world of blocks
@@ -1589,7 +1622,7 @@ over. Any world of blocks may place one: nothing here knows of a course.
   comes through once the door opens; "starts over", with the level's field; and "pause". Its
   `stuck()` is the invariant: never in a block by more than a lip, nor under the floor.
   Shots `t71-stones.png` (the left one set off) and `t71-doors.png` (a real and a fake, alike).
-- `JUMP=1 SCRIPT=$PWD/frontend/tests/t72.mjs node frontend/test.mjs smoke`: hazards and blades, at 20,
+- `JUMP=1 SCRIPT=$PWD/frontend/tests/t72.mjs node frontend/test.mjs smoke`: hazards, at 20,
   30, 60 and 120 steps a second. "shapes": `hazards` in every world; "blade moves": where `mvAt` says;
   "blade hits": as its edge reaches the body, the knock along its travel; "blade met at speed": a thin one
   at 30 to 180 m/s, 1.5 m a step at every rate, and a sprint at it, which close by more in a step than both are
@@ -1601,6 +1634,15 @@ over. Any world of blocks may place one: nothing here knows of a course.
   "starts over"; "pause"; and "drawn": a blade's matrix is a turn about its middle, and every other
   mesh of `drawMesh` is only moved. Shot `t72-blades.png` (a blade and a roller by a plain block: red-hot
   teeth, with their light on the floor).
+  Guns: "gun's clock": one shot for each time, with odd steps and more than one time in a step too; "gun's flash"; "shots":
+  the knock, 0.03 m inside and outside its reach from 12 starts over half a step, a block in the way, a muzzle flush with one, under a jump; "shots
+  parried": past a husk, then back into it; "shots in every state": off a ledge, block, from behind, 14 dodges each,
+  dead and god mode. Wind: "gust": against the gust's area written out again, at each step; "gust's warning"; "gust and jump":
+  a jump across, with and against it, its landing worked out from the last step in the air (a flight of a whole number of steps ends
+  in either of two by a rounding), off an edge, and along a wall; "gust holds off": a ledge, a wall run and a rope
+  as in still air to the last digit, each side of the box, rooted; "no edge creep": off an edge, at the rim, at a wall, in a corner, at the
+  world's edge. Both: starting over, a pause, heard. Shots `t72-cannon.png` (a lit muzzle, a ball and an arrow in the air) and `t72-gust.png`
+  (faint streaks across the player's way).
 - `FIGS=rigged JUMP=1 SCRIPT=$PWD/frontend/tests/t50.mjs node frontend/test.mjs hub`: the rigged Tanker's
   jump among its other steps (`characters.md`, "Clips and moves"): the air and the landing
   on clips with the root at `p.y`, hanging and climbing on the fallback with the hands at

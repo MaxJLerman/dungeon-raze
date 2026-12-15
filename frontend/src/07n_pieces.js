@@ -49,7 +49,32 @@ const STONE_LOOK = {
     hotGlow: 0.3,
     tipGlow: 0.9,
     light: [1, 0.3, 0.08],
-  };
+  },
+  // a gun's barrel of sides faces: along it from the muzzle back, [metres back, radius,
+  // red-hot] for a cannon, an arrow's being small of that size. bore is the hole's
+  // radius. The flash grows to flash metres. A cannon's ball is ball metres across.
+  GUN_LOOK = {
+    sides: 14,
+    barrel: [
+      [0, 0.6, true],
+      [0.18, 0.6, true],
+      [0.18, 0.5, false],
+      [1.1, 0.58, false],
+      [1.35, 0.36, false],
+    ],
+    bore: 0.46,
+    small: 0.4,
+    hole: hexc(0x0c0809),
+    flash: 1.1,
+    light: [1, 0.5, 0.14],
+    ball: 0.86,
+    iron: hexc(0x5a1a10),
+    ember: [0.55, 0.1, 0.02],
+  },
+  // wind is pale streaks: one to each per cubic metres of its box, least to most of
+  // them, each as long as len seconds of their own speed and wide across, dim while the
+  // gust is only on its way
+  WIND_LOOK = { per: 5, least: 14, most: 70, speed: 8, len: [0.12, 0.4], wide: 0.035, c: [0.62, 0.8, 1], dim: 0.55, fade: 1 };
 // A plain box of one colour into a meshSink, all MAT.BLOCK, its faces going round
 // anticlockwise seen from outside as blockFaces's do
 function boxFaces(sink, { x0, x1, y0, y1, z0, z1 }, col, glow = 0) {
@@ -214,9 +239,126 @@ function drawBlade(h, mesh) {
   }
 }
 
+// ---- guns ----
+// The mesh of the gun h, its muzzle at 0 and its barrel running back from it
+function gunMesh(h) {
+  const K = GUN_LOOK,
+    size = h.shot === "ball" ? 1 : K.small,
+    sink = meshSink(),
+    [fx, fz] = [Math.sin(h.yaw), Math.cos(h.yaw)],
+    // the point back metres behind the muzzle, d from the middle line, side i
+    at = (back, d, i) => {
+      const a = (i / K.sides) * TAU,
+        s = Math.cos(a) * d * size,
+        b = back * size;
+      return [fz * s - fx * b, Math.sin(a) * d * size, -fx * s - fz * b];
+    },
+    tri = (a, b, c, col, glow) => sink.tri(a, b, c, col, glow, MAT.BLOCK),
+    last = K.barrel[K.barrel.length - 1];
+  for (let i = 0; i < K.sides; i++) {
+    for (let k = 1; k < K.barrel.length; k++) {
+      const [b0, r0] = K.barrel[k - 1],
+        [b1, r1, hot] = K.barrel[k],
+        col = hot ? BLADE_LOOK.hot : i % 2 ? BLADE_LOOK.face : BLADE_LOOK.body,
+        glow = hot ? BLADE_LOOK.hotGlow : 0;
+      tri(at(b1, r1, i), at(b1, r1, i + 1), at(b0, r0, i + 1), col, glow);
+      tri(at(b1, r1, i), at(b0, r0, i + 1), at(b0, r0, i), col, glow);
+    }
+    // the lip round the hole, the hole, and the back end
+    const lip = K.barrel[0][1];
+    tri(at(0, K.bore, i), at(0, lip, i), at(0, lip, i + 1), BLADE_LOOK.tip, BLADE_LOOK.hotGlow);
+    tri(at(0, K.bore, i), at(0, lip, i + 1), at(0, K.bore, i + 1), BLADE_LOOK.tip, BLADE_LOOK.hotGlow);
+    tri(at(0, 0, 0), at(0, K.bore, i), at(0, K.bore, i + 1), K.hole, 0);
+    tri(at(last[0], 0, 0), at(last[0], last[1], i + 1), at(last[0], last[1], i), BLADE_LOOK.body, 0);
+  }
+  return sinkMesh(sink);
+}
+// A gun, and the flash that grows in its muzzle until it fires
+function drawGun(h, mesh) {
+  const K = GUN_LOOK,
+    size = h.shot === "ball" ? 1 : K.small,
+    far = 2 * size,
+    { x, y, z } = h;
+  if (!R.boxVisible([x - far, y - far, z - far, x + far, y + far, z + far])) return;
+  R.drawMesh(mesh, x, y, z);
+  const k = gunWarn(h, G.world.blockT);
+  if (!k) return;
+  const [r, g, b] = K.light,
+    s = K.flash * size * (0.25 + 0.75 * k),
+    fx = x + Math.sin(h.yaw) * 0.12,
+    fz = z + Math.cos(h.yaw) * 0.12;
+  R.sprite(fx, y, fz, s, r, g, b, 1.2 * k);
+  R.sprite(fx, y, fz, s * 0.4, 1, 0.9, 0.6, 1.8 * k);
+}
+// A cannon's ball in the air: red-hot iron in its own glow, with sparks behind it
+let ballNode = null;
+function drawBall(pr) {
+  const K = GUN_LOOK,
+    [r, g, b] = pr.c;
+  if (!ballNode) {
+    ballNode = part("sph", K.iron, K.ball, K.ball, K.ball);
+    ballNode.em = K.ember;
+  }
+  ballNode.p = [pr.x, pr.y, pr.z];
+  R.drawNode(ballNode, [r * 0.8, g * 0.8, b * 0.8]);
+  R.sprite(pr.x, pr.y, pr.z, K.ball * 1.1, r, g, b, 0.5);
+  for (let i = 1; i <= 4; i++)
+    R.sprite(pr.x - pr.vx * 0.035 * i, pr.y, pr.z - pr.vz * 0.035 * i, K.ball * 0.6 * (1 - i * 0.17), r, g, b, 0.7 - i * 0.14);
+}
+
+// ---- wind ----
+// The wind h: streaks along its way, from the moment it warns until it has blown out.
+// Each has a place of its own in the box and goes round and round it on the blocks'
+// clock, faint at its ends.
+function drawWind(h) {
+  const K = WIND_LOOK,
+    t = G.world.blockT,
+    blow = windBlow(h, t),
+    k = Math.max(K.dim * windWarn(h, t), blow);
+  if (!k || !R.boxVisible([h.x0, h.y0, h.z0, h.x1, h.y1, h.z1])) return;
+  const size = [h.x1 - h.x0, h.y1 - h.y0, h.z1 - h.z0],
+    n = clamp(Math.round((size[0] * size[1] * size[2]) / K.per), K.least, K.most),
+    long = K.speed * lerp(K.len[0], K.len[1], blow);
+  for (let i = 0; i < n; i++) {
+    const go = K.speed * (0.8 + 0.4 * frac(i * 0.755)) * t,
+      ux = frac(i * 0.618 + (h.dx * go) / size[0]),
+      uy = frac(i * 0.414 + 0.07),
+      uz = frac(i * 0.732 + (h.dz * go) / size[2]),
+      x = h.x0 + ux * size[0],
+      y = h.y0 + uy * size[1],
+      z = h.z0 + uz * size[2],
+      // how near the face it goes out or came in by
+      edge = Math.min(h.dx ? Math.min(ux, 1 - ux) * size[0] : Infinity, h.dz ? Math.min(uz, 1 - uz) * size[2] : Infinity),
+      a = k * sat(edge / K.fade) * (0.6 + 0.4 * frac(i * 0.29)),
+      // across it and to the camera, so that its broad side is seen
+      cx = R.cam.x - x,
+      cy = R.cam.y - y,
+      cz = R.cam.z - z,
+      sx = -h.dz * cy,
+      sy = h.dz * cx - h.dx * cz,
+      sz = h.dx * cy,
+      w = K.wide / (Math.hypot(sx, sy, sz) || 1);
+    if (a <= 0) continue;
+    R.ribbon(
+      4,
+      (u, s) => {
+        const q = (s ? 1 : -1) * w,
+          d = (u - 1) * long;
+        return [x + h.dx * d + sx * q, y + sy * q, z + h.dz * d + sz * q];
+      },
+      K.c[0],
+      K.c[1],
+      K.c[2],
+      (u) => a * Math.sin(u * PI),
+    );
+  }
+}
+// The part of v over a whole number, 0 to 1
+const frac = (v) => v - Math.floor(v);
+
 // The pieces of the world w that need a mesh of their own, as { b, mesh, part }, part
-// "hot" for a stone's, "leaf" or "frame" for a door's, or { h, mesh, part: "blade" } for
-// a blade's. blockDraws makes and frees them with the blocks' own. A real door and a
+// "hot" for a stone's, "leaf" or "frame" for a door's, or { h, mesh, part } for a hazard's,
+// "blade" or "gun". blockDraws makes and frees them with the blocks' own. A real door and a
 // fake are made alike.
 function pieceDraws(w) {
   const out = [];
@@ -226,15 +368,24 @@ function pieceDraws(w) {
       out.push({ b, mesh: m.leaf, part: "leaf" }, { b, mesh: m.frame, part: "frame" });
     } else if (b.mv && b.mv.kind === "fall") out.push({ b, mesh: stoneMesh(b), part: "hot" });
   }
-  for (const h of w.hazards) if (h.kind === "blade") out.push({ h, mesh: bladeMesh(h), part: "blade" });
+  for (const h of w.hazards) {
+    if (h.kind === "blade") out.push({ h, mesh: bladeMesh(h), part: "blade" });
+    else if (h.kind === "gun") out.push({ h, mesh: gunMesh(h), part: "gun" });
+  }
   return out;
 }
 // The pieces in view. A door that is all the way down is not drawn, as the floor
-// over it may be thinner than it is high; its frame stands where it was.
+// over it may be thinner than it is high; its frame stands where it was. Wind has
+// no mesh.
 function drawPieces() {
+  for (const h of G.world.hazards) if (h.kind === "wind") drawWind(h);
   for (const { b, h, mesh, part } of blockDraws(G.world).pieces) {
     if (part === "blade") {
       drawBlade(h, mesh);
+      continue;
+    }
+    if (part === "gun") {
+      drawGun(h, mesh);
       continue;
     }
     if (part === "hot") {

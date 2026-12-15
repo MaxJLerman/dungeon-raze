@@ -5655,17 +5655,19 @@ function playerUpdate(dt) {
   mvz *= wade;
   const x0 = p.x,
     z0 = p.z,
+    // the wind of the time the blocks' clock has just gone (06n_pieces.js)
+    [wx, wz] = windPush(w, p, w.blockT - dt, w.blockT),
     // an attack's lunge, and Leap Shot's spring back to its last step, end
     // where the ground does (bodyMove)
-    met = bodyMove(p, (mvx + p.kx) * dt, (mvz + p.kz) * dt, dt, p.state === "attack" || p.dEdge > 0, ix, iz);
+    met = bodyMove(p, (mvx + p.kx) * dt, (mvz + p.kz) * dt, dt, p.state === "attack" || p.dEdge > 0, ix, iz, wx, wz);
   // out of the dodge however it ended (its end, a light, a hit), the window is
   // LEAP_EDGE_T at most, and over as soon as the player steers
   if (p.state !== "dodge" && p.dEdge > 0) p.dEdge = il > 0 ? 0 : Math.max(0, Math.min(p.dEdge, LEAP_EDGE_T) - dt);
   // flown into a block with no stick held, the flight keeps what speed the block
   // left it, and gets none from a block that moved into it
   if (met && p.state === "air" && !(il > 0)) {
-    p.vx = clamp((p.x - x0 + p.rode.x) / dt - p.kx, Math.min(p.vx, 0), Math.max(p.vx, 0));
-    p.vz = clamp((p.z - z0 + p.rode.z) / dt - p.kz, Math.min(p.vz, 0), Math.max(p.vz, 0));
+    p.vx = clamp((p.x - x0 + p.rode.x - wx) / dt - p.kx, Math.min(p.vx, 0), Math.max(p.vx, 0));
+    p.vz = clamp((p.z - z0 + p.rode.z - wz) / dt - p.kz, Math.min(p.vz, 0), Math.max(p.vz, 0));
   }
   if (TOUCH.on && jumpOn()) runKeep(p);
   p.speed = Math.hypot(mvx, mvz);
@@ -7228,13 +7230,17 @@ function projUpdate(dt) {
     // the other player's shot in a co-op run is only drawn here
     if (pr.own === "m") continue;
     if (pr.own === "e") {
-      // a shot hits the player only where it passes through them
-      if (Math.hypot(pr.x - p.x, pr.z - p.z) < 0.8 && shotMeets(pr, p.y, p.y + JUMP.body)) {
-        const res = hurtPlayer(pr.dmg, null, {
-          px: pr.x - pr.vx,
-          pz: pr.z - pr.vz,
-          proj: true,
-        });
+      // a shot hits the player only where it passes through them. A gun's has its own
+      // reach (hr) and push (kb), and one that was dodged (past) goes by: it may take
+      // longer to than a dodge is safe
+      if (!pr.past && shotFar(pr, p, dt) < (pr.hr ?? 0.8) && shotMeets(pr, p.y, p.y + JUMP.body)) {
+        const dodged = dodging(p),
+          res = hurtPlayer(pr.dmg, null, {
+            px: pr.x - pr.vx,
+            pz: pr.z - pr.vz,
+            proj: true,
+            kb: pr.kb,
+          });
         if (res === "parry") {
           pr.own = "p";
           pr.dmg = 30;
@@ -7262,6 +7268,7 @@ function projUpdate(dt) {
               : 0;
           }
         } else if (res !== "none" || p.iframe <= 0) pr.life = -1;
+        else if (pr.hr && dodged) pr.past = true;
       }
     } else {
       for (const e of G.enemies) {

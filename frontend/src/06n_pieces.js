@@ -51,11 +51,37 @@ const DANGER = { again: 0.8, hear: 20 };
 // speed along mv.ax and turn as mvAt's. kb is its push, near how close it comes
 // before its sound is made: first guesses.
 const BLADE = { kb: 9, near: 4 };
+// A gun is { kind: "gun", shot: "arrow" | "ball", x, y, z, yaw, every, ph, lv, dmg }: it
+// fires one of its shots from its muzzle (x, y, z) along yaw each time the clock passes
+// (n + ph) * every, lv the level it stands on (shotMeets). By shot: v its speed, kb
+// its push, warn how long the muzzle flashes before it, r how near the player's
+// middle it comes on the flat to hit, and c its colour. life is how long one flies
+// that meets nothing. First guesses.
+const GUN = {
+  arrow: { v: 18, kb: 6, warn: 0.4, r: 0.5, c: [1, 0.42, 0.14] },
+  ball: { v: 9, kb: 12, warn: 0.8, r: 0.9, c: [1, 0.32, 0.08] },
+  life: 4,
+};
+// Wind is { kind: "wind", x0, x1, y0, y1, z0, z1, dx, dz, v, every, ph }: gusts in that
+// box toward (dx, dz), of length 1, one begun each time the clock passes (n + ph) *
+// every. One blows for blow, climbs to the speed v over the first ramp and falls over
+// the last, and is seen and heard for warn before it. ground is the share of it that
+// moves a player on the ground, and puff how often its sound is made while it lasts.
+// Metres and seconds, first guesses.
+const WIND = { v: 2.5, every: 5, warn: 1, blow: 1.5, ramp: 0.3, ground: 0.5, puff: 0.15 };
 // By kind, { reset(h), step(h, w, p, dt) }: h put at the clock's 0, and one step of it
 // against the player p, after the player's own
-const HAZARDS = { blade: { reset: bladeReset, step: bladeStep } };
+const HAZARDS = {
+  blade: { reset: bladeReset, step: bladeStep },
+  gun: { reset: gunReset, step: gunStep },
+  wind: { reset: windReset, step: windStep },
+};
 // What an entry of each kind has if the world does not say
-const HAZARD_FILL = { blade: { kb: BLADE.kb } };
+const HAZARD_FILL = {
+  blade: { kb: BLADE.kb },
+  gun: { ph: 0, lv: 0 },
+  wind: { v: WIND.v, every: WIND.every, ph: 0 },
+};
 
 // A world's hazards from those given, with all that was left out filled in
 function makeHazards(list) {
@@ -92,13 +118,31 @@ function hazardsStep(dt) {
   }
   p.hazAt = { x: p.x, y: p.y, z: p.z };
 }
+// Whether the player is in a dodge's safe time
+const dodging = (p) => p.state === "dodge" && p.iframe > 0;
+// How often the hazard h has come round by the time t of the clock: how many of the
+// times (n + ph) * every it has passed since its 0, which is not one of them
+function hazardRounds({ every, ph }, t) {
+  return Math.floor(t / every - ph) - Math.floor(-ph);
+}
+// How far into the warning of warn seconds before its next time h is at the time t, 0
+// (not yet) to 1
+function hazardWarn({ every, ph }, warn, t) {
+  const left = (Math.floor(t / every - ph) + 1 + ph) * every - t;
+  return sat(1 - left / warn);
+}
+// Whether the player p is near enough to the box b for a sound made in it to be heard
+function hazardHeard(p, { x0, x1, y0, y1, z0, z1 }) {
+  const off = (v, lo, hi) => Math.max(lo - v, 0, v - hi);
+  return Math.hypot(off(p.x, x0, x1), off(p.y, y0, y1), off(p.z, z0, z1)) <= DANGER.hear;
+}
 // The hazard h hits the player p, pushed away from (px, pz): what hurtPlayer makes of
 // it, or "none" while h may not hit again yet. A hit that came to nothing (god mode)
 // does not use h up, but one dodged does, as it does an enemy's attack: a blade
 // takes longer to go by than a dodge is safe, so it would hit after it was dodged.
 function hazardHit(h, p, px, pz) {
   if (h.cd > 0) return "none";
-  const dodged = p.state === "dodge" && p.iframe > 0,
+  const dodged = dodging(p),
     got = hurtPlayer(h.dmg || 0, null, { px, pz, kb: h.kb });
   if (dodged || got !== "none") h.cd = DANGER.again;
   return got;
@@ -162,4 +206,107 @@ function bladePush(h, p) {
     ax = goes ? mv.ax : axle === "x" ? "z" : "x",
     s = Math.sign(goes ? at.v : p[ax] - at[ax]) || 1;
   return ax === "x" ? [s, 0] : [0, s];
+}
+
+// ---- guns ----
+// h.shots is how many it has fired since the clock's 0
+function gunReset(h) {
+  h.shots = 0;
+}
+// One step of a gun: a shot for each of its times the clock has passed. Counted, so
+// that no length of step fires one twice or leaves one out.
+function gunStep(h, w, p) {
+  for (const n = hazardRounds(h, w.blockT); h.shots < n; h.shots++) gunFire(h, p);
+}
+// One shot: the game's own, an enemy's with nobody behind it (src null), so one
+// parried goes back the way it came. hr and kb are what projUpdate asks of it.
+function gunFire({ shot, x, y, z, yaw, lv, dmg }, p) {
+  const { v, kb, r, c } = GUN[shot];
+  G.projs.push({
+    x,
+    y,
+    z,
+    vx: Math.sin(yaw) * v,
+    vz: Math.cos(yaw) * v,
+    lv,
+    life: GUN.life,
+    own: "e",
+    dmg,
+    kb,
+    hr: r,
+    src: null,
+    kind: shot,
+    c,
+  });
+  if (!hazardHeard(p, { x0: x, x1: x, y0: y, y1: y, z0: z, z1: z })) return;
+  if (shot === "ball") SFX.cannon();
+  else SFX.arrow();
+}
+// How far into the flash before its next shot the gun h is at the time t, 0 to 1
+function gunWarn(h, t) {
+  return hazardWarn(h, GUN[h.shot].warn, t);
+}
+// How near the shot pr has been to the player's middle on the flat in its last step
+// of dt. A gun's is asked all along its way, so that it hits alike at any rate; any
+// other where it is now alone.
+function shotFar(pr, p, dt) {
+  if (!pr.hr) return Math.hypot(pr.x - p.x, pr.z - p.z);
+  return segDist(p.x, p.z, pr.x - pr.vx * dt, pr.z - pr.vz * dt, pr.x, pr.z);
+}
+
+// ---- wind ----
+// h.puffs is how many times WIND.puff the clock had passed at the last step
+function windReset(h) {
+  h.puffs = 0;
+}
+// One step of wind is its sound alone, in short puffs, so that it ends at once with
+// the gust, in a pause or when the world starts over. What it does to the player is
+// asked by their own step (windPush).
+function windStep(h, w, p) {
+  const n = Math.floor(w.blockT / WIND.puff);
+  if (n === h.puffs) return;
+  h.puffs = n;
+  const k = Math.max(0.5 * windWarn(h, w.blockT), windBlow(h, w.blockT));
+  if (k > 0 && hazardHeard(p, h)) SFX.gust(k);
+}
+// Seconds since the last gust of h began, at the time t: Infinity before the first
+function windAge(h, t) {
+  return hazardRounds(h, t) > 0 ? t - (Math.floor(t / h.every - h.ph) + h.ph) * h.every : Infinity;
+}
+// How hard h blows at the time t, 0 (calm, or only warning) to 1
+function windBlow(h, t) {
+  const s = windAge(h, t);
+  return sat(Math.min(s, WIND.blow - s) / WIND.ramp);
+}
+// How far into the warning before its next gust h is at the time t, 0 to 1
+function windWarn(h, t) {
+  return hazardWarn(h, WIND.warn, t);
+}
+// The seconds of full wind h has blown from the clock's 0 to the time t: its whole
+// gusts, and the exact area under the one that blows. 0 for a time before the world
+function windBlown(h, t) {
+  const { blow, ramp } = WIND,
+    n = hazardRounds(h, t),
+    s = windAge(h, t);
+  if (n <= 0) return 0;
+  if (s >= blow) return n * (blow - ramp);
+  const up = Math.min(s, ramp),
+    down = Math.max(0, s - (blow - ramp));
+  return (n - 1) * (blow - ramp) + (up * up) / (2 * ramp) + (s - up) - (down * down) / (2 * ramp);
+}
+// How far the wind moves the player p from the time t0 of the clock to t1, as [x, z]
+// in metres, as they are now: WIND.ground of it on the ground, and nothing outside
+// its box, rooted, or in a state gravity leaves alone too (a ledge, a wall, a rope).
+// It is a way, not a speed: playerUpdate gives it to bodyMove beside the player's own.
+function windPush(w, p, t0, t1) {
+  const push = [0, 0];
+  if (AFLOAT[p.state] || p.root > 0) return push;
+  for (const h of w.hazards) {
+    if (h.kind !== "wind" || p.x < h.x0 || p.x > h.x1 || p.z < h.z0 || p.z > h.z1) continue;
+    if (!bandMeets(p.y, p.y + JUMP.body, h.y0, h.y1)) continue;
+    const d = h.v * (windBlown(h, t1) - windBlown(h, t0)) * (p.air ? 1 : WIND.ground);
+    push[0] += h.dx * d;
+    push[1] += h.dz * d;
+  }
+  return push;
 }

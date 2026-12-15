@@ -1803,6 +1803,10 @@ function render() {
       drawPlate(pr);
       continue;
     }
+    if (k === "ball") {
+      drawBall(pr);
+      continue;
+    }
     if (k === "bullet") {
       // a thin bright streak
       for (let i = 0; i < 5; i++)

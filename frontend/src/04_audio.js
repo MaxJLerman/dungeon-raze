@@ -57,7 +57,8 @@ const SFX = (() => {
     g.gain.exponentialRampToValueAtTime(peak, t + a);
     g.gain.exponentialRampToValueAtTime(0.0001, t + a + d);
   }
-  function noise(dur, f0, f1, peak, type = "bandpass", q = 1, delay = 0) {
+  // swell is how long it takes to come up to its peak
+  function noise(dur, f0, f1, peak, type = "bandpass", q = 1, delay = 0, swell = 0.008) {
     if (!ac || !on) return;
     const t = ac.currentTime + delay;
     const s = ac.createBufferSource();
@@ -69,12 +70,12 @@ const SFX = (() => {
     f.frequency.setValueAtTime(f0, t);
     f.frequency.exponentialRampToValueAtTime(Math.max(30, f1), t + dur);
     const g = ac.createGain();
-    env(g, t, 0.008, dur, peak);
+    env(g, t, swell, dur, peak);
     s.connect(f);
     f.connect(g);
     g.connect(master);
     s.start(t, Math.random() * 0.5);
-    s.stop(t + dur + 0.05);
+    s.stop(t + swell + dur + 0.05);
   }
   function tone(dur, f0, f1, peak, type = "sine", delay = 0, send = null) {
     if (!ac || !on) return;
@@ -240,6 +241,21 @@ const SFX = (() => {
       noise(0.16, 900, 2600, 0.2, "bandpass", 3);
       noise(0.3, 2600, 700, 0.26, "bandpass", 3, 0.14);
       tone(0.42, 130, 92, 0.12, "sawtooth");
+    },
+    // a gun's arrow let go, and a cannon's ball, a deep boom
+    arrow() {
+      noise(0.14, 2600, 900, 0.28, "bandpass", 1.6);
+      tone(0.1, 320, 130, 0.28, "triangle");
+    },
+    cannon() {
+      tone(0.5, 110, 30, 0.9, "sine");
+      noise(0.36, 900, 90, 0.7, "lowpass", 0.7);
+      noise(0.07, 3000, 900, 0.3, "bandpass", 0.8);
+    },
+    // one puff of a gust as hard as k, 0 to 1: they come closer together than one is
+    // long, so a gust is one rush that rises as it comes
+    gust(k = 1) {
+      noise(0.3, 280 + 320 * k, 220 + 220 * k, 0.08 + 0.26 * k, "bandpass", 0.9, 0, 0.14);
     },
     // the rope: the hands closing on it, the creak of a big swing at its peak,
     // and letting go

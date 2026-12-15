@@ -286,8 +286,10 @@ function airPart(w, p, dx, dz) {
 // them, and their rise or fall with it. In parts, each no longer than PART on
 // any axis, so that nothing is passed through. With edge the move ends where
 // the ground does. ix and iz are the stick's way, for a ledge it is pushed at,
-// and for the air moves. Returns the first block touched, or null.
-function bodyMove(p, dx, dz, dt, edge, ix = 0, iz = 0) {
+// and for the air moves. wx and wz are how far the wind moves them in the step
+// (windPush): a way like the rest, but no speed, so no flight begins with it or
+// keeps it. Returns the first block touched, or null.
+function bodyMove(p, dx, dz, dt, edge, ix = 0, iz = 0, wx = 0, wz = 0) {
   const w = G.world;
   // a ledge or a move held says where the player is (hangUpdate, airMoveStep)
   if (p.hang || airMoveHeld(p)) return null;
@@ -308,18 +310,20 @@ function bodyMove(p, dx, dz, dt, edge, ix = 0, iz = 0) {
   const vx = dx / dt - p.kx,
     vz = dz / dt - p.kz,
     fall = p.air ? (Math.abs(p.vy) + gravity() * dt) * dt : 0,
-    n = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dz), fall) / PART));
+    n = Math.max(1, Math.ceil(Math.max(Math.abs(dx + wx), Math.abs(dz + wz), fall) / PART));
   let hit = null;
   for (let i = 0; i < n; i++) {
     const air = p.air,
       x = p.x,
       z = p.z,
-      b = air ? airPart(w, p, dx / n, dz / n) : groundPart(w, p, dx / n, dz / n, edge);
+      mx = dx + wx,
+      mz = dz + wz,
+      b = air ? airPart(w, p, mx / n, mz / n) : groundPart(w, p, mx / n, mz / n, edge);
     hit = hit || b;
     if (air) {
       // how much of the part was made before something stopped it, on either axis
       const made = (d, m) => (d ? clamp((m * n) / d, 0, 1) : 1),
-        met = dx || dz ? (Math.min(made(dx, p.x - x), made(dz, p.z - z)) * dt) / n : 0,
+        met = mx || mz ? (Math.min(made(mx, p.x - x), made(mz, p.z - z)) * dt) / n : 0,
         // the top of the flight counts too, if it lies in what is left of the part
         top = p.vy / gravity();
       // the ledge first, with the stick alone, then the moves, which may need none

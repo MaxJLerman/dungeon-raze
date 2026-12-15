@@ -32,8 +32,8 @@
 | `DOOR` (`03h`) | `near: 3` (m), `t: 0.5` (s), `rattle: 1` (m) |
 | `HAZARD` is taken by `06` (a colour); use `DANGER` (`06n`) | `again: 0.8` (s before the same one hits again), `hear: 20` (m) |
 | `BLADE` (`06n`) | `kb: 9`, `near: 4` (m from the player at which it is heard, once each time it comes) |
-| `GUN` (`06n`) | `arrow: { v: 18, kb: 6, warn: 0.4, r: 0.5 }`, `ball: { v: 9, kb: 12, warn: 0.8, r: 0.9 }` |
-| `WIND` (`06n`) | `v: 2.5` (m/s), `every: 5`, `warn: 1`, `blow: 1.5`, `ramp: 0.3` (s), `ground: 0.5` |
+| `GUN` (`06n`) | `arrow: { v: 18, kb: 6, warn: 0.4, r: 0.5 }`, `ball: { v: 9, kb: 12, warn: 0.8, r: 0.9 }`, `life: 4` (s a shot flies that meets nothing) |
+| `WIND` (`06n`) | `v: 2.5` (m/s), `every: 5`, `warn: 1`, `blow: 1.5`, `ramp: 0.3` (s), `ground: 0.5`, `puff: 0.15` (s between the puffs its sound is made of) |
 
 ## Review Focus
 
@@ -174,7 +174,7 @@ Notes: `player.md`, `enemies.md` (shots).
 **Interfaces:**
 - Produces:
   - `{ kind: "gun", shot: "arrow" | "ball", x, y, z, yaw, every, ph, lv, dmg }`. Fires when the clock passes each `(n + ph) * every`, into `G.projs` with `own: "e"`, `src: null`, `lv`, `kb` and `hr`, and `kind` `"arrow"` or `"ball"`. `gunWarn(h, t) -> 0..1`, how far into its flash, for drawing.
-  - `projUpdate` uses `pr.hr ?? 0.8` as the flat reach and passes `kb: pr.kb` to `hurtPlayer`. With neither, as today.
+  - `projUpdate` uses `pr.hr ?? 0.8` as the flat reach and passes `kb: pr.kb` to `hurtPlayer`. With neither, as today. A shot with `hr` that was dodged goes by for good (`pr.past`), as a blade does.
   - `{ kind: "wind", x0, x1, y0, y1, z0, z1, dx, dz, v, every, ph }`, `dx, dz` a unit way. `windPush(w, p, t0, t1) -> [x, z]`, the metres pushed between two clocks: the exact integral of a gust that climbs over `ramp`, holds, and falls over `ramp`, within `blow`. Times `WIND.ground` on the ground. `[0, 0]` outside the box, or on a ledge, a wall or a rope. `windWarn(h, t) -> 0..1` for drawing and sound.
   - `playerUpdate` adds the push to the body's move beside the knock. Like the knock, it is never taken into a flight's own speed (`bodyMove`'s `vx, vz`, the speed kept after meeting a block), nor held by `knockHold`.
   - `SFX.arrow()`, `SFX.cannon()`, `SFX.gust()`.

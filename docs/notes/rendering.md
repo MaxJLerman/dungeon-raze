@@ -286,6 +286,10 @@
     mesh has its middle at 0 and is drawn with `R.drawMesh`'s fifth value, `spin` (`{ ax: "x" | "z", a }`), which
     turns it by `a` about that axis through its own 0, right-handed; left out, the mesh is only moved, from a
     matrix of its own. Its turning comes from the blocks' clock. `R.flat`s along it light the ground under it.
+  - **Guns and wind** (`07n_pieces.js`, `GUN_LOOK`, `WIND_LOOK`, first guesses): `gunMesh` is a dark barrel with a red-hot lip, its muzzle
+    at 0, and `drawGun` grows a flash in it by `gunWarn`. A cannon's ball (`drawBall`, called by the shots' loop in `07_render.js`
+    for the kind `"ball"`) is a solid red-hot sphere of `R.drawNode` in its own glow. Wind (`drawWind`) is 14 to 70 ribbons turned to the
+    camera, placed by the blocks' clock, so they stand still in a pause: short and dim for the warning, long and bright while it blows.
   - **Ropes and the pad's flash** (`07m_moves.js`, called in `render` beside `drawBlocks`):
     a rope is a column of thin lit boxes (`part("box")`, `R.drawNode`, set up per frame from
     a `WeakMap` of nodes per rope), not a mesh, as it bends; the flash is two `R.ring`s and
