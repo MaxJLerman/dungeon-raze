@@ -246,12 +246,24 @@ function gunFire({ shot, x, y, z, yaw, lv, dmg }, p) {
 function gunWarn(h, t) {
   return hazardWarn(h, GUN[h.shot].warn, t);
 }
-// How near the shot pr has been to the player's middle on the flat in its last step
-// of dt. A gun's is asked all along its way, so that it hits alike at any rate; any
-// other where it is now alone.
-function shotFar(pr, p, dt) {
-  if (!pr.hr) return Math.hypot(pr.x - p.x, pr.z - p.z);
-  return segDist(p.x, p.z, pr.x - pr.vx * dt, pr.z - pr.vz * dt, pr.x, pr.z);
+// The longest part of a gun's shot's way that is asked at once, metres
+const SHOT_PART = 0.1;
+// Whether the shot pr has come within its reach of the player's middle on the flat in
+// its last step of dt. A gun's is asked all along its way, so that it hits alike at any
+// rate, and only where no block stands between it and the body at its height: its reach
+// is wider than the body, so it would hit through a thin wall. Any other is asked where
+// it is now alone.
+function shotNear(pr, p, dt) {
+  if (!pr.hr) return Math.hypot(pr.x - p.x, pr.z - p.z) < 0.8;
+  const n = Math.ceil((Math.hypot(pr.vx, pr.vz) * dt) / SHOT_PART),
+    y = clamp(pr.y, p.y, p.y + JUMP.body);
+  for (let i = 0; i <= n; i++) {
+    const back = dt * (1 - i / n),
+      x = pr.x - pr.vx * back,
+      z = pr.z - pr.vz * back;
+    if (Math.hypot(x - p.x, z - p.z) < pr.hr && blockRay(G.world, x, pr.y, z, p.x, y, p.z) === 1) return true;
+  }
+  return false;
 }
 
 // ---- wind ----

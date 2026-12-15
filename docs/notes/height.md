@@ -827,13 +827,16 @@ over. Any world of blocks may place one: nothing here knows of a course.
   - **A shot is the game's own**, in `G.projs`, flown and judged by `projUpdate`: `own: "e"`, `src: null`, `dmg` 0,
     `lv` the gun's level, and three fields of its own. `hr` is its reach on the flat (0.8 m for any other shot), `kb`
     its push, and `past` is set once it is dodged. Shots of the game's enemies have none and are as they were.
-  - One with `hr` is asked all along its step (`shotFar`), so it hits alike at any rate. One met in a dodge's safe
+  - One with `hr` is asked all along its step (`shotNear`, in parts of `SHOT_PART`, 0.1 m), so it hits alike at any rate, **and only
+    from where no block stands between it and the player** (`blockRay`, from the shot to their middle, at its height held within the
+    body). Its reach is wider than the body (0.45 m), so without that a ball hits a player behind a wall up to 0.4 m thick. Other shots do not ask. One met in a dodge's safe
     time goes by for good: a ball takes 0.2 s to pass a player and a dodge is safe for 0.15 s.
   - Parried it is the player's, as any shot: 30 damage, back the way it came, as there is no shooter. Through a
     rift it is the player's too, but keeps its own `dmg`, so with 0 it only adds posture. Until then enemies are let be.
   - It is seen a step late at most, and moves in the step it is fired in, as `hazardsStep` comes before `projUpdate`.
   - **For dungeon makers.** Put the muzzle flush with a block's face or out of it, never inside, or each shot stops at once; the
-    barrel runs back 1.35 m (a cannon) or 0.54 m (an arrow's gun) from it. `lv` must be the level of the ground it fires
+    barrel runs back 1.35 m (a cannon) or 0.54 m (an arrow's gun) from it. A wall of any thickness
+    shelters a player from it. `lv` must be the level of the ground it fires
     over: a player standing on that is met whatever the shot's height (`shotMeets`). An arrow 1 m up is jumped. A standing
     player is moved about 0.6 m by an arrow and 1.25 m by a ball. One that meets nothing flies `GUN.life` (4 s: 72 m, 36 m).
 - **Wind**, `{ kind: "wind", x0, x1, y0, y1, z0, z1, dx, dz, v, every, ph }` (`WIND`, first guesses), blows in gusts toward `(dx, dz)`,
@@ -1635,7 +1638,9 @@ over. Any world of blocks may place one: nothing here knows of a course.
   mesh of `drawMesh` is only moved. Shot `t72-blades.png` (a blade and a roller by a plain block: red-hot
   teeth, with their light on the floor).
   Guns: "gun's clock": one shot for each time, with odd steps and more than one time in a step too; "gun's flash"; "shots":
-  the knock, 0.03 m inside and outside its reach from 12 starts over half a step, a block in the way, a muzzle flush with one, under a jump; "shots
+  the knock, 0.03 m inside and outside its reach from 12 starts over half a step, a block in the way, a muzzle flush with one, under a jump; "shots and
+  walls": ten shots a case, none through a wall of 0.2 or 0.4 m at the player's back or along their side, and all with the wall
+  gone, over a low one, past a wall's end and skimming the block they stand on; "shots
   parried": past a husk, then back into it; "shots in every state": off a ledge, block, from behind, 14 dodges each,
   dead and god mode. Wind: "gust": against the gust's area written out again, at each step; "gust's warning"; "gust and jump":
   a jump across, with and against it, its landing worked out from the last step in the air (a flight of a whole number of steps ends

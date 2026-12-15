@@ -225,6 +225,23 @@ export default [
       // an arrow 1 m up goes under the feet at the top of a jump taken 0.35 s before it comes
       go([gun("arrow")]); at(0, 0, 0); let low = false, under = 0; const jumpAt = 0.5 + 6 / 18 - 0.35; run(jumpAt, null, hz); tap("jump"); run(0.8, () => { if (p.state === "hit") low = true; for (const q of G.projs) if (Math.abs(q.z) < 0.9 && p.y > 1) under++; }, hz); c["jump " + hz] = !low && under > 0 && !p.air; }
     return all(c, { out });`),
+  step("shots and walls", `
+    // ten moments of firing spread over a step of 1/20 s and more, each in a world of its own: how many hit the player at (0, y, 0)
+    const c = {}, out = {}, back = -(p.r + 0.005);
+    const hits = (g, list, hz, y = 0) => { let n = 0; for (let i = 0; i < 10; i++) { go([{ ...g, ph: 0.25 + i * 0.0037 }], list.length ? list : far); at(0, y, 0); let hit = false; run(1.7, () => { hit = hit || p.state === "hit"; return !hit; }, hz); if (hit) n++; } return n; };
+    const want = (name, n, k) => { out[name] = n; c[name] = n === k; };
+    for (const hz of HZ) for (const k of ["ball", "arrow"]) { const id = " " + k + " " + hz;
+      // the player's back 5 mm off a wall the shot flies straight at
+      for (const t of [0.2, 0.4]) want("behind " + t + id, hits(gun(k), [[0, 3, back - t / 2, 4, 3, t]], hz), 0);
+      want("no wall" + id, hits(gun(k), [], hz), 10);
+      // over a wall lower than it flies, and by the open end of one: nothing is between
+      want("over a low one" + id, hits(gun(k), [[0, 0.8, back - 0.1, 4, 0.8, 0.2]], hz), 10);
+      want("past its end" + id, hits(gun(k, { x: 0.3 }), [[-2.5, 3, back - 0.1, 4, 3, 0.2]], hz), 10);
+      // standing on a block the shot skims, at its very top and a little over it
+      for (const y of [1, 1.05]) for (const lv of [0, 1]) want("on top " + y + " " + lv + id, hits(gun(k, { y, lv }), [[0, 1, 0, 3, 1, 20]], hz, 1), 10); }
+    // a ball that flies along a thin wall at the player's side: none while the wall lasts, and met where it ends by them
+    for (const hz of HZ) { const g = gun("ball", { x: -0.8 }); want("along " + hz, hits(g, [[-0.6, 3, 0, 0.2, 3, 12]], hz), 0); want("out from behind " + hz, hits(g, [[-0.6, 3, -3.2, 0.2, 3, 6]], hz), 10); want("along nothing " + hz, hits(g, [], hz), 10); }
+    return all(c, { out });`),
   step("shots parried", `
     // a husk between the gun and the player: the gun's shot goes by it and hurts nothing, and once parried it is the player's, flies back and hits it
     const c = {}, out = {};

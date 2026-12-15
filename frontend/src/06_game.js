@@ -7231,9 +7231,9 @@ function projUpdate(dt) {
     if (pr.own === "m") continue;
     if (pr.own === "e") {
       // a shot hits the player only where it passes through them. A gun's has its own
-      // reach (hr) and push (kb), and one that was dodged (past) goes by: it may take
+      // reach (hr, shotNear) and push (kb), and one that was dodged (past) goes by: it may take
       // longer to than a dodge is safe
-      if (!pr.past && shotFar(pr, p, dt) < (pr.hr ?? 0.8) && shotMeets(pr, p.y, p.y + JUMP.body)) {
+      if (!pr.past && shotNear(pr, p, dt) && shotMeets(pr, p.y, p.y + JUMP.body)) {
         const dodged = dodging(p),
           res = hurtPlayer(pr.dmg, null, {
             px: pr.x - pr.vx,
