@@ -272,6 +272,15 @@
     when the world changes. A world whose blocks all move gets one empty triangle of
     `MAT.BLOCK` in its mesh, as that byte is what picks the see-through program.
     `drawRise` draws the test world's rising floor the same way (`height.md`).
+  - **The obstacle pieces** (`07n_pieces.js`, `drawPieces`, called beside `drawBlocks`, meshes
+    made and freed with the movers' by `blockDraws`). A falling stone is an ordinary
+    mover until it is set off; then it is drawn from a second mesh (`STONE_LOOK`: a dark
+    top, hot rim and glowing cracks), shaken by up to 0.04 m until it goes, with an
+    `R.flat` over it, and cools over 1.2 s. Every door, **a fake too, though it is a still
+    block**, is left out of the world's mesh and made by `doorMeshes` (`DOOR_LOOK`), so the
+    two cannot differ: the leaf with a handle on each broad side, and a frame that stays
+    where the door was. A door that is down is not drawn. All of it is `MAT.BLOCK`
+    (`boxFaces` writes a plain box with the right turning). First guesses.
   - **Ropes and the pad's flash** (`07m_moves.js`, called in `render` beside `drawBlocks`):
     a rope is a column of thin lit boxes (`part("box")`, `R.drawNode`, set up per frame from
     a `WeakMap` of nodes per rope), not a mesh, as it bends; the flash is two `R.ring`s and

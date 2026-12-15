@@ -155,13 +155,14 @@ const SQUEEZE_IN = 0.01;
 // room under it, and is put there now. Lips (JUMP.step) are no wall, so a player
 // beside a lift's top, or riding one, is never squeezed. A stream is judged by
 // the way it goes, not by its coming up or going down, and one that meets a body
-// with its side or a corner may also push it out past that, as into an alcove.
+// with its side or a corner may also push it out past that, as into an alcove. A
+// falling stone is judged by its fall, as a lift is, and a door never squeezes.
 function courseSqueezed(w, p) {
   const roomFor = (o) => blockFree(w, o, p.r - SQUEEZE_IN, p.y, JUMP.body, JUMP.step) && w.fieldAt(o.x, o.z) >= p.r;
   for (const b of w.blocks) {
     const far = blockFar(b, p.x, p.z);
-    if (!b.mv || !blockWall(b, p.y, JUMP.body, JUMP.step) || far >= p.r - SQUEEZE_IN) continue;
-    const ax = b.mv.ax,
+    if (!b.mv || b.door || !blockWall(b, p.y, JUMP.body, JUMP.step) || far >= p.r - SQUEEZE_IN) continue;
+    const ax = b.mv.kind === "fall" ? "y" : b.mv.ax,
       stream = b.mv.kind === "stream",
       // a stream that has just started over has no travel, but still its way
       d = stream ? b.mv.len : b["d" + ax];

@@ -1417,6 +1417,7 @@ function render() {
   R.drawWorld(visiblePieces(w, R.cam.x, R.cam.z, p.x, p.z));
   // what of the world moves (07l_blocks.js)
   drawBlocks();
+  drawPieces();
   drawRise();
   drawRopes();
   drawPadFx();

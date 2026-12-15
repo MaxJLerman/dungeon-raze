@@ -34,6 +34,12 @@
   player is and how they are moving (`lsx`, `lsz`, `lvx`, `lvz`). `lost` is
   the time since. A hit, or a neighbour's wake-up, also sets the last-seen
   spot.
+- **Posted behind a door** (`height.md`, "Obstacle pieces"). A spawn's `door` is the index
+  of a door in `w.blocks`; `makeEnemy` keeps that block as `e.door`, else `null`. While
+  `doorShut(e.door)` `alertE` returns at once, so no sight, noise, hit or neighbour wakes
+  it, with or without a waker. Once the door is set off it wakes as any other does. A hit
+  still hurts it and makes it flinch. A type that sets `aware` by its own rule (the
+  crawler, the grabber) is not held by this: do not post one.
 - **Stillness** (the Healer's trait, `player.md`). `unseen(e)` is true while
   `p.veil` and `e` is neither a boss (`e.def.boss`) nor in the boss's fight
   (`e.inArena`). For such an enemy: `canSee(e)` is false, so a hunter loses

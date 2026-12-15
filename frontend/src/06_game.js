@@ -2456,6 +2456,9 @@ function makeEnemy(s) {
     // spawn's, else what stands highest under it, 0 in a world of no blocks.
     // y is its own leap over that
     lv: s.lv ?? (w && w.blocks.length ? supportAt(w, s.x, s.z, Infinity).y : 0),
+    // the door it is posted behind, a block, or null: nothing wakes it while that
+    // is shut (alertE). The spawn's door is its index in w.blocks.
+    door: (w && w.blocks[s.door]) || null,
     y: 0,
     yaw: s.yaw,
     hx: s.x,
@@ -3210,6 +3213,8 @@ function giveUp(e) {
 // the player; otherwise the enemy starts from where the player is now.
 function alertE(e, quiet, by) {
   if (e.aware || e.dead) return;
+  // one posted behind a door sleeps until it opens (makeEnemy)
+  if (e.door && doorShut(e.door)) return;
   // nothing but the boss and its fight takes notice of a player in the boss
   // chamber
   if (G.inBoss && !e.def.boss && !e.inArena) return;
@@ -7417,6 +7422,7 @@ function update(dt) {
   }
   if (G.grabGrace > 0) G.grabGrace = Math.max(0, G.grabGrace - dt);
   const prev = riftSnap();
+  blocksWake(G.world, G.player);
   blocksStep(G.world, dt);
   courseUpdate(dt);
   // a co-op host has no player of its own, and steps its enemies itself

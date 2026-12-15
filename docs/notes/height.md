@@ -21,8 +21,8 @@ its own. **Every
 number here is a first guess** until the owner's tuning line comes back.
 
 - **Height is asked only through the functions of `03h_blocks.js`,
-  `06i_height.js` and the air moves' files, `06k_airmove.js`, `06l_wallrun.js`
-  and `06m_rope.js`** (`supportAt`, `roomAt`, `blockWalk`, `sees3`, `levelOf`,
+  `06i_height.js`, the air moves' files, `06k_airmove.js`, `06l_wallrun.js`
+  and `06m_rope.js`, and the obstacle pieces' `06n_pieces.js`** (`supportAt`, `roomAt`, `blockWalk`, `sees3`, `levelOf`,
   `atkReaches`, `blowReaches`, `shotMeets`, `burstReaches` and the rest, below).
   Each answers as the flat world did when there are no blocks and the jump is off.
   - Every comparison of two heights outside those files goes through a band
@@ -34,9 +34,9 @@ number here is a first guess** until the owner's tuning line comes back.
     Inside them a comparison by hand is allowed, as the ledge's in `06i` and
     the wall run's `wallCovers` are, with `BLOCK_EPS` as its only tolerance, so
     a change to the band or its tolerance is made in those files alone.
-  - Outside `03h`, `06i`, `06j` and the air moves' `06k` to `06m`, `w.blocks` is read only as a fast path for a
-    world without blocks (`w.blocks.length`), to draw the blocks (`07l`) or to
-    pick those near the camera (`camEase`). In a world without blocks every level
+  - Outside `03h`, `06i`, `06j` and `06k` to `06n`, `w.blocks` is read only as a fast path for a
+    world without blocks (`w.blocks.length`), to draw the blocks (`07l`, `07n`), to
+    pick those near the camera (`camEase`) or for the door a spawn names (`makeEnemy`). In a world without blocks every level
     is the floor's, 0 in every world built, so the band helpers answer there as
     the old flat checks did.
 
@@ -126,12 +126,12 @@ number here is a first guess** until the owner's tuning line comes back.
 - Every world has `blocks`, empty but in a world of blocks, and `floorAt(x, z)`,
   the height of its floor, 0 but there. **Never assume it is 0.** With `blocks`
   empty each function gives the answer the world gave without it.
-- A block is `{ x0, x1, y0, y1, z0, z1, mv, dx, dy, dz, run, pad }`, made by
+- A block is `{ x0, x1, y0, y1, z0, z1, mv, dx, dy, dz, run, pad, door }`, made by
   `makeBlocks([[x, y, z, w, h, d, mv?, more?], ...])`: `x, z` its middle, `y` its
-  **top**. `more` is `{ run, pad }`, both optional: `run` names the faces a wall
+  **top**. `more` is `{ run, pad, door }`, all optional: `run` names the faces a wall
   run may use, of `"x0 x1 z0 z1"` (as `"x0 z1"`), and becomes `{ x0, x1, z0, z1 }`
   of booleans, or `null` with none; `pad` true makes its top a jump pad (`b.pad`,
-  false if not given). The field, `los`, `route`, `resolve` and `ceilAt` know
+  false if not given); `door` is `"real"` or `"fake"` (`b.door`, `null` if neither; "Obstacle pieces"). The field, `los`, `route`, `resolve` and `ceilAt` know
   nothing of it.
 
 | Function | Answer |
@@ -185,7 +185,7 @@ number here is a first guess** until the owner's tuning line comes back.
   clock yourself: it puts the clock at 0 and every block at its place for that,
   with `dx, dy, dz` 0, so nobody is carried by the jump back. `enterBlocks` does
   it, and so a respawn there. `blockSpeed(w, b, ax)` is how fast one goes along an
-  axis now, a stream along `"y"` too. A moving block is not in the world's mesh: `drawBlocks`
+  axis now, along `"y"` too for one that sinks. A moving block is not in the world's mesh: `drawBlocks`
   (`07l_blocks.js`) draws each from a mesh of its own, made as the still ones are
   (`blockFaces`) and moved to where its clock puts it (`rendering.md`).
 
@@ -720,7 +720,7 @@ over. Any world of blocks may place one: nothing here knows of a course.
     block by its place rather than its travel must ask `streamOver` and let go: the hang
     (`hangRide`) and the wall run (`wallRide`) do, or it takes the player to its start.
   - **A stream going down is a wall until it is gone**, however low (`blockWall`,
-    `streamSinks`): as a lip to be walked over, the last 0.35 m of it went into the feet
+    `blockSinks`): as a lip to be walked over, the last 0.35 m of it went into the feet
     of the player it shoved. So nobody steps up onto one that is going down.
   - **It sets its rider down** on the ground it goes into (`setDown`, for one who stands
     on it and one climbing in over its top). With the feet on its top to the end they were up
@@ -734,7 +734,56 @@ over. Any world of blocks may place one: nothing here knows of a course.
     comes up at 21 m/s, and a jump off its top then adds that: start it where nobody can
     stand. The ground it sinks into hides only as deep as it is: a 4.5 m wall under a
     floor 1 m thick shows below it.
-- Test `t70`, below.
+- **What waits to be set off** (a falling stone, a door) has `b.began`, the clock when it
+  was, or `null`. Its place is still worked out from the clock, from `blockT - began`
+  (`blockClock`), so it is the same at any rate. `blocksReset` sets `began` to `null`, which
+  puts stones up and doors shut. `blocksWake(w, p)` (`06n_pieces.js`), in `update` just
+  before `blocksStep`, is the one thing that sets one off. Ask a place at another time
+  with `mvAt(b.mv, seconds since began)`, never with the clock itself.
+- **A falling stone**, `mv: { kind: "fall" }` (`FALLER`, first guesses), is set off by a player
+  who stands on it (`p.on`) or hangs from it (`p.hang.b`), and by nothing else: not by one
+  beside it, over it or running along its side. It holds for `shake` (0.5 s), falls at the
+  player's own gravity to `depth` (5 m) under its place, and from `gone` (4 s) after its fall
+  began comes up over `up` (0.6 s). Then `began` is `null`, so one who still stands on it sets it
+  off again.
+  - **The player goes down with it**, on their feet or hanging, and can jump off at any
+    moment: a block going down takes nothing off a jump. A course's kill height must be
+    within `depth` of the stone's top, or they stand there and are carried back up.
+  - **On its way back it carries or passes whoever it meets** (`stoneLifts`). It comes up at
+    8.3 m/s: up to 0.21 m in the game's longest step (0.025 s) and 0.42 m at the 20 a second
+    the tests also ask, more than a lip. So it does not rest on the lip's rule: one whose feet it comes past is
+    put on top, in the air or on the ground, and so is one at its side with no room to be
+    pushed out to (`jamOn`). Anyone else at its side is pushed out. One who rises faster,
+    as a jump off it does, is left alone (`stoneLeft`): without that its top, over their feet until
+    their own step is made, threw them out of its side.
+  - Where it goes into ground less than `depth` down it sets its rider down there (`setDown`).
+  - **The squeeze rule** judges its fall as a lift's: one that comes down on a player who has no
+    way out from under it starts them over. Outside the test world nothing does, and they
+    are pushed out from under it.
+  - **For dungeon makers.** A jump off one on its way up adds its 8.3 m/s, so it goes about
+    5.9 m up. Leave 1.8 m free over its place. Enemies' levels leave it out, so no enemy walks on one.
+- **A door**, `mv: { kind: "door" }` (`DOOR`, first guesses), is set off by a player within `near` (3 m)
+  of its footprint whose body meets its heights (`blockMeets`), so one on a floor above or
+  on its top does not open it. Walls between are not asked. It goes down evenly over `t` (0.5 s), its height and
+  0.05 m, and stays there. **A fake** is a still block with `more.door` `"fake"`: it never
+  moves, and rattles each time the player comes within `rattle` (1 m).
+  - **`doorShut(b)`** is true for a fake, and for a real door not set off. `levelMake` counts a
+    shut real door as a wall, as it does any still block, a fake among them. Setting one off forgets
+    the levels (`levelsStale`) and the routes being walked; `blocksReset` forgets the levels
+    only if a door was open. Nothing else here may call it, as making a level again costs time.
+  - **During the half second** it takes, a door is open to routes at once but still solid: an
+    enemy whose way goes through waits against it (`separate`). Sight and shots ask the block
+    where it is, so they pass over its top as it sinks. To the player it is a wall until it
+    is gone, as a sinking stream is. Once down it is under the floor and is neither wall
+    nor ledge to anyone.
+  - **An enemy posted behind one**: a spawn's `door` is the door's index in `w.blocks`
+    (`enemies.md`). A fake's index makes one that never wakes.
+  - **For dungeon makers.** A sprint from `near` gets to a door about 0.2 s before it is
+    down. Once down it is still a block, as deep in the ground as it was high, so leave no room under it.
+- **Seen and heard** (`07n_pieces.js`, `rendering.md`). The shake and the glow are drawing alone:
+  the block holds still until it falls. `SFX.crack()`, `SFX.door()` and `SFX.rattle()` are made in
+  `blocksWake` as the player sets a piece off, so never from more than 3 m away.
+- Tests `t70` and `t71`, below.
 
 ## A world of blocks
 
@@ -1103,7 +1152,7 @@ over. Any world of blocks may place one: nothing here knows of a course.
   or wall, cut where others cross it, kept where ground meets not ground), then
   measured at each point of the grid. Made on first asking and kept on the world
   (`w.levels`, made again when the list of blocks changes length); moving blocks are
-  left out. **With no blocks it is `w` itself**, so every existing world is as it was.
+  left out, but a shut door is a wall ("Obstacle pieces"). **With no blocks it is `w` itself**, so every existing world is as it was.
 - `enemyUpdate`'s `w` is `eWorld(e)`: what it walks on, a charge's stop, a slam's
   landing spot, its yank and its kick, and its type's hooks' `c.w`. `setRoute` asks
   the level's `route`, and `separate` resolves each enemy against its level, and
@@ -1494,6 +1543,17 @@ over. Any world of blocks may place one: nothing here knows of a course.
   pit is climbed out of; "pause"; and "sway as it was": the test world's four movers where the
   sway's formula puts them, to the last bit. Shots `t70-wall.png` (it fills the corridor) and
   `t70-sink.png` (half down, nothing of it through the floor).
+- `JUMP=1 SCRIPT=$PWD/frontend/tests/t71.mjs node frontend/test.mjs smoke`: falling stones and
+  doors, at 20, 30, 60 and 120 steps a second. "stone's clock": its place against the
+  formula written out again; "on a stone": a jump at 0.4 s and at 0.7 s, staying on it down
+  and up, hanging from it; "between two that hold": the same in a shaft; "on its way back": it
+  comes up through a floor 4 m down under, beside and, with a wall close by, jammed against a
+  player, and past one in the air; "under one that falls": the squeeze rule; "walked past":
+  beside it and over it; "door" and "fake"; "behind a door": a husk posted behind one sleeps
+  through a sprint, a landing, a fight and a neighbour's call, its route goes round, and it wakes and
+  comes through once the door opens; "starts over", with the level's field; and "pause". Its
+  `stuck()` is the invariant: never in a block by more than a lip, nor under the floor.
+  Shots `t71-stones.png` (the left one set off) and `t71-doors.png` (a real and a fake, alike).
 - `FIGS=rigged JUMP=1 SCRIPT=$PWD/frontend/tests/t50.mjs node frontend/test.mjs hub`: the rigged Tanker's
   jump among its other steps (`characters.md`, "Clips and moves"): the air and the landing
   on clips with the root at `p.y`, hanging and climbing on the fallback with the hands at

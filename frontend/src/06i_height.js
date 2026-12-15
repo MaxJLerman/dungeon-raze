@@ -270,7 +270,8 @@ function airPart(w, p, dx, dz) {
     if (
       blockWall(b, p.y, JUMP.body, 0) &&
       !blockWall(b, p.y, JUMP.body, JUMP.step) &&
-      blockFar(b, p.x, p.z) < p.r
+      blockFar(b, p.x, p.z) < p.r &&
+      !stoneLeft(p, b)
     )
       deep = Math.max(deep, b.y1 - p.y);
   if (deep > 0) {
@@ -449,16 +450,17 @@ function rideStep(p) {
 }
 function standRide(p) {
   const b = p.on;
-  if (p.air && !AFLOAT[p.state])
-    for (const c of G.world.blocks)
-      if (
-        c.dy > 0 &&
-        c.y1 > p.y &&
-        c.y1 - c.dy <= p.y + BLOCK_EPS &&
-        p.vy <= blockSpeed(G.world, c, "y") &&
-        blockFar(c, p.x, p.z) <= JUMP.foot
-      )
-        return land(p, { y: c.y1, b: c });
+  if (!AFLOAT[p.state])
+    for (const c of G.world.blocks) {
+      if (!(c.dy > 0 && c.y1 > p.y)) continue;
+      if (c.mv.kind === "fall") {
+        if (!stoneLifts(p, c)) continue;
+      } else if (!p.air || c.y1 - c.dy > p.y + BLOCK_EPS || p.vy > blockSpeed(G.world, c, "y") || blockFar(c, p.x, p.z) > JUMP.foot) continue;
+      if (p.air) return land(p, { y: c.y1, b: c });
+      p.y = c.y1;
+      p.on = c;
+      return;
+    }
   if (!b || !b.mv) return;
   // no longer over it: put elsewhere since
   if (blockFar(b, p.x + b.dx, p.z + b.dz) > p.r) {
@@ -470,11 +472,34 @@ function standRide(p) {
   if (s) p.on = s.b;
   blockWalk(G.world, p, b.dx, b.dz, p.r, p.y, JUMP.body, JUMP.step);
 }
-// The ground a stream goes down into under a player whose feet were at y and rest
-// on it, as supportAt gives it, once its top is under that; else null. So it sets
-// them down there, and never takes them into it.
+// Whether a falling stone on its way back takes the player up with it, its top over
+// their feet now: it has just come past them under the player, or past a lip over
+// them at the side of one who has no room to be pushed out to. In a long step it
+// comes up by more than a lip, so it takes one who stands on the ground there too.
+function stoneLifts(p, c) {
+  const far = blockFar(c, p.x, p.z);
+  if (far >= p.r || stoneLeft(p, c)) return false;
+  if (far <= JUMP.foot) return cameUp(c, p.y);
+  if (!cameUp(c, p.y + JUMP.step)) return false;
+  const s = jamOn(G.world, p, p.y, c.y1);
+  return !!s && s.b === c;
+}
+// Whether the top of c came up past the height y in its last step
+function cameUp(c, y) {
+  return c.y1 > y && c.y1 - c.dy <= y + BLOCK_EPS;
+}
+// Whether a stone that came up past the feet of a player in the air is left behind by
+// them, as by one who jumped off it: they rise faster, so its top is over their feet
+// only until their own step is made, and it neither lifts them nor pushes them out.
+// Its speed is asked of FALLER, as in the step it stops in it came at that too.
+function stoneLeft(p, c) {
+  return p.air && c.dy > 0 && c.mv.kind === "fall" && p.vy > FALLER.depth / FALLER.up && cameUp(c, p.y);
+}
+// The ground a stream, a stone or a door goes down into under a player whose feet
+// were at y and rest on it, as supportAt gives it, once its top is under that; else
+// null. So it sets them down there, and never takes them into it.
 function setDown(p, b, y) {
-  if (!streamSinks(b)) return null;
+  if (!blockSinks(b)) return null;
   const s = supportAt(G.world, p.x, p.z, y);
   return s.b !== b && s.y > b.y1 ? s : null;
 }

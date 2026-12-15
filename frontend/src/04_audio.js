@@ -216,6 +216,25 @@ const SFX = (() => {
     wallOff() {
       noise(0.12, 600, 1500, 0.16, "bandpass", 0.9);
     },
+    // the obstacle pieces: a stone cracking as it is set off, a door grinding down
+    // into the floor, and a fake one shaking in its frame
+    crack() {
+      noise(0.08, 3200, 900, 0.5, "bandpass", 1.4);
+      noise(0.06, 2400, 700, 0.35, "bandpass", 1.6, 0.11);
+      noise(0.42, 420, 160, 0.4, "lowpass", 0.8, 0.05);
+      tone(0.4, 85, 48, 0.32, "triangle", 0.05);
+    },
+    door() {
+      noise(0.5, 380, 170, 0.55, "bandpass", 1.1);
+      tone(0.46, 72, 44, 0.4, "sawtooth");
+      tone(0.16, 95, 40, 0.5, "sine", 0.44);
+    },
+    rattle() {
+      for (let i = 0; i < 3; i++) {
+        noise(0.05, 1500, 600, 0.32, "bandpass", 2, i * 0.09);
+        tone(0.06, 210, 150, 0.2, "square", i * 0.09);
+      }
+    },
     // the rope: the hands closing on it, the creak of a big swing at its peak,
     // and letting go
     ropeCatch() {
