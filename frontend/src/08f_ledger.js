@@ -24,6 +24,8 @@ const LG = { sel: null, pin: null, filter: "ALL", one: false };
 // ledgerPressed is cleared as it opens and set by a pointerdown on it.
 // Enter on a focused button, a pad's A and .click() have detail 0 and go
 // to the timed guard alone.
+// The tower's ledger of climbs (08i_climbs.js) has the same guard, the same press gate and
+// the same helpers below, and only one of the two screens is ever up.
 let ledgerAt = 0,
   ledgerPressed = false;
 function ledgerGuard() {
@@ -31,6 +33,68 @@ function ledgerGuard() {
   if (now - ledgerAt >= ENTER_GUARD) return false;
   ledgerAt = now;
   return true;
+}
+// The press gate (above) in capture on the screen scr, so that it comes before every
+// control on it: a pointer's press there is noted, and a pointer's click (detail > 0) whose
+// press did not begin on it goes no further.
+function ledgerGate(scr) {
+  scr.addEventListener(
+    "pointerdown",
+    () => {
+      ledgerPressed = true;
+    },
+    true,
+  );
+  scr.addEventListener(
+    "click",
+    (e) => {
+      if (e.detail > 0 && !ledgerPressed) {
+        e.stopPropagation();
+        e.preventDefault();
+      }
+    },
+    true,
+  );
+}
+// What a ledger's lines read, in fixed words so that they read the same in every locale:
+// "28 Nov, 14:32" for a row, "28 Nov 2026" with year, "" for a time that is no date
+const LG_MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const lgTwo = (n) => String(n).padStart(2, "0");
+function lgWhen(at, year) {
+  const d = new Date(at);
+  if (isNaN(d)) return "";
+  const day = d.getDate() + " " + LG_MON[d.getMonth()];
+  return year ? day + " " + d.getFullYear() : day + ", " + lgTwo(d.getHours()) + ":" + lgTwo(d.getMinutes());
+}
+// An element with a class and, if given, text: stored text only ever reaches a page this way
+const lgEl = (tag, cls, text) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+};
+// A class or enemy by its name, or the id as it is stored
+const lgNamed = (table, id) => (Object.hasOwn(table, id) ? table[id].name : String(id));
+const lgVisible = (e) => !!e && e.getClientRects().length > 0;
+// What has the focus on the screen scr, by pad and by keyboard, as keys that lgRefocus can
+// find again once the screen is drawn again: a row by its data-i, a chip by its data-f, any
+// other by its id
+function lgHeld(scr) {
+  const keyOf = (e) =>
+    e && scr.contains(e) ? (e.dataset.i != null ? "i" + e.dataset.i : e.dataset.f != null ? "f" + e.dataset.f : e.id) : null;
+  return { pad: keyOf(PAD.focus), kb: keyOf(document.activeElement) };
+}
+// Gives the focus back to what held had it, or where the screen now leaves the way on:
+// fallback() is asked for an element when the control is gone or hidden
+function lgRefocus(scr, held, fallback) {
+  const find = (k) =>
+    k && (k[0] === "i" || k[0] === "f") ? scr.querySelector("[data-" + k[0] + '="' + CSS.escape(k.slice(1)) + '"]') : k && $(k);
+  const back = (k) => {
+    const e = find(k);
+    return lgVisible(e) ? e : fallback();
+  };
+  if (held.pad) PAD.setFocus(back(held.pad));
+  if (held.kb) back(held.kb).focus();
 }
 // Draws the screen from runsAll() and LG; fresh (the screen opening) resets
 // LG first: the newest record on show, no pin, every gate.
@@ -51,16 +115,8 @@ function ledgerRender(fresh) {
   if (!all.includes(LG.pin)) LG.pin = null;
   const fin = Number.isFinite,
     obj = (v) => !!v && typeof v === "object" && !Array.isArray(v),
-    two = (n) => String(n).padStart(2, "0"),
-    MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
-    // "28 Nov, 14:32" for a row, "28 Nov 2026" for the run, in fixed words
-    // so they read the same in every locale
-    when = (at, year) => {
-      const d = new Date(at);
-      if (isNaN(d)) return "";
-      const day = d.getDate() + " " + MON[d.getMonth()];
-      return year ? day + " " + d.getFullYear() : day + ", " + two(d.getHours()) + ":" + two(d.getMinutes());
-    },
+    two = lgTwo,
+    when = lgWhen,
     clock = (s) => Math.floor(s / 60) + ":" + two(Math.floor(s % 60)),
     mult = (n) => "×" + numText(n),
     // a multiplier's difference names the pinned run's multiplier: ×8
@@ -68,14 +124,8 @@ function ledgerRender(fresh) {
     // two)
     vsMult = (v, w) => "vs " + mult(w),
     tenth = (n) => n.toFixed(1),
-    // a class or enemy by its name, or the id as it is stored
-    named = (table, id) => (Object.hasOwn(table, id) ? table[id].name : String(id)),
-    el = (tag, cls, text) => {
-      const e = document.createElement(tag);
-      if (cls) e.className = cls;
-      if (text != null) e.textContent = text;
-      return e;
-    },
+    named = lgNamed,
+    el = lgEl,
     // the numbers a line reads: whole, or null where the record has none
     whole = (v) => (fin(v) ? Math.round(v) : null),
     killsOf = (r) => (obj(r.kills) ? Object.values(r.kills).reduce((s, n) => (fin(n) ? s + n : s), 0) : null),
@@ -122,10 +172,7 @@ function ledgerRender(fresh) {
   if (LG.filter !== "ALL" && !shown.some(([r]) => r.gate === LG.filter)) LG.filter = "ALL";
   if (LG.filter !== "ALL") shown = shown.filter(([r]) => r.gate === LG.filter);
   // what has the focus, to give it back once the screen is drawn again
-  const keyOf = (e) =>
-    e && scr.contains(e) ? (e.dataset.i != null ? "i" + e.dataset.i : e.dataset.f != null ? "f" + e.dataset.f : e.id) : null;
-  const padKey = keyOf(PAD.focus),
-    kbKey = keyOf(document.activeElement),
+  const held = lgHeld(scr),
     listTop = $("lgList").scrollTop;
   scr.classList.toggle("none", !all.length);
   scr.classList.toggle("one", LG.one && !!LG.sel);
@@ -252,19 +299,11 @@ function ledgerRender(fresh) {
   }
   // the focus goes back where it was, or where the screen now leaves the
   // way on: the run's way back to the list, or the row on show
-  const find = (k) =>
-    k && (k[0] === "i" || k[0] === "f")
-      ? scr.querySelector("[data-" + k[0] + '="' + CSS.escape(k.slice(1)) + '"]')
-      : k && $(k);
-  const visible = (e) => !!e && e.getClientRects().length > 0;
-  const back = (k) => {
-    const e = find(k);
-    if (visible(e)) return e;
-    if (visible($("btnLedgerList"))) return $("btnLedgerList");
-    return list.querySelector(".lg-row.sel") || list.querySelector(".lg-row") || $("btnLedgerBack");
-  };
-  if (padKey) PAD.setFocus(back(padKey));
-  if (kbKey) back(kbKey).focus();
+  lgRefocus(scr, held, () =>
+    lgVisible($("btnLedgerList"))
+      ? $("btnLedgerList")
+      : list.querySelector(".lg-row.sel") || list.querySelector(".lg-row") || $("btnLedgerBack"),
+  );
 }
 // Shows the record at i in runsAll(); on a narrow screen the run then takes
 // the place of the list.
@@ -299,26 +338,9 @@ function ledgerClose(lock) {
   if (G.state !== "ledger" || ledgerGuard()) return;
   play(lock);
 }
-// The press gate (ledgerPressed, above), in capture on the screen so that it
-// comes before every control on it: the rows, the chips, the pin, Runs and
-// Back. A click that was not pressed here goes no further.
-$("scr-ledger").addEventListener(
-  "pointerdown",
-  () => {
-    ledgerPressed = true;
-  },
-  true,
-);
-$("scr-ledger").addEventListener(
-  "click",
-  (e) => {
-    if (e.detail > 0 && !ledgerPressed) {
-      e.stopPropagation();
-      e.preventDefault();
-    }
-  },
-  true,
-);
+// The press gate (ledgerPressed, above) on the screen: it comes before the rows, the chips,
+// the pin, Runs and Back. A click that was not pressed here goes no further.
+ledgerGate($("scr-ledger"));
 // The rows, chips and buttons, by a click, a tap, Enter on the focused one or
 // a pad's A (which clicks it); nothing inside the guard. Back is a [data-back]
 // button, which goes to ledgerClose.

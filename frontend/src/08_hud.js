@@ -276,9 +276,13 @@ const HUD = (() => {
     } else if (ex) pr = "<kbd>" + (PAD.active ? actKey("light") : TOUCH.on ? "ATTACK" : keyName(BIND.light)) + "</kbd> Execute";
     else if (p.state === "free" && plaqueAt())
       pr = "<kbd>" + (PAD.active ? actKey("interact") : TOUCH.on ? "TAP" : keyName(BIND.interact)) + "</kbd> Inspect";
-    // the library's lectern: Interact opens the ledger
+    // a lectern: Interact opens its book, the library's ledger or the tower's climbs
     else if (p.state === "free" && lecternAt())
-      pr = "<kbd>" + (PAD.active ? actKey("interact") : TOUCH.on ? "TAP" : keyName(BIND.interact)) + "</kbd> Read the ledger";
+      pr =
+        "<kbd>" +
+        (PAD.active ? actKey("interact") : TOUCH.on ? "TAP" : keyName(BIND.interact)) +
+        "</kbd> Read the " +
+        (lecternAt().book === "climbs" ? "climbs" : "ledger");
     if (el.pr !== pr) {
       el.pr = pr;
       el.prompt.innerHTML = pr;

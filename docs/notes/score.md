@@ -470,6 +470,11 @@ Interact at it calls `ledgerOpen()` (`zones.md`, **The lectern**).
   canvas held across the opening and let go over a row gives a click on
   an element above both, not on the ledger, so it took nothing even
   before the gate (t35 checks it, and that a click after picks the row).
+- **What the tower's ledger of climbs shares** (`08i_climbs.js`, `height.md`): the guard
+  and the press gate (`ledgerGate(scr)` puts the gate on a screen), the date, element and
+  name helpers (`lgWhen`, `lgEl`, `lgNamed`) and the focus kept across a redraw (`lgHeld`,
+  `lgRefocus`) are top-level in `08f_ledger.js`; the run ledger uses them as it always
+  behaved.
 - **It never writes on a record.** `runsAll()` hands out the store's own
   objects, and anything added to one would be saved; the selection, the pin
   and the filter live in `LG`, which holds references to them.

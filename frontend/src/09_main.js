@@ -15,6 +15,7 @@ const SCREENS = [
   "climb",
   "abandon",
   "ledger",
+  "climbs",
   "class",
   "controls",
   "sound",
@@ -129,9 +130,10 @@ function show(state) {
     climbAt = performance.now();
   } else G.askClimb = null;
   if (state === "abandon") abandonAt = performance.now();
-  // the ledger is open only in its state: a world that went under it put
+  // the ledgers are open only in their states: a world that went under one put
   // the state back to play before the frame loop took the screen down
-  const ledgerUp = G.state === "ledger" && $("scr-ledger").classList.contains("show");
+  const ledgerUp = G.state === "ledger" && $("scr-ledger").classList.contains("show"),
+    climbsUp = G.state === "climbs" && $("scr-climbs").classList.contains("show");
   G.state = state;
   // a Settings tab shows the Settings screen around its pane, with its own
   // trigger raised; another tab starts the screen at its top again
@@ -162,6 +164,7 @@ function show(state) {
   }
   // the ledger is drawn as it shows, from the top when it opens
   if (state === "ledger") ledgerRender(!ledgerUp);
+  if (state === "climbs") climbsRender(!climbsUp);
   $("hud").classList.toggle(
     "show",
     state === "play" ||
@@ -315,8 +318,9 @@ function abandonAnswer(yes) {
 // clicks the button) or the Back gesture: the screen it was opened over.
 // Leaving the room screen first ends a room not yet entered.
 function menuGoBack() {
-  // the ledger's Back is play, not a menu's way back
+  // a ledger's Back is play, not a menu's way back
   if (G.state === "ledger") return void ledgerClose();
+  if (G.state === "climbs") return void climbsClose();
   if (G.state === "coop") coopLeaveRoom();
   show(menuBack);
 }
@@ -962,6 +966,10 @@ function frame(now) {
   const reading = $("scr-ledger").classList.contains("show");
   if (G.state === "ledger" && !reading) show("ledger");
   else if (G.state === "play" && reading) show("play");
+  // and the tower's climbs
+  const reads = $("scr-climbs").classList.contains("show");
+  if (G.state === "climbs" && !reads) show("climbs");
+  else if (G.state === "play" && reads) show("play");
   // the leaving question goes with a world that went under it (resetRun)
   if (G.state === "play" && $("scr-abandon").classList.contains("show")) show("play");
   R.stats.js = performance.now() - js0;
@@ -1098,11 +1106,11 @@ function boot() {
       else if (e.code === "Escape") abandonAnswer(false);
       return;
     }
-    // the ledger: Esc closes it, Space (the dodge) does nothing, and Enter
-    // presses the focused button as it would anywhere
-    if (G.state === "ledger") {
+    // the ledger and the climbs': Esc closes it, Space (the dodge) does nothing, and
+    // Enter presses the focused button as it would anywhere
+    if (G.state === "ledger" || G.state === "climbs") {
       if (e.code === "Space" || e.code === "Escape") e.preventDefault();
-      if (e.code === "Escape" && !e.repeat) ledgerClose(false);
+      if (e.code === "Escape" && !e.repeat) (G.state === "ledger" ? ledgerClose : climbsClose)(false);
       return;
     }
     const idle =
@@ -1143,8 +1151,9 @@ function boot() {
   addEventListener("keyup", (e) => {
     keys[e.code] = false;
     // a browser may press the focused button when Space comes up even with
-    // its keydown held back: at the gate's question and the tower's Space answers nothing
-    if ((G.state === "enter" || G.state === "climb") && e.code === "Space") e.preventDefault();
+    // its keydown held back: at the gate's question and the tower's, and over the climbs' rows,
+    // Space presses nothing
+    if ((G.state === "enter" || G.state === "climb" || G.state === "climbs") && e.code === "Space") e.preventDefault();
   });
   addEventListener("blur", () => {
     for (const k in keys) keys[k] = false;
@@ -1659,6 +1668,11 @@ window.DF = {
   runsBest,
   runAtStake,
   LG,
+  climbsRender,
+  climbsPick,
+  climbsClose,
+  CB,
+  WAY_LOOK,
   ledgerRender,
   ledgerPick,
   ledgerPin,

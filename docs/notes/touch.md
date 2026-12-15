@@ -116,9 +116,13 @@
   the stick in the SVG only then. `place()` sizes the prompt and the card.
 - **The second prompt.** At the library's lectern the same box shows `TAP`
   and `Read the ledger`, and a tap on it is Interact, which opens the
-  ledger (`zones.md`): `promptUp` holds at a plaque or at the lectern
+  ledger (`zones.md`): `promptUp` holds at a plaque or at a lectern
   (`plaqueAt() || lecternAt()`), so the box takes the finger only while
-  one of them shows. The box is `clamp(W * 0.3, 150, 240)` wide and the
+  one of them shows. The test world's lectern shows `TAP Read the climbs`
+  in the same box and the same way (`height.md`, "The ledger of climbs"; t77
+  taps it on every device, and holds the finger past the guard); the screen
+  it opens has the run ledger's press gate, and the touch Back gesture
+  closes it. The box is `clamp(W * 0.3, 150, 240)` wide and the
   longer text is wider than that at 20 px (200 px on the smallest phone),
   so under touch the prompt is one line (`white-space: nowrap`, 8 px of
   padding each side) and the HUD fits its size to the box: from 20 px down

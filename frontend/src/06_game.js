@@ -2638,8 +2638,8 @@ function resetRun() {
   G.bossSeen = false;
   G.gate = null;
   // a world that goes under a gate's question, the tower's, the leaving question or
-  // the ledger takes it with it
-  if (G.state === "enter" || G.state === "climb" || G.state === "abandon" || G.state === "ledger") G.state = "play";
+  // a ledger takes it with it
+  if (["enter", "climb", "abandon", "ledger", "climbs"].includes(G.state)) G.state = "play";
   G.ask = null;
   G.askClimb = null;
   G.askOff = false;
@@ -4206,21 +4206,22 @@ function plaqueAt() {
   }
   return null;
 }
-// The library's lectern, when the player is at it as at a plaque (the same
-// 2.6 m and 1.2 rad of the camera's view), or null. It is not a plaque:
-// Interact there opens the ledger (ledgerOpen).
+// The lectern of the world, when the player is at it as at a plaque (the same
+// 2.6 m and 1.2 rad of the camera's view), or null: the library's in the hall, the
+// climbs' in the test world, in any world that has one. It is not a plaque: Interact
+// there opens the book it names (ledgerOpen), the run ledger where it names none.
 function lecternAt() {
   const p = G.player,
     q = G.world.lectern;
-  if (G.zone !== "hub" || !p || !q) return null;
+  if (!p || !q) return null;
   if (Math.hypot(q.x - p.x, q.z - p.z) > 2.6) return null;
   return Math.abs(angDiff(cam.yaw, Math.atan2(q.x - p.x, q.z - p.z))) < 1.2 ? q : null;
 }
-// Opens the ledger, from play only (in co-op update runs under every screen):
-// core sets the state, and the frame loop shows the screen, as for the gate's
-// question.
-function ledgerOpen() {
-  if (G.state === "play") G.state = "ledger";
+// Opens the book of a lectern (its book: "climbs" is the Lava Tower's, none the run
+// ledger), from play only (in co-op update runs under every screen): core sets the
+// state, and the frame loop shows the screen, as for the gate's question.
+function ledgerOpen(book) {
+  if (G.state === "play") G.state = book === "climbs" ? "climbs" : "ledger";
 }
 // Inspecting a plaque. G.insp is { q, k, dir, syms, stick } or null: k runs
 // 0 to 1 over 0.5 s while opening (dir 1) and back while closing (dir -1),
@@ -5073,19 +5074,19 @@ function playerUpdate(dt) {
     tl = il;
   if (p.root > 0) ix = iz = il = 0;
   // at a plaque, Interact opens it and takes the press, even from an action
-  // that shares the key; at the lectern, with no plaque in reach, it opens
-  // the ledger
-  if (p.state === "free" && G.zone === "hub") {
-    const q = plaqueAt();
+  // that shares the key; at a lectern, with no plaque in reach, it opens its book
+  if (p.state === "free") {
+    const q = plaqueAt(),
+      book = q ? null : lecternAt();
     if (q && hit("interact")) {
       openPlaque(q);
       return;
     }
-    if (!q && lecternAt() && hit("interact")) {
+    if (book && hit("interact")) {
       // a jump pressed with it does not start under the book, nor as it closes
       hit("jump");
       p.jumpT = 0;
-      ledgerOpen();
+      ledgerOpen(book.book);
       return;
     }
   }

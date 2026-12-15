@@ -210,20 +210,29 @@ function wayPlace(w, way) {
 // The world of what the kit has made (blockWorld), its look K a COURSE_LOOK's half,
 // floor, ceil and kill. ways are its doorways, [{ x, y, z, yaw, to, text }]: a player on
 // the ground within COURSE_WAY.near of one goes to the world to (COURSE_WORLDS); yaw is
-// the way its front looks, text its sign. They are drawn and are no blocks.
-function courseWorld({ list, labels, ropes, hazards, courses }, { half, floor, ceil, kill }, { spawn, spawnYaw = 0, ways }) {
+// the way its front looks, text its sign. They are drawn and are no blocks. lectern is a
+// book stand, { x, z, yaw, book }, null in a world with none: its block is the last of list
+// (the test world's) and the player who stands before it can read the book it names.
+function courseWorld({ list, labels, ropes, hazards, courses }, { half, floor, ceil, kill }, { spawn, spawnYaw = 0, ways, lectern = null }) {
   for (const q of ways) labels.push({ x: q.x, y: q.y + COURSE_WAY.sign, z: q.z, text: q.text, range: 14, rank: null });
   const w = blockWorld({ half, floor, ceil, list, spawn, spawnYaw, labels, ropes, hazards });
   for (const { way } of courses) wayPlace(w, way);
   w.courses = courses;
   w.ways = ways;
+  w.lectern = lectern;
   // above the middle the player starts over at the spawn
   w.midKill = kill;
   return w;
 }
+// The lectern of the test world, beside the doorway to the Lava Tower, its front toward the
+// spawn: its block (a stand 0.8 m square and 1 m high, the book drawn on it) is the last in
+// the list, so that the hash of those before it holds. It is clear of the spawn, of both
+// doorways and of every course's pad and of the straight way between any two of them (t77).
+const COURSE_LECTERN = { x: 2, z: 8.5, yaw: Math.PI, book: "climbs", wide: 0.8, high: 1 };
 // The test world: a middle platform at 0 with a course off each side's two lanes, the
 // last of them a fight, the moves' three courses in the corners left free, behind the
-// spawn the doorway to the Obstacle Yard and in front of it the one to the Lava Tower
+// spawn the doorway to the Obstacle Yard and in front of it the one to the Lava Tower,
+// and beside that the lectern of the climbs
 function genCourse() {
   const K = COURSE_LOOK,
     kit = courseKit(),
@@ -519,8 +528,11 @@ function genCourse() {
     c.mark("pad", 5, p2, i, 17.7, "Pad gap 5 m, 3 m up");
     c.mark("pad", 8.3, p3, l, 32.35, "Pad to a rope, gap 8.3 m");
   });
+  const L = COURSE_LECTERN;
+  add([L.x, L.high, L.z, L.wide, L.high, L.wide]);
   return courseWorld(kit, K, {
     spawn: { x: 0, z: 0, y: 0 },
+    lectern: { x: L.x, z: L.z, yaw: L.yaw, book: L.book },
     // the one to the tower is last, as its sign is, so that the Yard's keep their places
     ways: [
       { x: 0, y: 0, z: -8, yaw: 0, to: "yard", text: "To the Obstacle Yard" },

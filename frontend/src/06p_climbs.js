@@ -187,6 +187,13 @@ function climbOpen() {
   const o = climbsSync().open;
   return o && o.lay === TOWER.lay ? o : null;
 }
+// Whether c, a climb of climbsAll, is the open one, of any layout. Read from what this page has,
+// as climbsAll has just read the key.
+function climbIsOpen(c) {
+  if (NET && NET.host) return false;
+  const o = (climbsMem || climbsSync()).open;
+  return !!o && o.at === c.at;
+}
 // Ends the open climb if it is of another layout, as it stands: it cannot be carried on
 // where its times could not be compared. Returns whether it did.
 function climbStale() {

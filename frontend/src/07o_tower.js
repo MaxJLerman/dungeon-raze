@@ -5,10 +5,11 @@
 // First guesses. look is the sheet's (lavaMesh), in the colours of the test world's rising
 // floor: hot cracks between plates of a darker skin tile metres across, which tell how far
 // down it is. sea is how far it goes past the edge of the world, metres, where the fog has
-// nearly all of it, as ending at the edge it looked like a tray. lift is how far over the lava's own height it is drawn, so that a block's top
-// level with the lava is under it and does not flicker. A bubble may come up in each square
-// of cell metres: near the player (full, metres on the flat) most do, and none past far.
-// One swells to one of size metres in the first swell of its life seconds, then bursts.
+// nearly all of it, as ending at the edge it looked like a tray. lift is how far over the
+// lava's own height it is drawn, so that a block's top level with the lava is under it and
+// does not flicker. A bubble may come up in each square of cell metres: near the player
+// (full, metres on the flat) most do, and none past far. One swells to one of size metres in
+// the first swell of its life seconds, then bursts.
 const TOWER_LOOK = {
   look: {
     ...LAVA_LOOK,
@@ -91,4 +92,75 @@ function drawLavaBubbles(y) {
         R.sprite(x + Math.sin(w) * o, y + s * (0.4 + 3.2 * k - 3.4 * k * k), z + Math.cos(w) * o, 0.14, r, g, b, 1.4 * left);
       }
     }
+}
+
+// ---------- the lectern of the climbs ----------
+// The test world's lectern (w.lectern, 03i_course.js) stands as a plain block, and this is
+// drawn on it: a desk sloped toward the reader, in the hall's timber, with the book open on
+// it and its pages glowing as the ledger's do. First guesses, metres: the desk goes up to
+// back and down to front over the block's top (COURSE_LECTERN.high), hw and deep its half
+// width and half depth (inside the block's), lift the pages' gap over the desk and spine the
+// gap between the two.
+const LECTERN_LOOK = {
+  back: 1.3,
+  front: 1.06,
+  hw: 0.36,
+  deep: 0.34,
+  lift: 0.012,
+  spine: 0.04,
+  wood: hexc(0x6b4a2e),
+  page: hexc(0xe6d6ae),
+  glow: 0.9,
+};
+// A quad into a meshSink, wound as boxFaces's are whichever way round its corners are given:
+// out is the way its front looks
+function lecternQuad(sink, [a, b, c, d], out, col, glow = 0) {
+  const n = [
+      (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]),
+      (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]),
+      (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]),
+    ],
+    flip = n[0] * out[0] + n[1] * out[1] + n[2] * out[2] < 0,
+    [p, q, r, s] = flip ? [d, c, b, a] : [a, b, c, d];
+  sink.tri(p, q, r, col, glow, MAT.BLOCK);
+  sink.tri(p, r, s, col, glow, MAT.BLOCK);
+}
+// The mesh of the lectern q, its foot at 0 and its middle at the origin, its front toward
+// where its yaw looks
+function lecternMesh(q) {
+  const { back, front, hw, deep, lift, spine, wood, page, glow } = LECTERN_LOOK,
+    top = COURSE_LECTERN.high,
+    sink = meshSink(),
+    [fx, fz] = [Math.sin(q.yaw), Math.cos(q.yaw)],
+    [rx, rz] = [-Math.cos(q.yaw), Math.sin(q.yaw)],
+    // u to the lectern's right, v toward its front (where the reader stands), y up
+    at = (u, v, y) => [rx * u + fx * v, y, rz * u + fz * v],
+    slope = (v) => lerp(back, front, (v + deep) / (2 * deep)),
+    shade = (k) => wood.map((c) => c * k);
+  // the desk, a wedge on the block: its sloped top, back, front and sides
+  lecternQuad(sink, [at(-hw, -deep, back), at(hw, -deep, back), at(hw, deep, front), at(-hw, deep, front)], [0, 1, 0], wood);
+  lecternQuad(sink, [at(-hw, -deep, top), at(hw, -deep, top), at(hw, -deep, back), at(-hw, -deep, back)], [-fx, 0, -fz], shade(0.7));
+  lecternQuad(sink, [at(-hw, deep, top), at(hw, deep, top), at(hw, deep, front), at(-hw, deep, front)], [fx, 0, fz], shade(0.8));
+  for (const s of [-1, 1]) {
+    const side = [at(s * hw, -deep, top), at(s * hw, deep, top), at(s * hw, deep, front), at(s * hw, -deep, back)];
+    lecternQuad(sink, side, [rx * s, 0, rz * s], shade(0.75));
+  }
+  // the book: its two pages, a hair over the desk
+  const [v0, v1] = [-deep + 0.06, deep - 0.06];
+  for (const [u0, u1] of [
+    [-hw + 0.04, -spine / 2],
+    [spine / 2, hw - 0.04],
+  ])
+    lecternQuad(
+      sink,
+      [at(u0, v0, slope(v0) + lift), at(u1, v0, slope(v0) + lift), at(u1, v1, slope(v1) + lift), at(u0, v1, slope(v1) + lift)],
+      [0, 1, 0],
+      page,
+      glow,
+    );
+  return sinkMesh(sink);
+}
+// The lectern q: its desk and book, when in view
+function drawLectern(q, mesh) {
+  if (R.boxVisible([q.x - 0.6, 0, q.z - 0.6, q.x + 0.6, 1.5, q.z + 0.6])) R.drawMesh(mesh, q.x, 0, q.z);
 }

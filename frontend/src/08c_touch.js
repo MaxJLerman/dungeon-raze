@@ -373,10 +373,10 @@ const TOUCH = {
   const accepts = (e) =>
     e.pointerType === "touch" || e.pointerType === "pen" || (TOUCH.forced && e.pointerType === "mouse");
   const inBox = (q, x, y) => x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h;
-  // the prompt shows (Inspect at a plaque, Read the ledger at the lectern), so
-  // a tap on it is Interact: it opens the plaque or the ledger
-  const promptUp = () =>
-    G.zone === "hub" && G.player && G.player.state === "free" && !G.insp && !!(plaqueAt() || lecternAt());
+  // the prompt shows (Inspect at a plaque, Read the ledger or the climbs at a lectern),
+  // so a tap on it is Interact: it opens the plaque or the book. Both ask the world
+  // themselves (a plaque is the hall's alone).
+  const promptUp = () => G.player && G.player.state === "free" && !G.insp && !!(plaqueAt() || lecternAt());
   // the button under a finger, the Jump bar included while it is drawn
   function btnAt(x, y) {
     const L = TOUCH.layout;
@@ -577,6 +577,10 @@ const TOUCH = {
       } else if (G.state === "ledger") {
         // Back on the ledger is its Back button: play
         ledgerClose();
+        arm();
+      } else if (G.state === "climbs") {
+        // and on the climbs'
+        climbsClose();
         arm();
       } else if (G.state === "pause" || G.state === "dead" || G.state === "win") arm();
     });

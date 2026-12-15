@@ -312,12 +312,15 @@
   with glow 1. A warm light hangs over it (`{ x: 0, y: 2.2, z: -33, i: 1.8,
   r: 9 }`, amber, no halo). It is not a plaque: `plaques` stays the three.
   **Reading it.** `lecternAt()` (`06_game.js`, beside `plaqueAt`) is the
-  hall's `lectern` when `G.zone` is `"hub"`, the player is within 2.6 m of
+  `lectern` of the world (the hall's, or any world that has one: the test
+  world's, for the climbs, `height.md`) when the player is within 2.6 m of
   it and the camera faces it within 1.2 rad (the plaques' own numbers),
   else `null`. While the player is `free` and it holds, the HUD's prompt
   reads the key (as the plaques': the pad's button with a pad in use,
-  `TAP` under touch, else the bound key's name) and `Read the ledger`, and
-  Interact calls `ledgerOpen()`, which sets `G.state` to `"ledger"` from
+  `TAP` under touch, else the bound key's name) and `Read the ledger` (or
+  `Read the climbs` where its `book` is `"climbs"`), and
+  Interact calls `ledgerOpen(book)`, which sets `G.state` to `"ledger"` (or
+  `"climbs"`) from
   `"play"` only (in co-op `update` runs under every screen) and nothing
   else: the frame loop shows the screen, as for the gate's question. A
   plaque in reach takes the prompt and the press first (`playerUpdate`
@@ -332,7 +335,8 @@
   over its set at `LIB.letterY` 3.85, `LIB.letterOut` -0.01 out from its
   face (the dark board it is drawn over stands 0.02 behind the face, so the
   point is on that board: 0.3 out, the letters seen from the lectern sat on
-  their boards' edges, and on the phone A was off its board), range 14, `rank` the set's rank.
+  their boards' edges, and on the phone A was off its board), range 14,
+  `rank` the set's rank.
   The labels are drawn **in the scene**, not as the page's text over
   the canvas, so the player, a mate, the furniture or a wall in front of
   one hides it (the owner, 2026-12-13: as page text they showed over the
@@ -544,7 +548,9 @@
   again under it, `resetRun` puts a `"ledger"` state back to `"play"` (a
   world that goes under it takes it with it) and `coopTravel`'s swap shows
   play. It is in `SCREENS`, not in `MENUS`. The HUD is hidden under it,
-  and solo the game stands still. Its Back, Esc, a pad's B and the touch
+  and solo the game stands still. (The Lava Tower's ledger of climbs, state
+  `"climbs"`, `#scr-climbs`, is opened from the test world's lectern as this is
+  and is handled as this is, in every place this one is: `height.md`.) Its Back, Esc, a pad's B and the touch
   Back gesture all go to play (`ledgerClose`); Space does nothing. It has
   the gate's question's guard: for `ENTER_GUARD` after it opens nothing on
   it is taken and a press there starts the guard again (`score.md`), so

@@ -103,11 +103,14 @@ export default [
     return all(c, got);`),
   step("the kit", `
     // the builder the Yard shares (courseKit) makes the test world as it was before it was taken out of genCourse: every field of
-    // its blocks, ropes, courses and signs, but the sign of the doorway to the Yard, which came with it. The hashes are 6ebfe5e's
+    // its blocks, ropes, courses and signs, but the sign of the doorway to the Yard, which came with it, and the lectern's block, the last of the
+    // list, which is checked apart. The hashes are 6ebfe5e's
     const w0 = DF.genCourse(), fnv = (s) => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16); };
     const signs = w0.labels.filter((l) => !(w0.ways || []).some((q) => q.text === l.text)), got = {};
-    for (const [k, v] of Object.entries({ blocks: w0.blocks, ropes: w0.ropes, courses: w0.courses, labels: signs })) got[k] = fnv(JSON.stringify(v));
+    for (const [k, v] of Object.entries({ blocks: w0.blocks.slice(0, -1), ropes: w0.ropes, courses: w0.courses, labels: signs })) got[k] = fnv(JSON.stringify(v));
     const c = { blocks: got.blocks === "5e5ef003", ropes: got.ropes === "6c5efcb8", courses: got.courses === "4d027649", labels: got.labels === "75fd884f", hazards: w0.hazards.length === 0, one: w0.labels.length - signs.length === (w0.ways || []).length };
+    // the lectern's block, last: a plain stand 0.8 m square and 1 m high at (2, 8.5), on the middle platform, and no other block is after it
+    const L = w0.blocks[w0.blocks.length - 1]; c.lectern = !!w0.lectern && w0.lectern.x === 2 && w0.lectern.z === 8.5 && L.x0 === 1.6 && L.x1 === 2.4 && L.z0 === 8.1 && L.z1 === 8.9 && L.y0 === 0 && L.y1 === 1 && !L.mv && !L.run && !L.pad && !L.door;
     return all(c, { got });`),
   step("the tower", `
     const k = DF.courseOf(DF.genCourse(), "tower"), way = k.way, ys = way.map((q) => q.y), climb = Math.max(...ys) - Math.min(...ys);

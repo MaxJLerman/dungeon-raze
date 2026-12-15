@@ -570,7 +570,8 @@ const frac = (v) => v - Math.floor(v);
 // The pieces of the world w that need a mesh of their own, as { b, mesh, part }, part
 // "hot" for a stone's or "door", whose mesh is all of doorMeshes's, or { h, mesh, part } for a hazard's,
 // "blade" or "gun", and in a world of courses { k, mesh, part: "lava" } for a course's pool
-// and { q, mesh, part: "way" } for a doorway. blockDraws makes and frees them with the
+// and { q, mesh, part: "way" } for a doorway and { q, mesh, part: "book" } for a lectern's
+// desk and open book (07o_tower.js). blockDraws makes and frees them with the
 // blocks' own. Doors of one size share their meshes, a real one and a fake too.
 function pieceDraws(w) {
   const out = [],
@@ -588,6 +589,8 @@ function pieceDraws(w) {
   for (const k of w.courses || [])
     if (k.lava) out.push({ k, mesh: lavaMesh(k.box, k.kill - w.floorAt(k.box.x0, k.box.z0)), part: "lava" });
   for (const q of w.ways || []) out.push({ q, mesh: wayMesh(q), part: "way" });
+  // the hall's own lectern is in its mesh, and names no book
+  if (w.lectern && w.lectern.book) out.push({ q: w.lectern, mesh: lecternMesh(w.lectern), part: "book" });
   return out;
 }
 // Frees the meshes of the list that pieceDraws made, each once though doors share theirs
@@ -605,6 +608,10 @@ function drawPieces() {
     }
     if (part === "way") {
       drawWay(q, mesh);
+      continue;
+    }
+    if (part === "book") {
+      drawLectern(q, mesh);
       continue;
     }
     if (part === "blade") {

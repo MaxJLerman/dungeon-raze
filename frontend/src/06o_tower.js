@@ -9,8 +9,8 @@
 // often its rumble is made while it is heard, seconds: closer together than one is long.
 const LAVA = { under: 8, ease: 1.5, hear: 6, warn: 4, save: 5, split: 5, puff: 0.25 };
 
-// G.climb is { began, lay, at, lava, t, secs, cls, live, done, practice, split, splitT } in the tower
-// and null in every other world (resetRun):
+// G.climb is { began, lay, at, lava, t, secs, cls, live, done, practice, split, splitT } in the
+// tower and null in every other world (resetRun):
 // - began, when the climb began (ms since 1970), which is its name in the store (06p_climbs.js),
 //   and lay the layout it is of;
 // - at, the last landing taken, and so the section being climbed;
@@ -133,8 +133,9 @@ function towerTake() {
   C.splitT = 0;
   towerFoes();
   if (C.done) {
+    // the rule the store keeps its best by (climbQuicker), so that this and it cannot differ
     const was = climbBest(C.lay),
-      best = towerKept() && (!was || !was.climb || C.t < was.climb.t);
+      best = towerKept() && climbQuicker({ t: C.t, at: C.began }, was && was.climb);
     towerEnd();
     say(climbClock(C.t, true), "big", 5);
     if (best) say("Best climb", "good", 5);
