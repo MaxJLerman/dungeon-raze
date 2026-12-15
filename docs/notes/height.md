@@ -1001,10 +1001,10 @@ over. Any world of blocks may place one: nothing here knows of a course.
   between level tops. The tanker needs its hands for both; faster classes may land
   on their feet, as the design sizes gaps for the slowest class. No course has a
   gap meant for the hands of every class: that would take 7.5 m (the ledge grab).
-- **`G.course`** is `{ at, rise, trap }` in the test world and the Yard and `null` in every other
+- **`G.course`** is `{ at, rise, trap, came }` in the test world and the Yard and `null` in every other
   (`resetRun`). `at` is the course last stood in (by its `box`, asked only on the
   ground, so a fall keeps it), `null` on the middle. `trap` is the fight's (below),
-  `null` elsewhere. `enterCourse(id = null, world = "course")` opens a fresh test world (or, with
+  `null` elsewhere. `came` is the doorways' ("The Obstacle Yard"). `enterCourse(id = null, world = "course")` opens a fresh test world (or, with
   `"yard"`, the Yard: `COURSE_WORLDS`) at that course's pad, or the spawn.
 - **Starting over.** `courseReset()` puts the moving blocks at their clock's 0
   (`blocksReset`), the rising floor at its start, and a fresh player (`makePlayer`,
@@ -1109,8 +1109,11 @@ over. Any world of blocks may place one: nothing here knows of a course.
     `u0, u1, v0, v1` (and `y0, y1`) and its way as `du, dv`.
 - **Doorways**: `w.ways`, `[{ x, y, z, yaw, to, text }]`, on both worlds. A player on the ground, at its level and within
   `COURSE_WAY.near` (1 m) of its middle, goes to the world `to` (a name of `COURSE_WORLDS`), to its spawn, at once (`wayUnder`, in `courseUpdate`).
-  Going through makes a fresh world and a fresh player, as `enterCourse` does. **Keep a doorway metres from every spawn and pad, with the
-  spawn facing away from it**: that alone is what keeps the player from being sent straight back with the stick still held. `yaw` is the way its
+  Going through makes a fresh world and a fresh player, as `enterCourse` does. **Having arrived, no doorway takes the
+  player until they have let the move go once** (`G.course.came`, set in `courseUpdate` as they go through, kept by `courseReset`, cleared in any state
+  once `moveInput()` is nothing, whether keys, a controller's stick or touch). Each doorway is straight behind its world's spawn, so without it one who
+  holds Back goes to and fro every 1.3 s. Letting go while in the doorway is enough to go through. A world opened from a menu starts with it
+  clear. Still keep a doorway metres from every spawn and pad. `yaw` is the way its
   front looks. Its sign is 3.9 m over its foot.
 - **Lava**: a course with `lava: true` (from its `build`) has a pool drawn at its `kill` over its `box`, with sides of rock down to the floor. It is a drawing alone: what
   starts the player over is `kill`.
@@ -1712,7 +1715,8 @@ over. Any world of blocks may place one: nothing here knows of a course.
 - `JUMP=1 SCRIPT=$PWD/frontend/tests/t73.mjs node frontend/test.mjs smoke`: the Obstacle Yard. "the lane's
   axes": one of every piece in a lane that runs each of the four ways, played for 2.5 s and the same seen from each; "the Yard": its shape, the
   lanes, the boxes apart, the ways on their blocks, the sizes signed, both doorways clear of pads and spawns; "doorways": there and
-  back with the key held, not in the air nor from a block over it; "stones": a way by those that hold, those that fall alike but for `mv`,
+  back with the key held, not in the air nor from a block over it; "doorways with the way back held": Back held for 5 s changes world once, from either side, by keys, touch
+  and a faked controller, and again only once let go; "stones": a way by those that hold, those that fall alike but for `mv`,
   and each stood still on; "bob": the jumps above; "every class"; "cost", printed (with what a frame draws, beside the test world); and "the dev menu". **YARD in
   `lib/course.mjs` is the ids of the courses as built**: add each there. Shots `t73-yard.png`, `t73-stones.png`, `t73-lava.png`, `t73-bob.png`
   (lava at a glance, every stone clear of it and none that falls told from one that holds) and `t73-doorway.png` (a way through, not a door of `t71-doors.png`).

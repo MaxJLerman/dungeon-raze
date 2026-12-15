@@ -116,6 +116,29 @@ export default [
     c.by = course("bob", "yard").id === "bob" && atPad(DF.courseOf(w, "bob")) && G.course.at === "bob"; course("tower", "yard"); c.other = ids(w) === YARD.join() && G.course.at === null && atSpawn();
     DF.enterHub(); c.hall = G.course === null && !G.world.ways;
     return all(c, out);`),
+  step("doorways with the way back held", `
+    // both doorways are straight behind where the player starts, so one who backs into a doorway arrives still backing toward the
+    // next. A doorway acts again only once the move has been let go, whatever it is made with
+    const c = {}, out = {}, WAYS = {
+      keys: { hold: () => down("back"), free: () => up("back") },
+      touch: { hold: () => Object.assign(DF.TOUCH.move, { x: 0, y: -1, mag: 1 }), free: () => Object.assign(DF.TOUCH.move, { x: 0, y: 0, mag: 0 }) },
+      pad: { hold: () => pad(1), free: () => pad(0), end: () => { Object.defineProperty(navigator, "getGamepads", was); DF.PAD.poll(1 / 60); DF.PAD.setActive(false); } } };
+    const was = Object.getOwnPropertyDescriptor(navigator, "getGamepads") || { configurable: true, writable: true, value: () => [] };
+    // a faked controller, its left stick pulled back by y, read by the game's own poll
+    const pad = (y) => { const g = { id: "Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)", index: 0, connected: true, mapping: "standard", timestamp: performance.now(), buttons: Array.from({ length: 18 }, () => ({ pressed: false, value: 0 })), axes: [0, y, 0, 0] };
+      Object.defineProperty(navigator, "getGamepads", { configurable: true, writable: true, value: () => [g] }); };
+    // s seconds of play with the controller and the camera read too: the clock at each change of world
+    const play = (s, poll) => { const at_ = []; let v = G.world; for (let i = 0; i < s * 60; i++) { if (poll) DF.PAD.poll(1 / 60); step(); DF.camUpdate(1 / 60); if (G.world !== v) { v = G.world; at_.push(+(i / 60).toFixed(2)); } } cur(); return at_; };
+    // in 5 s they also back off the edge behind the doorway and may start over at a course's pad beside it, so the second way back
+    // begins at the spawn again, with the same world and the same player
+    for (const [name, m] of Object.entries(WAYS)) for (const from of ["course", "yard"]) { const poll = name === "pad", key = name + " " + from; course(null, from);
+      m.hold(); const a = play(5, poll); m.free(); const idle = play(3, poll); at(w.spawn.x, 0, w.spawn.z, w.spawnYaw); m.hold(); const b = play(5, poll); m.free(); const rest = play(3, poll); if (m.end) m.end();
+      out[key] = [a, b]; c[key] = a.length === 1 && b.length === 1 && idle.length === 0 && rest.length === 0 && (from === "yard") === (ids(w) === YARD.join()); }
+    // it stays so when they start over with it still held, and letting go in a doorway is enough to go through
+    course(null); down("back"); c.came = play(2).length === 1; DF.courseReset(); c.over = play(2).length === 0; const q = w.ways[0]; at(q.x, 0, q.z); step(); const v = G.world; c.held = v === w; up("back"); step(); c.free = G.world !== v;
+    // one who opened the world from a menu, or started over there, with the move held already is not kept from it
+    for (const again of [false, true]) { course(null, "yard"); down("back"); if (again) DF.courseReset(); cur(); c["menu " + again] = play(2).length === 1; }
+    still(); return all(c, out);`),
   step("stones", `
     const c = {}, out = {}, k = course("stones", "yard"), rows = stonesOf(k), start = rows[0], end = rows[rows.length - 1], mids = rows.slice(1, -1);
     c.rows = mids.length >= 5 && start.length === 1 && end.length === 1; out.rows = mids.map((r) => r.sort((a, b) => a.z0 - b.z0).map((b) => (b.mv ? "x" : "O")).join(""));

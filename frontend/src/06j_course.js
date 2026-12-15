@@ -27,18 +27,19 @@ function enterBlocks(w) {
 }
 
 // ---- the worlds of courses: the test world and the Obstacle Yard (COURSE_WORLDS) ----
-// G.course is { at, rise, trap } there and null in every other world
+// G.course is { at, rise, trap, came } there and null in every other world
 // (resetRun): at, the id of the course the player last stood in, null on the
 // middle platform; rise, on the rising floor's course alone, { y, v, on, i }:
 // its top, its speed, whether it is rising and which climb it is under; trap,
 // on the fight's alone, { t, x, z, lv }: the seconds since its last slam, its
-// spot and its level.
+// spot and its level; came, whether they came by a doorway and have held the move
+// ever since, so that no doorway takes them yet.
 
 // Opens the test world, or the world of courses of another name, with the player
 // at the course id's pad, or at the middle with none
 function enterCourse(id = null, world = "course") {
   enterBlocks(COURSE_WORLDS[world]());
-  G.course = { at: courseOf(G.world, id) ? id : null, rise: null };
+  G.course = { at: courseOf(G.world, id) ? id : null, rise: null, came: false };
   courseReset();
 }
 // The rising floor of climb i of the course c, where it starts, still
@@ -68,7 +69,7 @@ function courseFoes(id = G.course && G.course.at) {
 // is recorded (the zone has no run).
 function courseReset() {
   const w = G.world,
-    at = G.course.at,
+    { at, came } = G.course,
     c = courseOf(w, at),
     pad = c ? c.pad : { x: w.spawn.x, y: w.spawnY, z: w.spawn.z, yaw: w.spawnYaw };
   blocksReset(w);
@@ -82,10 +83,9 @@ function courseReset() {
   spawnEnemies();
   if (c && c.foes) courseFoes(at);
   snapCam();
-  G.course = { at, rise: c && c.climbs ? riseFresh(c) : null, trap: trapFresh(c) };
+  G.course = { at, rise: c && c.climbs ? riseFresh(c) : null, trap: trapFresh(c), came: !!came };
 }
-// The doorway of the world w the player p goes through, standing within its reach,
-// or undefined. Where it leads they start metres from any doorway, facing away.
+// The doorway of the world w the player p stands within the reach of, or undefined
 function wayUnder(w, p) {
   if (p.air) return undefined;
   return (w.ways || []).find((q) => sameLevel(p.y, q.y) && Math.hypot(p.x - q.x, p.z - q.z) <= COURSE_WAY.near);
@@ -93,18 +93,27 @@ function wayUnder(w, p) {
 // One step of a world of courses, after the blocks' and before the player's: a
 // player squeezed by a moving block, under a course's kill height or touched
 // by the rising floor starts the course over, and one in a doorway goes to its
-// world. A dead one waits for respawn.
+// world. Where they arrive the doorway back is right behind them, so one who backed
+// into it would go to and fro without end: none takes them again until they have let
+// the move go once (came). A dead one waits for respawn.
 function courseUpdate(dt) {
   const k = G.course;
   if (!k) return;
   const w = G.world,
     p = G.player;
+  // asked in every state, so that letting go always counts
+  if (k.came) {
+    const { f, s } = moveInput();
+    if (!f && !s) k.came = false;
+  }
   if (p.state === "dead") return;
   if (courseSqueezed(w, p)) return courseReset();
-  const way = wayUnder(w, p);
+  const way = !k.came && wayUnder(w, p);
   if (way) {
     SFX.cross();
-    return enterCourse(null, way.to);
+    enterCourse(null, way.to);
+    G.course.came = true;
+    return;
   }
   // the course stood in, and its rising floor
   if (!p.air) {

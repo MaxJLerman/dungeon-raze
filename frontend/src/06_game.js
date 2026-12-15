@@ -4936,6 +4936,17 @@ function swingArcs(p, m) {
       });
   }
 }
+// The move asked for now, by touch, a controller's stick or the keys, the first of
+// them in use: f forward and s to the right of the camera, both 0 with none, and im
+// how far the stick is pushed (1 for the keys)
+function moveInput() {
+  for (const { move: m } of [TOUCH, PAD]) if (m.mag > 0) return { f: m.y, s: m.x, im: m.mag };
+  return {
+    f: (held("fwd") ? 1 : 0) - (held("back") ? 1 : 0),
+    s: (held("right") ? 1 : 0) - (held("left") ? 1 : 0),
+    im: 1,
+  };
+}
 function playerUpdate(dt) {
   const p = G.player,
     w = G.world,
@@ -5022,18 +5033,7 @@ function playerUpdate(dt) {
   }
   if (c.focusRegen) p.focus = Math.min(100, p.focus + c.focusRegen * dt);
   // input
-  let f = (held("fwd") ? 1 : 0) - (held("back") ? 1 : 0),
-    s = (held("right") ? 1 : 0) - (held("left") ? 1 : 0),
-    im = 1; // how far the touch stick is pushed
-  if (TOUCH.move.mag > 0) {
-    f = TOUCH.move.y;
-    s = TOUCH.move.x;
-    im = TOUCH.move.mag;
-  } else if (PAD.move.mag > 0) {
-    f = PAD.move.y;
-    s = PAD.move.x;
-    im = PAD.move.mag;
-  }
+  const { f, s, im } = moveInput();
   const fx = Math.sin(cam.yaw),
     fz = Math.cos(cam.yaw);
   let ix = fx * f - fz * s,
