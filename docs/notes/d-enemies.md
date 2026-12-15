@@ -595,7 +595,7 @@ the exit, her growths, the swallow, the root lanes and the bad trip
   round the player, blots on the screen) and `t41-sweep` (the cracks and
   the ring at its reach). Her veins, core and light are teal.
 - **Her growths and the swallow, drawn.** `drawMotherFx` also draws, round
-  each rising growth (`drawRise`), the floor darkened and breaking, clods
+  each rising growth (`drawGrowthRise`), the floor darkened and breaking, clods
   of earth thrown up and falling back and a faint ring of her teal closing
   in; and her swallow's root (`drawSwallowRoot`): dark blobs laid along
   the floor from her foot toward `e.sw`, a dull bark-coloured `R.ribbon`
@@ -785,6 +785,9 @@ D type plays online yet (D is sealed in co-op).
   heart and her chamber away (`w.heart = null`, `w.boss = null`), so
   `G.inBoss` stays false in it, and its later shots move the player and
   the enemies into a glade with nothing tall in the camera's way.
+- **Known to fail by chance:** `t41`'s "growths come with stage 2 and keep the cap"
+  fails about one run in ten (4 of 40 on `main` on 2026-12-15), as she picks her
+  attacks at random and may not raise enough growths in the time given. Run it again.
 - Run `frontend/tests/t41.mjs` after any change to the Pale Mother or the shared
   boss marks: `SCRIPT=$PWD/frontend/tests/t41.mjs node frontend/test.mjs smoke`. Beside the
   shared pieces (a boss's own line, stage timing, a hold's press and limit)

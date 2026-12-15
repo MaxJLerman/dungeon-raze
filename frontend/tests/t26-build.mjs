@@ -290,6 +290,14 @@ try {
   check("the scan takes every declarator of a statement", ["A", "B", "C", "D", "F"].every((n) => two.includes(n)) && !two.includes("Z") && !two.includes("Y"));
   check("the host copy names nothing of the later files but its list" + (unlisted.length ? ": " + unlisted.join(", ") : ""), unlisted.length === 0);
   check("every name on the list is still named" + (stale.length ? " (stale: " + stale.join(", ") + ")" : ""), stale.length === 0);
+  // every source is one function scope, so of two functions of one name the later
+  // wins without a word: each name is declared once across all of them
+  const where = new Map();
+  for (const dir of ["src", "src/dev"])
+    for (const f of fs.readdirSync(path.join(ROOT, dir)).filter((f) => f.endsWith(".js")))
+      for (const n of topNames(fs.readFileSync(path.join(ROOT, dir, f), "utf8"))) where.set(n, [...(where.get(n) || []), f]);
+  const twice = [...where].filter(([, files]) => files.length > 1).map(([n, files]) => n + " in " + files.join(" and "));
+  check("each name is declared once across the sources (" + where.size + ")" + (twice.length ? ": " + twice.join(", ") : ""), where.size > 1000 && twice.length === 0);
   // the scan itself: an unguarded call put into a copy of 06_game.js is found
   const probe = codeOnly(JSON.parse(rel.match(/^const COOP_HOST_SRC = (".*");$/m)[1]) + "\nfunction zz() { coopHud(); }\n");
   check("the scan finds a call it is not told of", new RegExp("(^|[^\\w$.])coopHud(?![\\w$])").test(probe) && !/coopHud/.test(hostCode));
