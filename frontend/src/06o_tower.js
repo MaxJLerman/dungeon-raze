@@ -37,6 +37,8 @@ function enterTower({ at = 0, climb = null, practice = false } = {}, w = genTowe
           practice: practice || at > 0,
           split: null,
         };
+  // enterBlocks has put the player at the world's spawn, the foot: this puts them, and the
+  // lava and the enemies, at the landing the climb is at
   towerStart(C);
 }
 // The landing last taken

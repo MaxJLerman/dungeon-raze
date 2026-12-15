@@ -68,7 +68,7 @@ export default [
     wall(1.4); c.low = grab(0, 0.9) && p.y > 0.7; run(0.6); c.low = c.low && p.state === "free" && p.y === 0 && !p.air;
     // hanging over a narrow lip of the same wall the feet rest above it
     wall(2.8, [[0, 1.5, 0.95, 8, 1.5, 0.1]]); c.lip = grab(0, 2) && stays(1) && p.y >= 1.499 && clear();
-    for (const id of IDS) { hang(); DF.setClass(id); c["class " + id] = p.state === "free" && p.hang === null && p.y === 0 && !p.air; hangAt(); DF.render(); down("fwd"); run(0.2); c["drawn " + id] = p.state === "climb"; DF.render(); still(); }
+    for (const id of IDS) { hang(); const y = p.y; DF.setClass(id); c["class " + id] = p.state === "air" && p.hang === null && p.y === y && p.air; run(0.6); c["falls " + id] = p.state === "free" && p.y === 0 && !p.air; hangAt(); DF.render(); down("fwd"); run(0.2); c["drawn " + id] = p.state === "climb"; DF.render(); still(); }
     return all(c);`),
   step("not again at once", `
     const c = {};

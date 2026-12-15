@@ -2410,6 +2410,13 @@ function setClass(id) {
   // the tiers' lengths change with the class; the class already in play
   // changes nothing
   if (p.cls !== CLASSES[id]) scoreBreak();
+  // what is straight below them, a block's top included. Among blocks it may be far
+  // down, or under the lava: one off the ground there (a class's move over a gap has
+  // no p.air) lets go of what holds them and falls on from where they are
+  const w = G.world,
+    below = supportAt(w, p.x, p.z, p.y).y,
+    off = w.blocks.length > 0 && (p.air || (!!AFLOAT[p.state] && !sameLevel(below, p.y)));
+  if (off) airMoveDrop(p);
   const c = CLASSES[id],
     fr = p.hp / p.maxHp,
     dead = p.state === "dead";
@@ -2440,8 +2447,10 @@ function setClass(id) {
     root: 0,
     rootBy: null,
   });
-  // on the ground straight below them, a block's top included
-  heightClear(p, supportAt(G.world, p.x, p.z, p.y).y);
+  if (off) {
+    if (!p.air) launch(p, 0, 0);
+    toAir(p);
+  } else heightClear(p, below);
   unveil(p);
   G.ward = null;
 }

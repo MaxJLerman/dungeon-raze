@@ -24,6 +24,12 @@ const K = COURSE + `
   const LV = (i) => w.tower.lands[i].y - DF.LAVA.under;
   const atPadOf = (i) => { const q = w.tower.lands[i].pad; return near(p.x, q.x) && near(p.z, q.z) && p.y === q.y && !p.air && p.state === "free" && near(p.yaw, q.yaw); };
   const sum = () => C.secs.reduce((t, q) => t + q.t, 0);
+  // the player come by as in play onto a ledge of landing 1, a wall run beside it and a rope over it
+  const HOLD = {
+    hang: () => { const q = w.tower.lands[1]; at(q.x0 - 0.5, q.y - 1.2, q.pad.z, Math.PI / 2); p.air = true; p.state = "air"; down("fwd"); until(() => p.state !== "air", 30); },
+    wall: () => { const q = w.tower.lands[1]; w.blocks.push(...DF.makeBlocks([[q.x1 + 6, q.y + 4, q.pad.z, 2, 8, 20, null, { run: "x0" }]])); at(q.x1 + 4, q.y + 2, q.pad.z - 4, Math.PI / 4); p.air = true; p.state = "air"; p.vx = p.vz = 4; p.topV = 6; down("fwd"); until(() => p.state !== "air", 30); },
+    rope: () => { const q = w.tower.lands[1]; w.ropes.push({ x: q.pad.x, y: q.y + 8, z: q.pad.z + 5, len: 6 }); at(q.pad.x, q.y + 2, q.pad.z + 3, 0); p.air = true; p.state = "air"; p.vz = 6; p.topV = 6; down("fwd"); until(() => p.state !== "air", 60); },
+  };
   const fresh = () => p.hp === p.maxHp && p.heals === 3 && p.hang === null && p.wall === null && p.rope === null && p.hold === null && p.root === 0;
   const waits = (i) => C.lava.y === LV(i) && C.lava.on === false;
 `;
@@ -132,15 +138,12 @@ export default [
     return all(c, out);`),
   step("caught in every state", `
     const c = {}, out = {};
-    const run1 = { wall: (x, y, z) => w.blocks.push(...DF.makeBlocks([[x, y + 4, z, 2, 8, 20, null, { run: "x0" }]])) };
     // into each state as it is come by, out over the lava off the landing 1 of three, then the lava at the feet
     const SET = {
       free: () => {}, air: () => { at(p.x, p.y + 3, p.z); p.air = true; p.state = "air"; }, dodge: () => { down("fwd"); tap("dodge"); step(); }, guard: () => { down("guard"); run(0.2); }, hit: () => DF.hurtPlayer(5, null, { dmg: 5, px: p.x + 1, pz: p.z, kb: 6 }),
-      hang: () => { const q = w.tower.lands[1]; at(q.x0 - 0.5, q.y - 1.2, q.pad.z, Math.PI / 2); p.air = true; p.state = "air"; down("fwd"); until(() => p.state !== "air", 30); },
-      wall: () => { const q = w.tower.lands[1]; run1.wall(q.x1 + 6, q.y, q.pad.z); at(q.x1 + 4, q.y + 2, q.pad.z - 4, Math.PI / 4); p.air = true; p.state = "air"; p.vx = p.vz = 4; p.topV = 6; down("fwd"); until(() => p.state !== "air", 30); },
-      rope: () => { const q = w.tower.lands[1]; w.ropes.push({ x: q.pad.x, y: q.y + 8, z: q.pad.z + 5, len: 6 }); at(q.pad.x, q.y + 2, q.pad.z + 3, 0); p.air = true; p.state = "air"; p.vz = 6; p.topV = 6; down("fwd"); until(() => p.state !== "air", 60); },
+      ...HOLD,
     };
-    for (const [k, set] of Object.entries(SET)) { tower(3, { at: 1 }); leave(); step(); put(w.tower.lands[1]); const me = p; set(); const was = p.state; out[k] = was; c[k + " is"] = was === k || (k === "hang" && was === "hang"); still(); C.lava.y = p.y + 0.02; step(); cur();
+    for (const [k, set] of Object.entries(SET)) { tower(3, { at: 1 }); leave(); step(); put(w.tower.lands[1]); const me = p; set(); const was = p.state; out[k] = was; c[k + " is"] = was === k; still(); C.lava.y = p.y + 0.02; step(); cur();
       c[k] = p !== me && atPadOf(1) && fresh() && C.secs[1].backs === 1 && waits(1); run(0.5); c[k + " once"] = C.secs[1].backs === 1 && G.player === p && atPadOf(1); }
     // as a checkpoint is taken: the lava is asked first, so one at its height sends them back and one under it does not
     const T = tower(3); leave(); step(); put(T.lands[1]); C.lava.y = p.y; step(); cur(); c.both = C.at === 0 && C.secs[0].backs === 1 && atPadOf(0) && waits(0); run(2); c["both once"] = C.at === 0 && C.secs[0].backs === 1;
@@ -176,9 +179,28 @@ export default [
     // one carried on: its time and counts as they were, the lava waiting and the timer stopped until the landing is left
     leave(); step(); put(w.tower.lands[2]); run(2); C.lava.y = p.y; step(); const kept = JSON.parse(JSON.stringify(C)), g = { ...kept, practice: false }; DF.enterHub(); tower(3, { climb: g }); cur();
     c.kept = C.at === 2 && C.t === kept.t && C.t > 2 && JSON.stringify(C.secs) === JSON.stringify(kept.secs) && C.secs[2].backs === 1 && C.practice === false && C.live === false && waits(2) && atPadOf(2); run(1); c.held = C.t === kept.t; leave(); step(); step(); c.on = C.live && C.t > kept.t && g.t === kept.t;
-    // a change of class keeps the climb, in the air too
+    // a change of class keeps the climb, here off the landing's rim but still on its edge (in the air: the next step)
     const was = C.secs[2].backs; DF.setClass("ranger"); step(); c.cls = G.climb === C && C.secs[2].backs === was && p.clsId === "ranger"; C.lava.y = p.y + 1; step(); cur(); c.after = p.clsId === "ranger" && atPadOf(2); DF.setClass("tanker");
     return all(c);`),
+  step("another class in the air", `
+    const c = {}, out = {};
+    // changed as it is off the ground: the flight goes on from where it was, what held them is let go of, and nothing is counted, then or a step later
+    const swap = (k, cls) => { still(); const me = p, y = p.y, v = p.vy, was = p.state, held = !!(p.hang || p.wall || p.rope), backs = C && C.secs.map((s) => s.backs).join(), t = C && C.t; c[k + " in the air"] = p.air === true; DF.setClass(cls); cur(); out[k + " is"] = { was, y: [y, p.y], state: p.state };
+      c[k] = p === me && p.clsId === cls && p.y === y && p.air === true && p.state === "air" && p.on === null && !p.hang && !p.wall && !p.rope && (held || p.vy === v) && (!C || (C.secs.map((s) => s.backs).join() === backs && C.t === t));
+      step(); c[k + " falls on"] = G.player === me && p.air && Math.abs(p.y - y) < 0.3 && (!C || C.secs.map((s) => s.backs).join() === backs); DF.setClass("tanker"); cur(); };
+    for (const cls of ["ranger", "tanker"]) { tower(3, { at: 1 }); leave(); until(() => p.air, 60); run(0.1); c["off it " + cls] = DF.towerOff(p) && DF.supportAt(w, p.x, p.z, p.y).b === null; swap("over the lava " + cls, cls);
+      // the flight is the one it would have been
+      tower(3, { at: 1 }); down("fwd"); until(() => DF.towerOff(p) && p.air, 240); still(); run(0.3); const twin = [p.x, p.y, p.z]; tower(3, { at: 1 }); down("fwd"); until(() => DF.towerOff(p) && p.air, 240); still(); run(0.1); DF.setClass(cls); run(0.2); c["same way " + cls] = [p.x, p.y, p.z].every((q, i) => near(q, twin[i], 1e-9)); DF.setClass("tanker"); }
+    for (const [k, set] of Object.entries(HOLD)) { tower(3, { at: 1 }); leave(); step(); put(w.tower.lands[1]); set(); c[k + " held"] = p.state === k; swap(k, "ranger"); }
+    // dead in the air, they stay dead and fall on
+    tower(3, { at: 1 }); leave(); until(() => p.air, 60); p.hp = 1; DF.hurtPlayer(50, null, { dmg: 50, px: p.x + 1, pz: p.z }); { const y = p.y; DF.setClass("ranger"); c.dead = p.state === "dead" && p.air && p.y === y && p.hp === 0; DF.setClass("tanker"); }
+    // on the ground it is as it was
+    tower(3, { at: 1 }); DF.setClass("ranger"); c.ground = !p.air && p.state === "free" && atPadOf(1); DF.setClass("tanker");
+    // the test world: over a gap, no course started over by it
+    const k = course("gaps"); C = null; at(k.way[0].x, 0, k.way[0].z, k.pad.yaw); down("fwd"); until(() => p.air, 120); run(0.1); c["over the gap"] = DF.supportAt(w, p.x, p.z, p.y).b === null && G.course.at === "gaps"; swap("the test world", "ranger");
+    // in a class's move over the gap, which has no p.air, they fall from there
+    const g = course("gaps"), a = w.blocks[g.way[0].b], b = w.blocks[g.way[1].b], x = g.pad.x, z = (Math.max(a.z0, b.z0) + Math.min(a.z1, b.z1)) / 2; at(x, 0, z); p.state = "blink"; c["a gap"] = DF.blockFar(a, x, z) > 0.2 && DF.blockFar(b, x, z) > 0.2; DF.setClass("ranger"); c["in a move"] = p.y === 0 && p.air && p.state === "air" && p.vy === 0; DF.setClass("tanker");
+    return all(c, out);`),
   step("the first section", `
     const c = {}, out = {};
     for (const cls of ALL) { const r = drive(cls, "stones", null, "tower"); out[cls] = r.ok ? +r.t.toFixed(1) : r.why; c[cls] = r.ok && G.climb.at === 1 && G.climb.secs[0].backs === 0 && near(G.climb.t, r.t, 2); }

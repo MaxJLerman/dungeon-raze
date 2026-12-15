@@ -191,7 +191,9 @@ export default [
     const c = {}, top = () => { still(); p = G.player; tap("jump"); run(0.35); return p.air && p.y > 1.2; }, down_ = (y = 0) => { const q = G.player; return q.y === y && !q.air && q.vy === 0 && q.state === "free"; };
     world([]); c.up1 = top(); DF.enterHub(); c.hub = down_(); DF.show("play"); c.up2 = top(); DF.setClass("mage"); c.cls = down_(); step(); c.clsAfter = down_();
     c.up3 = top(); DF.newRun(1); c.newRun = down_(); DF.show("play"); p = G.player; c.up4 = top(); DF.respawn(); c.respawn = down_();
-    world([[0, 5, 0, 6, 1, 6]], { spawn: { x: 0, z: 0, y: 5 } }); c.start = down_(5); run(0.2); c.stays = down_(5); c.up5 = top(); DF.setClass("tanker"); c.onBlock = down_(5); step(); c.onAfter = down_(5);
+    world([[0, 5, 0, 6, 1, 6]], { spawn: { x: 0, z: 0, y: 5 } }); c.start = down_(5); run(0.2); c.stays = down_(5); c.up5 = top();
+    // among blocks a change of class leaves the flight as it was, and it ends on the block
+    { const y = p.y, vy = p.vy; DF.setClass("tanker"); c.onBlock = p.y === y && p.vy === vy && p.air && p.state === "air"; run(0.6); c.onAfter = down_(5); }
     p.x = 20; run(2); c.fell = p.y === 0; DF.respawn(); c.again = down_(5) && G.player.x === 0;
     return all(c);`),
   step("left thumb", `

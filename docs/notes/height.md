@@ -217,7 +217,9 @@ number here is a first guess** until the owner's tuning line comes back.
 - **Anything that puts the player somewhere calls `heightClear(p, y)`**, as
   `makePlayer`, `setClass`, `resetRun` and `respawn` do, or a flight or a block
   from the old place goes with them. `setClass` gives the height of what is
-  straight below them, the others the world's `spawnY`. **A rift is the exception**
+  straight below them, the others the world's `spawnY`. **`setClass` in a world of blocks leaves one
+  who is off the ground where they are:** they let go of a ledge, a wall or a rope (`airMoveDrop`) and the
+  flight goes on as it was, as what is below may be the lava. **A rift is another exception**
   (`riftBodies`): who goes through keeps their flight, so it does not call it and
   forgets by itself what must not go with them (`p.hazAt`, "Obstacle pieces").
 - **Flat moves of the player go through `bodyMove` in `playerUpdate` and through
@@ -1888,7 +1890,7 @@ first section. Nothing in the game opens it yet (`enterTower()`, on `DF`), and t
   (lava at a glance, every stone clear of it and none that falls told from one that holds) and `t73-doorway.png` (a way through, not a door of `t71-doors.png`).
 - `JUMP=1 SCRIPT=$PWD/frontend/tests/t74.mjs node frontend/test.mjs smoke`: the Lava Tower. "the shape", for the real tower and for 1, 4, 6 and 18 sections; "a lane with a height": every piece in a lane at 0 and at 9 m;
   "a stone's depth"; "the lava waits", "a checkpoint" at 30, 60 and 120 steps a second; "sent back" by the lava, a squeeze and a death; "caught in every state": free, air, dodge, guard, hit, a ledge, a wall run and a rope, each come by as in play,
-  and as a checkpoint is taken; "its enemies"; "pause"; "the top"; "how it is begun"; "the first section": every class by the driver with `world` `"tower"`, its times printed; and "elsewhere". Its towers of several sections are the first one over and over (`listOf`).
+  and as a checkpoint is taken; "its enemies"; "pause"; "the top"; "how it is begun"; "another class in the air": over the lava, from a ledge, a wall and a rope, in a class's move, dead, and over a gap of the test world; "the first section": every class by the driver with `world` `"tower"`, its times printed; and "elsewhere". Its towers of several sections are the first one over and over (`listOf`).
   Shots `t74-stones.png` and `t74-tower.png`.
 - `FIGS=rigged JUMP=1 SCRIPT=$PWD/frontend/tests/t50.mjs node frontend/test.mjs hub`: the rigged Tanker's
   jump among its other steps (`characters.md`, "Clips and moves"): the air and the landing
