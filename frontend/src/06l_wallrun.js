@@ -206,9 +206,10 @@ function wallStep(p, dt, ix, iz) {
   }
   if (Math.floor(r.t / WALLRUN.stepT + 1e-9) > Math.floor(t / WALLRUN.stepT + 1e-9)) SFX.wallStep();
 }
-// The block run along takes the player with it; a place with no room lets go
+// The block run along takes the player with it; a place with no room lets go, and
+// so does a stream that started over
 function wallRide(p) {
-  if (!wallPlace(p)) wallLetGo(p);
+  if (streamOver(p.wall.b) || !wallPlace(p)) wallLetGo(p);
 }
 
 AIRMOVES.push({ state: "wall", catch: wallCatch, ride: wallRide, step: wallStep, drop: wallLetGo, held: (p) => !!p.wall });

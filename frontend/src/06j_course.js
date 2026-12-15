@@ -153,14 +153,18 @@ const SQUEEZE_IN = 0.01;
 // middle outside it has room just off its edge, where the player's own step
 // pushes it; one it comes down on with its middle under it, in the air, has
 // room under it, and is put there now. Lips (JUMP.step) are no wall, so a player
-// beside a lift's top, or riding one, is never squeezed.
+// beside a lift's top, or riding one, is never squeezed. A stream is judged by
+// the way it goes, not by its coming up or going down, and one that meets a body
+// with its side or a corner may also push it out past that, as into an alcove.
 function courseSqueezed(w, p) {
   const roomFor = (o) => blockFree(w, o, p.r - SQUEEZE_IN, p.y, JUMP.body, JUMP.step) && w.fieldAt(o.x, o.z) >= p.r;
   for (const b of w.blocks) {
     const far = blockFar(b, p.x, p.z);
     if (!b.mv || !blockWall(b, p.y, JUMP.body, JUMP.step) || far >= p.r - SQUEEZE_IN) continue;
     const ax = b.mv.ax,
-      d = b["d" + ax];
+      stream = b.mv.kind === "stream",
+      // a stream that has just started over has no travel, but still its way
+      d = stream ? b.mv.len : b["d" + ax];
     if (ax === "y") {
       // a block going up is under the feet: it carries them
       if (d >= 0) continue;
@@ -180,7 +184,11 @@ function courseSqueezed(w, p) {
     }
     const o = { x: p.x, z: p.z };
     o[ax] = d > 0 ? b[ax + "1"] + p.r : b[ax + "0"] - p.r;
-    if (!roomFor(o)) return true;
+    if (roomFor(o)) continue;
+    if (!stream || far === 0) return true;
+    const q = { x: p.x, z: p.z };
+    blockPush(w, q, p.r, p.y, JUMP.body, JUMP.step);
+    if (!roomFor(q)) return true;
   }
   return false;
 }

@@ -178,13 +178,14 @@ number here is a first guess** until the owner's tuning line comes back.
   push took under 1 ms.
 - **Moving blocks.** `mv` is `{ ax: "x" | "y" | "z", amp, per, ph }`: the block
   lies `amp * sin(TAU * (t / per + ph))` from its middle place, which is kept in
-  `mv.lo` and `mv.hi`. `blocksStep(w, dt)` moves the clock `w.blockT` on and
+  `mv.lo` and `mv.hi`. With a `kind` it moves another way ("Obstacle pieces"). Every
+  one that moves keeps `b.base`, `{ x0, y0, z0 }`, its place as given. `blocksStep(w, dt)` moves the clock `w.blockT` on and
   works each place out from it, never adding steps up, and sets `dx, dy, dz` to
   the last step's travel. **To start over call `blocksReset(w)`**, never set the
   clock yourself: it puts the clock at 0 and every block at its place for that,
   with `dx, dy, dz` 0, so nobody is carried by the jump back. `enterBlocks` does
   it, and so a respawn there. `blockSpeed(w, b, ax)` is how fast one goes along an
-  axis now. A moving block is not in the world's mesh: `drawBlocks`
+  axis now, a stream along `"y"` too. A moving block is not in the world's mesh: `drawBlocks`
   (`07l_blocks.js`) draws each from a mesh of its own, made as the still ones are
   (`blockFaces`) and moved to where its clock puts it (`rendering.md`).
 
@@ -694,6 +695,46 @@ a state, so a pad that moves is a pad that moves. **The table is `JUMPPAD`, not 
 - **Sounds:** `SFX.jump`, `SFX.land(drop)`, `SFX.catchLedge`, `SFX.climb`, `SFX.pad`,
   the wall run's `SFX.wallCatch`, `SFX.wallStep` and `SFX.wallOff`, and the rope's
   `SFX.ropeCatch`, `SFX.ropeCreak` and `SFX.ropeOff` (`04_audio.js`). A step down off a lip is silent; a jump always lands with one.
+
+## Obstacle pieces
+
+The design is `docs/superpowers/specs/2026-12-15-obstacle-pieces-design.md`. What can be
+stood on is a block whose `mv` has a `kind`. Its place comes from the clock `w.blockT`,
+as every mover's does, so it is the same at any frame rate and `blocksReset` starts it
+over. Any world of blocks may place one: nothing here knows of a course.
+
+- **`mvAt(mv, t)`** is where what moves by `mv` is: `{ d, dy, v, vy, turn }`, metres along
+  `mv.ax` and up from the place given, the speed of each, and how many whole ways a
+  stream has made. It asks `mv` alone, so it answers for what is no block too, a sway or
+  a stream (one with no `deep` does not sink).
+- **A stream**, `mv: { kind: "stream", ax: "x" | "z", len, v, v1, ph, sink }`, goes `len`
+  metres (signed) from the place given and starts over there. `v1` is its speed where it
+  starts (`v` if not given), `v` where it ends, both over 0, and between them the speed
+  falls evenly with the metres gone. `ph` is how much of its way it has behind it at
+  the clock's 0. `sink` (`STREAM.sink`, 1.5 m, a first guess) is the way over which it
+  comes up out of the ground, and goes down into it. Keep `len` at twice `sink` or more.
+  - `makeBlocks` adds `deep` (its height and 0.05 m, so that a sunk top is never level
+    with the ground), `wide`, `high`, `turn` and `over` to it.
+  - **In the step it starts over it has no travel** (`dx`, `dy`, `dz` 0, `mv.over` true,
+    asked with `streamOver(b)`), so it carries and pushes nobody. Whatever follows a
+    block by its place rather than its travel must ask `streamOver` and let go: the hang
+    (`hangRide`) and the wall run (`wallRide`) do, or it takes the player to its start.
+  - **A stream going down is a wall until it is gone**, however low (`blockWall`,
+    `streamSinks`): as a lip to be walked over, the last 0.35 m of it went into the feet
+    of the player it shoved. So nobody steps up onto one that is going down.
+  - **It sets its rider down** on the ground it goes into (`setDown`, for one who stands
+    on it and one climbing in over its top). With the feet on its top to the end they were up
+    to 0.05 m inside the block that is the floor there, and a jump in that step fell through.
+  - **The squeeze rule** judges it by the way it goes, never by its rise or fall. One whose
+    push takes a body out past its side, as into an alcove, has not squeezed it.
+  - **For dungeon makers.** A player shoved is moved by the push out of blocks, so a
+    stream must go less than the body's radius in the longest step: under 9 m/s (0.45 m
+    in 0.05 s). The squeeze rule is the test world's: in a world without it a
+    player pinned by a stream is left in it, as by any moving block. A stream 4.5 m high
+    comes up at 21 m/s, and a jump off its top then adds that: start it where nobody can
+    stand. The ground it sinks into hides only as deep as it is: a 4.5 m wall under a
+    floor 1 m thick shows below it.
+- Test `t70`, below.
 
 ## A world of blocks
 
@@ -1440,6 +1481,19 @@ a state, so a pad that moves is a pad that moves. **The table is `JUMPPAD`, not 
   player lands free, a `dot` hit leaves it; "pause": 2 s on the pause screen moves nothing,
   and the swing goes on as one never paused; "every class" catches from a run and jump; and
   nothing with the jump off.
+- `JUMP=1 SCRIPT=$PWD/frontend/tests/t70.mjs node frontend/test.mjs smoke`: streams, at 20, 30,
+  60 and 120 steps a second. "place": after 3 s of steps a stream is where `mvAt` says, its
+  speeds are the slopes of its place; "turn": no travel in the step it starts over, its top
+  under its floor on both sides of that moment; "shoved": a wall 4.5 m high filling a
+  corridor takes a player who stands, hugs a side, runs or sprints at it to its near end,
+  with `roomAt` true after every step and never behind its front; "squeezed": with a block
+  1 m behind them they start over, with none they do not; "ridden": a bump carries its rider
+  with no slip and sets them on the floor; "let go at the end": hanging, climbing, a wall run and a
+  jump in each of a bump's last steps, nobody taken to its start or under the floor;
+  "alcove" and "pit": one inside is not touched, one in the alcove's mouth is pushed in, and the
+  pit is climbed out of; "pause"; and "sway as it was": the test world's four movers where the
+  sway's formula puts them, to the last bit. Shots `t70-wall.png` (it fills the corridor) and
+  `t70-sink.png` (half down, nothing of it through the floor).
 - `FIGS=rigged JUMP=1 SCRIPT=$PWD/frontend/tests/t50.mjs node frontend/test.mjs hub`: the rigged Tanker's
   jump among its other steps (`characters.md`, "Clips and moves"): the air and the landing
   on clips with the root at `p.y`, hanging and climbing on the fallback with the hands at

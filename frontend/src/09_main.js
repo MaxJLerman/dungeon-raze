@@ -1416,6 +1416,8 @@ window.DF = {
   ROPE_LOOK,
   BLOCK_LOOK,
   blockSpeed,
+  mvAt,
+  STREAM,
   atkReaches,
   shotMeets,
   waveStart,

@@ -1,8 +1,8 @@
 // ---------- moving blocks and the rising floor, drawn ----------
 // docs/notes/height.md and rendering.md ("Blocks"). The world's mesh holds only
 // the blocks that do not move. Each moving one has a mesh of its own made as the
-// still ones are (blockFaces), at the middle of its way, and is drawn moved to
-// where its clock puts it: so it has the material, the faces' turning and the
+// still ones are (blockFaces), at the place it was given (b.base), and is drawn
+// moved to where its clock puts it: so it has the material, the faces' turning and the
 // see-through rule of the rest.
 
 // The meshes for the world they were made for: movers by block, and the rising
@@ -21,12 +21,10 @@ function blockDraws(w) {
   d.rises = [];
   for (const b of w.blocks) {
     if (!b.mv) continue;
-    const { ax, lo, hi } = b.mv,
-      mid = { x0: b.x0, x1: b.x1, y0: b.y0, y1: b.y1, z0: b.z0, z1: b.z1, pad: b.pad, run: b.run },
+    const { x0, y0, z0 } = b.base,
+      given = { x0, x1: x0 + b.x1 - b.x0, y0, y1: y0 + b.y1 - b.y0, z0, z1: z0 + b.z1 - b.z0, pad: b.pad, run: b.run },
       sink = meshSink();
-    mid[ax + "0"] = lo;
-    mid[ax + "1"] = hi;
-    blockFaces(sink, mid);
+    blockFaces(sink, given);
     d.movers.push({ b, mesh: R.mesh(new Float32Array(sink.P), new Uint8Array(sink.C), new Uint8Array(sink.M)) });
   }
   const c = courseOf(w, "rise");
@@ -54,8 +52,7 @@ function blockDraws(w) {
 function drawBlocks() {
   for (const { b, mesh } of blockDraws(G.world).movers) {
     if (!R.boxVisible([b.x0, b.y0, b.z0, b.x1, b.y1, b.z1])) continue;
-    const ax = b.mv.ax;
-    R.drawMesh(mesh, ax === "x" ? b.x0 - b.mv.lo : 0, ax === "y" ? b.y0 - b.mv.lo : 0, ax === "z" ? b.z0 - b.mv.lo : 0);
+    R.drawMesh(mesh, b.x0 - b.base.x0, b.y0 - b.base.y0, b.z0 - b.base.z0);
   }
 }
 // The rising floor under the climb it is for, at its height

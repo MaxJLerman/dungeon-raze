@@ -152,7 +152,9 @@ function setOff(p, vx, vz, max = p.cls.run) {
 // block they stood on, or held to, at the time t of its clock
 function launch(p, vx, vz, max = p.cls.run, t = G.world.blockT) {
   const w = G.world,
-    b = p.hang ? p.hang.b : p.on;
+    held = p.hang ? p.hang.b : p.on,
+    // one that has just started over took its speed with it
+    b = held && !streamOver(held) ? held : null;
   p.ride.x = b ? blockSpeed(w, b, "x", t) : 0;
   p.ride.z = b ? blockSpeed(w, b, "z", t) : 0;
   setOff(p, vx, vz, max);
@@ -463,8 +465,18 @@ function standRide(p) {
     p.on = null;
     return;
   }
-  p.y = b.y1;
+  const s = setDown(p, b, p.y);
+  p.y = s ? s.y : b.y1;
+  if (s) p.on = s.b;
   blockWalk(G.world, p, b.dx, b.dz, p.r, p.y, JUMP.body, JUMP.step);
+}
+// The ground a stream goes down into under a player whose feet were at y and rest
+// on it, as supportAt gives it, once its top is under that; else null. So it sets
+// them down there, and never takes them into it.
+function setDown(p, b, y) {
+  if (!streamSinks(b)) return null;
+  const s = supportAt(G.world, p.x, p.z, y);
+  return s.b !== b && s.y > b.y1 ? s : null;
 }
 
 // ---- the ledge grab ----
@@ -636,9 +648,18 @@ function hangDrop(p) {
   }
 }
 // The block held takes the player with it. What took them out of the two states
-// (a close-up, a broken guard) has ended the hang, and so has a place with no room.
+// (a close-up, a broken guard) has ended the hang, and so has a place with no room,
+// and a stream that started over. One that goes into the ground under a player
+// already in over its top sets them down there.
 function hangRide(p) {
-  if ((p.state !== "hang" && p.state !== "climb") || !hangPlace(p)) hangDrop(p);
+  const h = p.hang,
+    y = p.y;
+  if ((p.state !== "hang" && p.state !== "climb") || streamOver(h.b) || !hangPlace(p)) return hangDrop(p);
+  const s = h.k > 0 ? setDown(p, h.b, y) : null;
+  if (!s) return;
+  p.hang = null;
+  p.vx = p.vz = 0;
+  land(p, s);
 }
 // A step of hanging or climbing: the stick toward the ledge or a press of Jump
 // climbs, the stick away or a press of Dodge lets go. Either ends when the

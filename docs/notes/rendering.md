@@ -265,7 +265,7 @@
     much of its side; `07l_blocks.js` passes `run` too.
   - **Moving blocks** are not in the world's mesh (it cannot move). `drawBlocks`
     (`07l_blocks.js`, called once in `render` after `drawWorld`) gives each its own
-    mesh, made once per world with `blockFaces` at the middle of its way, through
+    mesh, made once per world with `blockFaces` at the place it was given (`b.base`), through
     `R.mesh(pos, col, mat)`, and draws it with `R.drawMesh(m, x, y, z)` moved to
     where its clock puts it: the world's program and uniforms, so the material, the
     turning and the see-through rule are the still blocks'. `R.freeMesh` frees them
