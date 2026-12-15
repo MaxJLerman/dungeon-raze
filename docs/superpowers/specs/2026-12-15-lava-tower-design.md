@@ -134,8 +134,8 @@ Lava 7 m         under 4 m it turns red
   by side. The other three lines go where a boss's health bar would be, as the tower has no
   boss. No new place is added to the touch layout.
 - The timer starts when the player first leaves the foot, as the lava does. It runs
-  through being sent back and the death screen. It stops while the game is paused, as the
-  whole game does.
+  through being sent back. It goes on over the death screen, as the
+  game does behind it. It stops while the game is paused.
 - At the top it stops, and a banner gives the time and whether it is the best.
 
 ## Leaving and coming back
