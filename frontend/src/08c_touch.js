@@ -48,6 +48,9 @@ const TOUCH = {
     ["map", "map"],
     ["boss", "boss"],
     ["score", "score"],
+    // the Lava Tower has no score and no boss: its climb's lines go there
+    ["climb", "score"],
+    ["climbMore", "boss"],
   ];
   let host = null,
     svg = null,
@@ -232,6 +235,7 @@ const TOUCH = {
         }
         empty = !(n > 0);
       } else if (act === "special") empty = p.focus < p.cls.special.cost || !!G.ward;
+      if ((act === "tool" || act === "special") && noKit()) empty = true;
       if (e.empty !== empty) {
         e.empty = empty;
         e.g.classList.toggle("empty", empty);
@@ -265,8 +269,10 @@ const TOUCH = {
       }
     }
     // the score row beside the vitals, where the boss bar is under them, has
-    // no room for the hit count
-    $("score").classList.toggle("side", !!(on && L && L.score.y < L.vitals.y + L.vitals.h));
+    // no room for the hit count, nor for the tower's timer and lava at their size
+    const side = !!(on && L && L.score.y < L.vitals.y + L.vitals.h);
+    $("score").classList.toggle("side", side);
+    $("climb").classList.toggle("side", side);
   }
   // a touch device held upright shows only a request to turn it; playing stops
   function checkPortrait() {

@@ -137,14 +137,17 @@ function hazardsReset(w) {
 // One step of the world's hazards, after the player's. p.hazAt is where the player
 // was at the end of the last one, null once they have been put somewhere
 // (heightClear, or out of a rift, riftBodies), so that nothing is met on a way they
-// did not go.
+// did not go. One of a section of the Lava Tower far from the player (towerNear) neither
+// hits, fires nor sounds.
 function hazardsStep(dt) {
   const w = G.world,
     p = G.player;
   if (!w.hazards.length) return;
   for (const h of w.hazards) {
     h.cd = Math.max(0, h.cd - dt);
-    HAZARDS[h.kind].step(h, w, p, dt);
+    if (towerNear(h)) HAZARDS[h.kind].step(h, w, p, dt);
+    // its shots are counted all the same, or it would fire them all as it came near
+    else if (h.kind === "gun") h.shots = hazardRounds(h, w.blockT);
   }
   p.hazAt = { x: p.x, y: p.y, z: p.z };
 }

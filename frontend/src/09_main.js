@@ -200,7 +200,9 @@ function show(state) {
   const row = $("pauseRow");
   row.classList.toggle("odd", [...row.children].filter((b) => b.style.display !== "none" && !b.hidden).length % 2 === 1);
   $("btnDeadBase").style.display = lead ? "" : "none";
-  // in the tower the way out is the tower's
+  // in the tower a death sends them to its last landing, and the way out is the tower's
+  $("deadSub").hidden = !!G.climb;
+  $("deadTower").hidden = !G.climb;
   for (const id of ["btnBase", "btnDeadBase"]) $(id).textContent = G.climb ? "Leave the tower" : "Return to base";
   if (state !== "play" && document.pointerLockElement === canvas)
     document.exitPointerLock();
@@ -1514,6 +1516,11 @@ window.DF = {
   towerAnswer,
   towerLeave,
   towerCarry,
+  towerNear,
+  lavaHeard,
+  climbClock,
+  noKit,
+  drawTowerLava,
   climbAnswer,
   climbsAll,
   climbOpen,

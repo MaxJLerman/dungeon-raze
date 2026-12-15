@@ -351,8 +351,7 @@
   that and " · Sealed", in the sealed style. It never names a gate. It
   shows for a portal within 16 m that the player has in sight (`losHigh`)
   and is in view. A world label
-  wall. A world label
-  shows when the player is within `range`, no wall stands between the floor
+  shows when the player is within `range` on the flat and 8 m in height (`LABEL_UP`), no wall stands between the floor
   beneath it and either the player or the eye (`losHigh`), and the line
   from the eye to it passes under every ceiling on the way (`labelSeen` in
   `08_hud.js`). The last keeps `Library` from showing from the corridor or

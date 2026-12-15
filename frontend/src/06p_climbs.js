@@ -58,6 +58,14 @@ function climbOk(c) {
 const climbPick = (a, b) => (a.done !== b.done ? (a.done ? a : b) : b.t > a.t ? b : a);
 // Whether v is a time that counts for a best: a number of seconds over 0
 const climbTime = (v) => Number.isFinite(v) && v > 0;
+// A time in seconds as a clock, "12:31", or "12:31.4" with tenths. Floored as a stopwatch
+// is, not rounded, so a time never reads later than it is (the millionth is for a sum of
+// steps that is a rounding short of its tenth).
+function climbClock(s, tenths = false) {
+  const n = Math.floor((Number.isFinite(s) && s > 0 ? s : 0) * 10 + 1e-6),
+    t = Math.floor(n / 10);
+  return Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0") + (tenths ? "." + (n % 10) : "");
+}
 // Whether climb a is quicker than b, both of one layout that reached the top: the older of
 // a tie wins
 const climbQuicker = (a, b) => !b || a.t < b.t || (a.t === b.t && a.at < b.at);

@@ -7,8 +7,9 @@
 // Doors, a fake too, and a stone set off are drawn by 07n_pieces.js.
 
 // The meshes for the world they were made for: movers by block, the rising floor's
-// by climb, and the pieces' (pieceDraws). Freed when the world changes.
-const BLOCK_DRAW = { w: null, movers: [], rises: [], pieces: [] };
+// by climb, the pieces' (pieceDraws) and the Lava Tower's lava (towerSheet, null in any
+// other world). Freed when the world changes.
+const BLOCK_DRAW = { w: null, movers: [], rises: [], pieces: [], sheet: null };
 // The mesh of what is in a meshSink
 const sinkMesh = (s) => R.mesh(new Float32Array(s.P), new Uint8Array(s.C), new Uint8Array(s.M));
 // The box of a moving block where it was given
@@ -25,6 +26,7 @@ function blockDraws(w) {
   if (d.w === w) return d;
   for (const m of [...d.movers, ...d.rises]) R.freeMesh(m.mesh);
   freePieces(d.pieces);
+  if (d.sheet) R.freeMesh(d.sheet);
   d.w = w;
   d.movers = [];
   d.rises = [];
@@ -36,6 +38,7 @@ function blockDraws(w) {
     d.movers.push({ b, mesh: sinkMesh(sink) });
   }
   d.pieces = pieceDraws(w);
+  d.sheet = w.tower ? towerSheet() : null;
   const c = courseOf(w, "rise");
   if (c)
     for (const k of c.climbs) {
@@ -57,11 +60,11 @@ function blockDraws(w) {
     }
   return d;
 }
-// The moving blocks of the world, each where its clock puts it, those in view, but
-// a stone that is hot (stoneHot): drawPieces has that
+// The moving blocks of the world, each where its clock puts it, those in view and near
+// enough (towerNear), but a stone that is hot (stoneHot): drawPieces has that
 function drawBlocks() {
   for (const { b, mesh } of blockDraws(G.world).movers) {
-    if (stoneHot(b) > 0 || !R.boxVisible([b.x0, b.y0, b.z0, b.x1, b.y1, b.z1])) continue;
+    if (!towerNear(b) || stoneHot(b) > 0 || !R.boxVisible([b.x0, b.y0, b.z0, b.x1, b.y1, b.z1])) continue;
     R.drawMesh(mesh, b.x0 - b.base.x0, b.y0 - b.base.y0, b.z0 - b.base.z0);
   }
 }

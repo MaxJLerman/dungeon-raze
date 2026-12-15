@@ -5093,9 +5093,11 @@ function playerUpdate(dt) {
   if (hit("light")) act = "light";
   if (hit("heavy")) act = "heavy";
   if (hit("dodge")) act = "dodge";
-  if (hit("tool")) act = "tool";
+  // in the Lava Tower a press of the tool or the ability is taken and dropped
+  const kit = !noKit();
+  if (hit("tool") && kit) act = "tool";
   if (hit("heal")) act = "heal";
-  if (hit("special")) act = "special";
+  if (hit("special") && kit) act = "special";
   if (hit("lock")) {
     p.lock = p.lock ? null : pickLock();
     if (!p.lock) cam.pitch = Math.min(cam.pitch, 0.5);

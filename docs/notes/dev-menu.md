@@ -86,7 +86,11 @@
 - **Obstacle Yard** (`[data-dev-world="yard"]`, the row under Test world): the same for the
   Yard (`genYard()`, `height.md`, "The Obstacle Yard"), with a button for each course it has.
   The buttons come from the world's own list, so a course built gets its own (t73).
-- **Tuning** (the rows under Obstacle Yard, `frontend/src/dev/30_jump.js`): a minus, the number and
+- **Lava Tower** (`[data-dev-tower]`, the row under Obstacle Yard): the foot, and a button for each
+  entry of `TOWER_SECTIONS`, which begins at that section's landing. `devTower(at = 0)` (on `DF`)
+  runs the core `enterTower({ at, practice: true })` and plays: every one is a practice, the foot's
+  too, so it is never kept (`height.md`, "The Lava Tower"; t76).
+- **Tuning** (the rows under Lava Tower, `frontend/src/dev/30_jump.js`): a minus, the number and
   a plus for each of seven numbers of `JUMP` (`JUMP_TUNE`): `h` 0.05, `air` 0.05, `steer` 1,
   `late` 0.02, `early` 0.02, `reach` 0.1 and `climb` 0.05, each with its range, and seven of
   the moves' (`MOVE_TUNE`, rows `[table, key, step, least, most, what]`, the table named by a

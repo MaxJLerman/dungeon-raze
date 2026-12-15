@@ -298,6 +298,9 @@
     0.03 m, and 14 small embers rise at most 1.6 m from it, so they stay under the tops 3 m over it. Its red is kept well off the yellow of a top's rim. It has no
     material of its own (0), as it never hides the player. `drawWay` is a frame of pale blue stone, with no leaf or handle, round `portalGlow` (`07_render.js`),
     which is what the hall's open portals are drawn with (`drawPortal`): **that glow means a way through, and nothing else may wear it.**
+  - **The Lava Tower's lava** (`drawTowerLava`, `07o_tower.js`, `TOWER_LOOK`) is the same `lavaMesh` with its own look, in the colours of `RISE_LOOK`: one mesh, made with the world's pieces (`BLOCK_DRAW.sheet`), drawn at `G.climb.lava.y`, so one draw. It runs 64 m past the edge of the world, where the fog has it: ending at the edge it looked like a tray.
+    It goes on under the core, which hides it, so there is no seam to flicker. Its plates are 4 m across and do not move, so how big they look says how far down it is. It is drawn 0.02 m high, so a block's top level with it does not flicker, and with material 0, so the see-through rule never thins it.
+    Bubbles are sprites, blobs and rings (no draws of their own), one at most in each 3 m square with its own clock from `hash2` and `G.t`, most within 8 m of the player and none past 28 m. With reduced motion there are none.
   - **Ropes and the pad's flash** (`07m_moves.js`, called in `render` beside `drawBlocks`):
     a rope is a column of thin lit boxes (`part("box")`, `R.drawNode`, set up per frame from
     a `WeakMap` of nodes per rope), not a mesh, as it bends; the flash is two `R.ring`s and

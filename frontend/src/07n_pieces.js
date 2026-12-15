@@ -476,10 +476,9 @@ function drawWind(h) {
 
 // ---- lava and doorways ----
 // The mesh of a pool of lava over the box { x0, x1, z0, z1 }, its top at 0, its sides of
-// rock going down deep metres: one draw, and nothing in it moves
-function lavaMesh({ x0, x1, z0, z1 }, deep) {
-  const K = LAVA_LOOK,
-    sink = meshSink(),
+// rock going down deep metres: one draw, and nothing in it moves. K is its look
+function lavaMesh({ x0, x1, z0, z1 }, deep, K = LAVA_LOOK) {
+  const sink = meshSink(),
     nx = Math.max(1, Math.round((x1 - x0) / K.tile)),
     nz = Math.max(1, Math.round((z1 - z0) / K.tile)),
     w = (x1 - x0) / nx,
@@ -595,10 +594,11 @@ function pieceDraws(w) {
 function freePieces(list) {
   for (const m of new Set(list.flatMap(({ mesh, part }) => (part === "door" ? Object.values(mesh) : [mesh])))) R.freeMesh(m);
 }
-// The pieces in view. Wind has no mesh.
+// The pieces in view and near enough (towerNear). Wind has no mesh.
 function drawPieces() {
-  for (const h of G.world.hazards) if (h.kind === "wind") drawWind(h);
+  for (const h of G.world.hazards) if (h.kind === "wind" && towerNear(h)) drawWind(h);
   for (const { b, h, k, q, mesh, part } of blockDraws(G.world).pieces) {
+    if (!towerNear(b || h || k || q)) continue;
     if (part === "lava") {
       drawLava(k, mesh);
       continue;

@@ -2,7 +2,7 @@
 // The jump's switch is core (setJump, 09_main.js): every build opens with it
 // on unless the address says jump=0, as the tests' does (docs/notes/height.md).
 // The menu turns it off and on, opens the courses of the test world and the
-// Obstacle Yard and tunes the numbers.
+// Obstacle Yard and the sections of the Lava Tower, and tunes the numbers.
 
 // The menu's Jump button: the switch, then the menu's own label
 function devJumpFlip() {
@@ -13,6 +13,12 @@ function devJumpFlip() {
 // the course id's pad, or at the middle with none, and plays
 function devCourse(id = null, world = "course") {
   enterCourse(id, world);
+  play();
+}
+// Opens the Lava Tower at the landing at, the foot if not given, as a practice, which is
+// never kept, and plays
+function devTower(at = 0) {
+  enterTower({ at, practice: true });
   play();
 }
 // ---------- tuning the numbers ----------
@@ -158,6 +164,15 @@ if (devHost(location)) {
     last.after(courses);
     last = courses;
   }
+  // the Lava Tower: a button for the foot, and one for each section at its landing
+  const tower = document.createElement("div");
+  tower.className = "row";
+  tower.innerHTML = ["Lava Tower", ...TOWER_SECTIONS.map((s) => s.name)]
+    .map((name, i) => '<button type="button" data-dev-tower="' + Math.max(0, i - 1) + '">' + name + "</button>")
+    .join("");
+  for (const b of tower.querySelectorAll("[data-dev-tower]")) b.addEventListener("click", () => devTower(+b.dataset.devTower));
+  last.after(tower);
+  last = tower;
   // the steppers under them: a number between a minus and a plus, and the line to send back
   const tune = document.createElement("div");
   tune.innerHTML =
@@ -176,5 +191,5 @@ if (devHost(location)) {
   for (const b of tune.querySelectorAll("[data-dev-tune]")) b.addEventListener("click", () => devTune(b.dataset.devTune, +b.dataset.dir));
   $("devTuneReset").addEventListener("click", devTuneReset);
   devTuneShow();
-  Object.assign(DF, { devCourse, devTune, devTuneReset, devTuneText, devTuneLoad });
+  Object.assign(DF, { devCourse, devTower, devTune, devTuneReset, devTuneText, devTuneLoad });
 }

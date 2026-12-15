@@ -6,6 +6,8 @@ const numText = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ",
 // and the world's own labels (the library's door and the shelves' letters)
 // together.
 const HUD_LABELS = 16;
+// How far over or under the player a world's label is still drawn, metres
+const LABEL_UP = 8;
 // An enemy's name over its head shows only while it is looked at or locked:
 // it fades in over `in` seconds, stays `hold` seconds after the look leaves
 // it and fades out over `out`. Its bars do not fade (enemies.md, "Name tags").
@@ -73,6 +75,14 @@ const HUD = (() => {
       comboN: $("comboN"),
       comboNext: $("comboNext"),
       comboF: $("comboF"),
+      foBar: $("foF").parentNode,
+      climb: $("climb"),
+      climbT: $("climbT"),
+      climbLava: $("climbLava"),
+      climbMore: $("climbMore"),
+      climbSplit: $("climbSplit"),
+      climbBest: $("climbBest"),
+      climbSec: $("climbSec"),
     };
     const host = $("ebars");
     for (let i = 0; i < 10; i++) {
@@ -125,10 +135,17 @@ const HUD = (() => {
     el.stBar.classList.toggle("idle", p.posture <= 0);
     el.stBar.classList.toggle("warn", p.posture >= p.maxPosture * POSTURE.warn);
     el.fo.style.width = sat(p.focus / 100) * 100 + "%";
+    // the tool and the ability are dimmed where they are off (the Lava Tower)
+    const off = noKit();
+    if (el.off !== off) {
+      el.off = off;
+      el.foBar.classList.toggle("empty", off);
+      el.knives.classList.toggle("empty", off);
+    }
     // the Healer's guardian cannot be called again while one is out
-    el.fo.classList.toggle("ready", p.focus >= p.cls.special.cost && !G.ward);
-    if (el.hintCls !== p.clsId) {
-      el.hintCls = p.clsId;
+    el.fo.classList.toggle("ready", p.focus >= p.cls.special.cost && !G.ward && !off);
+    if (el.hintCls !== p.clsId + off) {
+      el.hintCls = p.clsId + off;
       hint();
     }
     const cl = p.cls,
@@ -147,7 +164,7 @@ const HUD = (() => {
     if (G.ward) bl.push(cl.special.name.toUpperCase() + " " + Math.ceil(G.ward.t) + "s");
     const bt = bl.length
       ? bl.join(" · ")
-      : p.focus >= cl.special.cost
+      : p.focus >= cl.special.cost && !off
         ? cl.special.name.toUpperCase() + " READY"
         : "";
     if (bt !== el.bt) {
@@ -164,6 +181,7 @@ const HUD = (() => {
     el.cross.style.display =
       cl.ranged && !p.lock && G.state === "play" ? "block" : "none";
     scoreHud(dt);
+    climbHud();
     // boss bar
     let boss = null;
     for (const e of G.enemies) if (e.def.boss && !e.dead && e.aware) boss = e;
@@ -428,7 +446,8 @@ const HUD = (() => {
       return null;
     return s;
   }
-  // A world label is seen when the player is within its range, and no wall
+  // A world label is seen when the player is within its range, on the flat and
+  // in height (LABEL_UP), and no wall
   // stands between it and the point on the floor beneath it, from the player
   // or from the eye (losHigh: the table, lectern and braziers stand lower
   // than any label; the eye may be in the corridor while the player is in
@@ -439,6 +458,8 @@ const HUD = (() => {
   function labelSeen(l) {
     const p = G.player,
       w = G.world;
+    // none from far over it or under it, as of a section of the Lava Tower above
+    if (bandGap(p.y, p.y + JUMP.body, l.y, l.y) > LABEL_UP) return false;
     if (Math.hypot(l.x - p.x, l.z - p.z) >= l.range) return false;
     // only the hall has losHigh; any other world with labels uses its los
     const c = R.cam,
@@ -451,6 +472,29 @@ const HUD = (() => {
         return false;
     }
     return true;
+  }
+  // The climb of the Lava Tower, in it only, where the score is elsewhere: the
+  // timer, the difference to the best at the landing last taken, the best, the
+  // section and how far down the lava is, in whole metres. Each is written
+  // only when it changes.
+  function climbHud() {
+    const C = G.climb;
+    el.climb.hidden = el.climbMore.hidden = !C;
+    if (!C) return;
+    const best = climbBest(C.lay),
+      far = lavaUnder(G.player),
+      split = C.split === null ? null : Math.round(C.split * 10) / 10,
+      put = (e, text) => {
+        e.hidden = !text;
+        if (e.textContent !== text) e.textContent = text;
+      };
+    put(el.climbT, climbClock(C.t, true));
+    put(el.climbSplit, split === null ? "" : (split < 0 ? "-" : "+") + Math.abs(split).toFixed(1));
+    el.climbSplit.classList.toggle("ahead", split < 0);
+    put(el.climbBest, best && best.climb ? "Best " + climbClock(best.climb.t, true) : "");
+    put(el.climbSec, C.done ? "The top" : "Section " + (C.at + 1) + " of " + C.secs.length);
+    put(el.climbLava, "Lava " + Math.floor(far + BLOCK_EPS) + " m");
+    el.climbLava.classList.toggle("hot", far < LAVA.warn);
   }
   // The score and combo block, in a dungeon only. The score counts up to its
   // value; the combo shows while it has a hit, in its tier's colour. A new fx
@@ -769,14 +813,10 @@ const HUD = (() => {
       (jumpOn() ? k("jump") + " jump · " : "") +
       k("lock") +
       " lock on · " +
-      k("special") +
-      " " +
-      c.special.name.toLowerCase() +
-      " · " +
-      k("tool") +
-      " " +
-      c.tool.name.toLowerCase() +
-      " · " +
+      // neither is named where it does nothing (the Lava Tower)
+      (noKit()
+        ? ""
+        : k("special") + " " + c.special.name.toLowerCase() + " · " + k("tool") + " " + c.tool.name.toLowerCase() + " · ") +
       k("heal") +
       " heal";
   }

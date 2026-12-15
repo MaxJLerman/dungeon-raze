@@ -1246,10 +1246,10 @@ over. Any world of blocks may place one: nothing here knows of a course.
   Draws from a pad, with all five built: 44 at `corridor` (28 from inside it), 57 at `stones`, 73 at `bridge` (47 from out on it), **84 at `maze`** (47 to 76 facing out from its rooms, 90 at most), 51 at `bob`, 63 from the middle, and up to 3 fewer from run to run, where the test world has 17 to 22. Each falling stone is one draw, as
   each mover is, a pool one (under 1000 triangles), a doorway one, **a door one** (its frame in it; two while it goes down) and each husk of the maze 9, though walls hide it. The cave draws 50 to 120. Not measured on a phone.
 
-## The Lava Tower (`frontend/src/03k_tower.js`, `frontend/src/06o_tower.js`)
+## The Lava Tower (`frontend/src/03k_tower.js`, `frontend/src/06o_tower.js`, `frontend/src/07o_tower.js`)
 
 The design is `docs/superpowers/specs/2026-12-15-lava-tower-design.md`. Built so far: the world, its lava and checkpoints, the
-first section, and the climbs that are kept, with the doorway into it and the question asked on coming back. The lava is not drawn yet.
+first section, the climbs that are kept, with the doorway into it and the question asked on coming back, what is seen and heard, and the climb on the screen.
 
 - **The world.** `genTower()` makes a `courseWorld` with no courses and two doorways (below), and `w.tower` `{ lay, lands, secs }`. A core 50 m square stands from the floor to 9 m
   over the top landing. The sections run round it, the core on their right, one to a side and 9 m up each (`TOWER`, first guesses), so four are a turn and the fifth is 36 m over the first.
@@ -1263,7 +1263,7 @@ first section, and the climbs that are kept, with the doorway into it and the qu
   - The last piece of a section and the first of the next come within 0.5 m of each other at the corner's inner side if both are 4 m or more wide of their lane's line. Who cuts that corner takes no checkpoint, and the one after it does not count either.
 - **1 `stones`** (`TOWER_STONES`): eleven rows of the Yard's stones (`stoneRow`, shared) and one whole block near the middle, 1.5 to 2.5 m apart, each 0.5 to 0.8 m over the last. A stone that falls ends 1 m under the lava at its lowest, so who stays on it is caught (1.4 s from
   the first one). Every class gets through on keys alone in 13 to 15.3 s at a walk between jumps (t74).
-- **`G.climb`** is `{ began, lay, at, lava: { y, from, t, on }, t, secs: [{ id, t, backs }], cls, live, done, practice, split }` in the tower and `null` in every other world (`resetRun`). `began` is when the climb began (ms; no two of a page begin in the same ms, `towerBegan`), its name in the store,
+- **`G.climb`** is `{ began, lay, at, lava: { y, from, t, on }, t, secs: [{ id, t, backs }], cls, live, done, practice, split, splitT }` in the tower and `null` in every other world (`resetRun`). `began` is when the climb began (ms; no two of a page begin in the same ms, `towerBegan`), its name in the store,
   `lay` its layout, `at` the last landing taken, `live` whether the timer runs, and
   `t` always the sum of `secs[].t`. With it `null` `towerUpdate` does nothing.
 - **`enterTower({ at, climb, practice })`**: a fresh climb; one carried on (a copy of `climb`, which must be of `G.climb`'s shape, `climbLoad` makes one of a kept one; the lava waiting and the timer stopped until the landing is left); or a practice, never kept, with `practice` or an `at` over 0.
@@ -1285,6 +1285,20 @@ first section, and the climbs that are kept, with the doorway into it and the qu
   `courseUpdate` asks `way.to === "tower"` of `towerGo(way)`; a co-op page (`NET`) or any state but play does nothing there.
 - **Leaving.** `towerLeave()`: the test world (`enterCourse`) with the player `COURSE_WAY.near + 2.5` m in front of the tower's doorway, looking away from it, and `G.course.came` set, so the doorway is quiet until the move is let go. The climb is kept as the world goes (below). `toBase` calls it when `G.climb` is set, and the pause and death screens' "Return to base" reads
   "Leave the tower" then (`show()` sets the text). Exit to main menu leaves by `enterHub`, which keeps it too.
+
+### What is seen and heard, and no class abilities
+
+- **The lava** (`07o_tower.js`, `TOWER_LOOK`, first guesses; how it is made is in `rendering.md`, "Lava and doorways") is one sheet at `lava.y`, so what is seen and what catches are the same height within the 0.02 m it is lifted.
+- **Only what is near** is drawn, fires or is heard: `towerNear(q)` is whether `q.sec` is none or within 1 of `G.climb.at`, and always true with no climb. `drawBlocks`, `drawPieces` and `hazardsStep` ask it. A gun that is not near still counts its shots, or it would fire them all as it came near; a new kind of hazard that counts anything must do the same there.
+  Blocks stay solid and their clock runs wherever the player is.
+- **Sounds** (`04_audio.js`): `SFX.lava(k)` is one puff of the rumble, `k` from 0 at `LAVA.hear` (6 m) under the feet to 1 at them, made every `LAVA.puff` (0.25 s) of the blocks' clock (`lavaHeard`, from `towerUpdate`), so a pause makes none. `SFX.burn()` is the lava catching the player, not a squeeze.
+- **No class abilities.** `noKit()` is `!!G.climb`. `playerUpdate` takes the presses of `tool` and `special` and drops them, so the buffer never holds one and none waits for the way out. Everything else a class has works. Their pips, the focus bar and the touch buttons take the `empty` look, nothing reads READY and the desktop's hint line leaves both out.
+- **On the screen** (`climbHud` in `08_hud.js`, with `G.climb` only): `#climb` holds the timer (`12:31.4`) and the lava's distance under the feet in whole metres, floored, with the class `hot` under `LAVA.warn`; `#climbMore` holds the difference, the best and the section ("The top" once done). `climbClock(s, tenths)` (`06p_climbs.js`) writes every time.
+  On the desktop the five are one column where the score is elsewhere (both boxes are `display: contents`, and `order` puts the lava last). Under touch they are two boxes (`touch.md`). Each line has a dark plate behind it, as the red and the amber were lost over bright lava.
+- **`split`** is worked out as a landing is taken (`towerSplit`), before the climb is kept or ended, as it may be the best itself: the timer less the sum of the best climb's sections up to there, so under 0 is ahead. `splitT` counts `LAVA.split` (5 s) of play, then `split` is `null`. It is `null` with no best of this layout, and in a practice, whose timer may not have begun at the foot.
+- **Banners** (`say`): the name of the section that begins at each landing; at the top the time, and "Best climb" if it is kept and quicker than the best that was.
+- **A sign** is drawn only within 8 m of the player's height, in every world (`LABEL_UP`, `labelSeen`), as a section lies right over another.
+- The death screen says "You wake at the last landing you reached." (`#deadTower`, `show()`).
 
 ### Climbs that are kept (`frontend/src/06p_climbs.js`)
 
@@ -1928,6 +1942,10 @@ first section, and the climbs that are kept, with the doorway into it and the qu
   "the pad"; "the Back gesture"; "the question fits" (every box inside the view, apart, 44 px, no scrolling); "the question goes with its world"; "the top" (best climb and the best of each section: a slower climb takes only a quicker section's time); "fifty"; "another layout and a climb that cannot be carried on"; "a damaged store" (20 ways to a broken open climb and six to a broken store, never a throw); "another class" (the class it left the foot with, one added while the timer runs, not one looked at); "storage that fails" (refused to write, to read, not JSON, written by
   a later build, which is left as it was); "not kept" (god mode on for a while and off again taints the climb, and ends one kept before it); "two pages" (this page ahead of the key and behind it); "the doorways"; "out by a doorway"; and "the pause and the death screens". **The tower has one section today and six at the end of its branch**, so a step that needs more puts copies of the first at the end of `DF.TOWER_SECTIONS` for its length (`wide(n)`), and the next step takes them off (`N0`); no step writes a count of sections out.
   Shot `t75-question.png` (and `<device>-t75-question.png`): look at it on the desktop and on `pixel-5`, the shortest phone, and `moto-g4`, the narrowest.
+- `JUMP=1 SCRIPT=$PWD/frontend/tests/t76.mjs node frontend/test.mjs smoke` (and every device: `JUMP=1 node frontend/tests/touch-all.mjs frontend/tests/t76.mjs`): the tower as it is seen and heard. "the screen" (the five lines' texts, their colours, none of it elsewhere); "the difference" at 30, 60 and 120 steps a second, with none to show, in a practice, and the banners at the top;
+  "no abilities" (every class: the tool, the ability and both, pressed and held for 2 s, change nothing, all else works, and both work again in the Yard); "dimmed"; "only what is near" (a gun of section 4 put beside a player on the foot is silent, and fires one at its time once they are at landing 4); "signs" (the camera stays where it sees the sign and only the player's height changes); "the lava's sounds"; "a pause" (60 frames of the page);
+  "still" (no bubble under reduced motion); "no room taken" (the longest texts inside the screen, apart, and under no button); "a fallen player"; and "the dev row". Each shot also checks the frame is 120 draws or fewer.
+  Shots `t76-foot.png`, `t76-lava-near.png`, `t76-lava-far.png` and `t76-down.png`: lava told from a section's floor at a glance, near from far, and every line readable. Look at `iphone-se-` and `moto-g4-` too. Enter the tower at a landing (`{ at }`) to look from it: a player moved up by hand leaves the camera behind.
 - `FIGS=rigged JUMP=1 SCRIPT=$PWD/frontend/tests/t50.mjs node frontend/test.mjs hub`: the rigged Tanker's
   jump among its other steps (`characters.md`, "Clips and moves"): the air and the landing
   on clips with the root at `p.y`, hanging and climbing on the fallback with the hands at
@@ -1935,7 +1953,7 @@ first section, and the climbs that are kept, with the doorway into it and the qu
   their shots.
 - `frontend/tests/lib/jump.mjs` is the set-up the jump's scripts share: `jstep`, whose
   body has `world(list, opts)`, `at`, `tap`, `down`, `up`, `run`, `near`, `all` and `onScreen`.
-  `frontend/tests/lib/course.mjs` adds the test world's helpers and the driver, for t60, t61, t73, t74 and t75.
+  `frontend/tests/lib/course.mjs` adds the test world's helpers and the driver, for t60, t61, t73, t74, t75 and t76.
 - `SCRIPT=$PWD/frontend/tests/t26.mjs node frontend/test.mjs hub`, the step "the moves'
   numbers have steppers": a stepper for each of the seven (a minus, a plus and the number),
   a step and a click changing the table at once by its own step, a reload (`devTuneLoad`)

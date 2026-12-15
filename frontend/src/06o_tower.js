@@ -5,10 +5,11 @@
 // The lava, first guesses. under: how far under the landing last taken it waits, metres.
 // ease: how long it takes to get there, seconds. hear and warn: how near the player's
 // feet it is heard and its distance turns red, metres. save: how often a climb under way
-// is kept, and split how long the difference to the best is shown, seconds.
-const LAVA = { under: 8, ease: 1.5, hear: 6, warn: 4, save: 5, split: 5 };
+// is kept, and split how long the difference to the best is shown, seconds. puff is how
+// often its rumble is made while it is heard, seconds: closer together than one is long.
+const LAVA = { under: 8, ease: 1.5, hear: 6, warn: 4, save: 5, split: 5, puff: 0.25 };
 
-// G.climb is { began, lay, at, lava, t, secs, cls, live, done, practice, split } in the tower
+// G.climb is { began, lay, at, lava, t, secs, cls, live, done, practice, split, splitT } in the tower
 // and null in every other world (resetRun):
 // - began, when the climb began (ms since 1970), which is its name in the store (06p_climbs.js),
 //   and lay the layout it is of;
@@ -21,7 +22,9 @@ const LAVA = { under: 8, ease: 1.5, hear: 6, warn: 4, save: 5, split: 5 };
 //   with, then each that is played with while the timer runs (not one only looked at on
 //   the class screen);
 // - live, whether the timer runs; done, whether the top was reached; practice, whether it
-//   is one never kept; split, the difference to the best climb, null with none to show.
+//   is one never kept; split, how far behind the best climb it was at the last landing
+//   taken, in seconds (ahead under 0), null with none to show, and splitT the seconds it
+//   has been shown.
 
 // When the last climb of this page began: no two begin in one millisecond, as a climb's
 // beginning is its name
@@ -30,8 +33,8 @@ const towerBegan = (at = Date.now()) => (towerLast = Math.max(at, towerLast + 1)
 
 // Opens the tower w with the player on a landing: a fresh climb from the foot, climb
 // carried on from where it was (climbLoad makes one of a kept one), or one that is never
-// kept, with practice or from the landing at. A climb carried on takes the class chosen now
-// into its list if it is new to it.
+// kept, with practice or from the landing at. The class chosen now joins the list of one
+// carried on once its timer runs (towerUpdate).
 function enterTower({ at = 0, climb = null, practice = false } = {}, w = genTower()) {
   // the climb that was under way, if any, is kept as the world goes (resetRun)
   enterBlocks(w);
@@ -45,6 +48,7 @@ function enterTower({ at = 0, climb = null, practice = false } = {}, w = genTowe
           cls: [...climb.cls],
           live: false,
           split: null,
+          splitT: 0,
         }
       : {
           began: towerBegan(),
@@ -57,6 +61,7 @@ function enterTower({ at = 0, climb = null, practice = false } = {}, w = genTowe
           done: false,
           practice: practice || at > 0,
           split: null,
+          splitT: 0,
         };
   // enterBlocks has put the player at the world's spawn, the foot: this puts them, and the
   // lava and the enemies, at the landing the climb is at
@@ -68,6 +73,14 @@ const towerLand = () => G.world.tower.lands[G.climb.at];
 const lavaRest = () => towerLand().y - LAVA.under;
 // Whether the lava has come to the height y
 const lavaAt = (y) => bandMeets(y, y, -Infinity, G.climb.lava.y);
+// How far the lava is under the player p's feet, in metres, 0 once it has come to them
+const lavaUnder = (p) => bandGap(p.y, p.y, -Infinity, G.climb.lava.y);
+// Whether q, a block or a hazard, is near enough to be drawn, to fire and to be heard: of
+// the section being climbed, the one before or the one after, or of none. Everything is
+// with no climb.
+const towerNear = (q) => !G.climb || q.sec === undefined || Math.abs(q.sec - G.climb.at) <= 1;
+// Whether the class's tool and ability are off: they are in the tower
+const noKit = () => !!G.climb;
 // Whether the player's middle is off the landing last taken, on foot or in the air
 function towerOff(p) {
   return blockFar(towerLand(), p.x, p.z) > 0;
@@ -93,9 +106,17 @@ function towerBack() {
   if (!C.done) C.secs[C.at].backs++;
   towerStart(C);
 }
+// How far the climb C is behind the best one of its layout at the landing it has taken,
+// seconds, under 0 for ahead; null with no best to measure against, and for a practice,
+// which may not have begun at the foot
+function towerSplit(C) {
+  const best = climbBest(C.lay);
+  if (C.practice || !best || !best.climb) return null;
+  return C.t - best.climb.secs.slice(0, C.at).reduce((t, s) => t + s.t, 0);
+}
 // The next landing is reached: the lava eases to its place under it, and the next
 // section's enemies come for this one's. The climb is kept as it stands, or, at the top,
-// ended.
+// ended. A banner names the section that begins there, or gives the time at the top.
 function towerTake() {
   const C = G.climb,
     L = C.lava;
@@ -107,9 +128,20 @@ function towerTake() {
   L.from = L.y;
   L.t = 0;
   L.on = false;
+  // measured before this climb can be the best itself
+  C.split = towerSplit(C);
+  C.splitT = 0;
   towerFoes();
-  if (C.done) towerEnd();
-  else towerSave();
+  if (C.done) {
+    const was = climbBest(C.lay),
+      best = towerKept() && (!was || !was.climb || C.t < was.climb.t);
+    towerEnd();
+    say(climbClock(C.t, true), "big", 5);
+    if (best) say("Best climb", "good", 5);
+  } else {
+    towerSave();
+    say(G.world.tower.secs[C.at].name, "big", 2.5);
+  }
 }
 // Whether the climb in G.climb is one that is kept: not a practice, nor one begun or held
 // by the dev menu's switches, nor on the co-op host, and not before the foot has been left
@@ -143,6 +175,13 @@ function lavaStep(dt) {
     dt -= left;
   }
   if (L.on && dt > 0) L.y += G.world.tower.secs[C.at].v * dt;
+}
+// The lava's rumble, louder as it comes nearer the player p's feet, in short puffs on the
+// blocks' clock as a gust's are (windStep), so that none goes on in a pause
+function lavaHeard(p, dt) {
+  const t = G.world.blockT / LAVA.puff,
+    k = 1 - lavaUnder(p) / LAVA.hear;
+  if (k > 0 && Math.floor(t) > Math.floor(t - dt / LAVA.puff)) SFX.lava(k);
 }
 // Takes away every enemy whose level the lava has come to, and the player's hold on it
 function lavaFoes() {
@@ -185,10 +224,16 @@ function towerUpdate(dt) {
     // kept every LAVA.save seconds of the timer, so a page that goes away loses no more
     if (Math.floor(C.t / LAVA.save) > Math.floor(was / LAVA.save)) towerSave();
   }
+  if (C.split !== null && (C.splitT += dt) >= LAVA.split) C.split = null;
   lavaStep(dt);
   lavaFoes();
   if (dead) return;
-  if (lavaAt(p.y) || courseSqueezed(w, p)) return towerBack();
+  if (lavaAt(p.y)) {
+    SFX.burn();
+    return towerBack();
+  }
+  if (courseSqueezed(w, p)) return towerBack();
+  lavaHeard(p, dt);
   const next = w.tower.lands[C.at + 1];
   if (next && !p.air && sameLevel(p.y, next.y) && blockFar(next, p.x, p.z) === 0) towerTake();
   // a doorway on the foot or the top, back to the test world
