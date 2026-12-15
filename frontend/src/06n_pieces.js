@@ -26,7 +26,7 @@ const RUSH = 2;
 function streamWake(b, p) {
   const { high, turn, heard } = b.mv;
   if (high <= JUMP.body || turn === heard) return;
-  const up = Math.max(b.y0 - p.y - JUMP.body, p.y - b.y1, 0);
+  const up = bandGap(p.y, p.y + JUMP.body, b.y0, b.y1);
   if (Math.hypot(Math.max(blockFar(b, p.x, p.z) - p.r, 0), up) > RUSH) return;
   b.mv.heard = turn;
   SFX.rush();
@@ -200,7 +200,7 @@ function bladeReset(h) {
 function bladeGap(h, r, dx, dy, dz) {
   const [along, across] = h.axle === "x" ? [dx, dz] : [dz, dx],
     side = Math.max(Math.abs(across) - r, 0),
-    up = Math.max(-dy, dy - JUMP.body, 0);
+    up = bandGap(0, JUMP.body, dy, dy);
   return Math.hypot(Math.max(Math.abs(along) - h.wide / 2 - r, 0), Math.max(Math.hypot(side, up) - h.r, 0));
 }
 // The longest part of the way a blade and the player go against each other that is

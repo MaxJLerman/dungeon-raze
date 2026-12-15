@@ -1064,8 +1064,16 @@
     spawn and by a row of buttons in the dev menu: `corridor`, `stones`, `bridge`,
     `maze` and `bob`. Every class gets through all five on keys alone, in 7 to 23 s.
   - Tests: `t70` to `t73` are new, and `t60` has a step for the kit both worlds are
-    built with. A world with none of the parts plays as before: t22's hashes, t57's
-    `GOLD` and the test world's eleven courses did not move.
+    built with. A world with none of the parts plays as before: t22's hashes and t57's
+    `GOLD` did not move, and the test world's eleven courses play as they did.
+  - **The test world's data did change**: its moving blocks gained `base`, every block
+    `door`, and the sign of the doorway is new. t60's hashes were taken from `6ebfe5e`,
+    with the two fields in and the sign left out, so they say nothing of the data before that.
+  - **Tasks 1 and 2 changed more files than the plan lists for them** (`06i_height.js`,
+    `06j_course.js`, `06l_wallrun.js`, `07l_blocks.js`), to mend faults their tests found: a player
+    climbing onto a stream as it started over was carried 29 m to its start, a jump off one
+    going into the ground fell through the floor, and a stone coming back jammed a
+    player against a wall.
   - **Decided on the way** (Claude's calls, the owner can overrule each):
     - A door opens only for a player with a clear line to it. By distance alone it
       opened through the maze's walls and let out the husk behind.
@@ -1073,6 +1081,12 @@
       go by than a dodge is safe, so it hit the player who had just dodged it.
     - A shot hits only with no block between it and the player, as a ball's reach is
       wider than a thin wall.
+    - Blows are stopped by blocks, the player's and the enemies', in every world that has
+      them, the test world too: they went through the maze's doors and walls. Shots and
+      bursts already were. A world without blocks asks what it always did (`height.md`, "Fights").
+    - A parry or a perfect dodge of a hazard gives focus, and heals the Healer, as on any
+      attack, though the hazard does no damage. **For project 3:** it could be farmed there.
+    - The tables are named `DANGER` and `FALLER`, as `HAZARD` (a colour) and `STONE` were taken.
     - A player who guards in god mode is still slid 0.4 m by a blade, as by any attack.
     - Rollers are 2.6 m apart, not 3: at 3 m, hops on the spot pass them. The floor
       under them is out for 8 m, as on a whole floor a sprint, a guard or dodges did.
@@ -1093,8 +1107,8 @@
     - The squeeze rule (a player pinned by a moving block starts over) runs only with
       `G.course`. Elsewhere they are left in the block. **Project 3 needs it in its
       own world.**
-    - A type that wakes by its own rule (the crawler, the grabber) cannot be posted
-      behind a door.
+    - A type that wakes by its own rule (the crawler, the grabber, the wailcap, the
+      lurkcap) and a boss cannot be posted behind a door.
     - The tests of what can be skipped leave out class tools (Blink, Grapple and the
       rest).
     - An older bug, on `main` and not fixed here: `drawRise` is declared twice, in
@@ -1107,10 +1121,11 @@
       in, and no sign says so. Should one? And its second stretch, blades and arrows,
       cannot be failed, as a hit only pushes. Is that right?
     - `bridge`: is it too easy at a walk? A driver that steers for the middle of the
-      next plank gets across each gap at 85 of 100 moments or more.
+      next plank gets across each gap at 85 of 100 moments or more, with four of the classes.
     - `maze`: with a wall at the player's back the camera rises over the walls and
-      shows the maze from above. Is that a help or a cheat? A fake also shows by
-      staying shut, as every real door of a room opens by its middle.
+      shows the maze from above. Is that a help or a cheat? A fake is also told
+      without touching it: a real door opens for one standing in the middle of its room,
+      and a fake never does.
     - `bob`: the design has the slowest class, the Tanker, clear a gap only from high
       to low, but it also crosses from level on a platform that is rising, as its
       speed adds to the jump. No size of gap stops that. Keep it, as it rewards timing?

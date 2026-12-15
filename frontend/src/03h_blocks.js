@@ -12,7 +12,8 @@
 // which its clock's place is counted from. dx, dy and dz are how far its last step took it. run is null or
 // { x0, x1, z0, z1 }, which of its faces can be run along (the wall run), and pad
 // whether its top is a jump pad. door is "real", "fake" (a still block that looks
-// like one and never opens) or null.
+// like one and never opens) or null. A fake also has close, whether the player is near
+// and it has rattled at them (doorWake, 06n_pieces.js).
 // JUMP (06i_height.js) is declared after this file: read it only when a
 // function runs.
 
@@ -73,6 +74,7 @@ function makeBlocks(list) {
       b.mv = MV_MAKE[mv.kind || "sway"](mv, b);
       blockStart(b);
     }
+    if (b.door === "fake") b.close = false;
     return b;
   });
 }
@@ -208,7 +210,10 @@ function blocksReset(w) {
   w.blockT = 0;
   // a door that shuts again is a wall again to the levels
   if (w.blocks.some((b) => b.door === "real" && !doorShut(b))) levelsStale(w);
-  for (const b of w.blocks) if (b.mv) blockStart(b);
+  for (const b of w.blocks) {
+    if (b.mv) blockStart(b);
+    if (b.door === "fake") b.close = false;
+  }
   hazardsReset(w);
 }
 // Shuts a door that has been set off, at once and alone, the clock going on. Not on the

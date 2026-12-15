@@ -760,6 +760,8 @@ const sameLevel = (a, b) => Math.abs(a - b) <= BLOCK_EPS;
 // Whether the heights lo to hi meet the band bot to top: touching counts, with
 // BLOCK_EPS to spare. A point is a band with lo and hi the same.
 const bandMeets = (lo, hi, bot, top) => lo <= top + BLOCK_EPS && hi >= bot - BLOCK_EPS;
+// How far the heights lo to hi are from the band bot to top, 0 where they meet
+const bandGap = (lo, hi, bot, top) => Math.max(bot - hi, lo - top, 0);
 // The player stands on the ground at level lv
 function atLevel(p, lv) {
   return !p.air && sameLevel(p.y, lv);
@@ -858,6 +860,51 @@ function eyesSee(x, z, lv, top) {
 // Whether the player can see e: the lock and the ranged aim ask it, and cover
 // hides from it
 const inSight = (e) => eyesSee(e.x, e.z, e.lv || 0, e.def.top ?? JUMP.body);
+// A blow asks for more than sight does: from the eyes or the middle of the one who
+// strikes to the middle or the head of the other, straight at it or as far to a side
+// as BLOW_SIDE of its radius. One clear line is enough, so that what is half out from
+// a corner, over a low block or under a slab is still hit. At one whose feet are over
+// the eyes the blow is struck from as high as those, so that the ledge it stands on
+// does not shield it; that it is in reach is the caller's to ask, and so is the flat
+// line, as blocks alone are asked here. None is clear through a wall of blocks or a
+// shut door.
+const BLOW_SIDE = 0.9;
+// a and b are { x, z, r, y, eye, top }, eye and top over the feet at y
+function blowPasses(a, b) {
+  const w = G.world,
+    d = Math.hypot(b.x - a.x, b.z - a.z) || 1,
+    sx = ((b.z - a.z) / d) * b.r * BLOW_SIDE,
+    sz = ((a.x - b.x) / d) * b.r * BLOW_SIDE;
+  for (const from of [Math.max(a.eye, b.y - a.y), a.top / 2])
+    for (const to of [b.top / 2, b.top - 0.1])
+      for (const k of [0, 1, -1])
+        if (blockRay(w, a.x, a.y + from, a.z, b.x + sx * k, b.y + to, b.z + sz * k) === 1) return true;
+  return false;
+}
+const blowPlayer = (p) => ({ x: p.x, z: p.z, r: p.r, y: p.y, eye: EYE_H, top: JUMP.body });
+function blowEnemy(e) {
+  const top = e.def.top ?? JUMP.body;
+  return { x: e.x, z: e.z, r: e.r, y: (e.lv || 0) + (e.y || 0), eye: top * E_EYE, top };
+}
+// Whether no block is in the way of the player's blow at e, and of e's at the player:
+// always, unasked, in a world without blocks
+const blowOpen = (e) => !G.world.blocks.length || blowPasses(blowPlayer(G.player), blowEnemy(e));
+const swingOpen = (e) => !G.world.blocks.length || blowPasses(blowEnemy(e), blowPlayer(G.player));
+// How far ahead a blast of the player's that goes off d metres before them does: short
+// of a block that stands higher than their eyes, so never behind a wall or a door
+function blastAhead(p, d) {
+  const w = G.world,
+    y = p.y + EYE_H;
+  if (!w.blocks.length) return d;
+  const k = blockRay(w, p.x, y, p.z, p.x + Math.sin(p.yaw) * d, y, p.z + Math.cos(p.yaw) * d);
+  return k === 1 ? d : Math.max(0, d * k - 0.05);
+}
+// How high over its level the middle of a burst is
+const BLAST_H = 0.8;
+// Whether no block stands between two mines, so that a wire can join them and one's
+// blast set off the other
+const minesOpen = (m, o) =>
+  !G.world.blocks.length || blockRay(G.world, m.x, m.lv + BLAST_H, m.z, o.x, o.lv + BLAST_H, o.z) === 1;
 // What a shot fired along yaw is aimed at: the lock, else the enemy in sight
 // within AIM.far nearest that line and within AIM.cone of it (wide enough for
 // a volley's outer arrows), or null

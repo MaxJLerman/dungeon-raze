@@ -79,7 +79,7 @@
 - Melee attacks aim with `aimYaw`, which snaps to the lock target or a nearby
   enemy. Ranged attacks aim with `aimRanged`, which follows the camera with a
   little assist. With the jump on, `aimYaw` and the Execute prompt take only an
-  enemy a blow could land on (`blowReaches`), the lock and `aimRanged` only one
+  enemy a blow could land on (`blowReaches`, and `blowOpen`: no wall of blocks or shut door between), the lock and `aimRanged` only one
   in view (`inSight`), at any height, and a shot climbs to its target
   (`aimSlope`). A player come down on an enemy's head slides off it
   (`height.md`, "Fights").
@@ -484,7 +484,7 @@ and `rec` each frame.
 A move that moves, places or hits must also keep the rules of height
 (`height.md`, "Fights" and "Classes' moves"): a slide stops at an edge
 (`bodyMove`'s `edge`, `groundReach`), a placing ends where `standAt` says
-and goes through no block (`bodyPasses`), and a hit asks `blowReaches`,
+and goes through no block (`bodyPasses`), and a hit asks `blowReaches` with `blowOpen`,
 `shotMeets` or `burstReaches`. Run t63 and t65 with `JUMP=1`.
 
 ## Recipe: add a class

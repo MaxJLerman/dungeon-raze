@@ -144,13 +144,15 @@ function wallPlace(p) {
   return true;
 }
 // Off the wall, away from it at push, with the speed along it and the block's
-// own: a flight from where the player is. A state that has already changed is
+// own, but none of a stream's that has just started over, which took it with it (as
+// in launch): a flight from where the player is. A state that has already changed is
 // left as it is.
 function wallOff(p, push) {
   const w = G.world,
-    r = p.wall;
-  p.ride.x = blockSpeed(w, r.b, "x");
-  p.ride.z = blockSpeed(w, r.b, "z");
+    r = p.wall,
+    over = streamOver(r.b);
+  p.ride.x = over ? 0 : blockSpeed(w, r.b, "x");
+  p.ride.z = over ? 0 : blockSpeed(w, r.b, "z");
   p.vx = r.tx * r.s + r.nx * push + p.ride.x;
   p.vz = r.tz * r.s + r.nz * push + p.ride.z;
   p.vy = WALLRUN.vy - WALLRUN.g * r.t;

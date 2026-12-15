@@ -358,8 +358,9 @@ function genYard() {
           b = c.add(u, u + size, mid - size / 2, mid + size / 2, 0, -1, kind === "x" ? { kind: "fall" } : null);
         if (kind === "O" && (!best || Math.abs(mid - v) < Math.abs(best.mid - v))) best = { mid, b };
       });
-      // a gap has a sign where it is not as wide as the one before
-      if (gap !== signed) c.mark("stones", gap, was, best.b, u - gap / 2, "Gap " + gap + " m", { v: (v + best.mid) / 2 });
+      // a gap has a sign where it is not as wide as the one before, by the lane's middle: never
+      // over the stones that hold, or it gives the way away
+      if (gap !== signed) c.mark("stones", gap, was, best.b, u - gap / 2, "Gap " + gap + " m");
       c.go(u + size / 2, best.mid, best.b, "jump");
       u += size;
       v = best.mid;

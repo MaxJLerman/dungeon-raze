@@ -104,7 +104,9 @@ export default [
       // put on a runnable wall's side by hand just before it starts over, one that is up again within the step, as any other no
       // longer covers the body by then and ends the run by that
       const b = hall([[0, 4.5, 24.5, 1, 4.5, 6, { kind: "stream", ax: "z", len: -24, v: 4, v1: 7, sink: 0.05 }, { run: "x1" }]])[3]; DF.blocksStep(w, end - 0.1 / hz); at(0.5 + p.r, 0.2, 2); p.air = true; p.state = "wall"; p.wall = { b, nx: 1, nz: 0, tx: 0, tz: -1, o: 3, h0: 0.2 - 4.5, t: 0.1, s: 3 };
-      cam.yaw = Math.atan2(-1, -1); down("fwd"); const z = p.z; run(1 / hz, null, hz); still(); c["wall " + hz] = b.mv.over && p.wall === null && Math.abs(p.z - z) < 1; }
+      cam.yaw = Math.atan2(-1, -1); down("fwd"); const z = p.z; run(1 / hz, null, hz); still(); c["wall " + hz] = b.mv.over && p.wall === null && Math.abs(p.z - z) < 1;
+      // and they leave it with their own 3 m/s along it, none of the 7 it starts over with
+      out["wall vz " + hz] = p.vz; c["wall speed " + hz] = Math.abs(p.vz + 3) < 0.5 && p.ride.z === 0; }
     return all(c, out);`),
   step("alcove", `
     // an alcove 2 m wide and 1.4 m deep in the wall at +x, from z 11 to 13

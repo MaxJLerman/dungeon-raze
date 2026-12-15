@@ -176,7 +176,8 @@ const SQUEEZE_IN = 0.01;
 // middle outside it has room just off its edge, where the player's own step
 // pushes it; one it comes down on with its middle under it, in the air, has
 // room under it, and is put there now. Lips (JUMP.step) are no wall, so a player
-// beside a lift's top, or riding one, is never squeezed. A stream is judged by
+// beside a lift's top, or riding one, is never squeezed; but a stream going down is
+// a wall until it is gone, however low (blockWall). A stream is judged by
 // the way it goes, not by its coming up or going down, and one that meets a body
 // with its side or a corner may also push it out past that, as into an alcove. A
 // falling stone is judged by its fall, as a lift is, and a door never squeezes.

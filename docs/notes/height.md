@@ -25,12 +25,13 @@ number here is a first guess** until the owner's tuning line comes back.
 - **Height is asked only through the functions of `03h_blocks.js`,
   `06i_height.js`, the air moves' files, `06k_airmove.js`, `06l_wallrun.js`
   and `06m_rope.js`, and the obstacle pieces' `06n_pieces.js`** (`supportAt`, `roomAt`, `blockWalk`, `sees3`, `levelOf`,
-  `atkReaches`, `blowReaches`, `shotMeets`, `burstReaches` and the rest, below).
+  `atkReaches`, `blowReaches`, `blowOpen`, `swingOpen`, `shotMeets`, `burstReaches` and the rest, below).
   Each answers as the flat world did when there are no blocks and the jump is off.
   - Every comparison of two heights outside those files goes through a band
     helper of `06i`, never by hand: `sameLevel(a, b)` (two levels are one, within `BLOCK_EPS`, 1 mm),
     `bandMeets(lo, hi, bot, top)` (two bands of height meet, touching counts,
-    within `BLOCK_EPS`; a point is a band with `lo` equal to `hi`), and those
+    within `BLOCK_EPS`; a point is a band with `lo` equal to `hi`), `bandGap(lo, hi, bot, top)`
+    (how far apart the two are, 0 where they meet), and those
     built on them or alike (`atLevel`, `bodyIn`, `bodiesMeet`, `atkReaches`,
     `riftMeets`). A caller keeps no tolerance of its own, such as 0.05 m.
     Inside them a comparison by hand is allowed, as the ledge's in `06i` and
@@ -216,7 +217,9 @@ number here is a first guess** until the owner's tuning line comes back.
 - **Anything that puts the player somewhere calls `heightClear(p, y)`**, as
   `makePlayer`, `setClass`, `resetRun` and `respawn` do, or a flight or a block
   from the old place goes with them. `setClass` gives the height of what is
-  straight below them, the others the world's `spawnY`.
+  straight below them, the others the world's `spawnY`. **A rift is the exception**
+  (`riftBodies`): who goes through keeps their flight, so it does not call it and
+  forgets by itself what must not go with them (`p.hazAt`, "Obstacle pieces").
 - **Flat moves of the player go through `bodyMove` in `playerUpdate` and through
   `blockWalk` elsewhere** (a hold's pull, `separate`), never `p.x +=`. `bodyMove`
   splits the step so that no part goes over `PART` (0.25 m) on any axis, and each
@@ -731,11 +734,13 @@ over. Any world of blocks may place one: nothing here knows of a course.
   - **It sets its rider down** on the ground it goes into (`setDown`, for one who stands
     on it and one climbing in over its top). With the feet on its top to the end they were up
     to 0.05 m inside the block that is the floor there, and a jump in that step fell through.
-  - **The squeeze rule** judges it by the way it goes, never by its rise or fall. One whose
+  - **The squeeze rule** judges it by the way it goes, never by its rise or fall. A lip is no
+    wall to the rule, but a stream going down is one, however low (`courseSqueezed` asks `blockWall`). One whose
     push takes a body out past its side, as into an alcove, has not squeezed it.
   - **For dungeon makers.** A player shoved is moved by the push out of blocks, so a
-    stream must go less than the body's radius in the longest step: under 9 m/s (0.45 m
-    in 0.05 s). The squeeze rule runs only with `G.course`, so in the test world and the Yard: in a world without it a
+    stream must go less than the body's radius (0.45 m) in the longest step. That is 0.025 s
+    (`frame` splits any over 0.022), so 18 m/s would do it: **under 9 m/s** is a margin, chosen so that
+    it holds at the 20 steps a second the tests also ask. The squeeze rule runs only with `G.course`, so in the test world and the Yard: in a world without it a
     player pinned by a stream is left in it, as by any moving block. A stream 4.5 m high
     comes up at 21 m/s, and a jump off its top then adds that: start it where nobody can
     stand. The ground it sinks into hides only as deep as it is: a 4.5 m wall under a
@@ -1147,7 +1152,7 @@ over. Any world of blocks may place one: nothing here knows of a course.
     and jump off its top, 5.8 m up, with their hands 1.6 m over that. So the side walls are 9 m high from the start to the landing: on walls of 5 m they could stand for good.
     Do the same for any tall stream that a player can get to the start of.
   - **Every leg can be run untouched**, by the bumps too. The Tanker's openings in a turn of 4.48 s, the longest of each leg: start to pit 0.5 s, pit to first alcove 0.6, then 1.25, 0.6 and, over the
-    slot to the landing, 0.45. The other classes have as much to 0.05 s. **The way out of the pit is the one to keep**: the climb takes 0.75 s and the next block is 1.5 s behind the last, so
+    slot to the landing, 0.45. The other classes have as much to 0.05 s, but the Healer and the Sapper from the second alcove to the third, 0.5. **The way out of the pit is the one to keep**: the climb takes 0.75 s and the next block is 1.5 s behind the last, so
     with the first alcove 1 m or more after the pit there was an opening of 0.1 s at most. A bump is best jumped 0.2 s before it comes from a stand and 0.27 s at a sprint.
   - *Blades and arrows*, 10 m: a blade in each of three lanes, out of step, and an arrow gun across each end. Stood still on, it hits within 2.3 s. Left at the right
     moment it is crossed untouched (Tanker 12 of 20 moments, Ranger 17). **It cannot be failed**: who runs on through it is over in 3 s with 3 hits at most.
@@ -1183,12 +1188,12 @@ over. Any world of blocks may place one: nothing here knows of a course.
 
   - **A gust and a ball never push the same way within 1 s of each other** (1.05 s is the least, t73), as together they take who stands in the middle off. Keep it so when a time or the planks' number changes:
     a ball is over a plank from 0.1 to 1 s after its shot. A gun's `ph` must lie between its warning and 1: over 1 it fires a whole turn early too, with a short warning.
-  - From the middle a gust alone takes them 1.55 m from the plank's middle at most and a ball 1.3 m, for every class and plank, and 1.7 m is the edge of `JUMP.foot`. `WIND.v` stays as it is.
+  - From the middle a gust alone takes them 1.55 m from the plank's middle at most and a ball 1.3 m, for every class and plank, and 1.7 m is the edge of `JUMP.foot`: 0.15 m to spare. **`WIND.v` may not be raised without looking at the bridge again.**
   - A ball reaches 1.35 m to each side of a plank's middle line, so who stands at its near or far edge is missed.
   - **Each cannon has a butt over the way from it**, 3.6 m high, so that nobody gets onto it: without one its balls would fly on for 36 m, over the stones' and the maze's lanes. The posts go down into the lava, so no block of them ends over it.
   - Left at every 0.1 s of the 10, at a walk and steering for the next plank's middle, four classes get across each gap at 85 of 100 moments or more; the rest are a ball met (about 5 moments each time one is fired) or the last of a
     gust and a plank going the other way. It is likely easy for who walks and waits, and hard for who sprints: a sprint jump goes 5 m and a plank is 3.
-- **4 `maze`** (`YARD_MAZE`): fifteen rooms 3.6 m square inside (4 m from middle to middle), in all 20.4 m long and 12.4 m wide, walls 3.2 m high and 0.4 m thick, 16 real doors and 9 fakes, over lava. From above, the pad at the bottom,
+- **4 `maze`** (`YARD_MAZE`): fifteen rooms 3.6 m square inside (4 m from middle to middle), in all 20.4 m long and 12.4 m wide, walls 3.2 m high and 0.4 m thick (the two outer ones run on from the pad past the end, 30 m, and the one by the bridge is 3.5 m high), 16 real doors and 9 fakes, over lava. From above, the pad at the bottom,
   `=` a real door, `x` a fake, `h` a husk, the rest walls:
 
   ```
@@ -1333,6 +1338,23 @@ over. Any world of blocks may place one: nothing here knows of a course.
   moves"), the melee aim (`aimYaw`), the cut's tear (`swingArcs`) and `nearestStaggered`, so the
   Execute prompt and an execution only take a target a blow could land on; a light
   at a staggered enemy out of reach is a plain swing.
+- **Blocks stop blows, both ways**, in every world that has them: a wall, a shut door, a fake.
+  `blowOpen(e)` is whether none is in the way of the player's blow at `e`, `swingOpen(e)` of `e`'s at
+  the player. Each is true, unasked, in a world without blocks, so the cave and the rest ask what
+  they always did (the melee loop still asks `w.los` first in both).
+  - **It asks more than sight does** (`blowPasses`): from the eyes or the middle of the one who strikes
+    to the middle or the head of the other, straight at it or 0.9 of its radius (`BLOW_SIDE`) to either side. One clear line
+    of the twelve is enough. With `inSight` and `eSees` alone, one line to the middle, a body half out from a corner was
+    missed, a husk did not hit over a 1.5 m block and a brute (2.8 m), whose eyes are in a slab 2.1 m up, hit nobody under it.
+  - At one standing higher than the striker's eyes the blow starts as high as its feet, so the ledge it is on
+    is no shield. A low block shields nobody who could see over it: a husk is hit over 1.5 m
+    and, but from close by, not over 1.7 m; a rat behind 1.3 m is safe, and cannot bite.
+  - Who asks: the melee loop (every class's lights, heavy and dash, the Rush and the Riftwalker's cuts), `aimYaw`, the cut's tear and
+    `nearestStaggered` ask `blowOpen`; an enemy's plain swing (an attack with no `kind`) asks `swingOpen`. The Sapper's heavy goes off
+    1.9 m ahead, so `blastAhead` keeps it short of a block higher than the eyes. Blink's strike asks by its
+    choice of target and place ("Classes' moves"). The puffer's spray and the siren's grab ask `los` of their level. The Warden's charge and slam ask
+    nothing, as no boss may be put in a world of blocks, nor does the root crawler's snare, which reaches 1.2 m from its middle: less than two bodies and a wall 0.4 m thick.
+  - **A new blow, either way, asks one of the two.**
 - **The player's shots** (`fire`) climb `sl` metres a second (`aimSlope(yaw, speed,
   from)`) to the middle of their target: the lock, else the enemy in sight nearest
   the line within `AIM.cone` (0.4 rad, a volley's outer arrows) and `AIM.far` (36 m).
@@ -1351,8 +1373,10 @@ over. Any world of blocks may place one: nothing here knows of a course.
   (`burstReaches(e, lv, r)`: the band `[lv - r, lv + r]` meets the body, the same
   band as a cloud's to the player). A block between the burst's middle (`lv` + 0.8)
   and the middle of a body shields it, as a wall does (`burstSees`, `sees3`). A mine
-  goes off for a body within `MINE.trig` up and down of its level; a wire for one
-  between its two mines' levels. Starfall goes off on its target's level.
+  goes off for a body within `MINE.trig` up and down of its level that its blast would
+  reach (`burstSees`), so never through a wall; a wire for one
+  between its two mines' levels. No wire joins two mines with a block between, nor does one's
+  blast set off the other (`minesOpen`). Starfall goes off on its target's level.
 - **The lock** (`pickLock`) takes a target at any height, at today's ranges, if it is
   in view (`inSight`: `sees3` from the eyes, `EYE_H` 1.6 m over the feet, to the
   middle or the head of the body), and holds it as before, whatever the height. The
@@ -1784,7 +1808,9 @@ over. Any world of blocks may place one: nothing here knows of a course.
   comes up through a floor 4 m down under, beside and, with a wall close by, jammed against a
   player, and past one in the air; "under one that falls": the squeeze rule; "walked past":
   beside it and over it; "door" and "fake"; "a clear line": fourteen places for a player to stand by a door and a fake, through walls, round corners and in front, in a jump, under a lintel, over a low wall, and a husk kept asleep
-  by a wall; "behind a door": a husk posted behind one sleeps
+  by a wall; "blows and doors": each class's lights and heavy, the aim, an execution, each swing of a husk and a brute, a mine, a wire and a chain,
+  through a wall 0.4 and 0.3 m thick, a shut door and a fake, none, and all with the way open; "blows past blocks": the same blows where a block stands by and not
+  between (over a low one, up and down a ledge, a step, half out from a corner, pressed close, under a slab), all; "behind a door": a husk posted behind one sleeps
   through a sprint, a landing, a fight and a neighbour's call, its route goes round, and it wakes and
   comes through once the door opens; "starts over", with the level's field; and "pause". Its
   `stuck()` is the invariant: never in a block by more than a lip, nor under the floor.
@@ -1820,7 +1846,7 @@ over. Any world of blocks may place one: nothing here knows of a course.
   start, no lift out of the slot and no way up for one who rides the wall; "a way between": each leg sprinted by the Tanker from every 0.05 s of a turn (`#` there untouched, `b` touched by a wall or a bump, `x` started over);
   "blades and arrows"; "nowhere to hide": for each class hops and sprint jumps at three rollers on a whole floor, then nine ways through the stretch without the wall, and the wall run; "stones": a way by those that hold, those that fall alike but for `mv`,
   and each stood still on; "no way across" (about 45 s): for every class and course, a search of what a sprint jump gets onto from every block that is low or moves, and from what that leads to, at 6 or 8 moments of a mover's turn, from its edge or a step before it, round the walls' ends too; "bridge": its sizes, each gust's and shot's warning, the time between a ball and a gust the same way, where the balls end, and a gust alone and a ball alone from the middle of every plank for every class (the Tanker at 30, 60 and 120
-  steps a second); "maze, ways": a search of its rooms read from the blocks, the forks, no way round it, and its way sprinted with both husks asleep; "maze, foes": each asleep until its door opens, then through doors after the player on its own floor; "maze, back again": out to the middle and in, the husks' doors shut and no other; "maze, looks": a real door and a
+  steps a second); "maze, ways": a search of its rooms read from the blocks, the forks, no way round it, and its way sprinted with both husks asleep; "maze, foes": each asleep until its door opens, then through doors after the player on its own floor; "maze, blows": each class against the husk in E from B through the fake, and that husk against a player in H, shut and with the fakes gone; "maze, back again": out to the middle and in, the husks' doors shut and no other; "maze, looks": a real door and a
   fake asked of the renderer alike; "bob": the jumps above; "every class"; "cost", printed (with what a frame draws, beside the test world); and "the dev menu". **YARD in
   `lib/course.mjs` is the ids of the courses as built**: add each there. Shots `t73-yard.png`, `t73-corridor.png`, `t73-corridor-alcove.png`
   (a wall seen as it comes), `t73-corridor-front.png` (one from the front at 8 m), `t73-corridor-run.png` (the rollers under the run), `t73-stones.png`, `t73-bridge.png`, `t73-bridge-gust.png`, `t73-maze.png`, `t73-maze-room.png`, `t73-maze-fork.png`, `t73-lava.png`, `t73-bob.png`
@@ -1904,8 +1930,9 @@ over. Any world of blocks may place one: nothing here knows of a course.
 - **The shield of a block is not everywhere.** Nova's burst spares a husk under a
   slab (`burstSees`), but a cloud against enemies (`cloudsUpdate`) and an enemy's
   burst or cloud against the player ask no line, so a bloater bursting on a slab
-  hurts a player under it. The melee hit loop still asks the flat line (`w.los`),
-  not `sees3`.
+  hurts a player under it, and a sticky bomb its thrower behind a wall of blocks.
+- A shot of the player's starts 0.7 m ahead of them (`fire`), so flush with a wall of blocks
+  thinner than 0.25 m it starts behind it. No world has one so thin.
 - **Levels are coarse and fixed.** A level's walls are the blocks reaching into
   `lv` to `lv + JUMP.body` (1.8 m), so a brute (2.8 m) walks under a slab 2 m over its
   level. Its field is made once, so rubble (the Sapper's cave-in) written into the

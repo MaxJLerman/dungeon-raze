@@ -1607,6 +1607,8 @@ window.DF = {
   startDrop,
   pickLock,
   blowReaches,
+  blowOpen,
+  swingOpen,
   aimSlope,
   aimYaw,
   aimRanged,

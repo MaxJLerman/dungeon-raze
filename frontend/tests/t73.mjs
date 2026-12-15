@@ -267,7 +267,7 @@ export default [
     const span = (b) => { const q = { x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1, lo: b.y1, hi: b.y1 }, v = b.mv; if (v && v.kind === "stream") { q[v.ax + "0"] -= v.len; q[v.ax + "1"] += v.len; } else if (v && v.kind === "fall") q.lo = q.hi = v.top; else if (v) { const a = Math.abs(v.amp); if (v.ax === "y") { q.lo = v.hi - a; q.hi = v.hi + a; } else { q[v.ax + "0"] = v.lo - a; q[v.ax + "1"] = v.hi + a; } } return q; };
     const spans = w.blocks.map(span);
     // the ends of the long walls, a body's width out, for a way round them
-    const ends = w.blocks.filter((b) => !b.mv && b.y1 > 3.5 && b.x1 - b.x0 > 20).flatMap((b) => [b.x0 - 0.5, b.x1 + 0.5].map((x) => ({ x, z: (b.z0 + b.z1) / 2, x0: x, x1: x, z0: (b.z0 + b.z1) / 2, z1: (b.z0 + b.z1) / 2 })));
+    const ends = w.blocks.filter((b) => !b.mv && b.y1 > 3 && b.x1 - b.x0 > 20).flatMap((b) => [b.x0 - 0.5, b.x1 + 0.5].map((x) => ({ x, z: (b.z0 + b.z1) / 2, x0: x, x1: x, z0: (b.z0 + b.z1) / 2, z1: (b.z0 + b.z1) / 2 })));
     const reachFrom = (k, run_) => { const was = new Map(), list = w.blocks; list.forEach((b, i) => { if (i && ofs[i] === k && !b.door && (b.mv || b.y1 <= 0.5)) was.set(i, null); });
       for (const i of was.keys()) { const a = list[i], A = spans[i], y = a.mv && a.mv.ax === "y", per = a.mv && a.mv.per, times = per ? Array.from({ length: y ? 8 : 6 }, (_, n) => 0.05 + (n * per) / (y ? 8 : 6)) : a.mv && a.mv.kind === "stream" ? [1, 2, 3] : [0.05];
         list.forEach((b, j) => { if (!j || was.has(j) || b.door) return; const B = spans[j], gap = gapOf(A, B);
@@ -352,6 +352,16 @@ export default [
       c["level " + key] = seen.off === 0; c["other " + key] = woke === 0;
       // started over, the door is shut and it sleeps at its post again
       DF.courseReset(); cur(); const g = G.enemies[n]; run(0.5, null, hz); c["again " + key] = G.enemies.length === 2 && !g.aware && DF.doorShut(g.door) && Math.hypot(g.x - post.x, g.z - post.z) < 1.8; out[key] = seen; } });
+    return all(c, out);`),
+  step("maze, blows", `
+    // the walls and doors of the maze stop blows both ways: from room B, up against the fake ahead, no class's lights or heavy hurt the husk asleep in E, nor is it aimed at or executed through it; and
+    // the same husk awake in E, up against the fake between, does not hit a player in H. With the fake taken away each is as it was before it stood there
+    const c = {}, out = {}; quiet(() => { for (const gone of [false, true]) { const tag = gone ? " open" : "", set = (cls) => { course("maze", "yard"); DF.setClass(cls); p = G.player; p.maxHp = p.hp = 9999; const m = mazeOf(DF.courseOf(w, "maze")), B = m.rooms[0][1], E = m.rooms[1][1], H = m.rooms[2][1], e = G.enemies.find((q) => Math.abs(q.x - E.x) < 1.8 && Math.abs(q.z - E.z) < 1.8); for (const q of [B, E]) { const f = q.doors.out.b; c.fake = c.fake !== false && f.door === "fake"; if (gone) { f.y0 = -9; f.y1 = -8; } } e.hp = e.maxHp = 9999; return { B, E, H, e }; };
+      for (const cls of ALL) for (const act of ["light", "heavy"]) { const { B, e } = set(cls), x = B.x + 1.8 - p.r - 0.02, hp = e.hp; at(x, 0, B.z, Math.PI / 2); p.state = "free"; let woke = 0; run(3, (i) => { p.x = x; p.z = B.z; if (i % 12 === 0) tap(act); if (e.aware) woke++; }); out[cls + " " + act + tag] = Math.round(hp - e.hp);
+        if (!gone) c[cls + " " + act] = e.hp === hp && woke === 0 && e.state === "idle" && DF.doorShut(e.door); }
+      c["hits" + tag] = gone ? ALL.every((cls) => out[cls + " light open"] > 0 || out[cls + " heavy open"] > 0) : true;
+      { const { B, e } = set("tanker"); at(B.x + 1.33, 0, B.z, Math.PI / 2); const a = DF.aimYaw(Math.PI / 2 + 0.89); out["aim" + tag] = a; c["aim" + tag] = gone ? near(a, Math.atan2(e.x - p.x, e.z - p.z)) : a === Math.PI / 2 + 0.89; e.state = "stagger"; e.t = 0; e.dur = 99; c["execution" + tag] = (DF.nearestStaggered() === e) === gone; }
+      for (const [k, atk] of Object.entries(DF.EDEF.husk.atks)) { const { E, H, e } = set("tanker"), x = H.x - 1.8 + p.r + 0.02, ex = E.x + 1.8 - e.r - 0.02, hp = p.hp; e.door = null; at(x, 0, H.z, -Math.PI / 2); p.state = "free"; e.aware = true; e.atk = atk; e.state = "wind"; e.t = 0; run(atk.wind + atk.act + 0.1, () => { p.x = x; p.z = H.z; e.x = ex; e.z = E.z; e.yaw = Math.PI / 2; }); out["husk " + k + tag] = hp - p.hp; c["husk " + k + tag] = p.hp < hp === gone; } } });
     return all(c, out);`),
   step("maze, back again", `
     // walked out to the middle and back in, the foes are made anew: the doors they are posted behind are shut again, with the husks asleep behind them, and nothing else of the course starts over

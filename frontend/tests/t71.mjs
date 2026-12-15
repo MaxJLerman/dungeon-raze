@@ -168,12 +168,14 @@ export default [
     return all(c, out);`),
   step("fake", `
     const c = {}, F = [0, 3, 0, 2, 3, 0.4, null, { door: "fake" }];
-    const b = go([F], { floor: 0 })[0]; c.kind = b.door === "fake" && b.mv === null && DF.doorShut(b) && DF.makeBlocks([[0, 1, 0, 1, 1, 1]])[0].door === null;
+    const b = go([F], { floor: 0 })[0]; c.kind = b.door === "fake" && DF.makeBlocks([F])[0].close === false && !("close" in DF.makeBlocks([[0, 1, 0, 1, 1, 1]])[0]) && b.mv === null && DF.doorShut(b) && DF.makeBlocks([[0, 1, 0, 1, 1, 1]])[0].door === null;
     for (const hz of HZ) {
       const f = go([F], { floor: 0 })[0], near_ = (z, s) => { at(0, 0, z); run(s, null, hz); };
       near_(-1.4, 1); c["far off " + hz] = heard.rattle === 0; near_(-1.1, 2); c["once " + hz] = heard.rattle === 1;
       near_(-4, 1); c["gone " + hz] = heard.rattle === 1; near_(-0.8, 2); c["again " + hz] = heard.rattle === 2;
       c["shut " + hz] = f.y1 === 3 && DF.doorShut(f) && heard.door === 0;
+      // a start over within its 1 m: it rattles again at who still stands there, and has the field from the first
+      near_(-0.8, 0.5); const n = heard.rattle; DF.blocksReset(w); c["forgets " + hz] = f.close === false; run(0.5, null, hz); c["over " + hz] = heard.rattle === n + 1;
     }
     return all(c);`),
   step("a clear line", `
@@ -225,6 +227,45 @@ export default [
     // a spawn with no door, or none given, wakes as any other
     go([[0, 3, 30, 2, 3, 0.4]], { floor: 0 }); const a = DF.makeEnemy({ type: "husk", x: 0, z: 5, yaw: Math.PI, node: -1 }); G.enemies = [a]; at(0, 0, 0); c.plain = a.door === null && until(() => a.aware, 60, 1);
     return all(c, out);`),
+  step("blows and doors", `
+    // no blow goes through a wall of blocks, 0.4 m thick or 0.3, or a shut door, real or fake, either way: every class's lights and heavy, its aim, an execution, a husk's and a
+    // brute's swings and a mine. Each is asked again with the way open ("open"), where it must land. The wall lies along x at z 0, the player before it and the foe behind it, both held there
+    const c = {}, out = {}, side = [[-4, 3, 0, 6, 3, 0.4], [4, 3, 0, 6, 3, 0.4]], far_ = [0, 1, 20, 4, 1, 4], near0 = DF.DOOR.near;
+    const WALLS = { wall: [[0, 3, 0, 14, 3, 0.4]], thin: [[0, 3, 0, 14, 3, 0.3]], real: [[0, 3, 0, 2, 3, 0.4, { kind: "door" }], ...side], fake: [[0, 3, 0, 2, 3, 0.4, null, { door: "fake" }], ...side], open: [far_] };
+    const put = (list, cls = "tanker", type = "husk", gap = 0.2) => { go(list, { floor: 0 }); DF.setClass(cls); p = G.player; p.maxHp = p.hp = 9999; G.mines = []; G.projs = []; const e = DF.makeEnemy({ type, x: 0, z: 0, yaw: Math.PI, node: -1, lv: 0 }); e.hp = e.maxHp = 9999; G.enemies = [e]; e.hz0 = gap + e.r + 0.02; e.z = e.hz0; at(0, 0, -0.2 - p.r - 0.02, 0); return e; };
+    // both stay where they are, the foe asleep unless it swings
+    const hold = (e, z = p.z) => () => { p.x = 0; p.z = z; p.yaw = cam.yaw = 0; e.x = 0; e.z = e.hz0; };
+    // a real door is kept from opening, to be asked shut
+    DF.DOOR.near = -1;
+    try { for (const [name, list] of Object.entries(WALLS)) { const open = name === "open", said = (k, hit) => { c[k + " " + name] = hit === open; };
+      for (const cls of Object.keys(DF.CLASSES)) for (const act of ["light", "heavy"]) { const e = put(list, cls), still_ = hold(e), hp = e.hp; let n = 0; run(2, () => { still_(); e.aware = false; e.state = "idle"; e.posture = 0; if (n++ % 12 === 0 && n < 100) tap(act); }); said(cls + " " + act, e.hp < hp); }
+      { const e = put(list), a = DF.aimYaw(0.8); out["aim " + name] = a; said("aim", Math.abs(a) < 1e-6); if (!open) c["aim kept " + name] = a === 0.8;
+        e.state = "stagger"; e.t = 0; e.dur = 99; said("execution asked", DF.nearestStaggered() === e); tap("light"); let ex = false; const still_ = hold(e); run(0.3, () => { if (p.state === "execute") ex = true; else still_(); }); said("executed", ex); }
+      for (const type of ["husk", "brute"]) for (const [k, atk] of Object.entries(DF.EDEF[type].atks)) { const e = put(list, "tanker", type), still_ = hold(e), hp = p.hp; e.aware = true; e.atk = atk; e.state = "wind"; e.t = 0; run(atk.wind + atk.act + 0.1, () => { still_(); e.yaw = Math.PI; }); said(type + " " + k, p.hp < hp); }
+      { const e = put(list), still_ = hold(e, -3); DF.plantMine(0, -0.25, 0); run(1.2, still_); said("mine", G.mines.length === 0); }
+      { put(list); G.enemies = []; const a = DF.plantMine(0, -1, 0), b = DF.plantMine(0, 1, 0); said("wire", a.links.length === 1); a.links = []; b.links = []; DF.boomMine(a); run(0.5); said("chain", G.mines.length === 0); }
+    } } finally { DF.DOOR.near = near0; }
+    const bad = Object.keys(c).filter((k) => c[k] !== true); return { pass: bad.length === 0, n: Object.keys(c).length, bad, ...out };`),
+  step("blows past blocks", `
+    // where a block stands by the two but not between them a blow lands as on the flat, both ways: over a low one, up at a ledge and down from it, on a step just over or under, round a corner with half
+    // the body out, and pressed close together by one. Each case is the blocks, the player's x, y, z, the foe's x, z and level, and whether the foe's swing lands too (its band is its own height)
+    const c = {}, out = {}, CASES = {
+      "over a low block": [[[0, 1.3, 0, 8, 1.3, 0.4]], 0, 0, -0.67, 0, 0.72, 0, true], "over a lip": [[[0, 0.35, 0, 8, 0.35, 0.4]], 0, 0, -0.67, 0, 0.72, 0, true], "over 1.5 m": [[[0, 1.5, 0, 8, 1.5, 0.4]], 0, 0, -0.67, 0, 0.72, 0, true],
+      "up at a ledge": [[[0, 2, 2, 8, 2, 4]], 0, 0, -0.47, 0, 0.5, 2, false], "up at a ledge, further in": [[[0, 2, 2, 8, 2, 4]], 0, 0, -0.47, 0, 1.5, 2, false], "up at 2.2 m, further in": [[[0, 2.2, 2, 8, 2.2, 4]], 0, 0, -0.47, 0, 1.9, 2.2, false], "up at 1.3 m": [[[0, 1.3, 2, 8, 1.3, 4]], 0, 0, -0.47, 0, 1.4, 1.3, false],
+      "down from 1.3 m": [[[0, 1.3, -2, 8, 1.3, 4]], 0, 1.3, -0.3, 0, 0.52, 0, true], "down from 1.3 m, further in": [[[0, 1.3, -2, 8, 1.3, 4]], 0, 1.3, -1.2, 0, 0.52, 0, true], "down from 1.7 m": [[[0, 1.7, -2, 8, 1.7, 4]], 0, 1.7, -0.9, 0, 0.52, 0, true],
+      "a step up": [[[0, 0.3, 2, 8, 0.3, 4]], 0, 0, -0.1, 0, 0.9, 0.3, true], "a step down": [[[0, 0.3, -2, 8, 0.3, 4]], 0, 0.3, -0.1, 0, 0.9, 0, true],
+      "half out from a corner": [[[-2, 3, 0, 4, 3, 0.4]], -0.05, 0, -0.67, -0.05, 0.72, 0, true], "half out, aside": [[[-2, 3, 0, 4, 3, 0.4]], 0.6, 0, -0.67, -0.2, 0.72, 0, true], "half out, thick": [[[-2, 3, 2, 4, 3, 4]], -0.2, 0, -0.47, 0.52, 0.6, 0, true], "half out, the player": [[[-2, 3, 0, 4, 3, 0.4]], -0.2, 0, -0.67, 0.5, 0.72, 0, true],
+      "pressed, along a wall": [[[-2, 3, 0, 4, 3, 8]], 0.46, 0, -0.5, 0.51, 0.46, 0, true], "pressed, at a corner": [[[-2, 3, 2, 4, 3, 4]], -0.1, 0, -0.46, 0.52, 0.2, 0, true], "pressed, over a lip's edge": [[[0.3, 0.35, 0, 0.6, 0.35, 3]], -0.2, 0, -0.5, 0.1, 0.4, 0.35, true],
+      "under a slab": [[[0, 3, 0, 8, 0.9, 8]], 0, 0, -0.5, 0, 0.6, 0, true] };
+    for (const [name, [list, x, y, z, ex, ez, lv, back]] of Object.entries(CASES)) for (const type of ["husk", "brute"]) { const k = name + " " + type;
+      const put = () => { go(list, { floor: 0 }); const e = DF.makeEnemy({ type, x: ex, z: ez, yaw: 0, node: -1, lv }); e.hp = e.maxHp = 9999; G.enemies = [e]; at(x, y, z, Math.atan2(ex - x, ez - z)); p.on = DF.supportAt(w, x, z, y).b; return e; };
+      const held_ = (e) => () => { p.x = x; p.z = z; p.y = y; p.air = false; p.vy = 0; p.yaw = cam.yaw = Math.atan2(ex - x, ez - z); e.x = ex; e.z = ez; e.lv = lv; };
+      const e = put(), a = Math.atan2(ex - x, ez - z), keep = held_(e), hp = e.hp; c["aim " + k] = near(DF.aimYaw(a + 0.5), a); e.state = "stagger"; e.t = 0; e.dur = 99; c["execution " + k] = DF.nearestStaggered() === e;
+      e.state = "idle"; run(1, (i) => { keep(); e.aware = false; e.state = "idle"; if (i % 12 === 0) tap("light"); }); c["hits " + k] = e.hp < hp;
+      // the Sapper's heavy goes off ahead of them: over a low block as far off as ever
+      if (name.startsWith("over ") && type === "husk") { const q = put(); DF.setClass("sapper"); p = G.player; const keep_ = held_(q), was = q.hp; tap("heavy"); run(1, () => { keep_(); q.aware = false; q.state = "idle"; }); c["sapper heavy " + k] = q.hp < was; DF.setClass("tanker"); p = G.player; }
+      if (!back) continue; const f = put(), keep_ = held_(f), was = p.hp, atk = Object.values(DF.EDEF[type].atks)[0]; f.aware = true; f.atk = atk; f.state = "wind"; f.t = 0; run(atk.wind + atk.act + 0.1, () => { keep_(); f.yaw = Math.atan2(x - ex, z - ez); }); c["is hit " + k] = p.hp < was; }
+    const bad = Object.keys(c).filter((k) => c[k] !== true); return { pass: bad.length === 0, n: Object.keys(c).length, bad, ...out };`),
   step("starts over", `
     const c = {}, b = go([stone(0, -10), [0, 0, 0, 14, 1, 14], [0, 3, 0, 2, 3, 0.4, { kind: "door" }], stone(0, 10)]), [s, , d, s2] = b;
     const L = () => DF.levelOf(w, 0), shut = L(), f0 = shut.fieldAt(0, 0);

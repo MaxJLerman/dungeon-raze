@@ -355,7 +355,7 @@ command runs from there.
 | `frontend/src/03c_sewer.js`   | `genSewer(seed)`: the E gate's sewer: rooms, tunnels, water, floor, walls and vault       |
 | `frontend/src/03d_sewerdress.js` | `dressSewer()`: the sewer's ribs, lamps, grates, pipes, heaps, arrival, rest points and boss cavern set |
 | `frontend/src/03e_sewerview.js` | `sewerPieces()` and `visiblePieces()`: the sewer cut into pieces, and the pieces to draw each frame |
-| `frontend/src/03h_blocks.js`  | Solid blocks over a world's map, the questions asked of them (`supportAt`, `roomAt`, `blockPush`, `sees3` and the rest), `levelOf()`, the ground at one height for the enemies on it, and `blockWorld()`, a world made only of them |
+| `frontend/src/03h_blocks.js`  | Solid blocks over a world's map, the questions asked of them (`supportAt`, `roomAt`, `blockPush`, `sees3` and the rest), `levelOf()`, the ground at one height for the enemies on it, the ways a block moves (`mvAt`: to and fro, a stream, a falling stone, a door), and `blockWorld()`, a world made only of them, with its list of hazards |
 | `frontend/src/03i_course.js`  | `genCourse()`: the test world, its eleven courses and their sizes (`COURSE_SIZES`)             |
 | `frontend/src/03j_yard.js`    | `genYard()`: the Obstacle Yard, the second world of courses, with the five of the obstacle pieces |
 | `frontend/src/04_audio.js`    | `SFX`: synthesized sound effects and ambient drone                                          |
