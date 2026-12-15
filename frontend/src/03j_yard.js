@@ -325,6 +325,19 @@ function yardMaze(c) {
   return { lava: true, foes };
 }
 
+// One row of stones over the lane from u, their tops at y, as a row of YARD_STONES names
+// them; fall is how those that fall move. Returns the one that holds nearest to v, where
+// the way last was, as { b, v }: its index and its middle.
+function stoneRow(c, u, y, row, v, fall = { kind: "fall" }) {
+  const { size, pitch } = YARD_STONES;
+  let best = null;
+  [...row].forEach((kind, i) => {
+    const mid = (i - 1) * pitch,
+      b = c.add(u, u + size, mid - size / 2, mid + size / 2, y, y - 1, kind === "x" ? fall : null);
+    if (kind === "O" && (!best || Math.abs(mid - v) < Math.abs(best.v - v))) best = { b, v: mid };
+  });
+  return best;
+}
 // The wall between a course and the one beside it, on the sign side of its lane, its outer
 // face half metres from the lane's line: from the middle to the course's far end at len,
 // so that nobody gets round it either
@@ -352,18 +365,13 @@ function genYard() {
     for (const [gap, row] of rows) {
       u += gap;
       // the way goes by the one that holds nearest to the last it went by
-      let best = null;
-      [...row].forEach((kind, i) => {
-        const mid = (i - 1) * pitch,
-          b = c.add(u, u + size, mid - size / 2, mid + size / 2, 0, -1, kind === "x" ? { kind: "fall" } : null);
-        if (kind === "O" && (!best || Math.abs(mid - v) < Math.abs(best.mid - v))) best = { mid, b };
-      });
+      const best = stoneRow(c, u, 0, row, v);
       // a gap has a sign where it is not as wide as the one before, by the lane's middle: never
       // over the stones that hold, or it gives the way away
       if (gap !== signed) c.mark("stones", gap, was, best.b, u - gap / 2, "Gap " + gap + " m");
-      c.go(u + size / 2, best.mid, best.b, "jump");
+      c.go(u + size / 2, best.v, best.b, "jump");
       u += size;
-      v = best.mid;
+      v = best.v;
       was = best.b;
       signed = gap;
     }

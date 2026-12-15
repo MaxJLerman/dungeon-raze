@@ -12,7 +12,7 @@ a level of their own among blocks and take cover from a player out of their
 reach ("Enemies on their level"); and the classes' own moves among blocks and
 over gaps ("Classes' moves"). Two more projects were built on it, each with a design
 of its own: the air moves ("Air moves") and the obstacle pieces ("Obstacle pieces", "The
-Obstacle Yard").
+Obstacle Yard"). A third, built of both, is under way: "The Lava Tower".
 
 It is in every build, the published page too, since `feat/jump-live`
 (2026-12-12): the owner asked for it there to test it on a phone away from
@@ -24,7 +24,7 @@ number here is a first guess** until the owner's tuning line comes back.
 
 - **Height is asked only through the functions of `03h_blocks.js`,
   `06i_height.js`, the air moves' files, `06k_airmove.js`, `06l_wallrun.js`
-  and `06m_rope.js`, and the obstacle pieces' `06n_pieces.js`** (`supportAt`, `roomAt`, `blockWalk`, `sees3`, `levelOf`,
+  and `06m_rope.js`, the obstacle pieces' `06n_pieces.js` and the tower's `06o_tower.js`** (`supportAt`, `roomAt`, `blockWalk`, `sees3`, `levelOf`,
   `atkReaches`, `blowReaches`, `blowOpen`, `swingOpen`, `shotMeets`, `burstReaches` and the rest, below).
   Each answers as the flat world did when there are no blocks and the jump is off.
   - Every comparison of two heights outside those files goes through a band
@@ -37,7 +37,7 @@ number here is a first guess** until the owner's tuning line comes back.
     Inside them a comparison by hand is allowed, as the ledge's in `06i` and
     the wall run's `wallCovers` are, with `BLOCK_EPS` as its only tolerance, so
     a change to the band or its tolerance is made in those files alone.
-  - Outside `03h`, `06i`, `06j` and `06k` to `06n`, `w.blocks` is read only as a fast path for a
+  - Outside `03h`, `06i`, `06j` and `06k` to `06o`, `w.blocks` is read only as a fast path for a
     world without blocks (`w.blocks.length`), to draw the blocks (`07l`, `07n`), to
     pick those near the camera (`camEase`) or for the door a spawn names (`makeEnemy`). In a world without blocks every level
     is the floor's, 0 in every world built, so the band helpers answer there as
@@ -751,11 +751,12 @@ over. Any world of blocks may place one: nothing here knows of a course.
   puts stones up and doors shut. `blocksWake(w, p)` (`06n_pieces.js`), in `update` just
   before `blocksStep`, is the one thing that sets one off. Ask a place at another time
   with `mvAt(b.mv, seconds since began)`, never with the clock itself.
-- **A falling stone**, `mv: { kind: "fall" }` (`FALLER`, first guesses), is set off by a player
+- **A falling stone**, `mv: { kind: "fall", depth }` (`FALLER`, first guesses), is set off by a player
   who stands on it (`p.on`) or hangs from it (`p.hang.b`), and by nothing else: not by one
   beside it, over it or running along its side. It holds for `shake` (0.5 s), falls at the
   player's own gravity to `depth` (5 m) under its place, and from `gone` (4 s) after its fall
-  began comes up over `up` (0.6 s). Then `began` is `null`, so one who still stands on it sets it
+  began comes up over `up` (0.6 s). One given a `depth` of its own sinks that far and comes back at the same speed (8.3 m/s), so over
+  `up * depth / FALLER.depth` (`fallAt(t, depth)`); it must be down by `gone`, which it is to 170 m. Then `began` is `null`, so one who still stands on it sets it
   off again.
   - **The player goes down with it**, on their feet or hanging, and can jump off at any
     moment: a block going down takes nothing off a jump. A course's kill height must be
@@ -1133,6 +1134,8 @@ over. Any world of blocks may place one: nothing here knows of a course.
   - `c.hazard(h)` returns its index. A blade or a gun is at `u, v` (and `y`); a blade's `axle` is `"u"` or `"v"` and its `mv` as a
     block's; a gun's `yaw` is 0 along `u`, and a quarter turn is toward **-v**, as a yaw turns to the left. Wind has its box as
     `u0, u1, v0, v1` (and `y0, y1`) and its way as `du, dv`.
+  - A lane may lie at a height of its own, `courseLane(ox, oz, fx, fz, oy)`: every height given in it (a block's, a rope's, a sign's, a hazard's and a gun's `lv`) has `oy` added. The points of a `way`
+    and the marks are the map's. Both worlds' courses lie at 0.
 - **Doorways**: `w.ways`, `[{ x, y, z, yaw, to, text }]`, on both worlds. A player on the ground, at its level and within
   `COURSE_WAY.near` (1 m) of its middle, goes to the world `to` (a name of `COURSE_WORLDS`), to its spawn, at once (`wayUnder`, in `courseUpdate`).
   Going through makes a fresh world and a fresh player, as `enterCourse` does. **Having arrived, no doorway takes the
@@ -1239,6 +1242,38 @@ over. Any world of blocks may place one: nothing here knows of a course.
   its level is made again, 3 ms and 8 the first time. (t73 prints about 0.45 for `maze`, as it starts the course over for each leg, so doors open far more often than in play.)
   Draws from a pad, with all five built: 44 at `corridor` (28 from inside it), 57 at `stones`, 73 at `bridge` (47 from out on it), **84 at `maze`** (47 to 76 facing out from its rooms, 90 at most), 51 at `bob`, 63 from the middle, and up to 3 fewer from run to run, where the test world has 17 to 22. Each falling stone is one draw, as
   each mover is, a pool one (under 1000 triangles), a doorway one, **a door one** (its frame in it; two while it goes down) and each husk of the maze 9, though walls hide it. The cave draws 50 to 120. Not measured on a phone.
+
+## The Lava Tower (`frontend/src/03k_tower.js`, `frontend/src/06o_tower.js`)
+
+The design is `docs/superpowers/specs/2026-12-15-lava-tower-design.md`. Built so far: the world, its lava and checkpoints, and the
+first section. Nothing in the game opens it yet (`enterTower()`, on `DF`), and the lava is not drawn.
+
+- **The world.** `genTower()` makes a `courseWorld` with no courses and no doorways, and `w.tower` `{ lay, lands, secs }`. A core 50 m square stands from the floor to 9 m
+  over the top landing. The sections run round it, the core on their right, one to a side and 9 m up each (`TOWER`, first guesses), so four are a turn and the fifth is 36 m over the first.
+  - `lands[i]`, `{ x0, x1, z0, z1, y, pad }`, a landing 6 m square at `9 * i`, 66 m from the next, its `pad` looking along the section that begins there. One more than the sections.
+  - `secs[i]`, `{ id, name, v, way, marks, foes }`, goes from `lands[i]` to `lands[i + 1]`; `v` is the lava's speed under it.
+  - **Every block and hazard of a section has `sec`**, its index; the core and the landings have none.
+  - `TOWER.lay` is raised with every change that makes times no longer comparable.
+- **A section** is an entry of `TOWER_SECTIONS`, `{ id, name, v, build(c, from, to) }`, built by `kit.section` with a course's tools `c` and no start block or pad. `u` runs from 0 at the edge of the landing it leaves
+  to 60 at the next, heights count from the first, and `from` and `to` are the landings' blocks. Its `way` must begin on the one and end on the other, and its own blocks must join them all the way.
+  `build` may return `{ foes }`, spawns in the map's places and heights: `c.L.at(u, v)` and `c.L.oy + y`. `genTower(list)` and the second argument of `enterTower` take any number of sections, for tests.
+  - The last piece of a section and the first of the next come within 0.5 m of each other at the corner's inner side if both are 4 m or more wide of their lane's line. Who cuts that corner takes no checkpoint, and the one after it does not count either.
+- **1 `stones`** (`TOWER_STONES`): eleven rows of the Yard's stones (`stoneRow`, shared) and one whole block near the middle, 1.5 to 2.5 m apart, each 0.5 to 0.8 m over the last. A stone that falls ends 1 m under the lava at its lowest, so who stays on it is caught (1.4 s from
+  the first one). Every class gets through on keys alone in 13 to 15.3 s at a walk between jumps (t74).
+- **`G.climb`** is `{ at, lava: { y, from, t, on }, t, secs: [{ id, t, backs }], cls, live, done, practice, split }` in the tower and `null` in every other world (`resetRun`). `at` is the last landing taken, `live` whether the timer runs, and
+  `t` always the sum of `secs[].t`. With it `null` `towerUpdate` does nothing.
+- **`enterTower({ at, climb, practice })`**: a fresh climb; one carried on (a copy of `climb`, the lava waiting and the timer stopped until the landing is left); or a practice, never kept, with `practice` or an `at` over 0.
+- **`towerUpdate(dt)`** runs right after `courseUpdate`, so after the blocks' step and before the player's, and judges by where the last step left them:
+  1. the player's middle off the landing `at` (`towerOff`, on foot or in the air): the timer and the lava start. A hop on the spot starts nothing, and stepping back stops nothing;
+  2. the timer, then the lava (`lavaStep`): first what is left of its ease (`LAVA.ease`, 1.5 s) to `LAVA.under` (8 m) under the landing, up or down, then up at `v`. So it is at the same height at any rate;
+  3. the section's enemies whose level it has reached are gone, and a lock on one with them;
+  4. the player is sent back (`towerBack`) if it is at their feet or they are squeezed (`courseSqueezed`);
+  5. else they take the next landing if they stand on it, their middle over it. Only the next counts. The lava eases to its place and waits; the timer runs on.
+
+  The lava is asked before the checkpoint, so one it has reached is none. A dead player is not caught; the lava and the timer go on until `respawn`, which calls `towerBack`.
+- **Sent back**: one `backs` more for the section, the world from its start with a fresh player on the pad (`blocksBegin`, which `courseReset` shares), the section's enemies made anew (`foesMake`), the lava at its place at once. `live` stays as it was.
+- **The top**: taking the last landing sets `done` and stops the timer, and the lava does not rise again. A fall from it ends back on it and counts nothing.
+- Enemies are those of the section begun at `at` alone, with no `slot`, as a course's are. They go as the next landing is taken.
 
 ## Tuning (`frontend/src/dev/30_jump.js`)
 
@@ -1851,6 +1886,10 @@ over. Any world of blocks may place one: nothing here knows of a course.
   `lib/course.mjs` is the ids of the courses as built**: add each there. Shots `t73-yard.png`, `t73-corridor.png`, `t73-corridor-alcove.png`
   (a wall seen as it comes), `t73-corridor-front.png` (one from the front at 8 m), `t73-corridor-run.png` (the rollers under the run), `t73-stones.png`, `t73-bridge.png`, `t73-bridge-gust.png`, `t73-maze.png`, `t73-maze-room.png`, `t73-maze-fork.png`, `t73-lava.png`, `t73-bob.png`
   (lava at a glance, every stone clear of it and none that falls told from one that holds) and `t73-doorway.png` (a way through, not a door of `t71-doors.png`).
+- `JUMP=1 SCRIPT=$PWD/frontend/tests/t74.mjs node frontend/test.mjs smoke`: the Lava Tower. "the shape", for the real tower and for 1, 4, 6 and 18 sections; "a lane with a height": every piece in a lane at 0 and at 9 m;
+  "a stone's depth"; "the lava waits", "a checkpoint" at 30, 60 and 120 steps a second; "sent back" by the lava, a squeeze and a death; "caught in every state": free, air, dodge, guard, hit, a ledge, a wall run and a rope, each come by as in play,
+  and as a checkpoint is taken; "its enemies"; "pause"; "the top"; "how it is begun"; "the first section": every class by the driver with `world` `"tower"`, its times printed; and "elsewhere". Its towers of several sections are the first one over and over (`listOf`).
+  Shots `t74-stones.png` and `t74-tower.png`.
 - `FIGS=rigged JUMP=1 SCRIPT=$PWD/frontend/tests/t50.mjs node frontend/test.mjs hub`: the rigged Tanker's
   jump among its other steps (`characters.md`, "Clips and moves"): the air and the landing
   on clips with the root at `p.y`, hanging and climbing on the fallback with the hands at
@@ -1858,7 +1897,7 @@ over. Any world of blocks may place one: nothing here knows of a course.
   their shots.
 - `frontend/tests/lib/jump.mjs` is the set-up the jump's scripts share: `jstep`, whose
   body has `world(list, opts)`, `at`, `tap`, `down`, `up`, `run`, `near`, `all` and `onScreen`.
-  `frontend/tests/lib/course.mjs` adds the test world's helpers and the driver, for t60, t61 and t73.
+  `frontend/tests/lib/course.mjs` adds the test world's helpers and the driver, for t60, t61, t73 and t74.
 - `SCRIPT=$PWD/frontend/tests/t26.mjs node frontend/test.mjs hub`, the step "the moves'
   numbers have steppers": a stepper for each of the seven (a minus, a plus and the number),
   a step and a click changing the table at once by its own step, a reload (`devTuneLoad`)

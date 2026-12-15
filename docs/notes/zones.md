@@ -21,7 +21,8 @@
   no minimap and no score, and has none of the hall's prompts or refills. It
   clears `G.gid` and `G.grade`, so Return to base there leads to the hall's own
   start, and `respawn` starts the same world over (the test world and the Obstacle
-  Yard: the course the player was in, `courseReset`). `G.course` is those two's own state
+  Yard: the course the player was in, `courseReset`; the Lava Tower: the last landing taken,
+  `towerBack`, with its state in `G.climb`). `G.course` is those two's own state
   (`{ at, rise, trap, came }`), `null` in every other world and cleared in `resetRun`
   (`height.md`). A doorway on each (`w.ways`) leads to the other (`wayUnder`); it is no
   portal of `G.trans` and asks nothing, but is drawn with the hall's portals' glow (`portalGlow`). The test world's fight course makes its own enemies (`courseFoes`), with no

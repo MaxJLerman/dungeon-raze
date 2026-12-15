@@ -30,10 +30,11 @@ const BLOCK_PASSES = 100;
 // both over 0. It comes up out of the ground over the first sink metres of its
 // way and goes down into it over the last, first guess.
 const STREAM = { sink: 1.5 };
-// A falling stone is mv of { kind: "fall" }. Set off by a player who stands on it or
+// A falling stone is mv of { kind: "fall", depth }. Set off by a player who stands on it or
 // hangs from it (blocksWake, 06n_pieces.js), it holds for shake, falls as the player
 // does to depth under its place, comes back up over up from gone after its fall
-// began, and waits to be set off again. Seconds and metres, first guesses.
+// began, and waits to be set off again. Seconds and metres, first guesses. One given a
+// depth of its own comes back at the same speed, so it takes longer the deeper it goes.
 const FALLER = { shake: 0.5, gone: 4, up: 0.6, depth: 5 };
 // A door is mv of { kind: "door" }: set off by a player within near of it who could see
 // it (doorSeen, 06n_pieces.js), it goes down into the ground over t and stays there
@@ -87,10 +88,12 @@ function streamMv({ ax, len, v, v1 = v, ph = 0, sink = STREAM.sink }, b) {
   return { kind: "stream", ax, len, v, v1, ph, sink, deep: high + 0.05, wide: b[ax + "1"] - b[ax + "0"], high, turn: 0, over: false, heard: null };
 }
 // What goes down where it stands: top is the height of its top when up, and last
-// the clock it was set off at the last time it has come back from
-function dropMv({ kind }, b) {
-  const high = b.y1 - b.y0;
-  return { kind, high, top: b.y1, deep: high + 0.05, last: null };
+// the clock it was set off at the last time it has come back from. depth is there on a
+// stone that was given one alone (fallAt)
+function dropMv({ kind, depth }, b) {
+  const high = b.y1 - b.y0,
+    mv = { kind, high, top: b.y1, deep: high + 0.05, last: null };
+  return depth === undefined ? mv : { ...mv, depth };
 }
 const MV_MAKE = { sway: swayMv, stream: streamMv, fall: dropMv, door: dropMv };
 // Where what moves by mv is at the time t of the clock, from the place it was
@@ -100,7 +103,7 @@ const MV_MAKE = { sway: swayMv, stream: streamMv, fall: dropMv, door: dropMv };
 // since it was set off (blockClock). Asks mv alone, so it serves what is no block too.
 function mvAt(mv, t) {
   if (mv.kind === "stream") return streamAt(mv, t);
-  if (mv.kind === "fall") return fallAt(t);
+  if (mv.kind === "fall") return fallAt(t, mv.depth);
   if (mv.kind === "door") return doorAt(mv, t);
   const { amp, per, ph = 0 } = mv,
     a = TAU * (t / per + ph);
@@ -128,8 +131,10 @@ function streamAt({ len, v, v1 = v, ph = 0, sink = STREAM.sink, deep = 0 }, t) {
     turn,
   };
 }
-function fallAt(t) {
-  const { shake, gone, up, depth } = FALLER,
+// A stone t seconds after it was set off, which sinks depth metres
+function fallAt(t, depth = FALLER.depth) {
+  const { shake, gone } = FALLER,
+    up = FALLER.up * (depth / FALLER.depth),
     s = t - shake,
     back = s - gone,
     at = (dy, vy, turn = 0) => ({ d: 0, dy, v: 0, vy, turn });

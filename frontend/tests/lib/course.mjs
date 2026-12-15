@@ -4,13 +4,15 @@
 //   still()              every key the driver holds, let go
 //   step(hz), until(ok, n)   one step; steps until ok(), at most n (600)
 //   cur()                p and w follow G.player and G.world, as a reset makes a new player
-//   course(id, world)    the test world, or the one named ("yard"), at that course's pad (null: the middle), its course
+//   course(id, world)    the test world, or the one named ("yard"), at that course's pad (null: the middle), its course. With "tower"
+//                        it is the Lava Tower's section of that id, begun at its landing as a practice
 //   snap(list), atPad(k), mid(b)   blocks as numbers, at the course's pad, a block's middle
 //   drive(cls, id, each, world)  the class through the course on keys alone, below, the moves (a wall run, a rope, a pad) too;
 //                        on "fight" its foes and its trap are taken away first, as keys alone cannot fight. Returns
 //                        { ok, why, t, margin, k, resets, carried }; each() is called after every step and
 //                        may return false to stop. The class is the tanker again when it is done. A course of the Yard that
 //                        starts over is begun again, at most 3 times (resets); one of the test world has then failed.
+//                        With world "tower" it is a section of the Lava Tower, its foes away, to its last point; one sent back has failed.
 //                        carried is how often a stream took them back past the point they left, to go from there again (at most 6).
 // YARD is the ids of the Yard's courses as built, in order.
 export const YARD = ["corridor", "stones", "bridge", "maze", "bob"];
@@ -20,7 +22,9 @@ export const K = `
   const still = () => { for (const a of ["fwd", "back", "left", "right", "sprint", "guard", "jump"]) up(a); };
   const step = (hz = 60) => run(1 / hz, null, hz), cur = () => { p = G.player; w = G.world; return p; };
   const until = (ok, n = 600) => { let i = 0; while (!ok() && i < n) { step(); i++; } return i; };
-  const course = (id, world = "course") => { still(); DF.enterCourse(id, world); DF.show("play"); cur(); return DF.courseOf(w, id); };
+  const course = (id, world = "course") => { still();
+    if (world === "tower") { const i = DF.TOWER_SECTIONS.findIndex((q) => q.id === id); DF.enterTower({ at: i, practice: true }); DF.show("play"); cur(); return w.tower.secs[i]; }
+    DF.enterCourse(id, world); DF.show("play"); cur(); return DF.courseOf(w, id); };
   const snap = (list) => JSON.stringify(list.map((q) => [q.x0, q.x1, q.y0, q.y1, q.z0, q.z1, q.dx, q.dy, q.dz]));
   const atPad = (k) => near(p.x, k.pad.x) && near(p.z, k.pad.z) && p.y === k.pad.y && !p.air && p.hp === p.maxHp && p.state === "free";
   const mid = (b) => [(b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2];
@@ -116,13 +120,13 @@ export const K = `
       return true; };
   };
   const drive = (cls, id, each, world = "course") => {
-    const B0 = DF.COURSE_WORLDS[world]().blocks;
+    const B0 = (world === "tower" ? DF.genTower() : DF.COURSE_WORLDS[world]()).blocks;
     const place = (q) => { const b = w.blocks[q.b], b0 = B0[q.b]; return { x: q.x + b.x0 - b0.x0, y: q.y + b.y1 - b0.y1, z: q.z + b.z0 - b0.z0 }; };
     const off = (b, x, z) => Math.hypot(Math.max(b.x0 - x, 0, x - b.x1), Math.max(b.z0 - z, 0, z - b.z1)), gap = (a, b) => Math.max(b.x0 - a.x1, a.x0 - b.x1, b.z0 - a.z1, a.z0 - b.z1);
     still(); DF.setClass(cls); let k = course(id, world); const open = k.way.map((q, i) => q.how === "dash" && walls().some((b) => k.way[i - 1].x < b.base.x0) ? openings(k, i - 1) : null); if (open.some((q) => q)) k = course(id, world);
     const way = k.way, margin = [Infinity, Infinity, Infinity]; let why = "", t = 0, me = p, resets = 0, carried = 0;
-    if (k.foes) { G.enemies = []; G.course.trap = null; }
-    const frame = () => { step(); t += 1 / 60; if (G.player !== me) return false; const r = G.course.rise;
+    if (k.foes) { G.enemies = []; if (G.course) G.course.trap = null; }
+    const frame = () => { step(); t += 1 / 60; if (G.player !== me) return false; const r = G.course && G.course.rise;
       if (r && r.on) { const cl = k.climbs[r.i]; if (p.x >= cl.x0 && p.x <= cl.x1 && p.z >= cl.z0 && p.z <= cl.z1) margin[r.i] = Math.min(margin[r.i], (p.y - r.y) / r.v); }
       return !each || each() !== false; };
     for (let i = 1; i < way.length && !why; i++) { const q = way[i], b = w.blocks[q.b], mv = q.via && !q.via[0].over ? moves(q) : null, ov = q.via && q.via[0].over ? overRun(q, way[i - 1]) : null; let n = 0, ok = false, back = false, left = false;

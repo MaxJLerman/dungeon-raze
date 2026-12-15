@@ -2,7 +2,7 @@
 // docs/notes/height.md ("The test world"). In the co-op host copy (no DOM,
 // nothing of 05 or 07 on). Not seeded: it draws nothing at random. What builds its
 // courses (courseLane, courseKit, courseWorld) builds the Obstacle Yard's too
-// (03j_yard.js).
+// (03j_yard.js), and the Lava Tower's sections (03k_tower.js).
 
 // The sizes the courses are built to, from the design. Gaps are the clear
 // distance between two blocks, the rest heights; rise is the rising floor's
@@ -34,12 +34,14 @@ const COURSE_WAY = { near: 1, sign: 3.9 };
 
 // A course's own axes: u from the middle's edge outward along (fx, fz), v to
 // the right of that, (-fz, fx). The courses all lie straight to the map's axes.
-function courseLane(ox, oz, fx, fz) {
+// oy is the height the lane lies at: every height given in it counts from there.
+function courseLane(ox, oz, fx, fz, oy = 0) {
   const at = (u, v) => [ox + fx * u - fz * v, oz + fz * u + fx * v],
     // the map's axis and its sign for each of the lane's
     axis = fx ? { u: ["x", fx], v: ["z", fx], y: ["y", 1] } : { u: ["z", fz], v: ["x", -fz], y: ["y", 1] };
   return {
     at,
+    oy,
     yaw: Math.atan2(fx, fz),
     // the map's rectangle over u0..u1 and v0..v1, as { x0, x1, z0, z1 }
     area(u0, u1, v0, v1) {
@@ -57,8 +59,11 @@ function courseLane(ox, oz, fx, fz) {
     },
     // a hazard (makeHazards) from the lane's axes to the map's: its place, u and v, or
     // wind's box, u0..u1 and v0..v1, and its way, du and dv; a blade's axle, "u" or "v",
-    // and mv; a gun's yaw, 0 along u and a quarter turn toward -v
+    // and mv; a gun's yaw, 0 along u and a quarter turn toward -v, and lv, the lane's
+    // own height if not given
     hazard({ u, v, u0, u1, v0, v1, du, dv, ...h }) {
+      for (const k of ["y", "y0", "y1"]) if (h[k] !== undefined) h[k] += oy;
+      if (h.kind === "gun") h.lv = (h.lv || 0) + oy;
       if (h.kind === "wind") {
         const [dx, dz] = [fx * du - fz * dv, fz * du + fx * dv];
         return { ...h, ...this.area(u0, u1, v0, v1), dx, dz };
@@ -80,7 +85,7 @@ function courseLane(ox, oz, fx, fz) {
         // the lane's face at an axis's low end is the map's at its low end
         // where the two run the same way
         face = (f) => axis[f[0]][0] + ((f[1] === "0") === (axis[f[0]][1] > 0) ? "0" : "1"),
-        b = [(a.x0 + a.x1) / 2, y, (a.z0 + a.z1) / 2, a.x1 - a.x0, y - y0, a.z1 - a.z0, m];
+        b = [(a.x0 + a.x1) / 2, y + oy, (a.z0 + a.z1) / 2, a.x1 - a.x0, y - y0, a.z1 - a.z0, m];
       if (more) b.push({ ...more, run: more.run && more.run.split(" ").map(face).join(" ") });
       return b;
     },
@@ -88,8 +93,8 @@ function courseLane(ox, oz, fx, fz) {
 }
 // What builds a world of courses, filled as it is used: list (its blocks, as makeBlocks
 // takes them), labels, ropes and hazards (blockWorld), and courses; add(block), which
-// returns its index, and course(...), which builds one. courseWorld makes the world. Its
-// courses are
+// returns its index, course(...), which builds one, and section(...), which builds one of
+// the Lava Tower's (03k_tower.js). courseWorld makes the world. Its courses are
 // [{ id, name, pad: { x, y, z, yaw }, box, kill, way, marks, climbs, foes, trap, lava }]:
 // - box, { x0, x1, z0, z1 }, is where the player is in it; kill the height
 //   under which they start it over;
@@ -123,12 +128,11 @@ function courseKit() {
     hazards = [],
     add = (b) => list.push(b) - 1,
     top = (i) => list[i][1];
-  // Each course is built in its lane's axes (c.L) by build(c, start): blocks with
-  // c.add, which returns the index, ropes with c.rope and hazards with c.hazard,
-  // which return theirs, sizes with c.mark, the way with c.go, signs with c.sign.
-  // start is its first block, level with the middle and against it. What build
-  // returns is added to the course.
-  const course = (id, name, L, len, wide, kill, build) => {
+  // What a course or a section is built with in its lane's axes, and the way and the
+  // marks it fills: c.L is the lane. Blocks with c.add, which returns the index, ropes
+  // with c.rope and hazards with c.hazard, which return theirs, sizes with c.mark, the
+  // way with c.go, signs with c.sign.
+  const tools = (L) => {
     const way = [],
       marks = [],
       c = {
@@ -137,7 +141,7 @@ function courseKit() {
         // a rope hanging len from its top at (u, v) and y
         rope: (u, v, y, len) => {
           const [x, z] = L.at(u, v);
-          return ropes.push({ x, y, z, len }) - 1;
+          return ropes.push({ x, y: y + L.oy, z, len }) - 1;
         },
         // a hazard in the lane's axes (courseLane's hazard)
         hazard: (h) => hazards.push(L.hazard(h)) - 1,
@@ -147,7 +151,7 @@ function courseKit() {
         },
         sign: (u, v, y, text) => {
           const [x, z] = L.at(u, v);
-          labels.push({ x, y, z, text, range: 14, rank: null });
+          labels.push({ x, y: y + L.oy, z, text, range: 14, rank: null });
         },
         // by, for a size a moving block takes the player over, is its index, and
         // its top speed goes on the mark and its sign
@@ -160,9 +164,15 @@ function courseKit() {
             speed = m ? +((Math.abs(m.amp) * TAU) / m.per).toFixed(1) : null;
           marks.push(of ? { kind, size, a, b, x, y, z, by, speed, of } : { kind, size, a, b, x, y, z, by, speed });
           // to each side in turn, so that signs one behind another do not cover each other
-          this.sign(u, v + (marks.length % 2 ? 1 : -1), y + 1.2, text + (m ? ", " + speed + " m/s" : ""));
+          this.sign(u, v + (marks.length % 2 ? 1 : -1), y - L.oy + 1.2, text + (m ? ", " + speed + " m/s" : ""));
         },
-      },
+      };
+    return { c, way, marks };
+  };
+  // Each course is built by build(c, start) (tools). start is its first block, level with
+  // the middle and against it. What build returns is added to the course.
+  const course = (id, name, L, len, wide, kill, build) => {
+    const { c, way, marks } = tools(L),
       start = c.add(0, 4, -K.lane, K.lane, 0, -1),
       pu = 2,
       [px, pz] = L.at(pu, 0);
@@ -181,7 +191,21 @@ function courseKit() {
       ...more,
     });
   };
-  return { list, labels, ropes, hazards, courses, add, course };
+  // A section is built by build(c) alone, with no start block and no pad: only its name is
+  // put up, over the lane's start. Returned with what build returns added to it.
+  const section = (id, name, L, build) => {
+    const { c, way, marks } = tools(L);
+    c.sign(0, 0, 3.2, name);
+    return { id, name, way, marks, ...build(c) };
+  };
+  return { list, labels, ropes, hazards, courses, add, course, section };
+}
+// Puts the points of a way that are on a moving block of w where the clock's 0 puts it
+function wayPlace(w, way) {
+  for (const q of way) {
+    const b = w.blocks[q.b];
+    if (b.mv) for (const ax of ["x", "y", "z"]) q[ax] += b[ax + "0"] - b.base[ax + "0"];
+  }
 }
 // The world of what the kit has made (blockWorld), its look K a COURSE_LOOK's half,
 // floor, ceil and kill. ways are its doorways, [{ x, y, z, yaw, to, text }]: a player on
@@ -190,12 +214,7 @@ function courseKit() {
 function courseWorld({ list, labels, ropes, hazards, courses }, { half, floor, ceil, kill }, { spawn, spawnYaw = 0, ways }) {
   for (const q of ways) labels.push({ x: q.x, y: q.y + COURSE_WAY.sign, z: q.z, text: q.text, range: 14, rank: null });
   const w = blockWorld({ half, floor, ceil, list, spawn, spawnYaw, labels, ropes, hazards });
-  // a point on a moving block is where the clock's 0 puts it
-  for (const { way } of courses)
-    for (const q of way) {
-      const b = w.blocks[q.b];
-      if (b.mv) for (const ax of ["x", "y", "z"]) q[ax] += b[ax + "0"] - b.base[ax + "0"];
-    }
+  for (const { way } of courses) wayPlace(w, way);
   w.courses = courses;
   w.ways = ways;
   // above the middle the player starts over at the spawn
