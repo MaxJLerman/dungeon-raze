@@ -22,10 +22,10 @@ const TOWER_WAYS = [
 // The stones' rows, as YARD_STONES has them but climbing: [the gap before it, how far up
 // it is from the last, its stones], "=" for the one whole block, rest long, that holds to
 // breathe on. The way to the landing is a gap and the last of the climb too. Who jumps from
-// a stone as it comes back flies up to 12 m, so in the last two rows only those behind the
-// next section's wall fall: from the others that flight gets past the landing. under is how
-// far below the lava at its lowest (LAVA.under) a stone that falls goes, so that who stays
-// on one is caught.
+// a stone as it comes back flies up to 12 m and can turn on the way, so no stone of the last
+// two rows falls: from one there that flight goes round the landing to the next section.
+// under is how far below the lava at its lowest (LAVA.under) a stone that falls goes, so
+// that who stays on one is caught.
 const TOWER_STONES = {
   rows: [
     [1.5, 0.5, "OxO"],
@@ -38,8 +38,8 @@ const TOWER_STONES = {
     [2.5, 0.7, "xOx"],
     [2, 0.7, "Oxx"],
     [2.5, 0.7, "Oxx"],
-    [2, 0.8, "OOx"],
-    [2, 0.8, "OOx"],
+    [2, 0.8, "OOO"],
+    [2, 0.8, "OOO"],
   ],
   rest: 5,
   under: 1,
@@ -74,10 +74,10 @@ function towerStones(c, from, to) {
 // arrows (rushBlades) 4.5 m up, and one more ledge to the next landing. ups are the ledges'
 // walls, two to a climb. first is how long the ledge between the stretches is, and gap what
 // is open before and after the last. fence is how far back along the landing's edge the wall
-// at its inner corner goes: with the corridor's own side wall it keeps who jumps from the
-// stones off the corridor but by the landing. The middle of that edge, where the stones'
-// way comes in, is left open.
-const TOWER_RUSH = { ups: [2.1, 2.4], first: 3.5, gap: 1.5, fence: 1.75 };
+// at its inner corner goes: with the corridor's own side wall it keeps a plain jump from the
+// last stones, turned over the landing, 0.7 m or more short of the corridor. The middle of
+// that edge, where the stones' way comes in, is left open.
+const TOWER_RUSH = { ups: [2.1, 2.4], first: 3.5, gap: 1.5, fence: 2.25 };
 function towerRush(c, from, to) {
   const { land, rest, half: H, deep, towers, blades, walls } = YARD_RUSH,
     { ups, first, gap, fence } = TOWER_RUSH,

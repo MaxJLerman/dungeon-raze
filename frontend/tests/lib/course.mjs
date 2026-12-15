@@ -7,12 +7,13 @@
 //   course(id, world)    the test world, or the one named ("yard"), at that course's pad (null: the middle), its course. With "tower"
 //                        it is the Lava Tower's section of that id, begun at its landing as a practice
 //   snap(list), atPad(k), mid(b)   blocks as numbers, at the course's pad, a block's middle
-//   drive(cls, id, each, world)  the class through the course on keys alone, below, the moves (a wall run, a rope, a pad) too;
+//   drive(cls, id, each, world, late)  the class through the course on keys alone, below, the moves (a wall run, a rope, a pad) too;
 //                        on "fight" its foes and its trap are taken away first, as keys alone cannot fight. Returns
 //                        { ok, why, t, margin, k, resets, carried, lava }; each() is called after every step and
 //                        may return false to stop. The class is the tanker again when it is done. A course of the Yard that
 //                        starts over is begun again, at most 3 times (resets); one of the test world has then failed.
 //                        With world "tower" it is a section of the Lava Tower, its foes away, to its last point; one sent back has failed.
+//                        late is how many seconds they stand on the pad first, so that what moves is met at another moment (t leaves them out).
 //                        carried is how often a stream took them back past the point they left, to go from there again (at most 6).
 //                        lava is the least margin to the tower's lava on the way: the seconds it would take to their feet at its speed.
 // YARD is the ids of the Yard's courses as built, in order, and TOWER those of the Lava Tower's sections: add each there.
@@ -33,7 +34,7 @@ export const K = `
   // keys alone and no class tool, as a player would: the camera turned to the next point of the way, the stick held, sprint where
   // the way says, and a jump at an edge, or short of a higher block: 1.5 m short of one against the block stood on, 0.75 m of
   // another. "wait" stands at the point before until the next comes within 2.5 m and a step. "bob" stands at the point before until
-  // the top stood on is nearly as far over the next one's as it gets (0.6 s before it is, the time of the run up: 4 m of the Yard's 5), then sprints and jumps at the edge. "sway" stands at the point before until the next block's middle is
+  // the top stood on is nearly as far over the next one's as it gets (0.6 s before it is, the time of the run up: 4 m of the Yard's 5) and still growing, then sprints and jumps at the edge. "sway" stands at the point before until the next block's middle is
   // within 1 m across (the Yard's lanes run along +x, so along z) and no gust blows (calm()), and no cannon's ball crosses that block as they would land on it (open_(b)), then jumps at the edge. "dash" is dash(), below. On rise, the margin of each climb: the least time, at the floor's speed, between it and the feet over it.
   // The moves' hows ("wallrun", "rope", "pad") play the point's via in order (a wall with over: true is overRun(), below), each { wall }, { rope } or { pad } (an index in
   // w.blocks or w.ropes), on keys alone. A wall: a sprint at 45 degrees to its face, along it toward the point, a jump 2.5 m
@@ -126,11 +127,11 @@ export const K = `
       else seek(nx, a);
       return true; };
   };
-  const drive = (cls, id, each, world = "course") => {
+  const drive = (cls, id, each, world = "course", late = 0) => {
     const B0 = (world === "tower" ? DF.genTower() : DF.COURSE_WORLDS[world]()).blocks;
     const place = (q) => { const b = w.blocks[q.b], b0 = B0[q.b]; return { x: q.x + b.x0 - b0.x0, y: q.y + b.y1 - b0.y1, z: q.z + b.z0 - b0.z0 }; };
     const off = (b, x, z) => Math.hypot(Math.max(b.x0 - x, 0, x - b.x1), Math.max(b.z0 - z, 0, z - b.z1)), gap = (a, b) => Math.max(b.x0 - a.x1, a.x0 - b.x1, b.z0 - a.z1, a.z0 - b.z1);
-    still(); DF.setClass(cls); let k = course(id, world); const open = k.way.map((q, i) => q.how === "dash" && walls().some((b) => lane().u(k.way[i - 1]) < lane().u({ x: b.base.x0, z: b.base.z0 })) ? openings(k, i - 1) : null); if (open.some((q) => q)) k = course(id, world);
+    still(); DF.setClass(cls); let k = course(id, world); const open = k.way.map((q, i) => q.how === "dash" && walls().some((b) => lane().u(k.way[i - 1]) < lane().u({ x: b.base.x0, z: b.base.z0 })) ? openings(k, i - 1) : null); if (open.some((q) => q)) k = course(id, world); if (late) run(late);
     const way = k.way, margin = [Infinity, Infinity, Infinity]; let why = "", t = 0, me = p, resets = 0, carried = 0, lava = Infinity;
     // how far the top of b goes up and down from its middle, and the top at its highest and lowest
     const amp = (b) => (b.mv && b.mv.ax === "y" ? Math.abs(b.mv.amp) : 0), top = (b) => (amp(b) ? b.mv.hi : b.y1), least = (a, b) => top(a) + amp(a) - (top(b) - amp(b)) - 0.2 * (amp(a) + amp(b));
@@ -141,7 +142,8 @@ export const K = `
     for (let i = 1; i < way.length && !why; i++) { const q = way[i], b = w.blocks[q.b], mv = q.via && !q.via[0].over ? moves(q) : null, ov = q.via && q.via[0].over ? overRun(q, way[i - 1]) : null; let n = 0, ok = false, back = false, left = false;
       if (q.how === "wait") while (n++ < 900) { const a = place(q), h = place(way[i - 1]); if (Math.hypot(a.x - p.x, a.z - p.z) < 2.5 && Math.abs(a.y - p.y) <= J.step && !p.air) break;
         still(); if (Math.hypot(h.x - p.x, h.z - p.z) > 0.3) { cam.yaw = Math.atan2(h.x - p.x, h.z - p.z); down("fwd"); } if (!frame()) break; }
-      if (q.how === "bob") while (n++ < 900) { const h = place(way[i - 1]); if (!p.air && p.on && p.on.y1 - b.y1 >= least(p.on, b)) break;
+      // left while the drop to it still grows: once it shrinks the two are on their way to the other end, and the next is out of reach before they get to the edge
+      if (q.how === "bob") while (n++ < 900) { const h = place(way[i - 1]); if (!p.air && p.on && p.on.y1 - b.y1 >= least(p.on, b) && p.on.dy - b.dy > 0) break;
         still(); if (Math.hypot(h.x - p.x, h.z - p.z) > 0.3) { cam.yaw = Math.atan2(h.x - p.x, h.z - p.z); down("fwd"); } if (!frame()) break; }
       if (q.how === "sway") while (n++ < 900) { const h = place(way[i - 1]), d = Math.hypot(h.x - p.x, h.z - p.z); if (!p.air && p.state === "free" && d < 0.5 && Math.abs(mid(b)[1] - p.z) <= 1 && calm() && open_(b)) break;
         still(); if (d > 0.2) { cam.yaw = Math.atan2(h.x - p.x, h.z - p.z); down("fwd"); } if (!frame()) break; }

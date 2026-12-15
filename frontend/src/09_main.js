@@ -1513,6 +1513,8 @@ window.DF = {
   COURSE_WAY,
   wayUnder,
   TOWER,
+  TOWER_STONES,
+  TOWER_RUSH,
   TOWER_SECTIONS,
   genTower,
   LAVA,
