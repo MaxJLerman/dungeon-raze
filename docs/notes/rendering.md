@@ -281,6 +281,11 @@
     two cannot differ: the leaf with a handle on each broad side, and a frame that stays
     where the door was. A door that is down is not drawn. All of it is `MAT.BLOCK`
     (`boxFaces` writes a plain box with the right turning). First guesses.
+  - **Blades** (`w.hazards`, `bladeMesh` and `drawBlade` in `07n_pieces.js`, `BLADE_LOOK`) are drawn with them:
+    **what hits is red-hot metal**, here teeth whose points glow on a dark body, a long one in rings 0.5 m wide. The
+    mesh has its middle at 0 and is drawn with `R.drawMesh`'s fifth value, `spin` (`{ ax: "x" | "z", a }`), which
+    turns it by `a` about that axis through its own 0, right-handed; left out, the mesh is only moved, from a
+    matrix of its own. Its turning comes from the blocks' clock. `R.flat`s along it light the ground under it.
   - **Ropes and the pad's flash** (`07m_moves.js`, called in `render` beside `drawBlocks`):
     a rope is a column of thin lit boxes (`part("box")`, `R.drawNode`, set up per frame from
     a `WeakMap` of nodes per rope), not a mesh, as it bends; the flash is two `R.ring`s and

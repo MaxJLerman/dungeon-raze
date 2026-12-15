@@ -199,13 +199,14 @@ function blockStart(b) {
   b.dx = b.dy = b.dz = 0;
   if (b.mv.over) b.mv.over = false;
 }
-// Starts the world's clock and its moving blocks over
+// Starts the world's clock over, with its moving blocks and its hazards
 function blocksReset(w) {
   if (!w.blocks.length) return;
   w.blockT = 0;
   // a door that shuts again is a wall again to the levels
   if (w.blocks.some((b) => b.door === "real" && !doorShut(b))) levelsStale(w);
   for (const b of w.blocks) if (b.mv) blockStart(b);
+  hazardsReset(w);
 }
 // Moves the world's clock on and its moving blocks with it
 function blocksStep(w, dt) {
@@ -628,7 +629,8 @@ const BLOCK_LOOK = {
 // (makeBlocks). spawn is { x, z, y }, y the height of the start (spawnY, 0 if
 // not given). labels are the world's, as the hall's ({ x, y, z, text, range,
 // rank }, rank null for a plain sign), and ropes its ropes ({ x, y, z, len }: the
-// top each hangs from and its length). It returns every field genWorld does,
+// top each hangs from and its length). hazards are what only hits or pushes
+// (makeHazards, 06n_pieces.js). It returns every field genWorld does,
 // and labels, spawnY and blockT, the moving blocks' clock. Those are not in its
 // mesh, which cannot move.
 function blockWorld({
@@ -640,6 +642,7 @@ function blockWorld({
   spawnYaw = 0,
   labels = [],
   ropes = [],
+  hazards = [],
 } = {}) {
   const edge = Math.ceil(half) + 3,
     W = edge * 2,
@@ -665,6 +668,7 @@ function blockWorld({
     floorAt: () => floor,
     blocks,
     ropes,
+    hazards: makeHazards(hazards),
     blockT: 0,
     bodies: [],
     grates: [],

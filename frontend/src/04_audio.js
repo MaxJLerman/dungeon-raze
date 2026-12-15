@@ -235,6 +235,12 @@ const SFX = (() => {
         tone(0.06, 210, 150, 0.2, "square", i * 0.09);
       }
     },
+    // a blade as it comes close: a whirr that rises and goes by
+    blade() {
+      noise(0.16, 900, 2600, 0.2, "bandpass", 3);
+      noise(0.3, 2600, 700, 0.26, "bandpass", 3, 0.14);
+      tone(0.42, 130, 92, 0.12, "sawtooth");
+    },
     // the rope: the hands closing on it, the creak of a big swing at its peak,
     // and letting go
     ropeCatch() {

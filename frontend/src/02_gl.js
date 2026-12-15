@@ -638,14 +638,33 @@ const R = (() => {
     gl.deleteVertexArray(m.vao);
     for (const b of m.bufs) gl.deleteBuffer(b);
   }
-  const _T = new Float32Array(ID);
-  // draws a mesh moved by (x, y, z), lit as the world is
-  function drawMesh(m, x, y, z) {
-    const u = lit.u;
-    _T[12] = x;
-    _T[13] = y;
-    _T[14] = z;
-    gl.uniformMatrix4fv(u.uM, false, _T);
+  const _T = new Float32Array(ID),
+    _S = new Float32Array(ID);
+  // _S turned by a about the axis ax, "x" or "z", the right-handed way
+  function spun({ ax, a }) {
+    const c = Math.cos(a),
+      s = Math.sin(a);
+    _S.set(ID);
+    if (ax === "x") {
+      _S[5] = _S[10] = c;
+      _S[6] = s;
+      _S[9] = -s;
+    } else {
+      _S[0] = _S[5] = c;
+      _S[1] = s;
+      _S[4] = -s;
+    }
+    return _S;
+  }
+  // draws a mesh moved by (x, y, z), lit as the world is. spin, { ax: "x" | "z",
+  // a }, if given, first turns it by a about that axis through its own 0.
+  function drawMesh(m, x, y, z, spin) {
+    const u = lit.u,
+      T = spin ? spun(spin) : _T;
+    T[12] = x;
+    T[13] = y;
+    T[14] = z;
+    gl.uniformMatrix4fv(u.uM, false, T);
     gl.uniform3f(u.uTint, 1, 1, 1);
     gl.uniform3f(u.uEmis, 0, 0, 0);
     gl.uniform3f(u.uRim, 0, 0, 0);

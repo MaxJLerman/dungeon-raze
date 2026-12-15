@@ -783,12 +783,45 @@ over. Any world of blocks may place one: nothing here knows of a course.
 - **Seen and heard** (`07n_pieces.js`, `rendering.md`). The shake and the glow are drawing alone:
   the block holds still until it falls. `SFX.crack()`, `SFX.door()` and `SFX.rattle()` are made in
   `blocksWake` as the player sets a piece off, so never from more than 3 m away.
-- Tests `t70` and `t71`, below.
+- **Hazards** (`w.hazards`, `06n_pieces.js`) are what only hits or pushes: no blocks, so nothing
+  stands on one, is stopped by it or sees it, and enemies are left alone. `[]` in every
+  generator but `blockWorld({ hazards })`. `makeHazards` copies those given and fills in,
+  once, what they leave out: `dmg` 0, the kind's own (`HAZARD_FILL`) and what `mvAt` needs
+  of a bare `mv`.
+  - `HAZARDS[kind]` is `{ reset(h), step(h, w, p, dt) }`. `hazardsStep(dt)` runs in `update` just
+    before `projUpdate`, after the player's own step; `hazardsReset(w)` is called by `blocksReset`. They
+    run on `w.blockT`, so **a world with hazards must have blocks**.
+  - **Every hit goes through `hazardHit(h, p, px, pz)`**: `hurtPlayer` with the hazard's own `dmg` and
+    `kb`, the push away from `(px, pz)`, and then `h.cd`, `DANGER.again` (0.8 s) in which that one
+    cannot hit again. `"none"` (god mode, dead, a close-up) starts no `h.cd`, **but a hit met in a dodge's safe
+    time does**: a blade takes up to 0.55 s to go by a body and a dodge is safe for 0.15 s, so
+    without it the blade dodged perfectly then hit (the Tanker, 25 of 37 perfect dodges at 5 m/s).
+  - **The player's way is asked too.** `p.hazAt` is where they were at the end of the last
+    `hazardsStep`, `null` after `heightClear`, so whatever puts the player somewhere and calls that, as it
+    must, is not taken for a move through what lies between.
+- **A blade**, `{ kind: "blade", x, y, z, r, wide, axle: "x" | "z", mv, dmg, kb }`, is a cylinder round a level
+  axle `wide` long, its middle at `x, y, z` (`y` the floor's height for one half sunk). `mv` is a sway or a
+  stream, or left out for one that stands still; a stream sinks `2 * r`. A roller is one with a long axle.
+  `h.at` is its middle now.
+  - It meets the body when its span comes within `p.r` of the player and its circle meets the
+    rectangle `p.r` each way and `JUMP.body` high (`bladeGap`, 0). It is asked along the way the two went
+    against each other in the step, in parts of `BLADE_PART` (0.25 m), so none is passed through at any rate.
+    In a step in which its stream starts over it is asked only where it is.
+  - **The push is the way it travels**, whichever side of it the player is on; one with no speed on the flat
+    pushes off its axle to their side. A guard must face where it comes from.
+  - `SFX.blade()` is made once each time it comes within `BLADE.near` (4 m) of the player.
+    `DANGER.hear` (20 m) is for what is heard from further off.
+  - **For dungeon makers.** Half sunk with `r` 0.7 it is jumped, also from a stand. Three rollers at
+    4 m/s, measured for all nine classes over 63 moments each, 60 steps a second: no sprint jump clears them
+    at 2.5 to 3 m apart, but **hops on the spot, one over each, do at 2.7 m or more** (each has 0.08 s to be
+    timed in), and at 2.5 and 2.6 m nothing did. A wall run from 26 degrees off the wall passes over three
+    3 m apart; from 45 degrees the Tanker's run comes down on one of them unless they kick off.
+- Tests `t70`, `t71` and `t72`, below.
 
 ## A world of blocks
 
-- `blockWorld({ half, floor, ceil, list, spawn, spawnYaw, labels, ropes })` (40, 0,
-  30, none, the middle, 0, none, none) returns an open square world, `half` metres each way
+- `blockWorld({ half, floor, ceil, list, spawn, spawnYaw, labels, ropes, hazards })` (40, 0,
+  30, none, the middle, 0, none, none, none) returns an open square world, `half` metres each way
   from the middle, with every field `genWorld` returns, and `labels`, `spawnY`
   and `blockT`. `spawn` is `{ x, z, y }`, and `y` becomes `spawnY`, 0 if not given
   whatever the floor's height. Labels are as the hall's (`zones.md`).
@@ -1554,6 +1587,16 @@ over. Any world of blocks may place one: nothing here knows of a course.
   comes through once the door opens; "starts over", with the level's field; and "pause". Its
   `stuck()` is the invariant: never in a block by more than a lip, nor under the floor.
   Shots `t71-stones.png` (the left one set off) and `t71-doors.png` (a real and a fake, alike).
+- `JUMP=1 SCRIPT=$PWD/frontend/tests/t72.mjs node frontend/test.mjs smoke`: hazards and blades, at 20,
+  30, 60 and 120 steps a second. "shapes": `hazards` in every world; "blade moves": where `mvAt` says;
+  "blade hits": as its edge reaches the body, the knock along its travel; "blade met at speed": a thin one
+  at 14 m/s and a sprint at it never pass through each other; "blade misses": a jump, 0.05 m outside
+  its span, under one and over one; "once"; "every state": hanging, a wall run and a rope end in a fall, a
+  dodge begun at 15 moments is perfect or a hit and never both, parry, block, from behind, dead and god mode;
+  "enemies are let be"; "roller": sprint jumps at three rollers, and the wall run over them; "heard";
+  "starts over"; "pause"; and "drawn": a blade's matrix is a turn about its middle, and every other
+  mesh of `drawMesh` is only moved. Shot `t72-blades.png` (a blade and a roller by a plain block: red-hot
+  teeth, with their light on the floor).
 - `FIGS=rigged JUMP=1 SCRIPT=$PWD/frontend/tests/t50.mjs node frontend/test.mjs hub`: the rigged Tanker's
   jump among its other steps (`characters.md`, "Clips and moves"): the air and the landing
   on clips with the root at `p.y`, hanging and climbing on the fallback with the hands at

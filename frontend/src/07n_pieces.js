@@ -29,6 +29,26 @@ const STONE_LOOK = {
     out: 0.07,
     brass: hexc(0xffc94a),
     brassGlow: 0.5,
+  },
+  // what hits is red-hot metal: teeth that glow to their points (tooth metres apart
+  // round the blade, as deep as root leaves of its radius), on a dark body. A long
+  // one is made of rings of teeth at most ring metres wide, each turned half a tooth
+  // from the next, with gap of its width bare between them. It turns at spin radians
+  // a second.
+  BLADE_LOOK = {
+    tooth: 0.5,
+    root: 0.66,
+    ring: 0.5,
+    gap: 0.3,
+    hub: 0.3,
+    spin: 9,
+    body: hexc(0x2c2226),
+    face: hexc(0x4a3034),
+    hot: hexc(0x7a1c12),
+    tip: hexc(0xff4a18),
+    hotGlow: 0.3,
+    tipGlow: 0.9,
+    light: [1, 0.3, 0.08],
   };
 // A plain box of one colour into a meshSink, all MAT.BLOCK, its faces going round
 // anticlockwise seen from outside as blockFaces's do
@@ -120,9 +140,84 @@ function doorMeshes(b) {
   return { leaf: sinkMesh(leaf), frame: sinkMesh(frame) };
 }
 
+// ---- blades ----
+// The mesh of the blade h, its middle at 0: rings of teeth round its axle, each with
+// a face at both ends
+function bladeMesh(h) {
+  const K = BLADE_LOOK,
+    sink = meshSink(),
+    n = Math.max(8, Math.round((TAU * h.r) / K.tooth)),
+    half = TAU / n / 2,
+    rings = Math.ceil(h.wide / K.ring),
+    root = h.r * K.root,
+    mid = (root + h.r) / 2,
+    // the point at the angle a from straight up, d from the axle and u along it
+    at = (a, d, u) => {
+      const s = Math.sin(a) * d,
+        c = Math.cos(a) * d;
+      return h.axle === "x" ? [u, c, -s] : [s, c, u];
+    },
+    tri = (a, b, c, col, glow) => sink.tri(a, b, c, col, glow, MAT.BLOCK),
+    quad = (a, b, c, d, col, glow) => {
+      tri(a, b, c, col, glow);
+      tri(a, c, d, col, glow);
+    };
+  for (let k = 0; k < rings; k++) {
+    const wide = h.wide / rings,
+      b0 = k * wide - h.wide / 2,
+      b1 = b0 + wide,
+      bare = rings > 1 ? (K.gap * wide) / 2 : 0,
+      [u0, u1] = [b0 + bare, b1 - bare];
+    for (let i = 0; i < n; i++) {
+      const a = 2 * half * (i + (k % 2) / 2),
+        [l, r] = [a - half, a + half],
+        // half way up the tooth's two sides
+        [lm, rm] = [a - half / 2, a + half / 2];
+      if (bare) quad(at(l, root, b0), at(l, root, b1), at(r, root, b1), at(r, root, b0), K.body, 0);
+      quad(at(l, root, u0), at(l, root, u1), at(lm, mid, u1), at(lm, mid, u0), K.hot, K.hotGlow);
+      quad(at(lm, mid, u0), at(lm, mid, u1), at(a, h.r, u1), at(a, h.r, u0), K.tip, K.tipGlow);
+      quad(at(a, h.r, u0), at(a, h.r, u1), at(rm, mid, u1), at(rm, mid, u0), K.tip, K.tipGlow);
+      quad(at(rm, mid, u0), at(rm, mid, u1), at(r, root, u1), at(r, root, u0), K.hot, K.hotGlow);
+      // the two ends, the near one turned the other way
+      for (const [u, q] of [
+        [u1, (x, y, z, col, g) => tri(x, z, y, col, g)],
+        [u0, tri],
+      ]) {
+        const o = at(0, 0, u);
+        q(o, at(l, h.r * K.hub, u), at(r, h.r * K.hub, u), K.hot, K.hotGlow);
+        q(at(l, h.r * K.hub, u), at(l, root, u), at(r, root, u), i % 2 ? K.face : K.body, 0);
+        q(at(l, h.r * K.hub, u), at(r, root, u), at(r, h.r * K.hub, u), i % 2 ? K.face : K.body, 0);
+        q(at(l, root, u), at(lm, mid, u), at(rm, mid, u), K.hot, K.hotGlow);
+        q(at(l, root, u), at(rm, mid, u), at(r, root, u), K.hot, K.hotGlow);
+        q(at(lm, mid, u), at(a, h.r, u), at(rm, mid, u), K.tip, K.tipGlow);
+      }
+    }
+  }
+  return sinkMesh(sink);
+}
+// A blade where its clock says, turning as if it rolled the way it goes; one that
+// sways or stands still turns one way. Its light lies on the ground it stands on or
+// is half sunk in.
+function drawBlade(h, mesh) {
+  const { x, y, z } = h.at,
+    [ex, ez] = h.axle === "x" ? [h.wide / 2, h.r] : [h.r, h.wide / 2];
+  if (!R.boxVisible([x - ex, y - h.r, z - ez, x + ex, y + h.r, z + ez])) return;
+  const way = (h.mv && h.mv.kind === "stream" ? Math.sign(h.mv.len) : 1) * (h.axle === "x" ? 1 : -1);
+  R.drawMesh(mesh, x, y, z, { ax: h.axle, a: (way * BLADE_LOOK.spin * G.world.blockT) % TAU });
+  const n = Math.ceil(h.wide),
+    [r, g, b] = BLADE_LOOK.light;
+  for (let i = 0; i < n; i++) {
+    const u = ((i + 0.5) / n - 0.5) * h.wide,
+      [gx, gz] = h.axle === "x" ? [x + u, z] : [x, z + u],
+      gy = supportAt(G.world, gx, gz, y + h.r).y;
+    if (bandMeets(gy, gy, y - h.r, y + h.r)) R.flat(gx, gy + 0.04, gz, h.r * 2, r, g, b, 0.35);
+  }
+}
+
 // The pieces of the world w that need a mesh of their own, as { b, mesh, part }, part
-// "hot" for a stone's, "leaf" or "frame" for a door's. blockDraws makes and frees them
-// with the blocks' own. A real door and a fake are made alike.
+// "hot" for a stone's, "leaf" or "frame" for a door's, or { h, mesh, part: "blade" } for
+// a blade's. blockDraws makes and frees them with the blocks' own. A real door and a
+// fake are made alike.
 function pieceDraws(w) {
   const out = [];
   for (const b of w.blocks) {
@@ -131,12 +226,17 @@ function pieceDraws(w) {
       out.push({ b, mesh: m.leaf, part: "leaf" }, { b, mesh: m.frame, part: "frame" });
     } else if (b.mv && b.mv.kind === "fall") out.push({ b, mesh: stoneMesh(b), part: "hot" });
   }
+  for (const h of w.hazards) if (h.kind === "blade") out.push({ h, mesh: bladeMesh(h), part: "blade" });
   return out;
 }
 // The pieces in view. A door that is all the way down is not drawn, as the floor
 // over it may be thinner than it is high; its frame stands where it was.
 function drawPieces() {
-  for (const { b, mesh, part } of blockDraws(G.world).pieces) {
+  for (const { b, h, mesh, part } of blockDraws(G.world).pieces) {
+    if (part === "blade") {
+      drawBlade(h, mesh);
+      continue;
+    }
     if (part === "hot") {
       drawHot(b, mesh);
       continue;

@@ -936,6 +936,7 @@ function genHub(coop = false) {
     sounds: null,
     blocks: [],
     ropes: [],
+    hazards: [],
     floorAt: () => 0,
     portals,
     plaques,

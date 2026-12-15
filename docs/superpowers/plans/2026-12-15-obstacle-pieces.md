@@ -30,8 +30,8 @@
 | `STREAM` (`03h`) | `sink: 1.5` (m of the way over which it comes up, and goes down) |
 | `STONE` is taken by `03b`; use `FALLER` (`03h`) | `shake: 0.5`, `gone: 4` (s from its fall to its return), `up: 0.6` (s to rise), `depth: 5` (m) |
 | `DOOR` (`03h`) | `near: 3` (m), `t: 0.5` (s), `rattle: 1` (m) |
-| `HAZARD` (`06n`) | `again: 0.8` (s before the same one hits again), `hear: 20` (m) |
-| `BLADE` (`06n`) | `kb: 9` |
+| `HAZARD` is taken by `06` (a colour); use `DANGER` (`06n`) | `again: 0.8` (s before the same one hits again), `hear: 20` (m) |
+| `BLADE` (`06n`) | `kb: 9`, `near: 4` (m from the player at which it is heard, once each time it comes) |
 | `GUN` (`06n`) | `arrow: { v: 18, kb: 6, warn: 0.4, r: 0.5 }`, `ball: { v: 9, kb: 12, warn: 0.8, r: 0.9 }` |
 | `WIND` (`06n`) | `v: 2.5` (m/s), `every: 5`, `warn: 1`, `blow: 1.5`, `ramp: 0.3` (s), `ground: 0.5` |
 
@@ -143,7 +143,7 @@ Notes: `player.md`, `sewer.md` and `grove.md` (each world's shape), `rendering.m
   - Every world has `hazards`, `[]` in every generator but `blockWorld({ hazards })`.
   - `HAZARDS[kind] = { reset(h), step(h, w, p, dt) }`.
   - `hazardsStep(dt)`: in `update`, just before `projUpdate`, with a fast path for none. `hazardsReset(w)`: called by `blocksReset`.
-  - `hazardHit(h, p, px, pz) -> string`: `hurtPlayer(h.dmg || 0, null, { px, pz, kb: h.kb })`, and starts `h.cd = HAZARD.again` unless the answer is `"none"`. Does nothing while `h.cd > 0`.
+  - `hazardHit(h, p, px, pz) -> string`: `hurtPlayer(h.dmg || 0, null, { px, pz, kb: h.kb })`, and starts `h.cd = DANGER.again` unless the answer is `"none"` and no dodge was safe (a blade dodged is used up, or it hits before it has gone by). Does nothing while `h.cd > 0`.
   - `{ kind: "blade", x, y, z, r, wide, axle: "x" | "z", mv, dmg, kb }`: a cylinder of radius `r` round a level axle `wide` long, at its middle, moved by `mv` (a sway or a stream, `deep` being `2 * r`). `h.at` is its middle now.
   - `R.drawMesh(m, x, y, z, spin)`: `spin`, optional, `{ ax: "x" | "z", a }`, turns it about its own middle.
   - `SFX.blade()`.

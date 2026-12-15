@@ -67,7 +67,8 @@ const PART = 0.25;
 const AFLOAT = { blink: 1, grapple: 1, execute: 1, hang: 1, climb: 1, wall: 1, rope: 1 },
   TO_AIR = { free: 1, guard: 1, dtail: 1, dodge: 1 };
 
-// Puts the feet at y, at rest, and forgets any flight or press
+// Puts the feet at y, at rest, and forgets any flight or press, and where the
+// hazards last saw them (hazardsStep), as a body put somewhere did not move there
 function heightClear(p, y = 0) {
   p.y = p.topY = y;
   p.vy = p.topV = p.coyT = p.jumpT = p.noise = 0;
@@ -81,6 +82,7 @@ function heightClear(p, y = 0) {
   p.ledgeCD = p.ropeCD = p.stepY = p.landT = p.landK = 0;
   p.slide = p.slideStuck = null;
   p.sepY = y;
+  p.hazAt = null;
 }
 // The feet go to y at once, over a lip or down off one: the figure is drawn
 // where they were and follows (LAND.ease), no further off than a lip is high

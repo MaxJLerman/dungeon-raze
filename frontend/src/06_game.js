@@ -7433,6 +7433,7 @@ function update(dt) {
   if (G.ward) wardUpdate(dt);
   scoreUpdate(dt);
   if (prev) riftBodies(prev);
+  hazardsStep(dt);
   projUpdate(dt);
   bombsUpdate(dt);
   caveUpdate(dt);
