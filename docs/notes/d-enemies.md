@@ -809,8 +809,10 @@ D type plays online yet (D is sealed in co-op).
   and 4 alive in stages 2 to 4 (refilled after a kill), every one a puffer,
   crawler or wailcap with `grown`, `inArena`, no slot, 5 to 10 m from her
   on open floor and 2.4 m or more from the player; a rising puffer takes
-  no hit and does nothing in its first 0.95 s, then is hit and attacks; no
-  score or combo hit for a hit or a kill, the meter at 1; a reset and her
+  no hit and does nothing in its first 0.95 s, then is hit and attacks; a
+  puffer half risen is drawn with more rings and at least 12 more sprites
+  within 2 m of it than once it is out (`drawGrowthRise`: its ring and its
+  clods); no score or combo hit for a hit or a kill, the meter at 1; a reset and her
   death leave none, add nothing to `G.kills` but her own kill and make no
   spore cloud. The swallow: seized standing still (`e.sw` is the player's
   spot), not 2 m to the side in the wind-up, not through a dodge in the
