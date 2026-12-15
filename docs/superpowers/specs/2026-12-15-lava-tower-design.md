@@ -45,16 +45,18 @@ them.
 
 | | Good | Bad |
 | --- | --- | --- |
-| **A. One world, its sections wound round a square core (picked, call)** | a fall is seen and means something; one sheet of lava under everything; 36 m of air between a section and the one above, so nothing crowds the camera; the lanes and pieces of the Yard fit as they are | sections must fit one side of the core, 46 m |
+| **A. One world, its sections wound round a square core (picked, call)** | a fall is seen and means something; one sheet of lava under everything; 36 m of air between a section and the one above, so nothing crowds the camera; the lanes and pieces of the Yard fit as they are | a section must fit one side of the core, 60 m |
 | B. Sections straight above each other, to and fro | smallest footprint | each section is the ceiling of the last: the camera, the jump pads and the ropes have no room |
 | C. A chain of flat worlds, each with its own lava | reuses the Yard whole | no tower: no height, no view down, no climb |
 
 ## The shape
 
-- A square core, 36 m wide, goes from under the lava to over the top. Each **section** runs
+- A square core, about 50 m wide, goes from under the lava to over the top. Each **section** runs
   along one side of it, and turns the corner at a **landing**. Four sections are one turn.
 - Each section rises 9 m, so six are 54 m and 18 are 162 m. The next section on the same
   side is 36 m higher.
+- There are 60 m between two landings for a section to fill. That holds each obstacle at the
+  size it was passed at. If one still does not fit, it has fewer parts, not smaller ones.
 - A landing is 6 m square, flat and empty. Nothing that hits, pushes or shoots reaches it.
 - The first landing is the foot, at height 0. The sixth section ends on the top landing for
   now. In the second pull request it becomes a landing like any other.
@@ -71,8 +73,8 @@ were passed at, but climbing. A clean run takes 25 to 45 s by the test driver
 
 1. **Stones.** Rows of stones, some of which fall, each row up to a jump higher than the
    last. Halfway there is one block that holds, to breathe on.
-2. **Corridor.** Two flat stretches of rushing walls and bumps with hideouts, then blades and
-   arrows, with a climb by ledges between stretches. The rollers with no floor wait for a
+2. **Corridor.** One flat stretch of rushing walls and bumps with hideouts, a climb by ledges,
+   a flat stretch of blades and arrows, then ledges to the landing. The rollers with no floor wait for a
    harder section (**call**).
 3. **Bobbing platforms.** Five of them, each set higher than the last, crossed from high to
    low.
@@ -88,7 +90,9 @@ The lengths, heights and gaps inside a section are the builder's, within these r
 
 - every class gets through every section on keys alone, with no class tool;
 - what went wrong can be seen before it happens: no obstacle hits from out of view;
-- a stone never carries a player back up after they fell with it;
+- a stone here sinks all the way into the lava, so whoever stays on it is caught there, and
+  it never carries anyone back up. It comes back at the speed it does in the Yard. A stone's
+  depth becomes something a world can set; the Yard's stay as they are;
 - each section has its name and number on a sign at its start.
 
 ## The lava
@@ -96,8 +100,12 @@ The lengths, heights and gaps inside a section are the builder's, within these r
 - One sheet under the whole tower, drawn as the rising floor of course 7 is, with bubbles.
 - **At a landing it waits.** When the player takes a checkpoint, the lava moves to 8 m under
   it (**guess**) within 1.5 s and stays there. It starts to rise when the player leaves the
-  landing, by a jump or on foot. So a landing is a place to rest, though the timer runs.
-  (**call**)
+  landing: when they are past its edge, on foot or in the air. A hop on the spot starts
+  nothing. So a landing is a place to rest, though the timer runs. (**call**: the owner was
+  told "your first jump"; this is the same for who jumps off, and cannot be cheated by
+  walking.)
+- **Once it rises it does not stop** until the next checkpoint or until the player is sent
+  back. Stepping back onto the landing does not save them.
 - **It rises at a steady speed, faster in each section.** The speeds are set from measured
   clean runs: in section 1 it gets to the next landing in twice the time of the slowest
   class's clean run, in section 6 in 1.6 times (**guess**). The last sections of the second
@@ -112,7 +120,7 @@ The lengths, heights and gaps inside a section are the builder's, within these r
 
 ## On the screen
 
-Where the score is in a dungeon (**call**), as on a phone it already has a place there:
+Where the score is in a dungeon (**call**):
 
 ```
 12:31.4          the timer
@@ -122,7 +130,10 @@ Section 4 of 6
 Lava 7 m         under 4 m it turns red
 ```
 
-- The timer starts when the player first leaves the foot, by a jump or on foot. It runs
+- On a phone the score's place is one row, so the timer and the lava's distance go there, side
+  by side. The other three lines go where a boss's health bar would be, as the tower has no
+  boss. No new place is added to the touch layout.
+- The timer starts when the player first leaves the foot, as the lava does. It runs
   through being sent back and the death screen. It stops while the game is paused, as the
   whole game does.
 - At the top it stops, and a banner gives the time and whether it is the best.
