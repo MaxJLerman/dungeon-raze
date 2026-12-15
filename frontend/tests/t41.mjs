@@ -451,6 +451,17 @@ export default [
       && Math.abs((l.x0 - P.x) * l.dz - (l.z0 - P.z) * l.dx) < 1e-6 && (l.x0 - P.x) * l.dx + (l.z0 - P.z) * l.dz < 0);
     p.lock = null;
     return { pass: turned && ok, turned, ok, yaw0, toHer, n: out.length };`),
+  // what is drawn round a growth as it rises: its ring and its clods, each within 2 m of it, in a
+  // frame while it is half up and in one once it is out
+  mom("a rising growth is drawn with the floor breaking round it", `${brood}
+    stage(2); const g = growth("puffer"), R = DF.R, was = { ring: R.ring, sprite: R.sprite };
+    const count = async () => { const n = { rings: 0, clods: 0 }, near = (x, z) => Math.hypot(x - g.x, z - g.z) < 2;
+      R.ring = function (x, y, z, ...a) { if (near(x, z)) n.rings++; return was.ring.call(this, x, y, z, ...a); };
+      R.sprite = function (x, y, z, ...a) { if (near(x, z)) n.clods++; return was.sprite.call(this, x, y, z, ...a); };
+      await frame(); await frame(); R.ring = was.ring; R.sprite = was.sprite; return n; };
+    p.x = g.x + 6; p.z = g.z; G.clouds = []; g.rise = 0.5; const up = await count();
+    g.rise = 0; const out = await count();
+    return { pass: up.rings > out.rings && up.clods >= out.clods + 12, up, out };`, 5, astep),
   // ---- the look: her awake in the heart, a burst landing, a sweep's cracks. Each from
   // behind the player d m off her, on the first heading with nothing tall in the camera's way ----
   { ...mom("shot: the Pale Mother in her heart", `${view} if (!view(9, 0.05)) return { pass: false, why: "no clear view" };

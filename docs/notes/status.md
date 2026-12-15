@@ -1111,9 +1111,10 @@
       lurkcap) and a boss cannot be posted behind a door.
     - The tests of what can be skipped leave out class tools (Blink, Grapple and the
       rest).
-    - An older bug, on `main` and not fixed here: `drawRise` is declared twice, in
-      `07e_motherfx.js` and `07l_blocks.js`. The later one wins, so the Pale Mother's
-      growths rise without their dirt and their ring.
+    - An older bug, fixed after it on `fix/growth-rise`: `drawRise` was declared twice,
+      in `07e_motherfx.js` and `07l_blocks.js`. The later one won, so the Pale Mother's
+      growths rose without their dirt and their ring. Hers is now `drawGrowthRise`, and
+      `t26-build` fails on any name declared twice.
   - **Waiting on the owner:** play the five courses on keyboard, controller and
     phone, and say of each whether it is fair, too hard or too easy. Every number is
     a first guess. The questions:

@@ -14,7 +14,7 @@ const MOTHER_DIRT = [0.5, 0.42, 0.3],
   MOTHER_TIP = [0.85, 0.82, 0.7];
 function drawMotherFx() {
   for (const e of G.enemies) {
-    if (e.grown && e.rise > 0 && !e.dead) drawRise(e);
+    if (e.grown && e.rise > 0 && !e.dead) drawGrowthRise(e);
     if (e.type !== "mother" || e.dead || !e.vis || !e.atk) continue;
     if (e.atk.kind === "burst") drawBurst(e);
     else if (e.atk.kind === "sweep") drawSweep(e);
@@ -149,7 +149,7 @@ function drawLane(l) {
 // A growth coming up out of the floor (its rise, 06h): the floor darkens and
 // breaks round it, clods of earth are thrown up and fall back, and a faint
 // ring of her glow closes in, all fading as it comes clear.
-function drawRise(g) {
+function drawGrowthRise(g) {
   const k = 1 - sat(g.rise / MOTHER.rise),
     c = MOTHER_DIRT,
     L = MOTHER.light,

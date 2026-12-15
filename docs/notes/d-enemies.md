@@ -595,7 +595,7 @@ the exit, her growths, the swallow, the root lanes and the bad trip
   round the player, blots on the screen) and `t41-sweep` (the cracks and
   the ring at its reach). Her veins, core and light are teal.
 - **Her growths and the swallow, drawn.** `drawMotherFx` also draws, round
-  each rising growth (`drawRise`), the floor darkened and breaking, clods
+  each rising growth (`drawGrowthRise`), the floor darkened and breaking, clods
   of earth thrown up and falling back and a faint ring of her teal closing
   in; and her swallow's root (`drawSwallowRoot`): dark blobs laid along
   the floor from her foot toward `e.sw`, a dull bark-coloured `R.ribbon`
@@ -785,6 +785,9 @@ D type plays online yet (D is sealed in co-op).
   heart and her chamber away (`w.heart = null`, `w.boss = null`), so
   `G.inBoss` stays false in it, and its later shots move the player and
   the enemies into a glade with nothing tall in the camera's way.
+- **Known to fail by chance:** `t41`'s "growths come with stage 2 and keep the cap"
+  fails about one run in ten (4 of 40 on `main` on 2026-12-15), as she picks her
+  attacks at random and may not raise enough growths in the time given. Run it again.
 - Run `frontend/tests/t41.mjs` after any change to the Pale Mother or the shared
   boss marks: `SCRIPT=$PWD/frontend/tests/t41.mjs node frontend/test.mjs smoke`. Beside the
   shared pieces (a boss's own line, stage timing, a hold's press and limit)
@@ -806,8 +809,10 @@ D type plays online yet (D is sealed in co-op).
   and 4 alive in stages 2 to 4 (refilled after a kill), every one a puffer,
   crawler or wailcap with `grown`, `inArena`, no slot, 5 to 10 m from her
   on open floor and 2.4 m or more from the player; a rising puffer takes
-  no hit and does nothing in its first 0.95 s, then is hit and attacks; no
-  score or combo hit for a hit or a kill, the meter at 1; a reset and her
+  no hit and does nothing in its first 0.95 s, then is hit and attacks; a
+  puffer half risen is drawn with more rings and at least 12 more sprites
+  within 2 m of it than once it is out (`drawGrowthRise`: its ring and its
+  clods); no score or combo hit for a hit or a kill, the meter at 1; a reset and her
   death leave none, add nothing to `G.kills` but her own kill and make no
   spore cloud. The swallow: seized standing still (`e.sw` is the player's
   spot), not 2 m to the side in the wind-up, not through a dodge in the
