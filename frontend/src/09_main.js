@@ -1459,6 +1459,7 @@ window.DF = {
   COURSE_WORLDS,
   genYard,
   YARD_LOOK,
+  YARD_RUSH,
   courseOf,
   courseAt,
   enterCourse,

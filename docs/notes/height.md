@@ -818,6 +818,9 @@ over. Any world of blocks may place one: nothing here knows of a course.
     at 2.5 to 3 m apart, but **hops on the spot, one over each, do at 2.7 m or more** (each has 0.08 s to be
     timed in), and at 2.5 and 2.6 m nothing did. A wall run from 26 degrees off the wall passes over three
     3 m apart; from 45 degrees the Tanker's run comes down on one of them unless they kick off.
+  - **A blade or a roller bars nobody's way by itself.** It does no damage, pushes once and then goes on through them during
+    `DANGER.again`. On a whole floor of 14 m every class passed three rollers 2.6 m apart by sprinting on (5 to 7 s), with the guard
+    up (8 s) or dodging (1 to 4 s). Where a roller must not be passed, take the floor away under it, for further than a jump goes.
 - **When a gun fires and a gust begins**: each time the clock passes `(n + ph) * every`
   (`hazardRounds`), so a bigger `ph` is later. Nothing comes round for a time before the clock's 0 or at it:
   with `ph` 0 the first is at `every`. The warning runs up to that moment (`hazardWarn`, 0 to 1), so
@@ -1088,7 +1091,7 @@ over. Any world of blocks may place one: nothing here knows of a course.
 
 | Id | Sign | z | |
 | --- | --- | --- | --- |
-| `corridor` | 1 Rushing corridor | -30 | not built yet |
+| `corridor` | 1 Rushing corridor | -30 | built |
 | `stones` | 2 Falling stones | -14 | built |
 | `bridge` | 3 Swaying bridge | 0 | not built yet |
 | `maze` | 4 Door maze | 16 | not built yet |
@@ -1116,7 +1119,21 @@ over. Any world of blocks may place one: nothing here knows of a course.
   clear. Still keep a doorway metres from every spawn and pad. `yaw` is the way its
   front looks. Its sign is 3.9 m over its foot.
 - **Lava**: a course with `lava: true` (from its `build`) has a pool drawn at its `kill` over its `box`, with sides of rock down to the floor. It is a drawing alone: what
-  starts the player over is `kill`.
+  starts the player over is `kill`. Keep the box's sides off the planes of the course's outer walls, or the two flicker.
+- **1 `corridor`** (`YARD_RUSH`): 5 m wide between walls 5 m high, over lava. Three stretches, each with 3 m of landing after it that nothing reaches.
+  - *Walls and bumps*: one stream of three, a wall 4.5 m high and two bumps of 0.8 m, 24 m toward the start at 7 down to 4 m/s, a turn of 4.48 s. Four hiding
+    places, at most 5.7 m apart: a pit 2 m deep and 3 m long, then three alcoves on sides in turn. A wall carries whoever stands in its way to the
+    start, on their feet; on the pit's side it drops them into the pit, which is 3 m long so that they are under the wall in time.
+  - **The slot and the gate.** The floor ends 2.8 m before the landing and the walls come up in that gap, as one that comes up (21 m/s) throws whoever stands there:
+    over a whole floor it threw a player 20 m up, past the next stretch. The block over the slot, from 6.5 m up, stops them at 4.7 m, and the walls beside it are 9 m
+    high. Do the same for any tall stream that a player can get to the start of.
+  - *Blades and arrows*, 10 m: a blade in each of three lanes, out of step, and an arrow gun across each end. Stood still on, it hits within 2.3 s. Left at the right
+    moment it is crossed untouched (Tanker 12 of 20 moments, Ranger 17). **It cannot be failed**: who runs on through it is over in 3 s with 3 hits at most.
+  - *Nowhere to hide*, 14 m: three rollers 2.6 m apart and a wall to run along. **The floor is out for 8 m of it**, 3 m from the landing, with two rails under the rollers that hold nobody: on
+    a whole floor the rollers were passed without the wall (above). Dodging alone does not pass it now.
+    The wall run passes for every class, sprinting at 26 degrees off the wall **with a jump off it 0.85 s in**: at any moment for most, for the Healer 25 and for the Tanker 20 of 32. Let run to
+    its end it comes down on a roller or in the lava for all nine.
+  - From an alcove the camera shows a wall from 9 m off and more. From the pit a bump ahead can hide it. The walls are the grey of the corridor, told by their gold edge.
 - **2 `stones`** (`YARD_STONES`): seven rows of three stones 2.5 m square, then an end block. Gaps of 1.5, 1.5, 2, 2, 2.5, 2 and 2.5 m, then 2.
   Each row has at least one that holds, 2.5 m at most (slantwise too) from one that holds in the row before. The first row's middle one falls, so whoever walks
   straight on learns what the course is. A falling one differs from the rest by its `mv` alone: never give it a size, a height or a colour of its own.
@@ -1129,10 +1146,11 @@ over. Any world of blocks may place one: nothing here knows of a course.
     jump (`tryJump`), and by the time it lands the next one is down. By the clock, with the platform lowest at 1.5 s and highest at 4.5: on its feet
     from about 2.75 to 4.75 s, and by its hands from 2.25 to 5.5. No gap or height mends this, as the lift carries it further than the drop from the top does (8.3 m against 7.6), so
     only another rule for such jumps or a much slower platform would. It is for the owner to judge.
-- **Every class** gets through both on keys alone without starting over once (t73, the driver of the test world with `world` `"yard"`): `stones` in 7.9
+- **Every class** gets through all three on keys alone without starting over once (t73, the driver of the test world with `world` `"yard"`): `corridor` in 17.5 to 18.7 s, `stones` in 7.9
   to 9.2 s, `bob` in about 13.7. Its `how` `"bob"` stands at the point before until the top stood on is 4 m or more over the next, then sprints and jumps.
-- **What it costs.** On the owner's Mac, headless: a step of the game 0.03 ms on average in both courses, 0.3 at worst, as in the test world.
-  Draws from a pad: 32 at `stones`, 22 at `bob`, 28 from the middle, where the test world has 17 to 22. Each falling stone is one draw, as
+  `"dash"` (the corridor's) waits in hiding until no full wall can meet it on the way to the next place, sprints there and jumps what comes low.
+- **What it costs.** On the owner's Mac, headless: a step of the game 0.03 ms on average in `stones` and `bob` and 0.07 in `corridor`, 0.3 at worst, as in the test world.
+  Draws from a pad, with all three built: 44 at `corridor` (31 from inside it), 47 at `stones`, 29 at `bob`, 29 from the middle, and up to 3 fewer from run to run, where the test world has 17 to 22. Each falling stone is one draw, as
   each mover is, a pool one (under 1000 triangles) and a doorway one. Not measured on a phone.
 - The Yard is made once more when the dev menu loads, for its courses' names, as the test world is.
 
@@ -1716,9 +1734,12 @@ over. Any world of blocks may place one: nothing here knows of a course.
   axes": one of every piece in a lane that runs each of the four ways, played for 2.5 s and the same seen from each; "the Yard": its shape, the
   lanes, the boxes apart, the ways on their blocks, the sizes signed, both doorways clear of pads and spawns; "doorways": there and
   back with the key held, not in the air nor from a block over it; "doorways with the way back held": Back held for 5 s changes world once, from either side, by keys, touch
-  and a faked controller, and again only once let go; "stones": a way by those that hold, those that fall alike but for `mv`,
+  and a faked controller, and again only once let go; "walls and bumps": no room beside a wall, each hiding place held by each class for two turns, who stands still carried to the
+  start, and no lift out of the slot; "a way between": each leg sprinted by the Tanker from every 0.05 s of a turn (`#` there, `b` carried back, `x` started over);
+  "blades and arrows"; "nowhere to hide": for each class hops and sprint jumps at three rollers on a whole floor, then nine ways through the stretch without the wall, and the wall run; "stones": a way by those that hold, those that fall alike but for `mv`,
   and each stood still on; "bob": the jumps above; "every class"; "cost", printed (with what a frame draws, beside the test world); and "the dev menu". **YARD in
-  `lib/course.mjs` is the ids of the courses as built**: add each there. Shots `t73-yard.png`, `t73-stones.png`, `t73-lava.png`, `t73-bob.png`
+  `lib/course.mjs` is the ids of the courses as built**: add each there. Shots `t73-yard.png`, `t73-corridor.png`, `t73-corridor-alcove.png`
+  (a wall seen as it comes), `t73-corridor-run.png` (the rollers under the run), `t73-stones.png`, `t73-lava.png`, `t73-bob.png`
   (lava at a glance, every stone clear of it and none that falls told from one that holds) and `t73-doorway.png` (a way through, not a door of `t71-doors.png`).
 - `FIGS=rigged JUMP=1 SCRIPT=$PWD/frontend/tests/t50.mjs node frontend/test.mjs hub`: the rigged Tanker's
   jump among its other steps (`characters.md`, "Clips and moves"): the air and the landing

@@ -1,12 +1,16 @@
 // The Obstacle Yard (docs/notes/height.md, "The Obstacle Yard"): the lane's axes turned
 // into the map's for every piece, the Yard's shape, the doorways between it and the test
-// world, falling stones, bobbing platforms, every class through its courses, what a step
+// world, the rushing corridor (its walls and hiding places, blades and arrows, rollers),
+// falling stones, bobbing platforms, every class through its courses, what a step
 // and a frame of it cost, and the dev menu's buttons for it.
 // Run with: JUMP=1 SCRIPT=$PWD/frontend/tests/t73.mjs node frontend/test.mjs smoke
 // Then look at frontend/shots/t73-yard.png (the middle from the spawn), t73-stones.png and
 // t73-bob.png (each course from its pad: the pool must read as lava at a glance, and every
 // stone stand out from it; nothing may tell a stone that falls from one that holds),
-// t73-lava.png (from out on the stones) and t73-doorway.png (it must read as a way through,
+// t73-corridor.png (from its pad: the gate at the far end, a bump or a wall coming),
+// t73-corridor-alcove.png (in an alcove: the wall must be seen as it comes),
+// t73-corridor-run.png (along the wall, the rollers under it), t73-lava.png (from out on
+// the stones) and t73-doorway.png (it must read as a way through,
 // and not as a door of t71-doors.png).
 import { jstep } from "./lib/jump.mjs";
 import { K as COURSE } from "./lib/course.mjs";
@@ -18,6 +22,14 @@ const K = COURSE + `
   const inBox = (k, b) => b.x0 >= k.box.x0 - 1e-9 && b.x1 <= k.box.x1 + 1e-9 && b.z0 >= k.box.z0 && b.z1 <= k.box.z1;
   const stonesOf = (k) => { const rows = new Map(); for (const b of w.blocks) if (inBox(k, b)) { const x = +(b.mv ? b.base.x0 : b.x0).toFixed(3); rows.set(x, [...(rows.get(x) || []), b]); } return [...rows].sort((a, b) => a[0] - b[0]).map((r) => r[1]); };
   const wayTo = (to) => w.ways.find((q) => q.to === to);
+  // the corridor (the Yard's, its lane along +x): U() and V() are where the player is in its lane, and pose puts a fresh player at (u, v) there, looking
+  // down it, with its clock at t. HIDES are its four hiding places and LANDS its two landings, as points of its way; rollers() its three, the lead first.
+  // quiet(f) is f() with no sound made, as many hours of play in one step otherwise fill the page's memory with sounds
+  const X0 = 6, Z0 = -30, U = () => p.x - X0, V = () => p.z - Z0, hidesOf = (k) => k.way.slice(2, 6), landsOf = (k) => k.way.slice(6, 8);
+  const pose = (t, u, v, y = 0) => { still(); DF.courseReset(); cur(); run(t); at(X0 + u, y, Z0 + v, Math.PI / 2); p.state = "free"; return p; };
+  const rollers = () => w.hazards.filter((h) => h.kind === "blade" && h.wide > 3).reverse();
+  const quiet = (f) => { const was = Object.entries(DF.SFX).filter(([, v]) => typeof v === "function"); for (const [k] of was) DF.SFX[k] = () => {}; try { return f(); } finally { for (const [k, v] of was) DF.SFX[k] = v; } };
+  const ALL = Object.keys(DF.CLASSES), as = (cls) => { DF.setClass(cls); return course("corridor", "yard"); };
   const ids = (v) => v.courses.map((k) => k.id).join();
 `;
 const step = (name, body, shot) => jstep(name, K + body, shot);
@@ -79,10 +91,13 @@ export default [
     c.empty = w.blocks.every((b) => b.x0 >= -Y.mid) && w.labels.every((l) => l.x >= -Y.mid);
     // every way's point is on its block as it is at the clock's 0, and none of it is within a body of the pool
     c.ways = w.courses.every((k) => k.way.length > 2 && k.way.every((q) => { const b = w.blocks[q.b]; return near(q.y, b.y1, 1e-6) && q.x >= b.x0 && q.x <= b.x1 && q.z >= b.z0 && q.z <= b.z1; }));
-    c.over = w.courses.every((k) => w.blocks.filter((b) => inBox(k, b)).every((b) => b.y1 > k.kill + 1 && (b.mv && b.mv.kind ? true : b.y0 - (b.mv ? b.mv.amp : 0) > k.kill)));
+    c.over = w.courses.every((k) => w.blocks.filter((b) => inBox(k, b)).every((b) => b.y1 > k.kill + 1 - 1e-9 && ((b.mv && b.mv.kind) || k.id === "corridor" ? true : b.y0 - (b.mv ? b.mv.amp : 0) > k.kill)));
+    // (the corridor's goes down into it, to hide what sinks into its floor)
+    const deep = Math.max(...w.blocks.filter((b) => inBox(DF.courseOf(w, "corridor"), b) && b.mv).map((b) => b.mv.deep)), fl = w.blocks.filter((b) => inBox(DF.courseOf(w, "corridor"), b) && !b.mv && b.y1 === 0 && b.x0 >= 10 && b.x1 - b.x0 > 1);
+    c.hides = deep > 4 && fl.length > 5 && fl.every((b) => b.y0 < -deep);
     // a sink of every stone is under the kill height, so nobody is left riding one
     c.sinks = DF.FALLER.depth > -Y.kill && -DF.FALLER.depth - 1 > Y.floor;
-    c.lava = ["stones", "bob"].every((id) => DF.courseOf(w, id).lava === true);
+    c.lava = ["corridor", "stones", "bob"].every((id) => DF.courseOf(w, id).lava === true);
     const meet = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.z0 < b.z1 && b.z0 < a.z1;
     c.apart = w.courses.every((k, i) => !meet(k.box, m) && w.courses.every((q, j) => i === j || !meet(k.box, q.box)));
     c.holds = w.courses.every((k) => w.blocks.slice(1).every((b) => !meet(k.box, b) || inBox(k, b)));
@@ -139,6 +154,62 @@ export default [
     // one who opened the world from a menu, or started over there, with the move held already is not kept from it
     for (const again of [false, true]) { course(null, "yard"); down("back"); if (again) DF.courseReset(); cur(); c["menu " + again] = play(2).length === 1; }
     still(); return all(c, out);`),
+  step("walls and bumps", `
+    const c = {}, out = {}, k = as("tanker"), full = walls()[0], T = 24 * Math.log(7 / 4) / 3, hides = hidesOf(k), land = landsOf(k)[0]; out.turn = T;
+    const str = w.blocks.filter((b) => b.mv && b.mv.kind === "stream" && b.z1 - b.z0 > 4.9 && b.x1 - b.x0 === 1);
+    c.one = walls().length === 1 && str.length === 3 && str.every((b, i) => b.mv.len === -24 && b.mv.v === 4 && b.mv.v1 === 7 && near(b.mv.ph, i / 3) && b.mv.high === (i ? 0.8 : 4.5));
+    // where the wall stands at its full height there is no room for a body from side to side, but in a hiding place, and its top is out of reach from a bump
+    let seen = 0; c.room = true; for (let t = 0; t < T; t += 0.05) { pose(t, 2, 0); if (full.y1 < 4.5) continue; for (let v = -2.5; v <= 2.501; v += 0.1) { const x = (full.x0 + full.x1) / 2, inPit = DF.supportAt(w, x, Z0 + v, 0.01).y < -1; seen++; if (!inPit && DF.roomAt(w, x, Z0 + v, 0, p.r, J.body)) c.room = false; } }
+    c.seen = seen > 1000; c.over = full.mv.high > 0.8 + J.h + J.reach; out.seen = seen;
+    // every hiding place holds every class for two turns, and one is at most 6 m from the next, from the start block's end to the landing's near edge
+    c.hold = ALL.every((cls) => { as(cls); return hides.every((h) => { const me = pose(0.01, h.x - X0, h.z - Z0, h.y); c.hid = c.hid !== false && hidden(); run(2 * T); return G.player === me && p.x === h.x && p.z === h.z && near(p.y, h.y) && p.state === "free"; }); });
+    as("tanker"); const line = [X0 + 3.5, ...hides.map((h) => h.x), w.blocks[land.b].x0]; out.apart = line.slice(1).map((x, i) => +(x - line[i]).toFixed(2)); c.apart = out.apart.every((d) => d > 0 && d <= 6); c.sides = hides.slice(1).every((h, i) => Math.sign(h.z - Z0) === (i % 2 ? 1 : -1)) && hides[0].y === -2;
+    // one who stands still is carried to the start on their feet, with room all the way (but for the step in which they tip over the pit's lip); on the pit's side they are dropped into it and let by
+    out.still = []; c.still = true; for (const v of [0, -1.4, 0.2, 1.5, 2.05]) for (const u of [5, 8, 14, 21, 26]) for (const t of [0.01, 1.2, 2.4]) { if (v > 0.4 && u === 8) continue; const me = pose(t, u, v); let bad = 0; run(2 * T, (i) => { if (G.player !== me) return false; if (i > 5 && !(p.air && p.y > -0.02) && !DF.roomAt(w, p.x, p.z, p.y, p.r - 0.1, J.body)) bad++; });
+      const end = G.player !== me ? "over" : U() < 4 && U() > 2.8 && p.y === 0 ? "start" : p.y === -2 && hidden() ? "pit" : "lost", want = v > 0.4 && u > 10 ? "pit" : "start"; if (end !== want || bad || p.air) { c.still = false; out.still.push([v, u, t, end, bad]); } }
+    // what comes up out of the slot lifts nobody over the rest: a jump over it at any moment, Jump pressed all the way, ends short of the landing, on it, a jump's way past it at most, or in the lava
+    quiet(() => { let top = 0, far_ = 0; out.slot = ""; for (let t = 0.01; t < T; t += 0.1) { const me = pose(t, 25, 0); let j = false, hi = 0, f = 0; run(5, (i) => { if (G.player !== me) return false; hi = Math.max(hi, p.y); f = Math.max(f, U()); cam.yaw = Math.PI / 2; down("fwd"); if (!j && U() > 26.5) { tap("jump"); j = true; } else if (j && i % 5 === 0) tap("jump"); return !(p.x > land.x - 1 && !p.air); }); still(); top = Math.max(top, hi); far_ = Math.max(far_, f); out.slot += G.player !== me ? "x" : U() > 29.4 ? "#" : "b"; } out.top = top; out.far = far_; });
+    c.lift = out.top > 4 && out.top < 5 && out.far < 34.5; c.land = /#/.test(out.slot);
+    return all(c, out);`),
+  step("a way between", `
+    // each leg sprinted from its point at every 0.05 s of a turn, the bumps jumped: "#" is in the next place, untouched by what took anyone back ("b", carried
+    // back; "x", started over). 0.3 s to spare is a departure that works still when made up to 0.3 s late
+    const c = {}, out = {}, k = as("tanker"), W = k.way, T = 24 * Math.log(7 / 4) / 3;
+    const leg = (i, t) => { const a = W[i], b = W[i + 1], me = pose(t, a.x - X0, a.z - Z0, a.y); let far_ = p.x, got = "?"; run(4, () => { if (G.player !== me) { got = "x"; return false; } far_ = Math.max(far_, p.x); if (p.x < far_ - 1.2) { got = "b"; return false; } if (p.on === w.blocks[b.b] && !p.air && hidden()) { got = "#"; return false; } still(); dash(b, true); }); still(); return got; };
+    quiet(() => { for (let i = 1; i <= 5; i++) { let s = ""; for (let t = 0.05; t < T; t += 0.05) s += leg(i, t); const best = Math.max(...s.split(/[^#]+/).map((q) => q.length)); out[i] = s; out["spare " + i] = +((best - 1) * 0.05).toFixed(2); c["leg " + i] = best >= 7; } });
+    return all(c, out);`),
+  step("blades and arrows", `
+    const c = {}, out = {}, k = as("tanker"), [one, two] = landsOf(k).map((q) => w.blocks[q.b]), u0 = one.x1 - X0, u1 = two.x0 - X0, UE = w.blocks[k.way[8].b].x0 - X0, BL = w.hazards.filter((h) => h.kind === "blade" && h.wide < 1), GN = w.hazards.filter((h) => h.kind === "gun");
+    c.three = u1 - u0 === 10 && BL.length === 3 && new Set(BL.map((h) => h.z)).size === 3 && new Set(BL.map((h) => h.mv.ph)).size === 3 && BL.every((h) => h.r === 0.7); c.guns = GN.length === 2 && GN.every((h) => h.shot === "arrow" && h.ph * h.every >= DF.GUN.arrow.warn);
+    // standing still anywhere in it is hit in 6 s, and nowhere on a landing in two turns of everything, the end and the pad neither
+    let worst = 0; c.hit = true; for (let u = u0 + 0.05; u < u1; u += 0.15) for (const v of [-2.05, -1.25, -0.84, 0, 0.84, 1.25, 2.05]) { pose(0.01, u, v); let t = -1; run(6, (i) => { if (p.state === "hit") { t = i / 60; return false; } }); if (t < 0) c.hit = false; worst = Math.max(worst, t); } out.worst = worst;
+    out.unsafe = []; for (const [a, b] of [[one.x0 - X0, u0], [u1, two.x1 - X0], [UE, UE + 5], [0.3, 3.3]]) for (let i = 0; i <= 8; i++) for (const v of [-2, -0.8, 0, 0.8, 2]) { const u = a + ((b - a) * i) / 8, me = pose(0.01, u, v), x = p.x; let h = false; run(9.2, () => { if (p.state === "hit") h = true; return G.player === me; }); if (h || G.player !== me || p.x !== x || p.air) out.unsafe.push([+u.toFixed(2), v]); } c.safe = out.unsafe.length === 0;
+    // it can be read: for every class there are moments to leave the landing at from which nothing touches them, jumping what comes in their lane. Beside it, what
+    // running on through it all costs: hits, seconds
+    quiet(() => { for (const cls of ALL) { as(cls); const b = landsOf(k)[1]; let clean = 0, n = 0, most = 0, slow = 0; for (let t = 0.05; t < 2; t += 0.1) for (const jump of [true, false]) { pose(t, u0 - 0.6, 0); let hits = 0, was = "", i = run(12, () => { if (p.state === "hit" && was !== "hit") hits++; was = p.state; if (p.x > two.x0 + 0.3 && !p.air) return false; still(); if (jump) dash(b, true); else { cam.yaw = Math.PI / 2; down("fwd"); down("sprint"); } }); still(); if (jump) { n++; if (!hits) clean++; } else { most = Math.max(most, hits); slow = Math.max(slow, i / 60); } } c["clean " + cls] = clean >= 2; out[cls] = { clean: clean + "/" + n, "run on": most + " hits, " + slow.toFixed(1) + " s" }; } });
+    DF.setClass("tanker"); return all(c, out);`),
+  step("nowhere to hide", `
+    const c = {}, out = {}, Q = DF.YARD_RUSH.rollers; let k = as("tanker"); const on = (i) => w.blocks[k.way[i].b], from = () => on(7).x1, to = () => on(8).x0, run_ = w.blocks[k.way[8].via[0].wall];
+    c.built = to() - from() === 14 && Q.apart === 2.6 && rollers().length === 3 && rollers().every((h) => h.r === 0.7 && h.wide === 5 && Math.abs(h.at.v) === 4) && run_.run.z0 && run_.x0 <= from() && run_.x1 >= to();
+    c.apart = rollers().every((h, i, l) => !i || near(h.at.x - l[i - 1].at.x, Q.apart, 1e-9));
+    // on a whole floor no jump passes three so far apart untouched: the first jump when the lead is d ahead, then "spot" hops where they stand, Jump held to each
+    // landing, "on" does so sprinting and "stop" is one sprint jump, then hops. 0.2 m further apart the hop does pass them, so it is asked rightly
+    const whole = (gap) => { world([[10, 0, 0, 60, 1, 8]], { hazards: [0, 1, 2].map((i) => ({ kind: "blade", x: 24, y: 0, z: 0, r: Q.r, wide: 5, axle: "z", mv: { kind: "stream", ax: "x", len: -30, v: Q.v, ph: (i * gap) / 30 } })) }); };
+    const set = (how, d) => { DF.blocksReset(w); at(2, 0, 0, Math.PI / 2); p.state = "free"; const R = rollers(); let begun = false, up_ = false, landed = false, got = false; run(3, () => { if (R[0].at.x - p.x <= 7) return false; }); run(5, () => { if (p.state === "hit") return false; if (R[2].at.x < p.x - 1.15) { got = true; return false; }
+      if (p.air) up_ = true; else if (up_) landed = true; still(); cam.yaw = Math.PI / 2; if (how === "on" || (how === "stop" && !landed)) { down("fwd"); down("sprint"); } if (begun || R[0].at.x - p.x <= d) { begun = true; tap("jump"); } }); still(); return got; };
+    const sets = (how) => { let n = 0; for (let d = 1.2; d < (how === "spot" ? 3.9 : 5.5); d += 0.05) if (set(how, d)) n++; return n; };
+    quiet(() => { for (const cls of ALL) { DF.setClass(cls); whole(Q.apart); const r = (out[cls] = {}); for (const how of ["spot", "on", "stop"]) { r[how] = sets(how); c[cls + " " + how] = r[how] === 0; } } whole(Q.apart + 0.2); c.control = sets("spot") > 0; });
+    // a hit costs its push alone, so the whole floor of 14 m would be passed by running on through it. From the landing, at eight moments of a turn, every way but
+    // the wall ends in the lava or on the near side: the furthest they stood, and how many came through
+    const PLAY = { run: () => {}, guard: () => down("guard"), mash: () => tap("jump"), timed: (d) => { if (p.x > from() + 2.95 || d < 2.6) tap("jump"); }, edge: () => { if (p.x > from() + 2.95) tap("jump"); }, dodge: (d) => { if (d < 1.5 || p.x > from() + 2.1) tap("dodge"); }, "dodge, jump": () => tap(p.state === "dodge" ? "jump" : p.x > from() + 0.5 ? "dodge" : "lock"), "jump, dodge": () => tap(p.air ? "dodge" : p.x > from() + 2.95 ? "jump" : "lock"), behind: () => { if (rollers().some((h) => h.at.x > p.x && h.at.x - p.x < 5)) { up("fwd"); up("sprint"); } else if (p.x > from() + 2.95) tap("jump"); } };
+    const play = (how) => { let far_ = 0, ok = 0; for (let t = 0.05; t < 3.2; t += 0.4) { const me = pose(t, from() - X0 - 1, 0); run(8, () => { if (G.player !== me) return false; if (!p.air) far_ = Math.max(far_, p.x - from()); if (p.x > to() - 1 && !p.air) { ok++; return false; } still(); cam.yaw = Math.PI / 2; down("fwd"); if (how !== "guard") down("sprint"); let d = 99; for (const h of rollers()) if (h.at.x > p.x - 1.1) d = Math.min(d, h.at.x - p.x); PLAY[how](d); }); still(); } return [ok, +far_.toFixed(1)]; };
+    // the wall run, begun at twelve moments of a turn: sprinting 26 degrees off the wall and kicking off it 0.85 s in, and let run to its end
+    const along = (t, kick) => { const me = pose(t, from() - X0 - 2.4, 0.05); let ran = false, j = false, hit = false; run(5, () => { if (G.player !== me || p.state === "hit") { hit = true; return false; } if (p.x > to() && !p.air) return false; still(); down("fwd"); down("sprint"); if (p.state === "wall") { ran = true; cam.yaw = Math.PI / 2 - 0.454; if (p.wall.t >= kick) tap("jump"); } else if (ran) cam.yaw = Math.PI / 2; else { cam.yaw = Math.PI / 2 - 0.454; if (!j && 2.05 - V() <= 1.1) { tap("jump"); j = true; } } }); still(); return ran && !hit && p.x > to(); };
+    quiet(() => { for (const cls of ALL) { k = as(cls); const r = out[cls]; for (const how in PLAY) { const q = play(how); r[how] = q[1]; c[cls + " " + how] = q[0] === 0; } r.kick = r.wall = 0; for (let t = 0.05; t < 3.25; t += 0.27) { if (along(t, 0.85)) r.kick++; if (along(t, 9)) r.wall++; } c[cls + " wall run"] = r.kick >= 6; } });
+    // nowhere on the near side is out of the rollers' way but the landing, and the rails hold nobody
+    as("tanker"); c.swept = true; for (let x = from() + 0.9; x < from() + 3.1; x += 0.2) { pose(0.05, x - X0, 0); let hit = false; run(3.5, () => { if (p.state === "hit") hit = true; return !hit; }); if (!hit) c.swept = false; }
+    c.rails = [-1, 1].every((s) => { const me = pose(0.05, from() - X0 + 6, 2.05 * s, 0.3); p.air = true; down("fwd"); cam.yaw = s > 0 ? 0 : Math.PI; run(3, () => G.player === me); still(); return G.player !== me; });
+    DF.setClass("tanker"); cur(); return all(c, out);`),
   step("stones", `
     const c = {}, out = {}, k = course("stones", "yard"), rows = stonesOf(k), start = rows[0], end = rows[rows.length - 1], mids = rows.slice(1, -1);
     c.rows = mids.length >= 5 && start.length === 1 && end.length === 1; out.rows = mids.map((r) => r.sort((a, b) => a.z0 - b.z0).map((b) => (b.mv ? "x" : "O")).join(""));
@@ -178,11 +249,11 @@ export default [
     return all(c, out);`),
   step("every class", `
     const c = {}, out = {};
-    for (const cls of Object.keys(DF.CLASSES)) for (const id of YARD) { const r = drive(cls, id, null, "yard"); c[cls + " " + id] = r.ok && r.resets === 0; out[cls + " " + id] = r.why || +r.t.toFixed(1); }
+    for (const cls of Object.keys(DF.CLASSES)) for (const id of YARD) { const r = drive(cls, id, null, "yard"); c[cls + " " + id] = r.ok && r.resets <= (id === "corridor" ? 3 : 0); out[cls + " " + id] = r.why || +r.t.toFixed(1); if (id === "corridor") out[cls + " " + id] += ", over " + r.resets + ", back " + r.carried; }
     return all(c, out);`),
   step("cost", `
     // a step of the game and the camera in each course of the Yard, and of the test world beside it, walked along its way; and what a
-    // frame draws from its pad and from the middle, the player's figure in it (reported, not judged)
+    // frame draws from its pad, from half way and from the middle, the player's figure in it (reported, not judged)
     const out = {};
     for (const [world, list] of [["yard", YARD], ["course", ["gaps", "movers", "tower"]]]) {
       const frame = () => { for (let j = 0; j < 120; j++) DF.camUpdate(1 / 60); DF.render(); const s = DF.R.stats; return { draws: s.draws, tris: Math.round(s.tris) }; };
@@ -190,7 +261,8 @@ export default [
       for (const id of list) { const k = course(id, world), pad = frame(); let n = 0, t = 0, most = 0;
         for (let i = 0; i + 1 < k.way.length; i++) { const a = k.way[i], b = k.way[i + 1]; DF.courseReset(); cur(); at(a.x, a.y, a.z, Math.atan2(b.x - a.x, b.z - a.z)); down("fwd");
           for (let j = 0; j < 20; j++) { const t0 = performance.now(); DF.update(1 / 60); DF.camUpdate(1 / 60); const d = performance.now() - t0; t += d; n++; most = Math.max(most, d); } still(); }
-        out[world + " " + id] = { mean: +(t / n).toFixed(3), most: +most.toFixed(2), ...pad }; } }
+        DF.courseReset(); cur(); const half = k.way[k.way.length >> 1], on = k.way[(k.way.length >> 1) + 1]; at(half.x, half.y, half.z, Math.atan2(on.x - half.x, on.z - half.z)); const inside = frame();
+        out[world + " " + id] = { mean: +(t / n).toFixed(3), most: +most.toFixed(2), ...pad, inside: inside.draws, "inside tris": inside.tris }; } }
     return { pass: true, ...out };`),
   step("the dev menu", `
     // a button for the Yard and one for each course it has, by its name, and none for a course it does not have
@@ -201,6 +273,9 @@ export default [
     const t = document.querySelector('[data-dev-course="tower"]'); t.click(); cur(); c.test = G.course.at === "tower" && ids(w) !== YARD.join();
     return all(c);`),
   look("yard", `course(null, "yard");`, 0.3),
+  look("corridor", `course("corridor", "yard"); run(3.2);`, 0.25),
+  look("corridor-alcove", `const k = course("corridor", "yard"), h = hidesOf(k)[2], b = walls()[0]; pose(0.01, h.x - X0, h.z - Z0); run(5, () => !(b.y1 === 4.5 && b.x0 - p.x < 3.5));`, 0.25),
+  look("corridor-run", `const k = course("corridor", "yard"), q = k.way[8], h = k.way[7], o = overRun(q, h); pose(0.05, h.x - X0, h.z - Z0); run(12, () => { if (p.state === "wall" && p.wall.t > 0.3) return false; still(); o(q); }); still(); cam.yaw = Math.PI / 2;`, 0.3),
   look("stones", `course("stones", "yard");`, 0.35),
   look("lava", `const k = course("stones", "yard"), q = k.way[4], n = k.way[5]; at(q.x, q.y, q.z, Math.atan2(n.x - q.x, n.z - q.z));`, 0.5),
   look("bob", `course("bob", "yard"); run(3.9);`, 0.35),

@@ -8,11 +8,12 @@
 //   snap(list), atPad(k), mid(b)   blocks as numbers, at the course's pad, a block's middle
 //   drive(cls, id, each, world)  the class through the course on keys alone, below, the moves (a wall run, a rope, a pad) too;
 //                        on "fight" its foes and its trap are taken away first, as keys alone cannot fight. Returns
-//                        { ok, why, t, margin, k, resets }; each() is called after every step and
+//                        { ok, why, t, margin, k, resets, carried }; each() is called after every step and
 //                        may return false to stop. The class is the tanker again when it is done. A course of the Yard that
 //                        starts over is begun again, at most 3 times (resets); one of the test world has then failed.
+//                        carried is how often a stream took them back past the point they left, to go from there again (at most 6).
 // YARD is the ids of the Yard's courses as built, in order.
-export const YARD = ["stones", "bob"];
+export const YARD = ["corridor", "stones", "bob"];
 export const IDS = ["steps", "gaps", "sprint", "ledges", "tower", "movers", "rise", "fight", "walls", "ropes", "pads"];
 export const K = `
   const S = DF.COURSE_SIZES, J = DF.JUMP, IDS = ${JSON.stringify(IDS)}, YARD = ${JSON.stringify(YARD)};
@@ -26,8 +27,8 @@ export const K = `
   // keys alone and no class tool, as a player would: the camera turned to the next point of the way, the stick held, sprint where
   // the way says, and a jump at an edge, or short of a higher block: 1.5 m short of one against the block stood on, 0.75 m of
   // another. "wait" stands at the point before until the next comes within 2.5 m and a step. "bob" stands at the point before until
-  // the top stood on is 4 m or more over the next one's, then sprints and jumps at the edge. On rise, the margin of each climb: the least time, at the floor's speed, between it and the feet over it.
-  // The moves' hows ("wallrun", "rope", "pad") play the point's via in order, each { wall }, { rope } or { pad } (an index in
+  // the top stood on is 4 m or more over the next one's, then sprints and jumps at the edge. "dash" is dash(), below. On rise, the margin of each climb: the least time, at the floor's speed, between it and the feet over it.
+  // The moves' hows ("wallrun", "rope", "pad") play the point's via in order (a wall with over: true is overRun(), below), each { wall }, { rope } or { pad } (an index in
   // w.blocks or w.ropes), on keys alone. A wall: a sprint at 45 degrees to its face, along it toward the point, a jump 2.5 m
   // short of it or at the edge, the stick held so; on it, with more to come, a kick at once and the stick at what comes next. A
   // rope: a sprint at it and a jump at the edge or 3 m short; on it, the stick along the swing toward what comes next, pumping,
@@ -35,6 +36,38 @@ export const K = `
   // run asks). A pad: a sprint onto it. In the air the stick is at what comes next. moves(q)(a) is asked each step with the
   // point where it is now: true when it has held the keys, false once all is used and the walk to the point may go on, or why
   // it failed (back on the ground with some still to use).
+  // "dash": from one hiding place or landing to the next, in a lane along +x (the Yard's). One in hiding, whom no full wall (a stream over the
+  // head) can touch, waits until none can meet them on the way, 0.3 s to spare; then they sprint along the middle and turn in
+  // beside the point. What comes low (a bump, a blade in their way) is jumped 0.2 s before it meets them, and an edge with ground past it too.
+  // hidden() is whether they are in hiding, meets(a, up) whether a full wall would meet them on the way to a, the first up seconds of it a climb,
+  // soon() the seconds until something low does.
+  const walls = () => w.blocks.filter((b) => b.mv && b.mv.kind === "stream" && b.mv.high > J.body);
+  const hidden = () => walls().every((b) => p.y + J.body <= b.base.y0 || p.z + p.r <= b.z0 || p.z - p.r >= b.z1 || p.x - p.r >= b.base.x0 + b.mv.wide || p.x + p.r <= b.base.x0 + b.mv.len);
+  const meets = (a, up) => { const way = Math.abs(a.x - p.x) + Math.max(0, Math.abs(a.z - p.z) - 1), t = up + 0.15 + way / p.cls.run;
+    return walls().some((b) => { for (let s = 0; s <= t + 0.3; s += 0.05) { const m = DF.mvAt(b.mv, w.blockT + s), x = b.base.x0 + m.d, u = p.x + (a.x - p.x) * Math.max(0, Math.min(1, (s - up) / (t - up)));
+      if (m.dy > -b.mv.high + 0.01 && u + p.r + 0.2 > x && u - p.r - 0.2 < x + b.mv.wide) return true; } return false; }); };
+  const soon = () => { let t = 9; const see = (x, v) => { const g = x - p.x - p.r; if (g > -0.3) t = Math.min(t, Math.max(0, g) / (Math.max(0, p.vx) + v)); };
+    for (const b of w.blocks) if (b.mv && b.mv.kind === "stream" && b.mv.high < J.h && b.y1 > p.y + J.step && b.y0 < p.y + J.body) see(b.x0, Math.abs(DF.blockSpeed(w, b, "x")));
+    for (const h of w.hazards) if (h.kind === "blade" && h.at.y + h.r > p.y && Math.abs(h.at.z - p.z) < h.wide / 2 + p.r) see(h.at.x - h.r, Math.abs(h.at.v)); return t; };
+  const dash = (a, now) => { const up = a.y > p.y + J.step;
+    if (!now && hidden() && meets(a, up ? 0.9 : 0)) return;
+    const mid_ = w.courses.find((q) => q.id === G.course.at).pad.z, side = p.z - mid_, near_ = Math.abs(a.x - p.x) < 0.9,
+      // straight out of an alcove first, then no nearer the side walls than a body and a half
+      out = !near_ && Math.abs(side) > 2.06, dx = out ? 0.3 : a.x - p.x, dz = out ? -Math.sign(side) : (near_ ? a.z : mid_ + Math.max(-1.6, Math.min(1.6, a.z - mid_))) - p.z, l = Math.hypot(dx, dz) || 1;
+    cam.yaw = Math.atan2(dx, dz); down("fwd"); down("sprint"); if (p.air) return;
+    const drop = DF.supportAt(w, p.x + (dx / l) * 0.3, p.z + (dz / l) * 0.3, p.y + 0.01).y < p.y - J.step;
+    // a bump is let come where the jump over it would end in a hole: it only carries them back
+    const lands = [J.steer * J.air * 0.5, p.cls.run].every((v) => DF.supportAt(w, p.x + v * J.air, mid_, 0.01).y > -J.step);
+    if ((soon() <= 0.2 && (lands || a.y < p.y - J.step)) || (drop && a.y > p.y - J.step) || (up && !DF.roomAt(w, p.x + 0.2, p.z, p.y, p.r, J.body))) tap("jump"); };
+  // overRun(q, h), a wall run whose via has over: true: over rollers as wide as the corridor, from the point h before them. It waits there until one of the three
+  // ahead has gone down, sprints at 26 degrees to the wall, jumps 1.1 m short of it, kicks off it 0.85 s in, and goes on to the point; once hit it goes back to h
+  const overRun = (q, h) => { let on = 0; const i = q.via[0].wall, slant = Math.PI / 2 - 0.454; return (a) => {
+      if (p.state === "hit") on = 0;
+      if (p.state === "wall") { on = 2; cam.yaw = slant; down("fwd"); if (p.wall.t >= 0.85) tap("jump"); return; }
+      if (on === 2) { cam.yaw = Math.atan2(a.x - p.x, a.z - p.z); down("fwd"); down("sprint"); return; }
+      if (on === 0) { const dx = h.x - p.x, dz = h.z - p.z; if (Math.hypot(dx, dz) > 0.3) { cam.yaw = Math.atan2(dx, dz); down("fwd"); return; }
+        const d = w.hazards.filter((b) => b.kind === "blade" && b.wide > 3 && b.at.x > p.x).map((b) => b.at.x - p.x).sort((x, y) => x - y); if (!(d.length === 3 && d[0] < 7.5 && d[2] > 12)) return; on = 1; }
+      cam.yaw = slant; down("fwd"); down("sprint"); if (!p.air && w.blocks[i].z0 - p.r - p.z <= 1.1) tap("jump"); }; };
   const moves = (q) => { let k = 0;
     const aim = (dx, dz) => { cam.yaw = Math.atan2(dx, dz); down("fwd"); };
     const toward = (x, z) => { const dx = x - p.x, dz = z - p.z; if (Math.hypot(dx, dz) > 0.2) aim(dx, dz); };
@@ -73,29 +106,33 @@ export const K = `
     const B0 = DF.COURSE_WORLDS[world]().blocks;
     const place = (q) => { const b = w.blocks[q.b], b0 = B0[q.b]; return { x: q.x + b.x0 - b0.x0, y: q.y + b.y1 - b0.y1, z: q.z + b.z0 - b0.z0 }; };
     const off = (b, x, z) => Math.hypot(Math.max(b.x0 - x, 0, x - b.x1), Math.max(b.z0 - z, 0, z - b.z1)), gap = (a, b) => Math.max(b.x0 - a.x1, a.x0 - b.x1, b.z0 - a.z1, a.z0 - b.z1);
-    still(); DF.setClass(cls); const k = course(id, world), way = k.way, margin = [Infinity, Infinity, Infinity]; let why = "", t = 0, me = p, resets = 0;
+    still(); DF.setClass(cls); const k = course(id, world), way = k.way, margin = [Infinity, Infinity, Infinity]; let why = "", t = 0, me = p, resets = 0, carried = 0;
     if (k.foes) { G.enemies = []; G.course.trap = null; }
     const frame = () => { step(); t += 1 / 60; if (G.player !== me) return false; const r = G.course.rise;
       if (r && r.on) { const cl = k.climbs[r.i]; if (p.x >= cl.x0 && p.x <= cl.x1 && p.z >= cl.z0 && p.z <= cl.z1) margin[r.i] = Math.min(margin[r.i], (p.y - r.y) / r.v); }
       return !each || each() !== false; };
-    for (let i = 1; i < way.length && !why; i++) { const q = way[i], b = w.blocks[q.b], mv = q.via ? moves(q) : null; let n = 0, ok = false;
+    for (let i = 1; i < way.length && !why; i++) { const q = way[i], b = w.blocks[q.b], mv = q.via && !q.via[0].over ? moves(q) : null, ov = q.via && q.via[0].over ? overRun(q, way[i - 1]) : null; let n = 0, ok = false, back = false;
       if (q.how === "wait") while (n++ < 900) { const a = place(q), h = place(way[i - 1]); if (Math.hypot(a.x - p.x, a.z - p.z) < 2.5 && Math.abs(a.y - p.y) <= J.step && !p.air) break;
         still(); if (Math.hypot(h.x - p.x, h.z - p.z) > 0.3) { cam.yaw = Math.atan2(h.x - p.x, h.z - p.z); down("fwd"); } if (!frame()) break; }
       if (q.how === "bob") while (n++ < 900) { const h = place(way[i - 1]); if (!p.air && p.on && p.on.y1 - b.y1 >= 4) break;
         still(); if (Math.hypot(h.x - p.x, h.z - p.z) > 0.3) { cam.yaw = Math.atan2(h.x - p.x, h.z - p.z); down("fwd"); } if (!frame()) break; }
       n = 0;
       while (G.player === me && n++ < 900) { const a = place(q), dx = a.x - p.x, dz = a.z - p.z, d = Math.hypot(dx, dz);
-        if (!p.air && (d < 0.4 || (q.how !== "wait" && q.how !== "walk" && p.on === b && i < way.length - 1)) && Math.abs(p.y - a.y) < 0.05) { ok = true; break; }
+        // carried back past the place they left for this one, it is gone to again from the one before
+        if (q.how === "dash" && i > 1 && p.x < place(way[i - 1]).x - 3) { back = true; break; }
+        if (!p.air && (q.how === "dash" ? p.on === b && hidden() : d < 0.4 || (q.how !== "wait" && q.how !== "walk" && p.on === b && i < way.length - 1)) && Math.abs(p.y - a.y) < 0.05) { ok = true; break; }
         still(); const m = mv && mv(a); if (typeof m === "string") { why = i + " " + q.how + " " + m; break; }
         if (m) { if (!frame()) break; continue; }
+        if (q.how === "dash" || ov) { (ov || dash)(a); if (!frame()) break; continue; }
         if (d > 0.25) { cam.yaw = Math.atan2(dx, dz); down("fwd"); }
         if (["sprint", "sprintjump", "bob"].includes(q.how)) down("sprint");
         if (!p.air && ["jump", "sprintjump", "grab", "bob"].includes(q.how) && d > 0.3) { const ux = dx / d, uz = dz / d;
           if (DF.supportAt(w, p.x + ux * 0.3, p.z + uz * 0.3, p.y + 0.01).y < p.y - J.step || (a.y > p.y + J.step && off(b, p.x, p.z) <= (p.on && gap(p.on, b) < 0.05 ? 1.5 : 0.75))) tap("jump"); }
         if (!frame()) break; }
+      if (back && carried++ < 6) { i -= 2; continue; }
       if (!ok && !why) why = i + " " + q.how + (G.player !== me ? " reset" : " stuck");
       if (world === "yard" && G.player !== me && resets < 3) { resets++; why = ""; me = cur(); i = 0; } }
     still(); DF.setClass("tanker"); cur();
-    return { ok: !why, why, t, margin, k, resets };
+    return { ok: !why, why, t, margin, k, resets, carried };
   };
 `;
