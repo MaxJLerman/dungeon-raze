@@ -779,7 +779,7 @@ over. Any world of blocks may place one: nothing here knows of a course.
   - **`doorShut(b)`** is true for a fake, and for a real door not set off. `levelMake` counts a
     shut real door as a wall, as it does any still block, a fake among them. Setting one off forgets
     the levels (`levelsStale`) and the routes being walked; `blocksReset` forgets the levels
-    only if a door was open. Nothing else here may call it, as making a level again costs time.
+    only if a door was open, and `doorReset(w, b, p)`, which shuts one door alone, if it was. Nothing else here may call it, as making a level again costs time.
   - **During the half second** it takes, a door is open to routes at once but still solid: an
     enemy whose way goes through waits against it (`separate`). Sight and shots ask the block
     where it is, so they pass over its top as it sinks. To the player it is a wall until it
@@ -1108,6 +1108,14 @@ over. Any world of blocks may place one: nothing here knows of a course.
 
   **The ids and their order are fixed.** The -x side is kept for five more (a wall with a hole, a collapsing floor,
   blinking platforms, wrecking balls, crushers).
+- **No course can be skipped from the one beside it** (t73 "no way across"). The lanes are 14 to 16 m apart, so without more a jump joins them: the hands get over a gap of 8.3 m on the
+  level, and further down from a bobbing platform at its top. What keeps them apart:
+  - **Fences** (`YARD_FENCE`, `yardFence`), still walls 8.6 m over the middle, from the middle to the far end of their lane, down into the lava: one on each side of `stones` and one between `maze` and `bob`. The hands get to
+    8.1 m from a bobbing platform on its way up, and to 7.2 from a falling stone jumped from just as it is back (it comes up at 8.3 m/s, which a jump adds to itself).
+  - The maze's two outer walls, which go from its pad on past its end. The one toward the bridge is 3.5 m high, as the hands get to 3.3 m from the bridge's cannon post, 0.4 m high.
+  - The bridge's butts, 3.6 m high, over any hand from a plank (2.9 m) or a post.
+
+  **A new course, or a new thing to stand on at the side of one, is asked the same:** what is in reach from it, with the hands and the speed of what moves, and round the ends of the walls too. The test asks it of every block. Class tools are left out, as in every test of the courses.
 - **`courseKit()`** (`03i_course.js`) is what both worlds are built with: `{ list, labels, ropes, hazards, courses, add, course }`.
   `add(block)` puts down a block in the map's axes, the middle say; `course(id, name, lane, len, wide, kill, build)` makes a course,
   with its first block, pad and name sign, and calls `build(c, start)`. `courseWorld(kit, look, { spawn, spawnYaw, ways })` makes
@@ -1175,7 +1183,7 @@ over. Any world of blocks may place one: nothing here knows of a course.
     a ball is over a plank from 0.1 to 1 s after its shot. A gun's `ph` must lie between its warning and 1: over 1 it fires a whole turn early too, with a short warning.
   - From the middle a gust alone takes them 1.55 m from the plank's middle at most and a ball 1.3 m, for every class and plank, and 1.7 m is the edge of `JUMP.foot`. `WIND.v` stays as it is.
   - A ball reaches 1.35 m to each side of a plank's middle line, so who stands at its near or far edge is missed.
-  - **Each cannon has a butt over the way from it**, 2.4 m high: without one its balls would fly on for 36 m, over the stones' and the maze's lanes. The posts go down into the lava, so no block of them ends over it.
+  - **Each cannon has a butt over the way from it**, 3.6 m high, so that nobody gets onto it: without one its balls would fly on for 36 m, over the stones' and the maze's lanes. The posts go down into the lava, so no block of them ends over it.
   - Left at every 0.1 s of the 10, at a walk and steering for the next plank's middle, four classes get across each gap at 85 of 100 moments or more; the rest are a ball met (about 5 moments each time one is fired) or the last of a
     gust and a plank going the other way. It is likely easy for who walks and waits, and hard for who sprints: a sprint jump goes 5 m and a plank is 3.
 - **4 `maze`** (`YARD_MAZE`): fifteen rooms 3.6 m square inside (4 m from middle to middle), in all 20.4 m long and 12.4 m wide, walls 3.2 m high and 0.4 m thick, 16 real doors and 9 fakes, over lava. From above, the pad at the bottom,
@@ -1202,10 +1210,11 @@ over. Any world of blocks may place one: nothing here knows of a course.
     so every wrong turn is left the way it was come into.
   - **No door of a husk's opens for who keeps to the way**, so neither has to be fought. E's opens from D, and from the far half of A through the doorway between; O's from L alone. Husks may be posted (`enemies.md`).
   - **The walls stand on whole metres of the map.** A level's field has a point each metre, so a wall 0.4 m thick between two of them is no wall to an enemy's way (`levelMake`). A door is 1.8 m wide, as a husk asks for 0.75 m each side of a point in it.
-  - A wall is out of reach: a jump and the hands get to 2.9 m. Nothing to stand on lies outside the walls. The front stands 7 m out, so that its door is shut as seen from the pad.
+  - A wall is out of reach: from the maze's floor a jump and the hands get to 2.9 m. The bridge and the bobbing platforms are near enough to jump from, so see "No course can be skipped" above before either is changed. The front stands 7 m out, so that its door is shut as seen from the pad.
   - Both kinds of door are one mesh for each way a door faces. No sign but the name stands in it. The end is as wide as the maze, so it does not tell which door leads out.
+  - **Walked out of and back into, the maze has its husks made anew and their two doors shut again** (`courseFoes`, `doorReset`), as nothing else keeps a fresh one asleep. Every other door stays as it was and the clock goes on. A door the player stands in is left open.
   - **The camera.** Walked through in a line it stays behind at 3.3 m up, looking through the doorways, and the way is easy to see, on a desktop and on a phone. **Turned with a shut door or a wall at the player's back it goes up to 5.4 m and looks over
-    the walls**, so that the maze is seen from above with the player behind the wall in the see-through ring, or it comes in to 2.3 m. Shut doors look alike from there and the next rooms' husks stay hidden, but the doors that are open show. The walls are in the range
+    the walls** (to 6.5 over the outer wall by the bridge), so that the maze is seen from above with the player behind the wall in the see-through ring, or it comes in to 2.3 m, as at times in room D. **Keep the outer walls no higher than they must be:** at 3.8 m it came in at two of nine places tried, as they are at one or none. Shut doors look alike from there and the next rooms' husks stay hidden, but the doors that are open show. The walls are in the range
     of 2.2 to 3.5 m that "Known problems" names. For the owner to judge.
 - **5 `bob`** (`YARD_BOB`): three platforms 5 m long, 2.5 m up and down in 6 s, each opposite to the next, 7 m apart. At its lowest
   each is level with the start and the end, 3 m over the lava, so the first is walked onto and the last walked off as the test world's lift is. The first is there 1.5 s in.
@@ -1809,8 +1818,8 @@ over. Any world of blocks may place one: nothing here knows of a course.
   and a faked controller, and again only once let go; "walls and bumps": no room beside a wall, each hiding place held by each class for two turns, who stands still carried to the
   start, no lift out of the slot and no way up for one who rides the wall; "a way between": each leg sprinted by the Tanker from every 0.05 s of a turn (`#` there untouched, `b` touched by a wall or a bump, `x` started over);
   "blades and arrows"; "nowhere to hide": for each class hops and sprint jumps at three rollers on a whole floor, then nine ways through the stretch without the wall, and the wall run; "stones": a way by those that hold, those that fall alike but for `mv`,
-  and each stood still on; "bridge": its sizes, each gust's and shot's warning, the time between a ball and a gust the same way, where the balls end, and a gust alone and a ball alone from the middle of every plank for every class (the Tanker at 30, 60 and 120
-  steps a second); "maze, ways": a search of its rooms read from the blocks, the forks, no way round it, and its way sprinted with both husks asleep; "maze, foes": each asleep until its door opens, then through doors after the player on its own floor; "maze, looks": a real door and a
+  and each stood still on; "no way across" (about 45 s): for every class and course, a search of what a sprint jump gets onto from every block that is low or moves, and from what that leads to, at 6 or 8 moments of a mover's turn, from its edge or a step before it, round the walls' ends too; "bridge": its sizes, each gust's and shot's warning, the time between a ball and a gust the same way, where the balls end, and a gust alone and a ball alone from the middle of every plank for every class (the Tanker at 30, 60 and 120
+  steps a second); "maze, ways": a search of its rooms read from the blocks, the forks, no way round it, and its way sprinted with both husks asleep; "maze, foes": each asleep until its door opens, then through doors after the player on its own floor; "maze, back again": out to the middle and in, the husks' doors shut and no other; "maze, looks": a real door and a
   fake asked of the renderer alike; "bob": the jumps above; "every class"; "cost", printed (with what a frame draws, beside the test world); and "the dev menu". **YARD in
   `lib/course.mjs` is the ids of the courses as built**: add each there. Shots `t73-yard.png`, `t73-corridor.png`, `t73-corridor-alcove.png`
   (a wall seen as it comes), `t73-corridor-front.png` (one from the front at 8 m), `t73-corridor-run.png` (the rollers under the run), `t73-stones.png`, `t73-bridge.png`, `t73-bridge-gust.png`, `t73-maze.png`, `t73-maze-room.png`, `t73-maze-fork.png`, `t73-lava.png`, `t73-bob.png`

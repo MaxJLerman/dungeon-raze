@@ -52,11 +52,13 @@ const trapFresh = (c) => (c && c.trap ? { t: 0, x: c.trap.x, z: c.trap.z, lv: c.
 // The enemies of the course id (the one the player is at if not given), made
 // anew at their posts on their levels: the fight's foes, none on any other.
 // Made when the player walks into the course and at its every start; they
-// have no slot, so they pay no score (scorePays).
+// have no slot, so they pay no score (scorePays). A door one is posted behind is shut
+// again, as nothing else keeps it asleep; the rest of the course goes on as it was.
 function courseFoes(id = G.course && G.course.at) {
   const c = courseOf(G.world, id),
     p = G.player;
   G.enemies = c && c.foes ? c.foes.map((s) => makeEnemy(s)) : [];
+  for (const e of G.enemies) if (e.door) doorReset(G.world, e.door, p);
   // nothing of the player's may hold on to a foe that is gone
   if (p) {
     p.lock = null;

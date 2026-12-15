@@ -211,6 +211,13 @@ function blocksReset(w) {
   for (const b of w.blocks) if (b.mv) blockStart(b);
   hazardsReset(w);
 }
+// Shuts a door that has been set off, at once and alone, the clock going on. Not on the
+// body p of radius r, if one is in the doorway: it stays open then.
+function doorReset(w, b, p) {
+  if (doorShut(b) || (p && blockFar(b, p.x, p.z) < p.r)) return;
+  blockStart(b);
+  levelsStale(w);
+}
 // Moves the world's clock on and its moving blocks with it
 function blocksStep(w, dt) {
   if (!w.blocks.length) return;

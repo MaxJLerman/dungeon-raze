@@ -7,6 +7,11 @@
 // along z from -40 to 40, and the rest as COURSE_LOOK's. The courses run out from its +x
 // side; the -x side is kept for five more.
 const YARD_LOOK = { half: 76, floor: -12, ceil: 40, kill: -3, mid: 6 };
+// The walls between two courses that would be in a jump's reach of each other, high metres
+// over the middle: over the hands of one who jumps from a bobbing platform on its way up,
+// 8.1 m, or from a falling stone as it comes back, 7.2. Each stands inside its course's
+// lane, thick metres, and goes down deep metres, into the lava.
+const YARD_FENCE = { high: 8.6, thick: 0.4, deep: 5 };
 // The rushing corridor, every number a first guess. All of it is along the lane, from
 // its start: half is half its width, high its walls' height past the first landing and
 // deep how far its floor and walls go down, so that what has gone into them does not
@@ -79,7 +84,8 @@ const YARD_STONES = {
 //   every seconds apart: at is the plank it fires across and from its side (-1 or 1), and
 //   first its first shot, so timed that it never pushes the way a gust does within a second
 //   of it. Each has a post under it and a butt over the way from it, high metres high, that
-//   stops its balls, as they would fly on over the next courses.
+//   stops its balls, as they would fly on over the next courses. The post is in reach of a
+//   plank and the butt of neither, or one could stand on it and get on to the next course.
 const YARD_SWAY = {
   size: 3,
   gap: 1,
@@ -88,7 +94,7 @@ const YARD_SWAY = {
   ph: [0, 0.35, 0.7, 0.05, 0.4],
   wind: { every: 10, first: 2, half: 6, low: -1, high: 5 },
   guns: { out: 5, y: 1, every: 5, at: [{ plank: 1, from: -1, first: 5 }, { plank: 3, from: 1, first: 4.5 }] },
-  post: { long: 1.6, wide: 2, deep: 5, high: 2.4 },
+  post: { long: 1.6, wide: 2, deep: 5, high: 3.6 },
 };
 // The door maze. map is it from above, its first line the pad's side and -v at the left:
 // a room, " " or "h", is at every odd place of an odd line, cell metres from the middle of
@@ -96,14 +102,18 @@ const YARD_SWAY = {
 // fake. "h" has a husk in it, posted behind the one real door it has. way is the way
 // through, its rooms named A to O line by line from the pad's side.
 // Walls are thick and high metres, out of reach of every hand, and doors wide across and as
-// high. from is how far out the first wall is: far enough that its door is still shut as
-// seen from the pad. The walls' middles lie on whole metres of the map: a level's field
-// has a point each metre (levelMake), and a thin wall between two of them is none to it.
+// high. The two outer walls go from the pad on past the end, as the bridge is a jump from
+// both, and the one on its side is outer metres high, out of reach from its cannon's post
+// too. No higher than it must be: the camera looks over them. from is how far out the
+// first wall is: far enough that its door is still shut as seen from the pad. The walls'
+// middles lie on whole metres of the map: a level's field has a point each metre
+// (levelMake), and a thin wall between two of them is none to it.
 const YARD_MAZE = {
   from: 7,
   cell: 4,
   thick: 0.4,
   high: 3.2,
+  outer: 3.5,
   wide: 1.8,
   deep: 5,
   map: [
@@ -259,7 +269,7 @@ function yardSway(c, s) {
 // husks. The two walls along its sides run the whole way, those across it stop at them, and
 // the short ones along it stop at those across: no two overlap, or their tops would flicker.
 function yardMaze(c) {
-  const { from, cell, thick, high, wide, deep, map, way } = YARD_MAZE,
+  const { from, cell, thick, high, outer, wide, deep, map, way } = YARD_MAZE,
     t = thick / 2,
     cols = (map[0].length - 1) / 2,
     side = (cols * cell) / 2,
@@ -284,7 +294,7 @@ function yardMaze(c) {
     },
     floor = c.add(4, u1, t - side, side - t, 0, -deep),
     foes = [];
-  for (const v of [-side, side]) c.add(from - t, u1, v - t, v + t, high, -deep);
+  for (const v of [-side, side]) c.add(4, u1 + 6.8, v - t, v + t, v < 0 ? outer : high, -deep);
   map.forEach((row, i) => {
     const u = uAt(i);
     if (i % 2 === 0) {
@@ -313,6 +323,15 @@ function yardMaze(c) {
   const end = c.add(u1, u1 + 6, t - side, side - t, 0, -deep);
   c.go(u1 + 3, v, end, "walk");
   return { lava: true, foes };
+}
+
+// The wall between a course and the one beside it, on the sign side of its lane, its outer
+// face half metres from the lane's line: from the middle to the course's far end at len,
+// so that nobody gets round it either
+function yardFence(c, side, half, len) {
+  const { high, thick, deep } = YARD_FENCE,
+    [v0, v1] = side < 0 ? [-half, thick - half] : [half - thick, half];
+  c.add(0, len, v0, v1, high, -deep);
 }
 
 // The Yard
@@ -350,6 +369,7 @@ function genYard() {
     u += last;
     const end = c.add(u, u + 6, -half, half, 0);
     c.go(u + 3, v, end, "jump");
+    for (const side of [-1, 1]) yardFence(c, side, 5.9, 44);
     return { lava: true };
   });
   kit.course("bridge", "3 Swaying bridge", lane(0), 32, 7, K.kill, yardSway);
@@ -375,6 +395,7 @@ function genYard() {
     const end = c.add(u, u + 6, -W, W, 0);
     c.go(u + 0.8, 0, end, "wait");
     c.go(u + 3, 0, end, "walk");
+    yardFence(c, -1, 3.9, 40);
     return { lava: true };
   });
   return courseWorld(kit, K, {
