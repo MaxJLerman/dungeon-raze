@@ -1,9 +1,11 @@
 // Streams (docs/notes/height.md, "Obstacle pieces"): a block's place from the clock
 // at any rate, its turn with no travel, a player shoved to the near end and never
 // into it or past it, run into, squeezed, ridden, let go of as it starts over, let
-// by in an alcove and a pit, a pause, and the blocks that sway as they were.
+// by in an alcove and a pit, a pause, its sound once for each pass, and the blocks that
+// sway as they were.
 // Run with: JUMP=1 SCRIPT=$PWD/frontend/tests/t70.mjs node frontend/test.mjs smoke
-// Then look at frontend/shots/t70-wall.png (a whole wall coming) and t70-sink.png
+// Then look at frontend/shots/t70-wall.png (a whole wall coming,
+// dark with pale chevrons) and t70-sink.png
 // (the same one half down into the floor, with nothing of it through the floor).
 import { jstep } from "./lib/jump.mjs";
 
@@ -116,8 +118,8 @@ export default [
   step("pit", `
     // a pit 2 m deep and 3 m long in the corridor's floor, from z 10 to 13
     const c = {}, out = {};
-    for (const hz of HZ) { still(); world([[0, 0, 2, 5, 2, 16], [0, 0, 23.5, 5, 2, 21], ...sides, wall()], { floor: -2, half: 50 }); DF.setClass("tanker"); p = G.player; at(0.3, -2, 11.5); let bad = 0;
-      run(T(mv), () => { if (!clear()) bad++; }, hz); c["let by " + hz] = p.x === 0.3 && p.z === 11.5 && p.y === -2 && bad === 0 && !p.air;
+    for (const hz of HZ) { still(); world([[0, 0, 2, 5, 2, 16], [0, 0, 23.5, 5, 2, 21], ...sides, wall()], { floor: -2, half: 50 }); DF.setClass("tanker"); p = G.player; at(0.3, -2, 11.5); let bad = 0, heard = 0; const real = DF.SFX.rush; DF.SFX.rush = () => { heard++; };
+      try { run(T(mv), () => { if (!clear()) bad++; }, hz); } finally { DF.SFX.rush = real; } c["heard " + hz] = heard === 1; c["let by " + hz] = p.x === 0.3 && p.z === 11.5 && p.y === -2 && bad === 0 && !p.air;
       // and out of it: a jump at its near side, the ledge caught, before the next wall is there
       DF.blocksReset(w); cam.yaw = p.yaw = Math.PI; down("fwd"); run(0.2, null, hz); tap("jump"); const n = run(2.5, () => !(p.y === 0 && !p.air), hz); still(); out[hz] = [n, +p.y.toFixed(2), +p.z.toFixed(2)]; c["out " + hz] = p.y === 0 && p.z < 10 && clear(); }
     return all(c, out);`),
@@ -125,6 +127,21 @@ export default [
     const b = hall([wall()])[3]; at(0.3, 0, 14); run(2.2); const snap = () => JSON.stringify([w.blockT, b.x0, b.y0, b.z0, b.dx, b.dy, b.dz, p.x, p.y, p.z]), was = snap();
     G.manual = false; DF.show("pause"); await new Promise((r) => setTimeout(r, 1000)); const is = snap(); G.manual = true; DF.show("play"); run(0.1);
     return { pass: was === is && snap() !== was, was, is };`),
+  step("heard", `
+    // a wall is heard once in each of its turns by one it goes by or carries (and over a pit, "pit"), at any rate; not by one further off, in a pause, or for a bump. The
+    // world starts over with it unheard
+    // in place of the side walls, ground to stand on at +x
+    const side = (list) => { hall([[5.6, 0, 14, 6, 1, 40], ...list]); w.blocks.splice(1, 2); };
+    const c = {}, out = {}, real = DF.SFX.rush, at_ = []; DF.SFX.rush = () => { at_.push(w.blockT); };
+    try { for (const hz of HZ) { const go = (list, x, z, s) => { side(list); at_.length = 0; at(x, 0, z); run(s, () => { if (x > 3) { p.x = x; p.z = z; } }, hz); return at_.length; }, t = T(mv);
+      c["by " + hz] = go([wall()], 3.4, 12, t) === 1; out[hz] = +at_[0].toFixed(2); c["twice " + hz] = (run(t, () => { p.x = 3.4; p.z = 12; }, hz), at_.length === 2);
+      c["two " + hz] = go([wall(), wall({ ph: 0.7 })], 3.4, 12, t) === 2; c["carried " + hz] = go([wall()], 0, 10, t - 0.1) === 1 && p.z < 1; c["far " + hz] = go([wall()], 5.2, 12, t) === 0;
+      c["bump " + hz] = go([[0, 0.8, 24.5, 5, 0.8, 1, { ...mv, ax: "z" }]], 3.4, 12, t) === 0;
+      go([wall()], 3.4, 12, 2.6); c["over " + hz] = at_.length === 1 && (DF.blocksReset(w), run(2.6, () => { p.x = 3.4; p.z = 12; }, hz), at_.length === 2); }
+      // in the pause just before it comes
+      side([wall()]); at_.length = 0; run(out[60] - 0.1, () => { p.x = 3.4; p.z = 12; }); c.before = at_.length === 0; G.manual = false; DF.show("pause"); await new Promise((q) => setTimeout(q, 1000)); G.manual = true; c.pause = at_.length === 0; DF.show("play"); run(0.2, () => { p.x = 3.4; p.z = 12; }); c.on = at_.length === 1;
+    } finally { G.manual = true; DF.SFX.rush = real; }
+    return all(c, out);`),
   step("sway as it was", `
     const c = {}, g = DF.genCourse(), moving = g.blocks.filter((b) => b.mv), was = DF.genCourse().blocks.filter((b) => b.mv).map((b) => ({ ...b.base }));
     c.four = moving.length === 4;

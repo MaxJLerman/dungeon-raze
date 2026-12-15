@@ -281,6 +281,9 @@
     two cannot differ: the leaf with a handle on each broad side, and a frame that stays
     where the door was. A door that is down is not drawn. All of it is `MAT.BLOCK`
     (`boxFaces` writes a plain box with the right turning). First guesses.
+  - **Streams** (`streamFaces` in `07n_pieces.js`, `STREAM_LOOK`, first guesses) are movers like the rest, one draw each, but made in a look of their own, whatever world they are in:
+    **what goes by is dark plates with a pale rim and broad pale chevrons** on every side but the under one, pointing the way it goes. On the front they point down and on the
+    back up, as a mark on the ground does to the eye. They lie 0.02 m off the plates, less than the 0.05 m a sunk stream is under the ground. No still block, door, hot stone or blade is dark with pale marks: keep it so.
   - **Blades** (`w.hazards`, `bladeMesh` and `drawBlade` in `07n_pieces.js`, `BLADE_LOOK`) are drawn with them:
     **what hits is red-hot metal**, here teeth whose points glow on a dark body, a long one in rings 0.5 m wide. The
     mesh has its middle at 0 and is drawn with `R.drawMesh`'s fifth value, `spin` (`{ ax: "x" | "z", a }`), which

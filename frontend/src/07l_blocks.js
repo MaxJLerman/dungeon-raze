@@ -3,8 +3,8 @@
 // the blocks that do not move. Each moving one has a mesh of its own made as the
 // still ones are (blockFaces), at the place it was given (b.base), and is drawn
 // moved to where its clock puts it: so it has the material, the faces' turning and the
-// see-through rule of the rest. Doors, a fake too, and a stone set off are drawn by
-// 07n_pieces.js.
+// see-through rule of the rest. A stream's is made by streamFaces, in a look of its own.
+// Doors, a fake too, and a stone set off are drawn by 07n_pieces.js.
 
 // The meshes for the world they were made for: movers by block, the rising floor's
 // by climb, and the pieces' (pieceDraws). Freed when the world changes.
@@ -30,7 +30,8 @@ function blockDraws(w) {
   for (const b of w.blocks) {
     if (!b.mv || b.door) continue;
     const sink = meshSink();
-    blockFaces(sink, blockGiven(b));
+    if (b.mv.kind === "stream") streamFaces(sink, b);
+    else blockFaces(sink, blockGiven(b));
     d.movers.push({ b, mesh: sinkMesh(sink) });
   }
   d.pieces = pieceDraws(w);

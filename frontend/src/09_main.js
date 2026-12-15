@@ -1460,6 +1460,7 @@ window.DF = {
   genYard,
   YARD_LOOK,
   YARD_RUSH,
+  RUSH,
   courseOf,
   courseAt,
   enterCourse,

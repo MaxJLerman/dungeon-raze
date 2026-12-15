@@ -3,7 +3,8 @@
 // host copy never holds it, and no core file may call a name declared here. What
 // shakes and glows here is drawing alone: the block itself is where its clock says.
 
-// Every number a first guess. A stone set off shakes by shake metres until it goes,
+// Every number a first guess. Each danger has a look of its own that holds in every
+// world. A stone set off shakes by shake metres until it goes,
 // and is drawn in its hot colours with glowing cracks from then until cool seconds
 // after it fell. A door is wood with a brass handle on each side, in a pale frame
 // that stands where it was once it is down.
@@ -29,6 +30,23 @@ const STONE_LOOK = {
     out: 0.07,
     brass: hexc(0xffc94a),
     brassGlow: 0.5,
+  },
+  // what goes by as a stream is dark plates, its rim and the chevrons on every side but
+  // under it pale, out metres off the plates and as many as are nearest to cell metres
+  // each. They point the way it goes: on its front down, as a mark on the ground that
+  // comes at one does to the eye, and on its back up
+  STREAM_LOOK = {
+    ...BLOCK_LOOK,
+    edge: hexc(0xdfe9f2),
+    glow: 0.5,
+    top: hexc(0x1c222c),
+    side: hexc(0x1c222c),
+    sideZ: hexc(0x171c25),
+    under: hexc(0x10141a),
+    mark: hexc(0xdfe9f2),
+    markGlow: 0.5,
+    cell: [2.5, 1.5],
+    out: 0.02,
   },
   // what hits is red-hot metal: teeth that glow to their points (tooth metres apart
   // round the blade, as deep as root leaves of its radius), on a dark body. A long
@@ -157,6 +175,54 @@ function stoneMesh(b) {
     crack(m, e, K.wide * 0.8, 0.01);
   }
   return sinkMesh(sink);
+}
+
+// ---- streams ----
+// A block that goes as a stream into a meshSink, at the place it was given: its faces in
+// STREAM_LOOK, and the chevrons that point the way it goes
+function streamFaces(sink, b) {
+  const K = STREAM_LOOK,
+    g = blockGiven(b),
+    size = [g.x1 - g.x0, g.y1 - g.y0, g.z1 - g.z0],
+    mid = [(g.x0 + g.x1) / 2, (g.y0 + g.y1) / 2, (g.z0 + g.z1) / 2],
+    s = Math.sign(b.mv.len),
+    way = b.mv.ax === "x" ? [s, 0, 0] : [0, 0, s],
+    side = [way[2], 0, -way[0]],
+    up = [0, 1, 0],
+    neg = (v) => v.map((q) => -q),
+    long = (v) => Math.abs(v[0] * size[0] + v[1] * size[1] + v[2] * size[2]),
+    // chevrons over the face that looks along n, each pointing along p
+    marks = (n, p) => {
+      // with q as right and p as up, one who looks at the face sees it unmirrored
+      const q = [p[1] * n[2] - p[2] * n[1], p[2] * n[0] - p[0] * n[2], p[0] * n[1] - p[1] * n[0]],
+        w = long(q) - 2 * K.rim,
+        h = long(p) - 2 * K.rim,
+        nq = Math.max(1, Math.round(w / K.cell[q[1] ? 1 : 0])),
+        np = Math.max(1, Math.round(h / K.cell[1])),
+        half = (0.8 * w) / nq / 2,
+        thick = (0.36 * h) / np,
+        rise = Math.min(thick, half),
+        at = (a, e) => mid.map((m, i) => m + n[i] * (long(n) / 2 + K.out) + q[i] * a + p[i] * e);
+      // a face no wider than its rims has none
+      if (w <= 0 || h <= 0) return;
+      for (let i = 0; i < nq; i++)
+        for (let j = 0; j < np; j++) {
+          const a = ((i + 0.5) / nq - 0.5) * w,
+            e = ((j + 0.5) / np - 0.5) * h - (rise + thick) / 2,
+            quad = (c, d, f, k) => {
+              sink.tri(c, d, f, K.mark, K.markGlow, MAT.BLOCK);
+              sink.tri(c, f, k, K.mark, K.markGlow, MAT.BLOCK);
+            };
+          quad(at(a - half, e), at(a, e + rise), at(a, e + rise + thick), at(a - half, e + thick));
+          quad(at(a, e + rise), at(a + half, e), at(a + half, e + thick), at(a, e + rise + thick));
+        }
+    };
+  blockFaces(sink, g, K);
+  marks(way, neg(up));
+  marks(neg(way), up);
+  marks(side, way);
+  marks(neg(side), way);
+  marks(up, way);
 }
 
 // ---- doors ----

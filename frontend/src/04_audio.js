@@ -242,6 +242,12 @@ const SFX = (() => {
       noise(0.3, 2600, 700, 0.26, "bandpass", 3, 0.14);
       tone(0.42, 130, 92, 0.12, "sawtooth");
     },
+    // a whole wall going by: a low rush that swells and is gone, with the floor under it
+    rush() {
+      noise(0.32, 160, 700, 0.5, "bandpass", 0.8);
+      noise(0.34, 700, 140, 0.55, "bandpass", 0.8, 0.28);
+      tone(0.6, 58, 40, 0.4, "triangle");
+    },
     // a gun's arrow let go, and a cannon's ball, a deep boom
     arrow() {
       noise(0.14, 2600, 900, 0.28, "bandpass", 1.6);

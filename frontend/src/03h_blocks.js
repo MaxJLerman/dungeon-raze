@@ -46,8 +46,9 @@ const DOOR = { near: 3, t: 0.5, rattle: 1 };
 // a door that never opens ("real" goes with an mv of that kind, which gives it
 // too). A stream's mv also gets deep, how far under its place it starts and ends: its height and
 // 0.05 m, so that its top is never level with the ground it went into; wide and
-// high, its size along ax and up; turn, how many whole ways it has made; and over,
-// whether it started over in its last step.
+// high, its size along ax and up; turn, how many whole ways it has made; over,
+// whether it started over in its last step; and heard, the turn it was last heard in
+// (streamWake).
 function makeBlocks(list) {
   return list.map(([x, y, z, w, h, d, mv = null, more = {}]) => {
     const run = more.run ? more.run.split(/\s+/) : null;
@@ -80,7 +81,7 @@ function swayMv({ ax, amp, per, ph = 0 }, b) {
 }
 function streamMv({ ax, len, v, v1 = v, ph = 0, sink = STREAM.sink }, b) {
   const high = b.y1 - b.y0;
-  return { kind: "stream", ax, len, v, v1, ph, sink, deep: high + 0.05, wide: b[ax + "1"] - b[ax + "0"], high, turn: 0, over: false };
+  return { kind: "stream", ax, len, v, v1, ph, sink, deep: high + 0.05, wide: b[ax + "1"] - b[ax + "0"], high, turn: 0, over: false, heard: null };
 }
 // What goes down where it stands: top is the height of its top when up, and last
 // the clock it was set off at the last time it has come back from
@@ -198,6 +199,7 @@ function blockStart(b) {
   blockPlace(b, 0);
   b.dx = b.dy = b.dz = 0;
   if (b.mv.over) b.mv.over = false;
+  if (b.mv.kind === "stream") b.mv.heard = null;
 }
 // Starts the world's clock over, with its moving blocks and its hazards
 function blocksReset(w) {

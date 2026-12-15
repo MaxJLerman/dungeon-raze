@@ -8,7 +8,8 @@
 // t73-bob.png (each course from its pad: the pool must read as lava at a glance, and every
 // stone stand out from it; nothing may tell a stone that falls from one that holds),
 // t73-corridor.png (from its pad: the gate at the far end, a bump or a wall coming),
-// t73-corridor-alcove.png (in an alcove: the wall must be seen as it comes),
+// t73-corridor-alcove.png (in an alcove: the wall must be seen as it comes, and told from
+// the corridor), t73-corridor-front.png (8 m before the wall: chevrons down its front),
 // t73-corridor-run.png (along the wall, the rollers under it), t73-lava.png (from out on
 // the stones) and t73-doorway.png (it must read as a way through,
 // and not as a door of t71-doors.png).
@@ -24,11 +25,9 @@ const K = COURSE + `
   const wayTo = (to) => w.ways.find((q) => q.to === to);
   // the corridor (the Yard's, its lane along +x): U() and V() are where the player is in its lane, and pose puts a fresh player at (u, v) there, looking
   // down it, with its clock at t. HIDES are its four hiding places and LANDS its two landings, as points of its way; rollers() its three, the lead first.
-  // quiet(f) is f() with no sound made, as many hours of play in one step otherwise fill the page's memory with sounds
   const X0 = 6, Z0 = -30, U = () => p.x - X0, V = () => p.z - Z0, hidesOf = (k) => k.way.slice(2, 6), landsOf = (k) => k.way.slice(6, 8);
   const pose = (t, u, v, y = 0) => { still(); DF.courseReset(); cur(); run(t); at(X0 + u, y, Z0 + v, Math.PI / 2); p.state = "free"; return p; };
   const rollers = () => w.hazards.filter((h) => h.kind === "blade" && h.wide > 3).reverse();
-  const quiet = (f) => { const was = Object.entries(DF.SFX).filter(([, v]) => typeof v === "function"); for (const [k] of was) DF.SFX[k] = () => {}; try { return f(); } finally { for (const [k, v] of was) DF.SFX[k] = v; } };
   const ALL = Object.keys(DF.CLASSES), as = (cls) => { DF.setClass(cls); return course("corridor", "yard"); };
   const ids = (v) => v.courses.map((k) => k.id).join();
 `;
@@ -170,13 +169,16 @@ export default [
     // what comes up out of the slot lifts nobody over the rest: a jump over it at any moment, Jump pressed all the way, ends short of the landing, on it, a jump's way past it at most, or in the lava
     quiet(() => { let top = 0, far_ = 0; out.slot = ""; for (let t = 0.01; t < T; t += 0.1) { const me = pose(t, 25, 0); let j = false, hi = 0, f = 0; run(5, (i) => { if (G.player !== me) return false; hi = Math.max(hi, p.y); f = Math.max(f, U()); cam.yaw = Math.PI / 2; down("fwd"); if (!j && U() > 26.5) { tap("jump"); j = true; } else if (j && i % 5 === 0) tap("jump"); return !(p.x > land.x - 1 && !p.air); }); still(); top = Math.max(top, hi); far_ = Math.max(far_, f); out.slot += G.player !== me ? "x" : U() > 29.4 ? "#" : "b"; } out.top = top; out.far = far_; });
     c.lift = out.top > 4 && out.top < 5 && out.far < 34.5; c.land = /#/.test(out.slot);
+    // one who rides the wall and jumps off its top, any way and from either side, gets no hold and nothing to stand on over the floor
+    quiet(() => { out.ride = { n: 0, top: 0, up: [] }; for (const cls of ALL) { as(cls); for (let t = 0.3; t < 3.4; t += 0.3) for (const [yaw, v] of [[Math.PI, -1.9], [0, 1.9], [Math.PI / 2, 0], [-Math.PI / 2, 0]]) { const me = pose(t, 2, 0), b = walls()[0]; if (b.y1 < 4.5) continue; at((b.x0 + b.x1) / 2, b.y1, Z0 + v); p.state = "free"; run(0.06); out.ride.n++;
+      run(4, (i) => { if (G.player !== me) return false; out.ride.top = Math.max(out.ride.top, p.y); if ((p.state === "hang" && p.y > 1.4) || (!p.air && p.on && !p.on.mv && p.y > 0.1)) { out.ride.up.push([cls, +U().toFixed(1), +V().toFixed(1), +p.y.toFixed(2)]); return false; } still(); cam.yaw = yaw; down("fwd"); down("sprint"); if (i % 8 === 0) tap("jump"); }); still(); } } });
+    as("tanker"); c.ride = out.ride.n > 200 && out.ride.top > 5.5 && out.ride.up.length === 0;
     return all(c, out);`),
   step("a way between", `
-    // each leg sprinted from its point at every 0.05 s of a turn, the bumps jumped: "#" is in the next place, untouched by what took anyone back ("b", carried
-    // back; "x", started over). 0.3 s to spare is a departure that works still when made up to 0.3 s late
-    const c = {}, out = {}, k = as("tanker"), W = k.way, T = 24 * Math.log(7 / 4) / 3;
-    const leg = (i, t) => { const a = W[i], b = W[i + 1], me = pose(t, a.x - X0, a.z - Z0, a.y); let far_ = p.x, got = "?"; run(4, () => { if (G.player !== me) { got = "x"; return false; } far_ = Math.max(far_, p.x); if (p.x < far_ - 1.2) { got = "b"; return false; } if (p.on === w.blocks[b.b] && !p.air && hidden()) { got = "#"; return false; } still(); dash(b, true); }); still(); return got; };
-    quiet(() => { for (let i = 1; i <= 5; i++) { let s = ""; for (let t = 0.05; t < T; t += 0.05) s += leg(i, t); const best = Math.max(...s.split(/[^#]+/).map((q) => q.length)); out[i] = s; out["spare " + i] = +((best - 1) * 0.05).toFixed(2); c["leg " + i] = best >= 7; } });
+    // each leg sprinted from its point at every 0.05 s of a turn, the bumps jumped (openings, lib/course.mjs): "#" is in the next place with no block of the stream, wall
+    // or bump, having touched them on the way ("b" if one did, "x" started over). 0.3 s to spare is a departure that works still when made up to 0.3 s late
+    const c = {}, out = {}, k = as("tanker");
+    for (let i = 1; i <= 5; i++) { const s = openings(k, i), best = Math.min(s.length, Math.max(...(s + s).split(/[^#]+/).map((q) => q.length))); out[i] = s; out["spare " + i] = +((best - 1) * 0.05).toFixed(2); c["leg " + i] = best >= 7; }
     return all(c, out);`),
   step("blades and arrows", `
     const c = {}, out = {}, k = as("tanker"), [one, two] = landsOf(k).map((q) => w.blocks[q.b]), u0 = one.x1 - X0, u1 = two.x0 - X0, UE = w.blocks[k.way[8].b].x0 - X0, BL = w.hazards.filter((h) => h.kind === "blade" && h.wide < 1), GN = w.hazards.filter((h) => h.kind === "gun");
@@ -203,9 +205,10 @@ export default [
     // the wall ends in the lava or on the near side: the furthest they stood, and how many came through
     const PLAY = { run: () => {}, guard: () => down("guard"), mash: () => tap("jump"), timed: (d) => { if (p.x > from() + 2.95 || d < 2.6) tap("jump"); }, edge: () => { if (p.x > from() + 2.95) tap("jump"); }, dodge: (d) => { if (d < 1.5 || p.x > from() + 2.1) tap("dodge"); }, "dodge, jump": () => tap(p.state === "dodge" ? "jump" : p.x > from() + 0.5 ? "dodge" : "lock"), "jump, dodge": () => tap(p.air ? "dodge" : p.x > from() + 2.95 ? "jump" : "lock"), behind: () => { if (rollers().some((h) => h.at.x > p.x && h.at.x - p.x < 5)) { up("fwd"); up("sprint"); } else if (p.x > from() + 2.95) tap("jump"); } };
     const play = (how) => { let far_ = 0, ok = 0; for (let t = 0.05; t < 3.2; t += 0.4) { const me = pose(t, from() - X0 - 1, 0); run(8, () => { if (G.player !== me) return false; if (!p.air) far_ = Math.max(far_, p.x - from()); if (p.x > to() - 1 && !p.air) { ok++; return false; } still(); cam.yaw = Math.PI / 2; down("fwd"); if (how !== "guard") down("sprint"); let d = 99; for (const h of rollers()) if (h.at.x > p.x - 1.1) d = Math.min(d, h.at.x - p.x); PLAY[how](d); }); still(); } return [ok, +far_.toFixed(1)]; };
-    // the wall run, begun at twelve moments of a turn: sprinting 26 degrees off the wall and kicking off it 0.85 s in, and let run to its end
-    const along = (t, kick) => { const me = pose(t, from() - X0 - 2.4, 0.05); let ran = false, j = false, hit = false; run(5, () => { if (G.player !== me || p.state === "hit") { hit = true; return false; } if (p.x > to() && !p.air) return false; still(); down("fwd"); down("sprint"); if (p.state === "wall") { ran = true; cam.yaw = Math.PI / 2 - 0.454; if (p.wall.t >= kick) tap("jump"); } else if (ran) cam.yaw = Math.PI / 2; else { cam.yaw = Math.PI / 2 - 0.454; if (!j && 2.05 - V() <= 1.1) { tap("jump"); j = true; } } }); still(); return ran && !hit && p.x > to(); };
-    quiet(() => { for (const cls of ALL) { k = as(cls); const r = out[cls]; for (const how in PLAY) { const q = play(how); r[how] = q[1]; c[cls + " " + how] = q[0] === 0; } r.kick = r.wall = 0; for (let t = 0.05; t < 3.25; t += 0.27) { if (along(t, 0.85)) r.kick++; if (along(t, 9)) r.wall++; } c[cls + " wall run"] = r.kick >= 6; } });
+    // the wall run, begun at twelve moments of a turn: sprinting deg degrees off the wall and kicking off it 0.85 s in, or let run to its end (kick 9)
+    const along = (t, kick, deg) => { const me = pose(t, from() - X0 - 2.4, 0.05); let ran = false, j = false, hit = false; run(5, () => { if (G.player !== me || p.state === "hit") { hit = true; return false; } if (p.x > to() && !p.air) return false; still(); down("fwd"); down("sprint"); if (p.state === "wall") { ran = true; cam.yaw = Math.PI / 2 - (deg * Math.PI) / 180; if (p.wall.t >= kick) tap("jump"); } else if (ran) cam.yaw = Math.PI / 2; else { cam.yaw = Math.PI / 2 - (deg * Math.PI) / 180; if (!j && (2.05 - V() <= 1.1 || p.x > from() + 2.9)) { tap("jump"); j = true; } } }); still(); return ran && !hit && p.x > to(); };
+    quiet(() => { for (const cls of ALL) { k = as(cls); const r = out[cls]; for (const how in PLAY) { const q = play(how); r[how] = q[1]; c[cls + " " + how] = q[0] === 0; } const runs = (kick, deg) => { let n = 0; for (let t = 0.05; t < 3.25; t += 0.27) if (along(t, kick, deg)) n++; return n; };
+      r.kick = [20, 23, 26, 35, 45].map((deg) => runs(0.85, deg)); r.wall = runs(9, 20); c[cls + " wall run"] = r.kick[0] === 12 && r.kick[1] === 12 && r.kick[2] >= 6; } });
     // nowhere on the near side is out of the rollers' way but the landing, and the rails hold nobody
     as("tanker"); c.swept = true; for (let x = from() + 0.9; x < from() + 3.1; x += 0.2) { pose(0.05, x - X0, 0); let hit = false; run(3.5, () => { if (p.state === "hit") hit = true; return !hit; }); if (!hit) c.swept = false; }
     c.rails = [-1, 1].every((s) => { const me = pose(0.05, from() - X0 + 6, 2.05 * s, 0.3); p.air = true; down("fwd"); cam.yaw = s > 0 ? 0 : Math.PI; run(3, () => G.player === me); still(); return G.player !== me; });
@@ -248,8 +251,9 @@ export default [
     DF.setClass("tanker"); cur();
     return all(c, out);`),
   step("every class", `
+    // and no block of the corridor's stream touches any of them on the way
     const c = {}, out = {};
-    for (const cls of Object.keys(DF.CLASSES)) for (const id of YARD) { const r = drive(cls, id, null, "yard"); c[cls + " " + id] = r.ok && r.resets <= (id === "corridor" ? 3 : 0); out[cls + " " + id] = r.why || +r.t.toFixed(1); if (id === "corridor") out[cls + " " + id] += ", over " + r.resets + ", back " + r.carried; }
+    for (const cls of Object.keys(DF.CLASSES)) for (const id of YARD) { let n = 0; const r = drive(cls, id, () => { if (id === "corridor" && touched()) n++; }, "yard"); c[cls + " " + id] = r.ok && r.resets === 0 && r.carried === 0 && n === 0; out[cls + " " + id] = r.why || +r.t.toFixed(1); if (id === "corridor") out[cls + " " + id] += ", touched " + n + ", over " + r.resets + ", back " + r.carried; }
     return all(c, out);`),
   step("cost", `
     // a step of the game and the camera in each course of the Yard, and of the test world beside it, walked along its way; and what a
@@ -275,6 +279,7 @@ export default [
   look("yard", `course(null, "yard");`, 0.3),
   look("corridor", `course("corridor", "yard"); run(3.2);`, 0.25),
   look("corridor-alcove", `const k = course("corridor", "yard"), h = hidesOf(k)[2], b = walls()[0]; pose(0.01, h.x - X0, h.z - Z0); run(5, () => !(b.y1 === 4.5 && b.x0 - p.x < 3.5));`, 0.25),
+  look("corridor-front", `as("tanker"); pose(0.01, 13.6, 0); run(5, () => { p.x = X0 + 13.6; p.z = Z0; return !(walls()[0].y1 === 4.5 && walls()[0].x0 - p.x < 8); });`, 0.2),
   look("corridor-run", `const k = course("corridor", "yard"), q = k.way[8], h = k.way[7], o = overRun(q, h); pose(0.05, h.x - X0, h.z - Z0); run(12, () => { if (p.state === "wall" && p.wall.t > 0.3) return false; still(); o(q); }); still(); cam.yaw = Math.PI / 2;`, 0.3),
   look("stones", `course("stones", "yard");`, 0.35),
   look("lava", `const k = course("stones", "yard"), q = k.way[4], n = k.way[5]; at(q.x, q.y, q.z, Math.atan2(n.x - q.x, n.z - q.z));`, 0.5),

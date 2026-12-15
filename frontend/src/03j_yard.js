@@ -8,14 +8,16 @@
 // side; the -x side is kept for five more.
 const YARD_LOOK = { half: 76, floor: -12, ceil: 40, kill: -3, mid: 6 };
 // The rushing corridor, every number a first guess. All of it is along the lane, from
-// its start: half is half its width, high its walls' height and deep how far its floor
-// and walls go down, so that what has gone into them does not show under them.
+// its start: half is half its width, high its walls' height past the first landing and
+// deep how far its floor and walls go down, so that what has gone into them does not
+// show under them.
 // - walls: one stream, its blocks from from to from + long at the far end, way metres
 //   toward the start at v1 to v. One is wall high and two are bump high, evenly apart.
 // - slot: where the floor ends before the landing at land. They come up in it, as what
 //   comes up takes with it whoever stands there. gate is the height under the block
-//   over it, which keeps one lifted there from jumping on over the rest, and towers
-//   that of the walls beside it, which the corridor's own tops do not lead over.
+//   over it, which keeps one lifted there from jumping on over the rest, and towers that
+//   of the walls from the start to the landing: one who rides the wall and jumps off its
+//   top has their feet 5.8 m up, and takes hold of what is up to 1.6 m over them.
 // - hides: what they pass a player by in, alcoves back metres into the side wall and one
 //   pit down metres deep, from open to the wall at +v: long enough that one pushed into
 //   it is under the wall before they reach its other side.
@@ -37,10 +39,10 @@ const YARD_RUSH = {
   gate: 6.5,
   towers: 9,
   hides: [
-    { pit: true, u0: 7, u1: 10, side: 1 },
-    { u0: 12.4, u1: 14.4, side: -1 },
-    { u0: 17.7, u1: 19.7, side: 1 },
-    { u0: 23.1, u1: 25.1, side: -1 },
+    { pit: true, u0: 7.5, u1: 10.5, side: 1 },
+    { u0: 11.3, u1: 13.3, side: -1 },
+    { u0: 17.3, u1: 19.3, side: 1 },
+    { u0: 23.3, u1: 25.3, side: -1 },
   ],
   back: 1.4,
   open: 0.4,
@@ -101,18 +103,16 @@ function yardRush(c, s) {
     let u = 4;
     for (const h of hides) {
       if (h.pit || h.side !== side) continue;
-      wall(u, h.u0, side);
-      wall(h.u0, h.u1, side, R.high, H + R.back);
+      wall(u, h.u0, side, R.towers);
+      wall(h.u0, h.u1, side, R.towers, H + R.back);
       u = h.u1;
     }
-    const last = hides[hides.length - 1].u1;
-    if (u < last) wall(u, last, side);
-    wall(last, land + rest, side, R.towers);
+    wall(u, land + rest, side, R.towers);
   }
   c.add(slot, land, -H, H, R.towers, R.gate);
   [W.wall, W.bump, W.bump].forEach((y, i) => stream(W.from, W.from + W.long, y, 0, -W.way, W, i / 3));
   c.sign(5, 0, 4.6, "Walls " + W.v1 + " to " + W.v + " m/s");
-  hides.forEach((h, i) => c.go(h.pit ? h.u1 - 0.8 : (h.u0 + h.u1) / 2, h.pit ? (R.open + H) / 2 : h.side * (H + R.back / 2), in_[i], "dash"));
+  hides.forEach((h, i) => c.go(h.pit ? h.u1 - 1 : (h.u0 + h.u1) / 2, h.pit ? (R.open + H) / 2 : h.side * (H + R.back / 2), in_[i], "dash"));
   const one = floor(land, land + rest);
   c.mark("corridor", +(land - slot).toFixed(1), after, one, (slot + land) / 2, "Gap " + +(land - slot).toFixed(1) + " m");
   c.go(land + rest / 2, 0, one, "dash");

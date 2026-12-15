@@ -5,17 +5,31 @@
 
 // Sets off the pieces the player p is at, asked in update just before the blocks'
 // step: a falling stone they stand on or hang from, and a door they are near. Each
-// makes its sound there, so none is made far from the player.
+// makes its sound there, so none is made far from the player, and so does a stream
+// as it goes by.
 function blocksWake(w, p) {
   if (!w.blocks.length) return;
   const held = p.hang ? p.hang.b : p.on;
   for (const b of w.blocks) {
     if (b.door) doorWake(w, b, p);
+    else if (b.mv && b.mv.kind === "stream") streamWake(b, p);
     else if (b === held && b.mv && b.mv.kind === "fall" && b.began === null) {
       b.began = w.blockT;
       SFX.crack();
     }
   }
+}
+// A stream higher than the body is heard once in each of its turns, as it comes within
+// RUSH metres of it (under the DANGER.hear of all that is heard): about 0.3 s before it
+// is there, so that the sound is at its loudest as it goes by. A first guess.
+const RUSH = 2;
+function streamWake(b, p) {
+  const { high, turn, heard } = b.mv;
+  if (high <= JUMP.body || turn === heard) return;
+  const up = Math.max(b.y0 - p.y - JUMP.body, p.y - b.y1, 0);
+  if (Math.hypot(Math.max(blockFar(b, p.x, p.z) - p.r, 0), up) > RUSH) return;
+  b.mv.heard = turn;
+  SFX.rush();
 }
 // A real door opens for a player within DOOR.near whose body meets its heights; a
 // fake one rattles once each time they come within DOOR.rattle (b.close: they are)
