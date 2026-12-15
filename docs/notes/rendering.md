@@ -265,13 +265,39 @@
     much of its side; `07l_blocks.js` passes `run` too.
   - **Moving blocks** are not in the world's mesh (it cannot move). `drawBlocks`
     (`07l_blocks.js`, called once in `render` after `drawWorld`) gives each its own
-    mesh, made once per world with `blockFaces` at the middle of its way, through
+    mesh, made once per world with `blockFaces` at the place it was given (`b.base`), through
     `R.mesh(pos, col, mat)`, and draws it with `R.drawMesh(m, x, y, z)` moved to
     where its clock puts it: the world's program and uniforms, so the material, the
     turning and the see-through rule are the still blocks'. `R.freeMesh` frees them
     when the world changes. A world whose blocks all move gets one empty triangle of
     `MAT.BLOCK` in its mesh, as that byte is what picks the see-through program.
     `drawRise` draws the test world's rising floor the same way (`height.md`).
+  - **The obstacle pieces** (`07n_pieces.js`, `drawPieces`, called beside `drawBlocks`, meshes
+    made and freed with the movers' by `blockDraws`). A falling stone is an ordinary
+    mover until it is set off; then it is drawn from a second mesh (`STONE_LOOK`: a dark
+    top, hot rim and glowing cracks), shaken by up to 0.04 m until it goes, with an
+    `R.flat` over it, and cools over 1.2 s. Every door, **a fake too, though it is a still
+    block**, is left out of the world's mesh and made by `doorMeshes` (`DOOR_LOOK`), so the
+    two cannot differ, and doors of one size share their meshes: the leaf with a handle on each broad side, a frame that stays
+    where the door was, and the two in one for a door that is shut. So a door is one draw, and two for the half second it moves (`drawDoor`). Of one that is down only the frame is drawn. All of it is `MAT.BLOCK`
+    (`boxFaces` writes a plain box with the right turning). First guesses.
+  - **Streams** (`streamFaces` in `07n_pieces.js`, `STREAM_LOOK`, first guesses) are movers like the rest, one draw each, but made in a look of their own, whatever world they are in:
+    **what goes by is dark plates with a pale rim and broad pale chevrons** on every side but the under one, pointing the way it goes. On the front they point down and on the
+    back up, as a mark on the ground does to the eye. They lie 0.02 m off the plates, less than the 0.05 m a sunk stream is under the ground. No still block, door, hot stone or blade is dark with pale marks: keep it so.
+  - **Blades** (`w.hazards`, `bladeMesh` and `drawBlade` in `07n_pieces.js`, `BLADE_LOOK`) are drawn with them:
+    **what hits is red-hot metal**, here teeth whose points glow on a dark body, a long one in rings 0.5 m wide. The
+    mesh has its middle at 0 and is drawn with `R.drawMesh`'s fifth value, `spin` (`{ ax: "x" | "z", a }`), which
+    turns it by `a` about that axis through its own 0, right-handed; left out, the mesh is only moved, from a
+    matrix of its own. Its turning comes from the blocks' clock. `R.flat`s along it light the ground under it.
+  - **Guns and wind** (`07n_pieces.js`, `GUN_LOOK`, `WIND_LOOK`, first guesses): `gunMesh` is a dark barrel with a red-hot lip, its muzzle
+    at 0, and `drawGun` grows a flash in it by `gunWarn`. A cannon's ball (`drawBall`, called by the shots' loop in `07_render.js`
+    for the kind `"ball"`) is a solid red-hot sphere of `R.drawNode` in its own glow. Wind (`drawWind`) is 14 to 70 ribbons turned to the
+    camera, placed by the blocks' clock, so they stand still in a pause: short and dim for the warning, long and bright while it blows.
+  - **Lava and doorways** (`07n_pieces.js`, `LAVA_LOOK`, `WAY_LOOK`, first guesses), of the worlds of courses, made with the pieces' meshes. `lavaMesh` is
+    one mesh, so one draw: a flat glowing sheet, plates of dark crust 0.04 m over it, their corners from `hash2`, and sides of rock. `drawLava` moves it up and down by
+    0.03 m, and 14 small embers rise at most 1.6 m from it, so they stay under the tops 3 m over it. Its red is kept well off the yellow of a top's rim. It has no
+    material of its own (0), as it never hides the player. `drawWay` is a frame of pale blue stone, with no leaf or handle, round `portalGlow` (`07_render.js`),
+    which is what the hall's open portals are drawn with (`drawPortal`): **that glow means a way through, and nothing else may wear it.**
   - **Ropes and the pad's flash** (`07m_moves.js`, called in `render` beside `drawBlocks`):
     a rope is a column of thin lit boxes (`part("box")`, `R.drawNode`, set up per frame from
     a `WeakMap` of nodes per rope), not a mesh, as it bends; the flash is two `R.ring`s and

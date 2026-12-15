@@ -60,8 +60,8 @@
     between two armed mines sets both off when an enemy crosses it. `boomMine`
     sets one off and `blowMine` blows it at once; a blast sets off the mines
     inside it after `MINE.chain`. A mine keeps the level it was laid on
-    (`lv`): with the jump on, only a body within `MINE.trig` up and down of it
-    sets it off, a wire only one between its two mines' levels, and its blast
+    (`lv`): with the jump on, only a body within `MINE.trig` up and down of it,
+    and with no block between (`height.md`, "Fights"), sets it off, a wire only one between its two mines' levels, and its blast
     reaches `MINE.r` up and down (`height.md`, "Fights").
     Past `MINE.cap` the oldest goes quiet. The player never sets one off.
   - **Cave-in** (ability) is an entry in `G.caveins`. `startCaveIn(x, z, lv)`

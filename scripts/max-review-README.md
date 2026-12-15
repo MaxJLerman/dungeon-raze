@@ -55,6 +55,8 @@ The scout refuses to review when you are on a protected branch. Edit the `PROTEC
 
 Reviews are posted as one GitHub account, set by `REVIEW_ACCOUNT` in `scripts/review-scout.mjs`. The scout looks for the previous review by that account, and warns when `gh`'s active account is another one. `review-post.mjs` posts nothing under any other account: it saves the review and prints the `gh auth switch` command, then the `gh api` command that posts it.
 
+The `max-review` script in `package.json` names the same account, so change it there too.
+
 ### Default base branch
 
 The scout diffs against the base branch. Edit `DEFAULT_BASE` in `scripts/review-scout.mjs` (default: `"main"`; set at install with `--base`). When a PR exists, the PR's base branch is used instead.
@@ -82,6 +84,12 @@ In a Claude Code session:
 /max-review --full             # Force a full review (skip incremental detection)
 /max-review --no-post          # Don't post to GitHub, just report in chat
 /max-review 123 --full         # Full review of PR #123
+```
+
+From a terminal, this switches `gh` to the review account and starts Claude Code with the review. npm needs the `--` to pass flags through:
+
+```zsh
+npm run max-review -- 123 --full
 ```
 
 ### Incremental reviews

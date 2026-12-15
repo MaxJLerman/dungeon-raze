@@ -1118,6 +1118,7 @@ function genWorld(seed, big = false) {
     sounds: null,
     blocks: [],
     ropes: [],
+    hazards: [],
     floorAt: () => 0,
   };
 }

@@ -26,19 +26,20 @@ function enterBlocks(w) {
   snapCam();
 }
 
-// ---- the test world (genCourse, 03i_course.js) ----
-// G.course is { at, rise, trap } there and null in every other world
+// ---- the worlds of courses: the test world and the Obstacle Yard (COURSE_WORLDS) ----
+// G.course is { at, rise, trap, came } there and null in every other world
 // (resetRun): at, the id of the course the player last stood in, null on the
 // middle platform; rise, on the rising floor's course alone, { y, v, on, i }:
 // its top, its speed, whether it is rising and which climb it is under; trap,
 // on the fight's alone, { t, x, z, lv }: the seconds since its last slam, its
-// spot and its level.
+// spot and its level; came, whether they came by a doorway and have held the move
+// ever since, so that no doorway takes them yet.
 
-// Opens the test world, with the player at the course id's pad, or at the
-// middle with none
-function enterCourse(id = null) {
-  enterBlocks(genCourse());
-  G.course = { at: courseOf(G.world, id) ? id : null, rise: null };
+// Opens the test world, or the world of courses of another name, with the player
+// at the course id's pad, or at the middle with none
+function enterCourse(id = null, world = "course") {
+  enterBlocks(COURSE_WORLDS[world]());
+  G.course = { at: courseOf(G.world, id) ? id : null, rise: null, came: false };
   courseReset();
 }
 // The rising floor of climb i of the course c, where it starts, still
@@ -51,11 +52,13 @@ const trapFresh = (c) => (c && c.trap ? { t: 0, x: c.trap.x, z: c.trap.z, lv: c.
 // The enemies of the course id (the one the player is at if not given), made
 // anew at their posts on their levels: the fight's foes, none on any other.
 // Made when the player walks into the course and at its every start; they
-// have no slot, so they pay no score (scorePays).
+// have no slot, so they pay no score (scorePays). A door one is posted behind is shut
+// again, as nothing else keeps it asleep; the rest of the course goes on as it was.
 function courseFoes(id = G.course && G.course.at) {
   const c = courseOf(G.world, id),
     p = G.player;
   G.enemies = c && c.foes ? c.foes.map((s) => makeEnemy(s)) : [];
+  for (const e of G.enemies) if (e.door) doorReset(G.world, e.door, p);
   // nothing of the player's may hold on to a foe that is gone
   if (p) {
     p.lock = null;
@@ -68,7 +71,7 @@ function courseFoes(id = G.course && G.course.at) {
 // is recorded (the zone has no run).
 function courseReset() {
   const w = G.world,
-    at = G.course.at,
+    { at, came } = G.course,
     c = courseOf(w, at),
     pad = c ? c.pad : { x: w.spawn.x, y: w.spawnY, z: w.spawn.z, yaw: w.spawnYaw };
   blocksReset(w);
@@ -82,18 +85,38 @@ function courseReset() {
   spawnEnemies();
   if (c && c.foes) courseFoes(at);
   snapCam();
-  G.course = { at, rise: c && c.climbs ? riseFresh(c) : null, trap: trapFresh(c) };
+  G.course = { at, rise: c && c.climbs ? riseFresh(c) : null, trap: trapFresh(c), came: !!came };
 }
-// One step of the test world, after the blocks' and before the player's: a
+// The doorway of the world w the player p stands within the reach of, or undefined
+function wayUnder(w, p) {
+  if (p.air) return undefined;
+  return (w.ways || []).find((q) => sameLevel(p.y, q.y) && Math.hypot(p.x - q.x, p.z - q.z) <= COURSE_WAY.near);
+}
+// One step of a world of courses, after the blocks' and before the player's: a
 // player squeezed by a moving block, under a course's kill height or touched
-// by the rising floor starts the course over. A dead one waits for respawn.
+// by the rising floor starts the course over, and one in a doorway goes to its
+// world. Where they arrive the doorway back is right behind them, so one who backed
+// into it would go to and fro without end: none takes them again until they have let
+// the move go once (came). A dead one waits for respawn.
 function courseUpdate(dt) {
   const k = G.course;
   if (!k) return;
   const w = G.world,
     p = G.player;
+  // asked in every state, so that letting go always counts
+  if (k.came) {
+    const { f, s } = moveInput();
+    if (!f && !s) k.came = false;
+  }
   if (p.state === "dead") return;
   if (courseSqueezed(w, p)) return courseReset();
+  const way = !k.came && wayUnder(w, p);
+  if (way) {
+    SFX.cross();
+    enterCourse(null, way.to);
+    G.course.came = true;
+    return;
+  }
   // the course stood in, and its rising floor
   if (!p.air) {
     const c = courseAt(w, p.x, p.z),
@@ -153,14 +176,20 @@ const SQUEEZE_IN = 0.01;
 // middle outside it has room just off its edge, where the player's own step
 // pushes it; one it comes down on with its middle under it, in the air, has
 // room under it, and is put there now. Lips (JUMP.step) are no wall, so a player
-// beside a lift's top, or riding one, is never squeezed.
+// beside a lift's top, or riding one, is never squeezed; but a stream going down is
+// a wall until it is gone, however low (blockWall). A stream is judged by
+// the way it goes, not by its coming up or going down, and one that meets a body
+// with its side or a corner may also push it out past that, as into an alcove. A
+// falling stone is judged by its fall, as a lift is, and a door never squeezes.
 function courseSqueezed(w, p) {
   const roomFor = (o) => blockFree(w, o, p.r - SQUEEZE_IN, p.y, JUMP.body, JUMP.step) && w.fieldAt(o.x, o.z) >= p.r;
   for (const b of w.blocks) {
     const far = blockFar(b, p.x, p.z);
-    if (!b.mv || !blockWall(b, p.y, JUMP.body, JUMP.step) || far >= p.r - SQUEEZE_IN) continue;
-    const ax = b.mv.ax,
-      d = b["d" + ax];
+    if (!b.mv || b.door || !blockWall(b, p.y, JUMP.body, JUMP.step) || far >= p.r - SQUEEZE_IN) continue;
+    const ax = b.mv.kind === "fall" ? "y" : b.mv.ax,
+      stream = b.mv.kind === "stream",
+      // a stream that has just started over has no travel, but still its way
+      d = stream ? b.mv.len : b["d" + ax];
     if (ax === "y") {
       // a block going up is under the feet: it carries them
       if (d >= 0) continue;
@@ -180,7 +209,11 @@ function courseSqueezed(w, p) {
     }
     const o = { x: p.x, z: p.z };
     o[ax] = d > 0 ? b[ax + "1"] + p.r : b[ax + "0"] - p.r;
-    if (!roomFor(o)) return true;
+    if (roomFor(o)) continue;
+    if (!stream || far === 0) return true;
+    const q = { x: p.x, z: p.z };
+    blockPush(w, q, p.r, p.y, JUMP.body, JUMP.step);
+    if (!roomFor(q)) return true;
   }
   return false;
 }

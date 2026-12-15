@@ -80,10 +80,13 @@
   closed.
 - **Test world** (`[data-dev-course]`, the row under Jump, also in `30_jump.js`):
   "Test world" and one button for each course of `genCourse()`, by its name.
-  `devCourse(id = null)` (on `DF`) runs the core `enterCourse(id)`, the course's pad
+  `devCourse(id = null, world = "course")` (on `DF`) runs the core `enterCourse(id, world)`, the course's pad
   or the middle with none, and plays (`height.md`, "The test world"). The zone
   records nothing, so it sets no `DEV.run`. It works with the jump switched off too.
-- **Tuning** (the rows under Test world, `frontend/src/dev/30_jump.js`): a minus, the number and
+- **Obstacle Yard** (`[data-dev-world="yard"]`, the row under Test world): the same for the
+  Yard (`genYard()`, `height.md`, "The Obstacle Yard"), with a button for each course it has.
+  The buttons come from the world's own list, so a course built gets its own (t73).
+- **Tuning** (the rows under Obstacle Yard, `frontend/src/dev/30_jump.js`): a minus, the number and
   a plus for each of seven numbers of `JUMP` (`JUMP_TUNE`): `h` 0.05, `air` 0.05, `steer` 1,
   `late` 0.02, `early` 0.02, `reach` 0.1 and `climb` 0.05, each with its range, and seven of
   the moves' (`MOVE_TUNE`, rows `[table, key, step, least, most, what]`, the table named by a

@@ -1593,6 +1593,7 @@ function genSewer(seed) {
     sounds: null,
     blocks: [],
     ropes: [],
+    hazards: [],
     floorAt: () => 0,
   };
 }

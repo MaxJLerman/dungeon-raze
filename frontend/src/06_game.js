@@ -2456,6 +2456,9 @@ function makeEnemy(s) {
     // spawn's, else what stands highest under it, 0 in a world of no blocks.
     // y is its own leap over that
     lv: s.lv ?? (w && w.blocks.length ? supportAt(w, s.x, s.z, Infinity).y : 0),
+    // the door it is posted behind, a block, or null: nothing wakes it while that
+    // is shut (alertE). The spawn's door is its index in w.blocks.
+    door: (w && w.blocks[s.door]) || null,
     y: 0,
     yaw: s.yaw,
     hx: s.x,
@@ -3046,7 +3049,7 @@ function explode(x, z, r, dmg, post, c, lv = G.player.y) {
     if (
       Math.hypot(e.x - x, e.z - z) < r + e.r &&
       burstReaches(e, lv, r) &&
-      burstSees(x, lv + 0.8, z, e)
+      burstSees(x, lv + BLAST_H, z, e)
     )
       hitEnemy(e, dmg, post, { src: "aoe", heavy: true, fx: x, fz: z });
   }
@@ -3210,6 +3213,8 @@ function giveUp(e) {
 // the player; otherwise the enemy starts from where the player is now.
 function alertE(e, quiet, by) {
   if (e.aware || e.dead) return;
+  // one posted behind a door sleeps until it opens (makeEnemy)
+  if (e.door && doorShut(e.door)) return;
   // nothing but the boss and its fight takes notice of a player in the boss
   // chamber
   if (G.inBoss && !e.def.boss && !e.inArena) return;
@@ -3900,7 +3905,7 @@ function nearestStaggered() {
       !(NET && NET.taken(e))
     ) {
       const d = Math.hypot(e.x - p.x, e.z - p.z) - e.r;
-      if (d < bd) {
+      if (d < bd && blowOpen(e)) {
         bd = d;
         b = e;
       }
@@ -3941,7 +3946,8 @@ function aimYaw(base, range = 4.8, cone = 1.1) {
     const d = Math.hypot(e.x - p.x, e.z - p.z);
     if (d > range + e.r) continue;
     const a = Math.abs(angDiff(base, Math.atan2(e.x - p.x, e.z - p.z)));
-    if (a > cone) continue;
+    // nor one behind a wall of blocks or a shut door
+    if (a > cone || !blowOpen(e)) continue;
     const s = a * 2 + d * 0.4;
     if (s < bs) {
       bs = s;
@@ -4878,7 +4884,8 @@ function swingArcs(p, m) {
           blowReaches(e) &&
           Math.hypot(e.x - p.x, e.z - p.z) < m.range + e.r &&
           Math.abs(angDiff(p.yaw, Math.atan2(e.x - p.x, e.z - p.z))) <
-            m.arc / 2 + 0.2,
+            m.arc / 2 + 0.2 &&
+          blowOpen(e),
       ),
       d = e ? Math.max(0.8, Math.hypot(e.x - p.x, e.z - p.z) - 1.4) : 2,
       sx = -Math.cos(p.yaw) * 0.5 * m.dir,
@@ -4930,6 +4937,17 @@ function swingArcs(p, m) {
         c: c.col,
       });
   }
+}
+// The move asked for now, by touch, a controller's stick or the keys, the first of
+// them in use: f forward and s to the right of the camera, both 0 with none, and im
+// how far the stick is pushed (1 for the keys)
+function moveInput() {
+  for (const { move: m } of [TOUCH, PAD]) if (m.mag > 0) return { f: m.y, s: m.x, im: m.mag };
+  return {
+    f: (held("fwd") ? 1 : 0) - (held("back") ? 1 : 0),
+    s: (held("right") ? 1 : 0) - (held("left") ? 1 : 0),
+    im: 1,
+  };
 }
 function playerUpdate(dt) {
   const p = G.player,
@@ -5017,18 +5035,7 @@ function playerUpdate(dt) {
   }
   if (c.focusRegen) p.focus = Math.min(100, p.focus + c.focusRegen * dt);
   // input
-  let f = (held("fwd") ? 1 : 0) - (held("back") ? 1 : 0),
-    s = (held("right") ? 1 : 0) - (held("left") ? 1 : 0),
-    im = 1; // how far the touch stick is pushed
-  if (TOUCH.move.mag > 0) {
-    f = TOUCH.move.y;
-    s = TOUCH.move.x;
-    im = TOUCH.move.mag;
-  } else if (PAD.move.mag > 0) {
-    f = PAD.move.y;
-    s = PAD.move.x;
-    im = PAD.move.mag;
-  }
+  const { f, s, im } = moveInput();
   const fx = Math.sin(cam.yaw),
     fz = Math.cos(cam.yaw);
   let ix = fx * f - fz * s,
@@ -5277,9 +5284,10 @@ function playerUpdate(dt) {
         SFX.whoosh(m.heavy);
         if (m.blast) {
           const b = m.blast;
+          const d = blastAhead(p, b.d);
           explode(
-            p.x + Math.sin(p.yaw) * b.d,
-            p.z + Math.cos(p.yaw) * b.d,
+            p.x + Math.sin(p.yaw) * d,
+            p.z + Math.cos(p.yaw) * d,
             b.r,
             b.dmg,
             b.post,
@@ -5317,7 +5325,7 @@ function playerUpdate(dt) {
             Math.abs(angDiff(p.yaw, Math.atan2(dx, dz))) > m.arc / 2
           )
             continue;
-          if (!w.los(p.x, p.z, e.x, e.z)) continue;
+          if (!w.los(p.x, p.z, e.x, e.z) || !blowOpen(e)) continue;
           p.hitSet.add(e);
           hitEnemy(e, m.dmg, m.post, {
             heavy: m.heavy,
@@ -5650,17 +5658,19 @@ function playerUpdate(dt) {
   mvz *= wade;
   const x0 = p.x,
     z0 = p.z,
+    // the wind of the time the blocks' clock has just gone (06n_pieces.js)
+    [wx, wz] = windPush(w, p, w.blockT - dt, w.blockT),
     // an attack's lunge, and Leap Shot's spring back to its last step, end
     // where the ground does (bodyMove)
-    met = bodyMove(p, (mvx + p.kx) * dt, (mvz + p.kz) * dt, dt, p.state === "attack" || p.dEdge > 0, ix, iz);
+    met = bodyMove(p, (mvx + p.kx) * dt, (mvz + p.kz) * dt, dt, p.state === "attack" || p.dEdge > 0, ix, iz, wx, wz);
   // out of the dodge however it ended (its end, a light, a hit), the window is
   // LEAP_EDGE_T at most, and over as soon as the player steers
   if (p.state !== "dodge" && p.dEdge > 0) p.dEdge = il > 0 ? 0 : Math.max(0, Math.min(p.dEdge, LEAP_EDGE_T) - dt);
   // flown into a block with no stick held, the flight keeps what speed the block
   // left it, and gets none from a block that moved into it
   if (met && p.state === "air" && !(il > 0)) {
-    p.vx = clamp((p.x - x0 + p.rode.x) / dt - p.kx, Math.min(p.vx, 0), Math.max(p.vx, 0));
-    p.vz = clamp((p.z - z0 + p.rode.z) / dt - p.kz, Math.min(p.vz, 0), Math.max(p.vz, 0));
+    p.vx = clamp((p.x - x0 + p.rode.x - wx) / dt - p.kx, Math.min(p.vx, 0), Math.max(p.vx, 0));
+    p.vz = clamp((p.z - z0 + p.rode.z - wz) / dt - p.kz, Math.min(p.vz, 0), Math.max(p.vz, 0));
   }
   if (TOUCH.on && jumpOn()) runKeep(p);
   p.speed = Math.hypot(mvx, mvz);
@@ -6362,7 +6372,8 @@ function enemyUpdate(e, dt) {
           !e.hitDone &&
           e.t > 0.02 &&
           dist < a.reach + p.r &&
-          (dist < e.r + 0.9 || Math.abs(angDiff(e.yaw, toP)) < a.arc / 2)
+          (dist < e.r + 0.9 || Math.abs(angDiff(e.yaw, toP)) < a.arc / 2) &&
+          swingOpen(e)
         ) {
           e.hitDone = true;
           hurtPlayer(a.dmg, e, a);
@@ -6694,7 +6705,7 @@ function plantMine(x, z, lv = 0) {
   for (const o of G.mines) {
     if (o.fuse !== null || o.links.length >= MINE.wires) continue;
     const d = Math.hypot(o.x - x, o.z - z);
-    if (d < bd && w.los(x, z, o.x, o.z)) {
+    if (d < bd && w.los(x, z, o.x, o.z) && minesOpen(m, o)) {
       bd = d;
       best = o;
     }
@@ -6727,8 +6738,10 @@ function minesUpdate(dt) {
         !e.aloft &&
         !e.safe &&
         Math.hypot(e.x - m.x, e.z - m.z) < MINE.trig + e.r &&
-        // only a body on its level, MINE.trig up and down
-        burstReaches(e, m.lv, MINE.trig)
+        // only a body on its level, MINE.trig up and down, and one its blast
+        // would reach: not through a wall of blocks or a shut door
+        burstReaches(e, m.lv, MINE.trig) &&
+        (!G.world.blocks.length || burstSees(m.x, m.lv + BLAST_H, m.z, e))
       ) {
         boomMine(m);
         break;
@@ -6768,7 +6781,8 @@ function blowMine(m) {
     if (
       o.fuse === null &&
       Math.hypot(o.x - m.x, o.z - m.z) < MINE.r &&
-      w.los(m.x, m.z, o.x, o.z)
+      w.los(m.x, m.z, o.x, o.z) &&
+      minesOpen(m, o)
     )
       o.fuse = MINE.chain;
 }
@@ -6910,6 +6924,8 @@ function riftBodies(prev) {
     cam.yaw += a;
     cam.px = p.x;
     cam.pz = p.z;
+    // they did not go the way between the ends, so no hazard there was met (hazardsStep)
+    p.hazAt = null;
     p.iframe = Math.max(p.iframe, RIFT.safe);
     p.riftBonus = RIFT.bonusT;
     p.riftCD = RIFT.cd;
@@ -7221,13 +7237,17 @@ function projUpdate(dt) {
     // the other player's shot in a co-op run is only drawn here
     if (pr.own === "m") continue;
     if (pr.own === "e") {
-      // a shot hits the player only where it passes through them
-      if (Math.hypot(pr.x - p.x, pr.z - p.z) < 0.8 && shotMeets(pr, p.y, p.y + JUMP.body)) {
-        const res = hurtPlayer(pr.dmg, null, {
-          px: pr.x - pr.vx,
-          pz: pr.z - pr.vz,
-          proj: true,
-        });
+      // a shot hits the player only where it passes through them. A gun's has its own
+      // reach (hr, shotNear) and push (kb), and one that was dodged (past) goes by: it may take
+      // longer to than a dodge is safe
+      if (!pr.past && shotNear(pr, p, dt) && shotMeets(pr, p.y, p.y + JUMP.body)) {
+        const dodged = dodging(p),
+          res = hurtPlayer(pr.dmg, null, {
+            px: pr.x - pr.vx,
+            pz: pr.z - pr.vz,
+            proj: true,
+            kb: pr.kb,
+          });
         if (res === "parry") {
           pr.own = "p";
           pr.dmg = 30;
@@ -7255,6 +7275,7 @@ function projUpdate(dt) {
               : 0;
           }
         } else if (res !== "none" || p.iframe <= 0) pr.life = -1;
+        else if (pr.hr && dodged) pr.past = true;
       }
     } else {
       for (const e of G.enemies) {
@@ -7417,6 +7438,7 @@ function update(dt) {
   }
   if (G.grabGrace > 0) G.grabGrace = Math.max(0, G.grabGrace - dt);
   const prev = riftSnap();
+  blocksWake(G.world, G.player);
   blocksStep(G.world, dt);
   courseUpdate(dt);
   // a co-op host has no player of its own, and steps its enemies itself
@@ -7427,6 +7449,7 @@ function update(dt) {
   if (G.ward) wardUpdate(dt);
   scoreUpdate(dt);
   if (prev) riftBodies(prev);
+  hazardsStep(dt);
   projUpdate(dt);
   bombsUpdate(dt);
   caveUpdate(dt);

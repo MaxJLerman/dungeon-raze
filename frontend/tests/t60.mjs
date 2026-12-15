@@ -101,6 +101,14 @@ export default [
     const got = { blocks: fnv(snap(w0.blocks.slice(0, 78))), courses: fnv(JSON.stringify(w0.courses.slice(0, 8))), labels: fnv(JSON.stringify(w0.labels.slice(0, 39))) };
     const c = { blocks: got.blocks === "8263df67", courses: got.courses === "cbde5408", labels: got.labels === "a31621d1", plain: w0.blocks.slice(0, 78).every((b) => b.run === null && b.pad === false) };
     return all(c, got);`),
+  step("the kit", `
+    // the builder the Yard shares (courseKit) makes the test world as it was before it was taken out of genCourse: every field of
+    // its blocks, ropes, courses and signs, but the sign of the doorway to the Yard, which came with it. The hashes are 6ebfe5e's
+    const w0 = DF.genCourse(), fnv = (s) => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16); };
+    const signs = w0.labels.filter((l) => !(w0.ways || []).some((q) => q.text === l.text)), got = {};
+    for (const [k, v] of Object.entries({ blocks: w0.blocks, ropes: w0.ropes, courses: w0.courses, labels: signs })) got[k] = fnv(JSON.stringify(v));
+    const c = { blocks: got.blocks === "5e5ef003", ropes: got.ropes === "6c5efcb8", courses: got.courses === "4d027649", labels: got.labels === "75fd884f", hazards: w0.hazards.length === 0, one: w0.labels.length - signs.length === (w0.ways || []).length };
+    return all(c, { got });`),
   step("the tower", `
     const k = DF.courseOf(DF.genCourse(), "tower"), way = k.way, ys = way.map((q) => q.y), climb = Math.max(...ys) - Math.min(...ys);
     let over = 0; for (let i = 0; i < way.length; i++) for (let j = i + 1; j < way.length; j++) if (Math.hypot(way[i].x - way[j].x, way[i].z - way[j].z) < 1.5 && Math.abs(way[i].y - way[j].y) >= 3) over++;

@@ -20,7 +20,7 @@ subagent, name the notes files it must read.
 | Hall, its portals and the gate's menu, gates, run and reset, game state, main menu, screens, the leaving question (`03b`, `06`, `09`); **recipe: add a gate** | `zones.md` | t8, t9, t22, t30, t34, t35, t43 |
 | Dev menu, god mode (`frontend/src/dev/10_dev.js`) | `dev-menu.md` | t26, t26-build |
 | Actions, bindings | `input.md` | t16, t18 |
-| The jump and height: the switch, its keys and their save, `JUMP`, the player's jump, fall and ledge grab, and their camera, shadow, poses and sounds (`06i_height.js`, `07_render.js`, `09_main.js`, `frontend/src/dev/30_jump.js`); blocks and a world made of them (`03h_blocks.js`, `06j_course.js`); the air moves, the wall run, the rope and the jump pad (`06k_airmove.js`, `06l_wallrun.js`, `06m_rope.js`, `07m_moves.js`); the test world and its courses (`03i_course.js`, `06j_course.js`, `07l_blocks.js`); how high enemies' attacks and the player's reach, and bodies solid in height; enemies on their own level among blocks, and cover; the classes' moves among blocks and over gaps | `height.md`, `world.md`, `zones.md`, `input.md`, `controller.md`, `dev-menu.md`, `touch.md`, `rendering.md`, `player.md` for the jump and fall, `enemies.md` for attacks and levels, `d-enemies.md` for hooks, and `hidden-classes.md` for mines, bombs, Blink, Grapple, rifts, Drop and the cave-in | t54, t55, t56, t57, t58, t59, t60, t61, t62, t63, t64, t65, t66, t67, t68, t69, t50, t50-sheet, t10, t12, t24, t6, t20, t21, t33, t36, t9, t11, t35, t13, t16, t17, t18, t22, t26-build |
+| The jump and height: the switch, its keys and their save, `JUMP`, the player's jump, fall and ledge grab, and their camera, shadow, poses and sounds (`06i_height.js`, `07_render.js`, `09_main.js`, `frontend/src/dev/30_jump.js`); blocks and a world made of them (`03h_blocks.js`, `06j_course.js`); the air moves, the wall run, the rope and the jump pad (`06k_airmove.js`, `06l_wallrun.js`, `06m_rope.js`, `07m_moves.js`); the test world and its courses (`03i_course.js`, `06j_course.js`, `07l_blocks.js`); the obstacle pieces (streams, falling stones, doors, hazards) and the Obstacle Yard (`03j_yard.js`, `06n_pieces.js`, `07n_pieces.js`); how high enemies' attacks and the player's reach, and bodies solid in height; enemies on their own level among blocks, and cover; the classes' moves among blocks and over gaps | `height.md`, `world.md`, `zones.md`, `input.md`, `controller.md`, `dev-menu.md`, `touch.md`, `rendering.md`, `player.md` for the jump and fall, `enemies.md` for attacks, levels and foes posted behind a door, `d-enemies.md` for hooks, and `hidden-classes.md` for mines, bombs, Blink, Grapple, rifts, Drop and the cave-in | t54, t55, t56, t57, t58, t59, t60, t61, t62, t63, t64, t65, t66, t67, t68, t69, t70, t71, t72, t73, t50, t50-sheet, t10, t12, t24, t6, t20, t21, t33, t36, t9, t11, t35, t13, t16, t17, t18, t22, t26-build |
 | Touch layout and controls (`08b`, `08c`) | `touch.md` | t13, t14, t15, t19, t55 |
 | Controller (`08d`) | `controller.md` | t16, t17 |
 | Player states, damage, holds, wading; **recipes: add or tune a move, add a class**; the Healer (Mend, guardian, Stillness) | `player.md` | t6, t36 |
@@ -98,16 +98,19 @@ notes file and a row above.
   among blocks, and a test world of eleven courses, opened from the class
   screen. Built on `feat/air-moves`: a wall run, a rope swing and jump pads for
   every class, with the last three of those courses (`height.md`, "Air
-  moves"). The steppers for the numbers are in the dev menu only, and a co-op run
-  has the jump off. Every number is a first guess until the owner has played it
-  on keyboard, controller and phone and passed the feel; project 2 of
+  moves"). Built on `feat/obstacle-pieces`: parts that stream, fall, open, hit or
+  blow, and the Obstacle Yard, a second world with five courses of them, through
+  a doorway in the test world. The steppers for the numbers are in the dev menu
+  only, and a co-op run has the jump off. Every number is a first guess until the
+  owner has played it on keyboard, controller and phone and passed the feel; project 2 of
   `docs/superpowers/specs/2026-12-10-jump-and-height-design.md` comes after.
 - Next: Stage 2 of the character pipeline (the other eight classes). Stage 1's
   phone measurement passed on 2026-12-02 with the Tanker rigged and the crowd
   on (`characters.md`, "The phone measurement"), and the owner's verdict on the
   Tanker's looks is still to come, and so is the owner's verdict on the jump
   (`status.md`, `feat/jump`) and on the air moves (`status.md`,
-  `feat/air-moves`). Then the owner's verdict on the combat and a
+  `feat/air-moves`) and on the Yard's courses (`feat/obstacle-pieces`). Then the
+  owner's verdict on the combat and a
   playtest of co-op with two people (every number of the Warden for two,
   `WARDEN2`, is a first guess), then widening the game with several agents in
   parallel. The detail and the backlog are in `docs/notes/status.md`.
@@ -206,13 +209,13 @@ Each is explained in the notes file named.
 - Rubble is only ever a change to the field, and water is read only through
   `waterAt` and `bodyAt`. Readers get no rubble or zone checks. (`world.md`)
 - Height is asked only through the functions of `03h_blocks.js`,
-  `06i_height.js` and the air moves' files (`06k_airmove.js`,
-  `06l_wallrun.js`, `06m_rope.js`): every comparison of heights goes through
+  `06i_height.js`, the air moves' files (`06k_airmove.js`, `06l_wallrun.js`,
+  `06m_rope.js`) and `06n_pieces.js`: every comparison of heights goes through
   one of their band helpers (`sameLevel`, `bandMeets`, `bodyIn`, `atLevel` and
   the rest), never by hand, and the floor is never assumed to be at 0. Outside
   those files and `06j_course.js`, `w.blocks` is read only as a fast path for a
-  world without blocks (`w.blocks.length`), to draw the blocks or to pick
-  those near the camera. (`height.md`)
+  world without blocks (`w.blocks.length`), to draw the blocks, to pick
+  those near the camera or for the door a spawn names. (`height.md`)
 - Every world generator returns the same shape. Seeded generators draw in a
   fixed order, and t22 holds hashes of the results. (`world.md`, `sewer.md`)
 - New per-run state is cleared in `resetRun()`, and in `respawn` too if it must
@@ -237,7 +240,7 @@ The harness serves `frontend/dist/` over http, since a page on `file:` cannot fe
 `FILE=1` opens the page from `file:` as it once always was; `t29`, `t30` and
 `t51` run with `FILE=1`. Every build has the jump on, but the harness opens
 it with `jump=0` (the game without it) unless `JUMP=1` is given, which `t54`
-to `t69` need, and `t50` and `t50-sheet` for their jump steps, which pass as
+to `t73` need, and `t50` and `t50-sheet` for their jump steps, which pass as
 skipped without it (`height.md`).
 
 - `window.DF` exposes the internals to tests. Set `DF.G.manual = true` to stop

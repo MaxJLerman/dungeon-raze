@@ -57,7 +57,8 @@ const SFX = (() => {
     g.gain.exponentialRampToValueAtTime(peak, t + a);
     g.gain.exponentialRampToValueAtTime(0.0001, t + a + d);
   }
-  function noise(dur, f0, f1, peak, type = "bandpass", q = 1, delay = 0) {
+  // swell is how long it takes to come up to its peak
+  function noise(dur, f0, f1, peak, type = "bandpass", q = 1, delay = 0, swell = 0.008) {
     if (!ac || !on) return;
     const t = ac.currentTime + delay;
     const s = ac.createBufferSource();
@@ -69,12 +70,12 @@ const SFX = (() => {
     f.frequency.setValueAtTime(f0, t);
     f.frequency.exponentialRampToValueAtTime(Math.max(30, f1), t + dur);
     const g = ac.createGain();
-    env(g, t, 0.008, dur, peak);
+    env(g, t, swell, dur, peak);
     s.connect(f);
     f.connect(g);
     g.connect(master);
     s.start(t, Math.random() * 0.5);
-    s.stop(t + dur + 0.05);
+    s.stop(t + swell + dur + 0.05);
   }
   function tone(dur, f0, f1, peak, type = "sine", delay = 0, send = null) {
     if (!ac || !on) return;
@@ -215,6 +216,52 @@ const SFX = (() => {
     },
     wallOff() {
       noise(0.12, 600, 1500, 0.16, "bandpass", 0.9);
+    },
+    // the obstacle pieces: a stone cracking as it is set off, a door grinding down
+    // into the floor, and a fake one shaking in its frame
+    crack() {
+      noise(0.08, 3200, 900, 0.5, "bandpass", 1.4);
+      noise(0.06, 2400, 700, 0.35, "bandpass", 1.6, 0.11);
+      noise(0.42, 420, 160, 0.4, "lowpass", 0.8, 0.05);
+      tone(0.4, 85, 48, 0.32, "triangle", 0.05);
+    },
+    door() {
+      noise(0.5, 380, 170, 0.55, "bandpass", 1.1);
+      tone(0.46, 72, 44, 0.4, "sawtooth");
+      tone(0.16, 95, 40, 0.5, "sine", 0.44);
+    },
+    rattle() {
+      for (let i = 0; i < 3; i++) {
+        noise(0.05, 1500, 600, 0.32, "bandpass", 2, i * 0.09);
+        tone(0.06, 210, 150, 0.2, "square", i * 0.09);
+      }
+    },
+    // a blade as it comes close: a whirr that rises and goes by
+    blade() {
+      noise(0.16, 900, 2600, 0.2, "bandpass", 3);
+      noise(0.3, 2600, 700, 0.26, "bandpass", 3, 0.14);
+      tone(0.42, 130, 92, 0.12, "sawtooth");
+    },
+    // a whole wall going by: a low rush that swells and is gone, with the floor under it
+    rush() {
+      noise(0.32, 160, 700, 0.5, "bandpass", 0.8);
+      noise(0.34, 700, 140, 0.55, "bandpass", 0.8, 0.28);
+      tone(0.6, 58, 40, 0.4, "triangle");
+    },
+    // a gun's arrow let go, and a cannon's ball, a deep boom
+    arrow() {
+      noise(0.14, 2600, 900, 0.28, "bandpass", 1.6);
+      tone(0.1, 320, 130, 0.28, "triangle");
+    },
+    cannon() {
+      tone(0.5, 110, 30, 0.9, "sine");
+      noise(0.36, 900, 90, 0.7, "lowpass", 0.7);
+      noise(0.07, 3000, 900, 0.3, "bandpass", 0.8);
+    },
+    // one puff of a gust as hard as k, 0 to 1: they come closer together than one is
+    // long, so a gust is one rush that rises as it comes
+    gust(k = 1) {
+      noise(0.3, 280 + 320 * k, 220 + 220 * k, 0.08 + 0.26 * k, "bandpass", 0.9, 0, 0.14);
     },
     // the rope: the hands closing on it, the creak of a big swing at its peak,
     // and letting go

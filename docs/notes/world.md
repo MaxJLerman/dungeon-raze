@@ -25,7 +25,9 @@
   shape with `labels`, `spawnY` and `blockT` added. Every world also has
   `ropes`, `[]` but in a world of blocks given some (`blockWorld({ ropes })`,
   `{ x, y, z, len }` each: the top it hangs from and its length), for the rope
-  swing (`height.md`, "Air moves"). Read all three only as
+  swing (`height.md`, "Air moves"), and `hazards`, `[]` but in a world of blocks
+  given some, what only hits or pushes the player (`height.md`, "Obstacle
+  pieces"). Read all four only as
   `height.md` says. `levelOf(w, lv)` makes the ground at one height a field of
   its own, for an enemy on it, kept on `w` as `w.levels`; with no blocks it is
   `w` (`height.md`, "Enemies on their level").

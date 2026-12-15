@@ -10,7 +10,9 @@ courses (eight, and three since for the air moves) and the dev menu's steppers f
 height both ways, with bodies solid in height ("Fights"); enemies that keep to
 a level of their own among blocks and take cover from a player out of their
 reach ("Enemies on their level"); and the classes' own moves among blocks and
-over gaps ("Classes' moves").
+over gaps ("Classes' moves"). Two more projects were built on it, each with a design
+of its own: the air moves ("Air moves") and the obstacle pieces ("Obstacle pieces", "The
+Obstacle Yard").
 
 It is in every build, the published page too, since `feat/jump-live`
 (2026-12-12): the owner asked for it there to test it on a phone away from
@@ -21,22 +23,23 @@ its own. **Every
 number here is a first guess** until the owner's tuning line comes back.
 
 - **Height is asked only through the functions of `03h_blocks.js`,
-  `06i_height.js` and the air moves' files, `06k_airmove.js`, `06l_wallrun.js`
-  and `06m_rope.js`** (`supportAt`, `roomAt`, `blockWalk`, `sees3`, `levelOf`,
-  `atkReaches`, `blowReaches`, `shotMeets`, `burstReaches` and the rest, below).
+  `06i_height.js`, the air moves' files, `06k_airmove.js`, `06l_wallrun.js`
+  and `06m_rope.js`, and the obstacle pieces' `06n_pieces.js`** (`supportAt`, `roomAt`, `blockWalk`, `sees3`, `levelOf`,
+  `atkReaches`, `blowReaches`, `blowOpen`, `swingOpen`, `shotMeets`, `burstReaches` and the rest, below).
   Each answers as the flat world did when there are no blocks and the jump is off.
   - Every comparison of two heights outside those files goes through a band
     helper of `06i`, never by hand: `sameLevel(a, b)` (two levels are one, within `BLOCK_EPS`, 1 mm),
     `bandMeets(lo, hi, bot, top)` (two bands of height meet, touching counts,
-    within `BLOCK_EPS`; a point is a band with `lo` equal to `hi`), and those
+    within `BLOCK_EPS`; a point is a band with `lo` equal to `hi`), `bandGap(lo, hi, bot, top)`
+    (how far apart the two are, 0 where they meet), and those
     built on them or alike (`atLevel`, `bodyIn`, `bodiesMeet`, `atkReaches`,
     `riftMeets`). A caller keeps no tolerance of its own, such as 0.05 m.
     Inside them a comparison by hand is allowed, as the ledge's in `06i` and
     the wall run's `wallCovers` are, with `BLOCK_EPS` as its only tolerance, so
     a change to the band or its tolerance is made in those files alone.
-  - Outside `03h`, `06i`, `06j` and the air moves' `06k` to `06m`, `w.blocks` is read only as a fast path for a
-    world without blocks (`w.blocks.length`), to draw the blocks (`07l`) or to
-    pick those near the camera (`camEase`). In a world without blocks every level
+  - Outside `03h`, `06i`, `06j` and `06k` to `06n`, `w.blocks` is read only as a fast path for a
+    world without blocks (`w.blocks.length`), to draw the blocks (`07l`, `07n`), to
+    pick those near the camera (`camEase`) or for the door a spawn names (`makeEnemy`). In a world without blocks every level
     is the floor's, 0 in every world built, so the band helpers answer there as
     the old flat checks did.
 
@@ -126,12 +129,12 @@ number here is a first guess** until the owner's tuning line comes back.
 - Every world has `blocks`, empty but in a world of blocks, and `floorAt(x, z)`,
   the height of its floor, 0 but there. **Never assume it is 0.** With `blocks`
   empty each function gives the answer the world gave without it.
-- A block is `{ x0, x1, y0, y1, z0, z1, mv, dx, dy, dz, run, pad }`, made by
+- A block is `{ x0, x1, y0, y1, z0, z1, mv, dx, dy, dz, run, pad, door }`, made by
   `makeBlocks([[x, y, z, w, h, d, mv?, more?], ...])`: `x, z` its middle, `y` its
-  **top**. `more` is `{ run, pad }`, both optional: `run` names the faces a wall
+  **top**. `more` is `{ run, pad, door }`, all optional: `run` names the faces a wall
   run may use, of `"x0 x1 z0 z1"` (as `"x0 z1"`), and becomes `{ x0, x1, z0, z1 }`
   of booleans, or `null` with none; `pad` true makes its top a jump pad (`b.pad`,
-  false if not given). The field, `los`, `route`, `resolve` and `ceilAt` know
+  false if not given); `door` is `"real"` or `"fake"` (`b.door`, `null` if neither; "Obstacle pieces"). The field, `los`, `route`, `resolve` and `ceilAt` know
   nothing of it.
 
 | Function | Answer |
@@ -178,13 +181,14 @@ number here is a first guess** until the owner's tuning line comes back.
   push took under 1 ms.
 - **Moving blocks.** `mv` is `{ ax: "x" | "y" | "z", amp, per, ph }`: the block
   lies `amp * sin(TAU * (t / per + ph))` from its middle place, which is kept in
-  `mv.lo` and `mv.hi`. `blocksStep(w, dt)` moves the clock `w.blockT` on and
+  `mv.lo` and `mv.hi`. With a `kind` it moves another way ("Obstacle pieces"). Every
+  one that moves keeps `b.base`, `{ x0, y0, z0 }`, its place as given. `blocksStep(w, dt)` moves the clock `w.blockT` on and
   works each place out from it, never adding steps up, and sets `dx, dy, dz` to
   the last step's travel. **To start over call `blocksReset(w)`**, never set the
   clock yourself: it puts the clock at 0 and every block at its place for that,
   with `dx, dy, dz` 0, so nobody is carried by the jump back. `enterBlocks` does
   it, and so a respawn there. `blockSpeed(w, b, ax)` is how fast one goes along an
-  axis now. A moving block is not in the world's mesh: `drawBlocks`
+  axis now, along `"y"` too for one that sinks. A moving block is not in the world's mesh: `drawBlocks`
   (`07l_blocks.js`) draws each from a mesh of its own, made as the still ones are
   (`blockFaces`) and moved to where its clock puts it (`rendering.md`).
 
@@ -213,7 +217,9 @@ number here is a first guess** until the owner's tuning line comes back.
 - **Anything that puts the player somewhere calls `heightClear(p, y)`**, as
   `makePlayer`, `setClass`, `resetRun` and `respawn` do, or a flight or a block
   from the old place goes with them. `setClass` gives the height of what is
-  straight below them, the others the world's `spawnY`.
+  straight below them, the others the world's `spawnY`. **A rift is the exception**
+  (`riftBodies`): who goes through keeps their flight, so it does not call it and
+  forgets by itself what must not go with them (`p.hazAt`, "Obstacle pieces").
 - **Flat moves of the player go through `bodyMove` in `playerUpdate` and through
   `blockWalk` elsewhere** (a hold's pull, `separate`), never `p.x +=`. `bodyMove`
   splits the step so that no part goes over `PART` (0.25 m) on any axis, and each
@@ -273,8 +279,8 @@ number here is a first guess** until the owner's tuning line comes back.
   past falling feet catches them. This must come before support is asked for, as
   `supportAt` ignores a top over the feet.
 - **A player crushed by a moving block** is pushed out, and stays finite, but may
-  overlap it for some steps and then be thrown up to 1.8 m. In the test world the
-  squeeze rule ("The test world") acts first; in any other world of blocks nothing
+  overlap it for some steps and then be thrown up to 1.8 m. In the test world and
+  the Yard the squeeze rule ("The test world") acts first; in any other world of blocks nothing
   does.
 - **Noise.** A landing from a jump, or from `JUMP.noise` (1 m) or more, is heard
   for `NOISE_T` (0.2 s) as a sprint is, 7.5 m from behind. `landed(p, drop)` is
@@ -695,10 +701,184 @@ a state, so a pad that moves is a pad that moves. **The table is `JUMPPAD`, not 
   the wall run's `SFX.wallCatch`, `SFX.wallStep` and `SFX.wallOff`, and the rope's
   `SFX.ropeCatch`, `SFX.ropeCreak` and `SFX.ropeOff` (`04_audio.js`). A step down off a lip is silent; a jump always lands with one.
 
+## Obstacle pieces
+
+The design is `docs/superpowers/specs/2026-12-15-obstacle-pieces-design.md`. What can be
+stood on is a block whose `mv` has a `kind`. Its place comes from the clock `w.blockT`,
+as every mover's does, so it is the same at any frame rate and `blocksReset` starts it
+over. Any world of blocks may place one: nothing here knows of a course.
+
+- **`mvAt(mv, t)`** is where what moves by `mv` is: `{ d, dy, v, vy, turn }`, metres along
+  `mv.ax` and up from the place given, the speed of each, and how many whole ways a
+  stream has made. It asks `mv` alone, so it answers for what is no block too, a sway or
+  a stream (one with no `deep` does not sink).
+- **A stream**, `mv: { kind: "stream", ax: "x" | "z", len, v, v1, ph, sink }`, goes `len`
+  metres (signed) from the place given and starts over there. `v1` is its speed where it
+  starts (`v` if not given), `v` where it ends, both over 0, and between them the speed
+  falls evenly with the metres gone. `ph` is how much of its way it has behind it at
+  the clock's 0. `sink` (`STREAM.sink`, 1.5 m, a first guess) is the way over which it
+  comes up out of the ground, and goes down into it. Keep `len` at twice `sink` or more.
+  - `makeBlocks` adds `deep` (its height and 0.05 m, so that a sunk top is never level
+    with the ground), `wide`, `high`, `turn`, `over` and `heard` to it.
+  - **It looks like no other block**, wall or bump, in any world (`streamFaces`, `rendering.md`): dark plates with a pale rim and broad
+    pale chevrons that point the way it goes, down its front and up its back.
+  - **It is heard going by** (`streamWake`, `06n_pieces.js`): `SFX.rush()`, once in each turn (`mv.heard`), as a stream higher than the body comes within `RUSH` (2 m) of it,
+    about 0.3 s before it is there. A bump makes none, one sound lasts 0.6 s, and starting over clears `heard`. Not yet judged by ear.
+  - **In the step it starts over it has no travel** (`dx`, `dy`, `dz` 0, `mv.over` true,
+    asked with `streamOver(b)`), so it carries and pushes nobody. Whatever follows a
+    block by its place rather than its travel must ask `streamOver` and let go: the hang
+    (`hangRide`) and the wall run (`wallRide`) do, or it takes the player to its start.
+  - **A stream going down is a wall until it is gone**, however low (`blockWall`,
+    `blockSinks`): as a lip to be walked over, the last 0.35 m of it went into the feet
+    of the player it shoved. So nobody steps up onto one that is going down.
+  - **It sets its rider down** on the ground it goes into (`setDown`, for one who stands
+    on it and one climbing in over its top). With the feet on its top to the end they were up
+    to 0.05 m inside the block that is the floor there, and a jump in that step fell through.
+  - **The squeeze rule** judges it by the way it goes, never by its rise or fall. A lip is no
+    wall to the rule, but a stream going down is one, however low (`courseSqueezed` asks `blockWall`). One whose
+    push takes a body out past its side, as into an alcove, has not squeezed it.
+  - **For dungeon makers.** A player shoved is moved by the push out of blocks, so a
+    stream must go less than the body's radius (0.45 m) in the longest step. That is 0.025 s
+    (`frame` splits any over 0.022), so 18 m/s would do it: **under 9 m/s** is a margin, chosen so that
+    it holds at the 20 steps a second the tests also ask. The squeeze rule runs only with `G.course`, so in the test world and the Yard: in a world without it a
+    player pinned by a stream is left in it, as by any moving block. A stream 4.5 m high
+    comes up at 21 m/s, and a jump off its top then adds that: start it where nobody can
+    stand. The ground it sinks into hides only as deep as it is: a 4.5 m wall under a
+    floor 1 m thick shows below it.
+- **What waits to be set off** (a falling stone, a door) has `b.began`, the clock when it
+  was, or `null`. Its place is still worked out from the clock, from `blockT - began`
+  (`blockClock`), so it is the same at any rate. `blocksReset` sets `began` to `null`, which
+  puts stones up and doors shut. `blocksWake(w, p)` (`06n_pieces.js`), in `update` just
+  before `blocksStep`, is the one thing that sets one off. Ask a place at another time
+  with `mvAt(b.mv, seconds since began)`, never with the clock itself.
+- **A falling stone**, `mv: { kind: "fall" }` (`FALLER`, first guesses), is set off by a player
+  who stands on it (`p.on`) or hangs from it (`p.hang.b`), and by nothing else: not by one
+  beside it, over it or running along its side. It holds for `shake` (0.5 s), falls at the
+  player's own gravity to `depth` (5 m) under its place, and from `gone` (4 s) after its fall
+  began comes up over `up` (0.6 s). Then `began` is `null`, so one who still stands on it sets it
+  off again.
+  - **The player goes down with it**, on their feet or hanging, and can jump off at any
+    moment: a block going down takes nothing off a jump. A course's kill height must be
+    within `depth` of the stone's top, or they stand there and are carried back up.
+  - **On its way back it carries or passes whoever it meets** (`stoneLifts`). It comes up at
+    8.3 m/s: up to 0.21 m in the game's longest step (0.025 s) and 0.42 m at the 20 a second
+    the tests also ask, more than a lip. So it does not rest on the lip's rule: one whose feet it comes past is
+    put on top, in the air or on the ground, and so is one at its side with no room to be
+    pushed out to (`jamOn`). Anyone else at its side is pushed out. One who rises faster,
+    as a jump off it does, is left alone (`stoneLeft`): without that its top, over their feet until
+    their own step is made, threw them out of its side.
+  - Where it goes into ground less than `depth` down it sets its rider down there (`setDown`).
+  - **The squeeze rule** judges its fall as a lift's: one that comes down on a player who has no
+    way out from under it starts them over. Without `G.course` nothing does, and they
+    are pushed out from under it.
+  - **For dungeon makers.** A jump off one on its way up adds its 8.3 m/s, so it goes about
+    5.9 m up. Leave 1.8 m free over its place. Enemies' levels leave it out, so no enemy walks on one.
+- **A door**, `mv: { kind: "door" }` (`DOOR`, first guesses), is set off by a player within `near` (3 m)
+  of its footprint whose body meets its heights (`blockMeets`), so one on a floor above or
+  on its top does not open it, **and who could see it** (`doorSeen`). It goes down evenly over `t` (0.5 s), its height and
+  0.05 m, and stays there. **A fake** is a still block with `more.door` `"fake"`: it never
+  moves, and rattles each time the player comes within `rattle` (1 m), by the same rule.
+  - **`doorSeen(w, b, p)`**: a line from the player's eyes (`EYE_H`, 1.6 m over the feet, so it rises with a jump) to the side of the door they are on, at the eyes' height held to the
+    door's, meets no block but the door itself. It is asked to the point of the door nearest to them and to the middle of that side, and one clear line is enough. So none opens or
+    rattles through a wall or round a corner, and from in front, along its wall, over a low block and in a jump it does. Two doors face to face across a room 4 m square both open for
+    one who stands in the middle, and one through an open doorway opens too, within `near`. It is asked after the distance, as it is the dear part (about 5 us a step for each shut door behind a wall near the player in the maze, on the owner's Mac).
+    Rock is not asked, only blocks. A fake that has rattled does not ask again until they leave its 1 m.
+  - **`doorShut(b)`** is true for a fake, and for a real door not set off. `levelMake` counts a
+    shut real door as a wall, as it does any still block, a fake among them. Setting one off forgets
+    the levels (`levelsStale`) and the routes being walked; `blocksReset` forgets the levels
+    only if a door was open, and `doorReset(w, b, p)`, which shuts one door alone, if it was. Nothing else here may call it, as making a level again costs time.
+  - **During the half second** it takes, a door is open to routes at once but still solid: an
+    enemy whose way goes through waits against it (`separate`). Sight and shots ask the block
+    where it is, so they pass over its top as it sinks. To the player it is a wall until it
+    is gone, as a sinking stream is. Once down it is under the floor and is neither wall
+    nor ledge to anyone.
+  - **An enemy posted behind one**: a spawn's `door` is the door's index in `w.blocks`
+    (`enemies.md`). A fake's index makes one that never wakes.
+  - **For dungeon makers.** A sprint from `near` gets to a door about 0.2 s before it is
+    down. Once down it is still a block, as deep in the ground as it was high, so leave no room under it.
+- **Seen and heard** (`07n_pieces.js`, `rendering.md`). The shake and the glow are drawing alone:
+  the block holds still until it falls. `SFX.crack()`, `SFX.door()` and `SFX.rattle()` are made in
+  `blocksWake` as the player sets a piece off, so never from more than 3 m away.
+- **Hazards** (`w.hazards`, `06n_pieces.js`) are what only hits or pushes: no blocks, so nothing
+  stands on one, is stopped by it or sees it, and enemies are left alone. `[]` in every
+  generator but `blockWorld({ hazards })`. `makeHazards` copies those given and fills in,
+  once, what they leave out: `dmg` 0, the kind's own (`HAZARD_FILL`) and what `mvAt` needs
+  of a bare `mv`.
+  - `HAZARDS[kind]` is `{ reset(h), step(h, w, p, dt) }`. `hazardsStep(dt)` runs in `update` just
+    before `projUpdate`, after the player's own step; `hazardsReset(w)` is called by `blocksReset`. They
+    run on `w.blockT`, so **a world with hazards must have blocks**.
+  - **Every hit goes through `hazardHit(h, p, px, pz)`**: `hurtPlayer` with the hazard's own `dmg` and
+    `kb`, the push away from `(px, pz)`, and then `h.cd`, `DANGER.again` (0.8 s) in which that one
+    cannot hit again. `"none"` (god mode, dead, a close-up) starts no `h.cd`, **but a hit met in a dodge's safe
+    time does**: a blade takes up to 0.55 s to go by a body and a dodge is safe for 0.15 s, so
+    without it the blade dodged perfectly then hit (the Tanker, 25 of 37 perfect dodges at 5 m/s).
+  - **The player's way is asked too.** `p.hazAt` is where they were at the end of the last
+    `hazardsStep`, and what lies between it and where they are now is met. **What puts the player somewhere
+    must clear it**, or every blade on the line between is met: `heightClear` does, and `riftBodies` does it itself,
+    as a rift keeps their flight and so does not call `heightClear`. What moves the player with neither (the
+    seal's door, the crocodile's pushes, the dev menu's scenes) is only in worlds without blocks, so without hazards.
+- **A blade**, `{ kind: "blade", x, y, z, r, wide, axle: "x" | "z", mv, dmg, kb }`, is a cylinder round a level
+  axle `wide` long, its middle at `x, y, z` (`y` the floor's height for one half sunk). `mv` is a sway or a
+  stream, or left out for one that stands still; a stream sinks `2 * r`. A roller is one with a long axle.
+  `h.at` is its middle now.
+  - It meets the body when its span comes within `p.r` of the player and its circle meets the
+    rectangle `p.r` each way and `JUMP.body` high (`bladeGap`, 0). It is asked along the way the two went
+    against each other in the step, in parts of `BLADE_PART` (0.25 m), so none is passed through at any rate.
+    In a step in which its stream starts over it is asked only where it is.
+  - **The push is the way it travels**, whichever side of it the player is on; one with no speed on the flat
+    pushes off its axle to their side. A guard must face where it comes from.
+  - `SFX.blade()` is made once each time it comes within `BLADE.near` (4 m) of the player.
+    `DANGER.hear` (20 m) is for what is heard from further off.
+  - **For dungeon makers.** Half sunk with `r` 0.7 it is jumped, also from a stand. Three rollers at
+    4 m/s, measured for all nine classes over 63 moments each, 60 steps a second: no sprint jump clears them
+    at 2.5 to 3 m apart, but **hops on the spot, one over each, do at 2.7 m or more** (each has 0.08 s to be
+    timed in), and at 2.5 and 2.6 m nothing did. A wall run from 26 degrees off the wall passes over three
+    3 m apart; from 45 degrees the Tanker's run comes down on one of them unless they kick off.
+  - **A blade or a roller bars nobody's way by itself.** It does no damage, pushes once and then goes on through them during
+    `DANGER.again`. On a whole floor of 14 m every class passed three rollers 2.6 m apart by sprinting on (5 to 7 s), with the guard
+    up (8 s) or dodging (1 to 4 s). Where a roller must not be passed, take the floor away under it, for further than a jump goes.
+- **When a gun fires and a gust begins**: each time the clock passes `(n + ph) * every`
+  (`hazardRounds`), so a bigger `ph` is later. Nothing comes round for a time before the clock's 0 or at it:
+  with `ph` 0 the first is at `every`. The warning runs up to that moment (`hazardWarn`, 0 to 1), so
+  **`ph * every` must be at least the warning**, or the first after a start over has less of one.
+- **A gun**, `{ kind: "gun", shot: "arrow" | "ball", x, y, z, yaw, every, ph, lv, dmg }` (`GUN`, first guesses), fires from
+  its muzzle `(x, y, z)` along `yaw`. It counts its shots (`h.shots`), so each time passed is fired once at any step.
+  - **A shot is the game's own**, in `G.projs`, flown and judged by `projUpdate`: `own: "e"`, `src: null`, `dmg` 0,
+    `lv` the gun's level, and three fields of its own. `hr` is its reach on the flat (0.8 m for any other shot), `kb`
+    its push, and `past` is set once it is dodged. Shots of the game's enemies have none and are as they were.
+  - One with `hr` is asked all along its step (`shotNear`, in parts of `SHOT_PART`, 0.1 m), so it hits alike at any rate, **and only
+    from where no block stands between it and the player** (`blockRay`, from the shot to their middle, at its height held within the
+    body). Its reach is wider than the body (0.45 m), so without that a ball hits a player behind a wall up to 0.4 m thick. Other shots do not ask. One met in a dodge's safe
+    time goes by for good: a ball takes 0.2 s to pass a player and a dodge is safe for 0.15 s.
+  - Parried it is the player's, as any shot: 30 damage, back the way it came, as there is no shooter. Through a
+    rift it is the player's too, but keeps its own `dmg`, so with 0 it only adds posture. Until then enemies are let be.
+  - It is seen a step late at most, and moves in the step it is fired in, as `hazardsStep` comes before `projUpdate`.
+  - **For dungeon makers.** Put the muzzle flush with a block's face or out of it, never inside, or each shot stops at once; the
+    barrel runs back 1.35 m (a cannon) or 0.54 m (an arrow's gun) from it. A wall of any thickness
+    shelters a player from it. `lv` must be the level of the ground it fires
+    over: a player standing on that is met whatever the shot's height (`shotMeets`). An arrow 1 m up is jumped. A standing
+    player is moved about 0.6 m by an arrow and 1.25 m by a ball. One that meets nothing flies `GUN.life` (4 s: 72 m, 36 m).
+- **Wind**, `{ kind: "wind", x0, x1, y0, y1, z0, z1, dx, dz, v, every, ph }` (`WIND`, first guesses), blows in gusts toward `(dx, dz)`,
+  which must be of length 1: `blow` (1.5 s), climbing to `v` over `ramp` (0.3 s) and falling over the last. `every` must be over
+  `warn + blow` (2.5 s).
+  - **`windPush(w, p, t0, t1)`** is how far it moves the player between two clocks, `[x, z]` in metres: the exact area
+    (`windBlown`), so it is the same at any rate. `playerUpdate` asks it for the step the clock has just made. In the air all of it, 3 m a gust,
+    and on the ground `ground` (0.5) of it, 1.5 m, as the player is at that step.
+  - None outside the box (their middle on the flat, any of their body in height), rooted, or in a state of `AFLOAT`: a ledge, a
+    wall run, a rope. God mode does not stop it, as it is no hit.
+  - **It is a way, not a speed.** `bodyMove` takes it apart from the rest (`wx`, `wz`), so it meets blocks as any move does but is in no
+    take-off speed (`p.topV`, `p.vx`), pad's throw or wall run, nor held by `knockHold`. The speed kept after flying into a block has it
+    taken off. Whatever else comes to read how far `bodyMove` went must take it off too.
+  - It moves a player off an edge, and they fall with no speed of their own.
+- **Heard**: `hazardHeard`, within `DANGER.hear` (20 m, height counted) of the muzzle or the box. `SFX.arrow()`, `SFX.cannon()`, and
+  `SFX.gust(k)`, one short puff every `WIND.puff` (0.15 s) from the warning to the gust's end, so that no sound goes on in a pause. Not
+  yet judged by ear.
+- The pieces are tested by `t70`, `t71` and `t72`, and played in the Obstacle Yard, which `t73` tests.
+
 ## A world of blocks
 
-- `blockWorld({ half, floor, ceil, list, spawn, spawnYaw, labels, ropes })` (40, 0,
-  30, none, the middle, 0, none, none) returns an open square world, `half` metres each way
+- `blockWorld({ half, floor, ceil, list, spawn, spawnYaw, labels, ropes, hazards })` (40, 0,
+  30, none, the middle, 0, none, none, none) returns an open square world, `half` metres each way
   from the middle, with every field `genWorld` returns, and `labels`, `spawnY`
   and `blockT`. `spawn` is `{ x, z, y }`, and `y` becomes `spawnY`, 0 if not given
   whatever the floor's height. Labels are as the hall's (`zones.md`).
@@ -738,12 +918,16 @@ a state, so a pad that moves is a pad that moves. **The table is `JUMPPAD`, not 
   fixed:** the tests drive every course from its `way`, and the three are 9 to 11,
   after the eight, whose blocks, pads, boxes and signs did not move (t60).
 - A course is `{ id, name, pad: { x, y, z, yaw }, box, kill, way, marks }`, `rise`
-  has `climbs`, and `fight` has `foes` and `trap`. A course's `build` may return
+  has `climbs`, and `fight` has `foes` and `trap` (in the Yard, `maze` has `foes` and all five `lava`). A course's `build` may return
   its own `box` (the fight's is wider than its lane, toward +z, where nothing
   lies). `courseOf(w, id)` and `courseAt(w, x, z)` (by `box`) find
   one. A course is built in its lane's own axes (`courseLane`: `u` out from the
   middle, `v` to the right), so its blocks and a mover's axis come out straight to
-  the map's.
+  the map's. What builds it, `courseKit()`, is shared with the Obstacle Yard, and
+  `courseWorld` makes the world of it (below).
+- **The doorway** to the Yard stands on the middle at `(0, 0, -8)`, 8 m behind the spawn
+  (`w.ways`, "The Obstacle Yard"). It is drawn and is no block, so the test world's blocks,
+  ropes, courses and other signs are as they were (t60 "the kit", by their hashes).
 - **`way`** is the line through it, `{ x, y, z, how, b }`: `how` is how to get to the
   point from the one before (`walk`, `sprint`, `jump`, `sprintjump`, `grab` or
   `wait`), `b` the index in `w.blocks` of what it stands on. A point on a moving
@@ -784,7 +968,8 @@ a state, so a pad that moves is a pad that moves. **The table is `JUMPPAD`, not 
   60 steps a second (t60; the moves themselves are checked the same at 30, 60 and 120 in
   t66 to t69, the courses are not driven at 30 or 120). Built in a lane's axes, a block's `run` names its
   faces in them too (`u0`, `u1`, `v0`, `v1`, the face at that end, facing out), and
-  `courseLane`'s `block` turns them into the map's; `c.rope(u, v, y, len)` adds a rope.
+  `courseLane`'s `block` turns them into the map's; `c.rope(u, v, y, len)` adds a rope, and
+  `c.hazard(h)` a hazard ("The Obstacle Yard").
   **Every runnable face is one block, and no two runnable blocks touch**: on a wall of
   touching runnable tiles a run ends at a tile's end and `wallSame` refuses the next.
   - 9 `walls`: a runnable wall beside a 5.5 m gap; a pit of 8.5 m between two runnable
@@ -835,11 +1020,11 @@ a state, so a pad that moves is a pad that moves. **The table is `JUMPPAD`, not 
   between level tops. The tanker needs its hands for both; faster classes may land
   on their feet, as the design sizes gaps for the slowest class. No course has a
   gap meant for the hands of every class: that would take 7.5 m (the ledge grab).
-- **`G.course`** is `{ at, rise, trap }` in the test world and `null` in every other
+- **`G.course`** is `{ at, rise, trap, came }` in the test world and the Yard and `null` in every other
   (`resetRun`). `at` is the course last stood in (by its `box`, asked only on the
   ground, so a fall keeps it), `null` on the middle. `trap` is the fight's (below),
-  `null` elsewhere. `enterCourse(id = null)` opens a fresh test world at that
-  course's pad, or the spawn.
+  `null` elsewhere. `came` is the doorways' ("The Obstacle Yard"). `enterCourse(id = null, world = "course")` opens a fresh test world (or, with
+  `"yard"`, the Yard: `COURSE_WORLDS`) at that course's pad, or the spawn.
 - **Starting over.** `courseReset()` puts the moving blocks at their clock's 0
   (`blocksReset`), the rising floor at its start, and a fresh player (`makePlayer`,
   as a respawn there always made) at the pad of `at`, or the spawn: full health,
@@ -891,7 +1076,7 @@ a state, so a pad that moves is a pad that moves. **The table is `JUMPPAD`, not 
   x, z, lv }`, its clock run by `trapStep` in `courseUpdate`. Its sign says "Slam
   every 4 s"; nothing else marks the spot between slams.
 - The dev menu's row under Jump opens it: "Test world" and a button for each course
-  (`devCourse(id)`, `dev-menu.md`).
+  (`devCourse(id, world)`, `dev-menu.md`), and the row under that the Yard.
 - **Measured** on the owner's Mac, headless, a step of the game and the camera
   (`update` and `camUpdate`) walking each course's way: 0.02 to 0.05 ms on average,
   0.2 to 0.4 ms at worst (t60's last step prints it). `blocksLine`'s crack filling did not
@@ -911,9 +1096,153 @@ a state, so a pad that moves is a pad that moves. **The table is `JUMPPAD`, not 
   1.97 s for the ranger. With 2 m steps the ranger ran past them and died on the
   last climb.
 
+## The Obstacle Yard (`frontend/src/03j_yard.js`)
+
+- **A second world of courses**, for the obstacle pieces, in every build. `genYard()` makes it as `genCourse` makes
+  the test world, and everything said there of a course, its `way`, its signs, starting over and the squeeze holds here: the same
+  code runs both (`06j_course.js`). `courseUpdate` and `courseReset` never ask which of the two it is.
+- **Layout** (`YARD_LOOK`, first guesses). A middle platform 12 m wide along z from -40 to 40, its top at 0. The player starts at
+  z -30, facing +z, with the doorway back 8 m behind them. The courses run toward +x, each in the lane `courseLane(6, z, 1, 0)`.
+  `kill` is -3 and the floor -12, so a stone, which sinks 5 m, never leaves anyone riding it.
+
+| Id | Sign | z |
+| --- | --- | --- |
+| `corridor` | 1 Rushing corridor | -30 |
+| `stones` | 2 Falling stones | -14 |
+| `bridge` | 3 Swaying bridge | 0 |
+| `maze` | 4 Door maze | 16 |
+| `bob` | 5 Bobbing platforms | 32 |
+
+  **The ids and their order are fixed.** The -x side is kept for five more (a wall with a hole, a collapsing floor,
+  blinking platforms, wrecking balls, crushers).
+- **No course can be skipped from the one beside it** (t73 "no way across"). The lanes are 14 to 16 m apart, so without more a jump joins them: the hands get over a gap of 8.3 m on the
+  level, and further down from a bobbing platform at its top. What keeps them apart:
+  - **Fences** (`YARD_FENCE`, `yardFence`), still walls 8.6 m over the middle, from the middle to the far end of their lane, down into the lava: one on each side of `stones` and one between `maze` and `bob`. The hands get to
+    8.1 m from a bobbing platform on its way up, and to 7.2 from a falling stone jumped from just as it is back (it comes up at 8.3 m/s, which a jump adds to itself).
+  - The maze's two outer walls, which go from its pad on past its end. The one toward the bridge is 3.5 m high, as the hands get to 3.3 m from the bridge's cannon post, 0.4 m high.
+  - The bridge's butts, 3.6 m high, over any hand from a plank (2.9 m) or a post.
+
+  **A new course, or a new thing to stand on at the side of one, is asked the same:** what is in reach from it, with the hands and the speed of what moves, and round the ends of the walls too. The test asks it of every block. Class tools are left out, as in every test of the courses.
+- **`courseKit()`** (`03i_course.js`) is what both worlds are built with: `{ list, labels, ropes, hazards, courses, add, course }`.
+  `add(block)` puts down a block in the map's axes, the middle say; `course(id, name, lane, len, wide, kill, build)` makes a course,
+  with its first block, pad and name sign, and calls `build(c, start)`. `courseWorld(kit, look, { spawn, spawnYaw, ways })` makes
+  the world. It moves the points of a `way` that lie on a moving block to where the clock's 0 puts it, so a block
+  may have any `ph`.
+- **In a lane's axes everything is the lane's, and is turned into the map's** (t73 "the lane's axes", for all four ways a lane can run):
+  - a mover's `ax` is `"u"`, `"v"` or `"y"`, with a sway's `amp` and a stream's `len` signed along it. A fall and a door have none.
+  - `c.hazard(h)` returns its index. A blade or a gun is at `u, v` (and `y`); a blade's `axle` is `"u"` or `"v"` and its `mv` as a
+    block's; a gun's `yaw` is 0 along `u`, and a quarter turn is toward **-v**, as a yaw turns to the left. Wind has its box as
+    `u0, u1, v0, v1` (and `y0, y1`) and its way as `du, dv`.
+- **Doorways**: `w.ways`, `[{ x, y, z, yaw, to, text }]`, on both worlds. A player on the ground, at its level and within
+  `COURSE_WAY.near` (1 m) of its middle, goes to the world `to` (a name of `COURSE_WORLDS`), to its spawn, at once (`wayUnder`, in `courseUpdate`).
+  Going through makes a fresh world and a fresh player, as `enterCourse` does. **Having arrived, no doorway takes the
+  player until they have let the move go once** (`G.course.came`, set in `courseUpdate` as they go through, kept by `courseReset`, cleared in any state
+  once `moveInput()` is nothing, whether keys, a controller's stick or touch). Each doorway is straight behind its world's spawn, so without it one who
+  holds Back goes to and fro every 1.3 s. Letting go while in the doorway is enough to go through. A world opened from a menu starts with it
+  clear. Still keep a doorway metres from every spawn and pad. `yaw` is the way its
+  front looks. Its sign is 3.9 m over its foot.
+- **Lava**: a course with `lava: true` (from its `build`) has a pool drawn at its `kill` over its `box`, with sides of rock down to the floor. It is a drawing alone: what
+  starts the player over is `kill`. Keep the box's sides off the planes of the course's outer walls, or the two flicker.
+- **1 `corridor`** (`YARD_RUSH`): 5 m wide between walls 5 m high (9 m along the first stretch), over lava. Three stretches, each with 3 m of landing after it that nothing reaches.
+  - *Walls and bumps*: one stream of three, a wall 4.5 m high and two bumps of 0.8 m, 24 m toward the start at 7 down to 4 m/s, a turn of 4.48 s. Four hiding
+    places, at most 6 m apart: a pit 2 m deep and 3 m long, then three alcoves on sides in turn, the first 0.8 m after the pit. A wall carries whoever stands in its way to the
+    start, on their feet; on the pit's side it drops them into the pit, which is 3 m long so that they are under the wall in time.
+  - **The slot and the gate.** The floor ends 2.8 m before the landing and the walls come up in that gap, as one that comes up (21 m/s) throws whoever stands there:
+    over a whole floor it threw a player 20 m up, past the next stretch. The block over the slot, from 6.5 m up, stops one thrown at 4.7 m. They may then land on the wall, ride it
+    and jump off its top, 5.8 m up, with their hands 1.6 m over that. So the side walls are 9 m high from the start to the landing: on walls of 5 m they could stand for good.
+    Do the same for any tall stream that a player can get to the start of.
+  - **Every leg can be run untouched**, by the bumps too. The Tanker's openings in a turn of 4.48 s, the longest of each leg: start to pit 0.5 s, pit to first alcove 0.6, then 1.25, 0.6 and, over the
+    slot to the landing, 0.45. The other classes have as much to 0.05 s, but the Healer and the Sapper from the second alcove to the third, 0.5. **The way out of the pit is the one to keep**: the climb takes 0.75 s and the next block is 1.5 s behind the last, so
+    with the first alcove 1 m or more after the pit there was an opening of 0.1 s at most. A bump is best jumped 0.2 s before it comes from a stand and 0.27 s at a sprint.
+  - *Blades and arrows*, 10 m: a blade in each of three lanes, out of step, and an arrow gun across each end. Stood still on, it hits within 2.3 s. Left at the right
+    moment it is crossed untouched (Tanker 12 of 20 moments, Ranger 17). **It cannot be failed**: who runs on through it is over in 3 s with 3 hits at most.
+  - *Nowhere to hide*, 14 m: three rollers 2.6 m apart and a wall to run along. **The floor is out for 8 m of it**, 3 m from the landing, with two rails under the rollers that hold nobody: on
+    a whole floor the rollers were passed without the wall (above). Dodging alone does not pass it now.
+    The wall run passes for every class, at a slant and **with a jump off the wall before it ends**. Measured from 32 moments of a turn, sprinting from the landing's middle; how many came
+    through, with the jump 0.55 / 0.7 / 0.85 / 0.95 s in, and with none (the run ends by itself at 1 s):
+
+    | Degrees off the wall | Ranger | Most classes (Fighter) | Healer | Tanker |
+    | --- | --- | --- | --- | --- |
+    | 20 | 32 / 32 / 32 / 15, 7 | 32 / 32 / 32 / 16, 0 | 32 / 32 / 32 / 14, 0 | 26 / 32 / 32 / 14, 0 |
+    | 23 | 32 / 32 / 32 / 16, 0 | 23 / 32 / 32 / 16, 0 | 18 / 32 / 32 / 15, 0 | 14 / 22 / 32 / 16, 0 |
+    | 26 | 25 / 32 / 32 / 15, 0 | 13 / 23 / 32 / 16, 0 | 12 / 18 / 25 / 16, 0 | 10 / 13 / 20 / 9, 0 |
+    | 35 | 10 / 13 / 20 / 8, 0 | 1 / 9 / 10 / 2, 0 | 0 / 7 / 10 / 2, 0 | 0 / 1 / 7 / 1, 0 |
+    | 45 | 0 / 1 / 7 / 2, 0 | 0 / 0 / 0 / 0, 0 | 0 / 0 / 0 / 0, 0 | 0 / 0 / 0 / 0, 0 |
+
+    So it is forgiving at 20 to 23 degrees, where the jump may come anywhere from 0.7 to 0.85 s (for the Tanker at 23, 0.85), and hard from 30 on. **Without the jump** only some runs at 20 degrees pass:
+    the Ranger 7, the Assassin and the Enforcer 6, the Mage and the Riftwalker 4 of 32, the rest none.
+  - From an alcove the camera shows a wall from 9 m off and more. From the pit a bump ahead can hide it.
+- **2 `stones`** (`YARD_STONES`): seven rows of three stones 2.5 m square, then an end block. Gaps of 1.5, 1.5, 2, 2, 2.5, 2 and 2.5 m, then 2.
+  Each row has at least one that holds, 2.5 m at most (slantwise too) from one that holds in the row before. The first row's middle one falls, so whoever walks
+  straight on learns what the course is. A falling one differs from the rest by its `mv` alone: never give it a size, a height or a colour of its own.
+  Stood still on it starts the course over 1.1 s later; one who jumps on at once may cross by any of them.
+- **3 `bridge`** (`YARD_SWAY`, first guesses but for the sizes the design gives): five planks 3 m square, 1 m apart, each 1.2 m to each side in 5 s, 0.35 of a turn after the one before, so two
+  neighbours are up to 2.14 m out of line and in line twice a turn. They are safe, so they look as any mover does. Everything comes round again every 10 s:
+
+  | Seconds of each 10 | What |
+  | --- | --- |
+  | 2 to 3.5, warned from 1 | a gust toward +z |
+  | 7 to 8.5, warned from 6 | a gust toward -z |
+  | 0 and 5 | the cannon at -z fires over the middle of the second plank, toward +z |
+  | 4.5 and 9.5 | the cannon at +z fires over the middle of the fourth, toward -z |
+
+  - **A gust and a ball never push the same way within 1 s of each other** (1.05 s is the least, t73), as together they take who stands in the middle off. Keep it so when a time or the planks' number changes:
+    a ball is over a plank from 0.1 to 1 s after its shot. A gun's `ph` must lie between its warning and 1: over 1 it fires a whole turn early too, with a short warning.
+  - From the middle a gust alone takes them 1.55 m from the plank's middle at most and a ball 1.3 m, for every class and plank, and 1.7 m is the edge of `JUMP.foot`: 0.15 m to spare. **`WIND.v` may not be raised without looking at the bridge again.**
+  - A ball reaches 1.35 m to each side of a plank's middle line, so who stands at its near or far edge is missed.
+  - **Each cannon has a butt over the way from it**, 3.6 m high, so that nobody gets onto it: without one its balls would fly on for 36 m, over the stones' and the maze's lanes. The posts go down into the lava, so no block of them ends over it.
+  - Left at every 0.1 s of the 10, at a walk and steering for the next plank's middle, four classes get across each gap at 85 of 100 moments or more; the rest are a ball met (about 5 moments each time one is fired) or the last of a
+    gust and a plank going the other way. It is likely easy for who walks and waits, and hard for who sprints: a sprint jump goes 5 m and a plank is 3.
+- **4 `maze`** (`YARD_MAZE`): fifteen rooms 3.6 m square inside (4 m from middle to middle), in all 20.4 m long and 12.4 m wide, walls 3.2 m high and 0.4 m thick (the two outer ones run on from the pad past the end, 30 m, and the one by the bridge is 3.5 m high), 16 real doors and 9 fakes, over lava. From above, the pad at the bottom,
+  `=` a real door, `x` a fake, `h` a husk, the rest walls:
+
+  ```
+            end
+       +--=--+--x--+-----+
+       |  M  x  N  x  O h|
+       +--=--+--=--+--=--+
+       |  J  x  K  x  L  |
+       +--=--+--=--+--=--+
+       |  G  =  H  =  I  |
+       +--x--+--x--+--=--+
+       |  D  = E h x  F  |
+       +--=--+--x--+--=--+
+       |  A  =  B  =  C  |
+       +-----+--=--+-----+
+            pad       (-z at the left)
+  ```
+
+  - **The way** is B C F I H G J M: 8 rooms and 9 doors, 7 to 8 s for who knows it. Three forks, each with a wrong turn: at B, A and D (D is C and F seen in a mirror, but its one way on lets out the husk of E); at I,
+    straight on into L, whose next door lets out the husk of O; at H, straight on into K and N, where the door in the far wall is a fake. Every room but the husks' has two doors or more, and those that open stay open,
+    so every wrong turn is left the way it was come into.
+  - **No door of a husk's opens for who keeps to the way**, so neither has to be fought. E's opens from D, and from the far half of A through the doorway between; O's from L alone. Husks may be posted (`enemies.md`).
+  - **The walls stand on whole metres of the map.** A level's field has a point each metre, so a wall 0.4 m thick between two of them is no wall to an enemy's way (`levelMake`). A door is 1.8 m wide, as a husk asks for 0.75 m each side of a point in it.
+  - A wall is out of reach: from the maze's floor a jump and the hands get to 2.9 m. The bridge and the bobbing platforms are near enough to jump from, so see "No course can be skipped" above before either is changed. The front stands 7 m out, so that its door is shut as seen from the pad.
+  - Both kinds of door are one mesh for each way a door faces. No sign but the name stands in it. The end is as wide as the maze, so it does not tell which door leads out.
+  - **Walked out of and back into, the maze has its husks made anew and their two doors shut again** (`courseFoes`, `doorReset`), as nothing else keeps a fresh one asleep. Every other door stays as it was and the clock goes on. A door the player stands in is left open.
+  - **The camera.** Walked through in a line it stays behind at 3.3 m up, looking through the doorways, and the way is easy to see, on a desktop and on a phone. **Turned with a shut door or a wall at the player's back it goes up to 5.4 m and looks over
+    the walls** (to 6.5 over the outer wall by the bridge), so that the maze is seen from above with the player behind the wall in the see-through ring, or it comes in to 2.3 m, as at times in room D. **Keep the outer walls no higher than they must be:** at 3.8 m it came in at two of nine places tried, as they are at one or none. Shut doors look alike from there and the next rooms' husks stay hidden, but the doors that are open show. The walls are in the range
+    of 2.2 to 3.5 m that "Known problems" names. For the owner to judge.
+- **5 `bob`** (`YARD_BOB`): three platforms 5 m long, 2.5 m up and down in 6 s, each opposite to the next, 7 m apart. At its lowest
+  each is level with the start and the end, 3 m over the lava, so the first is walked onto and the last walked off as the test world's lift is. The first is there 1.5 s in.
+  - Measured at 60 steps a second, each jump a sprint off the very edge. From the highest to the lowest the Tanker lands 0.66 m in (0.54 m if it leaves 0.1 m sooner). From the lowest to
+    the highest no class gets there. From level with the one it stands on going down, or standing still, the Tanker does not, by its hands neither.
+  - **From level on the way up it does**, 1.38 m in, though the design has it clear only from high to low: a block going up adds its speed (2.6 m/s at level) to a
+    jump (`tryJump`), and by the time it lands the next one is down. By the clock, with the platform lowest at 1.5 s and highest at 4.5: on its feet
+    from about 2.75 to 4.75 s, and by its hands from 2.25 to 5.5. No gap or height mends this, as the lift carries it further than the drop from the top does (8.3 m against 7.6), so
+    only another rule for such jumps or a much slower platform would. It is for the owner to judge.
+- **Every class** gets through all five on keys alone without starting over once (t73, the driver of the test world with `world` `"yard"`): `corridor` in 19.5 to 22.8 s, `stones` in 7.9
+  to 9.2 s, `bridge` in about 16.4, `maze` in 7.2 to 8.3 (its foes taken away first, as on `fight`), `bob` in about 13.7. Its `how` `"sway"` (the bridge's) stands at the point before until the next plank is within 1 m across, no gust
+  blows and no ball will cross that plank as they land, then jumps. Its `how` `"bob"` stands at the point before until the top stood on is 4 m or more over the next, then sprints and jumps.
+  `"dash"` (the corridor's) rehearses each leg from every 0.05 s of the stream's turn, waits in hiding for an opening, sprints to the next place and jumps what comes low. Nothing of the stream touches any class on the way.
+- **What it costs.** On the owner's Mac, headless: a step of the game 0.04 ms on average in `stones`, `bridge` and `bob`, 0.07 in `corridor` and 0.02 in `maze`, 0.4 at worst, as in the test world, **but for the step in which a door opens in the maze**:
+  its level is made again, 3 ms and 8 the first time. (t73 prints about 0.45 for `maze`, as it starts the course over for each leg, so doors open far more often than in play.)
+  Draws from a pad, with all five built: 44 at `corridor` (28 from inside it), 57 at `stones`, 73 at `bridge` (47 from out on it), **84 at `maze`** (47 to 76 facing out from its rooms, 90 at most), 51 at `bob`, 63 from the middle, and up to 3 fewer from run to run, where the test world has 17 to 22. Each falling stone is one draw, as
+  each mover is, a pool one (under 1000 triangles), a doorway one, **a door one** (its frame in it; two while it goes down) and each husk of the maze 9, though walls hide it. The cave draws 50 to 120. Not measured on a phone.
+
 ## Tuning (`frontend/src/dev/30_jump.js`)
 
-- Seven numbers of `JUMP` have steppers on the dev screen, under the test world's row:
+- Seven numbers of `JUMP` have steppers on the dev screen, under the Yard's row:
   `h`, `air`, `steer`, `late`, `early`, `reach` and `climb`. They act at once (`gravity()`
   and `leapV()` read `JUMP` each step), are kept on the device under
   `dungeon-raze.jumptune` until "Reset the numbers", and a line of text lists all seven for
@@ -1009,6 +1338,23 @@ a state, so a pad that moves is a pad that moves. **The table is `JUMPPAD`, not 
   moves"), the melee aim (`aimYaw`), the cut's tear (`swingArcs`) and `nearestStaggered`, so the
   Execute prompt and an execution only take a target a blow could land on; a light
   at a staggered enemy out of reach is a plain swing.
+- **Blocks stop blows, both ways**, in every world that has them: a wall, a shut door, a fake.
+  `blowOpen(e)` is whether none is in the way of the player's blow at `e`, `swingOpen(e)` of `e`'s at
+  the player. Each is true, unasked, in a world without blocks, so the cave and the rest ask what
+  they always did (the melee loop still asks `w.los` first in both).
+  - **It asks more than sight does** (`blowPasses`): from the eyes or the middle of the one who strikes
+    to the middle or the head of the other, straight at it or 0.9 of its radius (`BLOW_SIDE`) to either side. One clear line
+    of the twelve is enough. With `inSight` and `eSees` alone, one line to the middle, a body half out from a corner was
+    missed, a husk did not hit over a 1.5 m block and a brute (2.8 m), whose eyes are in a slab 2.1 m up, hit nobody under it.
+  - At one standing higher than the striker's eyes the blow starts as high as its feet, so the ledge it is on
+    is no shield. A low block shields nobody who could see over it: a husk is hit over 1.5 m
+    and, but from close by, not over 1.7 m; a rat behind 1.3 m is safe, and cannot bite.
+  - Who asks: the melee loop (every class's lights, heavy and dash, the Rush and the Riftwalker's cuts), `aimYaw`, the cut's tear and
+    `nearestStaggered` ask `blowOpen`; an enemy's plain swing (an attack with no `kind`) asks `swingOpen`. The Sapper's heavy goes off
+    1.9 m ahead, so `blastAhead` keeps it short of a block higher than the eyes. Blink's strike asks by its
+    choice of target and place ("Classes' moves"). The puffer's spray and the siren's grab ask `los` of their level. The Warden's charge and slam ask
+    nothing, as no boss may be put in a world of blocks, nor does the root crawler's snare, which reaches 1.2 m from its middle: less than two bodies and a wall 0.4 m thick.
+  - **A new blow, either way, asks one of the two.**
 - **The player's shots** (`fire`) climb `sl` metres a second (`aimSlope(yaw, speed,
   from)`) to the middle of their target: the lock, else the enemy in sight nearest
   the line within `AIM.cone` (0.4 rad, a volley's outer arrows) and `AIM.far` (36 m).
@@ -1027,8 +1373,10 @@ a state, so a pad that moves is a pad that moves. **The table is `JUMPPAD`, not 
   (`burstReaches(e, lv, r)`: the band `[lv - r, lv + r]` meets the body, the same
   band as a cloud's to the player). A block between the burst's middle (`lv` + 0.8)
   and the middle of a body shields it, as a wall does (`burstSees`, `sees3`). A mine
-  goes off for a body within `MINE.trig` up and down of its level; a wire for one
-  between its two mines' levels. Starfall goes off on its target's level.
+  goes off for a body within `MINE.trig` up and down of its level that its blast would
+  reach (`burstSees`), so never through a wall; a wire for one
+  between its two mines' levels. No wire joins two mines with a block between, nor does one's
+  blast set off the other (`minesOpen`). Starfall goes off on its target's level.
 - **The lock** (`pickLock`) takes a target at any height, at today's ranges, if it is
   in view (`inSight`: `sees3` from the eyes, `EYE_H` 1.6 m over the feet, to the
   middle or the head of the body), and holds it as before, whatever the height. The
@@ -1062,7 +1410,7 @@ a state, so a pad that moves is a pad that moves. **The table is `JUMPPAD`, not 
   or wall, cut where others cross it, kept where ground meets not ground), then
   measured at each point of the grid. Made on first asking and kept on the world
   (`w.levels`, made again when the list of blocks changes length); moving blocks are
-  left out. **With no blocks it is `w` itself**, so every existing world is as it was.
+  left out, but a shut door is a wall ("Obstacle pieces"). **With no blocks it is `w` itself**, so every existing world is as it was.
 - `enemyUpdate`'s `w` is `eWorld(e)`: what it walks on, a charge's stop, a slam's
   landing spot, its yank and its kick, and its type's hooks' `c.w`. `setRoute` asks
   the level's `route`, and `separate` resolves each enemy against its level, and
@@ -1440,6 +1788,69 @@ a state, so a pad that moves is a pad that moves. **The table is `JUMPPAD`, not 
   player lands free, a `dot` hit leaves it; "pause": 2 s on the pause screen moves nothing,
   and the swing goes on as one never paused; "every class" catches from a run and jump; and
   nothing with the jump off.
+- `JUMP=1 SCRIPT=$PWD/frontend/tests/t70.mjs node frontend/test.mjs smoke`: streams, at 20, 30,
+  60 and 120 steps a second. "place": after 3 s of steps a stream is where `mvAt` says, its
+  speeds are the slopes of its place; "turn": no travel in the step it starts over, its top
+  under its floor on both sides of that moment; "shoved": a wall 4.5 m high filling a
+  corridor takes a player who stands, hugs a side, runs or sprints at it to its near end,
+  with `roomAt` true after every step and never behind its front; "squeezed": with a block
+  1 m behind them they start over, with none they do not; "ridden": a bump carries its rider
+  with no slip and sets them on the floor; "let go at the end": hanging, climbing, a wall run and a
+  jump in each of a bump's last steps, nobody taken to its start or under the floor;
+  "alcove" and "pit": one inside is not touched, one in the alcove's mouth is pushed in, and the
+  pit is climbed out of; "pause"; and "sway as it was": the test world's four movers where the
+  sway's formula puts them, to the last bit. Shots `t70-wall.png` (it fills the corridor) and
+  `t70-sink.png` (half down, nothing of it through the floor).
+- `JUMP=1 SCRIPT=$PWD/frontend/tests/t71.mjs node frontend/test.mjs smoke`: falling stones and
+  doors, at 20, 30, 60 and 120 steps a second. "stone's clock": its place against the
+  formula written out again; "on a stone": a jump at 0.4 s and at 0.7 s, staying on it down
+  and up, hanging from it; "between two that hold": the same in a shaft; "on its way back": it
+  comes up through a floor 4 m down under, beside and, with a wall close by, jammed against a
+  player, and past one in the air; "under one that falls": the squeeze rule; "walked past":
+  beside it and over it; "door" and "fake"; "a clear line": fourteen places for a player to stand by a door and a fake, through walls, round corners and in front, in a jump, under a lintel, over a low wall, and a husk kept asleep
+  by a wall; "blows and doors": each class's lights and heavy, the aim, an execution, each swing of a husk and a brute, a mine, a wire and a chain,
+  through a wall 0.4 and 0.3 m thick, a shut door and a fake, none, and all with the way open; "blows past blocks": the same blows where a block stands by and not
+  between (over a low one, up and down a ledge, a step, half out from a corner, pressed close, under a slab), all; "behind a door": a husk posted behind one sleeps
+  through a sprint, a landing, a fight and a neighbour's call, its route goes round, and it wakes and
+  comes through once the door opens; "starts over", with the level's field; and "pause". Its
+  `stuck()` is the invariant: never in a block by more than a lip, nor under the floor.
+  Shots `t71-stones.png` (the left one set off) and `t71-doors.png` (a real and a fake, alike).
+- `JUMP=1 SCRIPT=$PWD/frontend/tests/t72.mjs node frontend/test.mjs smoke`: hazards, at 20,
+  30, 60 and 120 steps a second. "shapes": `hazards` in every world; "blade moves": where `mvAt` says;
+  "blade hits": as its edge reaches the body, the knock along its travel; "blade met at speed": a thin one
+  at 30 to 180 m/s, 1.5 m a step at every rate, and a sprint at it, which close by more in a step than both are
+  wide (1.14 m), from 40 starts over one step's closing: it fails if `bladeStep` asks only where a step ends;
+  "through a rift": a blade between the two ends is not met by going in at one and out at the other; "blade misses": a jump, 0.05 m outside
+  its span, under one and over one; "once"; "every state": hanging, a wall run and a rope end in a fall, a
+  dodge begun at 15 moments is perfect or a hit and never both, parry, block, from behind, dead and god mode;
+  "enemies are let be"; "roller": sprint jumps at three rollers, and the wall run over them; "heard";
+  "starts over"; "pause"; and "drawn": a blade's matrix is a turn about its middle, and every other
+  mesh of `drawMesh` is only moved. Shot `t72-blades.png` (a blade and a roller by a plain block: red-hot
+  teeth, with their light on the floor).
+  Guns: "gun's clock": one shot for each time, with odd steps and more than one time in a step too; "gun's flash"; "shots":
+  the knock, 0.03 m inside and outside its reach from 12 starts over half a step, a block in the way, a muzzle flush with one, under a jump; "shots and
+  walls": ten shots a case, none through a wall of 0.2 or 0.4 m at the player's back or along their side, and all with the wall
+  gone, over a low one, past a wall's end and skimming the block they stand on; "shots
+  parried": past a husk, then back into it; "shots in every state": off a ledge, block, from behind, 14 dodges each,
+  dead and god mode. Wind: "gust": against the gust's area written out again, at each step; "gust's warning"; "gust and jump":
+  a jump across, with and against it, its landing worked out from the last step in the air (a flight of a whole number of steps ends
+  in either of two by a rounding), off an edge, and along a wall; "gust holds off": a ledge, a wall run and a rope
+  as in still air to the last digit, each side of the box, rooted; "no edge creep": off an edge, at the rim, at a wall, in a corner, at the
+  world's edge. Both: starting over, a pause, heard. Shots `t72-cannon.png` (a lit muzzle, a ball and an arrow in the air) and `t72-gust.png`
+  (faint streaks across the player's way).
+- `JUMP=1 SCRIPT=$PWD/frontend/tests/t73.mjs node frontend/test.mjs smoke`: the Obstacle Yard. "the lane's
+  axes": one of every piece in a lane that runs each of the four ways, played for 2.5 s and the same seen from each; "the Yard": its shape, the
+  lanes, the boxes apart, the ways on their blocks, the sizes signed, both doorways clear of pads and spawns; "doorways": there and
+  back with the key held, not in the air nor from a block over it; "doorways with the way back held": Back held for 5 s changes world once, from either side, by keys, touch
+  and a faked controller, and again only once let go; "walls and bumps": no room beside a wall, each hiding place held by each class for two turns, who stands still carried to the
+  start, no lift out of the slot and no way up for one who rides the wall; "a way between": each leg sprinted by the Tanker from every 0.05 s of a turn (`#` there untouched, `b` touched by a wall or a bump, `x` started over);
+  "blades and arrows"; "nowhere to hide": for each class hops and sprint jumps at three rollers on a whole floor, then nine ways through the stretch without the wall, and the wall run; "stones": a way by those that hold, those that fall alike but for `mv`,
+  and each stood still on; "no way across" (about 45 s): for every class and course, a search of what a sprint jump gets onto from every block that is low or moves, and from what that leads to, at 6 or 8 moments of a mover's turn, from its edge or a step before it, round the walls' ends too; "bridge": its sizes, each gust's and shot's warning, the time between a ball and a gust the same way, where the balls end, and a gust alone and a ball alone from the middle of every plank for every class (the Tanker at 30, 60 and 120
+  steps a second); "maze, ways": a search of its rooms read from the blocks, the forks, no way round it, and its way sprinted with both husks asleep; "maze, foes": each asleep until its door opens, then through doors after the player on its own floor; "maze, blows": each class against the husk in E from B through the fake, and that husk against a player in H, shut and with the fakes gone; "maze, back again": out to the middle and in, the husks' doors shut and no other; "maze, looks": a real door and a
+  fake asked of the renderer alike; "bob": the jumps above; "every class"; "cost", printed (with what a frame draws, beside the test world); and "the dev menu". **YARD in
+  `lib/course.mjs` is the ids of the courses as built**: add each there. Shots `t73-yard.png`, `t73-corridor.png`, `t73-corridor-alcove.png`
+  (a wall seen as it comes), `t73-corridor-front.png` (one from the front at 8 m), `t73-corridor-run.png` (the rollers under the run), `t73-stones.png`, `t73-bridge.png`, `t73-bridge-gust.png`, `t73-maze.png`, `t73-maze-room.png`, `t73-maze-fork.png`, `t73-lava.png`, `t73-bob.png`
+  (lava at a glance, every stone clear of it and none that falls told from one that holds) and `t73-doorway.png` (a way through, not a door of `t71-doors.png`).
 - `FIGS=rigged JUMP=1 SCRIPT=$PWD/frontend/tests/t50.mjs node frontend/test.mjs hub`: the rigged Tanker's
   jump among its other steps (`characters.md`, "Clips and moves"): the air and the landing
   on clips with the root at `p.y`, hanging and climbing on the fallback with the hands at
@@ -1447,7 +1858,7 @@ a state, so a pad that moves is a pad that moves. **The table is `JUMPPAD`, not 
   their shots.
 - `frontend/tests/lib/jump.mjs` is the set-up the jump's scripts share: `jstep`, whose
   body has `world(list, opts)`, `at`, `tap`, `down`, `up`, `run`, `near`, `all` and `onScreen`.
-  `frontend/tests/lib/course.mjs` adds the test world's helpers and the driver, for t60 and t61.
+  `frontend/tests/lib/course.mjs` adds the test world's helpers and the driver, for t60, t61 and t73.
 - `SCRIPT=$PWD/frontend/tests/t26.mjs node frontend/test.mjs hub`, the step "the moves'
   numbers have steppers": a stepper for each of the seven (a minus, a plus and the number),
   a step and a click changing the table at once by its own step, a reload (`devTuneLoad`)
@@ -1480,7 +1891,7 @@ a state, so a pad that moves is a pad that moves. **The table is `JUMPPAD`, not 
 - `rigFlight` holds the take-off crouch while `vy` is over `leapV()`, as `airPose`
   does.
 - `devTune(key, 0)` steps the number up, as `devTune(key, 1)` does.
-- The dev menu builds a whole test world (`genCourse()`) when it loads, only to read
+- The dev menu builds a whole test world (`genCourse()`) and a whole Yard (`genYard()`) when it loads, only to read
   the courses' names.
 - The course `rise` ends 0.6 m from the edge of the world.
 - With the jump off in a world of blocks, the player's shots no longer stop at the
@@ -1519,8 +1930,9 @@ a state, so a pad that moves is a pad that moves. **The table is `JUMPPAD`, not 
 - **The shield of a block is not everywhere.** Nova's burst spares a husk under a
   slab (`burstSees`), but a cloud against enemies (`cloudsUpdate`) and an enemy's
   burst or cloud against the player ask no line, so a bloater bursting on a slab
-  hurts a player under it. The melee hit loop still asks the flat line (`w.los`),
-  not `sees3`.
+  hurts a player under it, and a sticky bomb its thrower behind a wall of blocks.
+- A shot of the player's starts 0.7 m ahead of them (`fire`), so flush with a wall of blocks
+  thinner than 0.25 m it starts behind it. No world has one so thin.
 - **Levels are coarse and fixed.** A level's walls are the blocks reaching into
   `lv` to `lv + JUMP.body` (1.8 m), so a brute (2.8 m) walks under a slab 2 m over its
   level. Its field is made once, so rubble (the Sapper's cave-in) written into the

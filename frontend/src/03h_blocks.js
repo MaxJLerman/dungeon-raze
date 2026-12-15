@@ -3,11 +3,17 @@
 // A world's blocks (w.blocks) lie straight to the map's axes. Every world has the
 // list, empty but in a world of blocks, and with it empty each question below
 // gives the answer the world gave before there were blocks.
-// A block is { x0, x1, y0, y1, z0, z1, mv, dx, dy, dz, run, pad }. mv is null or,
-// for one that moves, { ax, amp, per, ph, lo, hi }: it lies amp * sin(TAU * (t /
-// per + ph)) along the axis ax from its middle place, lo to hi. dx, dy and dz are
-// how far its last step took it. run is null or { x0, x1, z0, z1 }, which of its
-// faces can be run along (the wall run), and pad whether its top is a jump pad.
+// A block is { x0, x1, y0, y1, z0, z1, mv, dx, dy, dz, run, pad, door }. mv is null or
+// how it moves, by its kind (mvAt): with none it sways, { ax, amp, per, ph, lo,
+// hi }, amp * sin(TAU * (t / per + ph)) along the axis ax from its middle place,
+// lo to hi; a "stream" travels one way, over and over (STREAM); a "fall" and a
+// "door" go down once set off (FALLER, DOOR) and have began, the clock when they
+// were, or null. One that moves also has base, { x0, y0, z0 }, its place as given,
+// which its clock's place is counted from. dx, dy and dz are how far its last step took it. run is null or
+// { x0, x1, z0, z1 }, which of its faces can be run along (the wall run), and pad
+// whether its top is a jump pad. door is "real", "fake" (a still block that looks
+// like one and never opens) or null. A fake also has close, whether the player is near
+// and it has rattled at them (doorWake, 06n_pieces.js).
 // JUMP (06i_height.js) is declared after this file: read it only when a
 // function runs.
 
@@ -18,11 +24,33 @@ const BLOCK_EPS = 0.001;
 // pushes need one or two; two corners only just too near each other for the body
 // need the most, as each push undoes most of the last.
 const BLOCK_PASSES = 100;
+// A stream is mv of { kind: "stream", ax: "x" | "z", len, v, v1, ph, sink }: the
+// block goes len metres (signed) along ax from the place given, then starts over
+// there. v1 is its speed where it starts (v if not given) and v where it ends,
+// both over 0. It comes up out of the ground over the first sink metres of its
+// way and goes down into it over the last, first guess.
+const STREAM = { sink: 1.5 };
+// A falling stone is mv of { kind: "fall" }. Set off by a player who stands on it or
+// hangs from it (blocksWake, 06n_pieces.js), it holds for shake, falls as the player
+// does to depth under its place, comes back up over up from gone after its fall
+// began, and waits to be set off again. Seconds and metres, first guesses.
+const FALLER = { shake: 0.5, gone: 4, up: 0.6, depth: 5 };
+// A door is mv of { kind: "door" }: set off by a player within near of it who could see
+// it (doorSeen, 06n_pieces.js), it goes down into the ground over t and stays there
+// until the blocks start over. A fake is a still block (more.door) that rattles at a
+// player within rattle of it, by the same rule.
+const DOOR = { near: 3, t: 0.5, rattle: 1 };
 
 // Blocks from [x, y, z, w, h, d, mv?, more?]: x and z its middle, y its top, w, h
 // and d its size along x, y and z. A moving one is where its clock's 0 puts it.
-// more is { run, pad }, both optional: run the names of the faces that can be run
-// along, of "x0 x1 z0 z1" (as "x0 z1"), and pad true for a jump pad.
+// more is { run, pad, door }, all optional: run the names of the faces that can be run
+// along, of "x0 x1 z0 z1" (as "x0 z1"), pad true for a jump pad, and door "fake" for
+// a door that never opens ("real" goes with an mv of that kind, which gives it
+// too). A stream's mv also gets deep, how far under its place it starts and ends: its height and
+// 0.05 m, so that its top is never level with the ground it went into; wide and
+// high, its size along ax and up; turn, how many whole ways it has made; over,
+// whether it started over in its last step; and heard, the turn it was last heard in
+// (streamWake).
 function makeBlocks(list) {
   return list.map(([x, y, z, w, h, d, mv = null, more = {}]) => {
     const run = more.run ? more.run.split(/\s+/) : null;
@@ -39,35 +67,161 @@ function makeBlocks(list) {
       dz: 0,
       run: run && { x0: run.includes("x0"), x1: run.includes("x1"), z0: run.includes("z0"), z1: run.includes("z1") },
       pad: !!more.pad,
+      door: more.door || (mv && mv.kind === "door" ? "real" : null),
     };
     if (mv) {
-      const { ax, amp, per, ph = 0 } = mv;
-      b.mv = { ax, amp, per, ph, lo: b[ax + "0"], hi: b[ax + "1"] };
+      b.base = { x0: b.x0, y0: b.y0, z0: b.z0 };
+      b.mv = MV_MAKE[mv.kind || "sway"](mv, b);
       blockStart(b);
     }
+    if (b.door === "fake") b.close = false;
     return b;
   });
 }
+// The mv of the block b, as it is kept, from the one given
+function swayMv({ ax, amp, per, ph = 0 }, b) {
+  return { ax, amp, per, ph, lo: b[ax + "0"], hi: b[ax + "1"] };
+}
+function streamMv({ ax, len, v, v1 = v, ph = 0, sink = STREAM.sink }, b) {
+  const high = b.y1 - b.y0;
+  return { kind: "stream", ax, len, v, v1, ph, sink, deep: high + 0.05, wide: b[ax + "1"] - b[ax + "0"], high, turn: 0, over: false, heard: null };
+}
+// What goes down where it stands: top is the height of its top when up, and last
+// the clock it was set off at the last time it has come back from
+function dropMv({ kind }, b) {
+  const high = b.y1 - b.y0;
+  return { kind, high, top: b.y1, deep: high + 0.05, last: null };
+}
+const MV_MAKE = { sway: swayMv, stream: streamMv, fall: dropMv, door: dropMv };
+// Where what moves by mv is at the time t of the clock, from the place it was
+// given: { d, dy, v, vy, turn }, d metres along mv.ax and dy metres up (0 or
+// less), v and vy the speed of each, and turn how many whole ways a stream has
+// made, or 1 once a falling stone is back. For a stone and a door t is the seconds
+// since it was set off (blockClock). Asks mv alone, so it serves what is no block too.
+function mvAt(mv, t) {
+  if (mv.kind === "stream") return streamAt(mv, t);
+  if (mv.kind === "fall") return fallAt(t);
+  if (mv.kind === "door") return doorAt(mv, t);
+  const { amp, per, ph = 0 } = mv,
+    a = TAU * (t / per + ph);
+  return { d: amp * Math.sin(a), dy: 0, v: ((amp * TAU) / per) * Math.cos(a), vy: 0, turn: 0 };
+}
+function streamAt({ len, v, v1 = v, ph = 0, sink = STREAM.sink, deep = 0 }, t) {
+  const L = Math.abs(len),
+    way = Math.sign(len),
+    // its speed falls by k for each metre it goes, so it is v1 * exp(-k * age)
+    k = (v1 - v) / L,
+    T = k ? Math.log(v1 / v) / k : L / v,
+    q = t / T + ph,
+    turn = Math.floor(q),
+    age = T * (q - turn),
+    s = k ? (v1 / k) * (1 - Math.exp(-k * age)) : v * age,
+    speed = k ? v1 * Math.exp(-k * age) : v,
+    up = s < sink,
+    down = !up && L - s < sink,
+    slope = (deep / sink) * speed;
+  return {
+    d: way * s,
+    dy: up ? -deep * (1 - s / sink) : down ? -deep * (1 - (L - s) / sink) : 0,
+    v: way * speed,
+    vy: up ? slope : down ? -slope : 0,
+    turn,
+  };
+}
+function fallAt(t) {
+  const { shake, gone, up, depth } = FALLER,
+    s = t - shake,
+    back = s - gone,
+    at = (dy, vy, turn = 0) => ({ d: 0, dy, v: 0, vy, turn });
+  if (s <= 0) return at(0, 0);
+  // a rounding short of back is back
+  if (back >= up - 1e-9) return at(0, 0, 1);
+  if (back > 0) return at((depth * back) / up - depth, depth / up);
+  const g = gravity(),
+    y = (g * s * s) / 2;
+  return y < depth ? at(-y, -g * s) : at(-depth, 0);
+}
+function doorAt({ deep = 0 }, t) {
+  const k = clamp(t / DOOR.t, 0, 1);
+  return { d: 0, dy: -deep * k, v: 0, vy: k > 0 && k < 1 ? -deep / DOOR.t : 0, turn: 0 };
+}
+// The time a moving block's place is counted on, at the time t of the world's clock:
+// that clock, but for one that waits to be set off the seconds since it was, 0
+// before. One that has come back still counts from its last time, so that its
+// speed a moment ago can be asked.
+function blockClock(b, t) {
+  if (b.began === undefined) return t;
+  const from = b.began ?? b.mv.last;
+  return from === null ? 0 : Math.max(0, t - from);
+}
+// Whether a block is a door that is shut: a fake, or a real one not set off. One on
+// its way down is not.
+function doorShut(b) {
+  return b.door === "fake" || (b.door === "real" && b.began === null);
+}
 // A moving block put where its clock says. The place is worked out from the
-// clock and never added up, so the same clock always gives the same place.
+// clock and never added up, so the same clock always gives the same place. A
+// stream that starts over in the step has not travelled: it carries and pushes
+// nobody back to its start.
 function blockPlace(b, t) {
-  const { ax, amp, per, ph, lo, hi } = b.mv,
-    off = amp * Math.sin(TAU * (t / per + ph)),
+  if (b.began !== undefined) return dropPlace(b, t);
+  const { ax, lo, hi } = b.mv,
+    m = mvAt(b.mv, t),
     was = b[ax + "0"];
-  b[ax + "0"] = lo + off;
-  b[ax + "1"] = hi + off;
+  if (b.mv.kind === "stream") {
+    const y = b.y0,
+      over = (b.mv.over = m.turn !== b.mv.turn);
+    b[ax + "0"] = b.base[ax + "0"] + m.d;
+    b[ax + "1"] = b[ax + "0"] + b.mv.wide;
+    b.y0 = b.base.y0 + m.dy;
+    b.y1 = b.y0 + b.mv.high;
+    b["d" + ax] = over ? 0 : b[ax + "0"] - was;
+    b.dy = over ? 0 : b.y0 - y;
+    b.mv.turn = m.turn;
+    return;
+  }
+  b[ax + "0"] = lo + m.d;
+  b[ax + "1"] = hi + m.d;
   b["d" + ax] = b[ax + "0"] - was;
 }
-// A moving block put at its clock's 0, with no travel: nobody is carried there
+// The same for a stone and a door. A stone that is back waits to be set off again.
+function dropPlace(b, t) {
+  const m = mvAt(b.mv, blockClock(b, t)),
+    y = b.y0;
+  b.y0 = b.base.y0 + m.dy;
+  b.y1 = b.mv.top + m.dy;
+  b.dy = b.y0 - y;
+  if (!m.turn || b.began === null) return;
+  b.mv.last = b.began;
+  b.began = null;
+}
+// A moving block put at its clock's 0, not set off, with no travel: nobody is
+// carried there
 function blockStart(b) {
+  if (b.mv.kind === "fall" || b.mv.kind === "door") b.began = b.mv.last = null;
   blockPlace(b, 0);
   b.dx = b.dy = b.dz = 0;
+  if (b.mv.over) b.mv.over = false;
+  if (b.mv.kind === "stream") b.mv.heard = null;
 }
-// Starts the world's clock and its moving blocks over
+// Starts the world's clock over, with its moving blocks and its hazards
 function blocksReset(w) {
   if (!w.blocks.length) return;
   w.blockT = 0;
-  for (const b of w.blocks) if (b.mv) blockStart(b);
+  // a door that shuts again is a wall again to the levels
+  if (w.blocks.some((b) => b.door === "real" && !doorShut(b))) levelsStale(w);
+  for (const b of w.blocks) {
+    if (b.mv) blockStart(b);
+    if (b.door === "fake") b.close = false;
+  }
+  hazardsReset(w);
+}
+// Shuts a door that has been set off, at once and alone, the clock going on. Not on the
+// body p of radius r, if one is in the doorway: it stays open then.
+function doorReset(w, b, p) {
+  if (doorShut(b) || (p && blockFar(b, p.x, p.z) < p.r)) return;
+  blockStart(b);
+  levelsStale(w);
 }
 // Moves the world's clock on and its moving blocks with it
 function blocksStep(w, dt) {
@@ -78,9 +232,9 @@ function blocksStep(w, dt) {
 // How fast a block moves along the axis ax ("x", "y" or "z") at the time t of the
 // world's clock, now if not given
 function blockSpeed(w, b, ax, t = w.blockT) {
-  if (!b.mv || b.mv.ax !== ax) return 0;
-  const { amp, per, ph } = b.mv;
-  return ((amp * TAU) / per) * Math.cos(TAU * (t / per + ph));
+  if (!b.mv) return 0;
+  if (b.mv.ax === ax) return mvAt(b.mv, t).v;
+  return ax === "y" ? mvAt(b.mv, blockClock(b, t)).vy : 0;
 }
 // How far (x, z) is from a block's footprint on the flat, 0 over it
 function blockFar(b, x, z) {
@@ -125,9 +279,21 @@ function standAt(w, x, z, y, r) {
   return Math.abs(s.y - y) <= 0.05 + BLOCK_EPS && roomAt(w, x, z, s.y, r, JUMP.body);
 }
 // Whether a block is a wall to a body from y to y + h: it reaches into those
-// heights and its top is over y + skip, so it is no lip to be walked over
+// heights and its top is over y + skip, so it is no lip to be walked over. A
+// stream or a door going down is never a lip: it stays a wall until it is gone, or
+// the last of it would go into the feet of the body at its side.
 function blockWall(b, y, h, skip) {
-  return b.y1 > y + skip + BLOCK_EPS && blockMeets(b, y, y + h);
+  return blockMeets(b, y, y + h) && (b.y1 > y + skip + BLOCK_EPS || (blockSinks(b) && b.mv.kind !== "fall"));
+}
+// Whether a block is one that goes down into the ground (a stream, a stone, a
+// door) and did in its last step
+function blockSinks(b) {
+  return b.dy < 0 && !!b.mv && !!b.mv.kind;
+}
+// Whether a block is a stream that started over in its last step: what is held or
+// stood on there has gone
+function streamOver(b) {
+  return !!b.mv && b.mv.over === true;
 }
 // Whether a body of radius r is clear of every block that is a wall to it. Only
 // blocks are asked (roomAt asks the walls and the ceiling too).
@@ -359,8 +525,9 @@ const LEVEL_OUT = 6;
 // lv, and the floor where it is at lv) less every block that stands in a
 // body's way there (a top over lv that reaches into lv to lv + JUMP.body), and
 // no more than w's own field (walls, rock); true to LEVEL_OUT outside. Moving
-// blocks are left out. Made once a level and kept on w (w.levels), anew when
-// w's list of blocks grows or shrinks. With no blocks it is w itself.
+// blocks are left out, but a shut door, which is a wall (doorShut). Made once a
+// level and kept on w (w.levels), anew when w's list of blocks grows or shrinks.
+// With no blocks it is w itself.
 function levelOf(w, lv) {
   if (!w.blocks.length) return w;
   let L = w.levels;
@@ -371,7 +538,8 @@ function levelOf(w, lv) {
   return f;
 }
 // Forgets w's levels, so each is made again when next asked: after its field
-// changes (a cave-in's rock, as it comes down and as it goes)
+// changes (a cave-in's rock, as it comes down and as it goes; a door, as it is set
+// off and as it shuts)
 function levelsStale(w) {
   if (w.levels) w.levels = null;
 }
@@ -381,7 +549,7 @@ function levelMake(w, lv) {
     e = BLOCK_EPS,
     still = w.blocks.filter((b) => !b.mv),
     tops = still.filter((b) => Math.abs(b.y1 - lv) <= e),
-    walls = still.filter((b) => b.y1 > lv + e && blockMeets(b, lv, lv + JUMP.body));
+    walls = w.blocks.filter((b) => (!b.mv || doorShut(b)) && b.y1 > lv + e && blockMeets(b, lv, lv + JUMP.body));
   // the floor, where it is at lv, as one top over the whole grid. It is taken
   // as flat, asked at the grid's middle: no world has a floor of two heights
   if (Math.abs(w.floorAt(minX + W / 2, minZ + H / 2) - lv) <= e)
@@ -476,7 +644,8 @@ const BLOCK_LOOK = {
 // (makeBlocks). spawn is { x, z, y }, y the height of the start (spawnY, 0 if
 // not given). labels are the world's, as the hall's ({ x, y, z, text, range,
 // rank }, rank null for a plain sign), and ropes its ropes ({ x, y, z, len }: the
-// top each hangs from and its length). It returns every field genWorld does,
+// top each hangs from and its length). hazards are what only hits or pushes
+// (makeHazards, 06n_pieces.js). It returns every field genWorld does,
 // and labels, spawnY and blockT, the moving blocks' clock. Those are not in its
 // mesh, which cannot move.
 function blockWorld({
@@ -488,6 +657,7 @@ function blockWorld({
   spawnYaw = 0,
   labels = [],
   ropes = [],
+  hazards = [],
 } = {}) {
   const edge = Math.ceil(half) + 3,
     W = edge * 2,
@@ -513,6 +683,7 @@ function blockWorld({
     floorAt: () => floor,
     blocks,
     ropes,
+    hazards: makeHazards(hazards),
     blockT: 0,
     bodies: [],
     grates: [],
@@ -542,7 +713,8 @@ function blockWorld({
   };
 }
 // Its mesh: the floor in tiles, and the blocks that do not move (07l_blocks.js
-// draws those that do). A world whose blocks all move gets one empty triangle of
+// draws those that do, and 07n_pieces.js every door, a fake too, so that both look
+// the same). A world whose blocks are all of those gets one empty triangle of
 // MAT.BLOCK, as that byte is what makes R.setWorld pick the see-through program.
 function blockMesh(blocks, half, floor) {
   const K = BLOCK_LOOK,
@@ -555,17 +727,17 @@ function blockMesh(blocks, half, floor) {
       sink.tri([x, floor, z], [x, floor, z1], [x1, floor, z1], col, 0, 0);
       sink.tri([x, floor, z], [x1, floor, z1], [x1, floor, z], col, 0, 0);
     }
-  for (const b of blocks) if (!b.mv) blockFaces(sink, b);
-  if (blocks.length && blocks.every((b) => b.mv)) sink.tri([0, floor, 0], [0, floor, 0], [0, floor, 0], K.top, 0, MAT.BLOCK);
+  const here = blocks.filter((b) => !b.mv && !b.door);
+  for (const b of here) blockFaces(sink, b);
+  if (blocks.length && !here.length) sink.tri([0, floor, 0], [0, floor, 0], [0, floor, 0], K.top, 0, MAT.BLOCK);
   return sink;
 }
 // A block's faces into a meshSink, all MAT.BLOCK and going round anticlockwise
 // seen from outside, as the shader draws no inside of one: a light top, darker
 // sides, a bright rim round the top's every edge, on the top and down the side,
-// and a band along each face a wall run may use (run)
-function blockFaces(sink, { x0, x1, y0, y1, z0, z1, pad, run }) {
-  const K = BLOCK_LOOK,
-    quad = (a, b, c, d, col, glow) => {
+// and a band along each face a wall run may use (run). K is its colours.
+function blockFaces(sink, { x0, x1, y0, y1, z0, z1, pad, run }, K = BLOCK_LOOK) {
+  const quad = (a, b, c, d, col, glow) => {
       sink.tri(a, b, c, col, glow, MAT.BLOCK);
       sink.tri(a, c, d, col, glow, MAT.BLOCK);
     },

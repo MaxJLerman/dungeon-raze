@@ -598,6 +598,7 @@ function genGrove(seed) {
     sounds: "grove",
     blocks: [],
     ropes: [],
+    hazards: [],
     floorAt: () => 0,
   };
 }

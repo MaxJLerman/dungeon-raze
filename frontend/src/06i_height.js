@@ -67,7 +67,8 @@ const PART = 0.25;
 const AFLOAT = { blink: 1, grapple: 1, execute: 1, hang: 1, climb: 1, wall: 1, rope: 1 },
   TO_AIR = { free: 1, guard: 1, dtail: 1, dodge: 1 };
 
-// Puts the feet at y, at rest, and forgets any flight or press
+// Puts the feet at y, at rest, and forgets any flight or press, and where the
+// hazards last saw them (hazardsStep), as a body put somewhere did not move there
 function heightClear(p, y = 0) {
   p.y = p.topY = y;
   p.vy = p.topV = p.coyT = p.jumpT = p.noise = 0;
@@ -81,6 +82,7 @@ function heightClear(p, y = 0) {
   p.ledgeCD = p.ropeCD = p.stepY = p.landT = p.landK = 0;
   p.slide = p.slideStuck = null;
   p.sepY = y;
+  p.hazAt = null;
 }
 // The feet go to y at once, over a lip or down off one: the figure is drawn
 // where they were and follows (LAND.ease), no further off than a lip is high
@@ -152,7 +154,9 @@ function setOff(p, vx, vz, max = p.cls.run) {
 // block they stood on, or held to, at the time t of its clock
 function launch(p, vx, vz, max = p.cls.run, t = G.world.blockT) {
   const w = G.world,
-    b = p.hang ? p.hang.b : p.on;
+    held = p.hang ? p.hang.b : p.on,
+    // one that has just started over took its speed with it
+    b = held && !streamOver(held) ? held : null;
   p.ride.x = b ? blockSpeed(w, b, "x", t) : 0;
   p.ride.z = b ? blockSpeed(w, b, "z", t) : 0;
   setOff(p, vx, vz, max);
@@ -268,7 +272,8 @@ function airPart(w, p, dx, dz) {
     if (
       blockWall(b, p.y, JUMP.body, 0) &&
       !blockWall(b, p.y, JUMP.body, JUMP.step) &&
-      blockFar(b, p.x, p.z) < p.r
+      blockFar(b, p.x, p.z) < p.r &&
+      !stoneLeft(p, b)
     )
       deep = Math.max(deep, b.y1 - p.y);
   if (deep > 0) {
@@ -281,8 +286,10 @@ function airPart(w, p, dx, dz) {
 // them, and their rise or fall with it. In parts, each no longer than PART on
 // any axis, so that nothing is passed through. With edge the move ends where
 // the ground does. ix and iz are the stick's way, for a ledge it is pushed at,
-// and for the air moves. Returns the first block touched, or null.
-function bodyMove(p, dx, dz, dt, edge, ix = 0, iz = 0) {
+// and for the air moves. wx and wz are how far the wind moves them in the step
+// (windPush): a way like the rest, but no speed, so no flight begins with it or
+// keeps it. Returns the first block touched, or null.
+function bodyMove(p, dx, dz, dt, edge, ix = 0, iz = 0, wx = 0, wz = 0) {
   const w = G.world;
   // a ledge or a move held says where the player is (hangUpdate, airMoveStep)
   if (p.hang || airMoveHeld(p)) return null;
@@ -303,18 +310,20 @@ function bodyMove(p, dx, dz, dt, edge, ix = 0, iz = 0) {
   const vx = dx / dt - p.kx,
     vz = dz / dt - p.kz,
     fall = p.air ? (Math.abs(p.vy) + gravity() * dt) * dt : 0,
-    n = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dz), fall) / PART));
+    n = Math.max(1, Math.ceil(Math.max(Math.abs(dx + wx), Math.abs(dz + wz), fall) / PART));
   let hit = null;
   for (let i = 0; i < n; i++) {
     const air = p.air,
       x = p.x,
       z = p.z,
-      b = air ? airPart(w, p, dx / n, dz / n) : groundPart(w, p, dx / n, dz / n, edge);
+      mx = dx + wx,
+      mz = dz + wz,
+      b = air ? airPart(w, p, mx / n, mz / n) : groundPart(w, p, mx / n, mz / n, edge);
     hit = hit || b;
     if (air) {
       // how much of the part was made before something stopped it, on either axis
       const made = (d, m) => (d ? clamp((m * n) / d, 0, 1) : 1),
-        met = dx || dz ? (Math.min(made(dx, p.x - x), made(dz, p.z - z)) * dt) / n : 0,
+        met = mx || mz ? (Math.min(made(mx, p.x - x), made(mz, p.z - z)) * dt) / n : 0,
         // the top of the flight counts too, if it lies in what is left of the part
         top = p.vy / gravity();
       // the ledge first, with the stick alone, then the moves, which may need none
@@ -447,24 +456,58 @@ function rideStep(p) {
 }
 function standRide(p) {
   const b = p.on;
-  if (p.air && !AFLOAT[p.state])
-    for (const c of G.world.blocks)
-      if (
-        c.dy > 0 &&
-        c.y1 > p.y &&
-        c.y1 - c.dy <= p.y + BLOCK_EPS &&
-        p.vy <= blockSpeed(G.world, c, "y") &&
-        blockFar(c, p.x, p.z) <= JUMP.foot
-      )
-        return land(p, { y: c.y1, b: c });
+  if (!AFLOAT[p.state])
+    for (const c of G.world.blocks) {
+      if (!(c.dy > 0 && c.y1 > p.y)) continue;
+      if (c.mv.kind === "fall") {
+        if (!stoneLifts(p, c)) continue;
+      } else if (!p.air || c.y1 - c.dy > p.y + BLOCK_EPS || p.vy > blockSpeed(G.world, c, "y") || blockFar(c, p.x, p.z) > JUMP.foot) continue;
+      if (p.air) return land(p, { y: c.y1, b: c });
+      p.y = c.y1;
+      p.on = c;
+      return;
+    }
   if (!b || !b.mv) return;
   // no longer over it: put elsewhere since
   if (blockFar(b, p.x + b.dx, p.z + b.dz) > p.r) {
     p.on = null;
     return;
   }
-  p.y = b.y1;
+  const s = setDown(p, b, p.y);
+  p.y = s ? s.y : b.y1;
+  if (s) p.on = s.b;
   blockWalk(G.world, p, b.dx, b.dz, p.r, p.y, JUMP.body, JUMP.step);
+}
+// Whether a falling stone on its way back takes the player up with it, its top over
+// their feet now: it has just come past them under the player, or past a lip over
+// them at the side of one who has no room to be pushed out to. In a long step it
+// comes up by more than a lip, so it takes one who stands on the ground there too.
+function stoneLifts(p, c) {
+  const far = blockFar(c, p.x, p.z);
+  if (far >= p.r || stoneLeft(p, c)) return false;
+  if (far <= JUMP.foot) return cameUp(c, p.y);
+  if (!cameUp(c, p.y + JUMP.step)) return false;
+  const s = jamOn(G.world, p, p.y, c.y1);
+  return !!s && s.b === c;
+}
+// Whether the top of c came up past the height y in its last step
+function cameUp(c, y) {
+  return c.y1 > y && c.y1 - c.dy <= y + BLOCK_EPS;
+}
+// Whether a stone that came up past the feet of a player in the air is left behind by
+// them, as by one who jumped off it: they rise faster, so its top is over their feet
+// only until their own step is made, and it neither lifts them nor pushes them out.
+// Its speed is asked of FALLER, as in the step it stops in it came at that too.
+function stoneLeft(p, c) {
+  return p.air && c.dy > 0 && c.mv.kind === "fall" && p.vy > FALLER.depth / FALLER.up && cameUp(c, p.y);
+}
+// The ground a stream, a stone or a door goes down into under a player whose feet
+// were at y and rest on it, as supportAt gives it, once its top is under that; else
+// null. So it sets them down there, and never takes them into it.
+function setDown(p, b, y) {
+  if (!blockSinks(b)) return null;
+  const s = supportAt(G.world, p.x, p.z, y);
+  return s.b !== b && s.y > b.y1 ? s : null;
 }
 
 // ---- the ledge grab ----
@@ -636,9 +679,18 @@ function hangDrop(p) {
   }
 }
 // The block held takes the player with it. What took them out of the two states
-// (a close-up, a broken guard) has ended the hang, and so has a place with no room.
+// (a close-up, a broken guard) has ended the hang, and so has a place with no room,
+// and a stream that started over. One that goes into the ground under a player
+// already in over its top sets them down there.
 function hangRide(p) {
-  if ((p.state !== "hang" && p.state !== "climb") || !hangPlace(p)) hangDrop(p);
+  const h = p.hang,
+    y = p.y;
+  if ((p.state !== "hang" && p.state !== "climb") || streamOver(h.b) || !hangPlace(p)) return hangDrop(p);
+  const s = h.k > 0 ? setDown(p, h.b, y) : null;
+  if (!s) return;
+  p.hang = null;
+  p.vx = p.vz = 0;
+  land(p, s);
 }
 // A step of hanging or climbing: the stick toward the ledge or a press of Jump
 // climbs, the stick away or a press of Dodge lets go. Either ends when the
@@ -708,6 +760,8 @@ const sameLevel = (a, b) => Math.abs(a - b) <= BLOCK_EPS;
 // Whether the heights lo to hi meet the band bot to top: touching counts, with
 // BLOCK_EPS to spare. A point is a band with lo and hi the same.
 const bandMeets = (lo, hi, bot, top) => lo <= top + BLOCK_EPS && hi >= bot - BLOCK_EPS;
+// How far the heights lo to hi are from the band bot to top, 0 where they meet
+const bandGap = (lo, hi, bot, top) => Math.max(bot - hi, lo - top, 0);
 // The player stands on the ground at level lv
 function atLevel(p, lv) {
   return !p.air && sameLevel(p.y, lv);
@@ -806,6 +860,51 @@ function eyesSee(x, z, lv, top) {
 // Whether the player can see e: the lock and the ranged aim ask it, and cover
 // hides from it
 const inSight = (e) => eyesSee(e.x, e.z, e.lv || 0, e.def.top ?? JUMP.body);
+// A blow asks for more than sight does: from the eyes or the middle of the one who
+// strikes to the middle or the head of the other, straight at it or as far to a side
+// as BLOW_SIDE of its radius. One clear line is enough, so that what is half out from
+// a corner, over a low block or under a slab is still hit. At one whose feet are over
+// the eyes the blow is struck from as high as those, so that the ledge it stands on
+// does not shield it; that it is in reach is the caller's to ask, and so is the flat
+// line, as blocks alone are asked here. None is clear through a wall of blocks or a
+// shut door.
+const BLOW_SIDE = 0.9;
+// a and b are { x, z, r, y, eye, top }, eye and top over the feet at y
+function blowPasses(a, b) {
+  const w = G.world,
+    d = Math.hypot(b.x - a.x, b.z - a.z) || 1,
+    sx = ((b.z - a.z) / d) * b.r * BLOW_SIDE,
+    sz = ((a.x - b.x) / d) * b.r * BLOW_SIDE;
+  for (const from of [Math.max(a.eye, b.y - a.y), a.top / 2])
+    for (const to of [b.top / 2, b.top - 0.1])
+      for (const k of [0, 1, -1])
+        if (blockRay(w, a.x, a.y + from, a.z, b.x + sx * k, b.y + to, b.z + sz * k) === 1) return true;
+  return false;
+}
+const blowPlayer = (p) => ({ x: p.x, z: p.z, r: p.r, y: p.y, eye: EYE_H, top: JUMP.body });
+function blowEnemy(e) {
+  const top = e.def.top ?? JUMP.body;
+  return { x: e.x, z: e.z, r: e.r, y: (e.lv || 0) + (e.y || 0), eye: top * E_EYE, top };
+}
+// Whether no block is in the way of the player's blow at e, and of e's at the player:
+// always, unasked, in a world without blocks
+const blowOpen = (e) => !G.world.blocks.length || blowPasses(blowPlayer(G.player), blowEnemy(e));
+const swingOpen = (e) => !G.world.blocks.length || blowPasses(blowEnemy(e), blowPlayer(G.player));
+// How far ahead a blast of the player's that goes off d metres before them does: short
+// of a block that stands higher than their eyes, so never behind a wall or a door
+function blastAhead(p, d) {
+  const w = G.world,
+    y = p.y + EYE_H;
+  if (!w.blocks.length) return d;
+  const k = blockRay(w, p.x, y, p.z, p.x + Math.sin(p.yaw) * d, y, p.z + Math.cos(p.yaw) * d);
+  return k === 1 ? d : Math.max(0, d * k - 0.05);
+}
+// How high over its level the middle of a burst is
+const BLAST_H = 0.8;
+// Whether no block stands between two mines, so that a wire can join them and one's
+// blast set off the other
+const minesOpen = (m, o) =>
+  !G.world.blocks.length || blockRay(G.world, m.x, m.lv + BLAST_H, m.z, o.x, o.lv + BLAST_H, o.z) === 1;
 // What a shot fired along yaw is aimed at: the lock, else the enemy in sight
 // within AIM.far nearest that line and within AIM.cone of it (wide enough for
 // a volley's outer arrows), or null
