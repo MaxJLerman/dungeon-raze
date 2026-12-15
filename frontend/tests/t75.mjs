@@ -7,7 +7,7 @@
 // fit of the question are read. Then look at frontend/shots/t75-question.png (the question over
 // the tower's doorway: the climb's place and time in a sentence, three buttons in a row, none
 // under where the mouse comes back at the left) on the desktop and on the smallest phone.
-// The tower has one section today and six at the end of this branch: a step that needs more
+// The tower grows to six sections by the end of this branch: a step that needs more
 // puts down copies of the first at the end of DF.TOWER_SECTIONS for its length (wide(n)), and
 // the next step takes them off. None writes out a count of sections.
 import { jstep } from "./lib/jump.mjs";
@@ -195,19 +195,21 @@ export default [
     return all(B(c));`),
   step("the top", `
     const c = {}, out = {}; const n = wide(2); fresh(); let T = tower(); const ids = T.secs.map((s) => s.id);
+    // from the second landing to the top, however many there are between, each taken in one step
+    const onUp = () => { for (let i = 2; i <= n; i++) { put(T.lands[i]); step(); } };
     // 3 s in the first section, 1 in the second
-    leave(); step(); put(T.lands[0]); run(3); put(T.lands[1]); step(); run(1); put(T.lands[2]); step(); const r1 = rec(), k1 = JSON.stringify(store().climbs[0]);
+    leave(); step(); put(T.lands[0]); run(3); put(T.lands[1]); step(); run(1); onUp(); const r1 = rec(), k1 = JSON.stringify(store().climbs[0]);
     c.done = C.done === true && C.live === false && C.at === n; c.ended = store().open === null && store().climbs.length === 1 && store().climbs[0].done === true && store().climbs[0].sec === n && Math.abs(store().climbs[0].t - r1.t) < 0.001;
     let b = store().best[LAY]; c.best = !!b && b.climb.at === r1.began && b.climb.t === store().climbs[0].t && Object.keys(b.secs).join() === ids.join() && b.secs[ids[0]] === C.secs[0].t && b.secs[ids[1]] === C.secs[1].t;
     c.api = DF.climbBest(LAY).climb.at === r1.began && DF.climbOpen() === null && DF.climbsAll().length === 1;
     // nothing more is written for a climb at its top, standing or leaving
     run(6); const raw1 = raw(); DF.towerLeave(); cur(); c.leaves = raw() === raw1;
     // a slower climb: its first section quicker and its second slower: best.climb is as it was, each section's best is the quicker
-    const s0 = b.secs[ids[0]], s1 = b.secs[ids[1]]; T = tower(); leave(); step(); put(T.lands[0]); run(1); put(T.lands[1]); step(); run(5); put(T.lands[2]); step(); const r2 = rec(); b = store().best[LAY];
+    const s0 = b.secs[ids[0]], s1 = b.secs[ids[1]]; T = tower(); leave(); step(); put(T.lands[0]); run(1); put(T.lands[1]); step(); run(5); onUp(); const r2 = rec(); b = store().best[LAY];
     c.slower = r2.t > r1.t + 1 && JSON.stringify(b.climb) === JSON.stringify(JSON.parse(k1)) && b.secs[ids[0]] < s0 - 1 && b.secs[ids[0]] === C.secs[0].t && b.secs[ids[1]] === s1 && store().climbs.length === 2;
     out.t = [r1.t, r2.t]; out.secs = b.secs;
     // a quicker one takes best.climb
-    T = tower(); leave(); step(); put(T.lands[0]); run(0.5); put(T.lands[1]); step(); run(0.5); put(T.lands[2]); step(); const r3 = rec(); b = store().best[LAY]; c.faster = r3.t < r1.t && b.climb.at === r3.began && b.climb.t === store().climbs[2].t && store().climbs.length === 3;
+    T = tower(); leave(); step(); put(T.lands[0]); run(0.5); put(T.lands[1]); step(); run(0.5); onUp(); const r3 = rec(); b = store().best[LAY]; c.faster = r3.t < r1.t && b.climb.at === r3.began && b.climb.t === store().climbs[2].t && store().climbs.length === 3;
     // one left partway beside them still counts each section it finished
     T = tower(); leave(); step(); put(T.lands[0]); run(0.1); put(T.lands[1]); step(); run(0.1); const r4 = leaveKept(); b = store().best[LAY]; c.partway = b.secs[ids[0]] === store().open.secs[0].t && b.climb.at === r3.began && store().open.sec === 1 && b.secs[ids[0]] < r3.t;
     return all(B(c), out);`),

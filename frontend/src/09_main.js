@@ -1546,6 +1546,7 @@ window.DF = {
   genYard,
   YARD_LOOK,
   YARD_RUSH,
+  YARD_BOB,
   RUSH,
   courseOf,
   courseAt,

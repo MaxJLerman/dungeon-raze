@@ -9,7 +9,7 @@
 // a climb picked: the date, class, time and where it got to on each row, Best marked) and
 // t77-narrow.png (one climb: a line for each section, a dash where it was not reached) on the
 // desktop and on the smallest phone (pixel-5 is the shortest, moto-g4 the narrowest).
-// The tower has one section today and six at the end of this branch: a step that needs more puts
+// The tower grows to six sections by the end of this branch: a step that needs more puts
 // down copies of the first at the end of DF.TOWER_SECTIONS for its length (wide(n)), and the next
 // step takes them off. None writes out a count of sections.
 import { jstep } from "./lib/jump.mjs";

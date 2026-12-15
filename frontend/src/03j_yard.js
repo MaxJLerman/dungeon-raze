@@ -138,22 +138,29 @@ const YARD_MAZE = {
 // level, and about 7.9 m from the highest to the lowest. First guesses.
 const YARD_BOB = { n: 3, long: 5, amp: 2.5, per: 6, gap: 7 };
 
-// The rushing corridor in its lane: walls and bumps, a landing, blades and arrows, a
-// landing, rollers and a wall to run along, and the end
-function yardRush(c, s) {
-  const R = YARD_RUSH,
-    { half: H, deep, slot, land, hides, rest } = R,
-    out = H + R.back + 0.6,
-    floor = (u0, u1, v0 = -H, v1 = H, y = 0) => c.add(u0, u1, v0, v1, y, -deep),
-    // the side wall at v of the sign side, from inn out, its top at y
-    wall = (u0, u1, side, y = R.high, inn = H, more = null) =>
+// What the rushing corridor's stretches are put down with, here and in the Lava Tower
+// (03k_tower.js): floor(u0, u1, v0, v1, y), and wall(u0, u1, side, y, inn, more), the side
+// wall at v of the sign side from inn out, its top at y. Both go down to deep.
+function rushParts(c) {
+  const { half: H, deep, high, back } = YARD_RUSH,
+    out = H + back + 0.6;
+  return {
+    floor: (u0, u1, v0 = -H, v1 = H, y = 0) => c.add(u0, u1, v0, v1, y, -deep),
+    wall: (u0, u1, side, y = high, inn = H, more = null) =>
       c.add(u0, u1, side < 0 ? -out : inn, side < 0 ? -inn : out, y, -deep, null, more),
-    stream = (u0, u1, y, y0, len, { v, v1 = v }, ph) => c.add(u0, u1, -H, H, y, y0, { kind: "stream", ax: "u", len, v, v1, ph });
-  c.go(3, 0, s, "walk");
-  // 1. walls and bumps
-  const W = R.walls,
+  };
+}
+// The stretch of walls and bumps, from where they come to their end on, and the landing after
+// it: the way goes from one hiding place to the next and onto that. Returns the floor before
+// the slot and the landing, { after, one }.
+function rushWalls(c) {
+  const R = YARD_RUSH,
+    { half: H, slot, land, hides, rest, walls: W } = R,
+    { floor, wall } = rushParts(c),
+    u0 = W.from - W.way,
+    stream = (u, y, ph) => c.add(u, u + W.long, -H, H, y, 0, { kind: "stream", ax: "u", len: -W.way, v: W.v, v1: W.v1, ph }),
     pit = hides.find((h) => h.pit);
-  floor(4, pit.u0);
+  floor(u0, pit.u0);
   floor(pit.u0, pit.u1, -H, R.open);
   const after = floor(pit.u1, slot),
     // what is stood on in each hiding place, in order
@@ -161,7 +168,7 @@ function yardRush(c, s) {
       h.pit ? floor(h.u0, h.u1, R.open, H, -R.down) : floor(h.u0, h.u1, h.side < 0 ? -H - R.back : H, h.side < 0 ? -H : H + R.back),
     );
   for (const side of [-1, 1]) {
-    let u = 4;
+    let u = u0;
     for (const h of hides) {
       if (h.pit || h.side !== side) continue;
       wall(u, h.u0, side, R.towers);
@@ -171,28 +178,46 @@ function yardRush(c, s) {
     wall(u, land + rest, side, R.towers);
   }
   c.add(slot, land, -H, H, R.towers, R.gate);
-  [W.wall, W.bump, W.bump].forEach((y, i) => stream(W.from, W.from + W.long, y, 0, -W.way, W, i / 3));
-  c.sign(5, 0, 4.6, "Walls " + W.v1 + " to " + W.v + " m/s");
+  [W.wall, W.bump, W.bump].forEach((y, i) => stream(W.from, y, i / 3));
   hides.forEach((h, i) => c.go(h.pit ? h.u1 - 1 : (h.u0 + h.u1) / 2, h.pit ? (R.open + H) / 2 : h.side * (H + R.back / 2), in_[i], "dash"));
   const one = floor(land, land + rest);
-  c.mark("corridor", +(land - slot).toFixed(1), after, one, (slot + land) / 2, "Gap " + +(land - slot).toFixed(1) + " m");
   c.go(land + rest / 2, 0, one, "dash");
-  // 2. blades and arrows
-  const B = R.blades,
-    A = R.guns,
-    b0 = land + rest,
+  return { after, one };
+}
+// The stretch of blades and arrows, from b0 on at the height y
+function rushBlades(c, b0, y = 0) {
+  const { half: H, high, blades: B, guns: A } = YARD_RUSH,
+    { floor, wall } = rushParts(c),
     b1 = b0 + B.long;
-  floor(b0, b1);
+  floor(b0, b1, -H, H, y);
   B.lanes.forEach((v, i) => {
     const mv = { kind: "stream", ax: "u", len: 2 * B.in - B.long, v: B.v, ph: B.ph[i] };
-    c.hazard({ kind: "blade", u: b1 - B.in, v, y: 0, r: B.r, wide: B.wide, axle: "v", mv });
+    c.hazard({ kind: "blade", u: b1 - B.in, v, y, r: B.r, wide: B.wide, axle: "v", mv });
   });
   // the first fires toward +v and the second, half a turn later, toward -v
-  c.hazard({ kind: "gun", shot: "arrow", u: b0 + A.in, v: -H, y: A.y, yaw: -PI / 2, every: A.every, ph: 0.5 });
-  c.hazard({ kind: "gun", shot: "arrow", u: b1 - A.in, v: H, y: A.y, yaw: PI / 2, every: A.every, ph: 1 });
+  const gun = (u, v, yaw, ph) => c.hazard({ kind: "gun", shot: "arrow", u, v, y: y + A.y, yaw, every: A.every, ph, lv: y });
+  gun(b0 + A.in, -H, -PI / 2, 0.5);
+  gun(b1 - A.in, H, PI / 2, 1);
+  wall(b0, b1, -1, y + high);
+  wall(b0, b1, 1, y + high);
+}
+
+// The rushing corridor in its lane: walls and bumps, a landing, blades and arrows, a
+// landing, rollers and a wall to run along, and the end
+function yardRush(c, s) {
+  const R = YARD_RUSH,
+    { half: H, slot, land, rest, walls: W, blades: B } = R,
+    { floor, wall } = rushParts(c);
+  c.go(3, 0, s, "walk");
+  // 1. walls and bumps, from the start's end on
+  c.sign(5, 0, 4.6, "Walls " + W.v1 + " to " + W.v + " m/s");
+  const { after, one } = rushWalls(c);
+  c.mark("corridor", +(land - slot).toFixed(1), after, one, (slot + land) / 2, "Gap " + +(land - slot).toFixed(1) + " m");
+  // 2. blades and arrows
+  const b0 = land + rest,
+    b1 = b0 + B.long;
+  rushBlades(c, b0);
   c.sign(b0 + 1, 0, 3.4, "Blades " + B.v + " m/s");
-  wall(b0, b1, -1);
-  wall(b0, b1, 1);
   const two = floor(b1, b1 + rest);
   c.go(b1 + rest / 2, 0, two, "dash");
   // 3. nowhere to hide
