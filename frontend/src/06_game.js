@@ -34,6 +34,10 @@ const G = {
   // open portal
   ask: null,
   askOff: false,
+  // the tower's doorway asking what to do with the climb kept, { c, yaw }: the climb as the
+  // store keeps it and the doorway's facing (towerGo). While it is asked the state is
+  // "climb". askOff is true from "Stay out" there too.
+  askClimb: null,
   flashRed: 0,
   flashWhite: 0,
   msgs: [],
@@ -2407,6 +2411,8 @@ function setClass(id) {
   saveOpt();
   const p = G.player;
   if (!p) return;
+  // a climb of the tower names every class it was climbed with, once each, in order
+  if (G.climb && !G.climb.cls.includes(id)) G.climb.cls.push(id);
   // the tiers' lengths change with the class; the class already in play
   // changes nothing
   if (p.cls !== CLASSES[id]) scoreBreak();
@@ -2580,8 +2586,10 @@ function setEnv(e) {
 }
 // Clears everything that must not carry from one world into the next.
 function resetRun() {
-  // a cleared run being left is recorded, before anything of it is reset
+  // a cleared run being left is recorded, before anything of it is reset, and a climb of
+  // the tower is kept as it stands
   runEnd();
+  towerSave();
   // the run being left, for whatever reads it after the swap: one that
   // scored, or had a mate (co-op), whose score is said on the way out
   const r = G.run;
@@ -2631,10 +2639,11 @@ function resetRun() {
   G.bossDead = false;
   G.bossSeen = false;
   G.gate = null;
-  // a world that goes under a gate's question, the leaving question or the
-  // ledger takes it with it
-  if (G.state === "enter" || G.state === "abandon" || G.state === "ledger") G.state = "play";
+  // a world that goes under a gate's question, the tower's, the leaving question or
+  // the ledger takes it with it
+  if (G.state === "enter" || G.state === "climb" || G.state === "abandon" || G.state === "ledger") G.state = "play";
   G.ask = null;
+  G.askClimb = null;
   G.askOff = false;
   G.kills = 0;
   G.deaths = 0;

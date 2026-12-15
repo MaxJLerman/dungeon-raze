@@ -8,8 +8,10 @@
 // is kept, and split how long the difference to the best is shown, seconds.
 const LAVA = { under: 8, ease: 1.5, hear: 6, warn: 4, save: 5, split: 5 };
 
-// G.climb is { at, lava, t, secs, cls, live, done, practice, split } in the tower and null in
-// every other world (resetRun):
+// G.climb is { began, lay, at, lava, t, secs, cls, live, done, practice, split } in the tower
+// and null in every other world (resetRun):
+// - began, when the climb began (ms since 1970), which is its name in the store (06p_climbs.js),
+//   and lay the layout it is of;
 // - at, the last landing taken, and so the section being climbed;
 // - lava, { y, from, t, on }: its top, where it was when it last began to ease to its
 //   place under a landing, the seconds since, and whether it rises;
@@ -19,15 +21,32 @@ const LAVA = { under: 8, ease: 1.5, hear: 6, warn: 4, save: 5, split: 5 };
 // - live, whether the timer runs; done, whether the top was reached; practice, whether it
 //   is one never kept; split, the difference to the best climb, null with none to show.
 
+// When the last climb of this page began: no two begin in one millisecond, as a climb's
+// beginning is its name
+let towerLast = 0;
+const towerBegan = (at = Date.now()) => (towerLast = Math.max(at, towerLast + 1));
+
 // Opens the tower w with the player on a landing: a fresh climb from the foot, climb
-// carried on from where it was, or one that is never kept, with practice or from the
-// landing at
+// carried on from where it was (climbLoad makes one of a kept one), or one that is never
+// kept, with practice or from the landing at. A climb carried on takes the class chosen now
+// into its list if it is new to it.
 function enterTower({ at = 0, climb = null, practice = false } = {}, w = genTower()) {
+  // the climb that was under way, if any, is kept as the world goes (resetRun)
   enterBlocks(w);
-  const { secs } = w.tower,
+  const { secs, lay } = w.tower,
     C = climb
-      ? { ...climb, secs: climb.secs.map((s) => ({ ...s })), cls: [...climb.cls], live: false, split: null }
+      ? {
+          ...climb,
+          began: climb.began ?? towerBegan(),
+          lay,
+          secs: climb.secs.map((s) => ({ ...s })),
+          cls: climb.cls.includes(OPT.cls) ? [...climb.cls] : [...climb.cls, OPT.cls],
+          live: false,
+          split: null,
+        }
       : {
+          began: towerBegan(),
+          lay,
           at,
           t: 0,
           secs: secs.map(({ id }) => ({ id, t: 0, backs: 0 })),
@@ -73,7 +92,8 @@ function towerBack() {
   towerStart(C);
 }
 // The next landing is reached: the lava eases to its place under it, and the next
-// section's enemies come for this one's
+// section's enemies come for this one's. The climb is kept as it stands, or, at the top,
+// ended.
 function towerTake() {
   const C = G.climb,
     L = C.lava;
@@ -86,6 +106,26 @@ function towerTake() {
   L.t = 0;
   L.on = false;
   towerFoes();
+  if (C.done) towerEnd();
+  else towerSave();
+}
+// Whether the climb in G.climb is one that is kept: not a practice, nor one begun or held
+// by the dev menu's switches, nor on the co-op host, and not before the foot has been left
+// (the timer, and so t, is then 0)
+function towerKept() {
+  const C = G.climb;
+  return !!C && !C.practice && C.t > 0 && !(DEV && DEV.noSave()) && !(NET && NET.host);
+}
+// Writes the climb under way as the open one. Called at each checkpoint and send-back (the
+// last by resetRun, which every world that replaces the tower passes through, so leaving
+// it any way is kept), every LAVA.save seconds the timer runs, and when the page is hidden
+// or closed (09_main.js). A climb that has reached the top is ended already.
+function towerSave() {
+  if (towerKept() && !G.climb.done) climbKeep(climbStored(G.climb));
+}
+// Ends the climb at the top, once
+function towerEnd() {
+  if (towerKept()) climbEnd(climbStored(G.climb));
 }
 // One step of the lava: first what is left of its way to its place under the landing,
 // then, once that has been left, up at the section's speed. So it is at the same height
@@ -124,8 +164,11 @@ function towerUpdate(dt) {
     dead = p.state === "dead";
   if (!dead && !C.done && towerOff(p)) C.live = C.lava.on = true;
   if (C.live) {
+    const was = C.t;
     C.secs[C.at].t += dt;
     C.t = C.secs.reduce((t, s) => t + s.t, 0);
+    // kept every LAVA.save seconds of the timer, so a page that goes away loses no more
+    if (Math.floor(C.t / LAVA.save) > Math.floor(was / LAVA.save)) towerSave();
   }
   lavaStep(dt);
   lavaFoes();
@@ -133,4 +176,71 @@ function towerUpdate(dt) {
   if (lavaAt(p.y) || courseSqueezed(w, p)) return towerBack();
   const next = w.tower.lands[C.at + 1];
   if (next && !p.air && sameLevel(p.y, next.y) && blockFar(next, p.x, p.z) === 0) towerTake();
+  // a doorway on the foot or the top, back to the test world
+  if (wayUnder(w, p)) {
+    SFX.cross();
+    towerLeave();
+  }
+}
+// ---- going in, and out ----
+// Whether the kept climb c can be carried on in the tower as it is made now: of its layout,
+// not ended, and of the sections there are, in their order
+const towerCarry = (c) =>
+  c.lay === TOWER.lay &&
+  !c.done &&
+  c.secs.length === TOWER_SECTIONS.length &&
+  c.secs.every((s, i) => s.id === TOWER_SECTIONS[i].id);
+// The player has walked into the tower's doorway, in the test world (way). With a climb
+// kept the question is asked (state "climb", G.askClimb, which 08i_climbs.js shows): carry
+// on, start again or stay out. With none they go straight in. A kept climb that cannot be
+// carried on (another layout, other sections) is ended as it stands, and nothing is asked.
+// A co-op page has no tower.
+function towerGo(way) {
+  if (NET || G.state !== "play") return;
+  climbStale();
+  let c = climbOpen();
+  if (c && !towerCarry(c)) {
+    climbEnd(c);
+    c = null;
+  }
+  if (!c) {
+    SFX.cross();
+    return enterTower();
+  }
+  G.askClimb = { c, yaw: way.yaw };
+  G.state = "climb";
+}
+// The answer to the tower's question: "on" carries the climb on from its last landing,
+// "new" ends it and begins another, "out" throws the player out of the doorway as the gate's
+// "Stay out" does: a free dodge the way the doorway faces, longer than the doorway's reach,
+// and G.askOff keeps it quiet until they are out of it. Nothing with none asked or any other
+// word, which leaves the question up.
+function towerAnswer(choice) {
+  const a = G.askClimb;
+  if (!a || !["on", "new", "out"].includes(choice)) return;
+  G.askClimb = null;
+  if (G.state === "climb") G.state = "play";
+  if (choice !== "out") SFX.cross();
+  if (choice === "on") enterTower({ climb: climbLoad(a.c) });
+  else if (choice === "new") {
+    climbEnd(a.c);
+    enterTower();
+  } else {
+    G.askOff = true;
+    startDodge(Math.sin(a.yaw), Math.cos(a.yaw), 1, true);
+  }
+}
+// Out of the tower to the test world, in front of the tower's doorway, clear of its reach
+// and looking away from it, with the doorway quiet until the move is let go (came). The
+// climb is kept as the world goes (resetRun).
+function towerLeave() {
+  enterCourse(null, "course");
+  const q = G.world.ways.find((o) => o.to === "tower"),
+    p = G.player,
+    d = COURSE_WAY.near + 2.5;
+  p.x = q.x + Math.sin(q.yaw) * d;
+  p.z = q.z + Math.cos(q.yaw) * d;
+  p.yaw = q.yaw;
+  G.course.came = true;
+  snapCam();
 }

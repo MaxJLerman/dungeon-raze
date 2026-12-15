@@ -12,6 +12,7 @@ const SCREENS = [
   "dead",
   "win",
   "enter",
+  "climb",
   "abandon",
   "ledger",
   "class",
@@ -95,11 +96,11 @@ function enterFill() {
   first.setAttribute("data-padfirst", "");
   return first;
 }
-// The keyboard's arrows at the question: the focus to the next or the
-// previous button that can be pressed, in the screen's order, a row kept
-// in the list's view.
-function enterStep(dir) {
-  const bs = [...$("scr-enter").querySelectorAll("button")].filter((b) => !b.disabled && b.getClientRects().length > 0),
+// The keyboard's arrows at the question (the gate's, or the tower's, scr): the
+// focus to the next or the previous button that can be pressed, in the screen's
+// order, a row kept in the list's view.
+function enterStep(dir, scr = "scr-enter") {
+  const bs = [...$(scr).querySelectorAll("button")].filter((b) => !b.disabled && b.getClientRects().length > 0),
     i = bs.indexOf(document.activeElement),
     n = bs[i < 0 ? 0 : Math.max(0, Math.min(bs.length - 1, i + dir))];
   if (!n) return;
@@ -121,6 +122,12 @@ function show(state) {
     enterFirst = enterFill();
     enterAt = performance.now();
   } else G.ask = null;
+  // the tower's question, as the gate's: a screen that covers it ends it, and the doorway
+  // asks again if the player is still in it
+  if (state === "climb") {
+    enterFirst = climbFill();
+    climbAt = performance.now();
+  } else G.askClimb = null;
   if (state === "abandon") abandonAt = performance.now();
   // the ledger is open only in its state: a world that went under it put
   // the state back to play before the frame loop took the screen down
@@ -150,7 +157,7 @@ function show(state) {
   // the gate's menu opens at its top, with the focus on its first open row
   // (or Enter), once the screen can take it
   if (enterFirst) {
-    $("enterList").scrollTop = 0;
+    if (state === "enter") $("enterList").scrollTop = 0;
     enterFirst.focus({ preventScroll: true });
   }
   // the ledger is drawn as it shows, from the top when it opens
@@ -161,6 +168,7 @@ function show(state) {
       state === "pause" ||
       state === "dead" ||
       state === "enter" ||
+      state === "climb" ||
       state === "abandon" ||
       (MENUS.includes(state) && menuBack !== "title"),
   );
@@ -192,6 +200,8 @@ function show(state) {
   const row = $("pauseRow");
   row.classList.toggle("odd", [...row.children].filter((b) => b.style.display !== "none" && !b.hidden).length % 2 === 1);
   $("btnDeadBase").style.display = lead ? "" : "none";
+  // in the tower the way out is the tower's
+  for (const id of ["btnBase", "btnDeadBase"]) $(id).textContent = G.climb ? "Leave the tower" : "Return to base";
   if (state !== "play" && document.pointerLockElement === canvas)
     document.exitPointerLock();
   if (state !== "play") {
@@ -247,11 +257,13 @@ function enterAnswer(choice, lock) {
   if (G.ask) return;
   play(lock);
 }
-// Leaves the cave for the hall, stepping out of the portal that was used.
+// Leaves the cave for the hall, stepping out of the portal that was used, or the tower
+// for the test world, in front of its doorway (towerLeave).
 // In a co-op run the host is asked to take the party there (coopBase), and
 // the world arrives as a world event does.
 function toBase() {
-  if (NET && NET.client) coopBase();
+  if (G.climb) towerLeave();
+  else if (NET && NET.client) coopBase();
   else enterHub(G.gid);
   play();
 }
@@ -939,6 +951,10 @@ function frame(now) {
   const asking = $("scr-enter").classList.contains("show");
   if (G.state === "enter" && !asking) show("enter");
   else if (G.state === "play" && asking) show("play");
+  // the tower's doorway asks the same way
+  const climbing = $("scr-climb").classList.contains("show");
+  if (G.state === "climb" && !climbing) show("climb");
+  else if (G.state === "play" && climbing) show("play");
   // the ledger too: core opens it by its state (the lectern), and a world
   // that goes under it puts the state back to play (resetRun)
   const reading = $("scr-ledger").classList.contains("show");
@@ -1052,6 +1068,20 @@ function boot() {
           b = f && f.tagName === "BUTTON" && $("scr-enter").contains(f) ? f : $("scr-enter").querySelector("[data-padfirst]");
         if (b && !b.disabled) b.click();
       } else if (e.code === "Escape") enterAnswer(false, false);
+      return;
+    }
+    // the tower's question, as the gate's: the arrows move the focus, Enter presses the
+    // focused button (Carry on with none) and Esc stays out. Space, the dodge, answers
+    // nothing.
+    if (G.state === "climb") {
+      if (["Enter", "Space", "Escape", "ArrowUp", "ArrowDown"].includes(e.code)) e.preventDefault();
+      if (e.code === "ArrowUp" || e.code === "ArrowDown") enterStep(e.code === "ArrowDown" ? 1 : -1, "scr-climb");
+      if (e.repeat) return;
+      if (e.code === "Enter") {
+        const f = document.activeElement,
+          b = f && f.tagName === "BUTTON" && $("scr-climb").contains(f) ? f : $("scr-climb").querySelector("[data-padfirst]");
+        if (b && !b.disabled) b.click();
+      } else if (e.code === "Escape") climbAnswer("out", false);
       return;
     }
     // the leaving question, as the gate's: Enter presses the focused button
@@ -1170,6 +1200,12 @@ function boot() {
   document.addEventListener("visibilitychange", () => {
     if (CC.link) linkLogEvent(coopWall(), document.visibilityState === "hidden" ? "hidden" : "visible");
   });
+  // a climb of the tower is kept when the page is hidden or closed, as it stands. A page that
+  // is hidden may never come back, and pagehide is the last that is certain to be seen.
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) towerSave();
+  });
+  addEventListener("pagehide", towerSave);
   // menus
   $("btnSolo").addEventListener("click", () => openMenu("class", "solo"));
   $("btnCoop").addEventListener("click", playOnline);
@@ -1179,6 +1215,9 @@ function boot() {
   $("btnEnter").addEventListener("click", () => enterAnswer(true));
   $("btnRandom").addEventListener("click", () => enterAnswer(true));
   $("btnStay").addEventListener("click", () => enterAnswer(false));
+  $("btnClimbOn").addEventListener("click", () => climbAnswer("on"));
+  $("btnClimbNew").addEventListener("click", () => climbAnswer("new"));
+  $("btnClimbOut").addEventListener("click", () => climbAnswer("out"));
   {
     // the gate's menu: a row answers with its gate; a mouse drag scrolls the
     // list and its closing click answers nothing (ENTER_DRAG)
@@ -1459,6 +1498,8 @@ window.DF = {
   courseLane,
   courseWorld,
   COURSE_WORLDS,
+  COURSE_WAY,
+  wayUnder,
   TOWER,
   TOWER_SECTIONS,
   genTower,
@@ -1467,6 +1508,24 @@ window.DF = {
   towerUpdate,
   towerBack,
   towerOff,
+  towerSave,
+  towerGo,
+  towerAnswer,
+  towerLeave,
+  towerCarry,
+  climbAnswer,
+  climbsAll,
+  climbOpen,
+  climbKeep,
+  climbEnd,
+  climbBest,
+  climbStale,
+  climbsDrop,
+  climbStored,
+  climbLoad,
+  climbOk,
+  CLIMBS_KEY,
+  CLIMBS_KEEP,
   genYard,
   YARD_LOOK,
   YARD_RUSH,

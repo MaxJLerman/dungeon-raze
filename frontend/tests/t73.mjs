@@ -121,10 +121,11 @@ export default [
     const ms = w.courses.flatMap((k) => k.marks); out.marks = ms.map((q) => q.kind + " " + q.size);
     c.marks = ms.length >= 3 && ms.every((q) => near(w.blocks[q.b].x0 - w.blocks[q.a].x1, q.size, 1e-6) && w.labels.some((l) => Math.hypot(l.x - q.x, l.y - q.y, l.z - q.z) <= 2 && l.text.includes(String(q.size))));
     // both worlds' doorways: on the middle, signed, out of reach of every pad and of where the player starts
-    for (const v of [w, DF.genCourse()]) { const id = v === w ? "yard" : "course", q = v.ways[0], far_ = (o) => Math.hypot(o.x - q.x, o.z - q.z);
-      c[id + " way"] = v.ways.length === 1 && q.to === (v === w ? "course" : "yard") && q.y === 0 && DF.supportAt(v, q.x, q.z, q.y).b === v.blocks[0] && v.labels.some((l) => l.text === q.text && Math.hypot(l.x - q.x, l.z - q.z) < 0.1);
-      c[id + " reach"] = far_(v.spawn) >= 3 && v.courses.every((k) => far_(k.pad) > 2) && v.blocks.every((b) => !b.pad || DF.blockFar(b, q.x, q.z) > 2); }
-    const tw = DF.genCourse().ways[0]; c.at = tw.x === 0 && tw.z === -8;
+    // the Yard has one doorway, to the test world; the test world has two, to the Yard and then to the Lava Tower (t75)
+    for (const v of [w, DF.genCourse()]) { const id = v === w ? "yard" : "course", to = v === w ? ["course"] : ["yard", "tower"];
+      c[id + " way"] = v.ways.length === to.length && v.ways.every((q, i) => q.to === to[i] && q.y === 0 && DF.supportAt(v, q.x, q.z, q.y).b === v.blocks[0] && v.labels.some((l) => l.text === q.text && Math.hypot(l.x - q.x, l.z - q.z) < 0.1));
+      c[id + " reach"] = v.ways.every((q) => { const far_ = (o) => Math.hypot(o.x - q.x, o.z - q.z); return far_(v.spawn) >= 3 && v.courses.every((k) => far_(k.pad) > 2) && v.blocks.every((b) => !b.pad || DF.blockFar(b, q.x, q.z) > 2); }); }
+    const tw = DF.genCourse().ways; c.at = tw[0].x === 0 && tw[0].z === -8 && tw[1].x === 0 && tw[1].z === 8;
     return all(c, out);`),
   step("doorways", `
     const c = {}, out = {}, atSpawn = () => Math.hypot(p.x - w.spawn.x, p.z - w.spawn.z) < 0.3 && p.y === 0 && !p.air;
@@ -134,7 +135,9 @@ export default [
     // the key still held, they walk on from there, and standing there changes nothing
     const yard = w; out.gone = [p.x, p.z]; run(2); cur(); c.on = G.world === yard && G.player === p; still(); run(1); c["on still"] = G.world === yard && G.player === p;
     DF.courseReset(); cur(); run(2); c.stays = G.world === yard && atSpawn();
-    out.back = walk(wayTo("course")); c.back = ids(w) === test && atSpawn(); const there = w; run(1.5); cur(); still(); run(1); c.there = G.world === there && G.player === p;
+    out.back = walk(wayTo("course")); c.back = ids(w) === test && atSpawn(); const there = w;
+    // no key held, as straight on from the spawn is the doorway to the Lava Tower, 8 m ahead (t75): they stand there, and no doorway takes them
+    still(); run(1.5); cur(); run(1); c.there = G.world === there && G.player === p;
     // not in the air, over it or as they leave the ground in it, nor up on a block over it, and only within 1 m of it
     const q = wayTo("yard"); w.blocks.push(...DF.makeBlocks([[q.x, 2, q.z, 3, 0.5, 3]])); at(q.x, 2, q.z); run(0.5); c.above = G.world === there && p.y === 2; w.blocks.pop();
     at(q.x, 0, q.z); p.air = true; p.vy = 7; step(); c.leaving = G.world === there; at(q.x, 1.2, q.z); p.air = true; step(); step(); c.air = G.world === there; run(1); c.landed = G.world !== there;

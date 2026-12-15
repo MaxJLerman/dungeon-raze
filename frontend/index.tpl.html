@@ -1377,16 +1377,22 @@
       .snd.off .slash {
         display: inline;
       }
-      /* the gate's question sits in the middle: the mouse comes back where
+      /* the gate's question, and the tower's, sit in the middle: the mouse comes back where
          play took it, over Resume, Rise again or Enter the hall at the left,
          and no answer may lie under it there */
-      #scr-enter {
+      #scr-enter,
+      #scr-climb {
         align-items: center;
         text-align: center;
         background: rgba(5, 7, 12, 0.62);
       }
-      #scr-enter .row {
+      #scr-enter .row,
+      #scr-climb .row {
         justify-content: center;
+      }
+      /* its three buttons are all there is to reach: a thumb's height on a phone too */
+      #scr-climb button {
+        min-height: 44px;
       }
       /* the gate's menu: a row a gate, scrolled by the wheel, a mouse drag,
          a finger or the focus; four and a half rows high where there is room,
@@ -3087,6 +3093,14 @@
         <button id="btnRandom" type="button">Random</button
         ><button id="btnEnter" type="button">Enter</button
         ><button id="btnStay" type="button">Stay out</button>
+      </div>
+    </div>
+    <div id="scr-climb" class="scr">
+      <h1 id="climbQ" class="sm"></h1>
+      <div class="row">
+        <button id="btnClimbOn" type="button" data-padfirst>Carry on</button
+        ><button id="btnClimbNew" type="button">Start again</button
+        ><button id="btnClimbOut" type="button">Stay out</button>
       </div>
     </div>
     <div id="scr-abandon" class="scr">

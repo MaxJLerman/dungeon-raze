@@ -8,8 +8,10 @@
 // change that makes times no longer comparable. core is half the width of the square in
 // the middle; side the way from the middle of one landing to the middle of the next; land
 // a landing's width; rise how much higher each is than the last; floor the world's floor;
-// half the world's own half width; ceil its ceiling, over the top landing.
-const TOWER = { lay: 1, core: 25, side: 66, land: 6, rise: 9, floor: -12, half: 46, ceil: 40 };
+// half the world's own half width; ceil its ceiling, over the top landing; door how far
+// from the middle of the foot's landing and the top's the doorways back to the test world
+// stand, to the left of the way (a doorway's frame is 3.2 m across, its reach 1 m).
+const TOWER = { lay: 1, core: 25, side: 66, land: 6, rise: 9, floor: -12, half: 46, ceil: 40, door: 2.1 };
 // The way the sections run, in turn, as [fx, fz]: round the core, which is on the right
 const TOWER_WAYS = [
   [1, 0],
@@ -75,8 +77,8 @@ function towerStones(c, from, to) {
 // the map's places and heights (c.L.at, c.L.oy).
 const TOWER_SECTIONS = [{ id: "stones", name: "1 Stones", v: 0.2, build: towerStones }];
 
-// The tower of the sections of list, courseWorld's shape with no course and
-// w.tower = { lay, lands, secs }:
+// The tower of the sections of list, courseWorld's shape with no course, a doorway to the
+// test world on the foot and on the top (w.ways) and w.tower = { lay, lands, secs }:
 // - lands, the landings, one more than the sections: { x0, x1, z0, z1, y, pad: { x, y, z,
 //   yaw } }, the pad in the middle, looking along the section that begins there;
 // - secs[i], { id, name, v, way, marks, foes }, goes from lands[i] to lands[i + 1]. way
@@ -112,7 +114,20 @@ function genTower(list = TOWER_SECTIONS) {
     const s = kit.section(id, name, L, (c) => build(c, on[i], on[i + 1]));
     return { id, name, v, way: s.way, marks: s.marks, foes: s.foes || [] };
   });
-  const w = courseWorld(kit, { half, floor, ceil: top + ceil, kill: floor }, { spawn: lands[0].pad, spawnYaw: lands[0].pad.yaw, ways: [] });
+  // the doorways back to the test world, on the foot and on the top, to the left of the way
+  // a player goes over the landing, as far from it as the landing allows, and looking in. So
+  // none is on the line they run, nor within reach of the pad they stand on
+  const door = (i) => {
+    const [fx, fz] = way(i === list.length ? i - 1 : i),
+      { x, y, z } = lands[i].pad,
+      d = TOWER.door;
+    return { x: x + fz * d, y, z: z - fx * d, yaw: Math.atan2(-fz, fx), to: "course", text: "To the test world" };
+  };
+  const w = courseWorld(
+    kit,
+    { half, floor, ceil: top + ceil, kill: floor },
+    { spawn: lands[0].pad, spawnYaw: lands[0].pad.yaw, ways: [door(0), door(list.length)] },
+  );
   secs.forEach((s, i) => {
     const [b0, h0] = from[i],
       [b1, h1] = from[i + 1] || [];

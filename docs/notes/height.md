@@ -929,8 +929,9 @@ over. Any world of blocks may place one: nothing here knows of a course.
   the map's. What builds it, `courseKit()`, is shared with the Obstacle Yard, and
   `courseWorld` makes the world of it (below).
 - **The doorway** to the Yard stands on the middle at `(0, 0, -8)`, 8 m behind the spawn
-  (`w.ways`, "The Obstacle Yard"). It is drawn and is no block, so the test world's blocks,
-  ropes, courses and other signs are as they were (t60 "the kit", by their hashes).
+  (`w.ways`, "The Obstacle Yard"), and the one to the Lava Tower at `(0, 0, 8)`, 8 m in front of it
+  and facing it, after it ("To the Lava Tower", "The Lava Tower"). They are drawn and are no block, so the test world's blocks,
+  ropes, courses and other signs are as they were (t60 "the kit", by their hashes), and each sign is last in `w.labels`.
 - **`way`** is the line through it, `{ x, y, z, how, b }`: `how` is how to get to the
   point from the one before (`walk`, `sprint`, `jump`, `sprintjump`, `grab` or
   `wait`), `b` the index in `w.blocks` of what it stands on. A point on a moving
@@ -1140,11 +1141,11 @@ over. Any world of blocks may place one: nothing here knows of a course.
     and the marks are the map's. Both worlds' courses lie at 0.
 - **Doorways**: `w.ways`, `[{ x, y, z, yaw, to, text }]`, on both worlds. A player on the ground, at its level and within
   `COURSE_WAY.near` (1 m) of its middle, goes to the world `to` (a name of `COURSE_WORLDS`), to its spawn, at once (`wayUnder`, in `courseUpdate`).
-  Going through makes a fresh world and a fresh player, as `enterCourse` does. **Having arrived, no doorway takes the
+  Going through makes a fresh world and a fresh player, as `enterCourse` does; the one to the tower (`to: "tower"`) is not a world of `COURSE_WORLDS`: `towerGo` asks about a climb kept or goes in ("The Lava Tower"). **Having arrived, no doorway takes the
   player until they have let the move go once** (`G.course.came`, set in `courseUpdate` as they go through, kept by `courseReset`, cleared in any state
   once `moveInput()` is nothing, whether keys, a controller's stick or touch). Each doorway is straight behind its world's spawn, so without it one who
   holds Back goes to and fro every 1.3 s. Letting go while in the doorway is enough to go through. A world opened from a menu starts with it
-  clear. Still keep a doorway metres from every spawn and pad. `yaw` is the way its
+  clear. Arriving from the tower stands the player in front of its doorway (`towerLeave`), with `came` set. Still keep a doorway metres from every spawn and pad. `yaw` is the way its
   front looks. Its sign is 3.9 m over its foot.
 - **Lava**: a course with `lava: true` (from its `build`) has a pool drawn at its `kill` over its `box`, with sides of rock down to the floor. It is a drawing alone: what
   starts the player over is `kill`. Keep the box's sides off the planes of the course's outer walls, or the two flicker.
@@ -1247,10 +1248,10 @@ over. Any world of blocks may place one: nothing here knows of a course.
 
 ## The Lava Tower (`frontend/src/03k_tower.js`, `frontend/src/06o_tower.js`)
 
-The design is `docs/superpowers/specs/2026-12-15-lava-tower-design.md`. Built so far: the world, its lava and checkpoints, and the
-first section. Nothing in the game opens it yet (`enterTower()`, on `DF`), and the lava is not drawn.
+The design is `docs/superpowers/specs/2026-12-15-lava-tower-design.md`. Built so far: the world, its lava and checkpoints, the
+first section, and the climbs that are kept, with the doorway into it and the question asked on coming back. The lava is not drawn yet.
 
-- **The world.** `genTower()` makes a `courseWorld` with no courses and no doorways, and `w.tower` `{ lay, lands, secs }`. A core 50 m square stands from the floor to 9 m
+- **The world.** `genTower()` makes a `courseWorld` with no courses and two doorways (below), and `w.tower` `{ lay, lands, secs }`. A core 50 m square stands from the floor to 9 m
   over the top landing. The sections run round it, the core on their right, one to a side and 9 m up each (`TOWER`, first guesses), so four are a turn and the fifth is 36 m over the first.
   - `lands[i]`, `{ x0, x1, z0, z1, y, pad }`, a landing 6 m square at `9 * i`, 66 m from the next, its `pad` looking along the section that begins there. One more than the sections.
   - `secs[i]`, `{ id, name, v, way, marks, foes }`, goes from `lands[i]` to `lands[i + 1]`; `v` is the lava's speed under it.
@@ -1262,9 +1263,10 @@ first section. Nothing in the game opens it yet (`enterTower()`, on `DF`), and t
   - The last piece of a section and the first of the next come within 0.5 m of each other at the corner's inner side if both are 4 m or more wide of their lane's line. Who cuts that corner takes no checkpoint, and the one after it does not count either.
 - **1 `stones`** (`TOWER_STONES`): eleven rows of the Yard's stones (`stoneRow`, shared) and one whole block near the middle, 1.5 to 2.5 m apart, each 0.5 to 0.8 m over the last. A stone that falls ends 1 m under the lava at its lowest, so who stays on it is caught (1.4 s from
   the first one). Every class gets through on keys alone in 13 to 15.3 s at a walk between jumps (t74).
-- **`G.climb`** is `{ at, lava: { y, from, t, on }, t, secs: [{ id, t, backs }], cls, live, done, practice, split }` in the tower and `null` in every other world (`resetRun`). `at` is the last landing taken, `live` whether the timer runs, and
+- **`G.climb`** is `{ began, lay, at, lava: { y, from, t, on }, t, secs: [{ id, t, backs }], cls, live, done, practice, split }` in the tower and `null` in every other world (`resetRun`). `began` is when the climb began (ms; no two of a page begin in the same ms, `towerBegan`), its name in the store,
+  `lay` its layout, `at` the last landing taken, `live` whether the timer runs, and
   `t` always the sum of `secs[].t`. With it `null` `towerUpdate` does nothing.
-- **`enterTower({ at, climb, practice })`**: a fresh climb; one carried on (a copy of `climb`, the lava waiting and the timer stopped until the landing is left); or a practice, never kept, with `practice` or an `at` over 0.
+- **`enterTower({ at, climb, practice })`**: a fresh climb; one carried on (a copy of `climb`, which must be of `G.climb`'s shape, `climbLoad` makes one of a kept one; the lava waiting and the timer stopped until the landing is left; the class chosen now is put in its `cls` if it is new to it); or a practice, never kept, with `practice` or an `at` over 0.
 - **`towerUpdate(dt)`** runs right after `courseUpdate`, so after the blocks' step and before the player's, and judges by where the last step left them:
   1. the player's middle off the landing `at` (`towerOff`, on foot or in the air): the timer and the lava start. A hop on the spot starts nothing, and stepping back stops nothing;
   2. the timer, then the lava (`lavaStep`): first what is left of its ease (`LAVA.ease`, 1.5 s) to `LAVA.under` (8 m) under the landing, up or down, then up at `v`. So it is at the same height at any rate;
@@ -1272,10 +1274,39 @@ first section. Nothing in the game opens it yet (`enterTower()`, on `DF`), and t
   4. the player is sent back (`towerBack`) if it is at their feet or they are squeezed (`courseSqueezed`);
   5. else they take the next landing if they stand on it, their middle over it. Only the next counts. The lava eases to its place and waits; the timer runs on.
 
+  6. a doorway they stand in (`wayUnder`, as in the test world) takes them to the test world (`towerLeave`).
+
   The lava is asked before the checkpoint, so one it has reached is none. A dead player is not caught; the lava and the timer go on until `respawn`, which calls `towerBack`.
 - **Sent back**: one `backs` more for the section, the world from its start with a fresh player on the pad (`blocksBegin`, which `courseReset` shares), the section's enemies made anew (`foesMake`), the lava at its place at once. `live` stays as it was.
 - **The top**: taking the last landing sets `done` and stops the timer, and the lava does not rise again. A fall from it ends back on it and counts nothing.
 - Enemies are those of the section begun at `at` alone, with no `slot`, as a course's are. They go as the next landing is taken.
+- **The doorways.** The test world has one to the tower, at `(0, 0, 8)` facing the spawn, "To the Lava Tower", second in `w.ways` after the Yard's (its sign is last in `w.labels`, so t60's and t73's hashes of the lists hold). The tower has two to the test world ("To the test world"), on the foot and the top landing, `TOWER.door` (2.1 m) to the left of the way
+  and looking into the landing: the player's way is down the middle, and the pad is out of the doorway's 1 m reach, so neither takes anyone who has not walked to it. Both work with the key of `wayUnder` and take a player who is not in the air. A tower doorway has no `came`: nobody arrives in one.
+  `courseUpdate` asks `way.to === "tower"` of `towerGo(way)`; a co-op page (`NET`) or any state but play does nothing there.
+- **Leaving.** `towerLeave()`: the test world (`enterCourse`) with the player `COURSE_WAY.near + 2.5` m in front of the tower's doorway, looking away from it, and `G.course.came` set, so the doorway is quiet until the move is let go. The climb is kept as the world goes (below). `toBase` calls it when `G.climb` is set, and the pause and death screens' "Return to base" reads
+  "Leave the tower" then (`show()` sets the text). Exit to main menu leaves by `enterHub`, which keeps it too.
+
+### Climbs that are kept (`frontend/src/06p_climbs.js`)
+
+- **The key** `dungeon-raze.tower.v1` holds `{ v: 1, open, climbs, best }`. A climb is `{ v: 1, at, lay, n, cls, t, done, sec, secs }`: `at` when it began (ms, its name), `lay` the layout, `n` the number of its sections, `cls` the classes it was climbed with in order, `t` its seconds, `done` whether it got to the top, `sec` the last landing taken (it is "Section `sec + 1`"; every section before it is finished),
+  `secs` `[{ id, t, backs }]`. `open` is the climb left partway (one at most) or `null`, `climbs` the ended ones, oldest first, and `best` by layout `{ [lay]: { climb, secs: { [id]: seconds } } }`: the quickest climb of it that reached the top and the least time ever in each section that was finished (so a climb that has been pruned has not taken its times with it). A section counts for the best once the landing after it is taken, when the climb is kept or ended.
+  `G.climb` has its own shape: `climbStored(C)` and `climbLoad(c)` are the one place that goes between.
+- **The calls:** `climbsAll()` (the open one with the ended, oldest first, the store's own objects: change none), `climbOpen()` (of this layout, else `null`), `climbKeep(c)` (writes `c` as the open one), `climbEnd(c)` (ends it), `climbBest(lay)`, `climbStale()` (ends an open climb of another layout, as it stands) and `climbsDrop()` (tests). `CLIMBS_KEEP` is 50: the newest 50 ended climbs and each layout's best climb are kept, the open one besides.
+- **As `06e_records.js` keeps runs.** Every write reads the key again and merges what this page has with it (`climbsMerge`), by a climb's `at`: an ended climb on either is ended; the same `at` twice is the better (done, else further on); an open climb that has been ended on either is not open; of the rest the newest is open and an older one is ended as it stands (another page began a newer); of one open on both this page's is kept. The bests merge by the least. A store that is not JSON or of the wrong shape is
+  written over; one with another `v` (a later build's) is read as empty and **never written** (the climb is kept for the visit, as it is where storage is refused or full); every read and write is in `try`. A stored climb that is not usable (`climbOk`: every field in range, `secs.length === n`, ids that a table may be keyed by, `sec` under `n` unless `done`) is left out, not mended, so nothing built from one throws.
+- **`towerSave()`** writes `G.climb` as the open one, from: each checkpoint (`towerTake`), each send-back and leaving or any other swap of world (`resetRun`, first thing, which is why leaving by Exit to main menu or the dev menu keeps it, and a send-back is a swap), every `LAVA.save` (5) seconds of the timer (when `floor(t / 5)` changes, so at the same moments at any rate), and when the page is hidden (`visibilitychange`) or closed (`pagehide`), the last two in `09_main.js`.
+  So a page that goes away loses at most 5 s of the timer, and a closed one none. **Nothing is written** for a practice or a climb from a landing, with `DEV && DEV.noSave()` (god mode), on the co-op host, for a climb at the top (it was ended), or before the foot was left (`t` is 0). Reaching the top ends the climb (`towerEnd`): it leaves `open`, enters `climbs` and the best.
+- **Two pages.** A page that has read the key keeps what it read; `climbsAll` and `climbOpen` read it again, `climbBest` does not (the screen will ask it every frame).
+
+### The question (`frontend/src/08i_climbs.js`)
+
+- **Walking into the tower's doorway** (`towerGo`) with an open climb asks (state `"climb"`, `G.askClimb` `{ c, yaw }`, `#scr-climb`, which the frame loop shows as the gate's question): "Your climb is at section 4 of 6, 12:31." (`climbFill`, the numbers of a stored climb, checked, by `textContent`) with Carry on, Start again and Stay out. With none it goes in at once. First the open climb is made safe to ask about: one of another layout
+  (`climbStale`) or that cannot be carried on in the tower as it is made now (`towerCarry`: its layout, not done, the sections there are, by id and in order, so a climb made when the tower had others) is ended as it stands, unfinished, and nothing is asked.
+- **`towerAnswer("on" | "new" | "out")`** (core) does it: on is `enterTower({ climb: climbLoad(c) })`, on the last landing taken, the lava waiting, the timer stopped until the landing is left, and the class chosen now added to the climb's `cls` if it is new to it; new ends the open climb (it stays in the ledger unfinished) and begins another; out is the gate's Stay out, `G.askOff` and a free dodge
+  (`startDodge`) the way the doorway faces, which is longer than the doorway's reach. `courseUpdate` asks `G.askOff` of every doorway and clears it only once the player is out of the reach of all, so they are not asked again until they walk in again. Any other word answers nothing. `resetRun` clears `G.askClimb` and puts a `"climb"` state back to `"play"`; `show()` of any other screen clears `G.askClimb`.
+- **`climbAnswer(choice, lock)`** (page) is every answer from the screen, guarded as the gate's (`ENTER_GUARD`, from `climbAt`, which `show("climb")` sets): nothing off the screen or inside the guard, and a press inside it starts it again; then `towerAnswer` and `play(lock)`, which clears the taps. Esc is Stay out and passes `lock` false, the arrows move the focus, Enter presses the focused button (Carry on with none: it carries `data-padfirst`),
+  Space (the dodge) answers nothing; a controller's B clicks Stay out, and the touch Back gesture is Stay out. The screen is centred as the gate's (`#scr-enter`), its buttons 44 px high, its sentence `h1.sm`.
+- `show("climb")` is in `SCREENS` and shows the HUD. Core never touches the DOM for it.
 
 ## Tuning (`frontend/src/dev/30_jump.js`)
 
@@ -1877,7 +1908,7 @@ first section. Nothing in the game opens it yet (`enterTower()`, on `DF`), and t
   (faint streaks across the player's way).
 - `JUMP=1 SCRIPT=$PWD/frontend/tests/t73.mjs node frontend/test.mjs smoke`: the Obstacle Yard. "the lane's
   axes": one of every piece in a lane that runs each of the four ways, played for 2.5 s and the same seen from each; "the Yard": its shape, the
-  lanes, the boxes apart, the ways on their blocks, the sizes signed, both doorways clear of pads and spawns; "doorways": there and
+  lanes, the boxes apart, the ways on their blocks, the sizes signed, the doorways of both worlds clear of pads and spawns (the test world has two, the Yard's first); "doorways": there and
   back with the key held, not in the air nor from a block over it; "doorways with the way back held": Back held for 5 s changes world once, from either side, by keys, touch
   and a faked controller, and again only once let go; "walls and bumps": no room beside a wall, each hiding place held by each class for two turns, who stands still carried to the
   start, no lift out of the slot and no way up for one who rides the wall; "a way between": each leg sprinted by the Tanker from every 0.05 s of a turn (`#` there untouched, `b` touched by a wall or a bump, `x` started over);
@@ -1892,6 +1923,11 @@ first section. Nothing in the game opens it yet (`enterTower()`, on `DF`), and t
   "a stone's depth"; "the lava waits", "a checkpoint" at 30, 60 and 120 steps a second; "sent back" by the lava, a squeeze and a death; "caught in every state": free, air, dodge, guard, hit, a ledge, a wall run and a rope, each come by as in play,
   and as a checkpoint is taken; "its enemies"; "pause"; "the top"; "how it is begun"; "another class in the air": over the lava, from a ledge, a wall and a rope, in a class's move, dead, and over a gap of the test world; "the first section": every class by the driver with `world` `"tower"`, its times printed; and "elsewhere". Its towers of several sections are the first one over and over (`listOf`).
   Shots `t74-stones.png` and `t74-tower.png`.
+- `JUMP=1 SCRIPT=$PWD/frontend/tests/t75.mjs node frontend/test.mjs smoke` (and `DEVICE=<id>`, which adds the Back gesture and the fit on that screen): the climbs that are kept and the question. "kept" (a climb to landing 2 with a send-back, left, read from the key; written at each checkpoint and send-back to the digit; nothing before the foot is left); "every five seconds" at 30, 60 and 120 steps a second; "a hidden page and a closed one";
+  "a fresh page, before" and "a fresh page" (**the page is loaded again between them**, the harness's `reload: true` step, which plays the start again and leaves `sessionStorage` as it was: pagehide kept it to the digit, the question says `section 3 of N` and the time, carry on stands them on landing 2 with the lava waiting and the timer stopped); "start again"; "stay out" and "from every side"; "the press" (the guard, its restart, no attack or jump as play begins, the keys of the screen);
+  "the pad"; "the Back gesture"; "the question fits" (every box inside the view, apart, 44 px, no scrolling); "the question goes with its world"; "the top" (best climb and the best of each section: a slower climb takes only a quicker section's time); "fifty"; "another layout and a climb that cannot be carried on"; "a damaged store" (20 ways to a broken open climb and six to a broken store, never a throw); "another class"; "storage that fails" (refused to write, to read, not JSON, written by
+  a later build, which is left as it was); "not kept"; "two pages"; "the doorways"; "out by a doorway"; and "the pause and the death screens". **The tower has one section today and six at the end of its branch**, so a step that needs more puts copies of the first at the end of `DF.TOWER_SECTIONS` for its length (`wide(n)`), and the next step takes them off (`N0`); no step writes a count of sections out.
+  Shot `t75-question.png` (and `<device>-t75-question.png`): look at it on the desktop and on `pixel-5`, the shortest phone, and `moto-g4`, the narrowest.
 - `FIGS=rigged JUMP=1 SCRIPT=$PWD/frontend/tests/t50.mjs node frontend/test.mjs hub`: the rigged Tanker's
   jump among its other steps (`characters.md`, "Clips and moves"): the air and the landing
   on clips with the root at `p.y`, hanging and climbing on the fallback with the hands at
@@ -1899,7 +1935,7 @@ first section. Nothing in the game opens it yet (`enterTower()`, on `DF`), and t
   their shots.
 - `frontend/tests/lib/jump.mjs` is the set-up the jump's scripts share: `jstep`, whose
   body has `world(list, opts)`, `at`, `tap`, `down`, `up`, `run`, `near`, `all` and `onScreen`.
-  `frontend/tests/lib/course.mjs` adds the test world's helpers and the driver, for t60, t61, t73 and t74.
+  `frontend/tests/lib/course.mjs` adds the test world's helpers and the driver, for t60, t61, t73, t74 and t75.
 - `SCRIPT=$PWD/frontend/tests/t26.mjs node frontend/test.mjs hub`, the step "the moves'
   numbers have steppers": a stepper for each of the seven (a minus, a plus and the number),
   a step and a click changing the table at once by its own step, a reload (`devTuneLoad`)

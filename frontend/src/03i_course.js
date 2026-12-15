@@ -222,8 +222,8 @@ function courseWorld({ list, labels, ropes, hazards, courses }, { half, floor, c
   return w;
 }
 // The test world: a middle platform at 0 with a course off each side's two lanes, the
-// last of them a fight, the moves' three courses in the corners left free, and behind
-// the spawn the doorway to the Obstacle Yard
+// last of them a fight, the moves' three courses in the corners left free, behind the
+// spawn the doorway to the Obstacle Yard and in front of it the one to the Lava Tower
 function genCourse() {
   const K = COURSE_LOOK,
     kit = courseKit(),
@@ -521,7 +521,11 @@ function genCourse() {
   });
   return courseWorld(kit, K, {
     spawn: { x: 0, z: 0, y: 0 },
-    ways: [{ x: 0, y: 0, z: -8, yaw: 0, to: "yard", text: "To the Obstacle Yard" }],
+    // the one to the tower is last, as its sign is, so that the Yard's keep their places
+    ways: [
+      { x: 0, y: 0, z: -8, yaw: 0, to: "yard", text: "To the Obstacle Yard" },
+      { x: 0, y: 0, z: 8, yaw: Math.PI, to: "tower", text: "To the Lava Tower" },
+    ],
   });
 }
 // The course of the test world w with the id, or null

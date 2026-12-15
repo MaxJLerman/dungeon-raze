@@ -122,9 +122,10 @@
   (`G.gate`) asks nothing. A test that walks into a portal answers with the
   gate it means, `DF.gateAnswer("cave")`; `true` is a random one.
 - `resetRun()` clears everything that must not cross a world swap. It
-  clears `G.ask` and `G.askOff`, and an `"enter"`, `"abandon"` or
+  first keeps a climb of the Lava Tower as it stands (`towerSave`, `height.md`). It
+  clears `G.ask`, `G.askClimb` and `G.askOff`, and an `"enter"`, `"climb"`, `"abandon"` or
   `"ledger"` state goes back to `"play"`, so a world that goes under a
-  gate's question, the leaving question or the ledger takes it with it.
+  gate's question, the tower's, the leaving question or the ledger takes it with it.
   Add new
   per-run state there. It clears `G.blots`, the ink blots (`grove.md`;
   `respawn` clears them too), and `G.inBoss`, the flag for the player being
@@ -412,7 +413,7 @@
 - A button style that outranks `.scr button:hover` and sets a background sets
   the text colour too, or the hover's dark text shows on it.
 - `G` is the single state object. `G.state` is one of `title`, `play`,
-  `pause`, `dead`, `win`, `enter`, `abandon`, `ledger`, `class`, `controls`, `sound`, `howto`, `coop`
+  `pause`, `dead`, `win`, `enter`, `climb`, `abandon`, `ledger`, `class`, `controls`, `sound`, `howto`, `coop`
   (and `dev` in a local build), and `show(state)`
   switches screens. `MENUS` in `09_main.js` lists the screens that open on top
   of the title or pause screen and return to it; add a new one there and to
@@ -499,6 +500,10 @@
   `"enter"` clears `G.ask`, so a question that something else covered
   (a pause) is asked again when play is back and the player still stands
   in the portal.
+- **The tower's question** is the `climb` state (`#scr-climb`, `08i_climbs.js`), asked by the tower's doorway in the test world when a climb was left
+  partway, built in the gate's question's manner: core sets the state and `G.askClimb` (`towerGo`), the frame loop shows the screen, `climbAnswer(choice, lock)` takes nothing off
+  the screen or inside `ENTER_GUARD` of `show("climb")` (a press inside restarts the guard), Esc, a controller's B and the touch Back gesture are Stay out, Space answers nothing,
+  and Stay out is a free dodge out of the doorway with `G.askOff` keeping the doorways quiet until the player is out of them. It is in `SCREENS`, not in `MENUS`, and the HUD stays up under it. The detail is in `height.md` ("The Lava Tower"). `show` of any screen but `"climb"` clears `G.askClimb`.
 - **The leaving question** is the `abandon` state (`#scr-abandon`): the
   heading `#abandonQ` "Abandon the run?", the line `#abandonSub` and two
   buttons, `#btnAbandon` "Abandon" and `#btnKeep` "Keep fighting" (with

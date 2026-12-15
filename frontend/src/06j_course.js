@@ -119,8 +119,12 @@ function courseUpdate(dt) {
   }
   if (p.state === "dead") return;
   if (courseSqueezed(w, p)) return courseReset();
-  const way = !k.came && wayUnder(w, p);
+  const under = wayUnder(w, p),
+    way = !k.came && !G.askOff && under;
+  // "Stay out" of the tower's doorway keeps it quiet until they have left it
+  if (!under) G.askOff = false;
   if (way) {
+    if (way.to === "tower") return towerGo(way);
     SFX.cross();
     enterCourse(null, way.to);
     G.course.came = true;

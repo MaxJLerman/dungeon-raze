@@ -87,7 +87,8 @@
   tap, so it picks no row; on a phone held sideways (`max-height: 420px`)
   its heading and gaps shrink so the list keeps two and a half rows or more
   above Random and Stay out (t14). On the ledger (`score.md`) it closes the ledger
-  (`ledgerClose()`, play; nothing inside its guard) and arms another. On the leaving question
+  (`ledgerClose()`, play; nothing inside its guard) and arms another. On the Lava Tower's question
+  (`climb`, `height.md`, built as the gate's) it is Stay out (`climbAnswer("out")`, nothing inside its guard) and arms another. On the leaving question
   (`abandon`, `zones.md`) it is Keep fighting (`abandonAnswer(false)`,
   back to the pause or death screen) and arms another. From the
   pause, dead and win screens it only arms another, and from a menu it goes

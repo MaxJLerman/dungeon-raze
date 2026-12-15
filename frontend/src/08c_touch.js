@@ -560,6 +560,10 @@ const TOUCH = {
         // Back at a gate's question is "Stay out"
         enterAnswer(false);
         arm();
+      } else if (G.state === "climb") {
+        // Back at the tower's question is "Stay out" too
+        climbAnswer("out");
+        arm();
       } else if (G.state === "abandon") {
         // Back at the leaving question is "Keep fighting"
         abandonAnswer(false);

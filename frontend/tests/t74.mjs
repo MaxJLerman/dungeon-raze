@@ -1,4 +1,4 @@
-// The Lava Tower (docs/notes/height.md, "The Lava Tower"): its shape, a lane with a base
+// The Lava Tower (docs/notes/height.md, "The Lava Tower"): its shape (with the doorways to the test world on its foot and top), a lane with a base
 // height, how far one falling stone sinks, the lava that waits at a landing and rises once
 // it is left, the checkpoints, being sent back by the lava, a squeeze or a death and in
 // every state, its enemies, a pause, the top, every class through the first section, and
@@ -43,7 +43,7 @@ export default [
   step("the shape", `
     const c = {}, out = {}, T = DF.TOWER, keys = (o) => Object.keys(o).sort().join();
     for (const n of [undefined, 1, 4, 6, 18]) { w = n ? DF.genTower(listOf(n)) : DF.genTower(); const { lay, lands, secs } = w.tower, N = n || DF.TOWER_SECTIONS.length, k = (s) => s + " " + (n || "real");
-      c[k("keys")] = keys(w) === keys({ ...DF.genCourse(), tower: 1 }) && keys(w.tower) === "lands,lay,secs" && w.courses.length === 0 && w.ways.length === 0;
+      c[k("keys")] = keys(w) === keys({ ...DF.genCourse(), tower: 1 }) && keys(w.tower) === "lands,lay,secs" && w.courses.length === 0 && w.ways.length === 2 && w.ways.every((q) => q.to === "course");
       c[k("count")] = lay === T.lay && secs.length === N && lands.length === N + 1;
       c[k("landings")] = lands.every((q, i) => { const b = DF.supportAt(w, q.pad.x, q.pad.z, q.y).b; return near(q.x1 - q.x0, 6, 1e-9) && near(q.z1 - q.z0, 6, 1e-9) && q.y === 9 * i && q.pad.y === q.y && near(q.pad.x, (q.x0 + q.x1) / 2) && near(q.pad.z, (q.z0 + q.z1) / 2) && b && b.y1 === q.y && b.x0 === q.x0 && b.z1 === q.z1 && b.sec === undefined; });
       // the next one is 66 m on, along the way the pad looks

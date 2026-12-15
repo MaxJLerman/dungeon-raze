@@ -145,9 +145,10 @@ await p.waitForTimeout(1500);
 const shot = (n) =>
   p.screenshot({ path: `${ROOT}shots/${dev ? dev.id + "-" : ""}${n}.png` });
 await shot("title");
-if (mode !== "title") {
-  // a phone taps; a mouse click would count as a mouse and turn touch mode off
-  // Play solo on the main menu, then Enter the hall on the class screen
+// From the main menu into play, as the mode says: Play solo on the main menu, then Enter
+// the hall on the class screen (a phone taps; a mouse click would count as a mouse and turn
+// touch mode off), then, for smoke, a cave
+const start = async () => {
   for (const b of ["#btnSolo", "#btnPlay"]) {
     if (dev) await p.tap(b);
     else await p.click(b);
@@ -158,6 +159,9 @@ if (mode !== "title") {
     await p.evaluate(() => {
       if (DF.enterCave) DF.enterCave("cave");
     });
+};
+if (mode !== "title") {
+  await start();
   const info = await p.evaluate(() => {
     const { G } = DF;
     return {
@@ -179,6 +183,13 @@ let failed = 0;
 if (process.env.SCRIPT) {
   const steps = (await import(process.env.SCRIPT)).default;
   for (const s of steps) {
+    // a step that loads the page again, as a player who closed it and came back (what the
+    // page keeps in localStorage and sessionStorage stays), and starts play as the run began
+    if (s.reload) {
+      await p.reload();
+      await p.waitForTimeout(1500);
+      if (mode !== "title") await start();
+    }
     if (s.eval) {
       let r;
       try {
