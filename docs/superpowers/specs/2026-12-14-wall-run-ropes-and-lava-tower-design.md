@@ -313,6 +313,9 @@ only if the owner's phone test asks for it.
 
 ## Project 2: the obstacle pieces (agreed so far)
 
+Designed in full in `docs/superpowers/specs/2026-12-15-obstacle-pieces-design.md`, which
+wins where it differs from this.
+
 Each piece is something a world places. In the tower they **knock the player back but
 do no damage** (the owner: only the lava and falls send them back). Each takes its
 damage as a setting, 0 in the tower, so that later dungeons can make them hurt
