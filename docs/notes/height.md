@@ -1307,7 +1307,7 @@ first section, the climbs that are kept, with the doorway into it and the questi
   `G.climb` has its own shape: `climbStored(C)` and `climbLoad(c)` are the one place that goes between.
 - **The calls:** `climbsAll()` (the open one with the ended, oldest first, the store's own objects: change none), `climbOpen()` (of this layout, else `null`), `climbKeep(c)` (writes `c` as the open one), `climbEnd(c)` (ends it), `climbBest(lay)`, `climbStale()` (ends an open climb of another layout, as it stands) and `climbsDrop()` (tests). `CLIMBS_KEEP` is 50: the newest 50 ended climbs and each layout's best climb are kept, the open one besides.
 - **As `06e_records.js` keeps runs.** Every write reads the key again and merges what this page has with it (`climbsMerge`), by a climb's `at`: an ended climb on either is ended; the same `at` twice is the better (done, else further on); an open climb that has been ended on either is not open; of the rest the newest is open and an older one is ended as it stands (another page began a newer); of one open on both the one further on (`climbPick`: a climb's `t` only grows) is kept, this page's if they are level, so a page that has waited does not write its old copy over a tab that carried the climb on, and the question reads the key as it is now. The bests merge by the least. A store that is not JSON or of the wrong shape is
-  written over; one with another `v` (a later build's) is read as empty and **never written** (the climb is kept for the visit, as it is where storage is refused or full); every read and write is in `try`. A stored climb that is not usable (`climbOk`: every field in range, `secs.length === n`, ids that a table may be keyed by, `sec` under `n` unless `done`) is left out, not mended, so nothing built from one throws.
+  written over; one with another `v` (a later build's) is read as empty and **never written** (the climb is kept for the visit, as it is where storage is refused or full); every read and write is in `try`. A stored climb that is not usable (`climbOk`: every field in range, a time or count at most `CLIMB_MAX` (10 million), `secs.length === n`, ids that a table may be keyed by, `sec` under `n` unless `done`) is left out, not mended, so nothing built from one throws.
 - **`towerSave()`** writes `G.climb` as the open one, from: each checkpoint (`towerTake`), each send-back and leaving or any other swap of world (`resetRun`, first thing, which is why leaving by Exit to main menu or the dev menu keeps it, and a send-back is a swap), every `LAVA.save` (5) seconds of the timer (when `floor(t / 5)` changes, so at the same moments at any rate), and when the page is hidden (`visibilitychange`) or closed (`pagehide`), the last two in `09_main.js`.
   So a page that goes away loses at most 5 s of the timer, and a closed one none. **Nothing is written** for a practice or a climb from a landing, on the co-op host, or for a climb god mode (`DEV.noSave()`) has touched: `towerUpdate` marks it `practice` the first step it is true, for good (the dev menu remembers a god-mode run by `G.run`, which a send-back replaces, so asking each time would forget it), and one kept before then is ended as it stands (unfinished, with what it had), not left to be carried on as if clean. Nor for a climb at the top (it was ended), or before the foot was left (`t` is 0). Reaching the top ends the climb (`towerEnd`): it leaves `open`, enters `climbs` and the best.
 - **Two pages.** A page that has read the key keeps what it read; `climbsAll` and `climbOpen` read it again, `climbBest` does not (the screen will ask it every frame).
@@ -1324,23 +1324,85 @@ first section, the climbs that are kept, with the doorway into it and the questi
 
 ### The ledger of climbs (`frontend/src/08i_climbs.js`, `#scr-climbs`)
 
-- **The lectern.** The test world's, `w.lectern` `{ x: 2, z: 8.5, yaw: π, book: "climbs" }` (`COURSE_LECTERN`, `03i_course.js`), stands beside the doorway to the tower (2 m to its right as seen from the spawn, clear of its frame and its reach) looking toward the spawn.
-  It is a block of its own, 0.8 m square and 1 m high, the last of the world's list, so that t60's hash of the blocks holds over those before it, which t60 then checks apart; a bare block the lectern's desk and open book (`lecternMesh`, `07o_tower.js`, `LECTERN_LOOK`) are drawn on, as one of the world's `pieceDraws` (`part: "book"`). `courseWorld` takes `lectern` and every world made with it has the key (`null` in the Yard and the tower), so their shapes stay alike (t73).
-  **It stands clear:** the player's straight walk from the spawn to each doorway and each pad comes 0.9 m from it at the nearest, and none from a doorway's front to a pad or another doorway's goes through it, though one, from the tower's to the gaps' pad, comes within 4 cm of its corner and slides round it (t77).
-  The hall's own lectern is in the hall's mesh and has no `book`, so it is not drawn this way.
-- **Reading it** is the hall's lectern's rule in any world that has one (`zones.md`, "The lectern"): `lecternAt()` is `world.lectern` when the player is within 2.6 m and the camera faces it within 1.2 rad, whatever the zone, and Interact there calls `ledgerOpen(book)`, which sets `G.state` to `"climbs"` for `book: "climbs"` (the run ledger's `"ledger"` for none), from play only. The prompt reads "Read the climbs"
-  (`TAP Read the climbs` under touch, in the same box, one line). A jump pressed with Interact does not start.
-- **The state** is `"climbs"`, in `SCREENS`, not in `MENUS`, as the run ledger's (`score.md`, "The ledger"), and `resetRun` puts it back to `"play"` with the others. `show("climbs")` calls `climbsRender(fresh)`; the HUD is hidden under it and solo the game stands still. Back, Esc (no lock asked), a pad's B and the touch Back gesture all go to `climbsClose`; Space does nothing and nor does its keyup (09_main.js: a browser may press a focused row by it, as it may press the question's buttons).
-- **What it shares with the run ledger** (`08f_ledger.js`, which behaves as before): the guard (`ledgerAt`, `ledgerGuard`, 350 ms, restarted by a press inside it), the press gate (`ledgerGate(scr)`, which stops a pointer's click whose press did not begin on the screen, so a finger on the prompt held past the guard and let go over a row picks nothing), `lgWhen`, `lgEl`, `lgNamed`, and the focus given back after a redraw
-  (`lgHeld`, `lgRefocus`). Only one of the two is up at a time, so they share the guard's two variables. The look is the ledger's: its CSS lists name both screens, and `#cbGrid` is a column of its own.
-- **`CB`** is `{ sel, one, list, open }`: the `at` of the climb on show, whether a narrow screen shows the climb rather than the list, every climb on show oldest first as the key held **when the screen opened** (`climbsAll()`, which reads the key again; a row's `data-i` is its place in it, which `climbsPick(i)` takes) and the `at` of the open one. A fresh `climbsRender` shows the newest. Each climb is there once (`climbsList` asks `climbOk` again and drops a repeated `at`), and
-  the best of a layout is in the list though it has fallen out of the newest 50 (the store keeps it, `climbsMerge`).
-- **A row** is a button: the classes (`Tanker`, `Fighter, Mage` in the order they were played), under it the date (`28 Nov, 14:32`), where it got to (`Finished`, `Section 4`, the section it is in as the player counts it, `sec + 1`, or `Open, section 4` for the open one), `Best` on the best climb **of its own layout** (`climbBest(c.lay).climb`: one layout's quicker time never unmarks another's) and `of 6 sections` where its layout is not today's (its `n`), each after a dot; on the right its time (`12:31`). Newest first, the newest picked.
-- **One climb**, in `#cbKick` (the same words, and `of 6 sections`), `#cbCls`, `#cbMeta` (the date with its year, and `Best`) and `#cbTime` (with tenths), and `#cbGrid`: a head (`Section`, `Time`, `Sent back`, `Best`) and a line for each section: its name, its time, the times it was sent back and the best time ever for it **of its layout** (`climbBest(c.lay).secs[id]`). A section is reached once the climb is in it (`i <= sec`): the one it is in shows its time so far; a section after it has a dash for its time and its count, and a dash where there is no best. Times are `climbClock(t, true)`.
-  **A name is the tower's own** where it knows the id (`TOWER_SECTIONS`), else `Section 3`, its number in that climb: an old layout's ids are never made into a name.
-- **A narrow screen** (`(max-height: 420px), (max-width: 760px)`) shows the list, or with `#scr-climbs.one` the climb with `Climbs` (`#btnClimbsList`) to go back, the foot (Back) under either; the list and the climb each scroll in their own box (a climb of more sections than the screen holds scrolls with Back in view). With none kept it says `No climbs yet.` with Back under it in the middle.
-- **Stored text reaches the page only through `textContent`** (`lgEl`), and every number was checked by the store (`climbOk`: a climb with a field missing or of the wrong type was dropped by it, and is asked again here). A class that is not one the game has shows its id as stored (`lgNamed`), as the run ledger does; a section's id is never shown.
-- **Input.** Mouse and touch: the rows and `Climbs`. Keyboard: Tab and Enter on a focused button, Esc closes. Controller: the focus starts on the picked row (`data-padfirst`), the D-pad walks the rows, A picks, B clicks Back (`08d_pad.js`, with `ledger`'s).
+- **The lectern.** The test world's, `w.lectern` `{ x: 2, z: 9.3, y: 0, yaw: π, book: "climbs" }`
+  (`COURSE_LECTERN`, `03i_course.js`), stands on the middle platform beside the doorway to the tower
+  (2 m to its right as seen from the spawn and 1.3 m behind it, clear of its frame and its reach)
+  looking toward the spawn. It is a block of its own, 0.8 m square and 1 m high, the last of the
+  world's list, so that t60's hash of the blocks holds over those before it, which t60 then checks
+  apart; a bare block the lectern's desk and open book (`lecternMesh`, `07o_tower.js`,
+  `LECTERN_LOOK`) are drawn on, as one of the world's `pieceDraws` (`part: "book"`). `courseWorld`
+  takes `lectern` and every world made with it has the key (`null` in the Yard and the tower), so
+  their shapes stay alike (t73). **It stands clear:** the straight walk from the spawn to each
+  doorway and each course's pad, and from each doorway's arrival spot to each pad and each other
+  doorway's arrival spot, passes at least a body's radius (0.4 m) from it, measured as the exact
+  distance of a segment to its box (t77; the walks between two pads are not walks a player makes
+  through the middle). It was at z 8.5 first, where the way from the tower's arrival spot (0, 4.5)
+  to the gaps' pad (5, 12) went exactly through the corner (2.4, 8.1); x 2.5 would put that line
+  through the block, and z 9.3 at x 2 clears it by 0.44 m, on
+  the platform (its edge is z 10) and 0.3 m from the gaps course's box. The hall's own lectern is in
+  the hall's mesh and has no `book`, so it is not drawn this way.
+- **Reading it** is the hall's lectern's rule in any world that has one (`zones.md`, "The lectern"):
+  `lecternAt()` is `world.lectern` when the player is within 2.6 m, the camera faces it within 1.2
+  rad and, in a world with blocks, the player is at the level it stands on (`sameLevel(p.y, y)`, as
+  at a doorway: three metres below the platform's edge there is no prompt), whatever the zone, and
+  Interact there calls `ledgerOpen(book)`, which sets `G.state` to `"climbs"` for `book: "climbs"`
+  (the run ledger's `"ledger"` for none), from play only. The prompt reads "Read the climbs" (`TAP
+  Read the climbs` under touch, in the same box, one line). A jump pressed with Interact does not
+  start.
+- **The state** is `"climbs"`, in `SCREENS`, not in `MENUS`, as the run ledger's (`score.md`, "The
+  ledger"), and `resetRun` puts it back to `"play"` with the others. `show("climbs")` calls
+  `climbsRender(fresh)`; the HUD is hidden under it and solo the game stands still. Back, Esc (no
+  lock asked), a pad's B and the touch Back gesture all go to `climbsClose`; Space does nothing and
+  nor does its keyup (09_main.js: a browser may press a focused row by it, as it may press the
+  question's buttons).
+- **What it shares with the run ledger** (`08f_ledger.js`, which behaves as before): the guard
+  (`ledgerAt`, `ledgerGuard`, 350 ms, restarted by a press inside it), the press gate
+  (`ledgerGate(scr)`, which stops a pointer's click whose press did not begin on the screen, so a
+  finger on the prompt held past the guard and let go over a row picks nothing), `lgWhen`, `lgEl`,
+  `lgNamed`, and the focus given back after a redraw (`lgHeld`, `lgRefocus`). Only one of the two is
+  up at a time, so they share the guard's two variables. The look is the ledger's: its CSS lists
+  name both screens, and `#cbGrid` is a column of its own.
+- **`CB`** is `{ sel, one, list, open }`: the `at` of the climb on show, whether a narrow screen
+  shows the climb rather than the list, every climb on show oldest first as the key held **when the
+  screen opened** (`climbsAll()`, which reads the key again; a row's `data-i` is its place in it,
+  which `climbsPick(i)` takes) and the `at` of the open one (`climbOpen()`: the one that can be
+  carried on, of today's layout, read when the screen opens). A fresh `climbsRender` shows the
+  newest, with the list and the climb at their tops (nothing is left scrolled from the last opening,
+  and the focus is not given back to the row that had it, which would scroll the list to it; the run
+  ledger still does, a known older fault). Each climb is there once (`climbsList` asks `climbOk`
+  again and drops a repeated `at`), and the best of a layout is in the list though it has fallen out
+  of the newest 50 (the store keeps it, `climbsMerge`).
+- **A row** is a button: the classes (`Tanker`, `Fighter, Mage` in the order they were played),
+  under it the date (`28 Nov, 14:32`), where it got to (`Finished`, `Section 4`, the section it is
+  in as the player counts it, `sec + 1`, or `Open, section 4` for the open one of today's layout; an
+  open climb of another layout cannot be carried on and reads as the unfinished climb it is,
+  `Section 3 · of 6 sections`), `Best` on the best climb **of its own layout**
+  (`climbBest(c.lay).climb`: one layout's quicker time never unmarks another's) and `of 6 sections`
+  where its layout is not today's (its `n`), each after a dot; on the right its time (`12:31`).
+  Newest first, the newest picked.
+- **One climb**, in `#cbKick` (the same words, and `of 6 sections`), `#cbCls`, `#cbMeta` (the date
+  with its year, and `Best`) and `#cbTime` (with tenths), and `#cbGrid`: a head (`Section`, `Time`,
+  `Sent back`, `Best`, its columns set in pixels so that they are as wide at the head's font size as
+  at the lines', and t77 checks their right edges) and a line for each section: its name, its time,
+  the times it was sent back and the best time ever for it **of its layout**
+  (`climbBest(c.lay).secs[id]`). A section is reached once the climb is in it (`i <= sec`): the one
+  it is in shows its time so far; a section after it has a dash for its time and its count, and a
+  dash where there is no best. Times are `climbClock(t, true)`. **A name is the tower's own** where
+  it knows the id (`TOWER_SECTIONS`), else `Section 3`, its number in that climb: an old layout's
+  ids are never made into a name.
+- **A narrow screen** (`(max-height: 420px), (max-width: 760px)`) shows the list, or with
+  `#scr-climbs.one` the climb with `Climbs` (`#btnClimbsList`) to go back, the foot (Back) under
+  either; the list and the climb each scroll in their own box (a climb of more sections than the
+  screen holds scrolls with Back in view). With none kept it says `No climbs yet.` with Back under
+  it in the middle.
+- **Stored text reaches the page only through `textContent`** (`lgEl`), and every number was checked
+  by the store (`climbOk`: a climb with a field missing, of the wrong type or over `CLIMB_MAX`, 10
+  million seconds or counts, is damaged and dropped whole, and is asked again here; `climbTime`
+  holds a best to the same, so no clock reads `Infinity:NaN`). A class that is not one the game has
+  shows its id as stored (`lgNamed`), as the run ledger does; a section's id is never shown.
+- **Input.** Mouse and touch: the rows and `Climbs`. Keyboard: Tab and Enter on a focused button,
+  Esc closes. Controller: the focus starts on the picked row (`data-padfirst`), the D-pad walks the
+  rows, A picks, B clicks Back (`08d_pad.js`, with `ledger`'s).
 
 ## Tuning (`frontend/src/dev/30_jump.js`)
 
@@ -1966,9 +2028,10 @@ first section, the climbs that are kept, with the doorway into it and the questi
   "no abilities" (every class: the tool, the ability and both, pressed and held for 2 s, change nothing, all else works, and both work again in the Yard); "dimmed"; "only what is near" (a gun of section 4 put beside a player on the foot is silent, and fires one at its time once they are at landing 4); "signs" (the camera stays where it sees the sign and only the player's height changes); "the lava's sounds"; "a pause" (60 frames of the page);
   "still" (no bubble under reduced motion); "no room taken" (the longest texts inside the screen, apart, and under no button); "a fallen player"; and "the dev row". Each shot also checks the frame is 120 draws or fewer.
   Shots `t76-foot.png`, `t76-lava-near.png`, `t76-lava-far.png` and `t76-down.png`: lava told from a section's floor at a glance, near from far, and every line readable. Look at `iphone-se-` and `moto-g4-` too. Enter the tower at a landing (`{ at }`) to look from it: a player moved up by hand leaves the camera behind.
-- `JUMP=1 SCRIPT=$PWD/frontend/tests/t77.mjs node frontend/test.mjs smoke` (and every device: `JUMP=1 node frontend/tests/touch-all.mjs frontend/tests/t77.mjs`): the ledger of climbs. "the lectern" (where it is and its block, last; clear of every course, doorway and walk); "opens" (Interact at it, the prompt in every edge case, a tap on the prompt, a pad's button, the hall's lectern still the run ledger's);
+- `JUMP=1 SCRIPT=$PWD/frontend/tests/t77.mjs node frontend/test.mjs smoke` (and every device: `JUMP=1 node frontend/tests/touch-all.mjs frontend/tests/t77.mjs`): the ledger of climbs. "the lectern" (where it is and its block, last; clear of every course, doorway and walk); "opens" (Interact at it, the prompt in every edge case and at the wrong level, a tap on the prompt, a pad's button, the hall's lectern still the run ledger's);
+  "the columns line up" (the section table's heads over its numbers); "an open climb of another layout" (it reads as unfinished, not open);
   "rows" (a made store of finished, unfinished, open, best, two-class and old-layout climbs, the exact texts in order, each once, Best of each layout, a best that fell out of the newest 50 shown once); "one climb" (the lines of each kind of climb with times, counts and bests, a dash where it was not reached, an old layout's sections by name or number); "empty"; "a broken store" (missing and wrong-typed fields, a class and a section named `<img>`: shown as text, no element, no error);
-  "the press" (the guard and the held finger, as t34's); "back"; "by the pad and the keys"; and "it fits and scrolls" (no button under 44 px under touch, nothing past the sides, a list of sixty and a climb of thirty sections scroll with Back in view). **The tower has one section today and six at the end of its branch**: a step that needs more puts down copies of the first (`wide(n)`) and takes them off; none writes a count.
+  "the press" (the guard and the held finger, as t34's, with the page's clock held and moved by hand so that the guard's restart is checked the same on every device); "back"; "by the pad and the keys"; and "it fits and scrolls" (no button under 44 px under touch, nothing past the sides, a list of sixty and a climb of eighty sections scroll with Back in view, and opened again it is at the newest climb with nothing left scrolled). **The tower has one section today and six at the end of its branch**: a step that needs more puts down copies of the first (`wide(n)`) and takes them off; none writes a count.
   Shots `t77-lectern.png` (the lectern's desk and book beside the doorway, the prompt over it), `t77-list.png` (the list with a climb picked) and `t77-narrow.png` (one climb, a dash for the section not reached): look at them on the desktop, on `pixel-5` (the shortest phone) and on `moto-g4` (the narrowest).
 - `FIGS=rigged JUMP=1 SCRIPT=$PWD/frontend/tests/t50.mjs node frontend/test.mjs hub`: the rigged Tanker's
   jump among its other steps (`characters.md`, "Clips and moves"): the air and the landing

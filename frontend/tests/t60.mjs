@@ -109,8 +109,8 @@ export default [
     const signs = w0.labels.filter((l) => !(w0.ways || []).some((q) => q.text === l.text)), got = {};
     for (const [k, v] of Object.entries({ blocks: w0.blocks.slice(0, -1), ropes: w0.ropes, courses: w0.courses, labels: signs })) got[k] = fnv(JSON.stringify(v));
     const c = { blocks: got.blocks === "5e5ef003", ropes: got.ropes === "6c5efcb8", courses: got.courses === "4d027649", labels: got.labels === "75fd884f", hazards: w0.hazards.length === 0, one: w0.labels.length - signs.length === (w0.ways || []).length };
-    // the lectern's block, last: a plain stand 0.8 m square and 1 m high at (2, 8.5), on the middle platform, and no other block is after it
-    const L = w0.blocks[w0.blocks.length - 1]; c.lectern = !!w0.lectern && w0.lectern.x === 2 && w0.lectern.z === 8.5 && L.x0 === 1.6 && L.x1 === 2.4 && L.z0 === 8.1 && L.z1 === 8.9 && L.y0 === 0 && L.y1 === 1 && !L.mv && !L.run && !L.pad && !L.door;
+    // the lectern's block, last: a plain stand 0.8 m square and 1 m high at (2, 9.3), on the middle platform, and no other block is after it
+    const L = w0.blocks[w0.blocks.length - 1]; c.lectern = !!w0.lectern && w0.lectern.x === 2 && w0.lectern.z === 9.3 && L.x0 === 1.6 && L.x1 === 2.4 && Math.abs(L.z0 - 8.9) < 1e-9 && Math.abs(L.z1 - 9.7) < 1e-9 && L.y0 === 0 && L.y1 === 1 && !L.mv && !L.run && !L.pad && !L.door;
     return all(c, { got });`),
   step("the tower", `
     const k = DF.courseOf(DF.genCourse(), "tower"), way = k.way, ys = way.map((q) => q.y), climb = Math.max(...ys) - Math.min(...ys);

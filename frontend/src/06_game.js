@@ -4209,12 +4209,15 @@ function plaqueAt() {
 // The lectern of the world, when the player is at it as at a plaque (the same
 // 2.6 m and 1.2 rad of the camera's view), or null: the library's in the hall, the
 // climbs' in the test world, in any world that has one. It is not a plaque: Interact
-// there opens the book it names (ledgerOpen), the run ledger where it names none.
+// there opens the book it names (ledgerOpen), the run ledger where it names none. Where a
+// world has blocks the player must be at the level it stands on (its y, 0 if it has none), as
+// at a doorway: a player far below the platform's edge is not at it.
 function lecternAt() {
   const p = G.player,
     q = G.world.lectern;
   if (!p || !q) return null;
   if (Math.hypot(q.x - p.x, q.z - p.z) > 2.6) return null;
+  if (G.world.blocks.length && !sameLevel(p.y, q.y || 0)) return null;
   return Math.abs(angDiff(cam.yaw, Math.atan2(q.x - p.x, q.z - p.z))) < 1.2 ? q : null;
 }
 // Opens the book of a lectern (its book: "climbs" is the Lava Tower's, none the run

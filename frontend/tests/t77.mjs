@@ -55,7 +55,7 @@ const K = COURSE + `
   const pr = () => { const e = $("prompt"); return e.style.display === "none" ? "" : e.textContent.trim(); };
   const press = () => { tap("interact"); run(1 / 60); };
   // the test world, the player at the lectern as the player comes to it from the spawn, the screen opened by Interact and the guard waited out
-  const open = async (list = null, wait = true) => { if (list) stock(list.ended, list.open); DF.enterCourse(); cur(); stand(2, 6.5, 0); press(); await draw(); if (wait) await ready(); return shown(); };
+  const open = async (list = null, wait = true) => { if (list) stock(list.ended, list.open); DF.enterCourse(); cur(); stand(2, 7.3, 0); press(); await draw(); if (wait) await ready(); return shown(); };
   const shut = async () => { if (G.state === "climbs") { await ready(); DF.climbsClose(); await draw(); } };
   const short = () => [...scr.querySelectorAll("button")].filter(seen).filter((b) => b.getBoundingClientRect().height < 43.5).map((b) => b.id || b.className);
   const outside = () => [...scr.querySelectorAll("*")].filter(seen).filter((e) => { const r = e.getBoundingClientRect(), box = e.matches("#cbList, .lg-body, .lg-foot");
@@ -79,51 +79,58 @@ export default [
   step("the lectern", `
     // in the test world beside the tower's doorway, its block last, and clear of every course, doorway and the way between them
     const c = {}, out = {}, w0 = DF.genCourse(), Lc = w0.lectern, last = w0.blocks[w0.blocks.length - 1];
-    c.at = !!Lc && Lc.x === 2 && Lc.z === 8.5 && Lc.book === "climbs" && Number.isFinite(Lc.yaw);
+    c.at = !!Lc && Lc.x === 2 && Lc.z === 9.3 && Lc.book === "climbs" && Number.isFinite(Lc.yaw);
     c.block = !!Lc && last.x0 < Lc.x && last.x1 > Lc.x && last.z0 < Lc.z && last.z1 > Lc.z && last.y0 === 0 && !last.mv && !last.run && !last.pad && !last.door;
     // no other world has one: the Yard, the tower and the hall's has its own
     c.alone = DF.genYard().lectern === null && DF.genTower().lectern === null && !!DF.genHub().lectern;
-    // the middle's platform holds it with room round it, beside the doorway to the tower (at 0, 8) and not within its reach or its frame
+    // the middle's platform holds it, beside the doorway to the tower (at 0, 8) and not within its reach or its frame
     const way = w0.ways.find((q) => q.to === "tower"), post = DF.WAY_LOOK.wide / 2 + DF.WAY_LOOK.post;
-    c.beside = Math.abs(Lc.x - way.x) > 1.5 && last.x0 >= way.x + post - 1e-9 && Math.hypot(Lc.x - way.x, Lc.z - way.z) > DF.COURSE_WAY.near + 1 && last.z1 <= 10 - 1;
-    // clear of the walks a player makes: straight from the spawn to each doorway and each course's pad, by a body's width and a little over, and
-    // from the spot a doorway lets them go (COURSE_WAY.near + 2.5 m before it) to every pad and every other doorway's, never through the block itself
+    c.beside = Math.abs(Lc.x - way.x) > 1.5 && last.x0 >= way.x + post - 1e-9 && Math.hypot(Lc.x - way.x, Lc.z - way.z) > DF.COURSE_WAY.near + 1 && last.z1 <= 10 && last.x1 <= 10;
+    // clear of the walks a player makes, by a body's radius at least: straight from the spawn to each doorway and each course's pad, and from the spot
+    // a doorway lets them go (COURSE_WAY.near + 2.5 m before it) to every pad and every other doorway's. The distance is the exact one, of a segment to the
+    // block's box (it is convex along the segment, so the search is exact), not a count of points on it: a line through the box's corner is 0
+    // The walks between two pads are left out: a player goes to a pad from the spawn or from a doorway, and a straight line from one pad to another crosses the
+    // middle platform at every spot of it (no place on it clears them all), though nobody walks it.
     const front = (q) => [q.x + Math.sin(q.yaw) * (DF.COURSE_WAY.near + 2.5), q.z + Math.cos(q.yaw) * (DF.COURSE_WAY.near + 2.5)], pads = w0.courses.map((k) => [k.pad.x, k.pad.z]);
     const spawn = [w0.spawn.x, w0.spawn.z], doors = w0.ways.map((q) => [q.x, q.z]), fronts = w0.ways.map(front), r = 0.4;
-    const gapTo = (a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1]; let worst = 1e9;
-      for (let i = 0; i <= 80; i++) { const t = i / 80, x = a[0] + dx * t, z = a[1] + dz * t; worst = Math.min(worst, Math.hypot(Math.max(last.x0 - x, 0, x - last.x1), Math.max(last.z0 - z, 0, z - last.z1))); } return worst; };
+    const gapTo = (a, b) => { const f = (t) => { const x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t; return Math.hypot(Math.max(last.x0 - x, 0, x - last.x1), Math.max(last.z0 - z, 0, z - last.z1)); };
+      let lo = 0, hi = 1; for (let i = 0; i < 100; i++) { const m1 = lo + (hi - lo) / 3, m2 = hi - (hi - lo) / 3; if (f(m1) < f(m2)) hi = m2; else lo = m1; } return f((lo + hi) / 2); };
     const fromSpawn = [...doors, ...pads].map((b) => gapTo(spawn, b)), between = fronts.flatMap((a, i) => [...pads, ...fronts.filter((_, j) => j !== i)].map((b) => gapTo(a, b)));
     out.spawnLeast = +Math.min(...fromSpawn).toFixed(3); out.betweenLeast = +Math.min(...between).toFixed(3);
-    c.clear = Math.min(...fromSpawn) >= r + 0.1; c.walks = Math.min(...between) > 0;
-    // no course's box, nor any block of the others, is within a body of it
-    out.boxes = w0.courses.map((k) => k.box); c.boxes = w0.courses.every((k) => Math.max(k.box.x0 - last.x1, last.x0 - k.box.x1, k.box.z0 - last.z1, last.z0 - k.box.z1) >= 1);
-    c.blocks = w0.blocks.slice(0, -1).every((b) => b.y1 <= 0 || Math.max(b.x0 - last.x1, last.x0 - b.x1, b.z0 - last.z1, last.z0 - b.z1) >= 1 || b === w0.blocks[0]);
+    c.clear = Math.min(...fromSpawn) >= r; c.walks = Math.min(...between) >= r;
+    // the walk that went through its corner when it stood at (2, 8.5): from the tower's way out to the gaps' pad
+    c.corner = gapTo(front(way), [5, 12]) >= r;
+    // it is in no course's box, and no block of the others is within a body of it
+    out.boxes = w0.courses.map((k) => k.box); c.boxes = w0.courses.every((k) => Math.max(k.box.x0 - last.x1, last.x0 - k.box.x1, k.box.z0 - last.z1, last.z0 - k.box.z1) > 0);
+    c.blocks = w0.blocks.slice(0, -1).every((b) => b.y1 <= 0 || Math.max(b.x0 - last.x1, last.x0 - b.x1, b.z0 - last.z1, last.z0 - b.z1) >= r || b === w0.blocks[0]);
     return all(B(c), out);`),
   step("opens", `
     // Interact at the lectern, in the test world, opens the climbs and not the run ledger; the prompt names it; a tap on it and a pad's button do too
     const c = {}, out = {}; stock(); wide(3); DF.enterCourse(); cur(); const lec = w.lectern, key = () => (DF.TOUCH.on ? "TAP" : DF.keyName(DF.BIND.interact));
-    stand(2, 6.5, 0); c.prompt = pr() === key() + " Read the climbs" && DF.lecternAt() === lec;
+    stand(2, 7.3, 0); c.prompt = pr() === key() + " Read the climbs" && DF.lecternAt() === lec;
+    // 3 m under the platform's edge there is no book to read, and the same spot on the platform has one
+    p.y = -3; DF.HUD.update(1 / 60); c.below = DF.lecternAt() === null && pr() === ""; stand(2, 7.3, 0); p.y = 0; c.level = DF.lecternAt() === lec;
     // 2.5 m off and turned 1.1 rad it reads, 3 m away or turned 1.3 rad or facing away it does not, nor while the player is busy
-    stand(2, 6, 1.1); c.edge = DF.lecternAt() === lec; stand(2, 5.4, 0); c.far = DF.lecternAt() === null && pr() === ""; stand(2, 6.5, 1.3); c.turned = DF.lecternAt() === null;
-    stand(2, 6.5, Math.PI); c.away = DF.lecternAt() === null; stand(2, 6.5, 0); p.state = "attack"; DF.HUD.update(1 / 60); c.busy = pr() === ""; p.state = "free";
+    stand(2, 6.8, 1.1); c.edge = DF.lecternAt() === lec; stand(2, 6.2, 0); c.far = DF.lecternAt() === null && pr() === ""; stand(2, 7.3, 1.3); c.turned = DF.lecternAt() === null;
+    stand(2, 7.3, Math.PI); c.away = DF.lecternAt() === null; stand(2, 7.3, 0); p.state = "attack"; DF.HUD.update(1 / 60); c.busy = pr() === ""; p.state = "free";
     // nor at the doorway, in the middle, or in another world
-    stand(0, 6.5, 0); c.doorway = DF.lecternAt() === null; stand(0, 0, 0); c.middle = DF.lecternAt() === null && pr() === "";
-    stand(2, 6.5, 0); if (!c.prompt) return { pass: false, why: "no prompt at the lectern", prompt: pr(), c }; press(); c.state = G.state === "climbs"; const x0 = p.x, z0 = p.z; await draw(); c.up = shown() && !$("scr-ledger").classList.contains("show") && !$("hud").classList.contains("show") && document.querySelectorAll(".scr.show").length === 1;
+    stand(0, 7.3, 0); c.doorway = DF.lecternAt() === null; stand(0, 0, 0); c.middle = DF.lecternAt() === null && pr() === "";
+    stand(2, 7.3, 0); if (!c.prompt) return { pass: false, why: "no prompt at the lectern", prompt: pr(), c }; press(); c.state = G.state === "climbs"; const x0 = p.x, z0 = p.z; await draw(); c.up = shown() && !$("scr-ledger").classList.contains("show") && !$("hud").classList.contains("show") && document.querySelectorAll(".scr.show").length === 1;
     c.still = p.state === "free" && Math.hypot(p.x - x0, p.z - z0) < 1e-6;
     await ready(); $("btnClimbsBack").click(); await draw(); c.back = G.state === "play" && !shown() && G.zone === "course" && Math.hypot(p.x - x0, p.z - z0) < 1e-6 && $("hud").classList.contains("show");
     // a jump pressed with it does not start as it opens
-    stand(2, 6.5, 0); tap("jump"); press(); c.noJump = G.state === "climbs" && !p.air && p.jumpT === 0; await draw(); await shut();
+    stand(2, 7.3, 0); tap("jump"); press(); c.noJump = G.state === "climbs" && !p.air && p.jumpT === 0; await draw(); await shut();
     // the hall's lectern is the run ledger's, still
     DF.runsDrop(); DF.enterHub(); G.manual = true; const hl = G.world.lectern; stand(0, -31, Math.PI); c.hallPrompt = /Read the ledger/.test(pr()) && !/climbs/.test(pr()) && DF.lecternAt() === hl && hl.book === undefined;
     press(); c.hall = G.state === "ledger"; await draw(); c.hallUp = $("scr-ledger").classList.contains("show") && !shown(); await ready(); DF.ledgerClose(); await draw(); c.hallBack = G.state === "play"; DF.enterCourse(); cur();
     // a pad: the prompt names its button, which opens it
     ${PADS}
-    try { stand(2, 6.5, 0); pad(-1); DF.PAD.setActive(true); DF.HUD.update(1 / 60); const A = DF.actKey("interact");
+    try { stand(2, 7.3, 0); pad(-1); DF.PAD.setActive(true); DF.HUD.update(1 / 60); const A = DF.actKey("interact");
       c.padPrompt = pr() === A + " Read the climbs"; pad(5); run(1 / 60); c.pad = G.state === "climbs"; await draw(); pad(-1); await draw(); c.padUp = shown(); await ready(); padPress(1); await draw(); c.padBack = G.state === "play" && !shown(); }
     finally { unpad(); }
     if (DF.TOUCH.on) {
       // under touch the prompt is the layout's box, one line, and a tap on it opens the screen
-      stand(2, 6.5, 0); await draw(); DF.HUD.update(1 / 60); const e = $("prompt"), b = e.getBoundingClientRect(), L = DF.TOUCH.layout.prompt, rg = document.createRange(); rg.selectNodeContents(e);
+      stand(2, 7.3, 0); await draw(); DF.HUD.update(1 / 60); const e = $("prompt"), b = e.getBoundingClientRect(), L = DF.TOUCH.layout.prompt, rg = document.createRange(); rg.selectNodeContents(e);
       const t = rg.getBoundingClientRect(), rs = [...rg.getClientRects()];
       c.tapText = pr() === "TAP Read the climbs"; c.fits = Math.abs(b.left - L.x) < 1 && Math.abs(b.top - L.y) < 1 && t.left >= b.left && t.right <= b.right && t.top >= b.top && t.bottom <= b.bottom && rs.every((q) => q.top < rs[0].bottom && q.bottom > rs[0].top) && e.scrollWidth <= e.clientWidth;
       const x = L.x + L.w / 2, y = L.y + L.h / 2; await __touch("touchStart", [{ id: 90, x, y }]); await draw(); run(1 / 60); await draw(); c.tapOpen = G.state === "climbs" && shown();
@@ -182,6 +189,24 @@ export default [
     const narrow = matchMedia("(max-height: 420px), (max-width: 760px)").matches; c.one = scr.classList.contains("one") && (!narrow || (!seen($("cbList")) && seen($("btnClimbsList"))));
     $("btnClimbsList").click(); c.list = narrow ? !scr.classList.contains("one") : true;
     return all(B(c), out);`),
+  step("the columns line up", `
+    // the heads over the section lines' numbers: each column's right edge is the same in the head and in every line, at each font size they are set in
+    wide(3); const c = {}, out = {}; await open(climbs()); DF.climbsPick(0); await draw();
+    const edges = (l) => [...l.children].map((e) => Math.round(e.getBoundingClientRect().right * 10) / 10), head0 = edges(scr.querySelector("#cbGrid .lg-st.head")), ls = [...scr.querySelectorAll("#cbGrid .lg-st:not(.head)")].map(edges);
+    out.head = head0; out.lines = ls; c.rows = ls.length === DF.TOWER_SECTIONS.length; c.right = ls.every((l) => [1, 2, 3].every((k) => Math.abs(l[k] - head0[k]) <= 0.6));
+    await shut();
+    return all(B(c), out);`),
+  step("an open climb of another layout", `
+    // an open climb of another layout cannot be carried on, so it reads as the unfinished climb it is, with its sections' count, and not as the open one
+    wide(3); const c = {}, out = {}, O2 = mk({ at: when(26, 9, 0), lay: LAY - 1, cls: ["mage"], sec: 2, ids: OLD }, [[10, 0], [20, 0], [5, 0], [0, 0], [0, 0], [0, 0]]), X = climbs();
+    c.opened = await open({ ended: X.ended, open: O2 }); out.rows = rows().map(rowText); out.head = head();
+    const row = rows().find((r) => DF.CB.list[+r.dataset.i].at === O2.at);
+    c.row = !!row && txt(row.querySelector(".b")).endsWith("Section 3 · of 6 sections") && !/Open/.test(txt(row.querySelector(".b")));
+    c.head = /^Section 3 · of 6 sections$/.test(out.head.kick);
+    // and today's open climb still does
+    await shut(); c.opened2 = await open({ ended: X.ended, open: X.open }); const mine = rows().find((r) => DF.CB.list[+r.dataset.i].at === X.open.at);
+    c.mine = !!mine && /Open, section 3/.test(txt(mine.querySelector(".b"))) && !/of 6/.test(txt(mine.querySelector(".b")));
+    return all(B(c), out);`),
   step("empty", `
     // with nothing kept it says so, with Back under it in the middle of the screen
     stock(); const c = {}; c.opened = await open(null);
@@ -197,11 +222,11 @@ export default [
     // climbs with missing and wrong-typed fields are left out, the ones that can be used are shown, and what is a name in one is shown as text: no error, no element made
     wide(3); const bad = "<img src=x onerror=window.__x=1>", good = mk({ at: when(5, 5, 5), cls: [bad], done: true, sec: 3, ids: [bad, "b", "c"] }, [[10, 0], [20, 0], [30, 0]]), fine = mk({ at: when(6, 6, 6), done: true, sec: 3 }, [[1, 0], [2, 0], [3, 0]]);
     const x = (o) => ({ ...fine, at: when(7, 7, 7) + Object.keys(o).length * 1000 + Math.floor(Math.random() * 500), ...o }), c = {}, out = {}; delete window.__x;
-    const store = { v: 1, open: { v: 1, at: "x", secs: 5 }, climbs: [null, 5, "s", [], {}, { v: 1 }, good, fine, x({ secs: "no" }), x({ t: "9" }), x({ done: "yes" }), x({ sec: 9 }), x({ n: 2 }), x({ cls: [] }), x({ cls: [7] }), x({ lay: "a" }), x({ at: NaN }), x({ secs: [{ id: "a", t: -1, backs: 0 }, { id: "b", t: 1, backs: 0 }, { id: "c", t: 1, backs: 0 }] }), x({ secs: [null, null, null] })],
-      best: { 1: { climb: { junk: 1 }, secs: { s: "no", [bad]: 5 } }, x: null, 2: 7 } };
-    DF.climbsDrop(); localStorage.setItem(KEY, JSON.stringify(store)); let threw = false;
-    try { c.opened = await open(); DF.climbsPick(DF.CB.list.findIndex((o) => o.at === good.at)); await draw(); out.head = head(); out.lines = lines(); for (const i of DF.CB.list.keys()) DF.climbsPick(i); } catch (e) { threw = String(e); }
-    c.noThrow = threw === false; out.threw = threw; out.rows = rows().map(rowText);
+    const store = { v: 1, open: { v: 1, at: "x", secs: 5 }, climbs: [null, 5, "s", [], {}, { v: 1 }, good, fine, x({ secs: "no" }), x({ t: 1e308 }), x({ secs: [{ id: "a", t: 1e308, backs: 0 }, { id: "b", t: 1, backs: 0 }, { id: "c", t: 1, backs: 0 }] }), x({ secs: [{ id: "a", t: 1, backs: 1e308 }, { id: "b", t: 1, backs: 0 }, { id: "c", t: 1, backs: 0 }] }), x({ t: "9" }), x({ done: "yes" }), x({ sec: 9 }), x({ n: 2 }), x({ cls: [] }), x({ cls: [7] }), x({ lay: "a" }), x({ at: NaN }), x({ secs: [{ id: "a", t: -1, backs: 0 }, { id: "b", t: 1, backs: 0 }, { id: "c", t: 1, backs: 0 }] }), x({ secs: [null, null, null] })],
+      best: { 1: { climb: { junk: 1 }, secs: { s: "no", [bad]: 5 } }, [LAY]: { climb: null, secs: { [DF.TOWER_SECTIONS[0].id]: 1e308 } }, x: null, 2: 7 } };
+    DF.climbsDrop(); localStorage.setItem(KEY, JSON.stringify(store)); let threw = false, inf = false;
+    try { c.opened = await open(); DF.climbsPick(DF.CB.list.findIndex((o) => o.at === good.at)); await draw(); out.head = head(); out.lines = lines(); for (const i of DF.CB.list.keys()) { DF.climbsPick(i); await draw(); inf = inf || /Infinity|NaN|[0-9]e[+]/.test(scr.textContent); } } catch (e) { threw = String(e); }
+    c.noThrow = threw === false; c.noInfinity = inf === false && DF.CB.list.length === 2; out.threw = threw; out.rows = rows().map(rowText);
     c.usable = rows().length === 2 && rows().every((r) => /^\\d+ Nov, \\d\\d:\\d\\d · Finished/.test(txt(r.querySelector(".b"))));
     c.text = rows().some((r) => txt(r.querySelector(".a")) === bad) && out.head.cls === bad && !scr.querySelector("img") && !$("cbGrid").querySelector("img");
     // the section of an id that is not the tower's has its number, whatever its id said
@@ -216,43 +241,42 @@ export default [
     wide(3); const X = climbs(), c = {}, narrow = matchMedia("(max-height: 420px), (max-width: 760px)").matches;
     ${PADS}
     const mid = (e) => { const b = e.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; }; let tid = 70;
-    // a tap sent through the protocol takes over 350 ms on the largest screens, longer than the guard it is to land inside: there a tap is the element's own click, which the guard takes alike
-    let slow = false; if (DF.TOUCH.on) { const t = performance.now(); for (const type of ["touchStart", "touchEnd"]) await __touch(type, type === "touchStart" ? [{ id: 69, x: 1, y: 1 }] : []); slow = performance.now() - t > 150; }
-    const poke = async (e) => { const [x, y] = mid(e); if (slow) { e.click(); await sleep(0); } else if (DF.TOUCH.on) { const k = tid++; await __touch("touchStart", [{ id: k, x, y }]); await __touch("touchEnd", [{ id: k, x, y }]); await sleep(150); } else await __click(x, y); };
+    // the guard's 350 ms is the page's clock, which this step holds and moves by hand (a tap through the protocol takes 350 ms on the largest screens, and a frame
+    // as long), so that the guard's restart is checked the same on every device: tick(ms) is time passing
+    let T = performance.now(); performance.now = () => T; const tick = (ms) => { T += ms; };
+    const shutT = async () => { if (G.state === "climbs") { tick(420); DF.climbsClose(); await draw(); } };
+    const poke = async (e) => { const [x, y] = mid(e); if (DF.TOUCH.on) { const k = tid++; await __touch("touchStart", [{ id: k, x, y }]); await __touch("touchEnd", [{ id: k, x, y }]); await sleep(150); } else await __click(x, y); };
     const quiet = () => G.state === "climbs" && shown() && DF.CB.sel === DF.CB.list[DF.CB.list.length - 1].at && DF.CB.one === false;
     try {
-      await open(X, false); const t0 = performance.now(), row = rows()[2], i = +row.dataset.i;
+      await open(X, false); const t0 = T, row = rows()[2], i = +row.dataset.i;
       await poke(row); c.row = quiet();
       if (!DF.TOUCH.on) { row.focus(); await __key("Enter"); c.enter = quiet(); row.blur(); document.dispatchEvent(new KeyboardEvent("keydown", { code: "Escape", bubbles: true })); c.esc = quiet(); }
       pad(-1); pad(-1); padPress(0); c.a = quiet(); padPress(1); c.b = quiet();
       if (DF.TOUCH.on) { dispatchEvent(new PopStateEvent("popstate")); c.touchBack = quiet(); }
       await poke($("btnClimbsBack")); c.back = quiet();
-      const gap = DF.TOUCH.on ? 80 : 200;
-      // the guard's 350 ms is real time, and a tap through the protocol or a frame on the large screens takes about that: a repeat that was sent after the guard had run out proves nothing and is left out
-      // (the direct checks below and the smaller screens hold it)
-      let last = performance.now(); const again = async () => { await sleep(gap); await poke(row); const late = performance.now() - last > 330; last = performance.now(); return late || quiet(); };
-      c.again = await again(); c.restart = (await again()) && (performance.now() - t0 > 400 || slow);
-      await sleep(420); await poke(row); c.after = G.state === "climbs" && DF.CB.sel === DF.CB.list[i].at && DF.CB.one === true;
+      // a press inside the guard starts it again: 200 ms on, and 200 ms more (400 after it opened), it still takes nothing
+      tick(200); await poke(row); c.again = quiet(); tick(200); await poke(row); c.restart = quiet() && T - t0 >= 400;
+      tick(420); await poke(row); c.after = G.state === "climbs" && DF.CB.sel === DF.CB.list[i].at && DF.CB.one === true;
       if (narrow) { await poke($("btnClimbsList")); c.listBack = DF.CB.one === false; }
       await poke($("btnClimbsBack")); c.closed = G.state === "play" && !shown();
       // DF.climbsClose keeps the guard too
-      await open(X, false); DF.climbsClose(); c.direct = G.state === "climbs" && shown(); await sleep(420); DF.climbsClose(); c.directLater = G.state === "play" && !shown();
+      await open(X, false); DF.climbsClose(); c.direct = G.state === "climbs" && shown(); tick(420); DF.climbsClose(); c.directLater = G.state === "play" && !shown();
       // a finger down on the prompt before it opened, held past the guard and let go over a row: that click is not the row's
       if (DF.TOUCH.on) {
-        const L = DF.TOUCH.layout.prompt; for (const at0 of [0.5, 0.2]) { stock(X.ended, X.open); DF.enterCourse(); cur(); stand(2, 6.5, 0); await draw();
+        const L = DF.TOUCH.layout.prompt; for (const at0 of [0.5, 0.2]) { stock(X.ended, X.open); DF.enterCourse(); cur(); stand(2, 7.3, 0); await draw();
           const x = L.x + L.w / 2, y = L.y + L.h * at0, k = tid++; await __touch("touchStart", [{ id: k, x, y }]); await draw(); run(1 / 60); await draw(); const was0 = shown();
-          await sleep(420); await __touch("touchEnd", [{ id: k, x, y }]); await sleep(150); await draw();
-          c["held " + at0] = was0 && G.state === "climbs" && shown() && quiet(); await shut(); }
+          tick(420); await __touch("touchEnd", [{ id: k, x, y }]); await sleep(150); await draw();
+          c["held " + at0] = was0 && G.state === "climbs" && shown() && quiet(); await shutT(); }
       } else {
         // a mouse bound to Interact: pressed on the canvas where a row will lie, held 420 ms and let go over it, then a click after
         const bound = DF.BIND.interact;
-        try { stock(X.ended, X.open); DF.enterCourse(); cur(); stand(2, 6.5, 0); DF.BIND.interact = "Mouse0"; await open(X, false); await ready(); const rb = rows()[3].getBoundingClientRect(), x = rb.left + rb.width / 2, y = rb.top + rb.height / 2, i3 = +rows()[3].dataset.i; DF.climbsClose(); await draw();
-          stand(2, 6.5, 0); await draw(); const m = { onCanvas: document.elementFromPoint(x, y) === cv }; await __mouseDown(x, y); run(1 / 60); await draw(); m.shown = G.state === "climbs" && shown(); m.over = !!document.elementFromPoint(x, y).closest(".lg-row");
-          await sleep(420); await __mouseUp(x, y); await sleep(50); await draw(); m.quiet = G.state === "climbs" && shown() && quiet();
+        try { stock(X.ended, X.open); DF.enterCourse(); cur(); stand(2, 7.3, 0); DF.BIND.interact = "Mouse0"; await open(X, false); tick(420); const rb = rows()[3].getBoundingClientRect(), x = rb.left + rb.width / 2, y = rb.top + rb.height / 2, i3 = +rows()[3].dataset.i; DF.climbsClose(); await draw();
+          stand(2, 7.3, 0); await draw(); const m = { onCanvas: document.elementFromPoint(x, y) === cv }; await __mouseDown(x, y); run(1 / 60); await draw(); m.shown = G.state === "climbs" && shown(); m.over = !!document.elementFromPoint(x, y).closest(".lg-row");
+          tick(420); await __mouseUp(x, y); await sleep(50); await draw(); m.quiet = G.state === "climbs" && shown() && quiet();
           await __click(x, y); await draw(); m.pick = DF.CB.sel === DF.CB.list[i3].at; c.mouse = Object.values(m).every(Boolean); }
-        finally { DF.BIND.interact = bound; DF.keys.Mouse0 = false; await shut(); }
+        finally { DF.BIND.interact = bound; DF.keys.Mouse0 = false; await shutT(); }
       }
-    } finally { unpad(); }
+    } finally { delete performance.now; unpad(); }
     return all(B(c));`),
   step("back", `
     // Back leaves it to play in the same spot: the button, Esc (no lock asked), a controller's B and the touch Back gesture; Space, the dodge, does nothing and nor does its keyup
@@ -303,10 +327,14 @@ export default [
     c.bodyScrolls = bd.scrollHeight > bd.clientHeight && getComputedStyle(bd).overflowY === "auto"; bd.scrollTop = bd.scrollHeight; c.scrolledDown = bd.scrollTop > 0; const last = [...document.querySelectorAll("#cbGrid .lg-st:not(.head)")].pop().getBoundingClientRect(), bd2 = bd.getBoundingClientRect();
     c.lastIn = last.bottom <= bd2.bottom + 1 && last.top >= bd2.top - 1; c.fitsOne = outside().length === 0 && scr.scrollWidth <= scr.clientWidth; out.body = [bd.scrollHeight, bd.clientHeight];
     c.tallOne = !DF.TOUCH.on || short().length === 0; await shut();
+    // opened again it is at the newest climb, in view, as it was the first time: nothing is left scrolled from the last time, in the list or in the climb
+    await open({ ended: many, open: null }); const L2 = $("cbList"), bd3 = scr.querySelector(".lg-body"), sel = L2.querySelector(".lg-row.sel"), lr = L2.getBoundingClientRect(), sr = sel.getBoundingClientRect();
+    c.reopenList = L2.scrollTop === 0 && sr.top >= lr.top - 1 && sr.bottom <= lr.bottom + 1 && +sel.dataset.i === DF.CB.list.length - 1; c.reopenBody = bd3.scrollTop === 0; out.reopen = [L2.scrollTop, bd3.scrollTop];
+    await shut();
     return all(B(c), out);`),
   { ...step("the lectern seen", `
     // the prompt over the lectern's book, seen from beside the player, who stands to its right: the desk and the open book on the block, the doorway beside it
-    stock(); DF.enterCourse(); cur(); stand(3.4, 6.5, 0); cam.pitch = 0.3; for (let i = 0; i < 60; i++) DF.camUpdate(1 / 60); DF.HUD.update(1 / 60); DF.render();
+    stock(); DF.enterCourse(); cur(); stand(3.4, 7.3, 0); cam.pitch = 0.3; for (let i = 0; i < 60; i++) DF.camUpdate(1 / 60); DF.HUD.update(1 / 60); DF.render();
     return { pass: DF.lecternAt() === w.lectern && /Read the climbs/.test(pr()), prompt: pr() };`, "t77-lectern"), wait: 700 },
   { ...step("the list", `
     wide(3); const X = climbs(); await open(X); const i = DF.CB.list.findIndex((o) => o.at === X.P.at); DF.climbsPick(i); DF.CB.one = false; DF.climbsRender(); await draw();

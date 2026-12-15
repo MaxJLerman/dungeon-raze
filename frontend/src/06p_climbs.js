@@ -7,6 +7,9 @@
 // climbs it keeps besides the best of each layout.
 const CLIMBS_KEY = "dungeon-raze.tower.v1",
   CLIMBS_KEEP = 50;
+// The most a stored time or count may be: 10 million, about 115 days of seconds. A climb with
+// more is damaged, not slow, and a time of 1e308 would be shown as a clock of Infinity.
+const CLIMB_MAX = 1e7;
 // What the key holds is { v: 1, open, climbs, best }. A climb, as it is kept (G.climb has
 // its own shape, climbStored and climbLoad go between):
 // { v: 1, at, lay, n, cls, t, done, sec, secs }
@@ -30,8 +33,8 @@ const climbIdOk = (id) => typeof id === "string" && id !== "__proto__";
 // A stored climb the store can use, and carry on with: every field there and in range, so
 // that nothing built from it can throw. Anything else is left out, not mended.
 function climbOk(c) {
-  const num = (v) => Number.isFinite(v) && v >= 0,
-    int = (v) => Number.isInteger(v) && v >= 0;
+  const num = (v) => Number.isFinite(v) && v >= 0 && v <= CLIMB_MAX,
+    int = (v) => Number.isInteger(v) && v >= 0 && v <= CLIMB_MAX;
   return (
     !!c &&
     typeof c === "object" &&
@@ -56,8 +59,9 @@ function climbOk(c) {
 // The better of two climbs of one at, for a store that holds it twice: the one that got to
 // the top, else the one further on, else the first
 const climbPick = (a, b) => (a.done !== b.done ? (a.done ? a : b) : b.t > a.t ? b : a);
-// Whether v is a time that counts for a best: a number of seconds over 0
-const climbTime = (v) => Number.isFinite(v) && v > 0;
+// Whether v is a time that counts for a best: a number of seconds over 0, and not over the
+// most a store holds
+const climbTime = (v) => Number.isFinite(v) && v > 0 && v <= CLIMB_MAX;
 // A time in seconds as a clock, "12:31", or "12:31.4" with tenths. Floored as a stopwatch
 // is, not rounded, so a time never reads later than it is (the millionth is for a sum of
 // steps that is a rounding short of its tenth).
@@ -186,13 +190,6 @@ function climbOpen() {
   if (NET && NET.host) return null;
   const o = climbsSync().open;
   return o && o.lay === TOWER.lay ? o : null;
-}
-// Whether c, a climb of climbsAll, is the open one, of any layout. Read from what this page has,
-// as climbsAll has just read the key.
-function climbIsOpen(c) {
-  if (NET && NET.host) return false;
-  const o = (climbsMem || climbsSync()).open;
-  return !!o && o.at === c.at;
 }
 // Ends the open climb if it is of another layout, as it stands: it cannot be carried on
 // where its times could not be compared. Returns whether it did.

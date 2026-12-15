@@ -85,14 +85,17 @@ function climbsRender(fresh) {
     ledgerAt = performance.now();
     ledgerPressed = false;
     CB.list = climbsList();
-    const o = CB.list.find(climbIsOpen);
+    // the open climb is the one that can be carried on, of today's layout; one of another layout is
+    // an unfinished climb like any
+    const o = climbOpen();
     CB.open = o ? o.at : null;
     CB.sel = CB.list.length ? CB.list[CB.list.length - 1].at : null;
     CB.one = false;
   }
   const all = CB.list,
     x = all.find((c) => c.at === CB.sel) || all[all.length - 1] || null,
-    held = lgHeld(scr),
+    // opening, the focus is not given back to the row that had it last time (it would scroll the list to it)
+    held = fresh ? { pad: null, kb: null } : lgHeld(scr),
     listTop = $("cbList").scrollTop;
   CB.sel = x ? x.at : null;
   scr.classList.toggle("none", !all.length);
@@ -121,7 +124,9 @@ function climbsRender(fresh) {
     row.append(text, lgEl("span", "s", climbClock(c.t)));
     list.append(row);
   }
-  list.scrollTop = listTop;
+  // opened, the list and the climb are at their tops, whatever the last opening left scrolled
+  list.scrollTop = fresh ? 0 : listTop;
+  if (fresh) scr.querySelector(".lg-body").scrollTop = 0;
   // the climb on show
   const grid = $("cbGrid");
   grid.replaceChildren();
