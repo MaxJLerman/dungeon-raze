@@ -768,9 +768,14 @@ over. Any world of blocks may place one: nothing here knows of a course.
     5.9 m up. Leave 1.8 m free over its place. Enemies' levels leave it out, so no enemy walks on one.
 - **A door**, `mv: { kind: "door" }` (`DOOR`, first guesses), is set off by a player within `near` (3 m)
   of its footprint whose body meets its heights (`blockMeets`), so one on a floor above or
-  on its top does not open it. Walls between are not asked. It goes down evenly over `t` (0.5 s), its height and
+  on its top does not open it, **and who could see it** (`doorSeen`). It goes down evenly over `t` (0.5 s), its height and
   0.05 m, and stays there. **A fake** is a still block with `more.door` `"fake"`: it never
-  moves, and rattles each time the player comes within `rattle` (1 m).
+  moves, and rattles each time the player comes within `rattle` (1 m), by the same rule.
+  - **`doorSeen(w, b, p)`**: a line from the player's eyes (`EYE_H`, 1.6 m over the feet, so it rises with a jump) to the side of the door they are on, at the eyes' height held to the
+    door's, meets no block but the door itself. It is asked to the point of the door nearest to them and to the middle of that side, and one clear line is enough. So none opens or
+    rattles through a wall or round a corner, and from in front, along its wall, over a low block and in a jump it does. Two doors face to face across a room 4 m square both open for
+    one who stands in the middle, and one through an open doorway opens too, within `near`. It is asked after the distance, as it is the dear part (about 5 us a step for each shut door behind a wall near the player in the maze, on the owner's Mac).
+    Rock is not asked, only blocks. A fake that has rattled does not ask again until they leave its 1 m.
   - **`doorShut(b)`** is true for a fake, and for a real door not set off. `levelMake` counts a
     shut real door as a wall, as it does any still block, a fake among them. Setting one off forgets
     the levels (`levelsStale`) and the routes being walked; `blocksReset` forgets the levels
@@ -1097,12 +1102,11 @@ over. Any world of blocks may place one: nothing here knows of a course.
 | --- | --- | --- | --- |
 | `corridor` | 1 Rushing corridor | -30 | built |
 | `stones` | 2 Falling stones | -14 | built |
-| `bridge` | 3 Swaying bridge | 0 | not built yet |
-| `maze` | 4 Door maze | 16 | not built yet |
+| `bridge` | 3 Swaying bridge | 0 | built |
+| `maze` | 4 Door maze | 16 | built |
 | `bob` | 5 Bobbing platforms | 32 | built |
 
-  **The ids and their order are fixed**, and the places of those not built are kept: the middle's edge is plain there, with no pad and no
-  sign. Add each to the list where the table has it. The -x side is kept for five more (a wall with a hole, a collapsing floor,
+  **The ids and their order are fixed.** The -x side is kept for five more (a wall with a hole, a collapsing floor,
   blinking platforms, wrecking balls, crushers).
 - **`courseKit()`** (`03i_course.js`) is what both worlds are built with: `{ list, labels, ropes, hazards, courses, add, course }`.
   `add(block)` puts down a block in the map's axes, the middle say; `course(id, name, lane, len, wide, kill, build)` makes a course,
@@ -1157,6 +1161,52 @@ over. Any world of blocks may place one: nothing here knows of a course.
   Each row has at least one that holds, 2.5 m at most (slantwise too) from one that holds in the row before. The first row's middle one falls, so whoever walks
   straight on learns what the course is. A falling one differs from the rest by its `mv` alone: never give it a size, a height or a colour of its own.
   Stood still on it starts the course over 1.1 s later; one who jumps on at once may cross by any of them.
+- **3 `bridge`** (`YARD_SWAY`, first guesses but for the sizes the design gives): five planks 3 m square, 1 m apart, each 1.2 m to each side in 5 s, 0.35 of a turn after the one before, so two
+  neighbours are up to 2.14 m out of line and in line twice a turn. They are safe, so they look as any mover does. Everything comes round again every 10 s:
+
+  | Seconds of each 10 | What |
+  | --- | --- |
+  | 2 to 3.5, warned from 1 | a gust toward +z |
+  | 7 to 8.5, warned from 6 | a gust toward -z |
+  | 0 and 5 | the cannon at -z fires over the middle of the second plank, toward +z |
+  | 4.5 and 9.5 | the cannon at +z fires over the middle of the fourth, toward -z |
+
+  - **A gust and a ball never push the same way within 1 s of each other** (1.05 s is the least, t73), as together they take who stands in the middle off. Keep it so when a time or the planks' number changes:
+    a ball is over a plank from 0.1 to 1 s after its shot. A gun's `ph` must lie between its warning and 1: over 1 it fires a whole turn early too, with a short warning.
+  - From the middle a gust alone takes them 1.55 m from the plank's middle at most and a ball 1.3 m, for every class and plank, and 1.7 m is the edge of `JUMP.foot`. `WIND.v` stays as it is.
+  - A ball reaches 1.35 m to each side of a plank's middle line, so who stands at its near or far edge is missed.
+  - **Each cannon has a butt over the way from it**, 2.4 m high: without one its balls would fly on for 36 m, over the stones' and the maze's lanes. The posts go down into the lava, so no block of them ends over it.
+  - Left at every 0.1 s of the 10, at a walk and steering for the next plank's middle, four classes get across each gap at 85 of 100 moments or more; the rest are a ball met (about 5 moments each time one is fired) or the last of a
+    gust and a plank going the other way. It is likely easy for who walks and waits, and hard for who sprints: a sprint jump goes 5 m and a plank is 3.
+- **4 `maze`** (`YARD_MAZE`): fifteen rooms 3.6 m square inside (4 m from middle to middle), in all 20.4 m long and 12.4 m wide, walls 3.2 m high and 0.4 m thick, 16 real doors and 9 fakes, over lava. From above, the pad at the bottom,
+  `=` a real door, `x` a fake, `h` a husk, the rest walls:
+
+  ```
+            end
+       +--=--+--x--+-----+
+       |  M  x  N  x  O h|
+       +--=--+--=--+--=--+
+       |  J  x  K  x  L  |
+       +--=--+--=--+--=--+
+       |  G  =  H  =  I  |
+       +--x--+--x--+--=--+
+       |  D  = E h x  F  |
+       +--=--+--x--+--=--+
+       |  A  =  B  =  C  |
+       +-----+--=--+-----+
+            pad       (-z at the left)
+  ```
+
+  - **The way** is B C F I H G J M: 8 rooms and 9 doors, 7 to 8 s for who knows it. Three forks, each with a wrong turn: at B, A and D (D is C and F seen in a mirror, but its one way on lets out the husk of E); at I,
+    straight on into L, whose next door lets out the husk of O; at H, straight on into K and N, where the door in the far wall is a fake. Every room but the husks' has two doors or more, and those that open stay open,
+    so every wrong turn is left the way it was come into.
+  - **No door of a husk's opens for who keeps to the way**, so neither has to be fought. E's opens from D, and from the far half of A through the doorway between; O's from L alone. Husks may be posted (`enemies.md`).
+  - **The walls stand on whole metres of the map.** A level's field has a point each metre, so a wall 0.4 m thick between two of them is no wall to an enemy's way (`levelMake`). A door is 1.8 m wide, as a husk asks for 0.75 m each side of a point in it.
+  - A wall is out of reach: a jump and the hands get to 2.9 m. Nothing to stand on lies outside the walls. The front stands 7 m out, so that its door is shut as seen from the pad.
+  - Both kinds of door are one mesh for each way a door faces. No sign but the name stands in it. The end is as wide as the maze, so it does not tell which door leads out.
+  - **The camera.** Walked through in a line it stays behind at 3.3 m up, looking through the doorways, and the way is easy to see, on a desktop and on a phone. **Turned with a shut door or a wall at the player's back it goes up to 5.4 m and looks over
+    the walls**, so that the maze is seen from above with the player behind the wall in the see-through ring, or it comes in to 2.3 m. Shut doors look alike from there and the next rooms' husks stay hidden, but the doors that are open show. The walls are in the range
+    of 2.2 to 3.5 m that "Known problems" names. For the owner to judge.
 - **5 `bob`** (`YARD_BOB`): three platforms 5 m long, 2.5 m up and down in 6 s, each opposite to the next, 7 m apart. At its lowest
   each is level with the start and the end, 3 m over the lava, so the first is walked onto and the last walked off as the test world's lift is. The first is there 1.5 s in.
   - Measured at 60 steps a second, each jump a sprint off the very edge. From the highest to the lowest the Tanker lands 0.66 m in (0.54 m if it leaves 0.1 m sooner). From the lowest to
@@ -1165,12 +1215,14 @@ over. Any world of blocks may place one: nothing here knows of a course.
     jump (`tryJump`), and by the time it lands the next one is down. By the clock, with the platform lowest at 1.5 s and highest at 4.5: on its feet
     from about 2.75 to 4.75 s, and by its hands from 2.25 to 5.5. No gap or height mends this, as the lift carries it further than the drop from the top does (8.3 m against 7.6), so
     only another rule for such jumps or a much slower platform would. It is for the owner to judge.
-- **Every class** gets through all three on keys alone without starting over once (t73, the driver of the test world with `world` `"yard"`): `corridor` in 19.5 to 22.8 s, `stones` in 7.9
-  to 9.2 s, `bob` in about 13.7. Its `how` `"bob"` stands at the point before until the top stood on is 4 m or more over the next, then sprints and jumps.
+- **Every class** gets through all five on keys alone without starting over once (t73, the driver of the test world with `world` `"yard"`): `corridor` in 19.5 to 22.8 s, `stones` in 7.9
+  to 9.2 s, `bridge` in about 16.4, `maze` in 7.2 to 8.3 (its foes taken away first, as on `fight`), `bob` in about 13.7. Its `how` `"sway"` (the bridge's) stands at the point before until the next plank is within 1 m across, no gust
+  blows and no ball will cross that plank as they land, then jumps. Its `how` `"bob"` stands at the point before until the top stood on is 4 m or more over the next, then sprints and jumps.
   `"dash"` (the corridor's) rehearses each leg from every 0.05 s of the stream's turn, waits in hiding for an opening, sprints to the next place and jumps what comes low. Nothing of the stream touches any class on the way.
-- **What it costs.** On the owner's Mac, headless: a step of the game 0.03 ms on average in `stones` and `bob` and 0.07 in `corridor`, 0.3 at worst, as in the test world.
-  Draws from a pad, with all three built: 44 at `corridor` (31 from inside it), 47 at `stones`, 29 at `bob`, 29 from the middle, and up to 3 fewer from run to run, where the test world has 17 to 22. Each falling stone is one draw, as
-  each mover is, a pool one (under 1000 triangles) and a doorway one. Not measured on a phone.
+- **What it costs.** On the owner's Mac, headless: a step of the game 0.04 ms on average in `stones`, `bridge` and `bob`, 0.07 in `corridor` and 0.02 in `maze`, 0.4 at worst, as in the test world, **but for the step in which a door opens in the maze**:
+  its level is made again, 3 ms and 8 the first time.
+  Draws from a pad, with all five built: 44 at `corridor` (28 from inside it), 57 at `stones`, 73 at `bridge` (47 from out on it), **84 at `maze`** (47 to 76 facing out from its rooms, 90 at most), 51 at `bob`, 63 from the middle, and up to 3 fewer from run to run, where the test world has 17 to 22. Each falling stone is one draw, as
+  each mover is, a pool one (under 1000 triangles), a doorway one, **a door one** (its frame in it; two while it goes down) and each husk of the maze 9, though walls hide it. The cave draws 50 to 120. Not measured on a phone.
 - The Yard is made once more when the dev menu loads, for its courses' names, as the test world is.
 
 ## Tuning (`frontend/src/dev/30_jump.js`)
@@ -1721,7 +1773,8 @@ over. Any world of blocks may place one: nothing here knows of a course.
   and up, hanging from it; "between two that hold": the same in a shaft; "on its way back": it
   comes up through a floor 4 m down under, beside and, with a wall close by, jammed against a
   player, and past one in the air; "under one that falls": the squeeze rule; "walked past":
-  beside it and over it; "door" and "fake"; "behind a door": a husk posted behind one sleeps
+  beside it and over it; "door" and "fake"; "a clear line": fourteen places for a player to stand by a door and a fake, through walls, round corners and in front, in a jump, under a lintel, over a low wall, and a husk kept asleep
+  by a wall; "behind a door": a husk posted behind one sleeps
   through a sprint, a landing, a fight and a neighbour's call, its route goes round, and it wakes and
   comes through once the door opens; "starts over", with the level's field; and "pause". Its
   `stuck()` is the invariant: never in a block by more than a lip, nor under the floor.
@@ -1756,9 +1809,11 @@ over. Any world of blocks may place one: nothing here knows of a course.
   and a faked controller, and again only once let go; "walls and bumps": no room beside a wall, each hiding place held by each class for two turns, who stands still carried to the
   start, no lift out of the slot and no way up for one who rides the wall; "a way between": each leg sprinted by the Tanker from every 0.05 s of a turn (`#` there untouched, `b` touched by a wall or a bump, `x` started over);
   "blades and arrows"; "nowhere to hide": for each class hops and sprint jumps at three rollers on a whole floor, then nine ways through the stretch without the wall, and the wall run; "stones": a way by those that hold, those that fall alike but for `mv`,
-  and each stood still on; "bob": the jumps above; "every class"; "cost", printed (with what a frame draws, beside the test world); and "the dev menu". **YARD in
+  and each stood still on; "bridge": its sizes, each gust's and shot's warning, the time between a ball and a gust the same way, where the balls end, and a gust alone and a ball alone from the middle of every plank for every class (the Tanker at 30, 60 and 120
+  steps a second); "maze, ways": a search of its rooms read from the blocks, the forks, no way round it, and its way sprinted with both husks asleep; "maze, foes": each asleep until its door opens, then through doors after the player on its own floor; "maze, looks": a real door and a
+  fake asked of the renderer alike; "bob": the jumps above; "every class"; "cost", printed (with what a frame draws, beside the test world); and "the dev menu". **YARD in
   `lib/course.mjs` is the ids of the courses as built**: add each there. Shots `t73-yard.png`, `t73-corridor.png`, `t73-corridor-alcove.png`
-  (a wall seen as it comes), `t73-corridor-front.png` (one from the front at 8 m), `t73-corridor-run.png` (the rollers under the run), `t73-stones.png`, `t73-lava.png`, `t73-bob.png`
+  (a wall seen as it comes), `t73-corridor-front.png` (one from the front at 8 m), `t73-corridor-run.png` (the rollers under the run), `t73-stones.png`, `t73-bridge.png`, `t73-bridge-gust.png`, `t73-maze.png`, `t73-maze-room.png`, `t73-maze-fork.png`, `t73-lava.png`, `t73-bob.png`
   (lava at a glance, every stone clear of it and none that falls told from one that holds) and `t73-doorway.png` (a way through, not a door of `t71-doors.png`).
 - `FIGS=rigged JUMP=1 SCRIPT=$PWD/frontend/tests/t50.mjs node frontend/test.mjs hub`: the rigged Tanker's
   jump among its other steps (`characters.md`, "Clips and moves"): the air and the landing

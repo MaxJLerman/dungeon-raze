@@ -34,9 +34,10 @@ const STREAM = { sink: 1.5 };
 // does to depth under its place, comes back up over up from gone after its fall
 // began, and waits to be set off again. Seconds and metres, first guesses.
 const FALLER = { shake: 0.5, gone: 4, up: 0.6, depth: 5 };
-// A door is mv of { kind: "door" }: set off by a player within near of it, it goes
-// down into the ground over t and stays there until the blocks start over. A fake
-// is a still block (more.door) that rattles at a player within rattle of it.
+// A door is mv of { kind: "door" }: set off by a player within near of it who could see
+// it (doorSeen, 06n_pieces.js), it goes down into the ground over t and stays there
+// until the blocks start over. A fake is a still block (more.door) that rattles at a
+// player within rattle of it, by the same rule.
 const DOOR = { near: 3, t: 0.5, rattle: 1 };
 
 // Blocks from [x, y, z, w, h, d, mv?, more?]: x and z its middle, y its top, w, h

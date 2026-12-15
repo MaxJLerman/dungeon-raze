@@ -278,8 +278,8 @@
     top, hot rim and glowing cracks), shaken by up to 0.04 m until it goes, with an
     `R.flat` over it, and cools over 1.2 s. Every door, **a fake too, though it is a still
     block**, is left out of the world's mesh and made by `doorMeshes` (`DOOR_LOOK`), so the
-    two cannot differ: the leaf with a handle on each broad side, and a frame that stays
-    where the door was. A door that is down is not drawn. All of it is `MAT.BLOCK`
+    two cannot differ, and doors of one size share their meshes: the leaf with a handle on each broad side, a frame that stays
+    where the door was, and the two in one for a door that is shut. So a door is one draw, and two for the half second it moves (`drawDoor`). Of one that is down only the frame is drawn. All of it is `MAT.BLOCK`
     (`boxFaces` writes a plain box with the right turning). First guesses.
   - **Streams** (`streamFaces` in `07n_pieces.js`, `STREAM_LOOK`, first guesses) are movers like the rest, one draw each, but made in a look of their own, whatever world they are in:
     **what goes by is dark plates with a pale rim and broad pale chevrons** on every side but the under one, pointing the way it goes. On the front they point down and on the

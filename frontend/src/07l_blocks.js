@@ -23,7 +23,8 @@ const RISE_LOOK = { top: hexc(0xff6a2a), side: hexc(0x8a2410), glow: 0.8, deep: 
 function blockDraws(w) {
   const d = BLOCK_DRAW;
   if (d.w === w) return d;
-  for (const m of [...d.movers, ...d.rises, ...d.pieces]) R.freeMesh(m.mesh);
+  for (const m of [...d.movers, ...d.rises]) R.freeMesh(m.mesh);
+  freePieces(d.pieces);
   d.w = w;
   d.movers = [];
   d.rises = [];

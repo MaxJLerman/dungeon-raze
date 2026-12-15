@@ -70,6 +70,57 @@ const YARD_STONES = {
   ],
   last: 2,
 };
+// The swaying bridge: planks size metres square, gap apart, each amp to each side in per
+// seconds, begun at its share ph of a turn. Where each number comes from is in
+// docs/notes/height.md.
+// - wind: a gust every every seconds from each side in turn, the first from -v at first.
+//   It blows over the planks alone, half metres to each side of the middle.
+// - guns: one cannon a side, its muzzle out metres from the middle and y over the planks,
+//   every seconds apart: at is the plank it fires across and from its side (-1 or 1), and
+//   first its first shot, so timed that it never pushes the way a gust does within a second
+//   of it. Each has a post under it and a butt over the way from it, high metres high, that
+//   stops its balls, as they would fly on over the next courses.
+const YARD_SWAY = {
+  size: 3,
+  gap: 1,
+  amp: 1.2,
+  per: 5,
+  ph: [0, 0.35, 0.7, 0.05, 0.4],
+  wind: { every: 10, first: 2, half: 6, low: -1, high: 5 },
+  guns: { out: 5, y: 1, every: 5, at: [{ plank: 1, from: -1, first: 5 }, { plank: 3, from: 1, first: 4.5 }] },
+  post: { long: 1.6, wide: 2, deep: 5, high: 2.4 },
+};
+// The door maze. map is it from above, its first line the pad's side and -v at the left:
+// a room, " " or "h", is at every odd place of an odd line, cell metres from the middle of
+// one to the next, and what is between two of them is "#" a wall, "o" a real door or "x" a
+// fake. "h" has a husk in it, posted behind the one real door it has. way is the way
+// through, its rooms named A to O line by line from the pad's side.
+// Walls are thick and high metres, out of reach of every hand, and doors wide across and as
+// high. from is how far out the first wall is: far enough that its door is still shut as
+// seen from the pad. The walls' middles lie on whole metres of the map: a level's field
+// has a point each metre (levelMake), and a thin wall between two of them is none to it.
+const YARD_MAZE = {
+  from: 7,
+  cell: 4,
+  thick: 0.4,
+  high: 3.2,
+  wide: 1.8,
+  deep: 5,
+  map: [
+    "###o###",
+    "# o o #",
+    "#o#x#o#",
+    "# ohx #",
+    "#x#x#o#",
+    "# o o #",
+    "#o#o#o#",
+    "# x x #",
+    "#o#o#o#",
+    "# x xh#",
+    "#o#x###",
+  ],
+  way: "BCFIHGJM",
+};
 // The bobbing platforms, n of them, each long metres along the course and going amp up
 // and down in per seconds, opposite to the next, gap metres off. At its lowest each is
 // level with the two ends, where the first is walked onto and the last walked off. So a
@@ -154,7 +205,117 @@ function yardRush(c, s) {
   return { lava: true };
 }
 
-// The Yard. Places are kept for "bridge" at z 0 and "maze" at 16.
+// The swaying bridge in its lane: the planks, the gusts across them, and the cannons, each
+// on its post with its butt over the way
+function yardSway(c, s) {
+  const { size, gap, amp, per, ph, wind, guns, post } = YARD_SWAY,
+    half = size / 2,
+    pitch = size + gap,
+    from = 4 + gap;
+  let was = s;
+  ph.forEach((at, i) => {
+    const u = from + i * pitch,
+      b = c.add(u, u + size, -half, half, 0, -1, { ax: "v", amp, per, ph: at });
+    if (!i) c.mark("bridge", gap, was, b, u - gap / 2, "Gap " + gap + " m, planks", { by: b });
+    // near its far edge, out of the way of a ball over its middle
+    c.go(u + size - 0.5, 0, b, "sway");
+    was = b;
+  });
+  const u1 = from + ph.length * pitch;
+  for (const [side, n] of [
+    [1, 0],
+    [-1, 0.5],
+  ])
+    c.hazard({
+      kind: "wind",
+      u0: 4,
+      u1,
+      v0: -wind.half,
+      v1: wind.half,
+      y0: wind.low,
+      y1: wind.high,
+      du: 0,
+      dv: side,
+      every: wind.every,
+      ph: wind.first / wind.every + n,
+    });
+  for (const { plank, from: side, first } of guns.at) {
+    const u = from + plank * pitch + half,
+      stand = (way, y) => {
+        const [v0, v1] = [way * (guns.out + 0.1), way * (guns.out + 0.1 + post.long)].sort((a, b) => a - b);
+        c.add(u - post.wide / 2, u + post.wide / 2, v0, v1, y, -post.deep);
+      };
+    c.hazard({ kind: "gun", shot: "ball", u, v: side * guns.out, y: guns.y, yaw: (side * PI) / 2, every: guns.every, ph: first / guns.every });
+    // the barrel's radius under the muzzle
+    stand(side, guns.y - 0.6);
+    stand(-side, post.high);
+  }
+  const end = c.add(u1, u1 + 6, -half - amp, half + amp, 0);
+  c.go(u1 + 3, 0, end, "sway");
+  return { lava: true };
+}
+
+// The door maze in its lane, from its map: the floor, the walls and doors on it, and the
+// husks. The two walls along its sides run the whole way, those across it stop at them, and
+// the short ones along it stop at those across: no two overlap, or their tops would flicker.
+function yardMaze(c) {
+  const { from, cell, thick, high, wide, deep, map, way } = YARD_MAZE,
+    t = thick / 2,
+    cols = (map[0].length - 1) / 2,
+    side = (cols * cell) / 2,
+    // the place along the lane of line i of the map, and across it of column j
+    uAt = (i) => from + (i * cell) / 2,
+    vAt = (j) => (j * cell) / 2 - side,
+    u1 = uAt(map.length - 1) + t,
+    // the block of each door, by its line and column
+    doors = {},
+    // a wall from p0 to p1, broken by the doors among the marks [i, j, its middle]; put
+    // adds a part of it
+    line = (p0, p1, marks, put) => {
+      let p = p0;
+      for (const [i, j, m] of marks) {
+        const kind = { o: "real", x: "fake" }[map[i][j]];
+        if (!kind) continue;
+        put(p, m - wide / 2);
+        p = m + wide / 2;
+        doors[i + " " + j] = put(m - wide / 2, p, kind === "real" ? { kind: "door" } : null, { door: kind });
+      }
+      put(p, p1);
+    },
+    floor = c.add(4, u1, t - side, side - t, 0, -deep),
+    foes = [];
+  for (const v of [-side, side]) c.add(from - t, u1, v - t, v + t, high, -deep);
+  map.forEach((row, i) => {
+    const u = uAt(i);
+    if (i % 2 === 0) {
+      const marks = [...row].map((_, j) => [i, j, vAt(j)]).filter(([, j]) => j % 2);
+      line(t - side, side - t, marks, (a, b, mv, more) => c.add(u - t, u + t, a, b, high, 0, mv, more));
+      return;
+    }
+    for (let j = 2; j < row.length - 1; j += 2)
+      line(u - cell / 2 + t, u + cell / 2 - t, [[i, j, u]], (a, b, mv, more) => c.add(a, b, vAt(j) - t, vAt(j) + t, high, 0, mv, more));
+  });
+  // each husk stands in the middle of its room and looks at its door
+  map.forEach((row, i) => {
+    const j = row.indexOf("h");
+    if (j < 0) return;
+    const [di, dj] = [[-1, 0], [1, 0], [0, -1], [0, 1]].find(([a, b]) => map[i + a][j + b] === "o"),
+      [x, z] = c.L.at(uAt(i), vAt(j)),
+      [dx, dz] = c.L.at(uAt(i + di), vAt(j + dj));
+    foes.push({ type: "husk", x, z, yaw: Math.atan2(dx - x, dz - z), node: -1, lv: 0, door: doors[i + di + " " + (j + dj)] });
+  });
+  let v = 0;
+  for (const name of way) {
+    const n = name.charCodeAt(0) - 65;
+    c.go(uAt(2 * Math.floor(n / cols) + 1), (v = vAt(2 * (n % cols) + 1)), floor, "walk");
+  }
+  // as wide as the maze, so that it does not say where the way out is
+  const end = c.add(u1, u1 + 6, t - side, side - t, 0, -deep);
+  c.go(u1 + 3, v, end, "walk");
+  return { lava: true, foes };
+}
+
+// The Yard
 function genYard() {
   const K = YARD_LOOK,
     W = COURSE_LOOK.lane,
@@ -191,6 +352,8 @@ function genYard() {
     c.go(u + 3, v, end, "jump");
     return { lava: true };
   });
+  kit.course("bridge", "3 Swaying bridge", lane(0), 32, 7, K.kill, yardSway);
+  kit.course("maze", "4 Door maze", lane(16), 34, 7, K.kill, yardMaze);
   kit.course("bob", "5 Bobbing platforms", lane(32), 40, 4, K.kill, (c, s) => {
     const { n, long, amp, per, gap } = YARD_BOB,
       // clear of what they pass, as the test world's lift is

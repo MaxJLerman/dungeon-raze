@@ -1,8 +1,9 @@
 // The Obstacle Yard (docs/notes/height.md, "The Obstacle Yard"): the lane's axes turned
 // into the map's for every piece, the Yard's shape, the doorways between it and the test
 // world, the rushing corridor (its walls and hiding places, blades and arrows, rollers),
-// falling stones, bobbing platforms, every class through its courses, what a step
-// and a frame of it cost, and the dev menu's buttons for it.
+// falling stones, the swaying bridge (its gusts and its cannons), the door maze (its ways,
+// its foes, its doors' looks), bobbing platforms, every class through its courses, what a
+// step and a frame of it cost, and the dev menu's buttons for it.
 // Run with: JUMP=1 SCRIPT=$PWD/frontend/tests/t73.mjs node frontend/test.mjs smoke
 // Then look at frontend/shots/t73-yard.png (the middle from the spawn), t73-stones.png and
 // t73-bob.png (each course from its pad: the pool must read as lava at a glance, and every
@@ -10,7 +11,11 @@
 // t73-corridor.png (from its pad: the gate at the far end, a bump or a wall coming),
 // t73-corridor-alcove.png (in an alcove: the wall must be seen as it comes, and told from
 // the corridor), t73-corridor-front.png (8 m before the wall: chevrons down its front),
-// t73-corridor-run.png (along the wall, the rollers under it), t73-lava.png (from out on
+// t73-corridor-run.png (along the wall, the rollers under it), t73-bridge.png (from its pad:
+// five planks out of line, a cannon on each side), t73-bridge-gust.png (out on it: the gust
+// seen, and which way it blows), t73-maze.png (from its pad: one door in a front of walls),
+// t73-maze-room.png (in the way in: the first door down, the next one ahead), t73-maze-fork.png (the
+// third room on: one way ahead and one to the left, the camera behind through the doorway), t73-lava.png (from out on
 // the stones) and t73-doorway.png (it must read as a way through,
 // and not as a door of t71-doors.png).
 import { jstep } from "./lib/jump.mjs";
@@ -28,6 +33,16 @@ const K = COURSE + `
   const X0 = 6, Z0 = -30, U = () => p.x - X0, V = () => p.z - Z0, hidesOf = (k) => k.way.slice(2, 6), landsOf = (k) => k.way.slice(6, 8);
   const pose = (t, u, v, y = 0) => { still(); DF.courseReset(); cur(); run(t); at(X0 + u, y, Z0 + v, Math.PI / 2); p.state = "free"; return p; };
   const rollers = () => w.hazards.filter((h) => h.kind === "blade" && h.wide > 3).reverse();
+  // mazeOf(k) is the maze read from its blocks alone: rooms[r][c], r out along the lane from the pad and c across it, each { x, z, r, c, doors }, doors by way ("out", "in", "low", "high": on,
+  // back, toward -z, toward +z) what stands in the middle of that side, { b, kind, to }: "real", "fake", "wall" or "open", and the room beyond (null outside). posts are the rooms its foes stand in
+  const mazeOf = (k) => { const x0 = 15, z0 = 12, rooms = []; for (let r = 0; r < 5; r++) rooms.push([0, 1, 2].map((c) => ({ x: x0 + 4 * r, z: z0 + 4 * c, r, c, doors: {} })));
+    for (const q of rooms.flat()) for (const [way, dr, dc] of [["out", 1, 0], ["in", -1, 0], ["low", 0, -1], ["high", 0, 1]]) { const x = q.x + 2 * dr, z = q.z + 2 * dc, b = w.blocks.find((o) => (o.mv ? o.base.y0 : o.y0) + 3 < 3.5 && (o.mv ? o.mv.top : o.y1) > 1 && x > o.x0 && x < o.x1 && z > o.z0 && z < o.z1) || null;
+      q.doors[way] = { b, kind: b ? b.door || "wall" : "open", to: (rooms[q.r + dr] || [])[q.c + dc] || null }; }
+    return { rooms, start: rooms[0][1], all: rooms.flat(), posts: k.foes.map((f) => rooms.flat().find((q) => Math.abs(f.x - q.x) < 1.8 && Math.abs(f.z - q.z) < 1.8)) }; };
+  // the rooms got to from the room from through real doors alone, none of but, in order of how many doors it takes, as a Map from each to the one before it
+  const reach = (from, but = []) => { const was = new Map([[from, null]]); for (const q of was.keys()) for (const d of Object.values(q.doors)) if (d.kind === "real" && d.to && !was.has(d.to) && !but.includes(d.to)) was.set(d.to, q); return was; };
+  // walked to each of the points in turn with the camera behind, as one who plays
+  const goTo = (list) => { for (const a of list) for (let i = 0; i < 600 && Math.hypot(a.x - p.x, a.z - p.z) > 0.25; i++) { still(); const d = Math.atan2(a.x - p.x, a.z - p.z) - cam.yaw, t = Math.atan2(Math.sin(d), Math.cos(d)); cam.yaw += Math.sign(t) * Math.min(Math.abs(t), 0.05); if (Math.abs(t) < 0.4) down("fwd"); step(); DF.camUpdate(1 / 60); } still(); };
   const ALL = Object.keys(DF.CLASSES), as = (cls) => { DF.setClass(cls); return course("corridor", "yard"); };
   const ids = (v) => v.courses.map((k) => k.id).join();
 `;
@@ -90,13 +105,13 @@ export default [
     c.empty = w.blocks.every((b) => b.x0 >= -Y.mid) && w.labels.every((l) => l.x >= -Y.mid);
     // every way's point is on its block as it is at the clock's 0, and none of it is within a body of the pool
     c.ways = w.courses.every((k) => k.way.length > 2 && k.way.every((q) => { const b = w.blocks[q.b]; return near(q.y, b.y1, 1e-6) && q.x >= b.x0 && q.x <= b.x1 && q.z >= b.z0 && q.z <= b.z1; }));
-    c.over = w.courses.every((k) => w.blocks.filter((b) => inBox(k, b)).every((b) => b.y1 > k.kill + 1 - 1e-9 && ((b.mv && b.mv.kind) || k.id === "corridor" ? true : b.y0 - (b.mv ? b.mv.amp : 0) > k.kill)));
-    // (the corridor's goes down into it, to hide what sinks into its floor)
+    c.over = w.courses.every((k) => w.blocks.filter((b) => inBox(k, b)).every((b) => b.y1 > k.kill + 1 - 1e-9 && ((b.mv && b.mv.kind) || k.id === "corridor" || (!b.mv && (k.id === "bridge" || k.id === "maze")) ? true : b.y0 - (b.mv ? b.mv.amp : 0) > k.kill)));
+    // (the corridor's goes down into it, to hide what sinks into its floor, and so does the maze's, and what the bridge's cannons stand on)
     const deep = Math.max(...w.blocks.filter((b) => inBox(DF.courseOf(w, "corridor"), b) && b.mv).map((b) => b.mv.deep)), fl = w.blocks.filter((b) => inBox(DF.courseOf(w, "corridor"), b) && !b.mv && b.y1 === 0 && b.x0 >= 10 && b.x1 - b.x0 > 1);
     c.hides = deep > 4 && fl.length > 5 && fl.every((b) => b.y0 < -deep);
     // a sink of every stone is under the kill height, so nobody is left riding one
     c.sinks = DF.FALLER.depth > -Y.kill && -DF.FALLER.depth - 1 > Y.floor;
-    c.lava = ["corridor", "stones", "bob"].every((id) => DF.courseOf(w, id).lava === true);
+    c.lava = YARD.every((id) => DF.courseOf(w, id).lava === true);
     const meet = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.z0 < b.z1 && b.z0 < a.z1;
     c.apart = w.courses.every((k, i) => !meet(k.box, m) && w.courses.every((q, j) => i === j || !meet(k.box, q.box)));
     c.holds = w.courses.every((k) => w.blocks.slice(1).every((b) => !meet(k.box, b) || inBox(k, b)));
@@ -181,8 +196,8 @@ export default [
     for (let i = 1; i <= 5; i++) { const s = openings(k, i), best = Math.min(s.length, Math.max(...(s + s).split(/[^#]+/).map((q) => q.length))); out[i] = s; out["spare " + i] = +((best - 1) * 0.05).toFixed(2); c["leg " + i] = best >= 7; }
     return all(c, out);`),
   step("blades and arrows", `
-    const c = {}, out = {}, k = as("tanker"), [one, two] = landsOf(k).map((q) => w.blocks[q.b]), u0 = one.x1 - X0, u1 = two.x0 - X0, UE = w.blocks[k.way[8].b].x0 - X0, BL = w.hazards.filter((h) => h.kind === "blade" && h.wide < 1), GN = w.hazards.filter((h) => h.kind === "gun");
-    c.three = u1 - u0 === 10 && BL.length === 3 && new Set(BL.map((h) => h.z)).size === 3 && new Set(BL.map((h) => h.mv.ph)).size === 3 && BL.every((h) => h.r === 0.7); c.guns = GN.length === 2 && GN.every((h) => h.shot === "arrow" && h.ph * h.every >= DF.GUN.arrow.warn);
+    const c = {}, out = {}, k = as("tanker"), [one, two] = landsOf(k).map((q) => w.blocks[q.b]), u0 = one.x1 - X0, u1 = two.x0 - X0, UE = w.blocks[k.way[8].b].x0 - X0, BL = w.hazards.filter((h) => h.kind === "blade" && h.wide < 1), GN = w.hazards.filter((h) => h.kind === "gun" && h.shot === "arrow");
+    c.three = u1 - u0 === 10 && BL.length === 3 && new Set(BL.map((h) => h.z)).size === 3 && new Set(BL.map((h) => h.mv.ph)).size === 3 && BL.every((h) => h.r === 0.7); c.guns = GN.length === 2 && GN.every((h) => h.ph * h.every >= DF.GUN.arrow.warn);
     // standing still anywhere in it is hit in 6 s, and nowhere on a landing in two turns of everything, the end and the pad neither
     let worst = 0; c.hit = true; for (let u = u0 + 0.05; u < u1; u += 0.15) for (const v of [-2.05, -1.25, -0.84, 0, 0.84, 1.25, 2.05]) { pose(0.01, u, v); let t = -1; run(6, (i) => { if (p.state === "hit") { t = i / 60; return false; } }); if (t < 0) c.hit = false; worst = Math.max(worst, t); } out.worst = worst;
     out.unsafe = []; for (const [a, b] of [[one.x0 - X0, u0], [u1, two.x1 - X0], [UE, UE + 5], [0.3, 3.3]]) for (let i = 0; i <= 8; i++) for (const v of [-2, -0.8, 0, 0.8, 2]) { const u = a + ((b - a) * i) / 8, me = pose(0.01, u, v), x = p.x; let h = false; run(9.2, () => { if (p.state === "hit") h = true; return G.player === me; }); if (h || G.player !== me || p.x !== x || p.air) out.unsafe.push([+u.toFixed(2), v]); } c.safe = out.unsafe.length === 0;
@@ -225,6 +240,92 @@ export default [
     c.alike = new Set(mids.flat().map(plain)).size === 1; out.one = plain(mids[0][0]);
     // stood still on, each that falls starts the course over and each that holds does not
     out.over = []; c.each = mids.flat().every((b) => { DF.courseReset(); const me = cur(), [x, z] = mid(b); at(x, b.y1, z); let n = -1; run(3, (i) => { if (G.player !== me) { n = i; return false; } }); cur(); out.over.push(n); return b.mv ? n > 60 && n < 120 && atPad(k) && b.began === null && b.y1 === 0 : n === -1 && p === me && p.on === b; });
+    return all(c, out);`),
+  step("bridge", `
+    const c = {}, out = {}, HZ = [30, 60, 120]; let k = course("bridge", "yard");
+    const planks = () => w.blocks.filter((b) => inBox(k, b) && b.mv), ends = () => [w.blocks[k.way[0].b], w.blocks[k.way[k.way.length - 1].b]];
+    const winds = () => w.hazards.filter((h) => h.kind === "wind" && h.z0 < 0 && h.z1 > 0), guns = () => w.hazards.filter((h) => h.kind === "gun" && h.shot === "ball");
+    // as built: 3 m square, 1 m apart, 1.2 m to each side, no two neighbours in step, and the same again every 10 s
+    let P = planks(); c.five = P.length === 5 && P.every((b) => near(b.x1 - b.x0, 3) && near(b.z1 - b.z0, 3) && b.y1 === 0 && b.mv.ax === "z" && Math.abs(b.mv.amp) === 1.2);
+    c.gaps = [ends()[0], ...P, ends()[1]].every((b, i, l) => !i || near(b.x0 - l[i - 1].x1, 1)); c.level = ends().every((b) => b.y1 === 0);
+    const most = [0, 0, 0, 0], least = [9, 9, 9, 9]; run(10, () => { P.forEach((b, i) => { if (!i) return; const d = Math.abs(mid(b)[1] - mid(P[i - 1])[1]); most[i - 1] = Math.max(most[i - 1], d); least[i - 1] = Math.min(least[i - 1], d); }); });
+    out.apart = most.map((d) => +d.toFixed(2)); c.step = most.every((d) => d > 1.2 && d < 3) && least.every((d) => d < 0.1);
+    // a gust from each side in turn, and a cannon on each side. The first of each has its whole warning
+    c.winds = winds().length === 2 && winds()[0].dz === -winds()[1].dz && winds().every((h) => h.dx === 0 && h.ph * h.every >= DF.WIND.warn && h.every >= 5); c.turns = near(winds()[0].every, winds()[1].every) && near(Math.abs(winds()[0].ph - winds()[1].ph), 0.5);
+    c.guns = guns().length === 2 && guns()[0].z * guns()[1].z < 0 && guns().every((h) => h.ph * h.every >= DF.GUN.ball.warn);
+    // told to the player too: each gust and each shot comes a whole warning after it begins to show
+    k = course("bridge", "yard"); const warned = { wind: [], gun: [] }, since = new Map(); let shots = guns().map((h) => h.shots), blew = winds().map(() => 0);
+    run(25, () => { const t = w.blockT; winds().forEach((h, i) => { const b = DF.windBlow(h, t) > 0; if (b && !blew[i]) { warned.wind.push(t - since.get(h)); since.delete(h); } else if (!b && DF.windWarn(h, t) > 0 && !since.has(h)) since.set(h, t); blew[i] = b; });
+      guns().forEach((h, i) => { if (h.shots > shots[i]) { warned.gun.push(t - since.get(h)); since.delete(h); shots[i] = h.shots; } if (DF.gunWarn(h, t) > 0 && !since.has(h)) since.set(h, t); }); });
+    out.warned = { wind: +Math.min(...warned.wind).toFixed(2), gun: +Math.min(...warned.gun).toFixed(2), n: [warned.wind.length, warned.gun.length] }; c.warned = warned.wind.length >= 4 && warned.gun.length >= 8 && Math.min(...warned.wind) >= 1 - 0.034 && Math.min(...warned.gun) >= 0.8 - 0.034;
+    // a ball and a gust never push the same way at once, on any plank: every ball's way against the wind as it crosses where a plank may be, and the time between the two
+    k = course("bridge", "yard"); P = planks(); let worst = 9; const goes = [], hits = [], last = { 1: -9, "-1": -9 }; const balls = new Set();
+    run(40, () => { const t = w.blockT, b = G.projs.filter((q) => q.kind === "ball"); for (const s of [1, -1]) { if (winds().some((h) => h.dz === s && DF.windBlow(h, t) > 0)) { goes.push([t, s]); } for (const q of b) if (Math.sign(q.vz) === s && Math.abs(q.z) < 1.5 + 1.2 + J.foot + DF.GUN.ball.r) hits.push([t, s]); } });
+    for (const [t, s] of hits) for (const [u, r] of goes) if (r === s) worst = Math.min(worst, Math.abs(t - u)); out.between = +worst.toFixed(2); c.never = hits.length > 100 && goes.length > 100 && worst > 0.5;
+    // no ball comes within its reach of the start or the end, or leaves the course's own box, and who stands on either for two turns is let be
+    k = course("bridge", "yard"); out.ball = { near: 99, z: 0 }; run(20, () => { for (const q of G.projs) { if (q.kind !== "ball") continue; for (const b of ends()) out.ball.near = Math.min(out.ball.near, DF.blockFar(b, q.x, q.z)); out.ball.z = Math.max(out.ball.z, Math.abs(q.z)); } }); c.ends = out.ball.near > DF.GUN.ball.r + 0.45; c.inside = out.ball.z < k.box.z1;
+    c.safe = true; for (const b of ends()) for (const [dx, dz] of [[0.2, 0], [-0.2, 1.8], [-0.2, -1.8]]) { k = course("bridge", "yard"); const e = ends()[b.x0 > 20 ? 1 : 0], x = dx > 0 ? e.x0 + dx : e.x1 + dx; at(x, 0, dz); const me = p; run(20, () => G.player === me); if (G.player !== me || p.x !== x || p.z !== dz) c.safe = false; }
+    // from the middle of each plank, a gust alone and then a ball alone leave them on it, whatever the plank does meanwhile: how far from its middle they end
+    const alone = (kind, cls, i, hz, n) => { DF.setClass(cls); k = course("bridge", "yard"); w.hazards = w.hazards.filter((h) => h.kind === kind); const b = planks()[i], list = kind === "wind" ? winds() : guns(), h = list[n];
+      run(h.ph * h.every - 1, null, hz); G.projs = []; const me = p; at(mid(b)[0], b.y1, mid(b)[1]); p.state = "free"; tickOn(b, hz); let hit = false, far_ = 0; run(3.5, () => { if (p.state === "hit") hit = true; far_ = Math.max(far_, Math.abs(p.z - mid(b)[1])); return G.player === me; }, hz); return { on: G.player === me && p.on === b && !p.air, far: far_, hit }; };
+    const tickOn = (b, hz) => { run(1 / hz, null, hz); };
+    out.gust = 0; out.knock = 0; c.gust = c.ball = true; const bad = (out.bad = []);
+    for (const cls of ALL) for (const hz of cls === "tanker" ? HZ : [60]) for (let i = 0; i < 5; i++) for (const n of [0, 1]) { const g = alone("wind", cls, i, hz, n); out.gust = Math.max(out.gust, g.far); if (!g.on || g.far < 1) { c.gust = false; bad.push([cls, hz, i, n, g]); } const b = alone("gun", cls, i, hz, n); if (b.hit) { out.knock = Math.max(out.knock, b.far); out.hits = (out.hits || 0) + 1; } if (!b.on) { c.ball = false; bad.push([cls, hz, i, n, b]); } }
+    // (each cannon fires in both of the two goes at its plank)
+    c.aimed = out.hits === 4 * (ALL.length + 2); DF.setClass("tanker"); cur(); return all(c, out);`),
+  step("maze, ways", `
+    const c = {}, out = {}, k = course("maze", "yard"), m = mazeOf(k), D = (q) => Object.values(q.doors), name = (q) => "ABCDEFGHIJKLMNO"[q.r * 3 + q.c], exits = m.all.filter((q) => D(q).some((d) => d.kind === "real" && !d.to && d !== m.start.doors.in));
+    const floor_ = (q) => DF.supportAt(w, q.x, q.z, 0.01).y === 0; c.rooms = m.all.every(floor_) && k.foes.length === 2 && m.posts.every((q) => q && q !== m.start);
+    // one way in, from the pad, and one out. Walls 3.2 m high and 0.4 thick, out of reach of every hand, and every door as high
+    c.in = m.start.doors.in.kind === "real" && m.all.filter((q) => D(q).some((d) => d.kind === "open")).length === 0; c.out = exits.length === 1 && exits[0].doors.out.kind === "real" && exits[0].r === 4;
+    const walls_ = w.blocks.filter((b) => inBox(k, b) && b.y1 > 1); c.walls = walls_.length > 40 && walls_.every((b) => near(b.y1, 3.2) && near(Math.min(b.x1 - b.x0, b.z1 - b.z0), 0.4) && (b.door ? near(b.y0, 0) : b.y0 <= 0) && !b.run); c.high = 3.2 > J.h + J.reach + 0.2;
+    const lo = Math.min(...walls_.map((b) => b.z0)), hi = Math.max(...walls_.map((b) => b.z1)), x0 = Math.min(...walls_.map((b) => b.x0)), x1 = Math.max(...walls_.map((b) => b.x1)); out.size = [+(x1 - x0).toFixed(2), +(hi - lo).toFixed(2)];
+    // there is no going round it: outside the walls there is nothing to stand on
+    c.round = true; for (let x = x0 + 0.5; x < x1 - 0.5; x += 0.25) for (const z of [lo - 0.45, hi + 0.45]) if (DF.supportAt(w, x, z, 0.01).y > -3) c.round = false;
+    // through real doors alone: every room is got to, so every room is left again the way it was come into, and the end is got to without either foe's room
+    const got = reach(m.start), safe = reach(m.start, m.posts), path = []; for (let q = exits[0]; q; q = safe.get(q)) path.unshift(q); out.way = path.map(name).join(""); out.foes = m.posts.map(name).join("");
+    c.all = got.size === 15; c.safe = safe.has(exits[0]) && path[0] === m.start; c.alone = m.posts.every((q) => D(q).filter((d) => d.kind === "real").length === 1);
+    // the way of the course is that one, room by room, and in a straight line from each to the next it goes through the door between them
+    c.way = JSON.stringify(k.way.filter((q) => m.all.some((r) => near(q.x, r.x) && near(q.z, r.z))).map((q) => name(m.all.find((r) => near(q.x, r.x) && near(q.z, r.z))))) === JSON.stringify(path.map(name));
+    // a wrong turn that looks as good: at the first fork the two ways have the same doors, seen in a mirror, and it goes on for a room at least. Where each wrong turn leads, by the room it leaves the way at
+    const seen = (q, back) => ["out", "in", "low", "high"].filter((d) => d !== back).map((d) => { const s = q.doors[d].kind; return s === "wall" ? "wall" : "door"; }), L = m.start.doors.low, H = m.start.doors.high;
+    c.fork = L.kind === "real" && H.kind === "real" && JSON.stringify(seen(L.to, "high").sort()) === JSON.stringify(seen(H.to, "low").sort()) && L.to.doors.out.kind === "real" && H.to.doors.out.kind === "real";
+    out.wrong = {}; for (const q of path) for (const d of D(q)) if (d.kind === "real" && d.to && !path.includes(d.to)) { const off = reach(d.to, path); out.wrong[name(q)] = [...off.keys()].map(name).join(""); } c.wrong = Object.keys(out.wrong).length >= 2 && Object.values(out.wrong).every((s) => s.length >= 2);
+    const doors = walls_.filter((b) => b.door); out.doors = { real: doors.filter((b) => b.door === "real").length, fake: doors.filter((b) => b.door === "fake").length }; c.fakes = out.doors.fake >= 5;
+    // what each room looks like: every one but the foes' own has a door that does not open or a second one that does, so no room says by itself where to go
+    c.asks = m.all.filter((q) => !m.posts.includes(q)).every((q) => D(q).filter((d) => d.b.door).length >= 2);
+    // no sign but the course's name
+    c.signs = w.labels.filter((l) => l.x >= k.box.x0 && l.x <= k.box.x1 && l.z >= k.box.z0 && l.z <= k.box.z1).map((l) => l.text).join() === "4 Door maze";
+    // walked by its way with the foes where they are: neither door of theirs opens and neither wakes
+    quiet(() => { out.walk = {}; for (const cls of ["tanker", "ranger", "healer"]) { DF.setClass(cls); const q = course("maze", "yard"), me = p; let n = 0, woke = 0; for (const a of q.way.slice(1)) { let i = 0; while (i++ < 600 && Math.hypot(a.x - p.x, a.z - p.z) > 0.3) { still(); cam.yaw = Math.atan2(a.x - p.x, a.z - p.z); down("fwd"); down("sprint"); step(); n++; if (G.enemies.some((e) => e.aware || !DF.doorShut(e.door))) woke++; } } still(); const z = q.way[q.way.length - 1]; out.walk[cls] = +(n / 60).toFixed(1); c["walk " + cls] = woke === 0 && G.player === me && Math.hypot(p.x - z.x, p.z - z.z) < 0.4 && G.enemies.length === 2; } });
+    DF.setClass("tanker"); cur(); return all(c, out);`),
+  step("maze, foes", `
+    const c = {}, out = {}; quiet(() => { for (const hz of [30, 60]) for (const n of [0, 1]) { const key = n + " at " + hz, k = course("maze", "yard"), m = mazeOf(k), e = G.enemies[n], other = G.enemies[1 - n], post = m.posts[n], from = Object.values(post.doors).find((d) => d.kind === "real").to;
+      c["posted " + key] = G.enemies.length === 2 && e.type === "husk" && e.door && DF.doorShut(e.door) && e.lv === 0 && e.door === Object.values(post.doors).find((d) => d.kind === "real").b;
+      // in every room of the way and of the other wrong turns, the player stands by each side of the room, jumps and swings: its door stays shut and it sleeps on.
+      // (From the wrong room before the one its door is in, that door is seen through the doorway between, and opens.)
+      const way_ = [...k.way.map((a) => m.all.find((q) => near(a.x, q.x) && near(a.z, q.z)))], lead = reach(m.start).get(from);
+      let woke = 0; for (const q of m.all) { if (q === post || q === from || m.posts.includes(q) || (q === lead && !way_.includes(q))) continue; for (const [dx, dz] of [[0, 0], [1.3, 0], [-1.3, 0], [0, 1.3], [0, -1.3]]) { at(q.x + dx, 0, q.z + dz, Math.atan2(post.x - q.x, post.z - q.z)); p.state = "free"; tap("jump"); run(0.4, () => { if (e.aware || e.state !== "idle" || !DF.doorShut(e.door)) woke++; }, hz); tap("light"); run(0.3, null, hz); } }
+      c["asleep " + key] = woke === 0;
+      // in the room before it its door opens, and it comes: it sees them, it gets to them, and after them three rooms back, always on the maze's own floor
+      const seen = { aware: -1, off: 0, near: 99 }; course("maze", "yard"); const f = G.enemies[n], o = G.enemies[1 - n], mm = mazeOf(DF.courseOf(w, "maze")), watch = () => { p.hp = p.maxHp; if (f.lv !== 0 || DF.supportAt(w, f.x, f.z, 0.01).y !== 0 || !DF.roomAt(w, f.x, f.z, 0.4, 0.3, 1)) seen.off++; if (o.aware || !DF.doorShut(o.door)) woke++; };
+      let i = 0; const room = mm.rooms[from.r][from.c]; at(room.x, 0, room.z); p.state = "free"; for (; i < 2 * hz && !f.aware; i++) { if (f.aware && DF.doorShut(f.door)) seen.off++; run(1 / hz, watch, hz); } seen.aware = +(i / hz).toFixed(2); c["wakes " + key] = f.aware && !DF.doorShut(f.door);
+      run(3, () => { watch(); seen.near = Math.min(seen.near, Math.hypot(f.x - p.x, f.z - p.z)); }, hz); c["comes " + key] = seen.near < 2.6;
+      const tree = reach(mm.start); let q = room, back = []; while ((q = tree.get(q)) && back.length < 2) back.push(q); const far_ = back[back.length - 1]; for (const r of back) { at(r.x, 0, r.z); p.state = "free"; for (let j = 0; j < 4 * hz && Math.hypot(f.x - p.x, f.z - p.z) > 2.6; j++) run(1 / hz, watch, hz); } seen.after = +Math.hypot(f.x - p.x, f.z - p.z).toFixed(2); c["after " + key] = back.length === 2 && seen.after <= 2.6;
+      c["level " + key] = seen.off === 0; c["other " + key] = woke === 0;
+      // started over, the door is shut and it sleeps at its post again
+      DF.courseReset(); cur(); const g = G.enemies[n]; run(0.5, null, hz); c["again " + key] = G.enemies.length === 2 && !g.aware && DF.doorShut(g.door) && Math.hypot(g.x - post.x, g.z - post.z) < 1.8; out[key] = seen; } });
+    return all(c, out);`),
+  step("maze, looks", `
+    // every door of the maze is one mesh, its frame in it, drawn at each one's place: what is asked of the renderer for a real one and for a fake is the same but for where. Seen from over
+    // it, with all of them shut, and after one has gone down
+    const c = {}, out = {}, k = course("maze", "yard"), D = w.blocks.filter((b) => inBox(k, b) && b.door), calls = [], was = DF.R.drawMesh; let seen;
+    const frame = () => { calls.length = 0; DF.R.drawMesh = (mesh, ...a) => { calls.push([mesh, ...a]); return was(mesh, ...a); }; try { for (let j = 0; j < 120; j++) DF.camUpdate(1 / 60); DF.render(); } finally { DF.R.drawMesh = was; } };
+    const of = (b) => calls.filter((q) => near(q[1], b.x0, 1e-9) && near(q[3], b.z0, 1e-9)), along = (b) => b.x1 - b.x0 > b.z1 - b.z0;
+    at(-5, 0, k.pad.z, Math.PI / 2); cam.pitch = 0.3; frame(); c.all = D.length > 15 && D.every((b) => of(b).length === 1 && of(b)[0].length === of(D[0])[0].length && of(b)[0][2] === 0);
+    for (const way of [true, false]) { const l = D.filter((b) => along(b) === way), kinds = new Set(l.map((b) => b.door)), meshes = new Set(l.map((b) => of(b)[0] && of(b)[0][0])); c["one mesh " + way] = l.length > 4 && kinds.size === 2 && meshes.size === 1; }
+    c.same = new Set(D.map((b) => JSON.stringify([b.y0, b.y1, b.run, b.pad, +(Math.max(b.x1 - b.x0, b.z1 - b.z0)).toFixed(6)]))).size === 1;
+    const q = k.way[1]; at(q.x - 4, 0, q.z, Math.PI / 2); p.state = "free"; run(1); const gone = D.filter((b) => !DF.doorShut(b)); frame(); out.gone = gone.length; c.frame = gone.length > 0 && gone.every((b) => calls.filter((a) => near(a[1], b.x0, 1e-9) && near(a[3], b.z0, 1e-9) && a[2] === 0).length === 1);
     return all(c, out);`),
   step("bob", `
     const c = {}, out = {}, k = course("bob", "yard"), B = w.blocks.filter((b) => inBox(k, b) && b.mv), TOP = 2.5;
@@ -282,6 +383,11 @@ export default [
   look("corridor-front", `as("tanker"); pose(0.01, 13.6, 0); run(5, () => { p.x = X0 + 13.6; p.z = Z0; return !(walls()[0].y1 === 4.5 && walls()[0].x0 - p.x < 8); });`, 0.2),
   look("corridor-run", `const k = course("corridor", "yard"), q = k.way[8], h = k.way[7], o = overRun(q, h); pose(0.05, h.x - X0, h.z - Z0); run(12, () => { if (p.state === "wall" && p.wall.t > 0.3) return false; still(); o(q); }); still(); cam.yaw = Math.PI / 2;`, 0.3),
   look("stones", `course("stones", "yard");`, 0.35),
+  look("bridge", `course("bridge", "yard"); run(1.2);`, 0.35),
+  look("bridge-gust", `const k = course("bridge", "yard"), q = k.way[2]; run(2.9); const b = w.blocks[q.b]; at(q.x, b.y1, mid(b)[1], Math.PI / 2); p.state = "free"; run(0.2);`, 0.35),
+  look("maze", `course("maze", "yard");`, 0.3),
+  look("maze-room", `const k = course("maze", "yard"), q = k.way[1]; goTo([{ x: q.x - 2, z: q.z }]);`, 0.3),
+  look("maze-fork", `const k = course("maze", "yard"); goTo(k.way.slice(1, 5));`, 0.3),
   look("lava", `const k = course("stones", "yard"), q = k.way[4], n = k.way[5]; at(q.x, q.y, q.z, Math.atan2(n.x - q.x, n.z - q.z));`, 0.5),
   look("bob", `course("bob", "yard"); run(3.9);`, 0.35),
   look("doorway", `course(null); at(0, 0, -2.5, Math.PI);`, 0.2),

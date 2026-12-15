@@ -226,8 +226,9 @@ function streamFaces(sink, b) {
 }
 
 // ---- doors ----
-// The meshes of a door of the size of b, its lower corner at 0: the door with a
-// handle near one edge of each broad side, and the frame round it, which stays
+// The meshes of a door of the size of b, its lower corner at 0: the leaf with a
+// handle near one edge of each broad side, the frame round it, which stays, and shut,
+// the two in one, so that a door costs one draw but for the half second it moves
 function doorMeshes(b) {
   const K = DOOR_LOOK,
     w = b.x1 - b.x0,
@@ -239,24 +240,49 @@ function doorMeshes(b) {
     D = along ? d : w,
     box = (u0, u1, y0, y1, v0, v1) =>
       along ? { x0: u0, x1: u1, y0, y1, z0: v0, z1: v1 } : { x0: v0, x1: v1, y0, y1, z0: u0, z1: u1 },
-    leaf = meshSink(),
-    frame = meshSink(),
     hy = Math.min(1.05, h / 2),
     hu = W - K.frameW - 0.22;
-  blockFaces(leaf, { x0: 0, x1: w, y0: 0, y1: h, z0: 0, z1: d, pad: false, run: b.run }, K);
-  for (const [v0, v1] of [
-    [-0.06, 0],
-    [D, D + 0.06],
-  ])
-    boxFaces(leaf, box(hu - 0.05, hu + 0.05, hy - 0.16, hy + 0.16, v0, v1), K.brass, K.brassGlow);
+  const leaf = (sink) => {
+    blockFaces(sink, { x0: 0, x1: w, y0: 0, y1: h, z0: 0, z1: d, pad: false, run: b.run }, K);
+    for (const [v0, v1] of [
+      [-0.06, 0],
+      [D, D + 0.06],
+    ])
+      boxFaces(sink, box(hu - 0.05, hu + 0.05, hy - 0.16, hy + 0.16, v0, v1), K.brass, K.brassGlow);
+  };
   // the posts and the lintel, a little past the door every way, so that no two
   // faces share a place
-  const e = 0.015,
-    o = K.out;
-  boxFaces(frame, box(-e, K.frameW, 0, h + e, -o, D + o), K.frame);
-  boxFaces(frame, box(W - K.frameW, W + e, 0, h + e, -o, D + o), K.frame);
-  boxFaces(frame, box(K.frameW, W - K.frameW, h - K.frameW, h + e, -o, D + o), K.frame);
-  return { leaf: sinkMesh(leaf), frame: sinkMesh(frame) };
+  const frame = (sink) => {
+    const e = 0.015,
+      o = K.out;
+    boxFaces(sink, box(-e, K.frameW, 0, h + e, -o, D + o), K.frame);
+    boxFaces(sink, box(W - K.frameW, W + e, 0, h + e, -o, D + o), K.frame);
+    boxFaces(sink, box(K.frameW, W - K.frameW, h - K.frameW, h + e, -o, D + o), K.frame);
+  };
+  const made = (...parts) => {
+    const sink = meshSink();
+    for (const part of parts) part(sink);
+    return sinkMesh(sink);
+  };
+  return { leaf: made(leaf), frame: made(frame), shut: made(leaf, frame) };
+}
+// What tells one door's meshes from another's: its size and the faces to run along. A fake
+// is never told from a real one.
+const doorLike = (b) => [b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0].map((v) => v.toFixed(3)).join() + JSON.stringify(b.run);
+// A door where it is: shut, one mesh; going down, its leaf and, where it was, its frame;
+// down, the frame alone, as the floor over it may be thinner than it is high
+function drawDoor(b, { leaf, frame, shut }) {
+  const o = DOOR_LOOK.out,
+    y = b.mv ? b.base.y0 : b.y0,
+    top = y + b.y1 - b.y0,
+    down = y - b.y0;
+  if (!R.boxVisible([b.x0 - o, y - down, b.z0 - o, b.x1 + o, top + o, b.z1 + o])) return;
+  if (!down) {
+    R.drawMesh(shut, b.x0, y, b.z0);
+    return;
+  }
+  R.drawMesh(frame, b.x0, y, b.z0);
+  if (down < b.mv.deep - BLOCK_EPS) R.drawMesh(leaf, b.x0, b.y0, b.z0);
 }
 
 // ---- blades ----
@@ -543,16 +569,17 @@ function drawWay(q, mesh) {
 const frac = (v) => v - Math.floor(v);
 
 // The pieces of the world w that need a mesh of their own, as { b, mesh, part }, part
-// "hot" for a stone's, "leaf" or "frame" for a door's, or { h, mesh, part } for a hazard's,
+// "hot" for a stone's or "door", whose mesh is all of doorMeshes's, or { h, mesh, part } for a hazard's,
 // "blade" or "gun", and in a world of courses { k, mesh, part: "lava" } for a course's pool
 // and { q, mesh, part: "way" } for a doorway. blockDraws makes and frees them with the
-// blocks' own. A real door and a fake are made alike.
+// blocks' own. Doors of one size share their meshes, a real one and a fake too.
 function pieceDraws(w) {
-  const out = [];
+  const out = [],
+    doors = {};
   for (const b of w.blocks) {
     if (b.door) {
-      const m = doorMeshes(b);
-      out.push({ b, mesh: m.leaf, part: "leaf" }, { b, mesh: m.frame, part: "frame" });
+      const like = doorLike(b);
+      out.push({ b, mesh: (doors[like] = doors[like] || doorMeshes(b)), part: "door" });
     } else if (b.mv && b.mv.kind === "fall") out.push({ b, mesh: stoneMesh(b), part: "hot" });
   }
   for (const h of w.hazards) {
@@ -564,9 +591,11 @@ function pieceDraws(w) {
   for (const q of w.ways || []) out.push({ q, mesh: wayMesh(q), part: "way" });
   return out;
 }
-// The pieces in view. A door that is all the way down is not drawn, as the floor
-// over it may be thinner than it is high; its frame stands where it was. Wind has
-// no mesh.
+// Frees the meshes of the list that pieceDraws made, each once though doors share theirs
+function freePieces(list) {
+  for (const m of new Set(list.flatMap(({ mesh, part }) => (part === "door" ? Object.values(mesh) : [mesh])))) R.freeMesh(m);
+}
+// The pieces in view. Wind has no mesh.
 function drawPieces() {
   for (const h of G.world.hazards) if (h.kind === "wind") drawWind(h);
   for (const { b, h, k, q, mesh, part } of blockDraws(G.world).pieces) {
@@ -586,14 +615,8 @@ function drawPieces() {
       drawGun(h, mesh);
       continue;
     }
-    if (part === "hot") {
-      drawHot(b, mesh);
-      continue;
-    }
-    const y = part === "frame" && b.mv ? b.base.y0 : b.y0,
-      o = DOOR_LOOK.out;
-    if (part === "leaf" && b.mv && b.mv.top - b.y1 >= b.mv.deep - BLOCK_EPS) continue;
-    if (R.boxVisible([b.x0 - o, y, b.z0 - o, b.x1 + o, y + b.y1 - b.y0 + o, b.z1 + o])) R.drawMesh(mesh, b.x0, y, b.z0);
+    if (part === "hot") drawHot(b, mesh);
+    else drawDoor(b, mesh);
   }
 }
 // A stone set off: shaking until it goes, its cracks alight and a glow over its top

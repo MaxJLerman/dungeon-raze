@@ -1429,6 +1429,7 @@ window.DF = {
   gunWarn,
   WIND,
   windWarn,
+  windBlow,
   windPush,
   hazardsStep,
   hazardsReset,

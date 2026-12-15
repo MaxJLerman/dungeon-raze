@@ -31,17 +31,33 @@ function streamWake(b, p) {
   b.mv.heard = turn;
   SFX.rush();
 }
-// A real door opens for a player within DOOR.near whose body meets its heights; a
-// fake one rattles once each time they come within DOOR.rattle (b.close: they are)
+// Whether the player p could see the door b: a line from their eyes (EYE_H over the
+// feet) to the side of it they are on, at the eyes' height held to the door's, meets no
+// other block. Asked to the point nearest to them and to the middle of that side, so
+// that a post in front of one of them does not hide it. Blocks alone are asked, as a
+// door may stand in a gap of the rock too narrow for w.los.
+function doorSeen(w, b, p) {
+  const rest = w.blocks.filter((q) => q !== b),
+    eye = p.y + EYE_H,
+    y = clamp(eye, b.y0, b.y1),
+    x = clamp(p.x, b.x0, b.x1),
+    z = clamp(p.z, b.z0, b.z1),
+    clear = (tx, tz) => blocksLine(rest, p.x, eye, p.z, tx, y, tz) === 1;
+  return clear(x, z) || (b.x1 - b.x0 >= b.z1 - b.z0 ? clear((b.x0 + b.x1) / 2, z) : clear(x, (b.z0 + b.z1) / 2));
+}
+// A real door opens for a player within DOOR.near whose body meets its heights and who
+// could see it (doorSeen), so never through a wall; a fake one rattles for the same
+// once each time they come within DOOR.rattle (b.close: they are, and it has). The line
+// is asked last, as it is the dear part.
 function doorWake(w, b, p) {
   const far = blockMeets(b, p.y, p.y + JUMP.body) ? blockFar(b, p.x, p.z) - BLOCK_EPS : Infinity;
   if (b.door === "fake") {
-    const close = far <= DOOR.rattle;
+    const close = far <= DOOR.rattle && (b.close || doorSeen(w, b, p));
     if (close && !b.close) SFX.rattle();
     b.close = close;
     return;
   }
-  if (!doorShut(b) || far > DOOR.near) return;
+  if (!doorShut(b) || far > DOOR.near || !doorSeen(w, b, p)) return;
   b.began = w.blockT;
   SFX.door();
   // it is no wall to routes from now on, and those that went round it are asked anew

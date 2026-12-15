@@ -1,7 +1,7 @@
 // Falling stones and doors (docs/notes/height.md, "Obstacle pieces"): a stone's
 // clock at any rate, stood on, hung from, jumped off, walked past and met as it
-// comes back; a door that opens, one that never does, an enemy posted behind one
-// and the way round it; starting over; and how both look.
+// comes back; a door that opens, one that never does, what hides one, an enemy posted
+// behind one and the way round it; starting over; and how both look.
 // Run with: JUMP=1 SCRIPT=$PWD/frontend/tests/t71.mjs node frontend/test.mjs smoke
 // Then look at frontend/shots/t71-stones.png (the left stone set off, the right one
 // still) and t71-doors.png (a real door and a fake: they must look the same).
@@ -176,6 +176,32 @@ export default [
       c["shut " + hz] = f.y1 === 3 && DF.doorShut(f) && heard.door === 0;
     }
     return all(c);`),
+  step("a clear line", `
+    // a door opens, and a fake rattles, only for one who could see it from where they stand. The door is in a wall along x at z 0,
+    // W; each case is what else stands there, where the player is and whether it should open. far_ is how far they are from it
+    const c = {}, out = {}, W = [[-4, 3, 0, 6, 3, 0.4], [4, 3, 0, 6, 3, 0.4]], low = [[-4, 3, 0, 6, 3, 0.4], [4, 3, 0, 6, 3, 0.4], [0, 3, 0, 2, 1, 0.4]];
+    const CASES = {
+      "in front": [W, 0, -2, true], "from behind it": [W, 0, 2, true], "at an angle": [W, 2.6, -1.4, true], "along the wall": [W, 3.4, -0.7, true],
+      "through a wall": [[...W, [0, 3, -1.2, 14, 3, 0.4]], 0, -2, false], "through a thin wall": [[...W, [0, 3, -1.2, 14, 3, 0.05]], 0, -2, false], "through two that meet": [[...W, [-4, 3, -1.2, 8, 3, 0.4], [4, 3, -1.2, 8, 3, 0.4]], 0, -2, false],
+      "from the next room": [[...W, [1.4, 3, -3.2, 0.4, 3, 6]], 2.2, -1, false], "from the room behind": [[...W, [1.4, 3, 3.2, 0.4, 3, 6]], 2.2, 1, false],
+      "round a corner": [[...W, [-2, 3, -1.2, 6, 3, 0.4]], -1.5, -2.2, false], "past the corner": [[...W, [-2, 3, -1.2, 6, 3, 0.4]], 1.6, -1.9, true],
+      "over a low block": [[...W, [0, 1.3, -1.2, 14, 1.3, 0.4]], 0, -2, true], "by a post": [[...W, [0.6, 3, -1.2, 0.4, 3, 0.4]], 0.6, -2.1, true], "behind a screen": [[...W, [0, 3, -1.2, 3, 3, 0.4]], 0, -2, false] };
+    for (const hz of HZ) for (const [name, [list, x, z, want]] of Object.entries(CASES)) for (const door of ["real", "fake"]) {
+      const b = go([[0, 3, 0, 2, 3, 0.4, door === "real" ? { kind: "door" } : null, { door }], ...list], { floor: 0 })[0], far_ = () => DF.blockFar(b, p.x, p.z);
+      // a fake asks for 1 m, so it is asked only where they are as near as that
+      at(x, 0, z); const near_ = far_() <= (door === "real" ? 3 : 1); if (door === "real" && !near_) c["near " + name] = false;
+      run(0.5, () => { p.x = x; p.z = z; }, hz); const got = door === "real" ? b.began !== null && heard.door === 1 : heard.rattle === 1;
+      if (got !== (want && near_)) out[name + " " + door + " " + hz] = [got, +far_().toFixed(2)]; c[name + " " + door + " " + hz] = got === (want && near_); }
+    // a fake close by on the other side of a thin wall is quiet, and rattles once the wall is gone, once, though the line comes and goes
+    for (const hz of HZ) { const list = [[0, 3, 0, 2, 3, 0.4, null, { door: "fake" }], ...W, [0, 3, -0.4, 14, 3, 0.05]]; go(list, { floor: 0 }); at(0, 0, -1); run(0.5, null, hz); c["quiet " + hz] = heard.rattle === 0;
+      const wall = w.blocks.pop(); run(0.3, null, hz); c["rattles " + hz] = heard.rattle === 1; w.blocks.push(wall); run(0.2, null, hz); w.blocks.pop(); run(0.2, null, hz); c["still once " + hz] = heard.rattle === 1; }
+    // in the air: at every height of a jump, under a lintel too, where the eyes are over the door's top, and over a block that hides it from the ground
+    for (const hz of HZ) for (const [name, list, high] of [["tall", W, 3], ["lintel", low, 2]]) for (let y = 0; y <= 1.3; y += 0.26) { const b = go([[0, high, 0, 2, high, 0.4, { kind: "door" }], ...list], { floor: 0 })[0]; at(0.4, y, -1.2); p.air = true; p.state = "air"; tick(hz); c[name + " at " + y.toFixed(2) + " " + hz] = b.began !== null; }
+    for (const hz of HZ) { const b = go([[0, 3, 0, 2, 3, 0.4, { kind: "door" }], ...W, [0, 2, -1.2, 14, 2, 0.4]], { floor: 0 })[0]; at(0, 0, -2.2); run(0.3, null, hz); c["hidden " + hz] = b.began === null; tap("jump"); c["seen from a jump " + hz] = until(() => b.began !== null, hz, 0.6) && p.air; }
+    // nobody is let out through a wall: the husk behind it sleeps on, and wakes once they come round to the door
+    for (const hz of [30, 60, 120]) { const b = go([[0, 3, 0, 2, 3, 0.4, { kind: "door" }], ...W, [1.4, 3, -3.2, 0.4, 3, 6]], { floor: 0 })[0], e = DF.makeEnemy({ type: "husk", x: 0, z: 3, yaw: Math.PI, node: -1, door: 0 }); G.enemies = [e]; let woke = 0;
+      at(2.2, 0, -1); down("guard"); run(3, () => { if (e.aware || e.state !== "idle") woke++; }, hz); still(); c["asleep " + hz] = woke === 0 && DF.doorShut(b); at(0, 0, -2); c["woken " + hz] = until(() => e.aware, hz, 2) && !DF.doorShut(b); }
+    const bad = Object.keys(c).filter((k) => c[k] !== true); return { pass: bad.length === 0, n: Object.keys(c).length, bad, ...out };`),
   step("behind a door", `
     // a wall 16 m long with a door in its middle and a way round each end. The posted husk is 4 m behind it
     const c = {}, out = {}, list = [[0, 3, 0, 2, 3, 0.4, { kind: "door" }], [-4.5, 3, 0, 7, 3, 0.4], [4.5, 3, 0, 7, 3, 0.4]];

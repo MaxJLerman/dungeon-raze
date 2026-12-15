@@ -13,7 +13,7 @@
 //                        starts over is begun again, at most 3 times (resets); one of the test world has then failed.
 //                        carried is how often a stream took them back past the point they left, to go from there again (at most 6).
 // YARD is the ids of the Yard's courses as built, in order.
-export const YARD = ["corridor", "stones", "bob"];
+export const YARD = ["corridor", "stones", "bridge", "maze", "bob"];
 export const IDS = ["steps", "gaps", "sprint", "ledges", "tower", "movers", "rise", "fight", "walls", "ropes", "pads"];
 export const K = `
   const S = DF.COURSE_SIZES, J = DF.JUMP, IDS = ${JSON.stringify(IDS)}, YARD = ${JSON.stringify(YARD)};
@@ -27,7 +27,8 @@ export const K = `
   // keys alone and no class tool, as a player would: the camera turned to the next point of the way, the stick held, sprint where
   // the way says, and a jump at an edge, or short of a higher block: 1.5 m short of one against the block stood on, 0.75 m of
   // another. "wait" stands at the point before until the next comes within 2.5 m and a step. "bob" stands at the point before until
-  // the top stood on is 4 m or more over the next one's, then sprints and jumps at the edge. "dash" is dash(), below. On rise, the margin of each climb: the least time, at the floor's speed, between it and the feet over it.
+  // the top stood on is 4 m or more over the next one's, then sprints and jumps at the edge. "sway" stands at the point before until the next block's middle is
+  // within 1 m across (the Yard's lanes run along +x, so along z) and no gust blows (calm()), and no cannon's ball crosses that block as they would land on it (open_(b)), then jumps at the edge. "dash" is dash(), below. On rise, the margin of each climb: the least time, at the floor's speed, between it and the feet over it.
   // The moves' hows ("wallrun", "rope", "pad") play the point's via in order (a wall with over: true is overRun(), below), each { wall }, { rope } or { pad } (an index in
   // w.blocks or w.ropes), on keys alone. A wall: a sprint at 45 degrees to its face, along it toward the point, a jump 2.5 m
   // short of it or at the edge, the stick held so; on it, with more to come, a kick at once and the stick at what comes next. A
@@ -61,6 +62,9 @@ export const K = `
     // a bump is let come where the jump over it would end in a hole: it only carries them back
     const lands = [J.steer * J.air * 0.5, p.cls.run].every((v) => DF.supportAt(w, p.x + v * J.air, mid_, 0.01).y > -J.step);
     if ((soon() <= 0 && (lands || a.y < p.y - J.step)) || (drop && a.y > p.y - J.step) || (up && !DF.roomAt(w, p.x + 0.2, p.z, p.y, p.r, J.body))) tap("jump"); };
+  const calm = () => w.hazards.every((h) => h.kind !== "wind" || DF.windBlow(h, w.blockT) === 0);
+  // a ball is over the block from 0.1 to 1 s after its shot, and who leaves now lands there in about 0.9 s: so none fired over it in the last 0.5 s or is within 1.1 s of being
+  const open_ = (b) => w.hazards.every((h) => { if (h.kind !== "gun" || h.shot !== "ball" || h.x < b.x0 || h.x > b.x1) return true; const q = w.blockT / h.every - h.ph, u = (q - Math.floor(q)) * h.every; return u > 0.5 && u < h.every - 1.1; });
   const quiet = (f) => { const was = Object.entries(DF.SFX).filter(([, v]) => typeof v === "function"); for (const [k] of was) DF.SFX[k] = () => {}; try { return f(); } finally { for (const [k, v] of was) DF.SFX[k] = v; } };
   const leg = (k, i, t) => { const a = k.way[i], b = k.way[i + 1]; still(); DF.courseReset(); cur(); run(t); at(a.x, a.y, a.z, Math.PI / 2); p.state = "free"; const me = p; let got = "?";
     run(4, () => { if (G.player !== me) got = "x"; else if (touched()) got = "b"; else if (p.on === w.blocks[b.b] && !p.air && hidden()) got = "#"; if (got !== "?") return false; still(); dash(b); }); still(); return got; };
@@ -126,6 +130,8 @@ export const K = `
         still(); if (Math.hypot(h.x - p.x, h.z - p.z) > 0.3) { cam.yaw = Math.atan2(h.x - p.x, h.z - p.z); down("fwd"); } if (!frame()) break; }
       if (q.how === "bob") while (n++ < 900) { const h = place(way[i - 1]); if (!p.air && p.on && p.on.y1 - b.y1 >= 4) break;
         still(); if (Math.hypot(h.x - p.x, h.z - p.z) > 0.3) { cam.yaw = Math.atan2(h.x - p.x, h.z - p.z); down("fwd"); } if (!frame()) break; }
+      if (q.how === "sway") while (n++ < 900) { const h = place(way[i - 1]), d = Math.hypot(h.x - p.x, h.z - p.z); if (!p.air && p.state === "free" && d < 0.5 && Math.abs(mid(b)[1] - p.z) <= 1 && calm() && open_(b)) break;
+        still(); if (d > 0.2) { cam.yaw = Math.atan2(h.x - p.x, h.z - p.z); down("fwd"); } if (!frame()) break; }
       n = 0;
       while (G.player === me && n++ < 900) { const a = place(q), dx = a.x - p.x, dz = a.z - p.z, d = Math.hypot(dx, dz);
         // carried back past the place they left for this one, it is gone to again from the one before
@@ -138,7 +144,7 @@ export const K = `
           if (!frame()) break; continue; }
         if (d > 0.25) { cam.yaw = Math.atan2(dx, dz); down("fwd"); }
         if (["sprint", "sprintjump", "bob"].includes(q.how)) down("sprint");
-        if (!p.air && ["jump", "sprintjump", "grab", "bob"].includes(q.how) && d > 0.3) { const ux = dx / d, uz = dz / d;
+        if (!p.air && ["jump", "sprintjump", "grab", "bob", "sway"].includes(q.how) && d > 0.3) { const ux = dx / d, uz = dz / d;
           if (DF.supportAt(w, p.x + ux * 0.3, p.z + uz * 0.3, p.y + 0.01).y < p.y - J.step || (a.y > p.y + J.step && off(b, p.x, p.z) <= (p.on && gap(p.on, b) < 0.05 ? 1.5 : 0.75))) tap("jump"); }
         if (!frame()) break; }
       if (back && carried++ < 6) { i -= 2; continue; }

@@ -105,7 +105,7 @@ function courseLane(ox, oz, fx, fz) {
 //   index in blocks), { rope } (in the world's ropes) or { pad } (in blocks);
 // - marks are the sizes it is built to, [{ kind, size, a, b, x, y, z }]: kind
 //   what is measured, a key of COURSE_SIZES or one of ferry, lift, across,
-//   tread, stones and bob, or the move a size is for (wallrun, rope or pad,
+//   tread, stones, bridge and bob, or the move a size is for (wallrun, rope or pad,
 //   with of "up" where it is a height), a and b the blocks before and after,
 //   x, y, z the middle of the edge or gap, its sign 1.2 m over it and 1 m to a
 //   side;
