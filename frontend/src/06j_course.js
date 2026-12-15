@@ -26,7 +26,7 @@ function enterBlocks(w) {
   snapCam();
 }
 
-// ---- the test world (genCourse, 03i_course.js) ----
+// ---- the worlds of courses: the test world and the Obstacle Yard (COURSE_WORLDS) ----
 // G.course is { at, rise, trap } there and null in every other world
 // (resetRun): at, the id of the course the player last stood in, null on the
 // middle platform; rise, on the rising floor's course alone, { y, v, on, i }:
@@ -34,10 +34,10 @@ function enterBlocks(w) {
 // on the fight's alone, { t, x, z, lv }: the seconds since its last slam, its
 // spot and its level.
 
-// Opens the test world, with the player at the course id's pad, or at the
-// middle with none
-function enterCourse(id = null) {
-  enterBlocks(genCourse());
+// Opens the test world, or the world of courses of another name, with the player
+// at the course id's pad, or at the middle with none
+function enterCourse(id = null, world = "course") {
+  enterBlocks(COURSE_WORLDS[world]());
   G.course = { at: courseOf(G.world, id) ? id : null, rise: null };
   courseReset();
 }
@@ -84,9 +84,16 @@ function courseReset() {
   snapCam();
   G.course = { at, rise: c && c.climbs ? riseFresh(c) : null, trap: trapFresh(c) };
 }
-// One step of the test world, after the blocks' and before the player's: a
+// The doorway of the world w the player p goes through, standing within its reach,
+// or undefined. Where it leads they start metres from any doorway, facing away.
+function wayUnder(w, p) {
+  if (p.air) return undefined;
+  return (w.ways || []).find((q) => sameLevel(p.y, q.y) && Math.hypot(p.x - q.x, p.z - q.z) <= COURSE_WAY.near);
+}
+// One step of a world of courses, after the blocks' and before the player's: a
 // player squeezed by a moving block, under a course's kill height or touched
-// by the rising floor starts the course over. A dead one waits for respawn.
+// by the rising floor starts the course over, and one in a doorway goes to its
+// world. A dead one waits for respawn.
 function courseUpdate(dt) {
   const k = G.course;
   if (!k) return;
@@ -94,6 +101,11 @@ function courseUpdate(dt) {
     p = G.player;
   if (p.state === "dead") return;
   if (courseSqueezed(w, p)) return courseReset();
+  const way = wayUnder(w, p);
+  if (way) {
+    SFX.cross();
+    return enterCourse(null, way.to);
+  }
   // the course stood in, and its rising floor
   if (!p.air) {
     const c = courseAt(w, p.x, p.z),

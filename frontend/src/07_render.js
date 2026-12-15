@@ -732,21 +732,23 @@ function poseEnemy(e) {
   }
   sinkInWater(f, e.x, e.z);
 }
-// The glowing surface inside an open portal frame: a soft fill, three swirling
-// bands and a few rising motes, all in the rank's colour.
+// The glowing surface inside an open portal frame, in the rank's colour
 function drawPortal(q) {
-  const c = GRADES[q.rank].col,
-    ax = Math.cos(q.yaw),
-    az = -Math.sin(q.yaw),
-    cx = q.x - Math.sin(q.yaw) * 0.85,
-    cz = q.z - Math.cos(q.yaw) * 0.85,
-    cy = 1.72,
+  portalGlow(q.x - Math.sin(q.yaw) * 0.85, 0, q.z - Math.cos(q.yaw) * 0.85, q.yaw, GRADES[q.rank].col);
+}
+// What says a frame can be gone through, here and over a world of courses' doorways
+// (drawWay): a soft fill, three swirling bands and a few rising motes in the colour c,
+// about 3.3 m high and 2.2 m wide over (cx, y, cz), facing yaw
+function portalGlow(cx, y, cz, yaw, c) {
+  const ax = Math.cos(yaw),
+    az = -Math.sin(yaw),
+    cy = y + 1.72,
     t = G.t;
   for (let row = 0; row < 5; row++)
     for (let col = -1; col <= 1; col++)
       R.sprite(
         cx + ax * col * 0.72,
-        0.42 + row * 0.66,
+        y + 0.42 + row * 0.66,
         cz + az * col * 0.72,
         0.8,
         c[0],
@@ -779,7 +781,7 @@ function drawPortal(q) {
     const u = (t * 0.22 + i / 7) % 1;
     R.sprite(
       cx + ax * Math.sin(i * 2.4 + t * 0.7) * 0.85,
-      0.25 + u * 3,
+      y + 0.25 + u * 3,
       cz + az * Math.sin(i * 2.4 + t * 0.7) * 0.85,
       0.09,
       c[0],

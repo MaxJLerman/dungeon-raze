@@ -290,6 +290,11 @@
     at 0, and `drawGun` grows a flash in it by `gunWarn`. A cannon's ball (`drawBall`, called by the shots' loop in `07_render.js`
     for the kind `"ball"`) is a solid red-hot sphere of `R.drawNode` in its own glow. Wind (`drawWind`) is 14 to 70 ribbons turned to the
     camera, placed by the blocks' clock, so they stand still in a pause: short and dim for the warning, long and bright while it blows.
+  - **Lava and doorways** (`07n_pieces.js`, `LAVA_LOOK`, `WAY_LOOK`, first guesses), of the worlds of courses, made with the pieces' meshes. `lavaMesh` is
+    one mesh, so one draw: a flat glowing sheet, plates of dark crust 0.04 m over it, their corners from `hash2`, and sides of rock. `drawLava` moves it up and down by
+    0.03 m, and 14 small embers rise at most 1.6 m from it, so they stay under the tops 3 m over it. Its red is kept well off the yellow of a top's rim. It has no
+    material of its own (0), as it never hides the player. `drawWay` is a frame of pale blue stone, with no leaf or handle, round `portalGlow` (`07_render.js`),
+    which is what the hall's open portals are drawn with (`drawPortal`): **that glow means a way through, and nothing else may wear it.**
   - **Ropes and the pad's flash** (`07m_moves.js`, called in `render` beside `drawBlocks`):
     a rope is a column of thin lit boxes (`part("box")`, `R.drawNode`, set up per frame from
     a `WeakMap` of nodes per rope), not a mesh, as it bends; the flash is two `R.ring`s and

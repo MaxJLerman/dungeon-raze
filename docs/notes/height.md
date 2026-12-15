@@ -854,7 +854,7 @@ over. Any world of blocks may place one: nothing here knows of a course.
 - **Heard**: `hazardHeard`, within `DANGER.hear` (20 m, height counted) of the muzzle or the box. `SFX.arrow()`, `SFX.cannon()`, and
   `SFX.gust(k)`, one short puff every `WIND.puff` (0.15 s) from the warning to the gust's end, so that no sound goes on in a pause. Not
   yet judged by ear.
-- Tests `t70`, `t71` and `t72`, below.
+- Tests `t70`, `t71` and `t72`, below. They are played in the Obstacle Yard (below, and t73).
 
 ## A world of blocks
 
@@ -904,7 +904,11 @@ over. Any world of blocks may place one: nothing here knows of a course.
   lies). `courseOf(w, id)` and `courseAt(w, x, z)` (by `box`) find
   one. A course is built in its lane's own axes (`courseLane`: `u` out from the
   middle, `v` to the right), so its blocks and a mover's axis come out straight to
-  the map's.
+  the map's. What builds it, `courseKit()`, is shared with the Obstacle Yard, and
+  `courseWorld` makes the world of it (below).
+- **The doorway** to the Yard stands on the middle at `(0, 0, -8)`, 8 m behind the spawn
+  (`w.ways`, "The Obstacle Yard"). It is drawn and is no block, so the test world's blocks,
+  ropes, courses and other signs are as they were (t60 "the kit", by their hashes).
 - **`way`** is the line through it, `{ x, y, z, how, b }`: `how` is how to get to the
   point from the one before (`walk`, `sprint`, `jump`, `sprintjump`, `grab` or
   `wait`), `b` the index in `w.blocks` of what it stands on. A point on a moving
@@ -945,7 +949,8 @@ over. Any world of blocks may place one: nothing here knows of a course.
   60 steps a second (t60; the moves themselves are checked the same at 30, 60 and 120 in
   t66 to t69, the courses are not driven at 30 or 120). Built in a lane's axes, a block's `run` names its
   faces in them too (`u0`, `u1`, `v0`, `v1`, the face at that end, facing out), and
-  `courseLane`'s `block` turns them into the map's; `c.rope(u, v, y, len)` adds a rope.
+  `courseLane`'s `block` turns them into the map's; `c.rope(u, v, y, len)` adds a rope, and
+  `c.hazard(h)` a hazard ("The Obstacle Yard").
   **Every runnable face is one block, and no two runnable blocks touch**: on a wall of
   touching runnable tiles a run ends at a tile's end and `wallSame` refuses the next.
   - 9 `walls`: a runnable wall beside a 5.5 m gap; a pit of 8.5 m between two runnable
@@ -996,11 +1001,11 @@ over. Any world of blocks may place one: nothing here knows of a course.
   between level tops. The tanker needs its hands for both; faster classes may land
   on their feet, as the design sizes gaps for the slowest class. No course has a
   gap meant for the hands of every class: that would take 7.5 m (the ledge grab).
-- **`G.course`** is `{ at, rise, trap }` in the test world and `null` in every other
+- **`G.course`** is `{ at, rise, trap }` in the test world and the Yard and `null` in every other
   (`resetRun`). `at` is the course last stood in (by its `box`, asked only on the
   ground, so a fall keeps it), `null` on the middle. `trap` is the fight's (below),
-  `null` elsewhere. `enterCourse(id = null)` opens a fresh test world at that
-  course's pad, or the spawn.
+  `null` elsewhere. `enterCourse(id = null, world = "course")` opens a fresh test world (or, with
+  `"yard"`, the Yard: `COURSE_WORLDS`) at that course's pad, or the spawn.
 - **Starting over.** `courseReset()` puts the moving blocks at their clock's 0
   (`blocksReset`), the rising floor at its start, and a fresh player (`makePlayer`,
   as a respawn there always made) at the pad of `at`, or the spawn: full health,
@@ -1052,7 +1057,7 @@ over. Any world of blocks may place one: nothing here knows of a course.
   x, z, lv }`, its clock run by `trapStep` in `courseUpdate`. Its sign says "Slam
   every 4 s"; nothing else marks the spot between slams.
 - The dev menu's row under Jump opens it: "Test world" and a button for each course
-  (`devCourse(id)`, `dev-menu.md`).
+  (`devCourse(id, world)`, `dev-menu.md`), and the row under that the Yard.
 - **Measured** on the owner's Mac, headless, a step of the game and the camera
   (`update` and `camUpdate`) walking each course's way: 0.02 to 0.05 ms on average,
   0.2 to 0.4 ms at worst (t60's last step prints it). `blocksLine`'s crack filling did not
@@ -1071,6 +1076,62 @@ over. Any world of blocks may place one: nothing here knows of a course.
   is 7.35, 3.35 and 1.72 s for the tanker, the least, and up to 7.47, 3.47 and
   1.97 s for the ranger. With 2 m steps the ranger ran past them and died on the
   last climb.
+
+## The Obstacle Yard (`frontend/src/03j_yard.js`)
+
+- **A second world of courses**, for the obstacle pieces, in every build. `genYard()` makes it as `genCourse` makes
+  the test world, and everything said there of a course, its `way`, its signs, starting over and the squeeze holds here: the same
+  code runs both (`06j_course.js`). `courseUpdate` and `courseReset` never ask which of the two it is.
+- **Layout** (`YARD_LOOK`, first guesses). A middle platform 12 m wide along z from -40 to 40, its top at 0. The player starts at
+  z -30, facing +z, with the doorway back 8 m behind them. The courses run toward +x, each in the lane `courseLane(6, z, 1, 0)`.
+  `kill` is -3 and the floor -12, so a stone, which sinks 5 m, never leaves anyone riding it.
+
+| Id | Sign | z | |
+| --- | --- | --- | --- |
+| `corridor` | 1 Rushing corridor | -30 | not built yet |
+| `stones` | 2 Falling stones | -14 | built |
+| `bridge` | 3 Swaying bridge | 0 | not built yet |
+| `maze` | 4 Door maze | 16 | not built yet |
+| `bob` | 5 Bobbing platforms | 32 | built |
+
+  **The ids and their order are fixed**, and the places of those not built are kept: the middle's edge is plain there, with no pad and no
+  sign. Add each to the list where the table has it. The -x side is kept for five more (a wall with a hole, a collapsing floor,
+  blinking platforms, wrecking balls, crushers).
+- **`courseKit()`** (`03i_course.js`) is what both worlds are built with: `{ list, labels, ropes, hazards, courses, add, course }`.
+  `add(block)` puts down a block in the map's axes, the middle say; `course(id, name, lane, len, wide, kill, build)` makes a course,
+  with its first block, pad and name sign, and calls `build(c, start)`. `courseWorld(kit, look, { spawn, spawnYaw, ways })` makes
+  the world. It moves the points of a `way` that lie on a moving block to where the clock's 0 puts it, so a block
+  may have any `ph`.
+- **In a lane's axes everything is the lane's, and is turned into the map's** (t73 "the lane's axes", for all four ways a lane can run):
+  - a mover's `ax` is `"u"`, `"v"` or `"y"`, with a sway's `amp` and a stream's `len` signed along it. A fall and a door have none.
+  - `c.hazard(h)` returns its index. A blade or a gun is at `u, v` (and `y`); a blade's `axle` is `"u"` or `"v"` and its `mv` as a
+    block's; a gun's `yaw` is 0 along `u`, and a quarter turn is toward **-v**, as a yaw turns to the left. Wind has its box as
+    `u0, u1, v0, v1` (and `y0, y1`) and its way as `du, dv`.
+- **Doorways**: `w.ways`, `[{ x, y, z, yaw, to, text }]`, on both worlds. A player on the ground, at its level and within
+  `COURSE_WAY.near` (1 m) of its middle, goes to the world `to` (a name of `COURSE_WORLDS`), to its spawn, at once (`wayUnder`, in `courseUpdate`).
+  Going through makes a fresh world and a fresh player, as `enterCourse` does. **Keep a doorway metres from every spawn and pad, with the
+  spawn facing away from it**: that alone is what keeps the player from being sent straight back with the stick still held. `yaw` is the way its
+  front looks. Its sign is 3.9 m over its foot.
+- **Lava**: a course with `lava: true` (from its `build`) has a pool drawn at its `kill` over its `box`, with sides of rock down to the floor. It is a drawing alone: what
+  starts the player over is `kill`.
+- **2 `stones`** (`YARD_STONES`): seven rows of three stones 2.5 m square, then an end block. Gaps of 1.5, 1.5, 2, 2, 2.5, 2 and 2.5 m, then 2.
+  Each row has at least one that holds, 2.5 m at most (slantwise too) from one that holds in the row before. The first row's middle one falls, so whoever walks
+  straight on learns what the course is. A falling one differs from the rest by its `mv` alone: never give it a size, a height or a colour of its own.
+  Stood still on it starts the course over 1.1 s later; one who jumps on at once may cross by any of them.
+- **5 `bob`** (`YARD_BOB`): three platforms 5 m long, 2.5 m up and down in 6 s, each opposite to the next, 7 m apart. At its lowest
+  each is level with the start and the end, 3 m over the lava, so the first is walked onto and the last walked off as the test world's lift is. The first is there 1.5 s in.
+  - Measured at 60 steps a second, each jump a sprint off the very edge. From the highest to the lowest the Tanker lands 0.66 m in (0.54 m if it leaves 0.1 m sooner). From the lowest to
+    the highest no class gets there. From level with the one it stands on going down, or standing still, the Tanker does not, by its hands neither.
+  - **From level on the way up it does**, 1.38 m in, though the design has it clear only from high to low: a block going up adds its speed (2.6 m/s at level) to a
+    jump (`tryJump`), and by the time it lands the next one is down. By the clock, with the platform lowest at 1.5 s and highest at 4.5: on its feet
+    from about 2.75 to 4.75 s, and by its hands from 2.25 to 5.5. No gap or height mends this, as the lift carries it further than the drop from the top does (8.3 m against 7.6), so
+    only another rule for such jumps or a much slower platform would. It is for the owner to judge.
+- **Every class** gets through both on keys alone without starting over once (t73, the driver of the test world with `world` `"yard"`): `stones` in 7.9
+  to 9.2 s, `bob` in about 13.7. Its `how` `"bob"` stands at the point before until the top stood on is 4 m or more over the next, then sprints and jumps.
+- **What it costs.** On the owner's Mac, headless: a step of the game 0.03 ms on average in both courses, 0.3 at worst, as in the test world.
+  Draws from a pad: 32 at `stones`, 22 at `bob`, 28 from the middle, where the test world has 17 to 22. Each falling stone is one draw, as
+  each mover is, a pool one (under 1000 triangles) and a doorway one. Not measured on a phone.
+- The Yard is made once more when the dev menu loads, for its courses' names, as the test world is.
 
 ## Tuning (`frontend/src/dev/30_jump.js`)
 
@@ -1648,6 +1709,13 @@ over. Any world of blocks may place one: nothing here knows of a course.
   as in still air to the last digit, each side of the box, rooted; "no edge creep": off an edge, at the rim, at a wall, in a corner, at the
   world's edge. Both: starting over, a pause, heard. Shots `t72-cannon.png` (a lit muzzle, a ball and an arrow in the air) and `t72-gust.png`
   (faint streaks across the player's way).
+- `JUMP=1 SCRIPT=$PWD/frontend/tests/t73.mjs node frontend/test.mjs smoke`: the Obstacle Yard. "the lane's
+  axes": one of every piece in a lane that runs each of the four ways, played for 2.5 s and the same seen from each; "the Yard": its shape, the
+  lanes, the boxes apart, the ways on their blocks, the sizes signed, both doorways clear of pads and spawns; "doorways": there and
+  back with the key held, not in the air nor from a block over it; "stones": a way by those that hold, those that fall alike but for `mv`,
+  and each stood still on; "bob": the jumps above; "every class"; "cost", printed (with what a frame draws, beside the test world); and "the dev menu". **YARD in
+  `lib/course.mjs` is the ids of the courses as built**: add each there. Shots `t73-yard.png`, `t73-stones.png`, `t73-lava.png`, `t73-bob.png`
+  (lava at a glance, every stone clear of it and none that falls told from one that holds) and `t73-doorway.png` (a way through, not a door of `t71-doors.png`).
 - `FIGS=rigged JUMP=1 SCRIPT=$PWD/frontend/tests/t50.mjs node frontend/test.mjs hub`: the rigged Tanker's
   jump among its other steps (`characters.md`, "Clips and moves"): the air and the landing
   on clips with the root at `p.y`, hanging and climbing on the fallback with the hands at
@@ -1655,7 +1723,7 @@ over. Any world of blocks may place one: nothing here knows of a course.
   their shots.
 - `frontend/tests/lib/jump.mjs` is the set-up the jump's scripts share: `jstep`, whose
   body has `world(list, opts)`, `at`, `tap`, `down`, `up`, `run`, `near`, `all` and `onScreen`.
-  `frontend/tests/lib/course.mjs` adds the test world's helpers and the driver, for t60 and t61.
+  `frontend/tests/lib/course.mjs` adds the test world's helpers and the driver, for t60, t61 and t73.
 - `SCRIPT=$PWD/frontend/tests/t26.mjs node frontend/test.mjs hub`, the step "the moves'
   numbers have steppers": a stepper for each of the seven (a minus, a plus and the number),
   a step and a click changing the table at once by its own step, a reload (`devTuneLoad`)
@@ -1688,7 +1756,7 @@ over. Any world of blocks may place one: nothing here knows of a course.
 - `rigFlight` holds the take-off crouch while `vy` is over `leapV()`, as `airPose`
   does.
 - `devTune(key, 0)` steps the number up, as `devTune(key, 1)` does.
-- The dev menu builds a whole test world (`genCourse()`) when it loads, only to read
+- The dev menu builds a whole test world (`genCourse()`) and a whole Yard (`genYard()`) when it loads, only to read
   the courses' names.
 - The course `rise` ends 0.6 m from the edge of the world.
 - With the jump off in a world of blocks, the player's shots no longer stop at the

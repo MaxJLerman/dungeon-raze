@@ -1,18 +1,18 @@
 // ---------- the jump's menu ----------
 // The jump's switch is core (setJump, 09_main.js): every build opens with it
 // on unless the address says jump=0, as the tests' does (docs/notes/height.md).
-// The menu turns it off and on, opens the test world's courses and tunes the
-// numbers.
+// The menu turns it off and on, opens the courses of the test world and the
+// Obstacle Yard and tunes the numbers.
 
 // The menu's Jump button: the switch, then the menu's own label
 function devJumpFlip() {
   setJump();
   devRender();
 }
-// Opens the test world (genCourse) at the course id's pad, or at the middle
-// with none, and plays
-function devCourse(id = null) {
-  enterCourse(id);
+// Opens the test world, or the world of courses of another name (COURSE_WORLDS), at
+// the course id's pad, or at the middle with none, and plays
+function devCourse(id = null, world = "course") {
+  enterCourse(id, world);
   play();
 }
 // ---------- tuning the numbers ----------
@@ -141,17 +141,23 @@ if (devHost(location)) {
   row.innerHTML = '<button type="button" id="devJump"></button>';
   $("devFrames").after(row);
   $("devJump").addEventListener("click", devJumpFlip);
-  // the test world, and a button for each of its courses
-  const courses = document.createElement("div");
-  courses.className = "row";
-  courses.innerHTML =
-    '<button type="button" data-dev-course="">Test world</button>' +
-    genCourse()
-      .courses.map((c) => '<button type="button" data-dev-course="' + c.id + '">' + c.name + "</button>")
+  // the test world and the Obstacle Yard, a row to each: a button for the world, and
+  // one for each course it has
+  let last = row;
+  for (const [world, name] of [
+    ["course", "Test world"],
+    ["yard", "Obstacle Yard"],
+  ]) {
+    const courses = document.createElement("div");
+    courses.className = "row";
+    courses.innerHTML = [{ id: "", name }, ...COURSE_WORLDS[world]().courses]
+      .map((c) => '<button type="button" data-dev-world="' + world + '" data-dev-course="' + c.id + '">' + c.name + "</button>")
       .join("");
-  row.after(courses);
-  for (const b of courses.querySelectorAll("[data-dev-course]"))
-    b.addEventListener("click", () => devCourse(b.dataset.devCourse || null));
+    for (const b of courses.querySelectorAll("[data-dev-course]"))
+      b.addEventListener("click", () => devCourse(b.dataset.devCourse || null, world));
+    last.after(courses);
+    last = courses;
+  }
   // the steppers under them: a number between a minus and a plus, and the line to send back
   const tune = document.createElement("div");
   tune.innerHTML =
@@ -166,7 +172,7 @@ if (devHost(location)) {
     ).join("") +
     '<p class="sub" id="devTuneText" style="user-select:text;font-family:monospace"></p>' +
     '<div class="row"><button type="button" id="devTuneReset">Reset the numbers</button></div>';
-  courses.after(tune);
+  last.after(tune);
   for (const b of tune.querySelectorAll("[data-dev-tune]")) b.addEventListener("click", () => devTune(b.dataset.devTune, +b.dataset.dir));
   $("devTuneReset").addEventListener("click", devTuneReset);
   devTuneShow();

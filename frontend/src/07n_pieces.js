@@ -74,7 +74,35 @@ const STONE_LOOK = {
   // wind is pale streaks: one to each per cubic metres of its box, least to most of
   // them, each as long as len seconds of their own speed and wide across, dim while the
   // gust is only on its way
-  WIND_LOOK = { per: 5, least: 14, most: 70, speed: 8, len: [0.12, 0.4], wide: 0.035, c: [0.62, 0.8, 1], dim: 0.55, fade: 1 };
+  WIND_LOOK = { per: 5, least: 14, most: 70, speed: 8, len: [0.12, 0.4], wide: 0.035, c: [0.62, 0.8, 1], dim: 0.55, fade: 1 },
+  // lava is a glowing sheet under plates of dark crust of sides corners, one to each
+  // square of tile metres but for the share open, every other row half a plate along, each
+  // corner from in to out of a plate's half size from its middle. A share warm of them
+  // is still red. It heaves by heave metres, and embers sparks rise from it, each rise
+  // metres in life seconds.
+  LAVA_LOOK = {
+    tile: 2,
+    sides: 7,
+    in: 0.72,
+    out: 1.12,
+    open: 0.07,
+    warm: 0.22,
+    over: 0.04,
+    heave: 0.03,
+    hot: hexc(0xff3e0a),
+    hotGlow: 0.75,
+    crust: [hexc(0x35201c), hexc(0x281917)],
+    red: hexc(0x7a2410),
+    redGlow: 0.35,
+    side: hexc(0x2c2422),
+    embers: 14,
+    rise: 1.6,
+    life: 3,
+    light: [1, 0.45, 0.12],
+  },
+  // a doorway to another world is a frame of pale blue stone, high by wide metres
+  // inside, with the hall's portals' glow in it, and no leaf or handle
+  WAY_LOOK = { wide: 2.5, high: 3.4, post: 0.34, deep: 0.5, stone: hexc(0x7688a6), trim: hexc(0x66d9ff), trimGlow: 0.8, light: [0.3, 0.75, 1] };
 // A plain box of one colour into a meshSink, all MAT.BLOCK, its faces going round
 // anticlockwise seen from outside as blockFaces's do
 function boxFaces(sink, { x0, x1, y0, y1, z0, z1 }, col, glow = 0) {
@@ -353,13 +381,106 @@ function drawWind(h) {
     );
   }
 }
+
+// ---- lava and doorways ----
+// The mesh of a pool of lava over the box { x0, x1, z0, z1 }, its top at 0, its sides of
+// rock going down deep metres: one draw, and nothing in it moves
+function lavaMesh({ x0, x1, z0, z1 }, deep) {
+  const K = LAVA_LOOK,
+    sink = meshSink(),
+    nx = Math.max(1, Math.round((x1 - x0) / K.tile)),
+    nz = Math.max(1, Math.round((z1 - z0) / K.tile)),
+    w = (x1 - x0) / nx,
+    d = (z1 - z0) / nz,
+    quad = (a, b, c, e, col, glow = 0) => {
+      sink.tri(a, b, c, col, glow, 0);
+      sink.tri(a, c, e, col, glow, 0);
+    };
+  quad([x0, 0, z0], [x0, 0, z1], [x1, 0, z1], [x1, 0, z0], K.hot, K.hotGlow);
+  quad([x1, -deep, z0], [x0, -deep, z0], [x0, 0, z0], [x1, 0, z0], K.side);
+  quad([x0, -deep, z1], [x1, -deep, z1], [x1, 0, z1], [x0, 0, z1], K.side);
+  quad([x0, -deep, z0], [x0, -deep, z1], [x0, 0, z1], [x0, 0, z0], K.side);
+  quad([x1, -deep, z1], [x1, -deep, z0], [x1, 0, z0], [x1, 0, z1], K.side);
+  for (let j = 0; j < nz; j++)
+    for (let i = 0; i <= nx; i++) {
+      const h = (k) => hash2(i * 7 + k * 31, j * 13 + k * 17),
+        mx = x0 + (i + (j % 2) / 2) * w,
+        mz = z0 + (j + 0.5) * d,
+        // the plate's corner n, held to the pool
+        at = (n) => {
+          const a = ((n % K.sides) / K.sides) * TAU + h(20),
+            r = lerp(K.in, K.out, h(n % K.sides)) / 2;
+          return [clamp(mx + Math.sin(a) * r * w, x0, x1), K.over, clamp(mz + Math.cos(a) * r * d, z0, z1)];
+        },
+        warm = h(10) < K.warm;
+      if (h(9) < K.open) continue;
+      for (let n = 0; n < K.sides; n++)
+        sink.tri([clamp(mx, x0, x1), K.over, mz], at(n), at(n + 1), warm ? K.red : K.crust[(i + j) % 2], warm ? K.redGlow : 0, 0);
+    }
+  return sinkMesh(sink);
+}
+// The pool of the course k at its kill height, and the embers over it. They stay well
+// under the stones' tops, so that nothing of it hides where those are.
+function drawLava({ box, kill }, mesh) {
+  const K = LAVA_LOOK,
+    { x0, x1, z0, z1 } = box,
+    t = G.t;
+  if (!R.boxVisible([x0, G.world.floorAt(x0, z0), z0, x1, kill + K.rise, z1])) return;
+  R.drawMesh(mesh, 0, kill + K.heave * Math.sin(t * 0.9), 0);
+  const [r, g, b] = K.light;
+  for (let i = 0; i < K.embers; i++) {
+    const q = t / K.life + i / K.embers,
+      n = Math.floor(q),
+      u = q - n;
+    R.sprite(
+      lerp(x0, x1, hash2(i, n)),
+      kill + u * K.rise,
+      lerp(z0, z1, hash2(i + 50, n)),
+      0.09,
+      r,
+      g,
+      b,
+      1.2 * Math.sin(u * PI),
+    );
+  }
+}
+// The frame of the doorway q, its foot at 0
+function wayMesh(q) {
+  const K = WAY_LOOK,
+    sink = meshSink(),
+    half = K.wide / 2,
+    // u across the way through, v along it
+    along = Math.abs(Math.cos(q.yaw)) > 0.5,
+    box = (u0, u1, y0, y1, v, col, glow) =>
+      boxFaces(sink, along ? { x0: u0, x1: u1, y0, y1, z0: -v, z1: v } : { x0: -v, x1: v, y0, y1, z0: u0, z1: u1 }, col, glow);
+  for (const s of [-1, 1]) {
+    const [a, b] = [s * half, s * (half + K.post)].sort((m, n) => m - n),
+      [c, e] = [s * half, s * (half - 0.07)].sort((m, n) => m - n);
+    box(a, b, 0, K.high + K.post, K.deep / 2, K.stone);
+    box(c, e, 0, K.high - 0.07, K.deep / 2 - 0.1, K.trim, K.trimGlow);
+  }
+  box(-half, half, K.high, K.high + K.post, K.deep / 2, K.stone);
+  box(-half, half, K.high - 0.07, K.high, K.deep / 2 - 0.1, K.trim, K.trimGlow);
+  return sinkMesh(sink);
+}
+// The doorway q: its frame, the glow in it, and its light on the ground before it
+function drawWay(q, mesh) {
+  const K = WAY_LOOK,
+    far = K.wide / 2 + K.post,
+    [r, g, b] = K.light;
+  if (!R.boxVisible([q.x - far, q.y, q.z - far, q.x + far, q.y + K.high + K.post, q.z + far])) return;
+  R.drawMesh(mesh, q.x, q.y, q.z);
+  portalGlow(q.x, q.y, q.z, q.yaw, K.light);
+  R.flat(q.x, q.y + 0.04, q.z, 2, r, g, b, 0.3);
+}
 // The part of v over a whole number, 0 to 1
 const frac = (v) => v - Math.floor(v);
 
 // The pieces of the world w that need a mesh of their own, as { b, mesh, part }, part
 // "hot" for a stone's, "leaf" or "frame" for a door's, or { h, mesh, part } for a hazard's,
-// "blade" or "gun". blockDraws makes and frees them with the blocks' own. A real door and a
-// fake are made alike.
+// "blade" or "gun", and in a world of courses { k, mesh, part: "lava" } for a course's pool
+// and { q, mesh, part: "way" } for a doorway. blockDraws makes and frees them with the
+// blocks' own. A real door and a fake are made alike.
 function pieceDraws(w) {
   const out = [];
   for (const b of w.blocks) {
@@ -372,6 +493,9 @@ function pieceDraws(w) {
     if (h.kind === "blade") out.push({ h, mesh: bladeMesh(h), part: "blade" });
     else if (h.kind === "gun") out.push({ h, mesh: gunMesh(h), part: "gun" });
   }
+  for (const k of w.courses || [])
+    if (k.lava) out.push({ k, mesh: lavaMesh(k.box, k.kill - w.floorAt(k.box.x0, k.box.z0)), part: "lava" });
+  for (const q of w.ways || []) out.push({ q, mesh: wayMesh(q), part: "way" });
   return out;
 }
 // The pieces in view. A door that is all the way down is not drawn, as the floor
@@ -379,7 +503,15 @@ function pieceDraws(w) {
 // no mesh.
 function drawPieces() {
   for (const h of G.world.hazards) if (h.kind === "wind") drawWind(h);
-  for (const { b, h, mesh, part } of blockDraws(G.world).pieces) {
+  for (const { b, h, k, q, mesh, part } of blockDraws(G.world).pieces) {
+    if (part === "lava") {
+      drawLava(k, mesh);
+      continue;
+    }
+    if (part === "way") {
+      drawWay(q, mesh);
+      continue;
+    }
     if (part === "blade") {
       drawBlade(h, mesh);
       continue;

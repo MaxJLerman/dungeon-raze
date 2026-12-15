@@ -20,10 +20,11 @@
   has no run and no run timer, records nothing and asks nothing on leaving, shows
   no minimap and no score, and has none of the hall's prompts or refills. It
   clears `G.gid` and `G.grade`, so Return to base there leads to the hall's own
-  start, and `respawn` starts the same world over (the test world: the course the
-  player was in, `courseReset`). `G.course` is the test world's own state
+  start, and `respawn` starts the same world over (the test world and the Obstacle
+  Yard: the course the player was in, `courseReset`). `G.course` is those two's own state
   (`{ at, rise, trap }`), `null` in every other world and cleared in `resetRun`
-  (`height.md`). Its fight course makes its own enemies (`courseFoes`), with no
+  (`height.md`). A doorway on each (`w.ways`) leads to the other (`wayUnder`); it is no
+  portal of `G.trans` and asks nothing, but is drawn with the hall's portals' glow (`portalGlow`). The test world's fight course makes its own enemies (`courseFoes`), with no
   `slot`, so they score nothing. `G.gid` says which gate (an id of
   `GATES`) and `G.grade` its rank (`newRun` builds `G.edef` from it and
   `turnLimit` reads it: `enemies.md`, **Ranks**); both are the gate last entered, set by
