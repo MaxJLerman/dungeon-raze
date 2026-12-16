@@ -19,8 +19,8 @@
   **Ask for the zone you mean:** not the hall is no longer a dungeon. `"course"`
   has no run and no run timer, records nothing and asks nothing on leaving, shows
   no minimap and no score, and has none of the hall's prompts or refills. It
-  clears `G.gid` and `G.grade`, so Return to base there leads to the hall's own
-  start, and `respawn` starts the same world over (the test world and the Obstacle
+  clears `G.gid` and `G.grade`; Return to base there leads in front of the hall's
+  doorway to that world (**The hall's doorways**), or to the hall's start from one with none, and `respawn` starts the same world over (the test world and the Obstacle
   Yard: the course the player was in, `courseReset`; the Lava Tower: the last landing taken,
   `towerBack`, with its state in `G.climb`). `G.course` is those two's own state
   (`{ at, rise, trap, came }`), `null` in every other world and cleared in `resetRun`
@@ -95,6 +95,32 @@
   that returns false has left the world for good (co-op ended), so the fade
   stops there with `G.trans` null and `G.fade` 0. `RM` (reduced motion) is
   a `let`; `DF.setRM(on)` sets it for a test.
+- **The hall's doorways** (`hubDoorways(coop)`, `world.doorways`): the ways
+  to the worlds of blocks, the test world at x -6.4 and the Lava Tower at x
+  -11, `z` -16 and `yaw` 0, on the south wall to the left of the library's
+  door as one faces it. Each is `{ x, z, yaw, to, text, col, open }`, a
+  portal in all but rank: the same frame, bricks, collision, glow, floor
+  ring, label (`portalName`, `portalCol`) and circle to walk into, with a name
+  and a colour of its own. They are a list apart from `portals`, so what asks
+  a portal its `rank` never meets one, and are not called `ways`, which a
+  world of courses has and whose frames are drawn another way.
+  `open` is `jumpOn()` as the hall is built, and never in the co-op hall
+  (the jump is off there, and the host and both pages must build one mesh):
+  they are then bricked up and read "· Sealed". The walk in asks `jumpOn()`
+  again, as the dev menu can turn the jump off in a hall already built;
+  turned on, it opens them from the next entry to the hall.
+  **Walking in** asks no gate's question and has no fade: the check at the
+  end of `update` calls `wayGo(q)` (`06j_course.js`, the test world's own
+  doorways' too), only in play, on the ground and with `G.askOff` clear. The
+  test world is entered with `G.course.came` set; the tower asks about a
+  climb kept (`towerGo`), in the hall as anywhere, and its Stay out throws
+  the player clear as a gate's does. **Coming back** is in front of the one
+  for that world: `enterHub("course")` or `enterHub("tower")`, which `toBase`
+  asks for from the test world and the Yard, and from a tower entered from
+  the hall (`G.climb.hall`, `height.md`). A shut one leaves the player at
+  the start. Their lights reach 6 m, not a portal's 15: `buildLights` ranks
+  the hall's lights by reach, the frame has room for eight, and from the
+  start two more long ones would put out E's and D's (t79).
 - **A gate asks first.** The portal check at the end of `update` calls
   `gateAsk(q)` for the open portal the player stands in: `G.ask` is `{ rank,
   yaw }`, the portal's rank and facing, and `G.state` is `"enter"`, whose screen the frame loop shows (core
@@ -162,7 +188,7 @@
   to 17, ceiling `TOP` 7. Its grid is `minX` -18, `minZ` -42, `W` 36, `H`
   62: the hall and, south of it, the library. Its lists: six pillars, seven
   braziers (the hall's four, at x ±12 and z -5 and 3, then the library's
-  three), and with only E open ten lights: the seven braziers' (radius 17
+  three), and with only E open ten lights (twelve with the two doorways open): the seven braziers' (radius 17
   in the hall, 8 in the corridor, 10 in the room), one per open portal (radius 15), the
   cool wash over the portals and the lectern's. A brazier's `lr` is its
   light's radius. Seven halos, one per brazier: in the hall a halo is drawn
@@ -691,6 +717,13 @@
 
 ## Tests
 
+- `JUMP=1 SCRIPT=$PWD/frontend/tests/t79.mjs node frontend/test.mjs hub`: the
+  hall's doorways. Where they stand, the gates' lights kept at the start, in
+  and back for the test world, the Yard and the tower, the tower's question
+  and its three answers in the hall, Stay out for every class, not in the
+  air, and sealed with the jump off and in the co-op hall. Look at
+  `frontend/shots/t79-wall.png` (open) and `t79-sealed.png`. t8, t9 and t35
+  run with the jump off, so they see the two bricked up.
 - Run `frontend/tests/t8.mjs` after any change to zones, portals, the hall or the
   dummy, and `frontend/tests/t9.mjs` to look at the hall. Both use the `hub` mode:
   `SCRIPT=$PWD/frontend/tests/t8.mjs node frontend/test.mjs hub`. t8 holds the gate's

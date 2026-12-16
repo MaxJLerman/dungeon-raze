@@ -732,9 +732,9 @@ function poseEnemy(e) {
   }
   sinkInWater(f, e.x, e.z);
 }
-// The glowing surface inside an open portal frame, in the rank's colour
+// The glowing surface inside an open portal's or doorway's frame, in its colour
 function drawPortal(q) {
-  portalGlow(q.x - Math.sin(q.yaw) * 0.85, 0, q.z - Math.cos(q.yaw) * 0.85, q.yaw, GRADES[q.rank].col);
+  portalGlow(q.x - Math.sin(q.yaw) * 0.85, 0, q.z - Math.cos(q.yaw) * 0.85, q.yaw, portalCol(q));
 }
 // What says a frame can be gone through, here and over a world of courses' doorways
 // (drawWay): a soft fill, three swirling bands and a few rising motes in the colour c,
@@ -1714,7 +1714,7 @@ function render() {
           1.1,
         );
       }
-    for (const q of w.portals) if (q.open) drawPortal(q);
+    for (const q of w.portals.concat(w.doorways)) if (q.open) drawPortal(q);
   }
   if (G.gate) {
     const g = G.gate,

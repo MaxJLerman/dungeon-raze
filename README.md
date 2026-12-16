@@ -23,8 +23,9 @@ under Controls in the game and can be rebound there. Jump is Space, Dodge is C
 and Interact is G. Jump is Cross or A on a controller and a Jump bar under the
 touch buttons. Add `?jump=0` to the address to leave the jump out, with Dodge
 back on Space. Play solo's class screen opens a test world of eleven courses for
-it, beside Enter the hall. Two doorways in it lead on, to the Obstacle Yard and to
-the Lava Tower, a timed climb of six sections with lava rising under it.
+it, beside Enter the hall, and the hall has a doorway to it and one to the Lava Tower,
+to the left of the library's door. Two doorways in the test world lead on, to the
+Obstacle Yard and to the Lava Tower, a timed climb of six sections with lava rising under it.
 
 The page opens on the main menu:
 
@@ -428,7 +429,8 @@ command runs from there.
   built. In co-op only the cave opens, as the sewer is not built for two. Ranks do not yet change
   difficulty or rewards. The
   pause, death and win screens return
-  you to the hall. Three plaques hang on the left-hand wall; walk up to one and
+  you to the hall. Two doorways to the left of the library's door lead to the
+  test world and the Lava Tower, sealed in co-op. Three plaques hang on the left-hand wall; walk up to one and
   press Interact (G, or the attack button on a controller) to look at it.
 - **Training dummy:** stands in the hall, takes every attack and ability, can
   be staggered and executed, and never dies. Focus and tool charges refill on
@@ -567,6 +569,7 @@ Screenshots go to `frontend/shots/`.
 | `frontend/tests/t76.mjs` | The Lava Tower as it is seen and heard: the timer, the difference to the best, the best, the section and the lava's distance on the screen, no tool or ability for any class, only what is near drawn and firing, signs by height, the lava's rumble and none in a pause, reduced motion, the lines clear of the buttons and of a section's sign, the death screen and the dev menu's row, with screenshots. Run with `JUMP=1` in `smoke` mode, and on every device |
 | `frontend/tests/t77.mjs` | The Lava Tower's ledger of climbs: the lectern beside the tower's doorway in the test world (its block last, clear of every course and doorway), the prompt and Interact, a tap and a pad's button, the hall's lectern still the run ledger's, the rows with their exact texts and the best of each layout, one climb section by section, an empty store, a damaged one (text only, no element), the press that opens it, Back by button, key, pad and gesture, the fit and scrolling, with screenshots. Run with `JUMP=1` in `smoke` mode, and on every device |
 | `frontend/tests/t78.mjs` | The Lava Tower's sections, every one that is built: every class through each on keys alone from four moments with its times and its margin to the lava, section 6 with its foes killed too, how fast the lava is in each section, the whole tower climbed in one go by two classes, landings that nothing reaches, the lava coming for who stands still anywhere, no way past a landing for any class by straight or steered jumps or thrown by a jump pad, a wall run or a rope, every obstacle seen before it can hit, the corridor's obstacles at the Yard's sizes, the bobbing platforms' jumps, the ropes' and wall runs' sizes and landings, the bridge's gusts and balls, the door maze's rooms, doors, ways back and foes with nobody over its walls, the spitter over the ledges, a death to a husk, and what a step and a frame cost, with screenshots. Takes about 15 minutes; `SECTION=bob` and so on asks one section alone. Run with `JUMP=1` in `smoke` mode |
+| `frontend/tests/t79.mjs` | The hall's doorways to the test world and the Lava Tower: where they stand, in and back out in front of each, the tower's question asked in the hall, Stay out for every class, the gates' lights kept, and both sealed with the jump off and in co-op. Run in `hub` mode with `JUMP=1` |
 | `frontend/tests/coop-healer.mjs` | The Healer on the co-op host: the guardian's cancel of a wind-up and of the act of the swing its page saw (never a boss's), no life steal into a proxy, the book slam's knock held to 0 to 20, the kill event's ward field, and which players a Mend reaches (in range, alive, there, a Healer's own). Run on its own: `node frontend/tests/coop-healer.mjs` |
 | `frontend/tests/codes-print.mjs` | Not a test: writes every plaque code in `frontend/tests/codes.local.json` in all four notations to `frontend/tests/codes.local.md`, which git ignores and which must never be committed. Run in `title` mode |
 

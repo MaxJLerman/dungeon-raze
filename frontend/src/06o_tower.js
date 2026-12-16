@@ -9,7 +9,7 @@
 // often its rumble is made while it is heard, seconds: closer together than one is long.
 const LAVA = { under: 8, ease: 1.5, hear: 6, warn: 4, save: 5, split: 5, puff: 0.25 };
 
-// G.climb is { began, lay, at, lava, t, secs, cls, live, done, practice, split, splitT, came } in the
+// G.climb is { began, lay, at, lava, t, secs, cls, live, done, practice, split, splitT, came, hall } in the
 // tower and null in every other world (resetRun):
 // - began, when the climb began (ms since 1970), which is its name in the store (06p_climbs.js),
 //   and lay the layout it is of;
@@ -26,7 +26,9 @@ const LAVA = { under: 8, ease: 1.5, hear: 6, warn: 4, save: 5, split: 5, puff: 0
 //   taken, in seconds (ahead under 0), null with none to show, and splitT the seconds it
 //   has been shown;
 // - came, whether they came in with the move held and have held it ever since: it walks
-//   them nowhere yet, or it would take them off the landing before they had seen it.
+//   them nowhere yet, or it would take them off the landing before they had seen it;
+// - hall, whether they came in from the hall, where the way out of the tower then leads
+//   (toBase), not to the test world. It is not kept with the climb.
 
 // When the last climb of this page began: no two begin in one millisecond, as a climb's
 // beginning is its name
@@ -38,6 +40,7 @@ const towerBegan = (at = Date.now()) => (towerLast = Math.max(at, towerLast + 1)
 // kept, with practice or from the landing at. The class chosen now joins the list of one
 // carried on once its timer runs (towerUpdate).
 function enterTower({ at = 0, climb = null, practice = false } = {}, w = genTower()) {
+  const hall = G.zone === "hub";
   // the climb that was under way, if any, is kept as the world goes (resetRun)
   enterBlocks(w);
   const { secs, lay } = w.tower,
@@ -66,6 +69,7 @@ function enterTower({ at = 0, climb = null, practice = false } = {}, w = genTowe
           splitT: 0,
         };
   C.came = moveAsked();
+  C.hall = hall;
   // enterBlocks has put the player at the world's spawn, the foot: this puts them, and the
   // lava and the enemies, at the landing the climb is at
   towerStart(C);
@@ -272,7 +276,7 @@ const towerCarry = (c) =>
   !c.done &&
   c.secs.length === TOWER_SECTIONS.length &&
   c.secs.every((s, i) => s.id === TOWER_SECTIONS[i].id);
-// The player has walked into the tower's doorway, in the test world (way). With a climb
+// The player has walked into the tower's doorway, in the test world or the hall (way). With a climb
 // kept the question is asked (state "climb", G.askClimb, which 08i_climbs.js shows): carry
 // on, start again or stay out. With none they go straight in. A kept climb that cannot be
 // carried on (another layout, other sections) is ended as it stands, and nothing is asked.

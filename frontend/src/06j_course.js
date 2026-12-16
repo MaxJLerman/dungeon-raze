@@ -7,7 +7,8 @@ const ENV_COURSE = { amb: [0.5, 0.53, 0.6], fog: [0.035, 0.045, 0.065], fogD: 0.
 // Puts the player at the start of the world w (blockWorld), its moving blocks at
 // the start of their clock. The zone is "course": no run, and so nothing to
 // record, no map, score or run timer, and no gate left, so Return to base goes
-// to the hall's own start.
+// to the hall's own start, or from a world with a doorway in the hall in front of that
+// (toBase).
 function enterBlocks(w) {
   // leaving a co-op run ends co-op before the world goes, as enterHub does
   if (NET && NET.client) coopEnd("left");
@@ -101,6 +102,15 @@ function wayUnder(w, p) {
   if (p.air) return undefined;
   return (w.ways || []).find((q) => sameLevel(p.y, q.y) && Math.hypot(p.x - q.x, p.z - q.z) <= COURSE_WAY.near);
 }
+// Through the doorway way, of a world of courses (w.ways) or of the hall
+// (hubDoorways): to the tower, which may ask first, or to a world of courses, where
+// no doorway takes the player until they let the move go
+function wayGo(way) {
+  if (way.to === "tower") return towerGo(way);
+  SFX.cross();
+  enterCourse(null, way.to);
+  G.course.came = true;
+}
 // One step of a world of courses, after the blocks' and before the player's: a
 // player squeezed by a moving block, under a course's kill height or touched
 // by the rising floor starts the course over, and one in a doorway goes to its
@@ -120,13 +130,7 @@ function courseUpdate(dt) {
     way = !k.came && !G.askOff && under;
   // "Stay out" of the tower's doorway keeps it quiet until they have left it
   if (!under) G.askOff = false;
-  if (way) {
-    if (way.to === "tower") return towerGo(way);
-    SFX.cross();
-    enterCourse(null, way.to);
-    G.course.came = true;
-    return;
-  }
+  if (way) return wayGo(way);
   // the course stood in, and its rising floor
   if (!p.air) {
     const c = courseAt(w, p.x, p.z),

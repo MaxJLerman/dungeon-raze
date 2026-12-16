@@ -203,10 +203,11 @@ function show(state) {
   const row = $("pauseRow");
   row.classList.toggle("odd", [...row.children].filter((b) => b.style.display !== "none" && !b.hidden).length % 2 === 1);
   $("btnDeadBase").style.display = lead ? "" : "none";
-  // in the tower a death sends them to its last landing, and the way out is the tower's
+  // in the tower a death sends them to its last landing, and the way out is the tower's,
+  // but for who came from the hall and goes back there (toBase)
   $("deadSub").hidden = !!G.climb;
   $("deadTower").hidden = !G.climb;
-  for (const id of ["btnBase", "btnDeadBase"]) $(id).textContent = G.climb ? "Leave the tower" : "Return to base";
+  for (const id of ["btnBase", "btnDeadBase"]) $(id).textContent = G.climb && !G.climb.hall ? "Leave the tower" : "Return to base";
   if (state !== "play" && document.pointerLockElement === canvas)
     document.exitPointerLock();
   if (state !== "play") {
@@ -262,14 +263,15 @@ function enterAnswer(choice, lock) {
   if (G.ask) return;
   play(lock);
 }
-// Leaves the cave for the hall, stepping out of the portal that was used, or the tower
-// for the test world, in front of its doorway (towerLeave).
+// Leaves the cave for the hall, stepping out of the portal that was used, a world of
+// courses out of the hall's doorway to the test world, and the tower for where it was come
+// to from: the hall, or the test world in front of its doorway (towerLeave).
 // In a co-op run the host is asked to take the party there (coopBase), and
 // the world arrives as a world event does.
 function toBase() {
-  if (G.climb) towerLeave();
+  if (G.climb && !G.climb.hall) towerLeave();
   else if (NET && NET.client) coopBase();
-  else enterHub(G.gid);
+  else enterHub(G.climb ? "tower" : G.course ? "course" : G.gid);
   play();
 }
 // Out to the main menu from the pause, death or win screen: a fresh hall
@@ -1596,6 +1598,7 @@ window.DF = {
   rankCleared,
   resetCleared,
   hubPortals,
+  hubDoorways,
   gatePick,
   GATE_BY_ID,
   HUB_OPT,
