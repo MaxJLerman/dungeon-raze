@@ -7,13 +7,17 @@
 //   course(id, world)    the test world, or the one named ("yard"), at that course's pad (null: the middle), its course. With "tower"
 //                        it is the Lava Tower's section of that id, begun at its landing as a practice
 //   snap(list), atPad(k), mid(b)   blocks as numbers, at the course's pad, a block's middle
-//   drive(cls, id, each, world, late, foes)  the class through the course on keys alone, below, the moves (a wall run, a rope, a pad) too;
+//   drive(cls, id, each, world, late, foes, on)  the class through the course on keys alone, below, the moves (a wall run, a rope, a pad) too;
 //                        on "fight" its foes and its trap are taken away first, as keys alone cannot fight. Returns
 //                        { ok, why, t, margin, k, resets, carried, lava }; each() is called after every step and
 //                        may return false to stop. The class is the tanker again when it is done. A course of the Yard that
 //                        starts over is begun again, at most 3 times (resets); one of the test world has then failed.
 //                        With world "tower" it is a section of the Lava Tower, its foes away (with foes true they are there, not fought, and
 //                        each ledge is climbed between two of a spitter's shots), to its last point; one sent back has failed.
+//                        foes may be a function too: foes(k) is then the way to go in place of the section's, its foes there, and no shot is waited
+//                        for. At a point of it with kill, the type of an enemy, the nearest of that type is killed with light attacks first.
+//                        on is for one climb of several sections: the section is gone through from the landing the climb has come to, nothing begun
+//                        anew and the class as it is. on is then what rehearse(k) gave for the section, which begins it over and over: so ask that first.
 //                        late is how many seconds they stand on the pad first, so that what moves is met at another moment (t leaves them out).
 //                        carried is how often a stream took them back past the point they left, to go from there again (at most 6).
 //                        lava is the least margin to the tower's lava on the way: the seconds it would take to their feet at its speed.
@@ -130,12 +134,14 @@ export const K = `
       else { seek(nx, a); if (edge()) tap("jump"); }
       return true; };
   };
-  const drive = (cls, id, each, world = "course", late = 0, foes = false) => {
+  // the openings of each leg of the course k past a stream, null for every other
+  const rehearse = (k) => k.way.map((q, i) => q.how === "dash" && walls().some((b) => lane().u(k.way[i - 1]) < lane().u({ x: b.base.x0, z: b.base.z0 })) ? openings(k, i - 1) : null);
+  const drive = (cls, id, each, world = "course", late = 0, foes = false, on = null) => {
     const B0 = (world === "tower" ? DF.genTower() : DF.COURSE_WORLDS[world]()).blocks;
     const place = (q) => { const b = w.blocks[q.b], b0 = B0[q.b]; return { x: q.x + b.x0 - b0.x0, y: q.y + b.y1 - b0.y1, z: q.z + b.z0 - b0.z0 }; };
     const off = (b, x, z) => Math.hypot(Math.max(b.x0 - x, 0, x - b.x1), Math.max(b.z0 - z, 0, z - b.z1)), gap = (a, b) => Math.max(b.x0 - a.x1, a.x0 - b.x1, b.z0 - a.z1, a.z0 - b.z1);
-    still(); DF.setClass(cls); let k = course(id, world); const open = k.way.map((q, i) => q.how === "dash" && walls().some((b) => lane().u(k.way[i - 1]) < lane().u({ x: b.base.x0, z: b.base.z0 })) ? openings(k, i - 1) : null); if (open.some((q) => q)) k = course(id, world); if (late) run(late);
-    const way = k.way, margin = [Infinity, Infinity, Infinity]; let why = "", t = 0, me = p, resets = 0, carried = 0, lava = Infinity;
+    still(); if (!on) DF.setClass(cls); let k = on ? w.tower.secs[cur() && G.climb.at] : course(id, world); const open = on || rehearse(k); if (!on && open.some((q) => q)) k = course(id, world); if (late) run(late);
+    const way = typeof foes === "function" ? foes(k) : k.way, margin = [Infinity, Infinity, Infinity]; let why = "", t = 0, me = p, resets = 0, carried = 0, lava = Infinity;
     // how far the top of b goes up and down from its middle, and the top at its highest and lowest
     const amp = (b) => (b.mv && b.mv.ax === "y" ? Math.abs(b.mv.amp) : 0), top = (b) => (amp(b) ? b.mv.hi : b.y1), least = (a, b) => top(a) + amp(a) - (top(b) - amp(b)) - 0.2 * (amp(a) + amp(b));
     if (k.foes && !foes) { G.enemies = []; if (G.course) G.course.trap = null; }
@@ -149,7 +155,7 @@ export const K = `
       if (q.how === "bob") while (n++ < 900) { const h = place(way[i - 1]); if (!p.air && p.on && p.on.y1 - b.y1 >= least(p.on, b) && p.on.dy - b.dy > 0) break;
         still(); if (Math.hypot(h.x - p.x, h.z - p.z) > 0.3) { cam.yaw = Math.atan2(h.x - p.x, h.z - p.z); down("fwd"); } if (!frame()) break; }
       // past a spitter there to be passed (foes), each climb is begun just after a shot, with the next one 2 s off or more, and that is waited for on the middle of the ledge, the guard up and toward it
-      if (foes && q.how === "grab") while (n++ < 900) { if (!p.air && p.state === "free" && !G.projs.length && G.enemies.every((e) => !e.def.ranged || !e.aware || (e.cd > 1.3 && e.state === "chase"))) break; const h = place(way[i - 1]), e = G.enemies.find((o) => o.def.ranged && o.aware); still(); if (Math.hypot(h.x - p.x, h.z - p.z) > 0.4) { cam.yaw = Math.atan2(h.x - p.x, h.z - p.z); down("fwd"); } else if (e) { cam.yaw = Math.atan2(e.x - p.x, e.z - p.z); down("guard"); } if (!frame()) break; }
+      if (foes === true && q.how === "grab") while (n++ < 900) { if (!p.air && p.state === "free" && !G.projs.length && G.enemies.every((e) => !e.def.ranged || !e.aware || (e.cd > 1.3 && e.state === "chase"))) break; const h = place(way[i - 1]), e = G.enemies.find((o) => o.def.ranged && o.aware); still(); if (Math.hypot(h.x - p.x, h.z - p.z) > 0.4) { cam.yaw = Math.atan2(h.x - p.x, h.z - p.z); down("fwd"); } else if (e) { cam.yaw = Math.atan2(e.x - p.x, e.z - p.z); down("guard"); } if (!frame()) break; }
       if (q.how === "sway") while (n++ < 900) { const h = place(way[i - 1]), d = Math.hypot(h.x - p.x, h.z - p.z); if (!p.air && p.state === "free" && d < 0.5 && Math.abs(across(b) - lane().v(p)) <= 1 && calm() && open_(b)) break;
         still(); if (d > 0.2) { cam.yaw = Math.atan2(h.x - p.x, h.z - p.z); down("fwd"); } if (!frame()) break; }
       n = 0;
@@ -168,10 +174,13 @@ export const K = `
           if (DF.supportAt(w, p.x + ux * 0.3, p.z + uz * 0.3, p.y + 0.01).y < p.y - J.step || (a.y > p.y + J.step && off(b, p.x, p.z) <= (p.on && gap(p.on, b) < 0.05 ? 1.5 : 0.75))) tap("jump"); }
         if (!frame()) break; }
       if (back && carried++ < 6) { i -= 2; continue; }
+      if (ok && q.kill) { const far = (e) => Math.hypot(e.x - p.x, e.z - p.z), e = G.enemies.filter((o) => o.type === q.kill).sort((x, y) => far(x) - far(y))[0], dead = () => !e || e.dead || e.state === "dead"; n = 0;
+        while (!dead() && n++ < 1200) { still(); if (e.aware) { cam.yaw = Math.atan2(e.x - p.x, e.z - p.z); if (far(e) > 1.6) down("fwd"); if (far(e) < 2.4 && n % 8 === 0) tap("light"); } if (!frame()) break; }
+        if (!dead()) { ok = false; if (G.player === me) why = i + " " + q.kill + " lives"; } }
       if (!ok && !why) why = i + " " + q.how + (G.player !== me ? " reset" : " stuck");
       if (world === "yard" && G.player !== me && resets < 3) { resets++; why = ""; me = cur(); i = 0; } }
     // who comes down on the last point has their landing taken a step later (towerUpdate is before the player's own)
-    still(); if (G.climb && !why) step(); DF.setClass("tanker"); cur();
+    still(); if (G.climb && !why) step(); if (!on) DF.setClass("tanker"); cur();
     return { ok: !why, why, t, margin, k, resets, carried, lava };
   };
 `;

@@ -242,8 +242,10 @@ function towerSway(c, from, to) {
 //   ground of a husk's, which keeps to its level. From its first room the way goes to the
 //   other side than the Yard's does. Its walls are high for its doors: one going down can
 //   be stood on, as high as a jump from the floor takes the feet (JUMP.h), and jumped from,
-//   so the hands get to 2 * JUMP.h + JUMP.reach, 4.2 m, and the walls are 0.5 m over that.
-//   A door is as high and goes its height into the floor, which deep must hold;
+//   so off one door the hands get to 2 * JUMP.h + JUMP.reach, 4.2 m, and the walls are 0.5 m
+//   over that. A second door after the first could give 5.5 m by the same sum, but searches
+//   got to none at 30 and 60 steps a second (height.md). A door is as high and goes its
+//   height into the floor, which deep must hold;
 // - a porch, as wide as the maze, so long that nobody gets back from the first ledge onto the
 //   maze's walls;
 // - ledges, n of them, gap metres apart and as long as what is left allows, each as much over
@@ -319,19 +321,21 @@ function towerMaze(c, from, to) {
 }
 
 // The sections in order, easiest first: { id, name, v, build }. name is its sign, with its
-// number; v how fast the lava rises under it, m/s; build(c, from, to) puts it down in its
+// number; v how fast the lava rises under it, m/s, faster in each than in the last and so
+// slow in the last that its three enemies can be killed on the way with 5 s to spare (t78
+// holds both: lower the ones before it with it); build(c, from, to) puts it down in its
 // lane's axes (courseKit's tools), u from 0 at the edge of the landing it leaves to
 // TOWER.side - TOWER.land at the next one's, heights counted from the first. from and to
 // are those landings' blocks. It must start its way on one and end it on the other, and
 // join them by blocks of its own all the way. What it returns may have foes, spawns in
 // the map's places and heights (c.L.at, c.L.oy).
 const TOWER_SECTIONS = [
-  { id: "stones", name: "1 Stones", v: 0.2, build: towerStones },
+  { id: "stones", name: "1 Stones", v: 0.18, build: towerStones },
   { id: "corridor", name: "2 Corridor", v: 0.2, build: towerRush },
-  { id: "bob", name: "3 Bobbing platforms", v: 0.2, build: towerBob },
-  { id: "ropes", name: "4 Ropes and wall runs", v: 0.2, build: towerRopes },
-  { id: "bridge", name: "5 Swaying bridge", v: 0.2, build: towerSway },
-  { id: "maze", name: "6 Door maze", v: 0.2, build: towerMaze },
+  { id: "bob", name: "3 Bobbing platforms", v: 0.22, build: towerBob },
+  { id: "ropes", name: "4 Ropes and wall runs", v: 0.24, build: towerRopes },
+  { id: "bridge", name: "5 Swaying bridge", v: 0.26, build: towerSway },
+  { id: "maze", name: "6 Door maze", v: 0.28, build: towerMaze },
 ];
 
 // The tower of the sections of list, courseWorld's shape with no course, a doorway to the

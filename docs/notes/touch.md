@@ -184,8 +184,14 @@
   boss box and the stick area, and the prompt's spots must clear it.
 - **The Lava Tower's climb** (`height.md`) has no score and no boss bar, so `HUD_BOXES`
   puts `#climb`, the timer and the lava's distance in one row, in the `score` box, and
-  `#climbMore`, the difference, the best and the section in three lines of 17 px, in the
-  `boss` box. `place()` gives `#climb` the class `side` too, which makes its letters 14 px
+  `#climbMore`, the section, the best and the difference in three lines of 17 px, in the
+  `boss` box. The longest is first and the shortest last (`order`, under touch only), as a
+  landing's sign is drawn beside the lowest line: with the section last it ran under that
+  line on three phones (`pixel-9`, `pixel-5`, `fold-7-cover`). t76 "the sign and the lines"
+  reads it on every device, for the camera as a landing is begun at; a camera turned by hand
+  can still bring a sign under a line. It asks the sections' signs alone: at the foot the
+  doorway's own, "To the test world", still touches the section's line on those three
+  phones and the lava's on `ipad-pro-13`. `place()` gives `#climb` the class `side` too, which makes its letters 14 px
   for the 136 px row. `refresh()` draws TOOL and ABILITY empty there (`noKit()`).
   t76 reads the longest texts against the buttons on every device and at 498 by 280.
 - The co-op partner's bar (`#mateBar`, 4 px, 1 px under the vitals) ends

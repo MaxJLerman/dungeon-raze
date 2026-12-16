@@ -1222,6 +1222,14 @@
         line-height: 17px;
         letter-spacing: 0.04em;
       }
+      /* the longest line first and the shortest last: a landing's sign hangs beside the
+         lowest one */
+      body.touch #climbSec {
+        order: -1;
+      }
+      body.touch #climbSplit {
+        order: 1;
+      }
       .vig {
         position: absolute;
         inset: 0;

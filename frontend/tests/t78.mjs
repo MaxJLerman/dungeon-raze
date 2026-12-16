@@ -3,12 +3,13 @@
 // a landing, nowhere to stand for good and every obstacle seen before it can hit. Then what is
 // a section's own: the corridor's sizes beside the Yard's, the bobbing platforms' jumps, the
 // ropes' and the wall runs' sizes and landings, the bridge's gusts and balls, and the maze's
-// ways, walls and foes. And what the tower costs.
+// ways, walls and foes. And the whole: the lava's speeds, a climb from the foot to the top in one go,
+// and what the tower costs.
 // Run with: JUMP=1 SCRIPT=$PWD/frontend/tests/t78.mjs node frontend/test.mjs smoke
 // That is all of it, ten to fourteen minutes. SECTION=<id> (stones, corridor, bob, ropes, bridge or maze) before it
 // asks one section alone: its classes, the landings at both its ends and the way past each, its
 // own steps and its screenshots. It takes under a minute, and about four for stones and corridor,
-// as the stones' flights are most of it. It leaves out "asked rightly", which tries the search
+// as the stones' flights are most of it. It leaves out the whole climbs and "asked rightly", which tries the search
 // itself, so run it whole before a commit. RATES=both flies past the landings at 30 steps a second
 // and at 60, not only at the nearer of the two: twenty minutes, for a change to how a jump goes.
 // Then look at frontend/shots/t78-corridor.png (from its pad: the way in is plain, and a wall
@@ -54,12 +55,21 @@ export const K = COURSE + `
   // the rooms got to from the room from through real doors alone, none of but, by how many doors it takes, as a Map from each to the one before it
   const reach = (from, but = []) => { const was = new Map([[from, null]]); for (const q of was.keys()) for (const d of Object.values(q.doors)) if (d.kind === "real" && d.to && !was.has(d.to) && !but.includes(d.to)) was.set(d.to, q); return was; };
   // on keys alone through each of the points { x, z } in turn, at a sprint if so: the seconds it took, or -1 if one was not got to. each() is called at every step
-  const goTo = (list, { sprint = false, each = () => {}, clock = null } = {}) => { let n = 0; for (const a of list) { let i = 0; while (i++ < 600 && Math.hypot(a.x - p.x, a.z - p.z) > 0.3) { still(); cam.yaw = Math.atan2(a.x - p.x, a.z - p.z); down("fwd"); if (sprint) down("sprint"); const t0 = performance.now(); step(); if (clock) clock(performance.now() - t0); n++; each(); } if (i > 600) { still(); return -1; } } still(); return n / 60; };
+  const goTo = (list, { sprint = false, each = () => {} } = {}) => { let n = 0; for (const a of list) { let i = 0; while (i++ < 600 && Math.hypot(a.x - p.x, a.z - p.z) > 0.3) { still(); cam.yaw = Math.atan2(a.x - p.x, a.z - p.z); down("fwd"); if (sprint) down("sprint"); step(); n++; each(); } if (i > 600) { still(); return -1; } } still(); return n / 60; };
   // the same at a walk with the camera behind, as one who plays
   const walked = (list) => { for (const a of list) for (let i = 0; i < 600 && Math.hypot(a.x - p.x, a.z - p.z) > 0.25; i++) { still(); const d = Math.atan2(a.x - p.x, a.z - p.z) - cam.yaw, t = Math.atan2(Math.sin(d), Math.cos(d)); cam.yaw += Math.sign(t) * Math.min(Math.abs(t), 0.05); if (Math.abs(t) < 0.4) down("fwd"); step(); DF.camUpdate(1 / 60); } still(); };
   const inRoom = (m, q, dx = 0, dz = 0) => { at(q.x + dx, m.L.y + m.floor, q.z + dz, m.L.yaw); p.state = "free"; p.hp = p.maxHp; };
   const BAD = (c) => Object.keys(c).filter((k) => c[k] !== true), told = (c, out) => ({ pass: BAD(c).length === 0, bad: BAD(c), ...out });
   const gapOf = (a, b) => Math.hypot(Math.max(b.x0 - a.x1, a.x0 - b.x1, 0), Math.max(b.z0 - a.z1, a.z0 - b.z1, 0));
+  // each section's slowest time by class, which the most its v may be is worked out from
+  const TOOK = (window.__t78 = window.__t78 || {}), took = (id, cls, t) => { const q = (TOOK[id] = TOOK[id] || {}); q[cls] = Math.max(q[cls] || 0, t); };
+  // f() with the game's chances drawn from a seed, so the same on every run
+  const seeded = (seed, f) => { const was = Math.random; Math.random = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648; try { return f(); } finally { Math.random = was; } };
+  // the way through the maze with its spitter killed, from its own ledge, and with husks both of them too, each from the room before its door, so into both dead ends and back: for drive's foes
+  const fights = (husks) => (k) => { const i = w.tower.secs.indexOf(k), m = mazeOf(i), way = [...k.way], at_ = (q) => way.findIndex((o) => near(o.x, q.x) && near(o.z, q.z)), pt = (q, more) => ({ ...way[at_(m.start)], x: q.x, z: q.z, how: "walk", ...more });
+    if (husks) for (const post of m.posts) { const from = Object.values(post.doors).find((d) => d.kind === "real").to, tree = reach(from, m.posts), fork = [...tree.keys()].find((q) => at_(q) >= 0), leg = []; for (let q = tree.get(fork); q; q = tree.get(q)) leg.push(q);
+      way.splice(at_(fork) + 1, 0, ...leg.map((q) => pt(q)), pt(from, { kill: "husk" }), pt(from), ...leg.slice(0, -1).reverse().map((q) => pt(q)), pt(fork)); }
+    const e = k.foes.find((f) => f.type === "spit"), b = DF.supportAt(w, e.x, e.z, e.lv + 0.01).b; way.splice(-2, 0, { ...way[way.length - 1], b: w.blocks.indexOf(b), x: e.x, y: b.y1, z: e.z, how: "sprintjump", kill: "spit" }); return way; };
   const missing = (id) => (SEC.includes(id) ? null : { pass: false, why: id + " is not found" });
 `;
 // The search of "no way across": past(cls, i) is how the class gets from section i onto something of a later one, of the core or of a later
@@ -178,10 +188,10 @@ const look = (name, body, pitch) => ({
 });
 
 // the steps that are one section's own, by its id, and those of no section, which a run of one leaves out
-const OWN = { corridor: ["the corridor"], bob: ["the bobbing platforms"], ropes: ["the runs"], bridge: ["the bridge's times"], maze: ["the maze", "over the maze", "the maze's foes", "the spitter", "a death in the maze"] };
+const OWN = { corridor: ["the corridor"], bob: ["the bobbing platforms"], ropes: ["the runs"], bridge: ["the bridge's times"], maze: ["the maze with a fight", "the maze", "over the maze", "the maze's foes", "the spitter", "a death in the maze"] };
 const asked = ({ name }) => {
   const shot = name.startsWith("look at ") && name.slice(8).split("-")[0], own = Object.keys(OWN).find((id) => OWN[id].includes(name));
-  return !ONLY || (name !== "no way across, asked rightly" && (shot || own || ONLY) === ONLY);
+  return !ONLY || (name !== "no way across, asked rightly" && !name.startsWith("a whole climb") && (shot || own || ONLY) === ONLY);
 };
 export default [
   step("the sections", `
@@ -193,10 +203,30 @@ export default [
     step("every class, " + cls, `
     // from four moments of what moves, spread over the bridge's 10 s turn, the longest there is, so that they fall apart in its gusts' 5 s and a bobbing platform's 6 s too (no more than 0.35 of any of the three between two of them): each section's times, its slowest (what its v is set from) and its least margin
     const c = {}, out = {}, v = DF.TOWER_SECTIONS.map((s) => s.v);
-    for (const [i, id] of PARTS) { const s = []; let margin = Infinity; for (const late of [0, 2.5, 4.25, 6.75]) { const r = drive("${cls}", id, null, "tower", late); s.push(r.why || +r.t.toFixed(1)); margin = Math.min(margin, r.lava);
+    for (const [i, id] of PARTS) { const s = []; let margin = Infinity; for (const late of [0, 2.5, 4.25, 6.75]) { const r = drive("${cls}", id, null, "tower", late); s.push(r.why || +r.t.toFixed(1)); margin = Math.min(margin, r.lava); if (r.ok) took(id, "${cls}", r.t);
         c[id + " from " + late] = r.ok && r.carried === 0 && G.climb.at === i + 1 && G.climb.secs[i].backs === 0; }
       c[id + " margin"] = margin >= 5 && margin < Infinity; out[id] = { s, slowest: Math.max(...s), "margin s": +margin.toFixed(1), "margin m": +(margin * v[i]).toFixed(1) }; }
     return told(c, out);`),
+  ),
+  step("the maze with a fight", `
+    // each class through section 6 with its foes killed by its own light attacks, three times with other chances, of which a shot may knock it off a ledge once: the spitter alone, on the way that is right, and both husks too, so into both dead ends: 5 s or more to the lava at every moment then too
+    const no = missing("maze"); if (no) return no; const c = {}, out = {}; quiet(() => { for (const cls of ALL) for (const [how, husks] of [["spitter", false], ["all", true]]) { const s = []; let margin = Infinity, hp = 1, won = 0;
+      for (const seed of [1, 2, 3]) { const r = seeded(seed, () => drive(cls, "maze", () => { hp = Math.min(hp, G.player.hp / G.player.maxHp); }, "tower", 0, fights(husks))); s.push(r.why || +r.t.toFixed(1)); if (!r.ok || !G.climb.done || G.climb.secs[N - 1].backs) continue; won++; margin = Math.min(margin, r.lava); if (!husks) took("maze", cls, r.t); }
+      c[how + " " + cls] = won >= 2; c[how + " " + cls + " margin"] = margin >= 5 && margin < Infinity; out[how + " " + cls] = { s, "margin s": +margin.toFixed(1), health: Math.round(100 * hp) + "%" }; } });
+    return told(c, out);`),
+  step("the lava's speeds", `
+    // each section's is faster than the one before, and no faster than lets it come to the next landing in k times the slowest class's time, k from 2 in the first to 1.6 in the last: that is 17 m, as it waits 8 m under the landing it leaves
+    const c = {}, out = {}, S_ = DF.TOWER_SECTIONS, up_ = DF.LAVA.under + DF.TOWER.rise; S_.forEach((s, i) => { c[s.id + " faster"] = !i || s.v > S_[i - 1].v; });
+    for (const [i, id] of PARTS) { const k = 2 - (0.4 * i) / (N - 1), t = Math.max(...Object.values(TOOK[id] || {})), most = up_ / (k * t); out[id] = { v: S_[i].v, most: +most.toFixed(3), k: +k.toFixed(2), slowest: +t.toFixed(1) }; c[id + " at most"] = Object.keys(TOOK[id] || {}).length === ALL.length && S_[i].v <= most; }
+    return told(c, out);`),
+  ...["tanker", "ranger"].map((cls) =>
+    step("a whole climb, " + cls, `
+    // from the foot to the top in one climb, nothing begun anew between two sections: the spitter killed on the way, both husks left asleep
+    const c = {}, out = {}; quiet(() => { still(); DF.enterCourse(); DF.climbsDrop(); DF.setClass("${cls}"); const legs = SEC.map((id) => rehearse(course(id, "tower"))); DF.enterTower(); DF.show("play"); cur(); const C = G.climb; let steps = 0, least = Infinity; c.kept = C.practice === false && C.at === 0;
+      for (const [i, id] of SEC.entries()) { const r = seeded(i + 1, () => drive("${cls}", id, () => { if (C.live) steps++; }, "tower", 0, id === "maze" && fights(false), legs[i])); out[id] = r.why || [+r.t.toFixed(1), +r.lava.toFixed(1)]; steps++; least = Math.min(least, r.lava); c[id] = r.ok && G.climb === C && C.at === i + 1; if (!c[id]) break; }
+      c.top = C.done && !C.live && C.at === N; c.clean = C.secs.every((s) => s.backs === 0 && s.t > 0); c.sum = near(C.t, C.secs.reduce((t, s) => t + s.t, 0), 1e-9) && near(C.t, steps / 60, 1e-6); out.time = DF.climbClock(C.t, true); out["margin s"] = +least.toFixed(1); out["18 of them"] = DF.climbClock((C.t * 18) / N, false); c.margin = least >= 5;
+      const all_ = DF.climbsAll(), k = all_[0]; c.record = all_.length === 1 && !DF.climbOpen() && k.at === C.began && k.done && k.t === C.t && k.n === N && k.cls.join() === "${cls}" && JSON.stringify(k.secs) === JSON.stringify(C.secs); c.best = DF.climbBest(DF.TOWER.lay).climb.at === C.began;
+      DF.enterCourse(); DF.climbsDrop(); }); DF.setClass("tanker"); climb(0); return told(c, out);`),
   ),
   step("a landing is safe", `
     const c = {}, out = { spots: 0 };
@@ -428,8 +458,8 @@ export default [
       // got to from the second ledge by a jump and killed with light attacks alone, and with heavy ones alone, by the Tanker's blade, the shortest, and each other class's own
       for (const cls of ALL) for (const blow of ["light", "heavy"]) { DF.setClass(cls); e = go_(); const a = ledges[1], o = w.blocks.find((b) => b.sec === i && b.y1 === e.lv), [mx, mz] = mid(o); at(a.x, a.y, a.z, L.yaw); p.state = "free"; let on = -1; const t = run(25, (k) => { dry(); p.hp = p.maxHp; still(); if (e.dead || e.state === "dead") return false; if (on < 0 && p.on === o && !p.air) on = k / 60; if (on < 0) { const dx = Math.max(o.x0 + 0.6, Math.min(o.x1 - 0.6, p.x)) - p.x, dz = Math.max(o.z0 + 0.6, Math.min(o.z1 - 0.6, p.z)) - p.z; cam.yaw = Math.atan2(dx, dz); down("fwd"); down("sprint"); if (!p.air && p.on && DF.blockFar(p.on, p.x + Math.sin(cam.yaw) * 0.3, p.z + Math.cos(cam.yaw) * 0.3) > 0) tap("jump"); }
           else { const d = Math.hypot(e.x - p.x, e.z - p.z); cam.yaw = Math.atan2(e.x - p.x, e.z - p.z); if (d > 1.6) down("fwd"); if (d < 2.4 && k % 8 === 0) tap(blow); } }) / 60; out[blow + " kills, " + cls] = [+on.toFixed(1), +t.toFixed(1)]; c[blow + " kills, " + cls] = on > 0 && (e.dead || e.state === "dead"); }
-      // and the section can be got through with every foe there and none fought. The spitter's gaps are drawn by chance, and about one climb in twenty is hit all the same, so a class has three goes; the last number is how many it took
-      for (const cls of ALL) { let hp = 0, go = 0, r; do { r = drive(cls, "maze", () => { hp = G.player.hp / G.player.maxHp; }, "tower", 0, true); } while (!r.ok && ++go < 3); out["with foes " + cls] = r.why || [+r.t.toFixed(1), Math.round(100 * hp) + "% health", go + 1]; c["with foes " + cls] = r.ok && G.climb.at === i + 1; } });
+      // and the section can be got through with every foe there and none fought. The spitter's gaps are drawn by chance, and who waits for them too long is caught by the lava (about three goes in ten) or now and then knocked off, so a class has five goes; the last two numbers are the least time left to the lava and the go it was
+      for (const cls of ALL) { let hp = 0, go = 0, r; do { r = seeded(go + 1, () => drive(cls, "maze", () => { hp = G.player.hp / G.player.maxHp; }, "tower", 0, true)); } while (!r.ok && ++go < 5); out["with foes " + cls] = r.why || [+r.t.toFixed(1), Math.round(100 * hp) + "% health", +r.lava.toFixed(1) + " s", go + 1]; c["with foes " + cls] = r.ok && G.climb.at === i + 1; } });
     DF.setClass("tanker"); climb(0); return told(c, out);`),
   step("a death in the maze", `
     // a husk's blow kills: the death screen in the tower's words, the timer running on over it, then landing 5 with one send-back and everything anew
@@ -438,15 +468,16 @@ export default [
       const t1 = G.climb.t; DF.respawn(); DF.show("play"); cur(); const q = w.tower.lands[i].pad; c.back = G.player !== me && near(p.x, q.x) && near(p.z, q.z) && p.y === q.y && p.hp === p.maxHp && G.climb.at === i && G.climb.secs[i].backs === 1 && G.climb.t === t1; run(1); c.on = G.climb.live && near(G.climb.t, t1 + 1, 0.02); c.anew = G.enemies.length === 3 && G.enemies.every((o) => !o.aware && (!o.door || DF.doorShut(o.door))) && own(i).filter((b) => b.door === "real").every((b) => DF.doorShut(b)); });
     climb(0); return told(c, out);`),
   step("cost", `
-    // what a frame draws from each landing, the player's figure and the section's foes in it, every eighth of a turn round (along and back among them), and a step of the game and the camera in each
-    // section, walked from each point of its way (the steps are reported, not judged: 0.15 ms on average is the budget)
-    const c = {}, out = {}; let sum = 0, n = 0;
-    for (const i of ENDS) { let most = 0, along = 0; for (let k = 0; k < 8; k++) { climb(i); DF.towerFoes(); run(0.5); cam.yaw = w.tower.lands[i].pad.yaw + (k * Math.PI) / 4; cam.pitch = 0.25; for (let j = 0; j < 120; j++) DF.camUpdate(1 / 60); DF.render(); const d = DF.R.stats.draws; most = Math.max(most, d); if (!k) along = d; } out["draws at " + i] = { along, most }; c["draws at " + i] = most <= 120; }
-    for (const [i, id] of PARTS) { let t = 0, m = 0, top = 0; climb(i); const way = w.tower.secs[i].way; for (let k = 0; k + 1 < way.length; k++) { const a = way[k], b = way[k + 1]; DF.towerBack(); cur(); at(a.x, a.y, a.z, Math.atan2(b.x - a.x, b.z - a.z)); down("fwd");
-        for (let j = 0; j < 30; j++) { const t0 = performance.now(); DF.update(1 / 60); DF.camUpdate(1 / 60); const d = performance.now() - t0; t += d; m++; top = Math.max(top, d); } still(); } out["step in " + id] = { mean: +(t / m).toFixed(3), most: +top.toFixed(2) }; sum += t; n += m; }
-    // and the maze walked from its door to the porch in one go, its foes asleep, as it is played: the worst step is a door's
-    if (PARTS.some(([, id]) => id === "maze")) { const i = SEC.indexOf("maze"), way = (climb(i), w.tower.secs[i].way.slice(0, -4)); let t = 0, m = 0, top = 0; for (let k = 0; k < 3; k++) { climb(i); DF.towerFoes(); goTo(way, { each: () => {}, clock: (d) => { t += d; m++; top = Math.max(top, d); } }); } out["maze walked"] = { mean: +(t / m).toFixed(3), most: +top.toFixed(2) }; }
-    out["step, all"] = +(sum / n).toFixed(3); climb(0); return told(c, out);`),
+    // what a frame draws, the player's figure and the section's foes in it: from each landing every eighth of a turn round, and from three places of each section's way along it, back and to both sides, each looking
+    // up, along and down as far as the camera goes. And a step of the game, and the camera's beside it, in each section as the Tanker goes through it with its foes (the maze's spitter killed and both husks asleep, and then all three killed):
+    // 0.15 ms on average is the budget of the game's step. The camera's is the dearer by walls; the two together fail over 0.3. The worst step of the maze is a door's, once a husk is awake
+    const c = {}, out = {}, PITCH = { up: -0.3, along: 0.25, down: 1.15 }; let sum = 0, all_ = 0, n = 0;
+    const draws = (name, put, turns) => { const q = {}; for (const [how, pitch] of Object.entries(PITCH)) { q[how] = 0; for (let k = 0; k < turns; k++) { const yaw = put() + (k * 2 * Math.PI) / turns; cam.yaw = yaw; cam.pitch = pitch; for (let j = 0; j < 90; j++) DF.camUpdate(1 / 60); DF.render(); q[how] = Math.max(q[how], DF.R.stats.draws); } } out[name] = q; c[name] = Object.values(q).every((d) => d > 0 && d <= 120); };
+    for (const i of ENDS) { climb(i); DF.towerFoes(); run(0.5); draws("draws at " + i, () => w.tower.lands[i].pad.yaw, 8); }
+    for (const [i, id] of PARTS) for (const part of [0.25, 0.5, 0.75]) { climb(i); DF.towerFoes(); run(0.5); const way = w.tower.secs[i].way, a = way[Math.round(part * (way.length - 1))]; draws("draws in " + id + " " + part, () => { const b = w.blocks[a.b]; at(a.x, b.y1, a.z, F(i).yaw); p.state = "free"; return F(i).yaw; }, 4); }
+    const update = DF.update; quiet(() => { for (const [i, id, husks] of PARTS.flatMap((q) => (q[1] === "maze" ? [q, [...q, true]] : [q]))) { climb(i); const name = "step in " + id + (husks ? ", all fought" : ""), legs = rehearse(w.tower.secs[i]); climb(i); DF.towerFoes(); let t = 0, both = 0, m = 0, top = 0, r; DF.update = (dt) => { const t0 = performance.now(); update(dt); const t1 = performance.now(); DF.camUpdate(dt); const d = performance.now() - t0; t += t1 - t0; both += d; m++; top = Math.max(top, d); };
+        try { r = seeded(2, () => drive("tanker", id, null, "tower", 0, id === "maze" && fights(!!husks), legs)); } finally { DF.update = update; } out[name] = { mean: +(t / m).toFixed(3), "with the camera": +(both / m).toFixed(3), most: +top.toFixed(1) }; c[name] = r.ok && t > 0 && t / m <= 0.15 && both / m <= 0.3; sum += t; all_ += both; n += m; } });
+    out["step, all"] = [+(sum / n).toFixed(3), +(all_ / n).toFixed(3)]; climb(0); return told(c, out);`),
   look("corridor", `climb(SEC.indexOf("corridor")); run(2.2);`, 0.22),
   look("corridor-in", `const s = climb(SEC.indexOf("corridor")), q = s.way.filter((o) => o.how === "dash")[3]; at(q.x, q.y, q.z, F(SEC.indexOf("corridor")).yaw); run(1.5);`, 0.25),
   look("corridor-blades", `const i = SEC.indexOf("corridor"), L = F((climb(i), i)), [x, z] = L.at(37, 0); run(1); at(x, L.y + 4.5, z, L.yaw); run(0.6);`, 0.25),
