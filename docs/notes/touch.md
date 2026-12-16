@@ -87,7 +87,8 @@
   tap, so it picks no row; on a phone held sideways (`max-height: 420px`)
   its heading and gaps shrink so the list keeps two and a half rows or more
   above Random and Stay out (t14). On the ledger (`score.md`) it closes the ledger
-  (`ledgerClose()`, play; nothing inside its guard) and arms another. On the leaving question
+  (`ledgerClose()`, play; nothing inside its guard) and arms another. On the Lava Tower's question
+  (`climb`, `height.md`, built as the gate's) it is Stay out (`climbAnswer("out")`, nothing inside its guard) and arms another. On the leaving question
   (`abandon`, `zones.md`) it is Keep fighting (`abandonAnswer(false)`,
   back to the pause or death screen) and arms another. From the
   pause, dead and win screens it only arms another, and from a menu it goes
@@ -115,9 +116,13 @@
   the stick in the SVG only then. `place()` sizes the prompt and the card.
 - **The second prompt.** At the library's lectern the same box shows `TAP`
   and `Read the ledger`, and a tap on it is Interact, which opens the
-  ledger (`zones.md`): `promptUp` holds at a plaque or at the lectern
+  ledger (`zones.md`): `promptUp` holds at a plaque or at a lectern
   (`plaqueAt() || lecternAt()`), so the box takes the finger only while
-  one of them shows. The box is `clamp(W * 0.3, 150, 240)` wide and the
+  one of them shows. The test world's lectern shows `TAP Read the climbs`
+  in the same box and the same way (`height.md`, "The ledger of climbs"; t77
+  taps it on every device, and holds the finger past the guard); the screen
+  it opens has the run ledger's press gate, and the touch Back gesture
+  closes it. The box is `clamp(W * 0.3, 150, 240)` wide and the
   longer text is wider than that at 20 px (200 px on the smallest phone),
   so under touch the prompt is one line (`white-space: nowrap`, 8 px of
   padding each side) and the HUD fits its size to the box: from 20 px down
@@ -177,6 +182,18 @@
   `place()` gives `#score` the class `side` there. `layoutProblems` checks
   the box against the buttons, the prompt, the vitals, the map, pause, the
   boss box and the stick area, and the prompt's spots must clear it.
+- **The Lava Tower's climb** (`height.md`) has no score and no boss bar, so `HUD_BOXES`
+  puts `#climb`, the timer and the lava's distance in one row, in the `score` box, and
+  `#climbMore`, the section, the best and the difference in three lines of 17 px, in the
+  `boss` box. The longest is first and the shortest last (`order`, under touch only), as a
+  landing's sign is drawn beside the lowest line: with the section last it ran under that
+  line on three phones (`pixel-9`, `pixel-5`, `fold-7-cover`). t76 "the sign and the lines"
+  reads it on every device, for the camera as a landing is begun at; a camera turned by hand
+  can still bring a sign under a line. It asks the sections' signs alone: at the foot the
+  doorway's own, "To the test world", still touches the section's line on those three
+  phones and the lava's on `ipad-pro-13`. `place()` gives `#climb` the class `side` too, which makes its letters 14 px
+  for the 136 px row. `refresh()` draws TOOL and ABILITY empty there (`noKit()`).
+  t76 reads the longest texts against the buttons on every device and at 498 by 280.
 - The co-op partner's bar (`#mateBar`, 4 px, 1 px under the vitals) ends
   before the gap `g` (6 px or more) under the vitals, so the score row
   clears it with no change of place; t33 checks it on every device.

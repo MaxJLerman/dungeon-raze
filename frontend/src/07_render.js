@@ -1421,6 +1421,7 @@ function render() {
   drawBlocks();
   drawPieces();
   drawRise();
+  drawTowerLava();
   drawRopes();
   drawPadFx();
   R.trip(0, 0, 0);

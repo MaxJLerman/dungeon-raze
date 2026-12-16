@@ -12,7 +12,7 @@ a level of their own among blocks and take cover from a player out of their
 reach ("Enemies on their level"); and the classes' own moves among blocks and
 over gaps ("Classes' moves"). Two more projects were built on it, each with a design
 of its own: the air moves ("Air moves") and the obstacle pieces ("Obstacle pieces", "The
-Obstacle Yard").
+Obstacle Yard"). A third, built of both, is under way: "The Lava Tower".
 
 It is in every build, the published page too, since `feat/jump-live`
 (2026-12-12): the owner asked for it there to test it on a phone away from
@@ -24,7 +24,7 @@ number here is a first guess** until the owner's tuning line comes back.
 
 - **Height is asked only through the functions of `03h_blocks.js`,
   `06i_height.js`, the air moves' files, `06k_airmove.js`, `06l_wallrun.js`
-  and `06m_rope.js`, and the obstacle pieces' `06n_pieces.js`** (`supportAt`, `roomAt`, `blockWalk`, `sees3`, `levelOf`,
+  and `06m_rope.js`, the obstacle pieces' `06n_pieces.js` and the tower's `06o_tower.js`** (`supportAt`, `roomAt`, `blockWalk`, `sees3`, `levelOf`,
   `atkReaches`, `blowReaches`, `blowOpen`, `swingOpen`, `shotMeets`, `burstReaches` and the rest, below).
   Each answers as the flat world did when there are no blocks and the jump is off.
   - Every comparison of two heights outside those files goes through a band
@@ -37,7 +37,7 @@ number here is a first guess** until the owner's tuning line comes back.
     Inside them a comparison by hand is allowed, as the ledge's in `06i` and
     the wall run's `wallCovers` are, with `BLOCK_EPS` as its only tolerance, so
     a change to the band or its tolerance is made in those files alone.
-  - Outside `03h`, `06i`, `06j` and `06k` to `06n`, `w.blocks` is read only as a fast path for a
+  - Outside `03h`, `06i`, `06j` and `06k` to `06o`, `w.blocks` is read only as a fast path for a
     world without blocks (`w.blocks.length`), to draw the blocks (`07l`, `07n`), to
     pick those near the camera (`camEase`) or for the door a spawn names (`makeEnemy`). In a world without blocks every level
     is the floor's, 0 in every world built, so the band helpers answer there as
@@ -217,7 +217,9 @@ number here is a first guess** until the owner's tuning line comes back.
 - **Anything that puts the player somewhere calls `heightClear(p, y)`**, as
   `makePlayer`, `setClass`, `resetRun` and `respawn` do, or a flight or a block
   from the old place goes with them. `setClass` gives the height of what is
-  straight below them, the others the world's `spawnY`. **A rift is the exception**
+  straight below them, the others the world's `spawnY`. **`setClass` in a world of blocks leaves one
+  who is off the ground where they are:** they let go of a ledge, a wall or a rope (`airMoveDrop`) and the
+  flight goes on as it was, as what is below may be the lava. **A rift is another exception**
   (`riftBodies`): who goes through keeps their flight, so it does not call it and
   forgets by itself what must not go with them (`p.hazAt`, "Obstacle pieces").
 - **Flat moves of the player go through `bodyMove` in `playerUpdate` and through
@@ -751,11 +753,12 @@ over. Any world of blocks may place one: nothing here knows of a course.
   puts stones up and doors shut. `blocksWake(w, p)` (`06n_pieces.js`), in `update` just
   before `blocksStep`, is the one thing that sets one off. Ask a place at another time
   with `mvAt(b.mv, seconds since began)`, never with the clock itself.
-- **A falling stone**, `mv: { kind: "fall" }` (`FALLER`, first guesses), is set off by a player
+- **A falling stone**, `mv: { kind: "fall", depth }` (`FALLER`, first guesses), is set off by a player
   who stands on it (`p.on`) or hangs from it (`p.hang.b`), and by nothing else: not by one
   beside it, over it or running along its side. It holds for `shake` (0.5 s), falls at the
   player's own gravity to `depth` (5 m) under its place, and from `gone` (4 s) after its fall
-  began comes up over `up` (0.6 s). Then `began` is `null`, so one who still stands on it sets it
+  began comes up over `up` (0.6 s). One given a `depth` of its own sinks that far and comes back at the same speed (8.3 m/s), so over
+  `up * depth / FALLER.depth` (`fallAt(t, depth)`); it must be down by `gone`, which it is to 170 m. Then `began` is `null`, so one who still stands on it sets it
   off again.
   - **The player goes down with it**, on their feet or hanging, and can jump off at any
     moment: a block going down takes nothing off a jump. A course's kill height must be
@@ -926,8 +929,9 @@ over. Any world of blocks may place one: nothing here knows of a course.
   the map's. What builds it, `courseKit()`, is shared with the Obstacle Yard, and
   `courseWorld` makes the world of it (below).
 - **The doorway** to the Yard stands on the middle at `(0, 0, -8)`, 8 m behind the spawn
-  (`w.ways`, "The Obstacle Yard"). It is drawn and is no block, so the test world's blocks,
-  ropes, courses and other signs are as they were (t60 "the kit", by their hashes).
+  (`w.ways`, "The Obstacle Yard"), and the one to the Lava Tower at `(0, 0, 8)`, 8 m in front of it
+  and facing it, after it ("To the Lava Tower", "The Lava Tower"). They are drawn and are no block, so the test world's blocks,
+  ropes, courses and other signs are as they were (t60 "the kit", by their hashes), and each sign is last in `w.labels`. The lectern's block (the Lava Tower's ledger of climbs, below) is last in `w.blocks`, and the hash of the blocks is over those before it.
 - **`way`** is the line through it, `{ x, y, z, how, b }`: `how` is how to get to the
   point from the one before (`walk`, `sprint`, `jump`, `sprintjump`, `grab` or
   `wait`), `b` the index in `w.blocks` of what it stands on. A point on a moving
@@ -1133,13 +1137,15 @@ over. Any world of blocks may place one: nothing here knows of a course.
   - `c.hazard(h)` returns its index. A blade or a gun is at `u, v` (and `y`); a blade's `axle` is `"u"` or `"v"` and its `mv` as a
     block's; a gun's `yaw` is 0 along `u`, and a quarter turn is toward **-v**, as a yaw turns to the left. Wind has its box as
     `u0, u1, v0, v1` (and `y0, y1`) and its way as `du, dv`.
+  - A lane may lie at a height of its own, `courseLane(ox, oz, fx, fz, oy)`: every height given in it (a block's, a rope's, a sign's, a hazard's and a gun's `lv`) has `oy` added. The points of a `way`
+    and the marks are the map's. Both worlds' courses lie at 0.
 - **Doorways**: `w.ways`, `[{ x, y, z, yaw, to, text }]`, on both worlds. A player on the ground, at its level and within
   `COURSE_WAY.near` (1 m) of its middle, goes to the world `to` (a name of `COURSE_WORLDS`), to its spawn, at once (`wayUnder`, in `courseUpdate`).
-  Going through makes a fresh world and a fresh player, as `enterCourse` does. **Having arrived, no doorway takes the
+  Going through makes a fresh world and a fresh player, as `enterCourse` does; the one to the tower (`to: "tower"`) is not a world of `COURSE_WORLDS`: `towerGo` asks about a climb kept or goes in ("The Lava Tower"). **Having arrived, no doorway takes the
   player until they have let the move go once** (`G.course.came`, set in `courseUpdate` as they go through, kept by `courseReset`, cleared in any state
   once `moveInput()` is nothing, whether keys, a controller's stick or touch). Each doorway is straight behind its world's spawn, so without it one who
   holds Back goes to and fro every 1.3 s. Letting go while in the doorway is enough to go through. A world opened from a menu starts with it
-  clear. Still keep a doorway metres from every spawn and pad. `yaw` is the way its
+  clear. Arriving from the tower stands the player in front of its doorway (`towerLeave`), with `came` set. Still keep a doorway metres from every spawn and pad. `yaw` is the way its
   front looks. Its sign is 3.9 m over its foot.
 - **Lava**: a course with `lava: true` (from its `build`) has a pool drawn at its `kill` over its `box`, with sides of rock down to the floor. It is a drawing alone: what
   starts the player over is `kill`. Keep the box's sides off the planes of the course's outer walls, or the two flicker.
@@ -1193,7 +1199,7 @@ over. Any world of blocks may place one: nothing here knows of a course.
   - **Each cannon has a butt over the way from it**, 3.6 m high, so that nobody gets onto it: without one its balls would fly on for 36 m, over the stones' and the maze's lanes. The posts go down into the lava, so no block of them ends over it.
   - Left at every 0.1 s of the 10, at a walk and steering for the next plank's middle, four classes get across each gap at 85 of 100 moments or more; the rest are a ball met (about 5 moments each time one is fired) or the last of a
     gust and a plank going the other way. It is likely easy for who walks and waits, and hard for who sprints: a sprint jump goes 5 m and a plank is 3.
-- **4 `maze`** (`YARD_MAZE`): fifteen rooms 3.6 m square inside (4 m from middle to middle), in all 20.4 m long and 12.4 m wide, walls 3.2 m high and 0.4 m thick (the two outer ones run on from the pad past the end, 30 m, and the one by the bridge is 3.5 m high), 16 real doors and 9 fakes, over lava. From above, the pad at the bottom,
+- **4 `maze`** (`YARD_MAZE`; built by `mazeRooms`, which the Lava Tower's section 6 uses too): fifteen rooms 3.6 m square inside (4 m from middle to middle), in all 20.4 m long and 12.4 m wide, walls 3.2 m high and 0.4 m thick (the two outer ones run on from the pad past the end, 30 m, and the one by the bridge is 3.5 m high), 16 real doors and 9 fakes, over lava. From above, the pad at the bottom,
   `=` a real door, `x` a fake, `h` a husk, the rest walls:
 
   ```
@@ -1233,12 +1239,323 @@ over. Any world of blocks may place one: nothing here knows of a course.
     only another rule for such jumps or a much slower platform would. It is for the owner to judge.
 - **Every class** gets through all five on keys alone without starting over once (t73, the driver of the test world with `world` `"yard"`): `corridor` in 19.5 to 22.8 s, `stones` in 7.9
   to 9.2 s, `bridge` in about 16.4, `maze` in 7.2 to 8.3 (its foes taken away first, as on `fight`), `bob` in about 13.7. Its `how` `"sway"` (the bridge's) stands at the point before until the next plank is within 1 m across, no gust
-  blows and no ball will cross that plank as they land, then jumps. Its `how` `"bob"` stands at the point before until the top stood on is 4 m or more over the next, then sprints and jumps.
-  `"dash"` (the corridor's) rehearses each leg from every 0.05 s of the stream's turn, waits in hiding for an opening, sprints to the next place and jumps what comes low. Nothing of the stream touches any class on the way.
-- **What it costs.** On the owner's Mac, headless: a step of the game 0.04 ms on average in `stones`, `bridge` and `bob`, 0.07 in `corridor` and 0.02 in `maze`, 0.4 at worst, as in the test world, **but for the step in which a door opens in the maze**:
+  blows and no ball will cross that plank as they land, then jumps. Its `how` `"bob"` stands at the point before until the top stood on is 0.6 s from its furthest over the next (4 m of the Yard's 5), then sprints and jumps.
+  `"dash"` (the corridor's) rehearses each leg from every 0.05 s of the stream's turn, waits in hiding for an opening, sprints to the next place and jumps what comes low, in a lane that runs any way and at any height. Nothing of the stream touches any class on the way.
+- **What it costs.** On the owner's Mac, headless: a step of the game and the camera together (the tower's figure, "What the six cost", is the game's alone) 0.04 ms on average in `stones`, `bridge` and `bob`, 0.07 in `corridor` and 0.02 in `maze`, 0.4 at worst, as in the test world, **but for the step in which a door opens in the maze**:
   its level is made again, 3 ms and 8 the first time. (t73 prints about 0.45 for `maze`, as it starts the course over for each leg, so doors open far more often than in play.)
   Draws from a pad, with all five built: 44 at `corridor` (28 from inside it), 57 at `stones`, 73 at `bridge` (47 from out on it), **84 at `maze`** (47 to 76 facing out from its rooms, 90 at most), 51 at `bob`, 63 from the middle, and up to 3 fewer from run to run, where the test world has 17 to 22. Each falling stone is one draw, as
   each mover is, a pool one (under 1000 triangles), a doorway one, **a door one** (its frame in it; two while it goes down) and each husk of the maze 9, though walls hide it. The cave draws 50 to 120. Not measured on a phone.
+
+## The Lava Tower (`frontend/src/03k_tower.js`, `frontend/src/06o_tower.js`, `frontend/src/07o_tower.js`)
+
+The design is `docs/superpowers/specs/2026-12-15-lava-tower-design.md`. Its first pull request is built: the world, its lava and checkpoints, the
+first six sections, the climbs that are kept, with the doorway into it and the question asked on coming back, what is seen and heard, the climb on the screen, and the ledger of climbs at a lectern in the test world.
+
+- **The world.** `genTower()` makes a `courseWorld` with no courses and two doorways (below), and `w.tower` `{ lay, lands, secs }`. A core 50 m square stands from the floor to 9 m
+  over the top landing. The sections run round it, the core on their right, one to a side and 9 m up each (`TOWER`, first guesses), so four are a turn and the fifth is 36 m over the first.
+  - `lands[i]`, `{ x0, x1, z0, z1, y, pad }`, a landing 6 m square at `9 * i`, 66 m from the next, its `pad` looking along the section that begins there. One more than the sections.
+  - `secs[i]`, `{ id, name, v, way, marks, foes }`, goes from `lands[i]` to `lands[i + 1]`; `v` is the lava's speed under it ("How fast the lava is", below).
+  - **Every block, rope and hazard of a section has `sec`**, its index; the core and the landings have none.
+  - `TOWER.lay` is raised with every change that makes times no longer comparable.
+- **A section** is an entry of `TOWER_SECTIONS`, `{ id, name, v, build(c, from, to) }`, built by `kit.section` with a course's tools `c` and no start block or pad. `u` runs from 0 at the edge of the landing it leaves
+  to 60 at the next, heights count from the first, and `from` and `to` are the landings' blocks. Its `way` must begin on the one and end on the other, and its own blocks must join them all the way.
+  `build` may return `{ foes }`, spawns in the map's places and heights: `c.L.at(u, v)` and `c.L.oy + y`. `genTower(list)` and the second argument of `enterTower` take any number of sections, for tests.
+  - **Nothing of a section may be got onto from the one before but by the landing** (t78 "no way across"), as who flies past a landing takes no checkpoint, and the one after it does not count either. A section ends at the landing's inner side,
+    where the next one begins within a step of it, so each new section must be kept off by one of these:
+    - *height*: its first piece more than 2.9 m (a jump and the hands) over the last of the one before, at its lowest (2 to 3);
+    - *a wall* at the landing's inner corner, higher than any hand gets, for plain jumps (1 to 2).
+
+    Neither is enough for one who is thrown: a stone that comes back adds its 8.3 m/s, 12 m on the level and 7.2 m up, hands and all, and the flight can be turned on the way. So **nothing that throws may be within such a jump of what it must not reach**, at either end of a section:
+    keep the stones that fall away from a landing, with rows that hold or a whole block before it. A platform on its way up adds its 2.6.
+    A jump pad takes the feet to 4 m over it and the hands 1.6 m over that, whatever speed the player comes at: its height alone can be trusted, so what comes after a landing that a pad throws onto begins higher than that (4 to 5).
+  - **What the search covers.** Straight jumps (`past`), chained from block to block, round the corners of walls too, and 3,000 steered flights (`steered`) from each block that has something of a later section within the farthest jump, begun anywhere feet can stand on it: five directions, one after the other, half of them drawn and half the best one yet shaken (by a lot, a little or a hair, the way of leaving drawn again one time in five: without that it stayed with the first it had, 0.1 m farther off),
+    leaving at once, at the edge or up to `JUMP.late` after it, half with Jump pressed again at each landing or hold (so off a rim), some with a dodge. As many again from each **pad, runnable face and rope** of the section (`throwers`) that throws a player: a pad come onto at up to the speed of a kick, a run caught anywhere along the face as high as anyone gets to it and kicked off at any moment, a rope let go of at any place of any swing up to `ROPE.maxA`. The same on every run. The climb is live in them, so a flight ends where `towerUpdate` takes the landing. It prints how near the nearest came, by the hands or the body's side, before any touch of the landing.
+    **A near miss of less than 0.5 m fails**: it is a reason to change the layout, not to trust it, as a way nobody drew may be a little longer. What it does not cover: a class's own moves, being hit or pushed in the air (hazards are away), a stick that turns more than four times.
+    **One rule for every landing: 0.5 m, in height as in distance.** What is up to 0.75 m too high for a jump or a throw is flown at all the same (`SLACK`), and the miss is the two added. Until then section 2 got no flight, as section 3's first platform was 0.1 m too high for the hands, and nobody was told that it was only 0.1.
+    A section gets no steered flight only when nothing later is within that, which the line says ("no flights"): the last one, and 2 for the Tanker. The nearest, over the nine classes:
+
+    | Past landing | Nearest at 60 steps a second | At 30 | By |
+    | --- | --- | --- | --- |
+    | 1 | 0.61 m (Ranger), 0.79 to 1.35 the others | 0.72 (Ranger), 0.90 to 1.44 | a jump late off the last row, over the landing's rim |
+    | 2 | 0.72 m (Ranger, Assassin, Enforcer), 0.73 to 0.82 the others, no flight for the Tanker | 0.67 (the same three), 0.70 to 0.79 | a jump late off the corridor's last ledge, 0.6 of it height |
+    | 3 | 1.76 m (Ranger), 1.81 to 2.73 the others | 1.71 (Ranger), 2.05 to 2.86 | a jump off the last platform, over the landing's rim |
+    | 4 | 0.60 m, every class | 0.60 | the last pad's throw, all of it height |
+    | 5 | 1.00 m, every class | 1.00 | a jump off the bridge's last ledges, over the landing's rim |
+
+    **A game at 30 steps a second, as on a phone, is not the same game**: a step is twice as long, so feet get over something that moves before it has gone. t78 flies past each landing at the rate that comes nearer there (30 past 2, 60 past the rest) and at both with `RATES=both` (twenty minutes). Ask a new moving thing at both.
+
+- **1 `stones`** (`TOWER_STONES`): eleven rows of the Yard's stones (`stoneRow`, shared) and one whole block near the middle, 1.5 to 2.5 m apart, each 0.5 to 0.8 m over the last. A stone that falls ends 1 m under the lava at its lowest, so who stays on it is caught (1.4 s from
+  the first one). Every class gets through on keys alone in 13 to 15.3 s at a walk between jumps (t74). No stone of the last two rows falls.
+  When those at the core's side did, behind a corner wall of 1.75 m, a flight from one as it came back, turned over the landing, got to the corridor (all nine classes, 5 to 23 of 24,000 steered flights or so). From the rows as they are none does. The nearest is the Ranger's jump from the last row, late off the edge: 0.6 m short (0.58 of 12,000 flights a block), the Assassin's 0.8.
+- **2 `corridor`** (`TOWER_RUSH`): the first two stretches of the Yard's corridor at their own sizes, put down by the Yard's own builders (`rushWalls`, `rushBlades`, `rushParts` in `03j_yard.js`). No part had to be left out to fit. In metres from the landing:
+
+  | From | To | What | Height |
+  | --- | --- | --- | --- |
+  | 0 | 4 | floor where the walls have come to their end: who is carried back stands here, never on the landing | 0 |
+  | 4 | 29.5 | walls and bumps, their four hiding places, the slot and its gate | 0 |
+  | 29.5 | 32.5 | a rest | 0 |
+  | 32.5 | 36 | a ledge, a wall of 2.1 m up | 2.1 |
+  | 36 | 39 | a rest, a wall of 2.4 m up | 4.5 |
+  | 39 | 49 | blades and arrows | 4.5 |
+  | 49 | 52 | a rest | 4.5 |
+  | 53.5 | 58.5 | a ledge past a gap of 1.5 m | 6.6 |
+  | 60 | | the landing, past another | 9 |
+
+  - Its side walls are 9 m high from the landing to 32.5, as whoever rides a wall asks (the Yard's), and at the inner corner a wall as high goes back 2.75 m along the landing's edge (`fence`), which leaves 3.25 m of it open, where the way off the stones comes in. Each 0.25 m of it is as much more to the nearest miss.
+    Without it a plain jump from the last row's middle stone, turned over the landing, gets to the corridor (the three asked, the Ranger, the Healer and the Tanker); at 2.25 m the Ranger was 0.1 m short, late off the edge.
+  - Each obstacle is in sight 1.07 s or more before it hits one who comes along the way where it first can, and an arrow's gun 0.42 s (its flash and the flight). Further in it is less, as they come nearer to where it begins: 0.4 s or more up to 25 m for the walls and bumps and up to 45 m for the blades.
+    **Past that, in the last 2.7 m before each begins (t78 allows 4), it comes up out of the floor on them sooner than 0.4 s**, as in the Yard, and t78 does not judge it there, nor in the mouth of a hiding place. Who is there has seen the turns before it go by.
+  - Every class in 21.5 to 27.5 s over eight moments of its walls' turn (the slowest is the Tanker; 21.9 to 26.1 at t78's four).
+- **3 `bob`** (`TOWER_BOB`): five of the Yard's platforms (5 m long, `amp` 2.5, `per` 6), each opposite to the next and its middle 1.175 m higher, at 3.6 to 8.3 m. Gaps 3.5 m, four of 6.4 and 5.9.
+  - **From high to low the Tanker lands 0.54 m in or more** (0.66 off the very edge), 3.8 m down. Onto the first at its lowest, 1.1 m up, the Ranger alone lands on its feet, and only just, if the jump begins at that lowest moment; up to 0.7 s before it every class asked did. Else the hands get there; every class gets onto it for 2.5 s of its 6 (t78 asks each quarter second); onto the landing from the last at its highest, 0.56.
+  - **The first is never under 1.1 m over its landing**, so that it is 0.6 m too high for the hands from the corridor's last ledge, 2.4 m under that landing. At 0.6 m it was 0.1, and the nearest flight 0.16 m off (the Ranger's, late off the ledge's edge, over the landing's corner as the platform was lowest).
+    It was raised without moving the last one, which would have taken section 4 within 0.4 m of the Ranger: so `rise` went from 1.3 to 1.175. Keep both when either changes.
+  - The gaps before the first and after the last are what is left of 60 m: a wider gap between two has to come from them.
+  - Every class in 15.9 to 22.1 s by when they come to it (60 moments, 0.1 s apart; 15.9 to 21.2 at t78's four), as it is the platforms that set the pace.
+  - Nothing of it gets to section 4 past landing 3: the nearest of the steered flights is the Ranger's, 1.76 m short.
+- **4 `ropes`** (`TOWER_ROPES`): pieces of the test world's courses 9 to 11 at their own sizes (t78 "the runs" measures them beside those). In metres from the landing:
+
+  | From | To | What | Height |
+  | --- | --- | --- | --- |
+  | 2 | 3.5 | a jump pad, past a gap of 2 m | 0 |
+  | 4 | 11 | a block, 0.5 m under the pad's throw | 3.5 |
+  | 15, 21, 27 | | three ropes, 6 m long from 8 m over the blocks | |
+  | 31 | 37.5 | a block past the 20 m gap | 3.5 |
+  | 37.5 | 41.5 | a ledge, 2 m up | 5.5 |
+  | 40.5 | 48.5 | a wall to run along, on the core's side | to 11.5 |
+  | 45.5 | 51.5 | the one facing it, 5 m off | to 11.5 |
+  | 50 | 58 | a block past the 8.5 m gap | 5.5 |
+  | 58 | 59.5 | a jump pad, 0.5 m before the landing | 5.5 |
+  | 60 | | the landing | 9 |
+
+  - Each runnable face is one block and no two touch. **Every run's landing is 2 m or more in** (the Tanker 2.78 m, the least; the Ranger 3.39) from a start at the ledge's outer side. Off the ropes every class lands 2.2 to 5.9 m in, and the ledge's wall stops who flies on.
+  - **The block past a pad goes down past it**, and a pier stands under landing 4: who sprints over the pad meets that face and drops back onto the pad. With a thin block there they flew under it into the lava.
+  - The wall at landing 3's inner corner (`fence`, 7 m high, from 1.25 m back along the landing's edge to 5.5 m on) keeps the first pad and block out of reach of the last bobbing platform. It leaves 4.75 m of the edge open, where the way off the platforms comes in. **It may go back no less:** at 0.75 m the Ranger is 0.25 m short, at 0.5 m or less it gets past.
+  - Nothing in it moves, so a class's time is the same at any moment: 11.3 s for the Ranger to 15.6 for the Tanker. The design guessed 25 to 45 s a section.
+  - Its heights follow `JUMPPAD.h`, as the course's do: with a stepped one ("Tuning") the last pad no longer fits its landing.
+- **5 `bridge`** (`TOWER_SWAY`): the Yard's bridge, put down by the Yard's own builders (`swayPlanks`, `swayWind`, `swayGuns` in `03j_yard.js`), each plank 0.3 m over the last. In metres from the landing:
+
+  | From | To | What | Height |
+  | --- | --- | --- | --- |
+  | 0 | 4 | a block to climb onto | 2.7 |
+  | 5 | 24 | five planks, the cannons over the second and the fourth | 3 to 4.2 |
+  | 25 | 30 | a block to rest on, which no gust or ball reaches | 4.5 |
+  | 31 | 42 | three planks, gusts alone | 4.8 to 5.4 |
+  | 43 | 47.5 | a ledge | 5.7 |
+  | 49.5 | 53 | a ledge past a gap of 2 m | 6.5 |
+  | 55 | 58.5 | another past 2 m more | 7.3 |
+  | 60 | | the landing, past a gap of 1.5 m | 9 |
+
+  - **The first block is 2.7 m up for a reason**: the last pad of 4 throws a player over landing 4, 5 m from here, with the hands 2.1 m over it at most. A jump from the landing gets to 2.9. Keep it between the two, 0.5 m or more over the first.
+  - The gusts and shots come at the Yard's times, so a gust and a ball are 1.05 s apart here too, and everything said of that bridge holds: from a plank's middle a gust takes a player 1.55 m at most and a ball 1.28. Both bridges have their gusts at the same times.
+  - The balls end at their butts, 3.6 m over their plank, one on the core's side and one on the open side, where nothing lies beyond it, and the posts go down under the lava.
+  - Each cannon's muzzle or ball is in sight 0.5 s or more before it hits.
+  - Every class in 21.4 to 27.3 s over the moments of its 10 s turn asked so far (the slowest is the Tanker; 21.9 to 26.1 at t78's four).
+  - The last ledge is 1.7 m under landing 5, so a jump from it takes the hands 1.2 m over that landing: the wall at that landing's inner corner (section 6's `fence`) is what keeps it off section 6.
+- **6 `maze`** (`TOWER_MAZE`): the Yard's kind of maze (`mazeRooms`, shared) behind a map of its own, then ledges under a spitter. In metres from the landing:
+
+  | From | To | What | Height |
+  | --- | --- | --- | --- |
+  | 0 | 3.8 | a floor as wide as the landing, to the maze's front | 0 |
+  | 3.8 | 28.2 | eighteen rooms of 4 m, three across and six deep | 0.3, walls to 5 |
+  | 28.2 | 35.2 | the porch, as wide as the maze | 0.3 |
+  | 36.7 | 58.5 | three ledges, 1.5 m apart | 2.5, 4.65, 6.8 |
+  | 48 | 53 | the spitter's ledge, against the core | 5.5 |
+  | 60 | | the landing, past a gap of 1.5 m | 9 |
+
+  The maze as it lies, the way in at the bottom, the core on the right. `o` is a door that opens, `x` one that only rattles, `h` a husk, and the way is B A D E H G J K L O R:
+
+      +-x-+---+-o-+
+      | P o Q x R |      P Q R    Q: a husk
+      +-o-+-x-+-o-+
+      | M x N x O |      M N O
+      +-o-+-o-+-o-+
+      | J o K o L |      J K L
+      +-o-+-x-+-x-+
+      | G o H x I |      G H I    I: a husk
+      +-x-+-o-+-o-+
+      | D o E x F |      D E F
+      +-o-+-x-+-o-+
+      | A o B o C |      A B C
+      +---+-o-+---+
+
+  - **Twelve doors by the shortest way**, with the way in and the way out, of 19 that open and 11 that do not. Three forks, at B, J and K. The wrong turns are C and F, M and P, and N: three dead ends, of which F and P have a husk's door. To the end of one and back to the fork costs the Tanker 3.5 s at a walk from B or J and 1.8 from K, and the Ranger 2.1, 2 and 1.1 at a sprint.
+    The first turn is to the other side than the Yard's. Nothing tells a husk's door from the rest, in the Yard or here. Every room but a husk's leads out again with no husk's door.
+  - **No husk's door opens from any room of the way** (t78 stands in nine places of each, and jumps): a door opens within 3 m of who sees it, so a new map must keep both doors out of sight of the way.
+  - **The floor is 0.3 m over the landing for a reason**: an enemy keeps to its level, so the landing is no ground of a husk's. At the landing's height it would be. It is low enough to walk up (`JUMP.step`).
+  - **A husk asleep behind its shut door has no level made for it** (`dozing`, `06i_height.js`), in the Yard too, as each door that opens has the levels made again. It has it at the first step it is awake, moved or hit.
+  - **The walls are 4.7 m over the floor, for the doors**, and every one ends at the same height. A door going down can be stood on and jumped from. Nobody stands on one higher than a jump from the floor takes the feet (`JUMP.h`, 1.3 m), so a jump from **one** door takes the hands to `2 * JUMP.h + JUMP.reach`, 4.2 m, and the walls are 0.5 m over that.
+    The sum is for one door. From a first door onto a second, also on its way down, it could by the same sum give 5.5 m, which is over the walls. It is not ruled out, only not found: searches at 30 and 60 steps a second never reached a second door, and at 24 one was reached once (the way out's) with no hold on a wall.
+    At 3.4 m, out of reach of every plain jump, they were climbed: a sprint from the pad, Jump 3.7 to 4 m before the front door, Jump again as the feet touched its top, 0.75 m up, and along the walls to the porch. It is easy at 30 steps a second and rare at 60, as a step at 30 is long enough to get over the top before it has gone from under the feet.
+    At 4.2 m the worst found was 0.5 m short, with 0.2 possible by that sum. The Yard's walls are 3.2, so by the same sum they can be climbed; they were left, as nothing is won there by it. Raise these with `JUMP.h` or `JUMP.reach`; a door goes its own height and 0.05 m into the floor, which is 5 m thick.
+    Nothing to stand on may be put near them: the porch is 7 m long so that the first ledge, from which the hands would reach, is too far off to jump back from.
+  - **The ledges are 2.175 m apart in height**, so each is climbed by the hands and two at once are out of reach. The spitter's is 0.85 m over the second and a jump from it; the landing is 3.5 m over that, so it is no way up.
+  - **The spitter** hits who stands on any of the three and is in the view 1.4 s or more before it first fires at who comes out at a walk. It looks half back along the way: looking straight back it never saw who was on the third. Its ledge is small, so it cannot keep its distance: each class kills it with light attacks in under 2 s once there, and with heavy ones alone in under 4.
+    It does not reach landing 5 or the maze (the walls stop its shots), and as landing 6 is taken its shots in the air go with it (`towerFoes`).
+  - Every class in 17.3 to 19.6 s without foes (the slowest is the Tanker). With its foes killed by light attacks (t78 "the maze with a fight"): 18.7 to 22 s with the spitter alone, from its own ledge on the way that is right, and 28.4 to 34.8 s with both husks too, so into both dead ends and back (nine classes, twelve goes each). A shot in the jump onto its ledge knocks the Tanker or the Fighter into the lava about three goes in ten, and seldom another.
+  - With them there and none fought it can be passed too, but **it does not always fit**: the guard up on the middle of each ledge until a shot has just gone by takes 35 to 51 s, and at 0.28 m/s the lava is 0 to 5 s behind at the end of it. In 108 goes (nine classes, twelve each) 32 did not get through: the lava came to them as they waited on a ledge, or they fell. So the spitter is to be fought, or passed under fire. One who waits at a ledge's near edge with no guard is knocked off it.
+- **How fast the lava is** (`v`, t78 "the lava's speeds"). Two rules, and t78 holds both: each section's is faster than the one before, and none is over `17 / (k * t)`, with `t` the slowest class's time, `k` from 2 in the first to 1.6 in the last, and 17 m the way up to the next landing (`LAVA.under + TOWER.rise`). **So a later section is never raised over its bound to pass an earlier one: the earlier ones are lowered.**
+  A third rule sets the last: 5 s or more to the lava at every moment, for every class, also when all three foes of the maze are killed on the way. That allows 0.28 there, and the rest go down from it by 0.02.
+
+  | Section | `v`, m/s | At most | Slowest class's time, s | Least time to the lava, s |
+  | --- | --- | --- | --- | --- |
+  | 1 `stones` | 0.18 | 0.55 | 15.3 | 46.3 |
+  | 2 `corridor` | 0.20 | 0.32 | 27.5 | 21.9 |
+  | 3 `bob` | 0.22 | 0.41 | 22.1 | 37.9 |
+  | 4 `ropes` | 0.24 | 0.61 | 15.6 | 32.7 |
+  | 5 `bridge` | 0.26 | 0.37 | 27.3 | 30.6 |
+  | 6 `maze` | 0.28 | 0.48 | 22, the spitter killed | 18.0, or 5.4 with both husks killed too |
+
+  - "At most" is worked out from the slowest time of every moment asked so far; t78 asks four, and its own bounds are a little higher. The last column is t78's.
+  - The least time in the maze is at the far end of the porch, 0.3 m over the landing it left, where the Tanker has been 24.3 s with both husks killed. A longer way before the first climb of a section is what brings the lava near, not a long section.
+  - **The lava is gentler than the design says**: it gets to the next landing in 61 to 94 s, 2.4 to 6.2 times the slowest clean run, not 2 to 1.6. With the speeds at 0.27 to 0.37 the first two rules hold and the third does not: by the same times a slow class that kills both husks on the way is caught, and the fastest has 2.6 s left.
+- **The whole climb** (t78 "a whole climb": the driver from the foot to the top in one climb, the spitter killed and the husks asleep, nobody sent back): **2:01 for the Tanker, the slowest, and 1:47 for the Ranger, the fastest.** That is with the chances of one seed (6 in the maze). With 1 to 12 the Tanker had 2:00 to 2:01 and was never hit off; but begun at the maze alone it is shot into the lava with seed 1 (t78 "the maze with a fight"; "cost" goes by seed 2), so another moment or seed can put a send-back in a climb. Eighteen such sections come to 6:02 and 5:20, against the owner's ten minutes.
+  The driver knows the way and stops for nothing, so a player is slower. If ten minutes is meant for a clean climb, the twelve sections to come must be longer: 40 s each on average for the slowest class, where these six are 20.
+- **What the six cost** (t78 "cost", on the owner's Mac, headless): **a step of the game 0.02 to 0.04 ms on average in every section** (budget 0.15). The camera's step is the dearer beside walls: with it 0.15 in the corridor, 0.14 in the maze (0.16 with both husks fought) and 0.07 or less in the rest, 0.11 over all.
+  Draws (budget 120): 95 at most from a landing, at landing 4, and 84 at most in the middle of a section, the bridge, looking up, along and down.
+  Once a husk is awake each door that opens has its level made again: the worst step of a maze with all three fought was 3.9 ms. With both asleep it was 1.
+- **`G.climb`** is `{ began, lay, at, lava: { y, from, t, on }, t, secs: [{ id, t, backs }], cls, live, done, practice, split, splitT, came }` in the tower and `null` in every other world (`resetRun`). `began` is when the climb began (ms; no two of a page begin in the same ms, `towerBegan`), its name in the store,
+  `lay` its layout, `at` the last landing taken, `live` whether the timer runs, and
+  `t` always the sum of `secs[].t`. With it `null` `towerUpdate` does nothing.
+- **`enterTower({ at, climb, practice })`**: a fresh climb; one carried on (a copy of `climb`, which must be of `G.climb`'s shape, `climbLoad` makes one of a kept one; the lava waiting and the timer stopped until the landing is left); or a practice, never kept, with `practice` or an `at` over 0.
+- **Coming in with the move held.** `G.climb.came` is set by `enterTower` (fresh, carried on or begun again) if a move is asked for then (`moveAsked`, beside `moveInput`), and `playerUpdate` takes no move until it has been let go once, in any state; else who walks in by the doorway walks off the foot into the lava 0.4 to 0.7 s later. Keys, touch stick and controller alike, as it asks `moveInput`.
+  The question's screen lets go of the keys and the finger, but a key still down repeats as play goes on: in the tower a repeat turns no key on (`09_main.js`). A send-back clears it, so a move held through one is a move, and no other world has it (t75 "walking in").
+- **`towerUpdate(dt)`** runs right after `courseUpdate`, so after the blocks' step and before the player's, and judges by where the last step left them:
+  1. the player off the landing `at` (`towerOff`, on foot or in the air), their middle more than `JUMP.foot` (0.2 m) past an edge, where it no longer holds their feet: the timer and the lava start. So they do for who stands past the edge on what is against the landing and higher, a corner wall, whose top is no place to rest (t78 "each can be lost" found it). A hop on the spot starts nothing, and stepping back stops nothing;
+  2. the timer, then the lava (`lavaStep`): first what is left of its ease (`LAVA.ease`, 1.5 s) to `LAVA.under` (8 m) under the landing, up or down, then up at `v`. So it is at the same height at any rate;
+  3. the section's enemies whose level it has reached are gone, and a lock on one with them;
+  4. the player is sent back (`towerBack`) if it is at their feet or they are squeezed (`courseSqueezed`);
+  5. else they take the next landing if they stand on it (`towerOn`), whatever part of them is over it: the feet hold 0.2 m (`JUMP.foot`) outside an edge, and who comes down there with Jump pressed again is in the air at the next step (t74 "a landing's rim"). **A landing taken by its rim is a place to rest at once**: `towerOn` and `towerOff` ask one rectangle (`towerOver`), or the lava would start again under who came down there and walked in (t74 "a rim is a rest"). Only the next counts. The lava eases to its place and waits; the timer runs on.
+
+  6. a doorway they stand in (`wayUnder`, as in the test world) takes them to the test world (`towerLeave`).
+
+  The lava is asked before the checkpoint, so one it has reached is none. A dead player is not caught; the lava and the timer go on until `respawn`, which calls `towerBack`.
+- **Sent back**: one `backs` more for the section, the world from its start with a fresh player on the pad (`blocksBegin`, which `courseReset` shares), the section's enemies made anew (`foesMake`), the lava at its place at once. `live` stays as it was.
+- **The top**: taking the last landing sets `done` and stops the timer, and the lava does not rise again. A fall from it ends back on it and counts nothing.
+- Enemies are those of the section begun at `at` alone, with no `slot`, as a course's are. They go as the next landing is taken.
+- **The doorways.** The test world has one to the tower, at `(0, 0, 8)` facing the spawn, "To the Lava Tower", second in `w.ways` after the Yard's (its sign is last in `w.labels`, so t60's and t73's hashes of the lists hold). The tower has two to the test world ("To the test world"), on the foot and the top landing, `TOWER.door` (2.1 m) to the left of the way
+  and looking into the landing: the player's way is down the middle, and the pad is out of the doorway's 1 m reach, so neither takes anyone who has not walked to it. Both work with the key of `wayUnder` and take a player who is not in the air. A tower doorway has no `came`: nobody arrives in one.
+  `courseUpdate` asks `way.to === "tower"` of `towerGo(way)`; a co-op page (`NET`) or any state but play does nothing there.
+- **Leaving.** `towerLeave()`: the test world (`enterCourse`) with the player `COURSE_WAY.near + 2.5` m in front of the tower's doorway, looking away from it, and `G.course.came` set, so the doorway is quiet until the move is let go. The climb is kept as the world goes (below). `toBase` calls it when `G.climb` is set, and the pause and death screens' "Return to base" reads
+  "Leave the tower" then (`show()` sets the text). Exit to main menu leaves by `enterHub`, which keeps it too.
+
+### What is seen and heard, and no class abilities
+
+- **The lava** (`07o_tower.js`, `TOWER_LOOK`, first guesses; how it is made is in `rendering.md`, "Lava and doorways") is one sheet at `lava.y`, so what is seen and what catches are the same height within the 0.02 m it is lifted.
+- **Only what is near** is drawn, fires or is heard: `towerNear(q)` is whether `q.sec` is none or within 1 of `G.climb.at`, and always true with no climb. `drawBlocks`, `drawRopes`, `drawPieces` and `hazardsStep` ask it. A gun that is not near still counts its shots, or it would fire them all as it came near; a new kind of hazard that counts anything must do the same there.
+  Blocks stay solid and their clock runs wherever the player is.
+- **Sounds** (`04_audio.js`): `SFX.lava(k)` is one puff of the rumble, `k` from 0 at `LAVA.hear` (6 m) under the feet to 1 at them, made every `LAVA.puff` (0.25 s) of the blocks' clock (`lavaHeard`, from `towerUpdate`), so a pause makes none. `SFX.burn()` is the lava catching the player, not a squeeze.
+- **No class abilities.** `noKit()` is `!!G.climb`. `playerUpdate` takes the presses of `tool` and `special` and drops them, so the buffer never holds one and none waits for the way out. Everything else a class has works. Their pips, the focus bar and the touch buttons take the `empty` look, nothing reads READY and the desktop's hint line leaves both out.
+- **On the screen** (`climbHud` in `08_hud.js`, with `G.climb` only): `#climb` holds the timer (`12:31.4`) and the lava's distance under the feet in whole metres, floored, with the class `hot` under `LAVA.warn`; `#climbMore` holds the difference, the best and the section ("The top" once done). `climbClock(s, tenths)` (`06p_climbs.js`) writes every time.
+  On the desktop the five are one column where the score is elsewhere (both boxes are `display: contents`, and `order` puts the lava last). Under touch they are two boxes (`touch.md`). Each line has a dark plate behind it, as the red and the amber were lost over bright lava.
+- **`split`** is worked out as a landing is taken (`towerSplit`), before the climb is kept or ended, as it may be the best itself: the timer less the sum of the best climb's sections up to there, so under 0 is ahead. `splitT` counts `LAVA.split` (5 s) of play, then `split` is `null`. It is `null` with no best of this layout, and in a practice, whose timer may not have begun at the foot.
+- **Banners** (`say`): the name of the section that begins at each landing; at the top the time, and "Best climb" if it is kept and quicker than the best that was.
+- **A sign** is drawn only within 8 m of the player's height, in every world (`LABEL_UP`, `labelSeen`), as a section lies right over another.
+- The death screen says "You wake at the last landing you reached." (`#deadTower`, `show()`).
+
+### Climbs that are kept (`frontend/src/06p_climbs.js`)
+
+- **The key** `dungeon-raze.tower.v1` holds `{ v: 1, open, climbs, best }`. A climb is `{ v: 1, at, lay, n, cls, t, done, sec, secs }`: `at` when it began (ms, its name), `lay` the layout, `n` the number of its sections, `cls` the classes it was played with while its timer ran, in order (the one it left the foot with first, then each one set after; `towerUpdate` adds it while `C.live`, so a class only looked at on the class screen is not in it), `t` its seconds, `done` whether it got to the top, `sec` the last landing taken (it is "Section `sec + 1`"; every section before it is finished),
+  `secs` `[{ id, t, backs }]`. `open` is the climb left partway (one at most) or `null`, `climbs` the ended ones, oldest first, and `best` by layout `{ [lay]: { climb, secs: { [id]: seconds } } }`: the quickest climb of it that reached the top and the least time ever in each section that was finished (so a climb that has been pruned has not taken its times with it). A section counts for the best once the landing after it is taken, when the climb is kept or ended.
+  `G.climb` has its own shape: `climbStored(C)` and `climbLoad(c)` are the one place that goes between.
+- **The calls:** `climbsAll()` (the open one with the ended, oldest first, the store's own objects: change none), `climbOpen()` (of this layout, else `null`), `climbKeep(c)` (writes `c` as the open one), `climbEnd(c)` (ends it), `climbBest(lay)`, `climbStale()` (ends an open climb of another layout, as it stands) and `climbsDrop()` (tests). `CLIMBS_KEEP` is 50: the newest 50 ended climbs and each layout's best climb are kept, the open one besides.
+- **As `06e_records.js` keeps runs.** Every write reads the key again and merges what this page has with it (`climbsMerge`), by a climb's `at`: an ended climb on either is ended; the same `at` twice is the better (done, else further on); an open climb that has been ended on either is not open; of the rest the newest is open and an older one is ended as it stands (another page began a newer); of one open on both the one further on (`climbPick`: a climb's `t` only grows) is kept, this page's if they are level, so a page that has waited does not write its old copy over a tab that carried the climb on, and the question reads the key as it is now. The bests merge by the least. A store that is not JSON or of the wrong shape is
+  written over; one with another `v` (a later build's) is read as empty and **never written** (the climb is kept for the visit, as it is where storage is refused or full); every read and write is in `try`. A stored climb that is not usable (`climbOk`: every field in range, a time or count at most `CLIMB_MAX` (10 million), `secs.length === n`, ids that a table may be keyed by, `sec` under `n` unless `done`) is left out, not mended, so nothing built from one throws.
+- **`towerSave()`** writes `G.climb` as the open one, from: each checkpoint (`towerTake`), each send-back and leaving or any other swap of world (`resetRun`, first thing, which is why leaving by Exit to main menu or the dev menu keeps it, and a send-back is a swap), every `LAVA.save` (5) seconds of the timer (when `floor(t / 5)` changes, so at the same moments at any rate), and when the page is hidden (`visibilitychange`) or closed (`pagehide`), the last two in `09_main.js`.
+  So a page that goes away loses at most 5 s of the timer, and a closed one none. **Nothing is written** for a practice or a climb from a landing, on the co-op host, or for a climb god mode (`DEV.noSave()`) has touched: `towerUpdate` marks it `practice` the first step it is true, for good (the dev menu remembers a god-mode run by `G.run`, which a send-back replaces, so asking each time would forget it), and one kept before then is ended as it stands (unfinished, with what it had), not left to be carried on as if clean. Nor for a climb at the top (it was ended), or before the foot was left (`t` is 0). Reaching the top ends the climb (`towerEnd`): it leaves `open`, enters `climbs` and the best.
+- **Two pages.** A page that has read the key keeps what it read; `climbsAll` and `climbOpen` read it again, `climbBest` does not (the screen will ask it every frame).
+
+### The question (`frontend/src/08i_climbs.js`)
+
+- **Walking into the tower's doorway** (`towerGo`) with an open climb asks (state `"climb"`, `G.askClimb` `{ c, yaw }`, `#scr-climb`, which the frame loop shows as the gate's question): "Your climb is at section 4 of 6, 12:31." (`climbFill`, the numbers of a stored climb, checked, by `textContent`) with Carry on, Start again and Stay out. With none it goes in at once. First the open climb is made safe to ask about: one of another layout
+  (`climbStale`) or that cannot be carried on in the tower as it is made now (`towerCarry`: its layout, not done, the sections there are, by id and in order, so a climb made when the tower had others) is ended as it stands, unfinished, and nothing is asked.
+- **`towerAnswer("on" | "new" | "out")`** (core) does it: on is `enterTower({ climb: climbLoad(c) })`, on the last landing taken, the lava waiting, the timer stopped until the landing is left (the class chosen now joins `cls` once the timer runs again); new ends the open climb (it stays in the ledger unfinished) and begins another; out is the gate's Stay out, `G.askOff` and a free dodge
+  (`startDodge`) the way the doorway faces, which is longer than the doorway's reach. `courseUpdate` asks `G.askOff` of every doorway and clears it only once the player is out of the reach of all, so they are not asked again until they walk in again. Any other word answers nothing. `resetRun` clears `G.askClimb` and puts a `"climb"` state back to `"play"`; `show()` of any other screen clears `G.askClimb`.
+- **`climbAnswer(choice, lock)`** (page) is every answer from the screen, guarded as the gate's (`ENTER_GUARD`, from `climbAt`, which `show("climb")` sets): nothing off the screen or inside the guard, and a press inside it starts it again; then `towerAnswer` and `play(lock)`, which clears the taps. Esc is Stay out and passes `lock` false, the arrows (up, down, left and right: its buttons lie in a row) move the focus, Enter presses the focused button (Carry on with none: it carries `data-padfirst`),
+  Space (the dodge) answers nothing, its keyup too, which a browser may press a button by; a controller's B clicks Stay out, and the touch Back gesture is Stay out. The screen is centred as the gate's (`#scr-enter`), its buttons 44 px high, its sentence `h1.sm`.
+- `show("climb")` is in `SCREENS` and shows the HUD. Core never touches the DOM for it.
+
+### The ledger of climbs (`frontend/src/08i_climbs.js`, `#scr-climbs`)
+
+- **The lectern.** The test world's, `w.lectern` `{ x: 2, z: 9.3, y: 0, yaw: π, book: "climbs" }`
+  (`COURSE_LECTERN`, `03i_course.js`), stands on the middle platform beside the doorway to the tower
+  (2 m to its right as seen from the spawn and 1.3 m behind it, clear of its frame and its reach)
+  looking toward the spawn. It is a block of its own, 0.8 m square and 1 m high, the last of the
+  world's list, so that t60's hash of the blocks holds over those before it, which t60 then checks
+  apart; a bare block the lectern's desk and open book (`lecternMesh`, `07o_tower.js`,
+  `LECTERN_LOOK`) are drawn on, as one of the world's `pieceDraws` (`part: "book"`). `courseWorld`
+  takes `lectern` and every world made with it has the key (`null` in the Yard and the tower), so
+  their shapes stay alike (t73). **It stands clear:** the straight walk from the spawn to each
+  doorway and each course's pad, and from each doorway's arrival spot to each pad and each other
+  doorway's arrival spot, passes at least a body's radius (0.4 m) from it, measured as the exact
+  distance of a segment to its box (t77; the walks between two pads are not walks a player makes
+  through the middle). It was at z 8.5 first, where the way from the tower's arrival spot (0, 4.5)
+  to the gaps' pad (5, 12) went exactly through the corner (2.4, 8.1); x 2.5 would put that line
+  through the block, and z 9.3 at x 2 clears it by 0.44 m, on
+  the platform (its edge is z 10) and 0.3 m from the gaps course's box. The hall's own lectern is in
+  the hall's mesh and has no `book`, so it is not drawn this way.
+- **Reading it** is the hall's lectern's rule in any world that has one (`zones.md`, "The lectern"):
+  `lecternAt()` is `world.lectern` when the player is within 2.6 m, the camera faces it within 1.2
+  rad and, in a world with blocks, the player is at the level it stands on (`sameLevel(p.y, y)`, as
+  at a doorway: three metres below the platform's edge there is no prompt), whatever the zone, and
+  Interact there calls `ledgerOpen(book)`, which sets `G.state` to `"climbs"` for `book: "climbs"`
+  (the run ledger's `"ledger"` for none), from play only. The prompt reads "Read the climbs" (`TAP
+  Read the climbs` under touch, in the same box, one line). A jump pressed with Interact does not
+  start.
+- **The state** is `"climbs"`, in `SCREENS`, not in `MENUS`, as the run ledger's (`score.md`, "The
+  ledger"), and `resetRun` puts it back to `"play"` with the others. `show("climbs")` calls
+  `climbsRender(fresh)`; the HUD is hidden under it and solo the game stands still. Back, Esc (no
+  lock asked), a pad's B and the touch Back gesture all go to `climbsClose`; Space does nothing and
+  nor does its keyup (09_main.js: a browser may press a focused row by it, as it may press the
+  question's buttons).
+- **What it shares with the run ledger** (`08f_ledger.js`, which behaves as before): the guard
+  (`ledgerAt`, `ledgerGuard`, 350 ms, restarted by a press inside it), the press gate
+  (`ledgerGate(scr)`, which stops a pointer's click whose press did not begin on the screen, so a
+  finger on the prompt held past the guard and let go over a row picks nothing), `lgWhen`, `lgEl`,
+  `lgNamed`, and the focus given back after a redraw (`lgHeld`, `lgRefocus`). Only one of the two is
+  up at a time, so they share the guard's two variables. The look is the ledger's: its CSS lists
+  name both screens, and `#cbGrid` is a column of its own.
+- **`CB`** is `{ sel, one, list, open }`: the `at` of the climb on show, whether a narrow screen
+  shows the climb rather than the list, every climb on show oldest first as the key held **when the
+  screen opened** (`climbsAll()`, which reads the key again; a row's `data-i` is its place in it,
+  which `climbsPick(i)` takes) and the `at` of the open one (`climbOpen()`: the one that can be
+  carried on, of today's layout, read when the screen opens). A fresh `climbsRender` shows the
+  newest, with the list and the climb at their tops (nothing is left scrolled from the last opening,
+  and the focus is not given back to the row that had it, which would scroll the list to it; the run
+  ledger still does, a known older fault). Each climb is there once (`climbsList` asks `climbOk`
+  again and drops a repeated `at`), and the best of a layout is in the list though it has fallen out
+  of the newest 50 (the store keeps it, `climbsMerge`).
+- **A row** is a button: the classes (`Tanker`, `Fighter, Mage` in the order they were played),
+  under it the date (`28 Nov, 14:32`), where it got to (`Finished`, `Section 4`, the section it is
+  in as the player counts it, `sec + 1`, or `Open, section 4` for the open one of today's layout; an
+  open climb of another layout cannot be carried on and reads as the unfinished climb it is,
+  `Section 3 · of 6 sections`), `Best` on the best climb **of its own layout**
+  (`climbBest(c.lay).climb`: one layout's quicker time never unmarks another's) and `of 6 sections`
+  where its layout is not today's (its `n`), each after a dot; on the right its time (`12:31`).
+  Newest first, the newest picked.
+- **One climb**, in `#cbKick` (the same words, and `of 6 sections`), `#cbCls`, `#cbMeta` (the date
+  with its year, and `Best`) and `#cbTime` (with tenths), and `#cbGrid`: a head (`Section`, `Time`,
+  `Sent back`, `Best`, its columns set in pixels so that they are as wide at the head's font size as
+  at the lines', and t77 checks their right edges) and a line for each section: its name, its time,
+  the times it was sent back and the best time ever for it **of its layout**
+  (`climbBest(c.lay).secs[id]`). A section is reached once the climb is in it (`i <= sec`): the one
+  it is in shows its time so far; a section after it has a dash for its time and its count, and a
+  dash where there is no best. Times are `climbClock(t, true)`. **A name is the tower's own** where
+  it knows the id (`TOWER_SECTIONS`), else `Section 3`, its number in that climb: an old layout's
+  ids are never made into a name.
+- **A narrow screen** (`(max-height: 420px), (max-width: 760px)`) shows the list, or with
+  `#scr-climbs.one` the climb with `Climbs` (`#btnClimbsList`) to go back, the foot (Back) under
+  either; the list and the climb each scroll in their own box (a climb of more sections than the
+  screen holds scrolls with Back in view). With none kept it says `No climbs yet.` with Back under
+  it in the middle.
+- **Stored text reaches the page only through `textContent`** (`lgEl`), and every number was checked
+  by the store (`climbOk`: a climb with a field missing, of the wrong type or over `CLIMB_MAX`, 10
+  million seconds or counts, is damaged and dropped whole, and is asked again here; `climbTime`
+  holds a best to the same, so no clock reads `Infinity:NaN`). A class that is not one the game has
+  shows its id as stored (`lgNamed`), as the run ledger does; a section's id is never shown.
+- **Input.** Mouse and touch: the rows and `Climbs`. Keyboard: Tab and Enter on a focused button,
+  Esc closes. Controller: the focus starts on the picked row (`data-padfirst`), the D-pad walks the
+  rows, A picks, B clicks Back (`08d_pad.js`, with `ledger`'s).
 
 ## Tuning (`frontend/src/dev/30_jump.js`)
 
@@ -1840,7 +2157,7 @@ over. Any world of blocks may place one: nothing here knows of a course.
   (faint streaks across the player's way).
 - `JUMP=1 SCRIPT=$PWD/frontend/tests/t73.mjs node frontend/test.mjs smoke`: the Obstacle Yard. "the lane's
   axes": one of every piece in a lane that runs each of the four ways, played for 2.5 s and the same seen from each; "the Yard": its shape, the
-  lanes, the boxes apart, the ways on their blocks, the sizes signed, both doorways clear of pads and spawns; "doorways": there and
+  lanes, the boxes apart, the ways on their blocks, the sizes signed, the doorways of both worlds clear of pads and spawns (the test world has two, the Yard's first); "doorways": there and
   back with the key held, not in the air nor from a block over it; "doorways with the way back held": Back held for 5 s changes world once, from either side, by keys, touch
   and a faked controller, and again only once let go; "walls and bumps": no room beside a wall, each hiding place held by each class for two turns, who stands still carried to the
   start, no lift out of the slot and no way up for one who rides the wall; "a way between": each leg sprinted by the Tanker from every 0.05 s of a turn (`#` there untouched, `b` touched by a wall or a bump, `x` started over);
@@ -1851,6 +2168,30 @@ over. Any world of blocks may place one: nothing here knows of a course.
   `lib/course.mjs` is the ids of the courses as built**: add each there. Shots `t73-yard.png`, `t73-corridor.png`, `t73-corridor-alcove.png`
   (a wall seen as it comes), `t73-corridor-front.png` (one from the front at 8 m), `t73-corridor-run.png` (the rollers under the run), `t73-stones.png`, `t73-bridge.png`, `t73-bridge-gust.png`, `t73-maze.png`, `t73-maze-room.png`, `t73-maze-fork.png`, `t73-lava.png`, `t73-bob.png`
   (lava at a glance, every stone clear of it and none that falls told from one that holds) and `t73-doorway.png` (a way through, not a door of `t71-doors.png`).
+- `JUMP=1 SCRIPT=$PWD/frontend/tests/t74.mjs node frontend/test.mjs smoke`: the Lava Tower. "the shape", for the real tower and for 1, 4, 6 and 18 sections; "a lane with a height": every piece in a lane at 0 and at 9 m;
+  "a stone's depth"; "the lava waits", "a checkpoint" and "a landing's rim" (a hop off it at once takes the landing; hanging from its edge, or going by over or under it, does not) and "a rim is a rest" (who comes down on it, walks in and stands has the lava waiting; off the rim on foot, with a jump or a dodge, hanging and dropping each start it) at 30, 60 and 120 steps a second; "sent back" by the lava, a squeeze and a death; "caught in every state": free, air, dodge, guard, hit, a ledge, a wall run and a rope, each come by as in play,
+  and as a checkpoint is taken; "its enemies"; "pause"; "the top"; "how it is begun"; "another class in the air": over the lava, from a ledge, a wall and a rope, in a class's move, dead, and over a gap of the test world; "the first section": every class by the driver with `world` `"tower"`, its times printed; and "elsewhere". Its towers of several sections are the first one over and over (`listOf`).
+  Shots `t74-stones.png` and `t74-tower.png`.
+- `JUMP=1 SCRIPT=$PWD/frontend/tests/t75.mjs node frontend/test.mjs smoke` (and `DEVICE=<id>`, which adds the Back gesture and the fit on that screen): the climbs that are kept and the question. "kept" (a climb to landing 2 with a send-back, left, read from the key; written at each checkpoint and send-back to the digit; nothing before the foot is left); "every five seconds" at 30, 60 and 120 steps a second; "a hidden page and a closed one";
+  "a fresh page, before" and "a fresh page" (**the page is loaded again between them**, the harness's `reload: true` step, which plays the start again and leaves `sessionStorage` as it was: pagehide kept it to the digit, the question says `section 3 of N` and the time, carry on stands them on landing 2 with the lava waiting and the timer stopped); "start again"; "stay out" and "from every side"; "the press" (the guard, its restart, no attack or jump as play begins, the keys of the screen);
+  "the pad"; "the Back gesture"; "the question fits" (every box inside the view, apart, 44 px, no scrolling); "the question goes with its world"; "the top" (best climb and the best of each section: a slower climb takes only a quicker section's time); "fifty"; "another layout and a climb that cannot be carried on"; "a damaged store" (20 ways to a broken open climb and six to a broken store, never a throw); "another class" (the class it left the foot with, one added while the timer runs, not one looked at); "storage that fails" (refused to write, to read, not JSON, written by
+  a later build, which is left as it was); "not kept" (god mode on for a while and off again taints the climb, and ends one kept before it); "two pages" (this page ahead of the key and behind it); "the doorways"; "out by a doorway"; "walking in" (the move held by the keys and a controller on each of the three ways in, and by the touch stick by the doorway, as the question lets go of a finger); and "the pause and the death screens". **The tower grows to six sections by the end of its branch**, so a step that needs more puts copies of the first at the end of `DF.TOWER_SECTIONS` for its length (`wide(n)`), and the next step takes them off (`N0`); no step writes a count of sections out.
+  Shot `t75-question.png` (and `<device>-t75-question.png`): look at it on the desktop and on `pixel-5`, the shortest phone, and `moto-g4`, the narrowest.
+- `JUMP=1 SCRIPT=$PWD/frontend/tests/t76.mjs node frontend/test.mjs smoke` (and every device: `JUMP=1 node frontend/tests/touch-all.mjs frontend/tests/t76.mjs`): the tower as it is seen and heard. "the screen" (the five lines' texts, their colours, none of it elsewhere); "the difference" at 30, 60 and 120 steps a second, with none to show, in a practice, and the banners at the top;
+  "no abilities" (every class: the tool, the ability and both, pressed and held for 2 s, change nothing, all else works, and both work again in the Yard); "dimmed"; "only what is near" (a gun of section 4 put beside a player on the foot is silent, and fires one at its time once they are at landing 4; a rope of it put there is not drawn); "signs" (the camera stays where it sees the sign and only the player's height changes); "the lava's sounds"; "a pause" (60 frames of the page);
+  "still" (no bubble under reduced motion); "no room taken" (the longest texts inside the screen, apart, and under no button); "the sign and the lines" (at each landing all five lines are shown and the section's sign is clear of them); "a fallen player"; and "the dev row". Each shot also checks the frame is 120 draws or fewer.
+  Shots `t76-foot.png`, `t76-lava-near.png`, `t76-lava-far.png` and `t76-down.png`: lava told from a section's floor at a glance, near from far, and every line readable. Look at `iphone-se-` and `moto-g4-` too. Enter the tower at a landing (`{ at }`) to look from it: a player moved up by hand leaves the camera behind.
+- `JUMP=1 SCRIPT=$PWD/frontend/tests/t77.mjs node frontend/test.mjs smoke` (and every device: `JUMP=1 node frontend/tests/touch-all.mjs frontend/tests/t77.mjs`): the ledger of climbs. "the lectern" (where it is and its block, last; clear of every course, doorway and walk); "opens" (Interact at it, the prompt in every edge case and at the wrong level, a tap on the prompt, a pad's button, the hall's lectern still the run ledger's);
+  "the columns line up" (the section table's heads over its numbers); "an open climb of another layout" (it reads as unfinished, not open);
+  "rows" (a made store of finished, unfinished, open, best, two-class and old-layout climbs, the exact texts in order, each once, Best of each layout, a best that fell out of the newest 50 shown once); "one climb" (the lines of each kind of climb with times, counts and bests, a dash where it was not reached, an old layout's sections by name or number); "empty"; "a broken store" (missing and wrong-typed fields, a class and a section named `<img>`: shown as text, no element, no error);
+  "the press" (the guard and the held finger, as t34's, with the page's clock held and moved by hand so that the guard's restart is checked the same on every device); "back"; "by the pad and the keys"; and "it fits and scrolls" (no button under 44 px under touch, nothing past the sides, a list of sixty and a climb of eighty sections scroll with Back in view, and opened again it is at the newest climb with nothing left scrolled). **The tower grows to six sections by the end of its branch**: a step that needs more puts down copies of the first (`wide(n)`) and takes them off; none writes a count.
+  Shots `t77-lectern.png` (the lectern's desk and book beside the doorway, the prompt over it), `t77-list.png` (the list with a climb picked) and `t77-narrow.png` (one climb, a dash for the section not reached): look at them on the desktop, on `pixel-5` (the shortest phone) and on `moto-g4` (the narrowest).
+- `JUMP=1 SCRIPT=$PWD/frontend/tests/t78.mjs node frontend/test.mjs smoke` (**all of it takes about 15 minutes**: run it in the background. **`SECTION=<id>` before it asks one section alone**, `stones`, `corridor`, `bob`, `ropes`, `bridge` or `maze`, one to two minutes each for `bob`, `ropes` and `bridge`, two to three for `maze`, five for `stones` and eight for `corridor` with other tests running beside it: not the whole climbs nor "asked rightly", so run it whole before a commit): the tower's sections, each step over every one there is. "the sections": those built are **`TOWER` in `lib/course.mjs`: add each there**; "every class" (a step for each): the driver through every section from four moments of what moves (0, 2.5, 4.25 and 6.75 s, spread over the bridge's 10 s turn and the 5 and 6 s ones alike), its times, the slowest (what a section's `v` is bounded by) and its least margin to the lava (5 s or more) printed, never sent back; "the maze with a fight": each class through it with the spitter killed by light attacks, and with both husks too, three goes each with the game's chances drawn from a seed, two of which must get there, and 5 s or more to the lava; "the lava's speeds": each faster than the last and none over its bound, worked out from the times of the two steps before; "a whole climb" (Tanker and Ranger): foot to top in one climb that is kept, no send-back, the timer the sum of its sections and of the steps played, and its record in the ledger;
+  "a landing is safe": stood at the middle and the corners of each for 30 s; "each can be lost": stood still on every block, each 3 m of it, whether one gets there or not, until the lava comes; "no way across" (a step for each class): a search as t73's, from all that is the way or moves in a section to all of a later one, round the corners of the walls near the landing too, then the steered flights ("The Lava Tower", what the search covers), and first "asked rightly", on a tower whose
+  second section is as wide as the first, which must be got to, and on the first two sections as they once were, where the steered flights must find the way for three classes, by a stone that comes back and, with the landing counted only under the player's middle as it once was, by its rim, on the tower with section 3's first platform 0.6 m over its landing as it once was, which nobody gets to but whose nearest miss must come out under 0.5 m, and on towers where only a wall run's kick, only a rope or only the last pad's throw gets past, which must be found with the throwers and not without; "seen first": for each stream, blade and gun every metre of the way where it can hit, and how long before each hit it was in the view with no block between, the first place and the least printed (a stone that falls is left out: it shakes for 0.5 s under the feet); "the corridor": its obstacles measured beside the Yard's; "the bobbing platforms": the Tanker's jumps and every class onto the first one; "the runs": section 4's sizes beside the courses', its faces and pads, and where each class lands off the ropes and off the walls; "the bridge's times": t73's check of gusts and balls for section 5's two bridges, where each ball ends, and the blocks between that nothing moves anyone on; "the maze": its walls, doors, forks and dead ends read from the blocks alone, every way back, no husk's door opened from the way, the way walked by every class, what a wrong turn costs, and the lava coming up in every room with its distance right; "over the maze": the steered flights at its walls from all that keeps still, and flights off each door as it opens (`offDoors`), by every class at 30 and 60 steps a second, asked rightly over walls of 3.4 m, which must be climbed; "the maze's foes": asleep till their door opens, never on a landing, anew with the doors shut after a send-back or a climb carried on, gone under the lava, no score, no level made while they sleep, each class killing one with light attacks and with heavy ones; "the spitter": what it hits and what it must not, in the view before it fires, killed by every class with light attacks and with heavy ones, and the section got through with every foe there and none fought, by each class in one of five goes; "a death in the maze"; and "cost": 120 draws at most from each landing, eight ways round, and from three places of each section, four ways round, each looking up, along and down, and a step of the game 0.15 ms or less on average in each section as the Tanker goes through it (printed with the camera's too, the two under 0.3).
+  Shots `t78-corridor.png` (the way in plain from the pad, a wall seen coming), `t78-corridor-in.png`, `t78-corridor-blades.png`, `t78-corridor-ledges.png`, `t78-bob.png` (five that climb to the landing) and `t78-bob-in.png` (the next one low, with room to land), `t78-ropes.png` (the pad before the block it throws onto), `t78-ropes-up.png` (the ropes in line, the block past them), `t78-ropes-walls.png` (both walls' blue bands, the block past them), `t78-ropes-end.png` (the last pad, the landing over it),
+  `t78-bridge.png` (the block to climb, a cannon to each side), `t78-bridge-up.png` (the planks, a muzzle that flashes), `t78-bridge-gust.png`, `t78-bridge-rest.png` (the second bridge) and `t78-bridge-end.png` (three ledges to the landing),
+  `t78-maze.png` (the front and its door from the pad, the wall at the corner), `t78-maze-fork.png` (a fork: a door to each way), `t78-maze-wrong.png` (the first wrong turn), `t78-maze-out.png` (from the porch: the ledges, the landing and the spitter) and `t78-maze-ledges.png` (the spitter about to fire).
 - `FIGS=rigged JUMP=1 SCRIPT=$PWD/frontend/tests/t50.mjs node frontend/test.mjs hub`: the rigged Tanker's
   jump among its other steps (`characters.md`, "Clips and moves"): the air and the landing
   on clips with the root at `p.y`, hanging and climbing on the fallback with the hands at
@@ -1858,7 +2199,7 @@ over. Any world of blocks may place one: nothing here knows of a course.
   their shots.
 - `frontend/tests/lib/jump.mjs` is the set-up the jump's scripts share: `jstep`, whose
   body has `world(list, opts)`, `at`, `tap`, `down`, `up`, `run`, `near`, `all` and `onScreen`.
-  `frontend/tests/lib/course.mjs` adds the test world's helpers and the driver, for t60, t61 and t73.
+  `frontend/tests/lib/course.mjs` adds the test world's helpers and the driver, for t60, t61, t73, t74, t75, t76 and t78.
 - `SCRIPT=$PWD/frontend/tests/t26.mjs node frontend/test.mjs hub`, the step "the moves'
   numbers have steppers": a stepper for each of the seven (a minus, a plus and the number),
   a step and a click changing the table at once by its own step, a reload (`devTuneLoad`)

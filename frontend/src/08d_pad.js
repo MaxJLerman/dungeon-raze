@@ -418,12 +418,13 @@ const PAD = {
       PAD.press();
     } else if (taps["P:1"]) {
       delete taps["P:1"];
-      // a menu's Back, or the ledger's (play); Stay out at the gate's
-      // question, Keep fighting at the leaving question
-      if (MENUS.includes(s) || s === "ledger") {
+      // a menu's Back, or a ledger's (play); Stay out at the gate's
+      // question and the tower's, Keep fighting at the leaving question
+      if (MENUS.includes(s) || s === "ledger" || s === "climbs") {
         const b = $("scr-" + s).querySelector("[data-back]");
         if (b) b.click();
       } else if (s === "enter") $("btnStay").click();
+      else if (s === "climb") $("btnClimbOut").click();
       else if (s === "abandon") $("btnKeep").click();
     } else if (taps["P:4"] || taps["P:5"]) {
       // the shoulder buttons go through the Settings tabs (settingsCycle)

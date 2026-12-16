@@ -34,6 +34,10 @@ const G = {
   // open portal
   ask: null,
   askOff: false,
+  // the tower's doorway asking what to do with the climb kept, { c, yaw }: the climb as the
+  // store keeps it and the doorway's facing (towerGo). While it is asked the state is
+  // "climb". askOff is true from "Stay out" there too.
+  askClimb: null,
   flashRed: 0,
   flashWhite: 0,
   msgs: [],
@@ -49,6 +53,8 @@ const G = {
   gid: null,
   // the test world's own state (enterCourse), null in every other world
   course: null,
+  // the climb of the Lava Tower (enterTower), null in every other world
+  climb: null,
   // a running portal transition { t, gate, swapped }, and the black overlay
   // amount it drives, 0 to 1
   trans: null,
@@ -2408,6 +2414,13 @@ function setClass(id) {
   // the tiers' lengths change with the class; the class already in play
   // changes nothing
   if (p.cls !== CLASSES[id]) scoreBreak();
+  // what is straight below them, a block's top included. Among blocks it may be far
+  // down, or under the lava: one off the ground there (a class's move over a gap has
+  // no p.air) lets go of what holds them and falls on from where they are
+  const w = G.world,
+    below = supportAt(w, p.x, p.z, p.y).y,
+    off = w.blocks.length > 0 && (p.air || (!!AFLOAT[p.state] && !sameLevel(below, p.y)));
+  if (off) airMoveDrop(p);
   const c = CLASSES[id],
     fr = p.hp / p.maxHp,
     dead = p.state === "dead";
@@ -2438,8 +2451,10 @@ function setClass(id) {
     root: 0,
     rootBy: null,
   });
-  // on the ground straight below them, a block's top included
-  heightClear(p, supportAt(G.world, p.x, p.z, p.y).y);
+  if (off) {
+    if (!p.air) launch(p, 0, 0);
+    toAir(p);
+  } else heightClear(p, below);
   unveil(p);
   G.ward = null;
 }
@@ -2569,8 +2584,10 @@ function setEnv(e) {
 }
 // Clears everything that must not carry from one world into the next.
 function resetRun() {
-  // a cleared run being left is recorded, before anything of it is reset
+  // a cleared run being left is recorded, before anything of it is reset, and a climb of
+  // the tower is kept as it stands
   runEnd();
+  towerSave();
   // the run being left, for whatever reads it after the swap: one that
   // scored, or had a mate (co-op), whose score is said on the way out
   const r = G.run;
@@ -2620,10 +2637,11 @@ function resetRun() {
   G.bossDead = false;
   G.bossSeen = false;
   G.gate = null;
-  // a world that goes under a gate's question, the leaving question or the
-  // ledger takes it with it
-  if (G.state === "enter" || G.state === "abandon" || G.state === "ledger") G.state = "play";
+  // a world that goes under a gate's question, the tower's, the leaving question or
+  // a ledger takes it with it
+  if (["enter", "climb", "abandon", "ledger", "climbs"].includes(G.state)) G.state = "play";
   G.ask = null;
+  G.askClimb = null;
   G.askOff = false;
   G.kills = 0;
   G.deaths = 0;
@@ -2648,6 +2666,7 @@ function resetRun() {
   G.inBoss = false;
   G.edef = null;
   G.course = null;
+  G.climb = null;
 }
 function snapCam() {
   cam.yaw = G.player.yaw;
@@ -2821,9 +2840,10 @@ function transUpdate(dt) {
 }
 function respawn() {
   // nor has a world of blocks: it starts over too, the test world at the
-  // course the player was in
+  // course the player was in and the tower at the last landing taken
   if (G.zone === "course") {
     if (G.course) courseReset();
+    else if (G.climb) towerBack();
     else enterBlocks(G.world);
     G.state = "play";
     return;
@@ -4186,21 +4206,25 @@ function plaqueAt() {
   }
   return null;
 }
-// The library's lectern, when the player is at it as at a plaque (the same
-// 2.6 m and 1.2 rad of the camera's view), or null. It is not a plaque:
-// Interact there opens the ledger (ledgerOpen).
+// The lectern of the world, when the player is at it as at a plaque (the same
+// 2.6 m and 1.2 rad of the camera's view), or null: the library's in the hall, the
+// climbs' in the test world, in any world that has one. It is not a plaque: Interact
+// there opens the book it names (ledgerOpen), the run ledger where it names none. Where a
+// world has blocks the player must be at the level it stands on (its y, 0 if it has none), as
+// at a doorway: a player far below the platform's edge is not at it.
 function lecternAt() {
   const p = G.player,
     q = G.world.lectern;
-  if (G.zone !== "hub" || !p || !q) return null;
+  if (!p || !q) return null;
   if (Math.hypot(q.x - p.x, q.z - p.z) > 2.6) return null;
+  if (G.world.blocks.length && !sameLevel(p.y, q.y || 0)) return null;
   return Math.abs(angDiff(cam.yaw, Math.atan2(q.x - p.x, q.z - p.z))) < 1.2 ? q : null;
 }
-// Opens the ledger, from play only (in co-op update runs under every screen):
-// core sets the state, and the frame loop shows the screen, as for the gate's
-// question.
-function ledgerOpen() {
-  if (G.state === "play") G.state = "ledger";
+// Opens the book of a lectern (its book: "climbs" is the Lava Tower's, none the run
+// ledger), from play only (in co-op update runs under every screen): core sets the
+// state, and the frame loop shows the screen, as for the gate's question.
+function ledgerOpen(book) {
+  if (G.state === "play") G.state = book === "climbs" ? "climbs" : "ledger";
 }
 // Inspecting a plaque. G.insp is { q, k, dir, syms, stick } or null: k runs
 // 0 to 1 over 0.5 s while opening (dir 1) and back while closing (dir -1),
@@ -4949,6 +4973,11 @@ function moveInput() {
     im: 1,
   };
 }
+// Whether a move is asked for at all
+function moveAsked() {
+  const { f, s } = moveInput();
+  return !!(f || s);
+}
 function playerUpdate(dt) {
   const p = G.player,
     w = G.world,
@@ -5034,8 +5063,8 @@ function playerUpdate(dt) {
       );
   }
   if (c.focusRegen) p.focus = Math.min(100, p.focus + c.focusRegen * dt);
-  // input
-  const { f, s, im } = moveInput();
+  // input. One who came into the tower with the move held has none until it is let go
+  const { f, s, im } = G.climb && G.climb.came ? { f: 0, s: 0, im: 1 } : moveInput();
   const fx = Math.sin(cam.yaw),
     fz = Math.cos(cam.yaw);
   let ix = fx * f - fz * s,
@@ -5053,19 +5082,19 @@ function playerUpdate(dt) {
     tl = il;
   if (p.root > 0) ix = iz = il = 0;
   // at a plaque, Interact opens it and takes the press, even from an action
-  // that shares the key; at the lectern, with no plaque in reach, it opens
-  // the ledger
-  if (p.state === "free" && G.zone === "hub") {
-    const q = plaqueAt();
+  // that shares the key; at a lectern, with no plaque in reach, it opens its book
+  if (p.state === "free") {
+    const q = plaqueAt(),
+      book = q ? null : lecternAt();
     if (q && hit("interact")) {
       openPlaque(q);
       return;
     }
-    if (!q && lecternAt() && hit("interact")) {
+    if (book && hit("interact")) {
       // a jump pressed with it does not start under the book, nor as it closes
       hit("jump");
       p.jumpT = 0;
-      ledgerOpen();
+      ledgerOpen(book.book);
       return;
     }
   }
@@ -5073,9 +5102,11 @@ function playerUpdate(dt) {
   if (hit("light")) act = "light";
   if (hit("heavy")) act = "heavy";
   if (hit("dodge")) act = "dodge";
-  if (hit("tool")) act = "tool";
+  // in the Lava Tower a press of the tool or the ability is taken and dropped
+  const kit = !noKit();
+  if (hit("tool") && kit) act = "tool";
   if (hit("heal")) act = "heal";
-  if (hit("special")) act = "special";
+  if (hit("special") && kit) act = "special";
   if (hit("lock")) {
     p.lock = p.lock ? null : pickLock();
     if (!p.lock) cam.pitch = Math.min(cam.pitch, 0.5);
@@ -5876,9 +5907,11 @@ function stageTempo(e) {
 }
 function enemyUpdate(e, dt) {
   // w is the ground of its level (eWorld): what it walks on, is pushed out of
-  // and asks a way across, its type's hooks too. What it sees is eSees
+  // and asks a way across, its type's hooks too. One dozing does none of that.
+  // What it sees is eSees
   const p = G.player,
-    w = eWorld(e),
+    doze = dozing(e),
+    w = doze ? G.world : eWorld(e),
     d = e.def;
   e.flash = Math.max(0, e.flash - dt * 6);
   e.speed = 0;
@@ -6039,7 +6072,7 @@ function enemyUpdate(e, dt) {
     c = b ? { p, w, dx, dz, dist, toP, alive } : null;
   if (b && b.step && b.step(e, dt, c)) return;
   // no sniping from a ledge: time out of reach, and to cover (06i_height.js)
-  if (coverable(e)) coverTick(e, dt);
+  if (!doze && coverable(e)) coverTick(e, dt);
   switch (e.state) {
     case "idle":
       // shoved off the post, for example by one walking past: go back
@@ -7403,7 +7436,7 @@ function separate(dt = 1 / 60) {
     // is kept on the ground of its level, and out of its blocks exactly: the
     // level's field, on a grid of 1 m, makes a block's outer corner up to
     // 0.15 m too far
-    if (a.y < 0.5 && !a.def.dummy) {
+    if (a.y < 0.5 && !a.def.dummy && !dozing(a)) {
       const L = eWorld(a);
       L.resolve(a, a.r);
       if (L !== w) {
@@ -7441,6 +7474,7 @@ function update(dt) {
   blocksWake(G.world, G.player);
   blocksStep(G.world, dt);
   courseUpdate(dt);
+  towerUpdate(dt);
   // a co-op host has no player of its own, and steps its enemies itself
   if (!(NET && NET.host)) playerUpdate(dt);
   if (NET) NET.enemies(dt);

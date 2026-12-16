@@ -21,9 +21,11 @@
   no minimap and no score, and has none of the hall's prompts or refills. It
   clears `G.gid` and `G.grade`, so Return to base there leads to the hall's own
   start, and `respawn` starts the same world over (the test world and the Obstacle
-  Yard: the course the player was in, `courseReset`). `G.course` is those two's own state
+  Yard: the course the player was in, `courseReset`; the Lava Tower: the last landing taken,
+  `towerBack`, with its state in `G.climb`). `G.course` is those two's own state
   (`{ at, rise, trap, came }`), `null` in every other world and cleared in `resetRun`
-  (`height.md`). A doorway on each (`w.ways`) leads to the other (`wayUnder`); it is no
+  (`height.md`). A doorway on each (`w.ways`) leads to the other (`wayUnder`), and one in the
+  test world to the Lava Tower, which has two back, on its foot and its top; it is no
   portal of `G.trans` and asks nothing, but is drawn with the hall's portals' glow (`portalGlow`). The test world's fight course makes its own enemies (`courseFoes`), with no
   `slot`, so they score nothing. `G.gid` says which gate (an id of
   `GATES`) and `G.grade` its rank (`newRun` builds `G.edef` from it and
@@ -121,9 +123,10 @@
   (`G.gate`) asks nothing. A test that walks into a portal answers with the
   gate it means, `DF.gateAnswer("cave")`; `true` is a random one.
 - `resetRun()` clears everything that must not cross a world swap. It
-  clears `G.ask` and `G.askOff`, and an `"enter"`, `"abandon"` or
+  first keeps a climb of the Lava Tower as it stands (`towerSave`, `height.md`). It
+  clears `G.ask`, `G.askClimb` and `G.askOff`, and an `"enter"`, `"climb"`, `"abandon"` or
   `"ledger"` state goes back to `"play"`, so a world that goes under a
-  gate's question, the leaving question or the ledger takes it with it.
+  gate's question, the tower's, the leaving question or the ledger takes it with it.
   Add new
   per-run state there. It clears `G.blots`, the ink blots (`grove.md`;
   `respawn` clears them too), and `G.inBoss`, the flag for the player being
@@ -310,12 +313,15 @@
   with glow 1. A warm light hangs over it (`{ x: 0, y: 2.2, z: -33, i: 1.8,
   r: 9 }`, amber, no halo). It is not a plaque: `plaques` stays the three.
   **Reading it.** `lecternAt()` (`06_game.js`, beside `plaqueAt`) is the
-  hall's `lectern` when `G.zone` is `"hub"`, the player is within 2.6 m of
+  `lectern` of the world (the hall's, or any world that has one: the test
+  world's, for the climbs, `height.md`) when the player is within 2.6 m of
   it and the camera faces it within 1.2 rad (the plaques' own numbers),
   else `null`. While the player is `free` and it holds, the HUD's prompt
   reads the key (as the plaques': the pad's button with a pad in use,
-  `TAP` under touch, else the bound key's name) and `Read the ledger`, and
-  Interact calls `ledgerOpen()`, which sets `G.state` to `"ledger"` from
+  `TAP` under touch, else the bound key's name) and `Read the ledger` (or
+  `Read the climbs` where its `book` is `"climbs"`), and
+  Interact calls `ledgerOpen(book)`, which sets `G.state` to `"ledger"` (or
+  `"climbs"`) from
   `"play"` only (in co-op `update` runs under every screen) and nothing
   else: the frame loop shows the screen, as for the gate's question. A
   plaque in reach takes the prompt and the press first (`playerUpdate`
@@ -330,7 +336,8 @@
   over its set at `LIB.letterY` 3.85, `LIB.letterOut` -0.01 out from its
   face (the dark board it is drawn over stands 0.02 behind the face, so the
   point is on that board: 0.3 out, the letters seen from the lectern sat on
-  their boards' edges, and on the phone A was off its board), range 14, `rank` the set's rank.
+  their boards' edges, and on the phone A was off its board), range 14,
+  `rank` the set's rank.
   The labels are drawn **in the scene**, not as the page's text over
   the canvas, so the player, a mate, the furniture or a wall in front of
   one hides it (the owner, 2026-12-13: as page text they showed over the
@@ -349,8 +356,7 @@
   that and " · Sealed", in the sealed style. It never names a gate. It
   shows for a portal within 16 m that the player has in sight (`losHigh`)
   and is in view. A world label
-  wall. A world label
-  shows when the player is within `range`, no wall stands between the floor
+  shows when the player is within `range` on the flat and 8 m in height (`LABEL_UP`), no wall stands between the floor
   beneath it and either the player or the eye (`losHigh`), and the line
   from the eye to it passes under every ceiling on the way (`labelSeen` in
   `08_hud.js`). The last keeps `Library` from showing from the corridor or
@@ -411,7 +417,7 @@
 - A button style that outranks `.scr button:hover` and sets a background sets
   the text colour too, or the hover's dark text shows on it.
 - `G` is the single state object. `G.state` is one of `title`, `play`,
-  `pause`, `dead`, `win`, `enter`, `abandon`, `ledger`, `class`, `controls`, `sound`, `howto`, `coop`
+  `pause`, `dead`, `win`, `enter`, `climb`, `abandon`, `ledger`, `class`, `controls`, `sound`, `howto`, `coop`
   (and `dev` in a local build), and `show(state)`
   switches screens. `MENUS` in `09_main.js` lists the screens that open on top
   of the title or pause screen and return to it; add a new one there and to
@@ -498,6 +504,10 @@
   `"enter"` clears `G.ask`, so a question that something else covered
   (a pause) is asked again when play is back and the player still stands
   in the portal.
+- **The tower's question** is the `climb` state (`#scr-climb`, `08i_climbs.js`), asked by the tower's doorway in the test world when a climb was left
+  partway, built in the gate's question's manner: core sets the state and `G.askClimb` (`towerGo`), the frame loop shows the screen, `climbAnswer(choice, lock)` takes nothing off
+  the screen or inside `ENTER_GUARD` of `show("climb")` (a press inside restarts the guard), Esc, a controller's B and the touch Back gesture are Stay out, Space answers nothing,
+  and Stay out is a free dodge out of the doorway with `G.askOff` keeping the doorways quiet until the player is out of them. It is in `SCREENS`, not in `MENUS`, and the HUD stays up under it. The detail is in `height.md` ("The Lava Tower"). `show` of any screen but `"climb"` clears `G.askClimb`.
 - **The leaving question** is the `abandon` state (`#scr-abandon`): the
   heading `#abandonQ` "Abandon the run?", the line `#abandonSub` and two
   buttons, `#btnAbandon` "Abandon" and `#btnKeep` "Keep fighting" (with
@@ -539,7 +549,9 @@
   again under it, `resetRun` puts a `"ledger"` state back to `"play"` (a
   world that goes under it takes it with it) and `coopTravel`'s swap shows
   play. It is in `SCREENS`, not in `MENUS`. The HUD is hidden under it,
-  and solo the game stands still. Its Back, Esc, a pad's B and the touch
+  and solo the game stands still. (The Lava Tower's ledger of climbs, state
+  `"climbs"`, `#scr-climbs`, is opened from the test world's lectern as this is
+  and is handled as this is, in every place this one is: `height.md`.) Its Back, Esc, a pad's B and the touch
   Back gesture all go to play (`ledgerClose`); Space does nothing. It has
   the gate's question's guard: for `ENTER_GUARD` after it opens nothing on
   it is taken and a press there starts the guard again (`score.md`), so

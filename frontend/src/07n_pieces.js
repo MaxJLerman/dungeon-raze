@@ -476,10 +476,9 @@ function drawWind(h) {
 
 // ---- lava and doorways ----
 // The mesh of a pool of lava over the box { x0, x1, z0, z1 }, its top at 0, its sides of
-// rock going down deep metres: one draw, and nothing in it moves
-function lavaMesh({ x0, x1, z0, z1 }, deep) {
-  const K = LAVA_LOOK,
-    sink = meshSink(),
+// rock going down deep metres: one draw, and nothing in it moves. K is its look
+function lavaMesh({ x0, x1, z0, z1 }, deep, K = LAVA_LOOK) {
+  const sink = meshSink(),
     nx = Math.max(1, Math.round((x1 - x0) / K.tile)),
     nz = Math.max(1, Math.round((z1 - z0) / K.tile)),
     w = (x1 - x0) / nx,
@@ -571,7 +570,8 @@ const frac = (v) => v - Math.floor(v);
 // The pieces of the world w that need a mesh of their own, as { b, mesh, part }, part
 // "hot" for a stone's or "door", whose mesh is all of doorMeshes's, or { h, mesh, part } for a hazard's,
 // "blade" or "gun", and in a world of courses { k, mesh, part: "lava" } for a course's pool
-// and { q, mesh, part: "way" } for a doorway. blockDraws makes and frees them with the
+// and { q, mesh, part: "way" } for a doorway and { q, mesh, part: "book" } for a lectern's
+// desk and open book (07o_tower.js). blockDraws makes and frees them with the
 // blocks' own. Doors of one size share their meshes, a real one and a fake too.
 function pieceDraws(w) {
   const out = [],
@@ -589,22 +589,29 @@ function pieceDraws(w) {
   for (const k of w.courses || [])
     if (k.lava) out.push({ k, mesh: lavaMesh(k.box, k.kill - w.floorAt(k.box.x0, k.box.z0)), part: "lava" });
   for (const q of w.ways || []) out.push({ q, mesh: wayMesh(q), part: "way" });
+  // the hall's own lectern is in its mesh, and names no book
+  if (w.lectern && w.lectern.book) out.push({ q: w.lectern, mesh: lecternMesh(w.lectern), part: "book" });
   return out;
 }
 // Frees the meshes of the list that pieceDraws made, each once though doors share theirs
 function freePieces(list) {
   for (const m of new Set(list.flatMap(({ mesh, part }) => (part === "door" ? Object.values(mesh) : [mesh])))) R.freeMesh(m);
 }
-// The pieces in view. Wind has no mesh.
+// The pieces in view and near enough (towerNear). Wind has no mesh.
 function drawPieces() {
-  for (const h of G.world.hazards) if (h.kind === "wind") drawWind(h);
+  for (const h of G.world.hazards) if (h.kind === "wind" && towerNear(h)) drawWind(h);
   for (const { b, h, k, q, mesh, part } of blockDraws(G.world).pieces) {
+    if (!towerNear(b || h || k || q)) continue;
     if (part === "lava") {
       drawLava(k, mesh);
       continue;
     }
     if (part === "way") {
       drawWay(q, mesh);
+      continue;
+    }
+    if (part === "book") {
+      drawLectern(q, mesh);
       continue;
     }
     if (part === "blade") {

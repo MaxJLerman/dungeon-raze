@@ -263,6 +263,18 @@ const SFX = (() => {
     gust(k = 1) {
       noise(0.3, 280 + 320 * k, 220 + 220 * k, 0.08 + 0.26 * k, "bandpass", 0.9, 0, 0.14);
     },
+    // the Lava Tower: one puff of the lava's rumble, k how near it is, 0 (as far as it is
+    // heard) to 1 (at the feet): they come closer together than one is long, so it is one
+    // rumble that rises. And the lava catching the player, a hiss over a deep gulp
+    lava(k = 1) {
+      noise(0.5, 130 + 90 * k, 70 + 40 * k, 0.1 + 0.6 * k, "lowpass", 0.8, 0, 0.16);
+      tone(0.5, 46 + 10 * k, 36, 0.04 + 0.26 * k, "triangle");
+    },
+    burn() {
+      noise(0.7, 5200, 900, 0.5, "bandpass", 0.7);
+      noise(0.5, 700, 120, 0.6, "lowpass", 0.8, 0.04);
+      tone(0.45, 190, 45, 0.6, "sine");
+    },
     // the rope: the hands closing on it, the creak of a big swing at its peak,
     // and letting go
     ropeCatch() {

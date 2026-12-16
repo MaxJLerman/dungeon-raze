@@ -166,9 +166,12 @@
   `[data-back]` button, `#btnLedgerBack`, which is play (A and B do
   nothing inside its guard; the press that opened it at the lectern is
   Interact, on the attack button since the layouts, which a menu does not
-  read, and any button held through the screen change is muted), and the
+  read, and any button held through the screen change is muted; the Lava
+  Tower's ledger of climbs, `climbs`, is read the same way, B clicking
+  `#btnClimbsBack`, `height.md`), and the
   screen
-  opens on the selected row (`data-padfirst`). On the leaving question
+  opens on the selected row (`data-padfirst`). On the Lava Tower's question
+  (`climb`, `height.md`: Carry on, Start again, Stay out, in a row) B clicks `#btnClimbOut`, Stay out, the screen opens on Carry on (`data-padfirst`), which loses nothing, and the d-pad's left and right move between the three (t75). On the leaving question
   (`abandon`, `zones.md`) B clicks `#btnKeep`, Keep fighting, and the
   screen opens on it too (`data-padfirst`), so A on the first focus keeps
   the player in the run. On a Settings tab (`zones.md`) L1 and R1 (LB and

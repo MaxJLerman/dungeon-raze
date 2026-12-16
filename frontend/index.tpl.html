@@ -150,6 +150,11 @@
       #knives u.on {
         color: var(--bone);
       }
+      /* the class's tool and ability where they are off (the Lava Tower) */
+      #knives.empty,
+      .bar.fo.empty {
+        opacity: 0.3;
+      }
       #blinkR {
         color: var(--vein);
         font-weight: 600;
@@ -370,6 +375,66 @@
           transform: translateY(40px) rotate(4deg);
           opacity: 0;
         }
+      }
+      /* the Lava Tower: the climb where the score is in a dungeon, one line under
+         another: the timer, how far ahead or behind, the best, the section and
+         how far down the lava is. #climb and #climbMore are the two boxes the
+         lines go into under touch; here they are no boxes, and order puts their
+         lines in one column */
+      #climbHud {
+        position: absolute;
+        left: 22px;
+        top: 108px;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        font-size: 17px;
+        font-weight: 600;
+        line-height: 1.3;
+        letter-spacing: 0.06em;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+        text-shadow:
+          0 2px 10px #000,
+          0 0 2px #000;
+      }
+      #climb,
+      #climbMore {
+        display: contents;
+      }
+      #climb[hidden],
+      #climbMore[hidden],
+      #climbMore [hidden] {
+        display: none;
+      }
+      /* dark behind each line, as its red and amber are lost over lava; the margin
+         takes back the padding, so nothing moves for it */
+      #climb > div,
+      #climbMore > div {
+        padding: 0 6px;
+        margin: 0 -6px;
+        background: rgba(6, 8, 12, 0.62);
+      }
+      #climbT {
+        font-size: 30px;
+        line-height: 1.1;
+        letter-spacing: 0.04em;
+      }
+      #climbSplit {
+        color: var(--ember);
+      }
+      #climbSplit.ahead {
+        color: var(--moss);
+      }
+      #climbBest {
+        color: var(--dim);
+      }
+      #climbLava {
+        order: 1;
+        font-size: 22px;
+      }
+      #climbLava.hot {
+        color: #ff5a3c;
       }
       #map {
         position: absolute;
@@ -1115,6 +1180,56 @@
         right: 0;
         top: 8px;
       }
+      /* under touch the timer and the lava's distance are a row in the layout's
+         score box, and the rest three lines in its boss box (08c) */
+      body.touch #climbHud {
+        display: contents;
+      }
+      body.touch #climb:not([hidden]),
+      body.touch #climbMore:not([hidden]) {
+        position: absolute;
+        display: flex;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+        text-shadow:
+          0 2px 10px #000,
+          0 0 2px #000;
+      }
+      body.touch #climb {
+        align-items: center;
+        gap: 14px;
+      }
+      body.touch #climbT,
+      body.touch #climbLava {
+        font-size: 18px;
+        line-height: 1;
+        letter-spacing: 0.02em;
+      }
+      /* the short row beside the vitals (136 px) */
+      body.touch #climb.side {
+        gap: 8px;
+      }
+      body.touch #climb.side #climbT,
+      body.touch #climb.side #climbLava {
+        font-size: 14px;
+        letter-spacing: 0;
+      }
+      body.touch #climbMore {
+        flex-direction: column;
+        align-items: flex-start;
+        font-size: 14px;
+        line-height: 17px;
+        letter-spacing: 0.04em;
+      }
+      /* the longest line first and the shortest last: a landing's sign hangs beside the
+         lowest one */
+      body.touch #climbSec {
+        order: -1;
+      }
+      body.touch #climbSplit {
+        order: 1;
+      }
       .vig {
         position: absolute;
         inset: 0;
@@ -1377,16 +1492,22 @@
       .snd.off .slash {
         display: inline;
       }
-      /* the gate's question sits in the middle: the mouse comes back where
+      /* the gate's question, and the tower's, sit in the middle: the mouse comes back where
          play took it, over Resume, Rise again or Enter the hall at the left,
          and no answer may lie under it there */
-      #scr-enter {
+      #scr-enter,
+      #scr-climb {
         align-items: center;
         text-align: center;
         background: rgba(5, 7, 12, 0.62);
       }
-      #scr-enter .row {
+      #scr-enter .row,
+      #scr-climb .row {
         justify-content: center;
+      }
+      /* its three buttons are all there is to reach: a thumb's height on a phone too */
+      #scr-climb button {
+        min-height: 44px;
       }
       /* the gate's menu: a row a gate, scrolled by the wheel, a mouse drag,
          a finger or the focus; four and a half rows high where there is room,
@@ -1460,7 +1581,8 @@
          column 420 px wide at the left, the one picked to its right. No
          title and no subheading. Its buttons outrank .scr button and its
          hover, so each that sets a background sets the text colour too. */
-      #scr-ledger {
+      #scr-ledger,
+      #scr-climbs {
         padding: max(40px, env(safe-area-inset-top))
           max(56px, env(safe-area-inset-right))
           max(40px, env(safe-area-inset-bottom))
@@ -1468,7 +1590,8 @@
         background: linear-gradient(rgba(5, 7, 12, 0.9), rgba(5, 7, 12, 0.93));
         overflow: hidden;
       }
-      #scr-ledger.show {
+      #scr-ledger.show,
+      #scr-climbs.show {
         display: grid;
         grid-template-columns: 420px minmax(0, 1fr);
         grid-template-rows: minmax(0, 1fr);
@@ -1478,7 +1601,8 @@
         justify-content: stretch;
       }
       .lg-left,
-      #lgRun {
+      #lgRun,
+      #cbRun {
         display: flex;
         flex-direction: column;
         min-width: 0;
@@ -1509,7 +1633,8 @@
       }
       /* the padding keeps a focus outline inside the scroller; the margin
          puts the rows back in line with the chips */
-      #lgList {
+      #lgList,
+      #cbList {
         flex: 1;
         min-height: 0;
         overflow-y: auto;
@@ -1520,7 +1645,8 @@
         margin: -5px -11px -5px -5px;
         padding: 5px 11px 5px 5px;
       }
-      #scr-ledger .lg-row {
+      #scr-ledger .lg-row,
+      #scr-climbs .lg-row {
         flex: none;
         display: grid;
         grid-template-columns: 34px minmax(0, 1fr) auto;
@@ -1536,13 +1662,15 @@
         text-align: left;
       }
       @media (hover: hover) {
-        body:not(.pad):not(.keynav) #scr-ledger .lg-row:hover {
+        body:not(.pad):not(.keynav) #scr-ledger .lg-row:hover,
+        body:not(.pad):not(.keynav) #scr-climbs .lg-row:hover {
           border-color: rgba(232, 226, 212, 0.45);
           background: rgba(232, 226, 212, 0.03);
           color: var(--bone);
         }
       }
-      #scr-ledger .lg-row.sel {
+      #scr-ledger .lg-row.sel,
+      #scr-climbs .lg-row.sel {
         border-color: var(--vein);
         background: rgba(88, 224, 255, 0.1);
       }
@@ -1597,12 +1725,14 @@
         overscroll-behavior: contain;
       }
       #scr-ledger.none .lg-body,
-      #scr-ledger.none #lgChips {
+      #scr-ledger.none #lgChips,
+      #scr-climbs.none .lg-body {
         display: none;
       }
       /* an empty ledger: the line with Back beneath it, in the middle of the
          screen, and no columns (it outranks the narrow screen's grid too) */
-      #scr-ledger.none.show {
+      #scr-ledger.none.show,
+      #scr-climbs.none.show {
         display: flex;
         flex-direction: column;
         align-items: center;
@@ -1610,20 +1740,26 @@
       }
       #scr-ledger.none .lg-left,
       #scr-ledger.none #lgRun,
-      #scr-ledger.none #lgList {
+      #scr-ledger.none #lgList,
+      #scr-climbs.none .lg-left,
+      #scr-climbs.none #cbRun,
+      #scr-climbs.none #cbList {
         flex: none;
         align-items: center;
       }
-      #scr-ledger.none #lgList {
+      #scr-ledger.none #lgList,
+      #scr-climbs.none #cbList {
         margin: 0;
         padding: 0;
         overflow: visible;
       }
-      #scr-ledger.none .lg-none {
+      #scr-ledger.none .lg-none,
+      #scr-climbs.none .lg-none {
         margin: 0;
         text-align: center;
       }
-      #scr-ledger.none .lg-foot {
+      #scr-ledger.none .lg-foot,
+      #scr-climbs.none .lg-foot {
         margin-top: 0;
         padding-top: 16px;
       }
@@ -1651,7 +1787,8 @@
         letter-spacing: 0.1em;
         color: var(--dim);
       }
-      #lgCls {
+      #lgCls,
+      #cbCls {
         font-family: var(--display);
         font-size: 34px;
         letter-spacing: 0.05em;
@@ -1663,7 +1800,8 @@
         text-align: right;
         overflow-wrap: anywhere;
       }
-      #lgScore {
+      #lgScore,
+      #cbTime {
         font-size: 50px;
         line-height: 0.95;
         font-weight: 600;
@@ -1784,16 +1922,59 @@
         margin-top: auto;
         padding-top: 12px;
       }
-      #scr-ledger .lg-foot button {
+      #scr-ledger .lg-foot button,
+      #scr-climbs .lg-foot button {
         font-size: 18px;
         padding: 6px 22px;
       }
       /* Runs, the way back to the list, is for a narrow screen only */
-      #scr-ledger #btnLedgerList {
+      #scr-ledger #btnLedgerList,
+      #scr-climbs #btnClimbsList {
         display: none;
       }
-      body.touch #scr-ledger button {
+      body.touch #scr-ledger button,
+      body.touch #scr-climbs button {
         min-height: 44px;
+      }
+      /* the ledger of climbs (docs/notes/height.md, "The Lava Tower") is the ledger's look with
+         its own list and one climb. A row has no letter, so its text is one column and the time
+         the other, and its second line may run to a second row where it does not fit a phone. A
+         climb's sections are one column of lines of name, time, times sent back and best, under
+         a head of the four. */
+      #scr-climbs .lg-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+      }
+      #scr-climbs .lg-row .a,
+      #scr-climbs .lg-row .b {
+        white-space: normal;
+        overflow-wrap: anywhere;
+      }
+      #cbGrid {
+        display: block;
+      }
+      #cbGrid .lg-st {
+        grid-template-columns: minmax(0, 1fr) 92px 88px 92px;
+        gap: 10px;
+      }
+      #cbGrid .lg-st .v,
+      #cbGrid .lg-st .n,
+      #cbGrid .lg-st .d {
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+      }
+      #cbGrid .lg-st .n {
+        font-weight: 600;
+      }
+      #cbGrid .lg-st.head {
+        margin-top: 10px;
+        font-size: 14px;
+        letter-spacing: 0.06em;
+        color: var(--dim);
+        border-bottom-color: rgba(232, 226, 212, 0.25);
+      }
+      #cbGrid .lg-st.head span {
+        color: var(--dim);
+        font-weight: 400;
       }
       #scr-title .row,
       #pauseRow {
@@ -2610,30 +2791,37 @@
          (#scr-ledger.one) the run alone with Runs to go back. The foot
          stays under whichever shows. */
       @media (max-height: 420px), (max-width: 760px) {
-        #scr-ledger {
+        #scr-ledger,
+        #scr-climbs {
           padding: max(10px, env(safe-area-inset-top))
             max(20px, env(safe-area-inset-right))
             max(10px, env(safe-area-inset-bottom))
             max(20px, env(safe-area-inset-left));
         }
-        #scr-ledger.show {
+        #scr-ledger.show,
+        #scr-climbs.show {
           grid-template-columns: minmax(0, 1fr);
           grid-template-rows: minmax(0, 1fr) auto;
         }
         #scr-ledger.one .lg-left,
-        #scr-ledger:not(.one) .lg-body {
+        #scr-ledger:not(.one) .lg-body,
+        #scr-climbs.one .lg-left,
+        #scr-climbs:not(.one) .lg-body {
           display: none;
         }
-        #scr-ledger.one #btnLedgerList {
+        #scr-ledger.one #btnLedgerList,
+        #scr-climbs.one #btnClimbsList {
           display: inline-block;
         }
         .lg-foot {
           padding-top: 8px;
         }
-        #lgCls {
+        #lgCls,
+        #cbCls {
           font-size: 26px;
         }
-        #lgScore {
+        #lgScore,
+        #cbTime {
           font-size: 36px;
         }
         .lg-cmp {
@@ -2749,6 +2937,17 @@
             </div>
           </div>
           <div class="bar"><i id="comboF"></i></div>
+        </div>
+      </div>
+      <div id="climbHud">
+        <div id="climb" hidden>
+          <div id="climbT"></div>
+          <div id="climbLava"></div>
+        </div>
+        <div id="climbMore" hidden>
+          <div id="climbSplit"></div>
+          <div id="climbBest"></div>
+          <div id="climbSec"></div>
         </div>
       </div>
       <canvas id="map" width="170" height="170"></canvas>
@@ -3070,9 +3269,12 @@
     </div>
     <div id="scr-dead" class="scr">
       <h1 class="red">You fell</h1>
-      <p class="sub">
+      <p class="sub" id="deadSub">
         You wake at the last shrine you kindled. Everything you killed is back
         on its feet.
+      </p>
+      <p class="sub" id="deadTower" hidden>
+        You wake at the last landing you reached.
       </p>
       <div class="row">
         <button id="btnRise" type="button">Rise again</button
@@ -3087,6 +3289,14 @@
         <button id="btnRandom" type="button">Random</button
         ><button id="btnEnter" type="button">Enter</button
         ><button id="btnStay" type="button">Stay out</button>
+      </div>
+    </div>
+    <div id="scr-climb" class="scr">
+      <h1 id="climbQ" class="sm"></h1>
+      <div class="row">
+        <button id="btnClimbOn" type="button" data-padfirst>Carry on</button
+        ><button id="btnClimbNew" type="button">Start again</button
+        ><button id="btnClimbOut" type="button">Stay out</button>
       </div>
     </div>
     <div id="scr-abandon" class="scr">
@@ -3125,6 +3335,31 @@
         <div class="lg-foot">
           <button id="btnLedgerList" type="button">Runs</button
           ><button id="btnLedgerBack" type="button" data-back="1">Back</button>
+        </div>
+      </div>
+    </div>
+    <div id="scr-climbs" class="scr">
+      <div class="lg-left">
+        <div id="cbList"></div>
+      </div>
+      <div id="cbRun">
+        <div class="lg-body">
+          <div class="lg-head">
+            <div class="lg-who">
+              <div class="lg-kick" id="cbKick"></div>
+              <div id="cbCls"></div>
+              <div class="lg-meta" id="cbMeta"></div>
+            </div>
+            <div class="lg-score">
+              <div class="lg-kick">TIME</div>
+              <div id="cbTime"></div>
+            </div>
+          </div>
+          <div id="cbGrid"></div>
+        </div>
+        <div class="lg-foot">
+          <button id="btnClimbsList" type="button">Climbs</button
+          ><button id="btnClimbsBack" type="button" data-back="1">Back</button>
         </div>
       </div>
     </div>

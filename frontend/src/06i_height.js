@@ -989,6 +989,9 @@ function slidePush(p, e, dx, dz, d, m, dt) {
 
 // The ground e moves on
 const eWorld = (e) => levelOf(G.world, e.lv || 0);
+// Whether e sleeps at its post behind its shut door, where nothing moves it: its level
+// is not asked for then, as each door that opens has them all made again (doorWake)
+const dozing = (e) => !!e.door && !e.aware && e.state === "idle" && !e.yank && doorShut(e.door);
 // An enemy's eyes, as a share of its height over its feet, and the player's
 // chest over theirs, which it looks for: first guesses
 const E_EYE = 0.85,

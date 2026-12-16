@@ -48,6 +48,9 @@ const TOUCH = {
     ["map", "map"],
     ["boss", "boss"],
     ["score", "score"],
+    // the Lava Tower has no score and no boss: its climb's lines go there
+    ["climb", "score"],
+    ["climbMore", "boss"],
   ];
   let host = null,
     svg = null,
@@ -232,6 +235,7 @@ const TOUCH = {
         }
         empty = !(n > 0);
       } else if (act === "special") empty = p.focus < p.cls.special.cost || !!G.ward;
+      if ((act === "tool" || act === "special") && noKit()) empty = true;
       if (e.empty !== empty) {
         e.empty = empty;
         e.g.classList.toggle("empty", empty);
@@ -265,8 +269,10 @@ const TOUCH = {
       }
     }
     // the score row beside the vitals, where the boss bar is under them, has
-    // no room for the hit count
-    $("score").classList.toggle("side", !!(on && L && L.score.y < L.vitals.y + L.vitals.h));
+    // no room for the hit count, nor for the tower's timer and lava at their size
+    const side = !!(on && L && L.score.y < L.vitals.y + L.vitals.h);
+    $("score").classList.toggle("side", side);
+    $("climb").classList.toggle("side", side);
   }
   // a touch device held upright shows only a request to turn it; playing stops
   function checkPortrait() {
@@ -367,10 +373,10 @@ const TOUCH = {
   const accepts = (e) =>
     e.pointerType === "touch" || e.pointerType === "pen" || (TOUCH.forced && e.pointerType === "mouse");
   const inBox = (q, x, y) => x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h;
-  // the prompt shows (Inspect at a plaque, Read the ledger at the lectern), so
-  // a tap on it is Interact: it opens the plaque or the ledger
-  const promptUp = () =>
-    G.zone === "hub" && G.player && G.player.state === "free" && !G.insp && !!(plaqueAt() || lecternAt());
+  // the prompt shows (Inspect at a plaque, Read the ledger or the climbs at a lectern),
+  // so a tap on it is Interact: it opens the plaque or the book. Both ask the world
+  // themselves (a plaque is the hall's alone).
+  const promptUp = () => G.player && G.player.state === "free" && !G.insp && !!(plaqueAt() || lecternAt());
   // the button under a finger, the Jump bar included while it is drawn
   function btnAt(x, y) {
     const L = TOUCH.layout;
@@ -560,6 +566,10 @@ const TOUCH = {
         // Back at a gate's question is "Stay out"
         enterAnswer(false);
         arm();
+      } else if (G.state === "climb") {
+        // Back at the tower's question is "Stay out" too
+        climbAnswer("out");
+        arm();
       } else if (G.state === "abandon") {
         // Back at the leaving question is "Keep fighting"
         abandonAnswer(false);
@@ -567,6 +577,10 @@ const TOUCH = {
       } else if (G.state === "ledger") {
         // Back on the ledger is its Back button: play
         ledgerClose();
+        arm();
+      } else if (G.state === "climbs") {
+        // and on the climbs'
+        climbsClose();
         arm();
       } else if (G.state === "pause" || G.state === "dead" || G.state === "win") arm();
     });

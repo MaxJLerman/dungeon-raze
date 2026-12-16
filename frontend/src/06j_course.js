@@ -55,9 +55,13 @@ const trapFresh = (c) => (c && c.trap ? { t: 0, x: c.trap.x, z: c.trap.z, lv: c.
 // have no slot, so they pay no score (scorePays). A door one is posted behind is shut
 // again, as nothing else keeps it asleep; the rest of the course goes on as it was.
 function courseFoes(id = G.course && G.course.at) {
-  const c = courseOf(G.world, id),
-    p = G.player;
-  G.enemies = c && c.foes ? c.foes.map((s) => makeEnemy(s)) : [];
+  const c = courseOf(G.world, id);
+  foesMake((c && c.foes) || []);
+}
+// The world's enemies, made anew from a list of spawns in place of those there are
+function foesMake(list) {
+  const p = G.player;
+  G.enemies = list.map((s) => makeEnemy(s));
   for (const e of G.enemies) if (e.door) doorReset(G.world, e.door, p);
   // nothing of the player's may hold on to a foe that is gone
   if (p) {
@@ -65,15 +69,10 @@ function courseFoes(id = G.course && G.course.at) {
     p.gT = null;
   }
 }
-// Starts the course the player is at over: its moving blocks at the start of
-// their clock, its rising floor at its start, and the player at its pad, or
-// the middle's spawn, with full health and nothing left of the last go. Nothing
-// is recorded (the zone has no run).
-function courseReset() {
-  const w = G.world,
-    { at, came } = G.course,
-    c = courseOf(w, at),
-    pad = c ? c.pad : { x: w.spawn.x, y: w.spawnY, z: w.spawn.z, yaw: w.spawnYaw };
+// The world of blocks w from its start, with a fresh player at pad, { x, y, z, yaw }: its
+// clock at 0, full health and nothing left of the last go. Nothing is recorded (the zone
+// has no run). G.course and G.climb are null after it (resetRun).
+function blocksBegin(w, pad) {
   blocksReset(w);
   resetRun();
   const p = (G.player = makePlayer(OPT.cls));
@@ -83,8 +82,18 @@ function courseReset() {
   heightClear(p, pad.y);
   G.checkpoint = null;
   spawnEnemies();
-  if (c && c.foes) courseFoes(at);
   snapCam();
+}
+// Starts the course the player is at over: its moving blocks at the start of
+// their clock, its rising floor at its start, and the player at its pad, or
+// the middle's spawn (blocksBegin).
+function courseReset() {
+  const w = G.world,
+    { at, came } = G.course,
+    c = courseOf(w, at),
+    pad = c ? c.pad : { x: w.spawn.x, y: w.spawnY, z: w.spawn.z, yaw: w.spawnYaw };
+  blocksBegin(w, pad);
+  if (c && c.foes) courseFoes(at);
   G.course = { at, rise: c && c.climbs ? riseFresh(c) : null, trap: trapFresh(c), came: !!came };
 }
 // The doorway of the world w the player p stands within the reach of, or undefined
@@ -104,14 +113,15 @@ function courseUpdate(dt) {
   const w = G.world,
     p = G.player;
   // asked in every state, so that letting go always counts
-  if (k.came) {
-    const { f, s } = moveInput();
-    if (!f && !s) k.came = false;
-  }
+  if (k.came && !moveAsked()) k.came = false;
   if (p.state === "dead") return;
   if (courseSqueezed(w, p)) return courseReset();
-  const way = !k.came && wayUnder(w, p);
+  const under = wayUnder(w, p),
+    way = !k.came && !G.askOff && under;
+  // "Stay out" of the tower's doorway keeps it quiet until they have left it
+  if (!under) G.askOff = false;
   if (way) {
+    if (way.to === "tower") return towerGo(way);
     SFX.cross();
     enterCourse(null, way.to);
     G.course.came = true;
