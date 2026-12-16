@@ -1011,7 +1011,9 @@
     jump has to be caught when it comes back under its start). The pads course's
     far side is 3 m up, as no level gap beats every class's jump with
     `JUMPPAD.h` 4.
-  - **Waiting on the owner:**
+  - **The owner's verdict** (2026-12-15), on these moves and the Yard: "tested and it feels
+    good". No tuning line was sent back, so the numbers stay.
+  - **Asked of the owner**, and not answered one by one:
     - Play the three courses on keyboard, controller and phone, and send back the
       tuning line from the dev menu (the jump's seven and the moves' seven).
     - Whether a wall run feels like a run and not a glide, and whether its kick
@@ -1115,9 +1117,9 @@
       in `07e_motherfx.js` and `07l_blocks.js`. The later one won, so the Pale Mother's
       growths rose without their dirt and their ring. Hers is now `drawGrowthRise`, and
       `t26-build` fails on any name declared twice.
-  - **Waiting on the owner:** play the five courses on keyboard, controller and
-    phone, and say of each whether it is fair, too hard or too easy. Every number is
-    a first guess. The questions:
+  - **The owner's verdict** (2026-12-15), having played the moves and the Yard: "tested
+    and it feels good". The questions below were not answered one by one, and what it was
+    played on was not said. They are kept for when one of them matters:
     - `corridor`: the wall run over the rollers needs a jump off the wall about 0.85 s
       in, and no sign says so. Should one? And its second stretch, blades and arrows,
       cannot be failed, as a hit only pushes. Is that right?
@@ -1137,13 +1139,72 @@
       at most in the maze, against 17 to 22 in the test world, and a door opening in
       the maze costs 3 ms on the owner's Mac, 8 the first time. Neither was measured on
       a phone.
-  - **Next:** the five extras (a wall with a hole, a collapsing floor, blinking
-    platforms, wrecking balls, crushers) are the next plan, on the Yard's other side,
-    once the owner has played these. Project 3, the Lava Tower, follows.
+  - **Next:** the Lava Tower (`feat/lava-tower`, below), by the owner's choice before the
+    five extras (a wall with a hole, a collapsing floor, blinking platforms, wrecking
+    balls, crushers), which come after it as new sections of it.
   - The last task ran `t54` and `t56` to `t73` (`JUMP=1`), `t55` on all 12 devices,
     `t59` with rigged figures too, `t6`, `t9` to `t12`, `t20` to `t22`, `t24`, `t26`,
     `t26-build`, `t28`, `t31`, `t33`, `t35` and `t36`: all passed. The Mac had a
     controller plugged in, which plays in headless runs, so they ran with it hidden.
+- Branch `feat/lava-tower` (2026-12-15, off `main` at `e8be95a`) is the first of two pull
+  requests of project 3 of the same spec, with a design of its own,
+  `docs/superpowers/specs/2026-12-15-lava-tower-design.md`, planned in
+  `docs/superpowers/plans/2026-12-15-lava-tower.md`: the base for riskier dungeons. The
+  detail is in `height.md` ("The Lava Tower"), with pointers from `zones.md`, `score.md`,
+  `touch.md`, `controller.md`, `rendering.md` and `dev-menu.md`. What it built:
+  - **The tower** (`03k_tower.js`), a world of its own through a second doorway in the test
+    world: a square core 50 m wide, seven landings 9 m apart in height, and six sections
+    between them, `stones`, `corridor`, `bob`, `ropes`, `bridge` and `maze`, made of the
+    moves' and the Yard's pieces at about the sizes the owner passed them at.
+  - **The climb** (`06o_tower.js`, `G.climb`): lava that waits 8 m under the landing last
+    taken and rises once it is left, faster in each section (0.18 to 0.28 m/s), the landings as
+    checkpoints, a timer, and sent back by the lava, a squeeze or a death. No class
+    ability or tool works in it, and it pays no score.
+  - **Climbs that are kept** (`06p_climbs.js`, `dungeon-raze.tower.v1`): one left partway is
+    asked about on going back in, and the last 50 are read at a lectern beside the doorway
+    (`08i_climbs.js`), each section's time, how often it sent the player back and the best.
+  - Tests: `t74` to `t78` are new. t78 drives every class through every section on keys
+    alone, takes about 15 minutes and can be asked one section (`SECTION=<id>`).
+  - **Decided on the way** (Claude's calls, the owner can overrule each):
+    - The lava is asked before a landing is, so one it has reached is no checkpoint. A
+      landing counts as soon as it is stood on, its rim too.
+    - Nothing that throws a player stands within such a throw of what comes after a landing:
+      the layout keeps a section from being skipped, not a rule that sends them back. Each
+      landing is missed by 0.5 m or more by the nearest of thousands of flights.
+    - The door maze's walls are 4.7 m, as a door going down can be stood on and jumped from.
+    - The lava's speeds. The design's formula gives 0.55, 0.32, 0.41, 0.61, 0.37 and 0.48, which do
+      not rise from section to section, so those are the most each may be and the earlier
+      ones were lowered. The last is as slow as it is so that the slowest class can kill
+      all three foes of the maze with 5 s to spare. So the lava is gentler than the design says.
+    - An open climb that god mode touches is ended as unfinished, with what it had.
+    - A change of class in the air among blocks keeps the flight, in the test world and the
+      Yard too: it used to drop the player.
+    - The lectern stands at (2, 9.3), not (2, 8.5), clear of every walk.
+  - **Known and left as it is:**
+    - Section 4 takes the driver 11 to 16 s, against a guess of 25 to 45 in the design.
+    - Passing the maze's spitter unfought, by waiting for gaps, is caught by the lava three
+      times in ten.
+    - The Yard's maze walls are 3.2 m, which by the same sum can be climbed off a door. Nothing is won there by it.
+    - The last row of `stones` has a stone at the core's side from which there is almost no
+      straight jump onto landing 1. The way is by the middle one.
+    - The run ledger opens at the place it was last scrolled to, the ledger of climbs does not.
+      That is older than this branch.
+  - **Nobody has checked** how the tower feels to play, its sounds (the rumble, the burn), the
+    lava in motion, or the frame rate on a phone. All of it was judged by the test driver,
+    sums and still pictures.
+  - The last task ran `t54`, `t56` to `t78` (`JUMP=1`), `t55`, `t14`, `t15`, `t19` and `t75` to `t77`
+    on all 12 devices, `t6`, `t9` to `t13`, `t16` to `t18`, `t20`, `t22`, `t24`, `t26`, `t26-build`, `t30`
+    (`FILE=1`), `t33` to `t36`, `t43` and `t50`. One failure: `t14`'s "menus fit 640x360" on
+    `moto-g4`, which `main` has too.
+  - **Waiting on the owner:** climb it, on keyboard, controller and phone. The questions:
+    - Is the lava a threat? It is never less than 18 s behind the driver, which makes no wrong turn. Faster is one
+      number a section (`v` in `TOWER_SECTIONS`), and t78 says where a class would be caught.
+    - Is it long enough? The driver climbs the six in 1:47 (Ranger) to 2:01 (Tanker), so eighteen like
+      them come to 5:20 to 6:02, not ten minutes. The twelve to come would have to take 40 s each.
+    - Which section is dull, unfair or too easy?
+  - **Next:** sections 7 to 18, with the lava surge, the dark section and the blind leap, once
+    the owner has played these: the second pull request, with a short design of its own. Then the five
+    extras as new sections.
 - Decided on 2026-12-12, with the owner: **no React (or other UI framework)
   for now**, even with the Hono backend coming (`backend.md`). The reasons:
   - The page's UI is eleven screens of fixed markup in the template, switched
@@ -1229,8 +1290,10 @@
    bar on a phone, and the test world from the class screen. Next is the
    owner's verdict on its feel, from the courses of the test world, with the
    tuning line sent back. The air moves (`feat/air-moves`) and the first five
-   obstacle pieces (`feat/obstacle-pieces`) are built on it and wait on the owner
-   too; the five extras and the Lava Tower follow them. Then the jump's project 2,
+   obstacle pieces (`feat/obstacle-pieces`) are built on it, and the owner has played
+   both ("tested and it feels good", 2026-12-15). The Lava Tower's first six sections
+   (`feat/lava-tower`) wait on the owner; its sections 7 to 18 and then the five extras
+   follow. Then the jump's project 2,
    with a design of its own: co-op with height (on the wire, judged by the host),
    the bosses a jump makes easier
    retuned (the Warden first), and the test world as a training room off the

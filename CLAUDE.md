@@ -100,17 +100,24 @@ notes file and a row above.
   every class, with the last three of those courses (`height.md`, "Air
   moves"). Built on `feat/obstacle-pieces`: parts that stream, fall, open, hit or
   blow, and the Obstacle Yard, a second world with five courses of them, through
-  a doorway in the test world. The steppers for the numbers are in the dev menu
-  only, and a co-op run has the jump off. Every number is a first guess until the
-  owner has played it on keyboard, controller and phone and passed the feel; project 2 of
+  a doorway in the test world. The owner has played the moves and the Yard: "tested
+  and it feels good" (2026-12-15), without saying on what, so the numbers stay first
+  guesses for whichever of keyboard, controller and phone it was not. The steppers for
+  them are in the dev menu only, and a co-op run has the jump off. Project 2 of
   `docs/superpowers/specs/2026-12-10-jump-and-height-design.md` comes after.
+- The Lava Tower's first pull request is built (`feat/lava-tower`): a world of its
+  own through another doorway in the test world, six sections of those moves and
+  obstacles wound round a core, lava that rises from each landing, faster in each
+  section, checkpoints, a timer, climbs kept on the device and a ledger of them at a
+  lectern. No class abilities, no score and no co-op in it. Every number of it is a
+  first guess: the owner has not played it, and the test driver climbs it in about
+  2 minutes (`height.md`, "The Lava Tower"). Sections 7 to 18 are the next pull
+  request, once the owner has played these.
 - Next: Stage 2 of the character pipeline (the other eight classes). Stage 1's
   phone measurement passed on 2026-12-02 with the Tanker rigged and the crowd
   on (`characters.md`, "The phone measurement"), and the owner's verdict on the
-  Tanker's looks is still to come, and so is the owner's verdict on the jump
-  (`status.md`, `feat/jump`) and on the air moves (`status.md`,
-  `feat/air-moves`) and on the Yard's courses (`feat/obstacle-pieces`). Then the
-  owner's verdict on the combat and a
+  Tanker's looks is still to come, and so are those on the jump's own questions
+  (`status.md`, `feat/jump`) and on the Lava Tower (`feat/lava-tower`). Then the owner's verdict on the combat and a
   playtest of co-op with two people (every number of the Warden for two,
   `WARDEN2`, is a first guess), then widening the game with several agents in
   parallel. The detail and the backlog are in `docs/notes/status.md`.

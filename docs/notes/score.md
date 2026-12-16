@@ -354,7 +354,8 @@ host (`NET && NET.host`): `runEnd`, `runsAdd` and `runsDrop` return,
   load; the next add writes the migrated records. t34 holds both.
 - **The store.** One key, `RUNS_KEY` = `dungeon-raze.runs.v1`, holding
   `{ v: 1, runs: [...] }`; the settings' `dungeon-raze.v2` is never
-  touched. `runsAll()` reads it on first use into a cache (`runsMem`) and
+  touched. A climb of the Lava Tower is no run and is never in it: climbs have a
+  key of their own, `dungeon-raze.tower.v1` (`height.md`, "Climbs that are kept"). `runsAll()` reads it on first use into a cache (`runsMem`) and
   returns the kept records oldest first, **as a shallow copy of the
   cache**, so a caller that sorts, reverses or splices what it gets cannot
   change the store (the records themselves are shared: do not edit them).

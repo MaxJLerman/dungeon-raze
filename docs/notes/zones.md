@@ -24,7 +24,8 @@
   Yard: the course the player was in, `courseReset`; the Lava Tower: the last landing taken,
   `towerBack`, with its state in `G.climb`). `G.course` is those two's own state
   (`{ at, rise, trap, came }`), `null` in every other world and cleared in `resetRun`
-  (`height.md`). A doorway on each (`w.ways`) leads to the other (`wayUnder`); it is no
+  (`height.md`). A doorway on each (`w.ways`) leads to the other (`wayUnder`), and one in the
+  test world to the Lava Tower, which has two back, on its foot and its top; it is no
   portal of `G.trans` and asks nothing, but is drawn with the hall's portals' glow (`portalGlow`). The test world's fight course makes its own enemies (`courseFoes`), with no
   `slot`, so they score nothing. `G.gid` says which gate (an id of
   `GATES`) and `G.grade` its rank (`newRun` builds `G.edef` from it and
