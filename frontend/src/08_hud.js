@@ -328,8 +328,8 @@ const HUD = (() => {
   }
   // The labels on show, nearest first, as many as there are slots
   // (HUD_LABELS): a portal's rank over each portal within 16 m in sight and
-  // in view, with " · Sealed" when it is sealed; then the world's own labels
-  // that are near, in sight and in view. A shelf's letter is sealed while its
+  // in view, with " · Sealed" when it is sealed, and a doorway's name the same;
+  // then the world's own labels that are near, in sight and in view. A shelf's letter is sealed while its
   // rank's portal is. Each is { d, text, sealed, letter, x, y, z }, its point
   // in the world. Read from the camera set now (R.setCam).
   function labelsOn() {
@@ -338,10 +338,10 @@ const HUD = (() => {
     if (!p || !G.world) return on;
     if (G.zone === "hub") {
       const sees = G.world.losHigh || G.world.los;
-      for (const q of G.world.portals) {
+      for (const q of G.world.portals.concat(G.world.doorways)) {
         const d = Math.hypot(q.x - p.x, q.z - p.z);
         if (!(d < 16 && sees(p.x, p.z, q.x, q.z) && onScreen(q.x, 4.3, q.z))) continue;
-        const name = GRADES[q.rank].name;
+        const name = portalName(q);
         on.push({ d, text: q.open ? name : name + " · Sealed", sealed: !q.open, letter: false, x: q.x, y: 4.3, z: q.z });
       }
     }

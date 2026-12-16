@@ -2704,8 +2704,8 @@ function newRun(seed, gid = "cave", big = false) {
   snapCam();
 }
 // Puts the player in the hall. With fromGate they step out of the portal that
-// leads to that gate, facing into the hall; otherwise they stand at the start
-// point.
+// leads to that gate, or of the doorway to that world ("course", "tower"),
+// facing into the hall; otherwise they stand at the start point.
 // coop builds the co-op hall (genHub) for a co-op world swap, which stays in
 // co-op.
 function enterHub(fromGate = null, coop = false) {
@@ -2746,7 +2746,9 @@ function enterHub(fromGate = null, coop = false) {
   // hall: a rank not open yet (the dev menu can enter its gate) has its
   // portal bricked up, and the player is put at the start
   const def = gateDef(fromGate),
-    q = def && G.world.portals.find((o) => o.rank === def.rank);
+    q = def
+      ? G.world.portals.find((o) => o.rank === def.rank)
+      : G.world.doorways.find((o) => o.to === fromGate);
   if (q && q.open) {
     const f = portalFront(q, 3.5);
     p.x = f.x;
@@ -7569,10 +7571,11 @@ function update(dt) {
   // (gateAsk), once, and not again after "Stay out" until the player has
   // been outside every portal. A co-op page that may not ask (a friend's, or
   // the host's with a trip under way) goes to NET.onPortal with a random
-  // gate of the rank built for two (today always the cave).
+  // gate of the rank built for two (today always the cave). The doorways to the
+  // worlds of blocks are walked into as the portals are, and go at once (wayGo).
   if (G.zone === "hub" && p.state !== "dead" && !G.ask) {
     let at = null;
-    for (const q of w.portals) {
+    for (const q of w.portals.concat(w.doorways)) {
       if (!q.open) continue;
       const c = portalFront(q, -PORTAL_IN);
       if (Math.hypot(c.x - p.x, c.z - p.z) < PORTAL_R) {
@@ -7581,7 +7584,10 @@ function update(dt) {
       }
     }
     if (!at) G.askOff = false;
-    else if (NET && !NET.asks()) {
+    else if (at.to) {
+      // a hall built with the jump on still stands where it has gone since
+      if (jumpOn() && !G.askOff && !p.air && G.state === "play") wayGo(at);
+    } else if (NET && !NET.asks()) {
       const gid = gatePick(at.rank, true);
       if (gid) NET.onPortal(gid);
     }

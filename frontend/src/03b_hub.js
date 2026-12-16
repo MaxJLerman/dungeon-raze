@@ -102,6 +102,23 @@ function gatePick(rank, coop = false) {
 function hubPortals(coop = false) {
   return GRADE_IDS.map((rank, i) => ({ x: 11.5 - i * 4.6, z: 16, yaw: PI, rank, open: rankOpen(rank, coop) }));
 }
+// The hall's doorways: the ways to the worlds of blocks, a row along the south
+// wall to the left of the library's door as one faces it (-X), the nearest to
+// the door first. Each is a portal as hubPortals' are, made, walked into and
+// come back to alike, but of no rank: to is the world it leads to (wayGo,
+// 06j_course.js), text its name and col its colour. They are open where there is
+// a jump, so never in the co-op hall, which the host and both pages must build
+// alike: there they are bricked up.
+function hubDoorways(coop = false) {
+  const open = !coop && jumpOn();
+  return [
+    ["course", "Test world", 0xa8c8ff],
+    ["tower", "The Lava Tower", 0xff5a1e],
+  ].map(([to, text, hex], i) => ({ x: -6.4 - i * 4.6, z: -16, yaw: 0, to, text, col: hexc(hex), open }));
+}
+// The colour and the name of a portal: its rank's, or a doorway's own
+const portalCol = (q) => q.col || GRADES[q.rank].col,
+  portalName = (q) => q.text || GRADES[q.rank].name;
 // Plaques on the hall's +X wall, the player's left at the start, one per
 // hidden class, between the pillars. A plaque is { id, cls, x, z, yaw }: x, z
 // is the middle of its face and yaw faces into the hall. cls null is sealed.
@@ -429,7 +446,8 @@ function hubKit(TOP) {
 // builds the co-op hall (rankOpen with coop); a test may pass a list of
 // portals in its place.
 function genHub(coop = false) {
-  const layout = Array.isArray(coop) ? coop : hubPortals(coop);
+  const given = Array.isArray(coop),
+    layout = given ? coop : hubPortals(coop);
   const HX = 15,
     HZ = 17,
     TOP = 7;
@@ -455,7 +473,10 @@ function genHub(coop = false) {
   for (const x of [3, -3]) braziers.push({ x, z: -35, r: 0.8, lr: 10 });
   const shelves = hubShelves(),
     lectern = { x: LIB.lectern.x, z: LIB.lectern.z, yaw: 0 };
-  const portals = layout.map((q) => ({ ...q }));
+  const portals = layout.map((q) => ({ ...q })),
+    doorways = hubDoorways(!given && coop),
+    // everything with a frame, the ranks' portals first
+    framed = portals.concat(doorways);
   // a portal's own axes: (fx, fz) points out of it into the hall, (ax, az)
   // runs along the wall. local() gives a world point from u along the wall,
   // height y and w behind the portal's position.
@@ -523,7 +544,7 @@ function genHub(coop = false) {
     };
   };
   const wf0 = PORTAL_WALL - FRAME_DEPTH,
-    solids = portals.map((q) => blockAt(q, -ARCH.wide, ARCH.wide, wf0, wf0 + 2));
+    solids = framed.map((q) => blockAt(q, -ARCH.wide, ARCH.wide, wf0, wf0 + 2));
   const F = new Float32Array(W1 * (H + 1)),
     Fs = new Float32Array(W1 * (H + 1));
   for (let j = 0; j <= H; j++)
@@ -630,7 +651,7 @@ function genHub(coop = false) {
   // bricked up. Everything is placed in the entry's own axes. qi tells one
   // frame's bricks from another's.
   function frame(q, qi) {
-    const g = GRADES[q.rank].col,
+    const g = portalCol(q),
       L = frameOf(q).local,
       wf = PORTAL_WALL - FRAME_DEPTH,
       { hw, ht, post, lintel, wide } = ARCH;
@@ -649,7 +670,7 @@ function genHub(coop = false) {
     block(-hw - post, 0, wf, -hw, ht, STONE_TRIM);
     block(hw, 0, wf, hw + post, ht, STONE_TRIM);
     block(-wide, ht, wf - 0.1, wide, ht + lintel, sh(STONE_TRIM, 1.15));
-    // keystone gem in the rank's colour: lit when open, dull when sealed
+    // keystone gem in the portal's colour: lit when open, dull when sealed
     const gw = wf - 0.12,
       gy = ht + lintel / 2;
     quad(
@@ -705,7 +726,7 @@ function genHub(coop = false) {
       );
     }
   }
-  portals.forEach((q, qi) => frame(q, qi));
+  framed.forEach((q, qi) => frame(q, qi));
   // plaques: a stone slab with a trim and a dark face for the emblem. The
   // glow of an unlocked class is drawn each frame, not baked in here.
   const plaques = hubPlaques();
@@ -848,16 +869,18 @@ function genHub(coop = false) {
     lights.push({ x: o.x, y: 1.8, z: o.z, c: CRY.amber, i: 2.2, r: o.lr, ph: i * 1.7 });
     halos.push({ x: o.x, y: 1.3, z: o.z, c: CRY.amber, s: 1.5 });
   });
-  // an open portal's light, 0.4 m in front of it
-  for (const q of portals)
+  // an open portal's light, 0.4 m in front of it. A doorway's reaches 6 m: at a
+  // portal's 15 the two would put out E's as seen from the start (buildLights
+  // draws the hall's by how far they reach)
+  for (const q of framed)
     if (q.open)
       lights.push({
         x: portalFront(q, 0.4).x,
         y: 2,
         z: portalFront(q, 0.4).z,
-        c: GRADES[q.rank].col,
+        c: portalCol(q),
         i: 2.1,
-        r: 15,
+        r: q.to ? 6 : 15,
         ph: 0,
       });
   // one cool wash so the row of sealed frames can be read from the start
@@ -939,6 +962,7 @@ function genHub(coop = false) {
     hazards: [],
     floorAt: () => 0,
     portals,
+    doorways,
     plaques,
     dummySpot,
     lectern,

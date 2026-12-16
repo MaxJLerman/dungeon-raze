@@ -61,7 +61,8 @@ number here is a first guess** until the owner's tuning line comes back.
 - A player reaches the test world from the class screen that Play solo opens:
   `#btnCourse` ("Test world", beside Enter the hall, shown only with the jump)
   runs `courseGo()`, which is `enterCourse()` at the middle and `play()`.
-  Return to base leaves it for the hall (`zones.md`). The dev menu's course
+  Return to base leaves it for the hall (`zones.md`). The hall has a doorway to it and one
+  to the Lava Tower (`zones.md`, "The hall's doorways"). The dev menu's course
   buttons and steppers stay in plain builds only, so the published page plays
   the first guesses.
 - **The tests play today's game.** `frontend/test.mjs`, `frontend/tests/t30-nogl.mjs`,
@@ -1435,8 +1436,8 @@ first six sections, the climbs that are kept, with the doorway into it and the q
 - Enemies are those of the section begun at `at` alone, with no `slot`, as a course's are. They go as the next landing is taken.
 - **The doorways.** The test world has one to the tower, at `(0, 0, 8)` facing the spawn, "To the Lava Tower", second in `w.ways` after the Yard's (its sign is last in `w.labels`, so t60's and t73's hashes of the lists hold). The tower has two to the test world ("To the test world"), on the foot and the top landing, `TOWER.door` (2.1 m) to the left of the way
   and looking into the landing: the player's way is down the middle, and the pad is out of the doorway's 1 m reach, so neither takes anyone who has not walked to it. Both work with the key of `wayUnder` and take a player who is not in the air. A tower doorway has no `came`: nobody arrives in one.
-  `courseUpdate` asks `way.to === "tower"` of `towerGo(way)`; a co-op page (`NET`) or any state but play does nothing there.
-- **Leaving.** `towerLeave()`: the test world (`enterCourse`) with the player `COURSE_WAY.near + 2.5` m in front of the tower's doorway, looking away from it, and `G.course.came` set, so the doorway is quiet until the move is let go. The climb is kept as the world goes (below). `toBase` calls it when `G.climb` is set, and the pause and death screens' "Return to base" reads
+  `wayGo(way)` (the hall's doorways use it too) hands `way.to === "tower"` to `towerGo(way)`; a co-op page (`NET`) or any state but play does nothing there.
+- **Leaving.** `towerLeave()`: the test world (`enterCourse`) with the player `COURSE_WAY.near + 2.5` m in front of the tower's doorway, looking away from it, and `G.course.came` set, so the doorway is quiet until the move is let go. The climb is kept as the world goes (below). **A tower entered from the hall** (`G.climb.hall`, set by `enterTower` from the zone it was called in and not kept with the climb) is left for the hall, in front of its doorway there, and the button keeps "Return to base"; the tower's own doorways lead to the test world either way, as their signs say. Otherwise `toBase` calls `towerLeave` when `G.climb` is set, and the pause and death screens' "Return to base" reads
   "Leave the tower" then (`show()` sets the text). Exit to main menu leaves by `enterHub`, which keeps it too.
 
 ### What is seen and heard, and no class abilities

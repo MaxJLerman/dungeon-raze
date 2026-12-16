@@ -1209,6 +1209,13 @@
   - **Next:** sections 7 to 18, with the lava surge, the dark section and the blind leap, once
     the owner has played these: the second pull request, with a short design of its own. Then the five
     extras as new sections.
+- Branch `feat/hall-doorways` (2026-12-16, off `main` at `5a81746`) puts a doorway to
+  the test world and one to the Lava Tower in the hall, at the owner's asking, on the
+  wall to the left of the library's door (`zones.md`, "The hall's doorways"). Return to
+  base from either world comes out in front of the doorway to it, also from the tower
+  when it was entered from the hall. They are sealed in co-op, which has no jump. The
+  class screen's Test world button stays. Tests: `t79` is new. Their places, colours and
+  lights are first guesses, judged by screenshots.
 - Decided on 2026-12-12, with the owner: **no React (or other UI framework)
   for now**, even with the Hono backend coming (`backend.md`). The reasons:
   - The page's UI is eleven screens of fixed markup in the template, switched
