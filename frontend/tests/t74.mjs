@@ -130,6 +130,21 @@ export default [
     tower(3); leave(); step(); HOLD.hang(); still(); c.hangs = p.state === "hang"; run(1); c["hang is none"] = p.state === "hang" && C.at === 0;
     for (const [k, dy] of [["over", 1.5], ["under", -2.2]]) { tower(3); leave(); step(); const q = w.tower.lands[1], x = q.x0 - (dy < 0 ? p.r + 0.05 : 0.1), me = p; at(x, q.y + dy, q.z0 - 1, 0); p.air = true; p.state = "air"; p.vx = 0; p.vy = 6; p.vz = 8; let near_ = false; run(0.4, () => { if (DF.blockFar(q, p.x, p.z) < p.r + 0.1) near_ = true; }); c[k + " went by"] = near_ && p.air && G.player === me; c[k + " is none"] = C.at === 0; }
     return all(c, out);`),
+  step("a rim is a rest", `
+    // a landing taken by its rim, or gone back to, is a place to rest as its middle is: the lava waits under who walks in from there and stands, or stays. Both ends of the reach are asked, from each side and a corner
+    const c = {}, out = {};
+    for (const hz of HZ) for (const [ex, ez] of [[-1, 0], [1, 0], [0, -1], [0, 1], [1, 1]]) for (const far of [0.1, J.foot - 0.02]) { const k = " " + [hz, ex, ez, far].join("/"); tower(3); leave(hz); step(hz); const q = w.tower.lands[1], r = DF.TOWER.land / 2 + far, me = p; at(q.pad.x + ex * r, q.y + 0.4, q.pad.z + ez * r, q.pad.yaw); p.air = true; p.state = "air"; p.vx = p.vz = p.vy = 0;
+      run(0.6, null, hz); c["taken" + k] = C.at === 1 && !p.air && p.y === q.y; c["waits" + k] = C.lava.on === false;
+      cam.yaw = Math.atan2(q.pad.x - p.x, q.pad.z - p.z); down("fwd"); until(() => Math.hypot(q.pad.x - p.x, q.pad.z - p.z) < 0.4, 3 * hz); still(); run(hz === 60 && far === 0.1 ? 60 : 3, null, hz);
+      out[k] = [C.lava.y, C.secs[1].backs]; c["rests" + k] = G.player === me && waits(1) && C.secs[1].backs === 0 && DF.blockFar(q, p.x, p.z) === 0; }
+    // and each way off it starts the lava within a step, from the rim too: on foot, with a jump, with a dodge, and down its side from its edge by the hands
+    for (const hz of HZ) for (const [ex, ez] of [[-1, 0], [0, 1]]) for (const how of ["foot", "jump", "dodge"]) { const k = how + " " + [hz, ex, ez].join("/"); tower(3, { at: 1 }); const q = w.tower.lands[1], r = DF.TOWER.land / 2 + 0.1; at(q.pad.x + ex * r, q.y, q.pad.z + ez * r, Math.atan2(ex, ez)); p.state = "free"; run(0.5, null, hz); c["stands " + k] = !p.air && !C.lava.on && !C.live;
+      down("fwd"); if (how !== "foot") tap(how); const over = () => Math.max((p.x - q.pad.x) * ex, (p.z - q.pad.z) * ez) - DF.TOWER.land / 2; let n = 0; while (over() <= J.foot && n++ < hz) { c["early " + k] = !C.lava.on; step(hz); } step(hz); c["off " + k] = n < hz && C.lava.on && C.live; if (how === "jump") c["air " + k] = p.air; }
+    // what stands against the landing and over it is none of it, though its edge is as near: a corner wall's top
+    for (const hz of HZ) { tower(3, { at: 1 }); const q = w.tower.lands[1]; w.blocks.push(...DF.makeBlocks([[q.x1 + 0.2, q.y + 3, q.pad.z, 0.4, 3, 4]])); at(q.x1 + 0.1, q.y + 3, q.pad.z); p.state = "free"; run(0.1, null, hz); c["a wall's top starts it " + hz] = p.y === q.y + 3 && C.lava.on && C.live; }
+    tower(3, { at: 1 }); HOLD.hang(); still(); step(); c["hang starts it"] = p.state === "hang" && C.lava.on && C.live;
+    tower(3, { at: 1 }); { const q = w.tower.lands[1]; at(q.x0 - p.r - 0.02, q.y - 0.1, q.pad.z); p.air = true; p.state = "air"; p.vx = p.vy = p.vz = 0; step(); step(); c["a drop starts it"] = C.lava.on && C.live; }
+    return all(c, out);`),
   step("sent back", `
     const c = {}, out = {};
     // on landing 1 of three with the section begun, hurt, its heals gone, a shot and an arc about, and a stone and the clock on their way: each end

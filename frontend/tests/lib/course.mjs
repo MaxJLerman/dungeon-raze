@@ -15,7 +15,7 @@
 //                        With world "tower" it is a section of the Lava Tower, its foes away (with foes true they are there, not fought, and
 //                        each ledge is climbed between two of a spitter's shots), to its last point; one sent back has failed.
 //                        foes may be a function too: foes(k) is then the way to go in place of the section's, its foes there, and no shot is waited
-//                        for. At a point of it with kill, the type of an enemy, the nearest of that type is killed with light attacks first.
+//                        for. At a point of it with kill, the type of an enemy, the nearest of that type is killed with light attacks first, and with none there it has failed.
 //                        on is for one climb of several sections: the section is gone through from the landing the climb has come to, nothing begun
 //                        anew and the class as it is. on is then what rehearse(k) gave for the section, which begins it over and over: so ask that first.
 //                        late is how many seconds they stand on the pad first, so that what moves is met at another moment (t leaves them out).
@@ -174,7 +174,8 @@ export const K = `
           if (DF.supportAt(w, p.x + ux * 0.3, p.z + uz * 0.3, p.y + 0.01).y < p.y - J.step || (a.y > p.y + J.step && off(b, p.x, p.z) <= (p.on && gap(p.on, b) < 0.05 ? 1.5 : 0.75))) tap("jump"); }
         if (!frame()) break; }
       if (back && carried++ < 6) { i -= 2; continue; }
-      if (ok && q.kill) { const far = (e) => Math.hypot(e.x - p.x, e.z - p.z), e = G.enemies.filter((o) => o.type === q.kill).sort((x, y) => far(x) - far(y))[0], dead = () => !e || e.dead || e.state === "dead"; n = 0;
+      if (ok && q.kill) { const far = (e) => Math.hypot(e.x - p.x, e.z - p.z), e = G.enemies.filter((o) => o.type === q.kill).sort((x, y) => far(x) - far(y))[0], dead = () => e.dead || e.state === "dead"; n = 0;
+        if (!e) { why = i + " no " + q.kill; break; }
         while (!dead() && n++ < 1200) { still(); if (e.aware) { cam.yaw = Math.atan2(e.x - p.x, e.z - p.z); if (far(e) > 1.6) down("fwd"); if (far(e) < 2.4 && n % 8 === 0) tap("light"); } if (!frame()) break; }
         if (!dead()) { ok = false; if (G.player === me) why = i + " " + q.kill + " lives"; } }
       if (!ok && !why) why = i + " " + q.how + (G.player !== me ? " reset" : " stuck");

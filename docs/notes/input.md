@@ -37,6 +37,10 @@
   beside the key and the touch button. `hit` reads all three taps so that all
   are consumed. To give an action a pad default, add it to `DEFAULT_PAD`.
   Movement has no entry, because it is the left stick.
+- A move held as the player comes into the Lava Tower is none until it is let go once
+  (`G.climb.came`), and there a key's repeat turns no key on (`height.md`, "The Lava Tower"): one
+  held since before the question's screen, which lets go of every key, would else walk
+  them off the landing.
 - The screens' questions read raw keys, not actions, in `09_main.js`'s
   keydown handler: at the gate's menu (`zones.md`) ArrowUp and ArrowDown
   move the focus, Enter presses the focused button and Escape is Stay out;

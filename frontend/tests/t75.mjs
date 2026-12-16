@@ -360,6 +360,29 @@ export default [
     // a kept climb stays kept through it, a climb at the top does not, and the foot's with nothing done writes nothing
     fresh(); tower(); DF.towerUpdate(1 / 60); { const q = w.ways[0]; at(q.x, 0, q.z); p.state = "free"; step(); cur(); } c.nothing = raw() === null;
     return all(B(c), out);`),
+  step("walking in", `
+    // who comes in with the move held stands on the landing until it has been let go once: by the keys, the touch stick and a controller's, on a fresh climb, one carried on and one begun again. The question's screen lets go of
+    // the keys and the finger, but a key still down repeats as play goes on, and a controller's stick is read again
+    const c = {}, out = {}; wide(3); const code = DF.BIND.fwd, key = (type, repeat = false) => document.dispatchEvent(new KeyboardEvent(type, { code, repeat, bubbles: true }));
+    const T_ = DF.TOUCH.move, BY = { keys: [() => key("keydown"), () => key("keyup"), () => key("keydown", true)], stick: [() => Object.assign(T_, { x: 0, y: 1, mag: 1 }), () => Object.assign(T_, { x: 0, y: 0, mag: 0 })], pad: [() => (DF.PAD.move = { x: 0, y: 1, mag: 1 }), () => (DF.PAD.move = { x: 0, y: 0, mag: 0 })] };
+    try { for (const [by, [press, free, again = () => {}]] of Object.entries(BY)) for (const how of by === "stick" ? ["fresh"] : ["fresh", "on", "new"]) { const k = by + " " + how; if (how === "fresh") fresh(); else opened();
+      still(); DF.enterCourse(); DF.show("play"); cur(); const q = way("tower"); at(q.x + 3 * Math.sin(q.yaw), 0, q.z + 3 * Math.cos(q.yaw), q.yaw + Math.PI); cam.yaw = q.yaw + Math.PI; p.state = "free"; press(); let n = 0; while (!G.climb && G.state === "play" && n++ < 240) { step(); cur(); }
+      c[k + " walks in"] = n > 10 && n < 240 && (how === "fresh" ? !!G.climb : G.state === "climb");
+      if (how !== "fresh") { await shown(); again(); await answer(how); } cur(); C = G.climb; const i = how === "on" ? 2 : 0, me = p; again();
+      run(2, () => again()); out[k] = [p.x - w.tower.lands[i].pad.x, p.z - w.tower.lands[i].pad.z]; c[k + " stands"] = G.player === me && atPadOf(i) && waits(i) && !C.live && C.secs.every((s) => s.backs === (how === "on" && s === C.secs[1] ? 1 : 0));
+      // it is let go, and the next one is a move
+      free(); step(); c[k + " still"] = atPadOf(i); press(); run(0.3); c[k + " walks"] = Math.hypot(p.x - w.tower.lands[i].pad.x, p.z - w.tower.lands[i].pad.z) > 0.5 && G.player === me;
+      // held on off the landing and into a send-back, it goes on from the landing at once
+      until(() => C.lava.on, 240); run(0.1); run(1.6); if (G.player === me) { C.lava.y = p.y + 1; step(); } cur(); const q2 = w.tower.lands[C.at].pad; run(0.3); c[k + " after a send-back"] = p !== me && Math.hypot(p.x - q2.x, p.z - q2.z) > 0.5; free(); }
+      // one sent back with the first hold never let go walks too
+      fresh(); down("fwd"); DF.enterTower(); DF.show("play"); cur(); C = G.climb; run(0.2); { const me = p; c["held at first"] = atPadOf(0); C.lava.y = p.y + 1; step(); cur(); run(0.3); c["sent back, never let go"] = p !== me && Math.hypot(p.x - w.tower.lands[0].pad.x, p.z - w.tower.lands[0].pad.z) > 0.5; } still();
+      // with none held the first press counts, at the first step
+      fresh(); tower(); down("fwd"); run(0.3); c["none held"] = Math.hypot(p.x - w.tower.lands[0].pad.x, p.z - w.tower.lands[0].pad.z) > 0.5;
+      // let go as it is gone in again: nothing is kept from the climb before. And no other world does it
+      still(); tower(); down("fwd"); DF.enterTower(); cur(); DF.enterTower(); still(); step(); down("fwd"); cur(); run(0.3); c["let go"] = Math.hypot(p.x - w.tower.lands[0].pad.x, p.z - w.tower.lands[0].pad.z) > 0.5;
+      for (const world of ["course", "yard"]) { down("fwd"); DF.enterCourse(null, world); cur(); const x = p.x, z = p.z; run(0.3); c["not in " + world] = Math.hypot(p.x - x, p.z - z) > 0.5; }
+    } finally { for (const [, free] of Object.values(BY)) free(); still(); }
+    fresh(); return all(B(c), out);`),
   step("the pause and the death screens", `
     const c = {}; wide(2); fresh(); tower(); const b = $("btnBase"), d = $("btnDeadBase");
     DF.show("pause"); c.pause = b.textContent === "Leave the tower" && b.style.display !== "none"; DF.show("dead"); c.dead = d.textContent === "Leave the tower";

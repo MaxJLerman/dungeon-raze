@@ -4973,6 +4973,11 @@ function moveInput() {
     im: 1,
   };
 }
+// Whether a move is asked for at all
+function moveAsked() {
+  const { f, s } = moveInput();
+  return !!(f || s);
+}
 function playerUpdate(dt) {
   const p = G.player,
     w = G.world,
@@ -5058,8 +5063,8 @@ function playerUpdate(dt) {
       );
   }
   if (c.focusRegen) p.focus = Math.min(100, p.focus + c.focusRegen * dt);
-  // input
-  const { f, s, im } = moveInput();
+  // input. One who came into the tower with the move held has none until it is let go
+  const { f, s, im } = G.climb && G.climb.came ? { f: 0, s: 0, im: 1 } : moveInput();
   const fx = Math.sin(cam.yaw),
     fz = Math.cos(cam.yaw);
   let ix = fx * f - fz * s,

@@ -1167,7 +1167,8 @@
     alone, takes about 15 minutes and can be asked one section (`SECTION=<id>`).
   - **Decided on the way** (Claude's calls, the owner can overrule each):
     - The lava is asked before a landing is, so one it has reached is no checkpoint. A
-      landing counts as soon as it is stood on, its rim too.
+      landing counts as soon as it is stood on, its rim too, and is a place to rest from then on.
+    - A move held while going in does nothing until it is let go once.
     - Nothing that throws a player stands within such a throw of what comes after a landing:
       the layout keeps a section from being skipped, not a rule that sends them back. Each
       landing is missed by 0.5 m or more by the nearest of thousands of flights.
@@ -1182,8 +1183,8 @@
     - The lectern stands at (2, 9.3), not (2, 8.5), clear of every walk.
   - **Known and left as it is:**
     - Section 4 takes the driver 11 to 16 s, against a guess of 25 to 45 in the design.
-    - Passing the maze's spitter unfought, by waiting for gaps, is caught by the lava three
-      times in ten.
+    - Passing the maze's spitter unfought, by waiting for gaps, fails three times in
+      ten, by the lava or a fall.
     - The Yard's maze walls are 3.2 m, which by the same sum can be climbed off a door. Nothing is won there by it.
     - The last row of `stones` has a stone at the core's side from which there is almost no
       straight jump onto landing 1. The way is by the middle one.
@@ -1195,7 +1196,10 @@
   - The last task ran `t54`, `t56` to `t78` (`JUMP=1`), `t55`, `t14`, `t15`, `t19` and `t75` to `t77`
     on all 12 devices, `t6`, `t9` to `t13`, `t16` to `t18`, `t20`, `t22`, `t24`, `t26`, `t26-build`, `t30`
     (`FILE=1`), `t33` to `t36`, `t43` and `t50`. One failure: `t14`'s "menus fit 640x360" on
-    `moto-g4`, which `main` has too.
+    `moto-g4`, which `main` has too. The fixes after the branch's review (a landing's rim,
+    the move held while going in) ran `t6`, `t9`, `t13`, `t16` to `t18`, `t26`, `t26-build`, `t34`, `t54`,
+    `t56` to `t58`, `t60`, `t70`, `t71`, `t73` to `t78`, and `t14`, `t15`, `t19`, `t55`, `t75` and `t76` on all 12
+    devices, with the same one failure.
   - **Waiting on the owner:** climb it, on keyboard, controller and phone. The questions:
     - Is the lava a threat? It is never less than 18 s behind the driver, which makes no wrong turn. Faster is one
       number a section (`v` in `TOWER_SECTIONS`), and t78 says where a class would be caught.

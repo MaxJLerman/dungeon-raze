@@ -6,10 +6,10 @@
 // ways, walls and foes. And the whole: the lava's speeds, a climb from the foot to the top in one go,
 // and what the tower costs.
 // Run with: JUMP=1 SCRIPT=$PWD/frontend/tests/t78.mjs node frontend/test.mjs smoke
-// That is all of it, ten to fourteen minutes. SECTION=<id> (stones, corridor, bob, ropes, bridge or maze) before it
+// That is all of it, about fifteen minutes. SECTION=<id> (stones, corridor, bob, ropes, bridge or maze) before it
 // asks one section alone: its classes, the landings at both its ends and the way past each, its
-// own steps and its screenshots. It takes under a minute, and about four for stones and corridor,
-// as the stones' flights are most of it. It leaves out the whole climbs and "asked rightly", which tries the search
+// own steps and its screenshots. It takes one to two minutes for bob, ropes and bridge, two to three for maze,
+// five for stones and eight for corridor (with other tests running beside it), as the stones' flights are most of it. It leaves out the whole climbs and "asked rightly", which tries the search
 // itself, so run it whole before a commit. RATES=both flies past the landings at 30 steps a second
 // and at 60, not only at the nearer of the two: twenty minutes, for a change to how a jump goes.
 // Then look at frontend/shots/t78-corridor.png (from its pad: the way in is plain, and a wall
@@ -201,7 +201,7 @@ export default [
     return told(c, { sections: SEC });`),
   ...CLASSES.map((cls) =>
     step("every class, " + cls, `
-    // from four moments of what moves, spread over the bridge's 10 s turn, the longest there is, so that they fall apart in its gusts' 5 s and a bobbing platform's 6 s too (no more than 0.35 of any of the three between two of them): each section's times, its slowest (what its v is set from) and its least margin
+    // from four moments of what moves, spread over the bridge's 10 s turn, the longest there is, so that they fall apart in its gusts' 5 s and a bobbing platform's 6 s too (no more than 0.35 of any of the three between two of them): each section's times, its slowest (what its v is bounded by) and its least margin
     const c = {}, out = {}, v = DF.TOWER_SECTIONS.map((s) => s.v);
     for (const [i, id] of PARTS) { const s = []; let margin = Infinity; for (const late of [0, 2.5, 4.25, 6.75]) { const r = drive("${cls}", id, null, "tower", late); s.push(r.why || +r.t.toFixed(1)); margin = Math.min(margin, r.lava); if (r.ok) took(id, "${cls}", r.t);
         c[id + " from " + late] = r.ok && r.carried === 0 && G.climb.at === i + 1 && G.climb.secs[i].backs === 0; }
@@ -209,10 +209,12 @@ export default [
     return told(c, out);`),
   ),
   step("the maze with a fight", `
-    // each class through section 6 with its foes killed by its own light attacks, three times with other chances, of which a shot may knock it off a ledge once: the spitter alone, on the way that is right, and both husks too, so into both dead ends: 5 s or more to the lava at every moment then too
+    // each class through section 6 with its foes killed by its own light attacks, three times with other chances, of which a shot may knock it off a ledge once (the seed decides: with 1 the Tanker is shot into the lava both ways, with 2 and 3 it is not): the spitter alone, on the way that is right, and both husks too, so into both dead ends: 5 s or more to the lava at every moment then too
     const no = missing("maze"); if (no) return no; const c = {}, out = {}; quiet(() => { for (const cls of ALL) for (const [how, husks] of [["spitter", false], ["all", true]]) { const s = []; let margin = Infinity, hp = 1, won = 0;
       for (const seed of [1, 2, 3]) { const r = seeded(seed, () => drive(cls, "maze", () => { hp = Math.min(hp, G.player.hp / G.player.maxHp); }, "tower", 0, fights(husks))); s.push(r.why || +r.t.toFixed(1)); if (!r.ok || !G.climb.done || G.climb.secs[N - 1].backs) continue; won++; margin = Math.min(margin, r.lava); if (!husks) took("maze", cls, r.t); }
       c[how + " " + cls] = won >= 2; c[how + " " + cls + " margin"] = margin >= 5 && margin < Infinity; out[how + " " + cls] = { s, "margin s": +margin.toFixed(1), health: Math.round(100 * hp) + "%" }; } });
+    // and a point that asks for an enemy that is not there fails: else a way with no foe on it would pass as fought
+    quiet(() => { const r = drive("tanker", "maze", null, "tower", 0, (k) => k.way.slice(0, 2).map((q) => ({ ...q, kill: "nobody" }))); out.nobody = r.why; c.nobody = !r.ok; });
     return told(c, out);`),
   step("the lava's speeds", `
     // each section's is faster than the one before, and no faster than lets it come to the next landing in k times the slowest class's time, k from 2 in the first to 1.6 in the last: that is 17 m, as it waits 8 m under the landing it leaves
@@ -221,7 +223,8 @@ export default [
     return told(c, out);`),
   ...["tanker", "ranger"].map((cls) =>
     step("a whole climb, " + cls, `
-    // from the foot to the top in one climb, nothing begun anew between two sections: the spitter killed on the way, both husks left asleep
+    // from the foot to the top in one climb, nothing begun anew between two sections: the spitter killed on the way, both husks left asleep.
+    // Each section has a seed of its own, its number: the maze's matters, as a shot on the way to the spitter may knock them into the lava, which here is a failure. It is 6; with 1 to 12 the Tanker got through in 2:00 to 2:01
     const c = {}, out = {}; quiet(() => { still(); DF.enterCourse(); DF.climbsDrop(); DF.setClass("${cls}"); const legs = SEC.map((id) => rehearse(course(id, "tower"))); DF.enterTower(); DF.show("play"); cur(); const C = G.climb; let steps = 0, least = Infinity; c.kept = C.practice === false && C.at === 0;
       for (const [i, id] of SEC.entries()) { const r = seeded(i + 1, () => drive("${cls}", id, () => { if (C.live) steps++; }, "tower", 0, id === "maze" && fights(false), legs[i])); out[id] = r.why || [+r.t.toFixed(1), +r.lava.toFixed(1)]; steps++; least = Math.min(least, r.lava); c[id] = r.ok && G.climb === C && C.at === i + 1; if (!c[id]) break; }
       c.top = C.done && !C.live && C.at === N; c.clean = C.secs.every((s) => s.backs === 0 && s.t > 0); c.sum = near(C.t, C.secs.reduce((t, s) => t + s.t, 0), 1e-9) && near(C.t, steps / 60, 1e-6); out.time = DF.climbClock(C.t, true); out["margin s"] = +least.toFixed(1); out["18 of them"] = DF.climbClock((C.t * 18) / N, false); c.margin = least >= 5;
@@ -470,7 +473,7 @@ export default [
   step("cost", `
     // what a frame draws, the player's figure and the section's foes in it: from each landing every eighth of a turn round, and from three places of each section's way along it, back and to both sides, each looking
     // up, along and down as far as the camera goes. And a step of the game, and the camera's beside it, in each section as the Tanker goes through it with its foes (the maze's spitter killed and both husks asleep, and then all three killed):
-    // 0.15 ms on average is the budget of the game's step. The camera's is the dearer by walls; the two together fail over 0.3. The worst step of the maze is a door's, once a husk is awake
+    // its chances drawn from seed 2, as with 1 the Tanker is shot into the lava and gets to no end. 0.15 ms on average is the budget of the game's step. The camera's is the dearer by walls; the two together fail over 0.3. The worst step of the maze is a door's, once a husk is awake
     const c = {}, out = {}, PITCH = { up: -0.3, along: 0.25, down: 1.15 }; let sum = 0, all_ = 0, n = 0;
     const draws = (name, put, turns) => { const q = {}; for (const [how, pitch] of Object.entries(PITCH)) { q[how] = 0; for (let k = 0; k < turns; k++) { const yaw = put() + (k * 2 * Math.PI) / turns; cam.yaw = yaw; cam.pitch = pitch; for (let j = 0; j < 90; j++) DF.camUpdate(1 / 60); DF.render(); q[how] = Math.max(q[how], DF.R.stats.draws); } } out[name] = q; c[name] = Object.values(q).every((d) => d > 0 && d <= 120); };
     for (const i of ENDS) { climb(i); DF.towerFoes(); run(0.5); draws("draws at " + i, () => w.tower.lands[i].pad.yaw, 8); }

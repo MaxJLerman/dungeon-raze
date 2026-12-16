@@ -1052,7 +1052,9 @@ function boot() {
         SFX.init();
       } catch (err) {}
       if (!e.repeat) taps[e.code] = true;
-      keys[e.code] = true;
+      // a key held since before the tower's question repeats as play goes on: there it is no
+      // press, or it would walk them off the landing (G.climb.came)
+      if (!e.repeat || !G.climb) keys[e.code] = true;
       if (!e.ctrlKey && !e.metaKey && !/^F\d+$/.test(e.code))
         e.preventDefault();
       // with no pointer lock, the browser sends no Esc to leave, so pause here

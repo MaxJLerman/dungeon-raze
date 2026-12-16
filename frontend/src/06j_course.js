@@ -113,10 +113,7 @@ function courseUpdate(dt) {
   const w = G.world,
     p = G.player;
   // asked in every state, so that letting go always counts
-  if (k.came) {
-    const { f, s } = moveInput();
-    if (!f && !s) k.came = false;
-  }
+  if (k.came && !moveAsked()) k.came = false;
   if (p.state === "dead") return;
   if (courseSqueezed(w, p)) return courseReset();
   const under = wayUnder(w, p),

@@ -9,7 +9,7 @@
 // often its rumble is made while it is heard, seconds: closer together than one is long.
 const LAVA = { under: 8, ease: 1.5, hear: 6, warn: 4, save: 5, split: 5, puff: 0.25 };
 
-// G.climb is { began, lay, at, lava, t, secs, cls, live, done, practice, split, splitT } in the
+// G.climb is { began, lay, at, lava, t, secs, cls, live, done, practice, split, splitT, came } in the
 // tower and null in every other world (resetRun):
 // - began, when the climb began (ms since 1970), which is its name in the store (06p_climbs.js),
 //   and lay the layout it is of;
@@ -24,7 +24,9 @@ const LAVA = { under: 8, ease: 1.5, hear: 6, warn: 4, save: 5, split: 5, puff: 0
 // - live, whether the timer runs; done, whether the top was reached; practice, whether it
 //   is one never kept; split, how far behind the best climb it was at the last landing
 //   taken, in seconds (ahead under 0), null with none to show, and splitT the seconds it
-//   has been shown.
+//   has been shown;
+// - came, whether they came in with the move held and have held it ever since: it walks
+//   them nowhere yet, or it would take them off the landing before they had seen it.
 
 // When the last climb of this page began: no two begin in one millisecond, as a climb's
 // beginning is its name
@@ -63,6 +65,7 @@ function enterTower({ at = 0, climb = null, practice = false } = {}, w = genTowe
           split: null,
           splitT: 0,
         };
+  C.came = moveAsked();
   // enterBlocks has put the player at the world's spawn, the foot: this puts them, and the
   // lava and the enemies, at the landing the climb is at
   towerStart(C);
@@ -81,18 +84,24 @@ const lavaUnder = (p) => bandGap(p.y, p.y, -Infinity, G.climb.lava.y);
 const towerNear = (q) => !G.climb || q.sec === undefined || Math.abs(q.sec - G.climb.at) <= 1;
 // Whether the class's tool and ability are off: they are in the tower
 const noKit = () => !!G.climb;
-// Whether the player's middle is off the landing last taken, on foot or in the air
-function towerOff(p) {
-  return blockFar(towerLand(), p.x, p.z) > 0;
-}
-// Whether the player stands on the landing q, whatever part of them is over it: their feet
-// hold up to JUMP.foot outside its edges, as supportAt has it. Their middle over it is not
-// asked, as who comes down on the rim with Jump pressed again is gone at the next step.
-// Nor is p.on, which is only told by their own step, after this one.
-function towerOn(p, q) {
+// Whether the player is over the landing q as their feet have it: they hold up to
+// JUMP.foot outside its edges, as supportAt has it. Taking a landing and leaving it both
+// ask this, so one taken by its rim is a place to rest at once.
+function towerOver(p, q) {
   const r = JUMP.foot;
-  return !p.air && sameLevel(p.y, q.y) && p.x >= q.x0 - r && p.x <= q.x1 + r && p.z >= q.z0 - r && p.z <= q.z1 + r;
+  return p.x >= q.x0 - r && p.x <= q.x1 + r && p.z >= q.z0 - r && p.z <= q.z1 + r;
 }
+// Whether the player is off the landing last taken, on foot or in the air: past where it
+// holds their feet, or past its edge and stood on what is against it and higher or lower, as
+// a corner wall is, whose top is no place to rest
+function towerOff(p) {
+  const q = towerLand();
+  return !towerOver(p, q) || (!p.air && !sameLevel(p.y, q.y) && blockFar(q, p.x, p.z) > 0);
+}
+// Whether the player stands on the landing q, whatever part of them is over it. Their
+// middle over it is not asked, as who comes down on the rim with Jump pressed again is gone
+// at the next step. Nor is p.on, which is only told by their own step, after this one.
+const towerOn = (p, q) => !p.air && sameLevel(p.y, q.y) && towerOver(p, q);
 // Puts the climb C at the landing it last took: the blocks at their start, a fresh player
 // on the pad, the section's enemies made anew and the lava at rest at once
 function towerStart(C) {
@@ -110,9 +119,10 @@ function towerFoes() {
   foesMake(s ? s.foes : []);
 }
 // Sends the player back to the landing last taken. The timer runs on. At the top there is
-// nothing left to count.
+// nothing left to count. A move held through it is a move.
 function towerBack() {
   const C = G.climb;
+  C.came = false;
   if (!C.done) C.secs[C.at].backs++;
   towerStart(C);
 }
@@ -214,6 +224,7 @@ function towerUpdate(dt) {
   const w = G.world,
     p = G.player,
     dead = p.state === "dead";
+  if (C.came && !moveAsked()) C.came = false;
   // the dev menu's god mode (or a run it is on for) taints the climb for good: the menu
   // remembers it by the run, which a send-back replaces. One kept before it is ended as it
   // stands, not left to be carried on as if it were clean.
