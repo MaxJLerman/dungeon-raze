@@ -5,6 +5,11 @@
 // ropes' and the wall runs' sizes and landings, and the bridge's gusts and balls. And what the
 // tower costs.
 // Run with: JUMP=1 SCRIPT=$PWD/frontend/tests/t78.mjs node frontend/test.mjs smoke
+// That is all of it, about seven minutes. SECTION=<id> (stones, corridor, bob, ropes or bridge) before it
+// asks one section alone: its classes, the landings at both its ends and the way past each, its
+// own steps and its screenshots. It takes under a minute, and about four for stones and corridor,
+// as the stones' flights are most of it. It leaves out "asked rightly", which tries the search
+// itself, so run it whole before a commit.
 // Then look at frontend/shots/t78-corridor.png (from its pad: the way in is plain, and a wall
 // or a bump is seen coming), t78-corridor-in.png (from the last alcove of the walls: the gate,
 // and the ledges past it), t78-corridor-blades.png (from before the blades: three lanes of them, a gun at each end),
@@ -15,17 +20,20 @@
 // bands), t78-ropes-end.png (the last jump pad and the landing over it), t78-bridge.png (from its
 // pad: the block to climb, a cannon to each side), t78-bridge-up.png (from that block: the planks,
 // a muzzle that flashes), t78-bridge-gust.png (the gust's streaks), t78-bridge-rest.png (the second
-// bridge) and t78-bridge-end.png (two ledges to the landing).
+// bridge) and t78-bridge-end.png (three ledges to the landing).
 import { jstep } from "./lib/jump.mjs";
-import { K as COURSE } from "./lib/course.mjs";
+import { K as COURSE, TOWER } from "./lib/course.mjs";
 
+const ONLY = process.env.SECTION || null;
+if (ONLY && !TOWER.includes(ONLY)) throw new Error("SECTION is none of " + TOWER.join(", ") + ": " + ONLY);
 const CLASSES = ["assassin", "fighter", "tanker", "mage", "ranger", "healer", "enforcer", "sapper", "riftwalker"];
 // climb(i, made) is the tower (or the one made) begun as a practice at landing i, and returns the section there. SEC is the ids of the
 // sections there are and N how many. own(i) is the blocks of section i, isLand(b) whether b is a landing's. F(i) is the lane of section
 // i: u from the edge of its landing, v to the right (toward the core), y over the landing: u(q) and v(q) of a point { x, z }, at(u, v)
-// the map's [x, z], box(b) and its yaw. BAD(c) is what of c is not true.
+// the map's [x, z], box(b) and its yaw. BAD(c) is what of c is not true. PARTS is [i, id] of each section asked, all or the one of
+// SECTION, ENDS the landings at their ends and INTO those and the one before, whose way past its landing would come into them.
 export const K = COURSE + `
-  const SEC = DF.TOWER_SECTIONS.map((s) => s.id), N = SEC.length, ALL = Object.keys(DF.CLASSES);
+  const SEC = DF.TOWER_SECTIONS.map((s) => s.id), N = SEC.length, ALL = Object.keys(DF.CLASSES), ONLY = ${JSON.stringify(ONLY)}, PARTS = [...SEC.entries()].filter(([, id]) => !ONLY || id === ONLY), ENDS = [...SEC, 0].map((_, i) => i).filter((i) => PARTS.some(([k]) => i === k || i === k + 1)), INTO = [...SEC.entries()].filter(([i]) => PARTS.some(([k]) => i === k || i === k - 1));
   const climb = (i, made) => { still(); DF.enterTower({ at: i, practice: true }, made); DF.show("play"); cur(); G.enemies = []; return w.tower.secs[i]; };
   const own = (i) => w.blocks.filter((b) => b.sec === i), isLand = (b) => b.sec === undefined && b.x1 - b.x0 < 10;
   const F = (i) => { const q = w.tower.lands[i].pad, r = DF.TOWER.land / 2, fx = Math.round(Math.sin(q.yaw)), fz = Math.round(Math.cos(q.yaw)), ox = q.x + fx * r, oz = q.z + fz * r;
@@ -58,8 +66,8 @@ export const ACROSS = `
   // the farthest a class gets in a jump to an edge up metres over the one left, hands and body and all, and a tenth more
   const G_ = (8 * J.h) / J.air ** 2, far_ = (v, up, thrown = 0) => { const v0 = (4 * J.h) / J.air + thrown, d = v0 * v0 - 2 * G_ * (up - J.reach); return d < 0 ? -1 : 1.1 * ((v * (v0 + Math.sqrt(d))) / G_ + 0.9); };
   const span = (b) => { const q = { x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1, lo: b.y1, hi: b.y1 }, v = b.mv; if (v && v.kind === "stream") { q[v.ax + "0"] = Math.min(b.base[v.ax + "0"], b.base[v.ax + "0"] + v.len); q[v.ax + "1"] = Math.max(b.base[v.ax + "0"], b.base[v.ax + "0"] + v.len) + v.wide; q.lo = b.base.y0; q.hi = q.lo + v.high; } else if (v && v.kind === "fall") q.lo = q.hi = v.top; else if (v && !v.kind) { const r = Math.abs(v.amp); if (v.ax === "y") { q.lo = v.hi - r; q.hi = v.hi + r; } else { q[v.ax + "0"] = v.lo - r; q[v.ax + "1"] = v.hi + r; } } return q; };
-  // how many steered flights each block gets
-  const STEERED = 3000; let tries = 0;
+  // how many steered flights each block gets, and how far out of reach by height what they are flown at may be
+  const STEERED = 3000, SLACK = 0.75; let tries = 0;
   const past = (cls, i, made) => { DF.setClass(cls); climb(i, made); w.hazards = []; const list = w.blocks, lands = list.filter(isLand), spans = list.map(span), run_ = DF.CLASSES[cls].run, was = new Map();
     const later = (b) => (b.sec === undefined ? !isLand(b) || lands.indexOf(b) > i + 1 : b.sec > i), mine = (b) => b.sec === i || b === lands[i];
     for (const q of w.tower.secs[i].way) if (mine(list[q.b])) was.set(q.b, null); list.forEach((b, j) => { if (b.sec === i && b.mv && !b.door) was.set(j, null); });
@@ -78,10 +86,10 @@ export const ACROSS = `
   // something of a later section within the farthest jump, reached by past or not. Each goes at a sprint in five directions, one after the other at moments of its own, from a place of its own
   // where feet can stand on the block, and a moment of its own of what moves; a stone that falls is left as it comes back nine times in ten. It jumps at once, at the edge or late, up to JUMP.late s after it.
   // Half have Jump pressed again as they come down, so they hop on from the rim of the landing, from any other block or off its edge by the hands, and one in seven dodges. Every other one is drawn anew and the rest are the best
-  // one yet from there, shaken, so that it feels its way toward what it has come nearest to. Drawn from a seed, so it is the same on every run. The climb is live, its lava far down, so the game
+  // one yet from there, shaken (by a lot, a little or a hair, now and then with another way of leaving), so that it feels its way toward what it has come nearest to. Drawn from a seed, so it is the same on every run. The climb is live, its lava far down, so the game
   // itself says when the landing is taken, and that ends the flight: what is got to before it is a way past. With middle the test says it instead, as the game once did: only with the player's middle over it.
-  // So are the flights of what throws a player (throwers, below), each begun as the game begins it and then steered as the rest; thrown: false leaves them out, and skip(b) is which blocks no jump is made from. What is up to 0.75 m too
-  // high for one of those is flown at all the same, so that a miss by height is measured too. No flight begins where a body has no room.
+  // So are the flights of what throws a player (throwers, below), each begun as the game begins it and then steered as the rest; thrown: false leaves them out, and skip(b) is which blocks no jump is made from. What is up to SLACK (0.75 m) too
+  // high for a jump or a throw is flown at all the same, so that a miss by height is measured as one by distance is. No flight begins where a body has no room.
   // { way, won, flights, near, thrown }: thrown how many were begun by each kind of thrower, way the first that got past, won how many did, near how many metres the nearest of the others was off what it would have held, by the hands or the body's side, so feet, which hold 0.2 m
   // past an edge, are farther off still
   // throwers(i) is what of section i throws a player: each jump pad, each runnable face and each rope, as { how, far(B), put(P) }. far(B) is the farthest such a flight gets to something of the span B (far_),
@@ -92,24 +100,25 @@ export const ACROSS = `
   const KICK = DF.WALLRUN.push, LEAP = (4 * J.h) / J.air, flown = (x, y, z, vx, vy, vz) => { at(x, y, z, Math.atan2(vx, vz)); Object.assign(p, { state: "air", air: true, vx, vy, vz, topV: Math.hypot(vx, vz), hp: p.maxHp }); };
   const throwers = (i) => { const run_ = p.cls.run, fast = Math.hypot(run_, KICK), out = [], mine = w.blocks.filter((b) => b.sec === i || b === w.blocks.filter(isLand)[i]);
     for (const a of mine) { if (a.pad) { const up = Math.sqrt(2 * G_ * DF.JUMPPAD.h) - LEAP;
-        out.push({ how: "a pad", box: a, far: (B) => far_(fast, B.lo - a.y1 - 0.75, up) - gapOf(a, B), put: (P) => { const g = P.th * 2 * Math.PI; flown(a.x0 + P.u * (a.x1 - a.x0), a.y1 + 0.05, a.z0 + P.v * (a.z1 - a.z0), Math.sin(g) * P.s * fast, -3, Math.cos(g) * P.s * fast); run(0.05, () => p.vy < 5); return p.state === "air" && p.vy > 5 ? 0 : -1; } }); }
+        out.push({ how: "a pad", box: a, far: (B) => far_(fast, B.lo - a.y1 - SLACK, up) - gapOf(a, B), put: (P) => { const g = P.th * 2 * Math.PI; flown(a.x0 + P.u * (a.x1 - a.x0), a.y1 + 0.05, a.z0 + P.v * (a.z1 - a.z0), Math.sin(g) * P.s * fast, -3, Math.cos(g) * P.s * fast); run(0.05, () => p.vy < 5); return p.state === "air" && p.vy > 5 ? 0 : -1; } }); }
       for (const f of a.run ? ["x0", "x1", "z0", "z1"].filter((k) => a.run[k]) : []) { const nx = f[0] === "x" ? (f[1] === "1" ? 1 : -1) : 0, nz = f[0] === "z" ? (f[1] === "1" ? 1 : -1) : 0, len = nx ? a.z1 - a.z0 : a.x1 - a.x0;
         const top = Math.min(a.y1 - J.body, Math.max(...mine.filter((b) => b !== a && b.y1 < a.y1 && gapOf(a, b) < 10).map((b) => b.y1 + (b.pad ? DF.JUMPPAD.h : J.h))));
-        out.push({ how: "a wall run", box: a, far: (B) => far_(fast, B.lo - top - 0.35 - 0.75) - gapOf(a, B), put: (P) => { const g = P.az < 0.5 ? 1 : -1, o = P.u * len, d = p.r + 0.03, s = 1.6 + P.s * (run_ - 1.6), tx = nx ? 0 : g, tz = nx ? g : 0;
+        out.push({ how: "a wall run", box: a, far: (B) => far_(fast, B.lo - top - 0.35 - SLACK) - gapOf(a, B), put: (P) => { const g = P.az < 0.5 ? 1 : -1, o = P.u * len, d = p.r + 0.03, s = 1.6 + P.s * (run_ - 1.6), tx = nx ? 0 : g, tz = nx ? g : 0;
           flown(nx ? a[f] + nx * d : a.x0 + o, top - P.v * 2.5, nz ? a[f] + nz * d : a.z0 + o, tx * s - nx * 2, 0, tz * s - nz * 2); cam.yaw = Math.atan2(tx - nx, tz - nz); down("fwd"); run(0.1, () => p.state !== "wall"); return p.state === "wall" ? P.th * DF.WALLRUN.t : -1; } }); } }
     for (const r of w.ropes) { if (r.sec !== i) continue; const max = DF.ROPE.maxA, speed = (d, th) => Math.sqrt(Math.max(0, 2 * G_ * d * (Math.cos(th) - Math.cos(max))));
-      const far = (B) => Math.max(...[0, 0.2, 0.4, 0.6, 0.8, 1, 1.2].map((th) => { const v = speed(r.len, th), m = far_(v * Math.cos(th), B.lo - (r.y - r.len * Math.cos(th) - DF.ROPE.hands) - 0.75, v * Math.sin(th) + DF.ROPE.hop - LEAP); return m < 0 ? m : m + r.len * Math.sin(th); })) - gapOf({ x0: r.x, x1: r.x, z0: r.z, z1: r.z }, B);
+      const far = (B) => Math.max(...[0, 0.2, 0.4, 0.6, 0.8, 1, 1.2].map((th) => { const v = speed(r.len, th), m = far_(v * Math.cos(th), B.lo - (r.y - r.len * Math.cos(th) - DF.ROPE.hands) - SLACK, v * Math.sin(th) + DF.ROPE.hop - LEAP); return m < 0 ? m : m + r.len * Math.sin(th); })) - gapOf({ x0: r.x, x1: r.x, z0: r.z, z1: r.z }, B);
       out.push({ how: "a rope", box: { x0: r.x, x1: r.x, z0: r.z, z1: r.z, y0: r.y - r.len, y1: r.y - r.len }, far, put: (P) => { const d = r.len - P.v * 1.4, th = max * Math.sqrt(P.th), g = P.az * 2 * Math.PI, b = (P.u - 0.5) * 0.6; flown(r.x, r.y - d - DF.ROPE.hands, r.z, 0, 0, 0); run(0.05, () => p.state !== "rope"); if (p.state !== "rope") return -1;
         const R = p.rope, v = speed(R.d, th) * Math.sqrt(P.s), c = Math.cos(b) * v, e = Math.sin(b) * v, sx = Math.sin(g), sz = Math.cos(g); R.x = r.x + R.d * Math.sin(th) * sx; R.z = r.z + R.d * Math.sin(th) * sz; R.y = r.y - R.d * Math.cos(th); R.vx = sx * Math.cos(th) * c + sz * e; R.vz = sz * Math.cos(th) * c - sx * e; R.vy = Math.sin(th) * c; return 1e-9; } }); }
     return out; };
   const steered = (cls, i, { made, n = 400, all = false, middle = false, thrown = true, skip = () => false } = {}) => { DF.setClass(cls); climb(i, made); w.hazards = []; const C0 = G.climb; let seed = 20261215; const R_ = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648, among = (a, b) => a + R_() * (b - a);
     const L = F(i), list = w.blocks, lands = list.filter(isLand), end = lands[i + 1], run_ = DF.CLASSES[cls].run, later = (b) => !b.door && (b.sec === undefined ? !isLand(b) || lands.indexOf(b) > i + 1 : b.sec > i), falls = (b) => !!b.mv && b.mv.kind === "fall", sways = (b) => !!b.mv && !b.mv.kind;
-    const past_ = list.filter(later).map((b) => [b, span(b)]), reach = (a) => { const A = span(a); return past_.filter(([, B]) => gapOf(A, B) <= far_(run_, B.lo - A.hi, falls(a) ? 8.3 : sways(a) ? 2.6 : 0)).map(([b]) => b); };
+    const past_ = list.filter(later).map((b) => [b, span(b)]), reach = (a) => { const A = span(a); return past_.filter(([, B]) => gapOf(A, B) <= far_(run_, B.lo - A.hi - SLACK, falls(a) ? 8.3 : sways(a) ? 2.6 : 0)).map(([b]) => b); };
     const out = { way: null, won: 0, flights: 0, from: 0, near: Infinity }, lead = J.foot - 0.02, LATE = Math.round(J.late * 60);
     const starts = list.filter((a) => !a.door && !skip(a) && (a.sec === i || a === lands[i])).map((a) => ({ a, to: reach(a) })); if (thrown) for (const T of throwers(i)) starts.push({ a: T.box, T, to: past_.filter(([, B]) => T.far(B) >= 0).map(([b]) => b) });
     for (const { a, T, to } of starts) { if (!to.length) continue; out.from++; let best = null;
-      const draw = () => ({ u: R_(), v: R_(), t: R_() * 6, boost: falls(a) && R_() < 0.9, back: among(0.02, 0.12), leave: R_() < 0.2 ? "once" : R_() < 0.4 ? "edge" : "late", wait: Math.floor(R_() * LATE), hop: R_() < 0.5, dodge: R_() < 0.15 ? among(0, 0.6) : -1, a: [0, 0, 0, 0, 0].map(() => among(-0.9, 2)), c: [among(0.1, 0.5), among(0.3, 0.8), among(0.5, 1.1), among(0.7, 1.5)], ...(T && { s: R_(), th: R_(), az: R_() }) });
-      const shake = (P) => { const s = (v, d) => v + (R_() * 2 - 1) * d, k = R_() < 0.5 ? 1 : 0.3, in_ = (v) => Math.max(0, Math.min(1, s(v, 0.2 * k))); return { ...P, ...(T && { s: in_(P.s), th: in_(P.th), az: in_(P.az) }), u: Math.max(0, Math.min(1, s(P.u, 0.2 * k))), v: Math.max(0, Math.min(1, s(P.v, 0.2 * k))), t: Math.max(0, s(P.t, 0.3 * k)), wait: R_() < 0.3 ? Math.floor(R_() * LATE) : P.wait, a: P.a.map((v) => s(v, 0.35 * k)), c: P.c.map((v) => s(v, 0.15 * k)) }; };
+      const leaves = () => (R_() < 0.2 ? "once" : R_() < 0.4 ? "edge" : "late");
+      const draw = () => ({ u: R_(), v: R_(), t: R_() * 6, boost: falls(a) && R_() < 0.9, back: among(0.02, 0.12), leave: leaves(), wait: Math.floor(R_() * LATE), hop: R_() < 0.5, dodge: R_() < 0.15 ? among(0, 0.6) : -1, a: [0, 0, 0, 0, 0].map(() => among(-0.9, 2)), c: [among(0.1, 0.5), among(0.3, 0.8), among(0.5, 1.1), among(0.7, 1.5)], ...(T && { s: R_(), th: R_(), az: R_() }) });
+      const shake = (P) => { const s = (v, d) => v + (R_() * 2 - 1) * d, k = [1, 0.3, 0.1][Math.floor(R_() * 3)], in_ = (v) => Math.max(0, Math.min(1, s(v, 0.2 * k))); return { ...P, ...(T && { s: in_(P.s), th: in_(P.th), az: in_(P.az) }), u: Math.max(0, Math.min(1, s(P.u, 0.2 * k))), v: Math.max(0, Math.min(1, s(P.v, 0.2 * k))), t: Math.max(0, s(P.t, 0.3 * k)), leave: R_() < 0.2 ? leaves() : P.leave, wait: R_() < 0.3 ? Math.floor(R_() * LATE) : P.wait, a: P.a.map((v) => s(v, 0.35 * k)), c: P.c.map((v) => s(v, 0.15 * k)) }; };
       for (let m = 0; m < n && (all || !out.way); m++) { const P = best && m % 2 ? shake(best.P) : draw(); out.flights++; G.enemies = []; G.projs = []; DF.blocksReset(w); DF.blocksStep(w, P.t);
         G.climb = middle ? null : { ...C0, at: i, secs: C0.secs.map((s) => ({ ...s })), lava: { y: -500, from: -500, t: 99, on: false } };
         if (P.boost) { a.began = w.blockT - (DF.FALLER.shake + DF.FALLER.gone + (DF.FALLER.up * (a.mv.depth || DF.FALLER.depth)) / DF.FALLER.depth - P.back); DF.blocksStep(w, 1e-6); }
@@ -135,6 +144,12 @@ const look = (name, body, pitch) => ({
   wait: 1500,
 });
 
+// the steps that are one section's own, by its id, and those of no section, which a run of one leaves out
+const OWN = { corridor: ["the corridor"], bob: ["the bobbing platforms"], ropes: ["the runs"], bridge: ["the bridge's times"] };
+const asked = ({ name }) => {
+  const shot = name.startsWith("look at ") && name.slice(8).split("-")[0], own = Object.keys(OWN).find((id) => OWN[id].includes(name));
+  return !ONLY || (name !== "no way across, asked rightly" && (shot || own || ONLY) === ONLY);
+};
 export default [
   step("the sections", `
     // those built are those of lib/course.mjs, in their order, so that a section taken out or not yet put in is told here
@@ -143,22 +158,22 @@ export default [
     return told(c, { sections: SEC });`),
   ...CLASSES.map((cls) =>
     step("every class, " + cls, `
-    // from four moments of what moves, as far apart over the longest turn there is (a bobbing platform's 6 s): each section's times, its slowest (what its v is set from) and its least margin
+    // from four moments of what moves, spread over the bridge's 10 s turn, the longest there is, so that they fall apart in its gusts' 5 s and a bobbing platform's 6 s too (no more than 0.35 of any of the three between two of them): each section's times, its slowest (what its v is set from) and its least margin
     const c = {}, out = {}, v = DF.TOWER_SECTIONS.map((s) => s.v);
-    for (const [i, id] of SEC.entries()) { const s = []; let margin = Infinity; for (const late of [0, 1.5, 3, 4.5]) { const r = drive("${cls}", id, null, "tower", late); s.push(r.why || +r.t.toFixed(1)); margin = Math.min(margin, r.lava);
+    for (const [i, id] of PARTS) { const s = []; let margin = Infinity; for (const late of [0, 2.5, 4.25, 6.75]) { const r = drive("${cls}", id, null, "tower", late); s.push(r.why || +r.t.toFixed(1)); margin = Math.min(margin, r.lava);
         c[id + " from " + late] = r.ok && r.carried === 0 && G.climb.at === i + 1 && G.climb.secs[i].backs === 0; }
       c[id + " margin"] = margin >= 5 && margin < Infinity; out[id] = { s, slowest: Math.max(...s), "margin s": +margin.toFixed(1), "margin m": +(margin * v[i]).toFixed(1) }; }
     return told(c, out);`),
   ),
   step("a landing is safe", `
     const c = {}, out = { spots: 0 };
-    for (let i = 0; i <= N; i++) for (const [a, b] of [[0, 0], [-1, -1], [-1, 1], [1, -1], [1, 1]]) { climb(i); const q = w.tower.lands[i], r = DF.TOWER.land / 2 - p.r, x = q.pad.x + a * r, z = q.pad.z + b * r, me = p; let bad = "";
+    for (const i of ENDS) for (const [a, b] of [[0, 0], [-1, -1], [-1, 1], [1, -1], [1, 1]]) { climb(i); const q = w.tower.lands[i], r = DF.TOWER.land / 2 - p.r, x = q.pad.x + a * r, z = q.pad.z + b * r, me = p; let bad = "";
       at(x, q.y, z, q.pad.yaw); p.state = "free"; out.spots++; run(30, () => { if (G.player !== me) bad = "sent back"; else if (p.state !== "free" || p.hp !== p.maxHp) bad = p.state; else if (Math.hypot(p.x - x, p.z - z) > 1e-6 || p.y !== q.y) bad = "moved"; return !bad; }); c[i + " at " + a + "," + b + (bad && ": " + bad)] = !bad && G.climb.at === i; }
     return told(c, out);`),
   step("each can be lost", `
     // on every block of a section, each 3 m of it, whether one gets there or not: the lava has them in the end, and they have taken no landing by standing still
     const c = {}, out = {};
-    for (const [i, id] of SEC.entries()) { climb(i); const v = w.tower.secs[i].v, n = w.blocks.length; let most = 0, spots = 0;
+    for (const [i, id] of PARTS) { climb(i); const v = w.tower.secs[i].v, n = w.blocks.length; let most = 0, spots = 0;
       for (let j = 0; j < n; j++) { const b0 = w.blocks[j]; if (b0.sec !== i) continue; const dx = b0.x1 - b0.x0, dz = b0.z1 - b0.z0, k = Math.max(1, Math.ceil(Math.max(dx, dz) / 3));
         for (let m = 0; m < k; m++) { DF.towerBack(); cur(); const b = w.blocks[j], s = (m + 0.5) / k, stream = b.mv && b.mv.kind === "stream"; if (stream) until(() => b.y1 >= b.base.y0 + b.mv.high - 1e-6, 900); else run(0.05);
           const me = p; at(b.x0 + (dx > dz ? s : 0.5) * dx, b.y1, b.z0 + (dx > dz ? 0.5 : s) * dz); p.state = "free"; spots++;
@@ -168,6 +183,9 @@ export default [
   step("no way across, asked rightly", ACROSS + `
     // a section as wide as the first put after it comes within a step of it at the landing's inner corner: the search finds that
     const c = {}, out = {}, way = past("tanker", 0, DF.genTower([DF.TOWER_SECTIONS[0], { ...DF.TOWER_SECTIONS[0], id: "wide" }])); c.wide = !!way; out.wide = way;
+    // a miss by height counts as one by distance: with the first platform 0.6 m over its landing, as it once was, the hands from the corridor's last ledge are 0.1 m too low for it, and no flight holds it, but each class's nearest is under 0.5 m off
+    const O = DF.TOWER_BOB, was = { low: O.low, rise: O.rise }, at2 = SEC.indexOf("bob"); let near2; try { Object.assign(O, { low: 0.6, rise: 1.3 }); near2 = DF.genTower(); } finally { Object.assign(O, was); }
+    quiet(() => { for (const cls of ["ranger", "healer", "tanker"]) { const r = steered(cls, at2 - 1, { made: near2, n: STEERED }); c["by height " + cls] = !r.way && r.near > 0.1 && r.near < 0.5; out["by height " + cls] = [r.near, r.by]; } });
     // the first two sections as they once were: stones that fell in the last two rows, behind a wall of 1.75 m at the corner. From the last one's a turned flight goes round that wall, over
     // the landing and onto the corridor, which no straight one does: the steered ones find it for a light, a middling and a heavy class
     const R = DF.TOWER_STONES, E = DF.TOWER_RUSH, rows = R.rows, fence = E.fence; let old, rim; try { R.rows = [...rows.slice(0, -2), [2, 0.8, "OOx"], [2, 0.8, "OOx"]]; E.fence = 1.75; old = DF.genTower(DF.TOWER_SECTIONS.slice(0, 2)); R.rows = rows; E.fence = 2.25; rim = DF.genTower(DF.TOWER_SECTIONS.slice(0, 2)); } finally { R.rows = rows; E.fence = fence; }
@@ -184,7 +202,7 @@ export default [
     DF.setClass("tanker"); climb(0); return told(c, out);`),
   ...CLASSES.map((cls) =>
     step("no way across, " + cls, ACROSS + `
-    const c = {}, out = {}; quiet(() => { for (const [i, id] of SEC.entries()) { tries = 0; const way = past("${cls}", i), r = steered("${cls}", i, { n: STEERED }); c[id] = !way; c[id + " steered"] = !r.way; c[id + " by 0.5 m"] = r.flights === 0 || r.near >= 0.5; out[id] = { straight: way || tries + " tries", steered: r.way || r.flights + " flights from " + r.from + " blocks", ...(r.by && { "nearest m": r.near, by: r.by }), ...(r.thrown && { thrown: r.thrown }) }; } });
+    const c = {}, out = {}; quiet(() => { for (const [i, id] of INTO) { tries = 0; const way = past("${cls}", i), r = steered("${cls}", i, { n: STEERED }); c[id] = !way; c[id + " steered"] = !r.way; c[id + " by 0.5 m"] = r.from === 0 || (r.flights > 0 && r.near >= 0.5); out[id] = { straight: way || tries + " tries", steered: r.way || (r.from ? r.flights + " flights from " + r.from + " blocks" : "no flights: nothing later is within " + SLACK + " m of a jump or a throw"), ...(r.by && { "nearest m": r.near, by: r.by }), ...(r.thrown && { thrown: r.thrown }) }; } });
     // nor is the core's top, from any of it: a stone that comes back throws them 7.2 m up, hands and all, a platform 3.1 over its highest (t73) and a jump 2.9
     const core = w.blocks.find((b) => b.sec === undefined && !isLand(b)), over = Math.max(...w.blocks.filter((b) => b !== core).map((b) => span(b).hi + (b.mv && b.mv.kind === "fall" ? 7.2 : b.mv ? 3.1 : J.h + J.reach))); out["under the core's top"] = +(core.y1 - over).toFixed(2); c.core = core.y1 > over + 1;
     DF.setClass("tanker"); climb(0); return told(c, out);`),
@@ -201,7 +219,7 @@ export default [
       if (o.kind === "blade") return [0, -0.45, 0.45].some((s) => { const x = o.at.x + (o.axle === "x" ? s * o.wide : 0), z = o.at.z + (o.axle === "z" ? s * o.wide : 0); return shown(o, x, o.at.y + o.r * 0.9, z); });
       const q = L.box(o); return [0.1, 0.5, 0.9].some((s) => [0.95, 0.5, 0.1].some((h) => { const [x, z] = L.at(q.u0 - 0.02, q.v0 + s * (q.v1 - q.v0)); return shown(o, x, o.y0 + h * (o.y1 - o.y0), z); })); };
     const meets = (o) => (o.kind ? p.state === "hit" : o.y1 > p.y + 1e-4 && o.y0 < p.y + J.body - 1e-4 && DF.blockFar(o, p.x, p.z) < p.r + 0.005);
-    quiet(() => { for (const [i, id] of SEC.entries()) { climb(i); const L = F(i), way = w.tower.secs[i].way.map((q) => ({ u: L.u(q), v: L.v(q), y: q.y })), HZ = w.hazards, list = [...own(i).filter((b) => b.mv && b.mv.kind === "stream"), ...HZ.filter((h) => h.sec === i && h.kind !== "wind")];
+    quiet(() => { for (const [i, id] of PARTS) { climb(i); const L = F(i), way = w.tower.secs[i].way.map((q) => ({ u: L.u(q), v: L.v(q), y: q.y })), HZ = w.hazards, list = [...own(i).filter((b) => b.mv && b.mv.kind === "stream"), ...HZ.filter((h) => h.sec === i && h.kind !== "wind")];
       const spots = []; for (let k = 1; k < way.length; k++) { const a = way[k - 1], b = way[k], n = Math.max(1, Math.round(b.u - a.u)); for (let m = 0; m < n; m++) { const s = m / n, u = a.u + (b.u - a.u) * s; if (u <= 0 || u >= DF.TOWER.side - DF.TOWER.land) continue; for (const v of [a.v + (b.v - a.v) * s, -1.6, 1.6]) { if (Math.abs(v) > 2) continue; const [x, z] = L.at(u, v), y = DF.supportAt(w, x, z, Math.max(a.y, b.y) + 0.01).y; if (y > Math.min(a.y, b.y) - 0.5) spots.push({ u, v, x, y, z }); } } }
       out[id] = list.map((o, n) => { const isGun = o.kind === "gun", period = isGun ? o.every : o.mv.kind === "stream" ? (o.mv.v1 === o.mv.v ? Math.abs(o.mv.len) / o.mv.v : (Math.abs(o.mv.len) * Math.log(o.mv.v1 / o.mv.v)) / (o.mv.v1 - o.mv.v)) : o.mv.per;
         let first = null, least = Infinity, near_ = Infinity, blind = 0, places = 0; const from = (s) => (o.kind ? Math.hypot(s.x - o.x, s.z - o.z) : DF.blockFar({ x0: o.base.x0, x1: o.base.x0 + o.x1 - o.x0, z0: o.base.z0, z1: o.base.z0 + o.z1 - o.z0 }, s.x, s.z));
@@ -236,14 +254,17 @@ export default [
     const B = own(i).filter((b) => b.mv), mids = B.map((b) => b.mv.hi - L.y); out.middles = mids.map((y) => +y.toFixed(2)); out.gaps = [lands[i], ...B, lands[i + 1]].slice(1).map((b, k, l) => +gapOf(k ? l[k - 1] : lands[i], b).toFixed(2));
     c.size = B.length === 5 && B.every((b) => { const q = L.box(b); return near(q.u1 - q.u0, 5) && b.mv.ax === "y" && Math.abs(b.mv.amp) === 2.5 && b.mv.per === 6; }); c.asYard = Y.long === 5 && Y.amp === 2.5 && Y.per === 6; c.climb = mids.every((y, k) => !k || y > mids[k - 1] + 0.5);
     c.opposite = true; run(6, () => { B.forEach((b, k) => { if (k && !near(b.y1 - b.mv.hi, -(B[k - 1].y1 - B[k - 1].mv.hi), 1e-6)) c.opposite = false; }); });
-    // the slowest class, sprinting from the very edge of a at the clock t: how far in from the near edge of b it lands on its feet, "hands" or "fell"
-    const leap = (j, k, t) => { DF.setClass("tanker"); climb(i); const bl = w.blocks, list = [bl.filter(isLand)[i], ...own(i).filter((b) => b.mv), bl.filter(isLand)[i + 1]], a = list[j], b = list[k], A = L.box(a), E = L.box(b), v = p.cls.run, lead = 0.5; run(t - lead); const me = p, [x, z] = L.at(A.u1 + 0.1 - v * lead, 0), [dx, dz] = [Math.sin(L.yaw), Math.cos(L.yaw)];
+    // the slowest class, or cls, sprinting from the very edge of a at the clock t: how far in from the near edge of b it lands on its feet, "hands" or "fell"
+    const leap = (j, k, t, cls = "tanker") => { DF.setClass(cls); climb(i); const bl = w.blocks, list = [bl.filter(isLand)[i], ...own(i).filter((b) => b.mv), bl.filter(isLand)[i + 1]], a = list[j], b = list[k], A = L.box(a), E = L.box(b), v = p.cls.run, lead = 0.5; run(t - lead); const me = p, [x, z] = L.at(A.u1 + 0.1 - v * lead, 0), [dx, dz] = [Math.sin(L.yaw), Math.cos(L.yaw)];
       at(x, a.y1, z, L.yaw); p.vx = v * dx; p.vz = v * dz; p.state = "free"; p.on = a; down("fwd"); down("sprint"); let got = "fell", from = null, drop = null;
       run(4, () => { if (G.player !== me) return false; if (from === null && !p.air && L.u(p) >= A.u1 + 0.1 - v / 60) { tap("jump"); from = +(L.u(p) - A.u1).toFixed(2); drop = +(a.y1 - b.y1).toFixed(2); } else if (from !== null && p.state === "hang") { got = "hands"; return false; } else if (from !== null && !p.air && p.on === b) { got = +(L.u(p) - E.u0).toFixed(2); return false; } }); still(); return { got, from, drop }; };
     // when the platform is highest (k 1) or lowest (k -1), the first time from 1 s on
     const when = (b, k) => { let t = ((k > 0 ? 0.25 : 0.75) - b.mv.ph) * 6; while (t < 1) t += 6; while (t >= 7) t -= 6; return t; };
     const J_ = B.slice(1).map((b, k) => leap(k + 1, k + 2, when(B[k], 1))); out["high to low"] = J_; c.spare = J_.length === 4 && J_.every((q) => typeof q.got === "number" && q.got >= 0.5);
-    out.first = leap(0, 1, when(B[0], -1)); out.last = leap(5, 6, when(B[4], 1)); c.first = typeof out.first.got === "number"; c.last = typeof out.last.got === "number";
+    out.last = leap(5, 6, when(B[4], 1));
+    // onto the first from the landing, each class, at its lowest and at every quarter second of its turn: F on the feet, h by the hands, . missed. They get there at its lowest and for 2 s or more of its 6
+    for (const cls of ALL) { const s = Array.from({ length: 24 }, (_, n) => { const g = leap(0, 1, 1 + n / 4, cls).got; return typeof g === "number" ? "F" : g === "hands" ? "h" : "."; }).join(""), low = leap(0, 1, when(B[0], -1), cls).got; out["first " + cls] = [low, s]; c["first " + cls] = low !== "fell" && s.replaceAll(".", "").length >= 8; }
+    c.last = typeof out.last.got === "number";
     DF.setClass("tanker"); climb(0); return told(c, out);`),
   step("the runs", `
     // the ropes' section: its sizes are those of the test world's courses 9 to 11, each runnable face is one block, and every run's landing is 2 m or more in from the edge it came over
@@ -291,8 +312,8 @@ export default [
     // what a frame draws from each landing, the player's figure in it, every eighth of a turn round (along and back among them), and a step of the game and the camera in each
     // section, walked from each point of its way (the steps are reported, not judged: 0.15 ms on average is the budget)
     const c = {}, out = {}; let sum = 0, n = 0;
-    for (let i = 0; i <= N; i++) { let most = 0, along = 0; for (let k = 0; k < 8; k++) { climb(i); run(0.5); cam.yaw = w.tower.lands[i].pad.yaw + (k * Math.PI) / 4; cam.pitch = 0.25; for (let j = 0; j < 120; j++) DF.camUpdate(1 / 60); DF.render(); const d = DF.R.stats.draws; most = Math.max(most, d); if (!k) along = d; } out["draws at " + i] = { along, most }; c["draws at " + i] = most <= 120; }
-    for (const [i, id] of SEC.entries()) { let t = 0, m = 0, top = 0; climb(i); const way = w.tower.secs[i].way; for (let k = 0; k + 1 < way.length; k++) { const a = way[k], b = way[k + 1]; DF.towerBack(); cur(); at(a.x, a.y, a.z, Math.atan2(b.x - a.x, b.z - a.z)); down("fwd");
+    for (const i of ENDS) { let most = 0, along = 0; for (let k = 0; k < 8; k++) { climb(i); run(0.5); cam.yaw = w.tower.lands[i].pad.yaw + (k * Math.PI) / 4; cam.pitch = 0.25; for (let j = 0; j < 120; j++) DF.camUpdate(1 / 60); DF.render(); const d = DF.R.stats.draws; most = Math.max(most, d); if (!k) along = d; } out["draws at " + i] = { along, most }; c["draws at " + i] = most <= 120; }
+    for (const [i, id] of PARTS) { let t = 0, m = 0, top = 0; climb(i); const way = w.tower.secs[i].way; for (let k = 0; k + 1 < way.length; k++) { const a = way[k], b = way[k + 1]; DF.towerBack(); cur(); at(a.x, a.y, a.z, Math.atan2(b.x - a.x, b.z - a.z)); down("fwd");
         for (let j = 0; j < 30; j++) { const t0 = performance.now(); DF.update(1 / 60); DF.camUpdate(1 / 60); const d = performance.now() - t0; t += d; m++; top = Math.max(top, d); } still(); } out["step in " + id] = { mean: +(t / m).toFixed(3), most: +top.toFixed(2) }; sum += t; n += m; }
     out["step, all"] = +(sum / n).toFixed(3); climb(0); return told(c, out);`),
   look("corridor", `climb(SEC.indexOf("corridor")); run(2.2);`, 0.22),
@@ -308,6 +329,6 @@ export default [
   look("bridge-up", `const i = SEC.indexOf("bridge"), L = F((climb(i), i)), a = w.tower.secs[i].way[1]; run(3.9); at(a.x, a.y, a.z, L.yaw); run(0.5);`, 0.3),
   look("bridge-gust", `const i = SEC.indexOf("bridge"), L = F((climb(i), i)), b = own(i).filter((o) => o.mv)[2]; run(2.5); at(...[mid(b)[0], b.y1, mid(b)[1]], L.yaw); p.state = "free"; run(0.2);`, 0.3),
   look("bridge-rest", `const i = SEC.indexOf("bridge"), L = F((climb(i), i)), way = w.tower.secs[i].way, a = way[7]; run(1); at(a.x, a.y, a.z, L.yaw); run(0.3);`, 0.25),
-  look("bridge-end", `const i = SEC.indexOf("bridge"), L = F((climb(i), i)), way = w.tower.secs[i].way, a = way[way.length - 3]; run(1); at(a.x, a.y, a.z, L.yaw); run(0.3);`, 0.2),
+  look("bridge-end", `const i = SEC.indexOf("bridge"), L = F((climb(i), i)), way = w.tower.secs[i].way, a = way[way.length - 4]; run(1); at(a.x, a.y, a.z, L.yaw); run(0.3);`, 0.2),
   look("bob-in", `const i = SEC.indexOf("bob"), s = climb(i), L = F(i), b = w.blocks[s.way[3].b]; run(4.3); const [x, z] = L.at(L.box(b).u1 - 0.6, 0); at(x, b.y1, z, L.yaw); run(0.1);`, 0.45),
-];
+].filter(asked);

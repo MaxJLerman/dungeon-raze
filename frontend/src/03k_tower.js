@@ -105,10 +105,12 @@ function towerRush(c, from, to) {
 
 // Section 3, the bobbing platforms: n of the Yard's (YARD_BOB), each opposite to the next and
 // rise higher, gap apart: the slowest class's sprint jump from one at its highest lands 0.5 m
-// in on the next at its lowest. low is how far over the landing the first is at its lowest, a
-// jump up, and out of reach from the last ledge of the corridor; start the gap before it.
+// in on the next at its lowest. low is how far over the landing the first is at its lowest:
+// every class gets onto it from there, the slower ones by the hands, and it is 0.6 m too high
+// for the hands from the last ledge of the corridor, so that nobody flies past the landing
+// onto it (t78); start is the gap before it.
 // What is left is the gap to the next landing, which is jumped to from the last one high.
-const TOWER_BOB = { n: 5, rise: 1.3, gap: 6.4, low: 0.6, start: 3.5 };
+const TOWER_BOB = { n: 5, rise: 1.175, gap: 6.4, low: 1.1, start: 3.5 };
 function towerBob(c, from, to) {
   const { n, rise, gap, low, start } = TOWER_BOB,
     { long, amp, per } = YARD_BOB,
@@ -191,14 +193,15 @@ function towerRopes(c, from, to) {
 // Section 5, the swaying bridge: a block to climb onto, the Yard's planks, gusts and
 // cannons (swayPlanks, swayWind, swayGuns), each plank rise over the last, a block rest long
 // to breathe on, a second bridge with a plank for each share of a turn in more and gusts
-// alone, and two ledges to the next landing, the first rise over the last plank and ledge
-// long, the second step over that, with gap open between it and the landing.
+// alone, and ledges to the next landing: the first rise over the last plank and ledge long,
+// then hops.n more, hops.gap apart and each hops.up higher, as long as what is left allows,
+// with gap open between the last and the landing.
 // up is how high the first block is over the landing and first its length. It is under what
 // the hands get to from the landing (2.9 m) and 0.6 m over what they get to from the throw
 // of the last section's pad (2.1), so that nobody flies past the landing onto it (t78).
-const TOWER_SWAY = { up: 2.7, first: 4, rise: 0.3, rest: 5, more: [0.75, 0.1, 0.45], step: 1.6, ledge: 4.5, gap: 1.5 };
+const TOWER_SWAY = { up: 2.7, first: 4, rise: 0.3, rest: 5, more: [0.75, 0.1, 0.45], ledge: 4.5, hops: { n: 2, gap: 2, up: 0.8 }, gap: 1.5 };
 function towerSway(c, from, to) {
-  const { up, first, rise, rest, more, step, ledge, gap } = TOWER_SWAY,
+  const { up, first, rise, rest, more, ledge, hops, gap } = TOWER_SWAY,
     { gap: open, ph, size, amp } = YARD_SWAY,
     W = COURSE_LOOK.lane,
     edge = TOWER.land / 2,
@@ -219,8 +222,13 @@ function towerSway(c, from, to) {
   c.go(u + rest - 0.8, 0, c.add(u, u + rest, -half, half, y, y - 1), "sway");
   [u, y] = bridge(u + rest, y + rise, more);
   c.go(u + ledge / 2, 0, c.add(u, u + ledge, -half, half, y, y - 1), "sway");
-  y += step;
-  c.go(end - gap - 1.5, 0, c.add(u + ledge, end - gap, -W, W, y, y - step - 1), "grab");
+  u += ledge;
+  const long = (end - gap - u) / hops.n - hops.gap;
+  for (let i = 0; i < hops.n; i++) {
+    u += hops.gap;
+    y += hops.up;
+    c.go(u + long / 2, 0, c.add(u, (u += long), -W, W, y, y - 1), "jump");
+  }
   c.go(end + edge, 0, to, "grab");
 }
 

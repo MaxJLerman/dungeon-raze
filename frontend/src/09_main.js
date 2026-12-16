@@ -1514,6 +1514,7 @@ window.DF = {
   wayUnder,
   TOWER,
   TOWER_STONES,
+  TOWER_BOB,
   TOWER_RUSH,
   TOWER_SWAY,
   TOWER_SECTIONS,
