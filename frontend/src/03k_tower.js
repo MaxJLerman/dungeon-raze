@@ -123,6 +123,107 @@ function towerBob(c, from, to) {
   c.go(TOWER.side - TOWER.land / 2, 0, to, "bob");
 }
 
+// Section 4, the ropes and wall runs: the test world's courses 9 to 11 at their own sizes
+// (t78 "the runs"). In order along it:
+// - pad: a pad start metres from the landing, off before the face of a block up metres long
+//   that it throws onto, its throw clear metres over it;
+// - ropes: n, out metres past that block and before the next, second metres long, and apart
+//   from each other, each from over metres over the blocks and len long;
+// - a ledge step metres up, and walls: near along +v and far along -v of the lane, from and
+//   to metres past the ledge, high over it and deep under it, to run along, kick off and run
+//   along again to the block over metres past the ledge;
+// - a pad as the first, onto the next landing.
+// fence is the wall at the landing's inner corner, from before its edge to past it: it
+// keeps the first pad and the block over it out of reach of the last bobbing platform, for
+// every class (t78), and is too high for a hand from that block. The edge it leaves open is
+// where the way off the platforms comes in.
+const TOWER_ROPES = {
+  pad: { start: 2, long: 1.5, off: 0.5, clear: 0.5 },
+  ropes: { out: 4, apart: 6, n: 3, over: 8, len: 6 },
+  walls: { near: [-1, 7], far: [4, 10], over: 8.5, high: 6, deep: 4 },
+  up: 7,
+  second: 6.5,
+  ledge: 4,
+  step: 2,
+  fence: { before: 1.25, past: 5.5, high: 7 },
+};
+function towerRopes(c, from, to) {
+  const { pad, ropes: R, walls: A, up, second, ledge, step, fence } = TOWER_ROPES,
+    W = COURSE_LOOK.lane,
+    edge = TOWER.land / 2,
+    end = TOWER.side - TOWER.land,
+    lift = JUMPPAD.h - pad.clear,
+    throws = (u, y) => c.add(u, u + pad.long, -W, W, y, y - 1, null, { pad: true });
+  c.add(-fence.before, fence.past, edge, edge + YARD_FENCE.thick, fence.high, -YARD_FENCE.deep);
+  c.go(-edge, 0, from, "walk");
+  const p1 = throws(pad.start, 0);
+  let u = pad.start + pad.long + pad.off,
+    y = lift;
+  // down past the pad, so that who sprints over it meets its face and drops back onto it
+  const one = c.add(u, u + up, -W, W, y);
+  c.go(u + 2.5, 0, one, "pad", [{ pad: p1 }]);
+  u += up;
+  c.go(u - 2.5, 0, one, "walk");
+  const ropes = Array.from({ length: R.n }, (_, i) => ({ rope: c.rope(u + R.out + i * R.apart, 0, y + R.over, R.len) }));
+  u += 2 * R.out + (R.n - 1) * R.apart;
+  const two = c.add(u, u + second, -W, W, y, y - 1);
+  c.go(u + 3, 0, two, "rope", ropes);
+  u += second;
+  y += step;
+  // as wide from here on as the walls are apart, and their one beside it
+  const three = c.add(u, u + ledge, -W, 2 * W, y, y - step - 1);
+  c.go(u + 1, 0, three, "grab");
+  // back from its edge and off to the side, to come at the first wall at a slant
+  c.go(u + ledge - 2.5, -1.45, three, "walk");
+  u += ledge;
+  const wall = ([a, b], v, run) => c.add(u + a, u + b, v, v + 1, y + A.high, y - A.deep, null, { run }),
+    near = wall(A.near, 2 * W, "v0"),
+    far = wall(A.far, -W, "v1"),
+    last = end - pad.off - pad.long,
+    four = c.add(u + A.over, last, -W, 2 * W, y, y - 1);
+  c.go(u + A.over + 4.5, 1, four, "wallrun", [{ wall: near }, { wall: far }]);
+  // a pier under the landing, its face the landing's: who flies over the last pad meets that
+  // and drops back onto it, as at the first
+  c.add(end, end + 1, -W, W, TOWER.rise - 1, y - A.deep);
+  c.go(end + edge, 0, to, "pad", [{ pad: throws(last, y) }]);
+}
+
+// Section 5, the swaying bridge: a block to climb onto, the Yard's planks, gusts and
+// cannons (swayPlanks, swayWind, swayGuns), each plank rise over the last, a block rest long
+// to breathe on, a second bridge with a plank for each share of a turn in more and gusts
+// alone, and two ledges to the next landing, the first rise over the last plank and ledge
+// long, the second step over that, with gap open between it and the landing.
+// up is how high the first block is over the landing and first its length. It is under what
+// the hands get to from the landing (2.9 m) and 0.6 m over what they get to from the throw
+// of the last section's pad (2.1), so that nobody flies past the landing onto it (t78).
+const TOWER_SWAY = { up: 2.7, first: 4, rise: 0.3, rest: 5, more: [0.75, 0.1, 0.45], step: 1.6, ledge: 4.5, gap: 1.5 };
+function towerSway(c, from, to) {
+  const { up, first, rise, rest, more, step, ledge, gap } = TOWER_SWAY,
+    { gap: open, ph, size, amp } = YARD_SWAY,
+    W = COURSE_LOOK.lane,
+    edge = TOWER.land / 2,
+    end = TOWER.side - TOWER.land,
+    // a bridge from u on, its first plank at y. Returns where what follows it is and how high
+    bridge = (u, y, shares) => {
+      const { end: next } = swayPlanks(c, u + open, shares, y, rise),
+        top = y + (shares.length - 1) * rise;
+      swayWind(c, u, next, y, top);
+      return [next, top + rise];
+    };
+  c.go(-edge, 0, from, "walk");
+  c.go(first - 0.8, 0, c.add(0, first, -W, W, up), "grab");
+  let [u, y] = bridge(first, up + rise, ph);
+  swayGuns(c, first + open, up + rise, rise, -LAVA.under - 1);
+  // as wide as the planks go to the sides
+  const half = size / 2 + amp;
+  c.go(u + rest - 0.8, 0, c.add(u, u + rest, -half, half, y, y - 1), "sway");
+  [u, y] = bridge(u + rest, y + rise, more);
+  c.go(u + ledge / 2, 0, c.add(u, u + ledge, -half, half, y, y - 1), "sway");
+  y += step;
+  c.go(end - gap - 1.5, 0, c.add(u + ledge, end - gap, -W, W, y, y - step - 1), "grab");
+  c.go(end + edge, 0, to, "grab");
+}
+
 // The sections in order, easiest first: { id, name, v, build }. name is its sign, with its
 // number; v how fast the lava rises under it, m/s; build(c, from, to) puts it down in its
 // lane's axes (courseKit's tools), u from 0 at the edge of the landing it leaves to
@@ -134,6 +235,8 @@ const TOWER_SECTIONS = [
   { id: "stones", name: "1 Stones", v: 0.2, build: towerStones },
   { id: "corridor", name: "2 Corridor", v: 0.2, build: towerRush },
   { id: "bob", name: "3 Bobbing platforms", v: 0.2, build: towerBob },
+  { id: "ropes", name: "4 Ropes and wall runs", v: 0.2, build: towerRopes },
+  { id: "bridge", name: "5 Swaying bridge", v: 0.2, build: towerSway },
 ];
 
 // The tower of the sections of list, courseWorld's shape with no course, a doorway to the
@@ -142,7 +245,7 @@ const TOWER_SECTIONS = [
 //   yaw } }, the pad in the middle, looking along the section that begins there;
 // - secs[i], { id, name, v, way, marks, foes }, goes from lands[i] to lands[i + 1]. way
 //   and marks are a course's (courseKit).
-// Every block and hazard of a section has sec, its index. The core and the landings have
+// Every block, rope and hazard of a section has sec, its index. The core and the landings have
 // none.
 function genTower(list = TOWER_SECTIONS) {
   const { lay, core, side, land, rise, floor, half, ceil } = TOWER,
@@ -152,7 +255,7 @@ function genTower(list = TOWER_SECTIONS) {
     lands = [],
     // the landings' blocks
     on = [],
-    // where each section's blocks and hazards begin in the kit's lists
+    // where each section's blocks, ropes and hazards begin in the kit's lists
     from = [];
   // up past the reach of everything, so that nobody gets on it
   kit.add([0, top + rise, 0, core * 2, top + rise - floor, core * 2]);
@@ -169,7 +272,7 @@ function genTower(list = TOWER_SECTIONS) {
     const [fx, fz] = way(i),
       { x, y, z } = lands[i].pad,
       L = courseLane(x + (fx * land) / 2, z + (fz * land) / 2, fx, fz, y);
-    from.push([kit.list.length, kit.hazards.length]);
+    from.push([kit.list.length, kit.ropes.length, kit.hazards.length]);
     const s = kit.section(id, name, L, (c) => build(c, on[i], on[i + 1]));
     return { id, name, v, way: s.way, marks: s.marks, foes: s.foes || [] };
   });
@@ -188,9 +291,9 @@ function genTower(list = TOWER_SECTIONS) {
     { spawn: lands[0].pad, spawnYaw: lands[0].pad.yaw, ways: [door(0), door(list.length)] },
   );
   secs.forEach((s, i) => {
-    const [b0, h0] = from[i],
-      [b1, h1] = from[i + 1] || [];
-    for (const q of [...w.blocks.slice(b0, b1), ...w.hazards.slice(h0, h1)]) q.sec = i;
+    const [b0, r0, h0] = from[i],
+      [b1, r1, h1] = from[i + 1] || [];
+    for (const q of [...w.blocks.slice(b0, b1), ...w.ropes.slice(r0, r1), ...w.hazards.slice(h0, h1)]) q.sec = i;
     wayPlace(w, s.way);
   });
   w.tower = { lay, lands, secs };

@@ -300,7 +300,7 @@ export default [
     if (DF.DEV) {
       try {
         wide(3); fresh(); const T = tower(); DF.DEV.god = true; leave(); step(); put(T.lands[1]); step(); run(1); DF.DEV.god = false; run(1.6);
-        DF.respawn(); cur(); C = G.climb; c.noSaveOff = !DF.DEV.noSave(); leave(); step(); put(T.lands[2]); step(); run(1); put(T.lands[3]); step(); c.tainted = C.practice === true && C.done === true;
+        DF.respawn(); cur(); C = G.climb; c.noSaveOff = !DF.DEV.noSave(); leave(); step(); for (let i = 2; i <= N(); i++) { put(T.lands[i]); step(); if (i < N()) run(1); } c.tainted = C.practice === true && C.done === true;
         window.dispatchEvent(new Event("pagehide")); c.godOff = raw() === null && DF.climbsAll().length === 0 && DF.climbBest(LAY) === null; DF.towerLeave(); cur();
         // one kept before god mode touches it is ended as it stands, not left to be carried on
         fresh(); const U = tower(); leave(); step(); put(U.lands[1]); step(); run(1); const before = store().open; c.clean = !!before && before.t > 0;

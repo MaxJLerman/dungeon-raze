@@ -148,7 +148,7 @@ function drawRopes() {
   const p = G.player,
     held = p && p.state === "rope" && p.rope ? p.rope : null;
   for (const r of w.ropes) {
-    if (!R.boxVisible([r.x - r.len, r.y - r.len, r.z - r.len, r.x + r.len, r.y, r.z + r.len])) continue;
+    if (!towerNear(r) || !R.boxVisible([r.x - r.len, r.y - r.len, r.z - r.len, r.x + r.len, r.y, r.z + r.len])) continue;
     // the segments, and a vertex at the hands
     const n = Math.max(2, Math.ceil(r.len / ROPE_LOOK.seg));
     let d = ROPE_DRAW.get(r);

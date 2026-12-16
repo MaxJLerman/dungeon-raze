@@ -31,8 +31,8 @@ const K = COURSE + `
   const hud = () => { DF.HUD.update(1 / 60); return Object.fromEntries(LINES.map((k) => [k, seen($(k)) ? $(k).textContent : ""])); };
   const best = (secs) => DF.climbEnd({ began: 1e12, lay: DF.TOWER.lay, at: secs.length, t: secs.reduce((a, b) => a + b, 0), secs: secs.map((t, i) => ({ id: "s" + i, t, backs: 0 })), cls: ["tanker"], live: false, done: true, practice: false });
   const B = (c) => Object.fromEntries(Object.entries(c).map(([k, v]) => [k, !!v]));
-  // a gun of section 4 alone, beside where that section begins
-  const gun4 = (i) => i === 3 ? { build: (c, from, to) => { DF.TOWER_SECTIONS[0].build(c, from, to); c.hazard({ kind: "gun", shot: "arrow", u: 3, v: -8, y: 1, yaw: 0, every: 2, ph: 0.5 }); } } : {};
+  // a gun and a rope of section 4 alone, beside where that section begins
+  const gun4 = (i) => i === 3 ? { build: (c, from, to) => { DF.TOWER_SECTIONS[0].build(c, from, to); c.rope(3, -8, 8, 6); c.hazard({ kind: "gun", shot: "arrow", u: 3, v: -8, y: 1, yaw: 0, every: 2, ph: 0.5 }); } } : {};
 `;
 const step = (name, body, shot) => jstep(name, K + body, shot);
 const look = (name, body, pitch) => ({
@@ -105,6 +105,9 @@ export default [
       Object.assign(g, home, { lv: w.tower.lands[3].y }); C.at = 3; put(3); const due = (Math.floor(w.blockT / 2 - 0.5) + 1.5) * 2; let t = null, made = 0, old = new Set(G.projs);
       const s = heard(() => run(due - w.blockT + 1, () => { for (const q of G.projs) if (!old.has(q)) { old.add(q); made++; t = t ?? w.blockT; } }, hz)); for (const q of G.projs) if (!old.has(q)) made++;
       out[hz].push(made, t, due, s); c["near " + hz] = made === 1 && t >= due - 1e-6 && t <= due + 2 / hz; }
+    // a rope of it, brought beside the player too, is drawn as they are at landing 3 (the section before its own) and not from landing 1 or the foot. Counted with the rope and without
+    tower(6, {}, gun4); const r0 = w.ropes[0], ropes = w.ropes; c.ropeSec = ropes.length === 1 && r0.sec === 3; const ropeDraws = (i) => { C.at = i; put(i); C.at = i; Object.assign(r0, { x: p.x + 3 * Math.sin(p.yaw), y: p.y + 6, z: p.z + 3 * Math.cos(p.yaw) }); cam.pitch = 0.2; for (let k = 0; k < 60; k++) DF.camUpdate(1 / 60); return [ropes, []].map((l) => { w.ropes = l; DF.render(); return DF.R.stats.draws; }).reduce((a, b) => a - b); };
+    const rd = [0, 1, 2, 3].map(ropeDraws); out.ropes = rd; c.ropes = rd[0] === 0 && rd[1] === 0 && rd[2] > 0 && rd[3] > 0;
     tower(6); const q = (sec) => ({ sec }); c.rule = [0, 1, 2, 3, 4, 5].map((i) => { C.at = i; return [0, 1, 2, 3, 4, 5].filter((s) => DF.towerNear(q(s))).join(""); }).join() === "01,012,123,234,345,45" && DF.towerNear({});
     // what is drawn is of those alone
     const drawn = (i) => { C.at = i; put(0); C.at = i; cam.pitch = 0.2; for (let k = 0; k < 60; k++) DF.camUpdate(1 / 60); DF.render(); return DF.R.stats.draws; }; const a = drawn(0), b = drawn(5); out.draws = [a, b]; c.drawn = a > b;

@@ -240,51 +240,59 @@ function yardRush(c, s) {
   return { lava: true };
 }
 
-// The swaying bridge in its lane: the planks, the gusts across them, and the cannons, each
-// on its post with its butt over the way
-function yardSway(c, s) {
-  const { size, gap, amp, per, ph, wind, guns, post } = YARD_SWAY,
+// What a swaying bridge is put down with, here and in the Lava Tower (03k_tower.js).
+// Its planks from from on, one for each share of a turn in ph, the first with its top at y
+// and each rise over the last. Returns their indexes and, as end, where what follows them is.
+function swayPlanks(c, from, ph, y = 0, rise = 0) {
+  const { size, gap, amp, per } = YARD_SWAY,
     half = size / 2,
     pitch = size + gap,
-    from = 4 + gap;
-  let was = s;
-  ph.forEach((at, i) => {
-    const u = from + i * pitch,
-      b = c.add(u, u + size, -half, half, 0, -1, { ax: "v", amp, per, ph: at });
-    if (!i) c.mark("bridge", gap, was, b, u - gap / 2, "Gap " + gap + " m, planks", { by: b });
-    // near its far edge, out of the way of a ball over its middle
-    c.go(u + size - 0.5, 0, b, "sway");
-    was = b;
-  });
-  const u1 = from + ph.length * pitch;
+    planks = ph.map((at, i) => {
+      const u = from + i * pitch,
+        top = y + i * rise,
+        b = c.add(u, u + size, -half, half, top, top - 1, { ax: "v", amp, per, ph: at });
+      // near its far edge, out of the way of a ball over its middle
+      c.go(u + size - 0.5, 0, b, "sway");
+      return b;
+    });
+  return { planks, end: from + ph.length * pitch };
+}
+// The gusts across it from each side in turn, from u0 to u1, its lowest plank at y and its
+// highest at top
+function swayWind(c, u0, u1, y = 0, top = y) {
+  const { half, low, high, every, first } = YARD_SWAY.wind;
   for (const [side, n] of [
     [1, 0],
     [-1, 0.5],
   ])
-    c.hazard({
-      kind: "wind",
-      u0: 4,
-      u1,
-      v0: -wind.half,
-      v1: wind.half,
-      y0: wind.low,
-      y1: wind.high,
-      du: 0,
-      dv: side,
-      every: wind.every,
-      ph: wind.first / wind.every + n,
-    });
+    c.hazard({ kind: "wind", u0, u1, v0: -half, v1: half, y0: y + low, y1: top + high, du: 0, dv: side, every, ph: first / every + n });
+}
+// Its cannons, each on its post with its butt over the way, where the planks are
+// swayPlanks(c, from, ph, y, rise)'s. Posts and butts go down to foot, into the lava
+function swayGuns(c, from, y = 0, rise = 0, foot = -YARD_SWAY.post.deep) {
+  const { size, gap, guns, post } = YARD_SWAY;
   for (const { plank, from: side, first } of guns.at) {
-    const u = from + plank * pitch + half,
-      stand = (way, y) => {
+    const u = from + plank * (size + gap) + size / 2,
+      lv = y + plank * rise,
+      stand = (way, high) => {
         const [v0, v1] = [way * (guns.out + 0.1), way * (guns.out + 0.1 + post.long)].sort((a, b) => a - b);
-        c.add(u - post.wide / 2, u + post.wide / 2, v0, v1, y, -post.deep);
+        c.add(u - post.wide / 2, u + post.wide / 2, v0, v1, lv + high, foot);
       };
-    c.hazard({ kind: "gun", shot: "ball", u, v: side * guns.out, y: guns.y, yaw: (side * PI) / 2, every: guns.every, ph: first / guns.every });
+    c.hazard({ kind: "gun", shot: "ball", u, v: side * guns.out, y: lv + guns.y, yaw: (side * PI) / 2, every: guns.every, ph: first / guns.every, lv });
     // the barrel's radius under the muzzle
     stand(side, guns.y - 0.6);
     stand(-side, post.high);
   }
+}
+// The swaying bridge in its lane: the planks, the gusts across them, and the cannons
+function yardSway(c, s) {
+  const { size, gap, amp, ph } = YARD_SWAY,
+    half = size / 2,
+    from = 4 + gap,
+    { planks, end: u1 } = swayPlanks(c, from, ph);
+  c.mark("bridge", gap, s, planks[0], from - gap / 2, "Gap " + gap + " m, planks", { by: planks[0] });
+  swayWind(c, 4, u1);
+  swayGuns(c, from);
   const end = c.add(u1, u1 + 6, -half - amp, half + amp, 0);
   c.go(u1 + 3, 0, end, "sway");
   return { lava: true };

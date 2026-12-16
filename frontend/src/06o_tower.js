@@ -75,7 +75,7 @@ const lavaRest = () => towerLand().y - LAVA.under;
 const lavaAt = (y) => bandMeets(y, y, -Infinity, G.climb.lava.y);
 // How far the lava is under the player p's feet, in metres, 0 once it has come to them
 const lavaUnder = (p) => bandGap(p.y, p.y, -Infinity, G.climb.lava.y);
-// Whether q, a block or a hazard, is near enough to be drawn, to fire and to be heard: of
+// Whether q, a block, a rope or a hazard, is near enough to be drawn, to fire and to be heard: of
 // the section being climbed, the one before or the one after, or of none. Everything is
 // with no climb.
 const towerNear = (q) => !G.climb || q.sec === undefined || Math.abs(q.sec - G.climb.at) <= 1;

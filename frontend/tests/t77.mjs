@@ -193,7 +193,7 @@ export default [
     // the heads over the section lines' numbers: each column's right edge is the same in the head and in every line, at each font size they are set in
     wide(3); const c = {}, out = {}; await open(climbs()); DF.climbsPick(0); await draw();
     const edges = (l) => [...l.children].map((e) => Math.round(e.getBoundingClientRect().right * 10) / 10), head0 = edges(scr.querySelector("#cbGrid .lg-st.head")), ls = [...scr.querySelectorAll("#cbGrid .lg-st:not(.head)")].map(edges);
-    out.head = head0; out.lines = ls; c.rows = ls.length === DF.TOWER_SECTIONS.length; c.right = ls.every((l) => [1, 2, 3].every((k) => Math.abs(l[k] - head0[k]) <= 0.6));
+    out.head = head0; out.lines = ls; c.rows = ls.length > 0 && ls.length === DF.CB.list[0].secs.length; c.right = ls.every((l) => [1, 2, 3].every((k) => Math.abs(l[k] - head0[k]) <= 0.6));
     await shut();
     return all(B(c), out);`),
   step("an open climb of another layout", `
