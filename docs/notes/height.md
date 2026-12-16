@@ -1199,7 +1199,7 @@ over. Any world of blocks may place one: nothing here knows of a course.
   - **Each cannon has a butt over the way from it**, 3.6 m high, so that nobody gets onto it: without one its balls would fly on for 36 m, over the stones' and the maze's lanes. The posts go down into the lava, so no block of them ends over it.
   - Left at every 0.1 s of the 10, at a walk and steering for the next plank's middle, four classes get across each gap at 85 of 100 moments or more; the rest are a ball met (about 5 moments each time one is fired) or the last of a
     gust and a plank going the other way. It is likely easy for who walks and waits, and hard for who sprints: a sprint jump goes 5 m and a plank is 3.
-- **4 `maze`** (`YARD_MAZE`): fifteen rooms 3.6 m square inside (4 m from middle to middle), in all 20.4 m long and 12.4 m wide, walls 3.2 m high and 0.4 m thick (the two outer ones run on from the pad past the end, 30 m, and the one by the bridge is 3.5 m high), 16 real doors and 9 fakes, over lava. From above, the pad at the bottom,
+- **4 `maze`** (`YARD_MAZE`; built by `mazeRooms`, which the Lava Tower's section 6 uses too): fifteen rooms 3.6 m square inside (4 m from middle to middle), in all 20.4 m long and 12.4 m wide, walls 3.2 m high and 0.4 m thick (the two outer ones run on from the pad past the end, 30 m, and the one by the bridge is 3.5 m high), 16 real doors and 9 fakes, over lava. From above, the pad at the bottom,
   `=` a real door, `x` a fake, `h` a husk, the rest walls:
 
   ```
@@ -1249,7 +1249,7 @@ over. Any world of blocks may place one: nothing here knows of a course.
 ## The Lava Tower (`frontend/src/03k_tower.js`, `frontend/src/06o_tower.js`, `frontend/src/07o_tower.js`)
 
 The design is `docs/superpowers/specs/2026-12-15-lava-tower-design.md`. Built so far: the world, its lava and checkpoints, the
-first five sections, the climbs that are kept, with the doorway into it and the question asked on coming back, what is seen and heard, the climb on the screen, and the ledger of climbs at a lectern in the test world.
+six sections, the climbs that are kept, with the doorway into it and the question asked on coming back, what is seen and heard, the climb on the screen, and the ledger of climbs at a lectern in the test world.
 
 - **The world.** `genTower()` makes a `courseWorld` with no courses and two doorways (below), and `w.tower` `{ lay, lands, secs }`. A core 50 m square stands from the floor to 9 m
   over the top landing. The sections run round it, the core on their right, one to a side and 9 m up each (`TOWER`, first guesses), so four are a turn and the fifth is 36 m over the first.
@@ -1272,7 +1272,7 @@ first five sections, the climbs that are kept, with the doorway into it and the 
     leaving at once, at the edge or up to `JUMP.late` after it, half with Jump pressed again at each landing or hold (so off a rim), some with a dodge. As many again from each **pad, runnable face and rope** of the section (`throwers`) that throws a player: a pad come onto at up to the speed of a kick, a run caught anywhere along the face as high as anyone gets to it and kicked off at any moment, a rope let go of at any place of any swing up to `ROPE.maxA`. The same on every run. The climb is live in them, so a flight ends where `towerUpdate` takes the landing. It prints how near the nearest came, by the hands or the body's side, before any touch of the landing.
     **A near miss of less than 0.5 m fails**: it is a reason to change the layout, not to trust it, as a way nobody drew may be a little longer. What it does not cover: a class's own moves, being hit or pushed in the air (hazards are away), a stick that turns more than four times.
     **One rule for every landing: 0.5 m, in height as in distance.** What is up to 0.75 m too high for a jump or a throw is flown at all the same (`SLACK`), and the miss is the two added. Until then section 2 got no flight, as section 3's first platform was 0.1 m too high for the hands, and nobody was told that it was only 0.1.
-    A section gets no steered flight only when nothing later is within that, which the line says ("no flights"): the last one, and 2 for the Tanker. 5 is asked again when 6 is built. The nearest, over the nine classes:
+    A section gets no steered flight only when nothing later is within that, which the line says ("no flights"): the last one, and 2 for the Tanker. The nearest, over the nine classes:
 
     | Past landing | Nearest | By |
     | --- | --- | --- |
@@ -1280,6 +1280,7 @@ first five sections, the climbs that are kept, with the doorway into it and the 
     | 2 | 0.72 m (Ranger, Assassin, Enforcer), 0.73 to 0.82 the others, no flight for the Tanker | a jump late off the corridor's last ledge, 0.6 of it height (0.67 of 12,000 flights) |
     | 3 | 1.76 m (Ranger), 1.81 to 2.73 the others | a jump off the last platform, over the landing's rim |
     | 4 | 0.60 m, every class | the last pad's throw, all of it height |
+    | 5 | 1.00 m, every class | a jump off the bridge's last ledges, over the landing's rim |
 
 - **1 `stones`** (`TOWER_STONES`): eleven rows of the Yard's stones (`stoneRow`, shared) and one whole block near the middle, 1.5 to 2.5 m apart, each 0.5 to 0.8 m over the last. A stone that falls ends 1 m under the lava at its lowest, so who stays on it is caught (1.4 s from
   the first one). Every class gets through on keys alone in 13 to 15.3 s at a walk between jumps (t74). No stone of the last two rows falls.
@@ -1304,7 +1305,7 @@ first five sections, the climbs that are kept, with the doorway into it and the 
     **Past that, in the last 2.7 m before each begins (t78 allows 4), it comes up out of the floor on them sooner than 0.4 s**, as in the Yard, and t78 does not judge it there, nor in the mouth of a hiding place. Who is there has seen the turns before it go by.
   - Every class in 21.5 to 27.5 s over eight moments of its walls' turn (the slowest is the Tanker; 21.9 to 26.1 at t78's four), with 21 s or more to the lava at 0.2 m/s.
 - **3 `bob`** (`TOWER_BOB`): five of the Yard's platforms (5 m long, `amp` 2.5, `per` 6), each opposite to the next and its middle 1.175 m higher, at 3.6 to 8.3 m. Gaps 3.5 m, four of 6.4 and 5.9.
-  - **From high to low the Tanker lands 0.54 m in or more** (0.66 off the very edge), 3.8 m down. Onto the first at its lowest, 1.1 m up, the Ranger just lands on its feet and the others get there by the hands; every class gets onto it for 2.5 s of its 6 (t78 asks each quarter second); onto the landing from the last at its highest, 0.56.
+  - **From high to low the Tanker lands 0.54 m in or more** (0.66 off the very edge), 3.8 m down. Onto the first at its lowest, 1.1 m up, the Ranger alone lands on its feet, and only just, if the jump begins at that lowest moment; up to 0.7 s before it every class asked did. Else the hands get there; every class gets onto it for 2.5 s of its 6 (t78 asks each quarter second); onto the landing from the last at its highest, 0.56.
   - **The first is never under 1.1 m over its landing**, so that it is 0.6 m too high for the hands from the corridor's last ledge, 2.4 m under that landing. At 0.6 m it was 0.1, and the nearest flight 0.16 m off (the Ranger's, late off the ledge's edge, over the landing's corner as the platform was lowest).
     It was raised without moving the last one, which would have taken section 4 within 0.4 m of the Ranger: so `rise` went from 1.3 to 1.175. Keep both when either changes.
   - The gaps before the first and after the last are what is left of 60 m: a wider gap between two has to come from them.
@@ -1348,8 +1349,45 @@ first five sections, the climbs that are kept, with the doorway into it and the 
   - The balls end at their butts, 3.6 m over their plank, one on the core's side and one on the open side, where nothing lies beyond it, and the posts go down under the lava.
   - Each cannon's muzzle or ball is in sight 0.5 s or more before it hits.
   - Every class in 21.4 to 26.9 s over 20 moments of its 10 s turn (the slowest is the Tanker; 21.9 to 26.1 at t78's four), with 44 s to the lava at 0.2 m/s.
-  - **For section 6:** the last ledge is 1.7 m under landing 5, so a jump from it takes the hands 1.2 m over that landing: what begins there needs a wall at its inner corner, or a first piece higher than that and 0.5 m more.
-- **What the five cost** (t78 "cost", on the owner's Mac, headless): 0.05 ms a step on average, 0.06 in the corridor and on the bridge, and 71 draws at most from a landing, at landing 3.
+  - The last ledge is 1.7 m under landing 5, so a jump from it takes the hands 1.2 m over that landing: the wall at that landing's inner corner (section 6's `fence`) is what keeps it off section 6.
+- **6 `maze`** (`TOWER_MAZE`): the Yard's kind of maze (`mazeRooms`, shared) behind a map of its own, then ledges under a spitter. In metres from the landing:
+
+  | From | To | What | Height |
+  | --- | --- | --- | --- |
+  | 0 | 3.8 | a floor as wide as the landing, to the maze's front | 0 |
+  | 3.8 | 28.2 | eighteen rooms of 4 m, three across and six deep | 0.3, walls to 3.7 |
+  | 28.2 | 35.2 | the porch, as wide as the maze | 0.3 |
+  | 36.7 | 58.5 | three ledges, 1.5 m apart | 2.5, 4.65, 6.8 |
+  | 48 | 53 | the spitter's ledge, against the core | 5.5 |
+  | 60 | | the landing, past a gap of 1.5 m | 9 |
+
+  The maze as it lies, the way in at the bottom, the core on the right. `o` is a door that opens, `x` one that only rattles, `h` a husk, and the way is B A D E H G J K L O R:
+
+      +-x-+---+-o-+
+      | P o Q x R |      P Q R    Q: a husk
+      +-o-+-x-+-o-+
+      | M x N x O |      M N O
+      +-o-+-o-+-o-+
+      | J o K o L |      J K L
+      +-o-+-x-+-x-+
+      | G o H x I |      G H I    I: a husk
+      +-x-+-o-+-o-+
+      | D o E x F |      D E F
+      +-o-+-x-+-o-+
+      | A o B o C |      A B C
+      +---+-o-+---+
+
+  - **Twelve doors by the shortest way**, with the way in and the way out, of 19 that open and 11 that do not. Three forks, at B, J and K. The wrong turns are C and F, M and P, and N: three dead ends, of which F and P have a husk's door. To the end of one and back to the fork costs the Tanker 3.5 s at a walk from B or J and 1.8 from K, and the Ranger 2.1, 2 and 1.1 at a sprint.
+    The first turn is to the other side than the Yard's. Nothing tells a husk's door from the rest, in the Yard or here. Every room but a husk's leads out again with no husk's door.
+  - **No husk's door opens from any room of the way** (t78 stands in nine places of each, and jumps): a door opens within 3 m of who sees it, so a new map must keep both doors out of sight of the way.
+  - **The floor is 0.3 m over the landing for a reason**: an enemy keeps to its level, so the landing is no ground of a husk's. At the landing's height it would be. It is low enough to walk up (`JUMP.step`).
+  - **The walls are 3.4 m over the floor**, 0.5 m out of the hands' reach, and every one ends at the same height. The Yard's are 3.2. Nothing to stand on may be put near them: the porch is 7 m long so that the first ledge, from which the hands would reach, is too far off to jump back from.
+  - **The ledges are 2.175 m apart in height**, so each is climbed by the hands and two at once are out of reach. The spitter's is 0.85 m over the second and a jump from it; the landing is 3.5 m over that, so it is no way up.
+  - **The spitter** hits who stands on any of the three and is in the view 2.2 s or more before it first fires at who comes out at a walk. It looks half back along the way: looking straight back it never saw who was on the third. Its ledge is small, so it cannot keep its distance: each class kills it with light attacks in under 2 s once there.
+    It does not reach landing 5 or the maze (the walls stop its shots), and as landing 6 is taken its shots in the air go with it (`towerFoes`).
+  - Every class in 17.3 to 19.6 s without foes (the slowest is the Tanker), with 29.8 s to the lava at 0.2 m/s. With them there and none fought, each ledge begun just after a shot, 20 to 29 s with 57% of its health or more, which differs from run to run.
+- **What the six cost** (t78 "cost", on the owner's Mac, headless): 0.13 ms a step on average (budget 0.15) with other programs at work, and 95 draws at most from a landing, at landing 4 (budget 120).
+  The maze reads 0.29 there, as the test begins it anew each half second, and the levels its husks walk on are worked out again (1.5 ms, one step) whenever a door has opened. Walked through in one go it is 0.09, and 0.02 with no foes.
 - **`G.climb`** is `{ began, lay, at, lava: { y, from, t, on }, t, secs: [{ id, t, backs }], cls, live, done, practice, split, splitT }` in the tower and `null` in every other world (`resetRun`). `began` is when the climb began (ms; no two of a page begin in the same ms, `towerBegan`), its name in the store,
   `lay` its layout, `at` the last landing taken, `live` whether the timer runs, and
   `t` always the sum of `secs[].t`. With it `null` `towerUpdate` does nothing.
@@ -2122,9 +2160,10 @@ first five sections, the climbs that are kept, with the doorway into it and the 
   Shots `t77-lectern.png` (the lectern's desk and book beside the doorway, the prompt over it), `t77-list.png` (the list with a climb picked) and `t77-narrow.png` (one climb, a dash for the section not reached): look at them on the desktop, on `pixel-5` (the shortest phone) and on `moto-g4` (the narrowest).
 - `JUMP=1 SCRIPT=$PWD/frontend/tests/t78.mjs node frontend/test.mjs smoke` (seven to eight minutes; `SECTION=bob` and so on before it asks one section, in under a minute, about four for `stones` and `corridor`: not "asked rightly", so run it whole before a commit): the tower's sections, each step over every one there is. "the sections": those built are **`TOWER` in `lib/course.mjs`: add each there**; "every class" (a step for each): the driver through every section from four moments of what moves (0, 2.5, 4.25 and 6.75 s, spread over the bridge's 10 s turn and the 5 and 6 s ones alike), its times, the slowest (what a section's `v` is set from) and its least margin to the lava (5 s or more) printed, never sent back;
   "a landing is safe": stood at the middle and the corners of each for 30 s; "each can be lost": stood still on every block, each 3 m of it, whether one gets there or not, until the lava comes; "no way across" (a step for each class): a search as t73's, from all that is the way or moves in a section to all of a later one, round the corners of the walls near the landing too, then the steered flights ("The Lava Tower", what the search covers), and first "asked rightly", on a tower whose
-  second section is as wide as the first, which must be got to, and on the first two sections as they once were, where the steered flights must find the way for three classes, by a stone that comes back and, with the landing counted only under the player's middle as it once was, by its rim, on the tower with section 3's first platform 0.6 m over its landing as it once was, which nobody gets to but whose nearest miss must come out under 0.5 m, and on towers where only a wall run's kick, only a rope or only the last pad's throw gets past, which must be found with the throwers and not without; "seen first": for each stream, blade and gun every metre of the way where it can hit, and how long before each hit it was in the view with no block between, the first place and the least printed (a stone that falls is left out: it shakes for 0.5 s under the feet); "the corridor": its obstacles measured beside the Yard's; "the bobbing platforms": the Tanker's jumps and every class onto the first one; "the runs": section 4's sizes beside the courses', its faces and pads, and where each class lands off the ropes and off the walls; "the bridge's times": t73's check of gusts and balls for section 5's two bridges, where each ball ends, and the blocks between that nothing moves anyone on; and "cost" (120 draws at most from each landing, eight ways round; the steps printed).
+  second section is as wide as the first, which must be got to, and on the first two sections as they once were, where the steered flights must find the way for three classes, by a stone that comes back and, with the landing counted only under the player's middle as it once was, by its rim, on the tower with section 3's first platform 0.6 m over its landing as it once was, which nobody gets to but whose nearest miss must come out under 0.5 m, and on towers where only a wall run's kick, only a rope or only the last pad's throw gets past, which must be found with the throwers and not without; "seen first": for each stream, blade and gun every metre of the way where it can hit, and how long before each hit it was in the view with no block between, the first place and the least printed (a stone that falls is left out: it shakes for 0.5 s under the feet); "the corridor": its obstacles measured beside the Yard's; "the bobbing platforms": the Tanker's jumps and every class onto the first one; "the runs": section 4's sizes beside the courses', its faces and pads, and where each class lands off the ropes and off the walls; "the bridge's times": t73's check of gusts and balls for section 5's two bridges, where each ball ends, and the blocks between that nothing moves anyone on; "the maze": its walls, doors, forks and dead ends read from the blocks alone, every way back, no husk's door opened from the way, the way walked by every class, what a wrong turn costs, and the lava coming up in every room with its distance right; "over the maze": the steered flights at its walls from all there is to stand on; "the maze's foes": asleep till their door opens, never on a landing, anew with the doors shut after a send-back or a climb carried on, gone under the lava, no score; "the spitter": what it hits and what it must not, in the view before it fires, killed by every class with light attacks, and the section got through with every foe there; "a death in the maze"; and "cost" (120 draws at most from each landing, eight ways round; the steps printed).
   Shots `t78-corridor.png` (the way in plain from the pad, a wall seen coming), `t78-corridor-in.png`, `t78-corridor-blades.png`, `t78-corridor-ledges.png`, `t78-bob.png` (five that climb to the landing) and `t78-bob-in.png` (the next one low, with room to land), `t78-ropes.png` (the pad before the block it throws onto), `t78-ropes-up.png` (the ropes in line, the block past them), `t78-ropes-walls.png` (both walls' blue bands, the block past them), `t78-ropes-end.png` (the last pad, the landing over it),
-  `t78-bridge.png` (the block to climb, a cannon to each side), `t78-bridge-up.png` (the planks, a muzzle that flashes), `t78-bridge-gust.png`, `t78-bridge-rest.png` (the second bridge) and `t78-bridge-end.png` (three ledges to the landing).
+  `t78-bridge.png` (the block to climb, a cannon to each side), `t78-bridge-up.png` (the planks, a muzzle that flashes), `t78-bridge-gust.png`, `t78-bridge-rest.png` (the second bridge) and `t78-bridge-end.png` (three ledges to the landing),
+  `t78-maze.png` (the front and its door from the pad, the wall at the corner), `t78-maze-fork.png` (a fork: a door to each way), `t78-maze-wrong.png` (the first wrong turn), `t78-maze-out.png` (from the porch: the ledges, the landing and the spitter) and `t78-maze-ledges.png` (the spitter about to fire).
 - `FIGS=rigged JUMP=1 SCRIPT=$PWD/frontend/tests/t50.mjs node frontend/test.mjs hub`: the rigged Tanker's
   jump among its other steps (`characters.md`, "Clips and moves"): the air and the landing
   on clips with the root at `p.y`, hanging and climbing on the fallback with the hands at

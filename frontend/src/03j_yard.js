@@ -298,11 +298,15 @@ function yardSway(c, s) {
   return { lava: true };
 }
 
-// The door maze in its lane, from its map: the floor, the walls and doors on it, and the
-// husks. The two walls along its sides run the whole way, those across it stop at them, and
-// the short ones along it stop at those across: no two overlap, or their tops would flicker.
-function yardMaze(c) {
-  const { from, cell, thick, high, outer, wide, deep, map, way } = YARD_MAZE,
+// A door maze, here and in the Lava Tower (03k_tower.js), from its map (M, as YARD_MAZE): the
+// floor, its top at y and from start on, the walls and doors on it, the husks, and the way
+// through its rooms. The two walls along its sides run the whole way, from start to past
+// metres beyond its last wall, those across it stop at them, and the short ones along it stop
+// at those across: no two overlap, or their tops would flicker. Returns { foes, u1, half, v }:
+// the husks, where its last wall ends, half the width of its floor and where across the lane
+// the way goes out.
+function mazeRooms(c, M, { start, past = 0, y = 0 }) {
+  const { from, cell, thick, high, outer, wide, deep, map, way } = M,
     t = thick / 2,
     cols = (map[0].length - 1) / 2,
     side = (cols * cell) / 2,
@@ -325,18 +329,18 @@ function yardMaze(c) {
       }
       put(p, p1);
     },
-    floor = c.add(4, u1, t - side, side - t, 0, -deep),
+    floor = c.add(start, u1, t - side, side - t, y, y - deep),
     foes = [];
-  for (const v of [-side, side]) c.add(4, u1 + 6.8, v - t, v + t, v < 0 ? outer : high, -deep);
+  for (const v of [-side, side]) c.add(start, u1 + past, v - t, v + t, y + (v < 0 ? outer : high), y - deep);
   map.forEach((row, i) => {
     const u = uAt(i);
     if (i % 2 === 0) {
       const marks = [...row].map((_, j) => [i, j, vAt(j)]).filter(([, j]) => j % 2);
-      line(t - side, side - t, marks, (a, b, mv, more) => c.add(u - t, u + t, a, b, high, 0, mv, more));
+      line(t - side, side - t, marks, (a, b, mv, more) => c.add(u - t, u + t, a, b, y + high, y, mv, more));
       return;
     }
     for (let j = 2; j < row.length - 1; j += 2)
-      line(u - cell / 2 + t, u + cell / 2 - t, [[i, j, u]], (a, b, mv, more) => c.add(a, b, vAt(j) - t, vAt(j) + t, high, 0, mv, more));
+      line(u - cell / 2 + t, u + cell / 2 - t, [[i, j, u]], (a, b, mv, more) => c.add(a, b, vAt(j) - t, vAt(j) + t, y + high, y, mv, more));
   });
   // each husk stands in the middle of its room and looks at its door
   map.forEach((row, i) => {
@@ -345,15 +349,20 @@ function yardMaze(c) {
     const [di, dj] = [[-1, 0], [1, 0], [0, -1], [0, 1]].find(([a, b]) => map[i + a][j + b] === "o"),
       [x, z] = c.L.at(uAt(i), vAt(j)),
       [dx, dz] = c.L.at(uAt(i + di), vAt(j + dj));
-    foes.push({ type: "husk", x, z, yaw: Math.atan2(dx - x, dz - z), node: -1, lv: 0, door: doors[i + di + " " + (j + dj)] });
+    foes.push({ type: "husk", x, z, yaw: Math.atan2(dx - x, dz - z), node: -1, lv: c.L.oy + y, door: doors[i + di + " " + (j + dj)] });
   });
   let v = 0;
   for (const name of way) {
     const n = name.charCodeAt(0) - 65;
     c.go(uAt(2 * Math.floor(n / cols) + 1), (v = vAt(2 * (n % cols) + 1)), floor, "walk");
   }
-  // as wide as the maze, so that it does not say where the way out is
-  const end = c.add(u1, u1 + 6, t - side, side - t, 0, -deep);
+  return { foes, u1, half: side - t, v };
+}
+// The door maze in its lane
+function yardMaze(c) {
+  const { foes, u1, half, v } = mazeRooms(c, YARD_MAZE, { start: 4, past: 6.8 }),
+    // as wide as the maze, so that it does not say where the way out is
+    end = c.add(u1, u1 + 6, -half, half, 0, -YARD_MAZE.deep);
   c.go(u1 + 3, v, end, "walk");
   return { lava: true, foes };
 }

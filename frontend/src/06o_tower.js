@@ -102,9 +102,11 @@ function towerStart(C) {
   C.lava = { y: lavaRest(), from: lavaRest(), t: LAVA.ease, on: false };
   towerFoes();
 }
-// The enemies of the section being climbed alone, none at the top
+// The enemies of the section being climbed alone, none at the top. The shots of those that
+// were there go with them, as none may reach a player on the landing just taken.
 function towerFoes() {
   const s = G.world.tower.secs[G.climb.at];
+  G.projs = G.projs.filter((q) => !q.src);
   foesMake(s ? s.foes : []);
 }
 // Sends the player back to the landing last taken. The timer runs on. At the top there is

@@ -232,6 +232,89 @@ function towerSway(c, from, to) {
   c.go(end + edge, 0, to, "grab");
 }
 
+// Section 6, the door maze and the spitter: rooms as the Yard's behind a map of its own
+// (mazeRooms), and ledges up to the next landing. In order along it:
+// - a floor as wide as the landing, from it to the maze's front, so far out that its door is
+//   still shut as seen from the landing, and fence, the wall at the landing's inner corner,
+//   which begins that far back along the landing's edge and turns out along the front: it
+//   keeps the last ledge of the bridge, 1.7 m under the landing, off both (t78);
+// - the maze, its floor a lip over the landing, low enough to walk up: so the landing is no
+//   ground of a husk's, which keeps to its level. Its walls are 0.5 m out of reach of every
+//   hand. From its first room the way goes to the other side than the Yard's does;
+// - a porch, as wide as the maze, so long that nobody gets back from the first ledge onto the
+//   maze's walls;
+// - ledges, n of them, gap metres apart and as long as what is left allows, each as much over
+//   the last as the landing is over them: too high for a jump, so each is climbed;
+// - the spitter's own ledge against the core, post, from and to metres along, its near edge v
+//   across, over metres over the second ledge, from where a jump gets to it.
+const TOWER_MAZE = {
+  maze: {
+    ...YARD_MAZE,
+    from: 4,
+    high: 3.4,
+    outer: 3.4,
+    map: [
+      "###o###",
+      "# o o #",
+      "#o#x#o#",
+      "# o x #",
+      "#x#o#o#",
+      "# o xh#",
+      "#o#x#x#",
+      "# o o #",
+      "#o#o#o#",
+      "# x x #",
+      "#o#x#o#",
+      "# ohx #",
+      "#x###o#",
+    ],
+    way: "BADEHGJKLOR",
+  },
+  lip: 0.3,
+  fence: 1,
+  porch: 7,
+  ledges: { n: 3, gap: 1.5 },
+  post: { from: 48, to: 53, v: 4, over: 0.85 },
+};
+function towerMaze(c, from, to) {
+  const { maze, lip, fence, porch, ledges, post } = TOWER_MAZE,
+    W = COURSE_LOOK.lane,
+    edge = TOWER.land / 2,
+    end = TOWER.side - TOWER.land,
+    { thick, deep } = YARD_FENCE,
+    start = maze.from - maze.thick / 2,
+    top = lip + maze.high;
+  c.go(-edge, 0, from, "walk");
+  c.add(0, start, -edge, edge, 0, -deep);
+  const { foes, u1, half, v } = mazeRooms(c, maze, { start, y: lip });
+  c.add(-fence, start, edge, edge + thick, top, -deep);
+  c.add(start - thick, start, edge + thick, half + maze.thick, top, -deep);
+  let u = u1 + porch,
+    y = lip;
+  // as wide as the maze, so that it does not say where the way out is. The way goes straight
+  // out of the door and then over to the ledges
+  const out = c.add(u1, u, -half, half, y, y - deep);
+  c.go(u1 + 1.5, v, out, "walk");
+  c.go(u - 1, 0, out, "walk");
+  const { n, gap } = ledges,
+    up = (TOWER.rise - lip) / (n + 1),
+    long = (end - u) / n - gap * ((n + 1) / n);
+  for (let i = 0; i < n; i++) {
+    u += gap;
+    y += up;
+    c.go(u + long / 2, 0, c.add(u, (u += long), -W, W, y, y - 1), "grab");
+  }
+  c.go(end + edge, 0, to, "grab");
+  // the spitter in the middle of its ledge, turned half to the way and half back along it, so
+  // that it has the porch and every ledge before it
+  const over = lip + 2 * up + post.over,
+    core = (TOWER.side - 2 * TOWER.core) / 2;
+  c.add(post.from, post.to, post.v, core, over, over - 1);
+  const [x, z] = c.L.at((post.from + post.to) / 2, (post.v + core) / 2);
+  foes.push({ type: "spit", x, z, yaw: c.L.yaw + 0.75 * PI, node: -1, lv: c.L.oy + over });
+  return { foes };
+}
+
 // The sections in order, easiest first: { id, name, v, build }. name is its sign, with its
 // number; v how fast the lava rises under it, m/s; build(c, from, to) puts it down in its
 // lane's axes (courseKit's tools), u from 0 at the edge of the landing it leaves to
@@ -245,6 +328,7 @@ const TOWER_SECTIONS = [
   { id: "bob", name: "3 Bobbing platforms", v: 0.2, build: towerBob },
   { id: "ropes", name: "4 Ropes and wall runs", v: 0.2, build: towerRopes },
   { id: "bridge", name: "5 Swaying bridge", v: 0.2, build: towerSway },
+  { id: "maze", name: "6 Door maze", v: 0.2, build: towerMaze },
 ];
 
 // The tower of the sections of list, courseWorld's shape with no course, a doorway to the
