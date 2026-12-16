@@ -148,8 +148,8 @@ export const K = `
       // left while the drop to it still grows: once it shrinks the two are on their way to the other end, and the next is out of reach before they get to the edge
       if (q.how === "bob") while (n++ < 900) { const h = place(way[i - 1]); if (!p.air && p.on && p.on.y1 - b.y1 >= least(p.on, b) && p.on.dy - b.dy > 0) break;
         still(); if (Math.hypot(h.x - p.x, h.z - p.z) > 0.3) { cam.yaw = Math.atan2(h.x - p.x, h.z - p.z); down("fwd"); } if (!frame()) break; }
-      // past a spitter there to be passed (foes), each climb is begun just after a shot, with the next one 1.6 s off or more
-      if (foes && q.how === "grab") while (n++ < 900) { if (!p.air && p.state === "free" && !G.projs.length && G.enemies.every((e) => !e.def.ranged || !e.aware || (e.cd > 0.9 && e.state === "chase"))) break; still(); if (!frame()) break; }
+      // past a spitter there to be passed (foes), each climb is begun just after a shot, with the next one 2 s off or more, and that is waited for on the middle of the ledge, the guard up and toward it
+      if (foes && q.how === "grab") while (n++ < 900) { if (!p.air && p.state === "free" && !G.projs.length && G.enemies.every((e) => !e.def.ranged || !e.aware || (e.cd > 1.3 && e.state === "chase"))) break; const h = place(way[i - 1]), e = G.enemies.find((o) => o.def.ranged && o.aware); still(); if (Math.hypot(h.x - p.x, h.z - p.z) > 0.4) { cam.yaw = Math.atan2(h.x - p.x, h.z - p.z); down("fwd"); } else if (e) { cam.yaw = Math.atan2(e.x - p.x, e.z - p.z); down("guard"); } if (!frame()) break; }
       if (q.how === "sway") while (n++ < 900) { const h = place(way[i - 1]), d = Math.hypot(h.x - p.x, h.z - p.z); if (!p.air && p.state === "free" && d < 0.5 && Math.abs(across(b) - lane().v(p)) <= 1 && calm() && open_(b)) break;
         still(); if (d > 0.2) { cam.yaw = Math.atan2(h.x - p.x, h.z - p.z); down("fwd"); } if (!frame()) break; }
       n = 0;

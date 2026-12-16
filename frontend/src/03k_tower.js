@@ -239,8 +239,11 @@ function towerSway(c, from, to) {
 //   which begins that far back along the landing's edge and turns out along the front: it
 //   keeps the last ledge of the bridge, 1.7 m under the landing, off both (t78);
 // - the maze, its floor a lip over the landing, low enough to walk up: so the landing is no
-//   ground of a husk's, which keeps to its level. Its walls are 0.5 m out of reach of every
-//   hand. From its first room the way goes to the other side than the Yard's does;
+//   ground of a husk's, which keeps to its level. From its first room the way goes to the
+//   other side than the Yard's does. Its walls are high for its doors: one going down can
+//   be stood on, as high as a jump from the floor takes the feet (JUMP.h), and jumped from,
+//   so the hands get to 2 * JUMP.h + JUMP.reach, 4.2 m, and the walls are 0.5 m over that.
+//   A door is as high and goes its height into the floor, which deep must hold;
 // - a porch, as wide as the maze, so long that nobody gets back from the first ledge onto the
 //   maze's walls;
 // - ledges, n of them, gap metres apart and as long as what is left allows, each as much over
@@ -251,8 +254,8 @@ const TOWER_MAZE = {
   maze: {
     ...YARD_MAZE,
     from: 4,
-    high: 3.4,
-    outer: 3.4,
+    high: 4.7,
+    outer: 4.7,
     map: [
       "###o###",
       "# o o #",

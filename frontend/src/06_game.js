@@ -5902,9 +5902,11 @@ function stageTempo(e) {
 }
 function enemyUpdate(e, dt) {
   // w is the ground of its level (eWorld): what it walks on, is pushed out of
-  // and asks a way across, its type's hooks too. What it sees is eSees
+  // and asks a way across, its type's hooks too. One dozing does none of that.
+  // What it sees is eSees
   const p = G.player,
-    w = eWorld(e),
+    doze = dozing(e),
+    w = doze ? G.world : eWorld(e),
     d = e.def;
   e.flash = Math.max(0, e.flash - dt * 6);
   e.speed = 0;
@@ -6065,7 +6067,7 @@ function enemyUpdate(e, dt) {
     c = b ? { p, w, dx, dz, dist, toP, alive } : null;
   if (b && b.step && b.step(e, dt, c)) return;
   // no sniping from a ledge: time out of reach, and to cover (06i_height.js)
-  if (coverable(e)) coverTick(e, dt);
+  if (!doze && coverable(e)) coverTick(e, dt);
   switch (e.state) {
     case "idle":
       // shoved off the post, for example by one walking past: go back
@@ -7429,7 +7431,7 @@ function separate(dt = 1 / 60) {
     // is kept on the ground of its level, and out of its blocks exactly: the
     // level's field, on a grid of 1 m, makes a block's outer corner up to
     // 0.15 m too far
-    if (a.y < 0.5 && !a.def.dummy) {
+    if (a.y < 0.5 && !a.def.dummy && !dozing(a)) {
       const L = eWorld(a);
       L.resolve(a, a.r);
       if (L !== w) {
